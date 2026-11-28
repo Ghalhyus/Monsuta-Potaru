@@ -136,7 +136,8 @@ CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, 
 
 ### File d'attente
 
-Fichiers C# rangés par pire CRAP (Stryker ne mute pas les `.razor`), puis ceux déjà passés sans méthode au-dessus de 30.
+Fichiers C# rangés par pire CRAP (Stryker ne mute pas les `.razor`), puis ceux déjà passés sans méthode au-dessus de 30
+(dont `parc-modele.js`, par StrykerJS : `outils\stryker-js.cmd`).
 Le statut vient de la dernière ligne des résultats pour ce fichier.
 
 <!-- file-mutants:debut -->
@@ -165,6 +166,7 @@ Le statut vient de la dernière ligne des résultats pour ce fichier.
 | 21 | [Services/ParkHabitats.cs](../MonsutaPotaru/Services/ParkHabitats.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, —) |
 | 22 | [Services/ParkService.cs](../MonsutaPotaru/Services/ParkService.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, 89,3 %) |
 | 23 | [Services/SaveBag.cs](../MonsutaPotaru/Services/SaveBag.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, 79,5 %) |
+| 24 | [wwwroot/js/parc-modele.js](../MonsutaPotaru/wwwroot/js/parc-modele.js) | — | 0 | 0 | fait (2026-11-28, 75,9 %) |
 <!-- file-mutants:fin -->
 
 ### Résultats
@@ -185,6 +187,7 @@ rapports n'ont pas été gardés, d'où les comptes et empreintes manquants.
 | 2026-11-26 | [Services/ParkHabitats.cs](../MonsutaPotaru/Services/ParkHabitats.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Park` | — | — | — | — | — | — | score du fichier non noté ; les trois fichiers du parc : 72,9 % puis 77,5 % ; survivants sans intérêt : textes et couleurs |
 | 2026-11-26 | [Services/ParkLandscapes.cs](../MonsutaPotaru/Services/ParkLandscapes.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Park` | — | — | — | — | — | — | score du fichier non noté (voir la ligne au-dessus) ; survivants sans intérêt : textes et couleurs |
 | 2026-11-28 | [Services/CollectionCapacity.cs](../MonsutaPotaru/Services/CollectionCapacity.cs) | `FullyQualifiedName~CollectionCapacity` | 62,5 % | 25 | 10 | 5 | 0 | `fc6437776a` | essai du script ; seuls les tests de `CollectionCapacity` (passe du 25 : toute la suite), d'où 2 non couverts de plus ; restent `IsFull` (l. 11), le filtre du propriétaire (l. 38), les messages de `SaveFullMessage` (l. 61-72) |
+| 2026-11-28 | [wwwroot/js/parc-modele.js](../MonsutaPotaru/wwwroot/js/parc-modele.js) | `parc-modele.test.mjs (node:test)` | 75,9 % | 521 | 184 | 4 | 72 | `b76b35943d` | |
 <!-- resultats-mutants:fin -->
 
 ## Notes

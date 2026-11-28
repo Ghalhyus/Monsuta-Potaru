@@ -109,6 +109,17 @@
   - Des `Timeout` sur des lignes sans effet (journalisation, textes) viennent de la machine (seuil calculé sur la première
     passe de tests) : Stryker les compte comme tués. Comparer avec une passe précédente, mutant par mutant (fichier, ligne,
     colonne, mutation), avant de croire à un progrès.
+  - **StrykerJS** (`outils\stryker-js.cmd`, paquets dans `outils/stryker-js`, installés par
+    `npm ci --ignore-scripts --prefix outils\stryker-js`) : seul `parc-modele.js` a des tests sans navigateur, c'est donc
+    le seul fichier muté. Pas de `package.json` à la racine : il changerait la lecture de `parc-modele.js` par Node
+    (module détecté sans réglage) et le contexte Docker. Lanceur `tap` : `node:test` écrit du TAP quand sa sortie n'est
+    pas un terminal. Copie de travail réduite par `ignorePatterns` (module, cartes, tests) ; elle travaille sur une copie,
+    pas en place, et n'a pas besoin d'une copie du dépôt. Rapport dans `StrykerOutput/js/`, à reporter avec
+    `outils\qualite-tests.cmd mutants StrykerOutput\js\mutation-report.json -Tests "parc-modele.test.mjs (node:test)"`.
+    Passe du 2026-11-28 : 781 mutants en 19 min (un lancement de Node par mutant), 75,9 %, 184 survivants (surtout
+    conditions, calculs et comparaisons des cases et des liquides), 72 timeouts (boucles devenues infinies, comptés
+    tués). Le lanceur `tap` voit le fichier de test comme **un seul test** : le rapport ne dit pas quel test tue quel
+    mutant.
   - Les doublons sont mesurés par SonarCloud (onglet « Duplications »).
   - Les outils de ub-mode (crapper, dryer, mutator, de Robert C. Martin) ne lisent pas le C# : ceux-ci les remplacent.
 - Un nouveau fichier nécessaire au déploiement s'ajoute à l'archive des deux côtés (`publier.ps1` et le workflow ; rappelé

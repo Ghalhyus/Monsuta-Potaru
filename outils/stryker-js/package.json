@@ -1,0 +1,10 @@
+{
+  "name": "monsuta-potaru-stryker-js",
+  "private": true,
+  "description": "Test de mutation du JavaScript testé par Node (parc-modele.js), lancé à la main par outils\\stryker-js.cmd : voir docs/claude/ci-cd.md, « Qualité des tests ».",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/tap-runner": "10.1.1"
+  }
+}

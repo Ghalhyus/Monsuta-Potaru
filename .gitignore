@@ -34,5 +34,8 @@ __pycache__/
 # Rapports des outils de qualité des tests (Stryker.NET, ReportGenerator), recréés à chaque lancement
 StrykerOutput/
 /coveragereport/
+# StrykerJS (outils/stryker-js) : paquets npm et copie de travail de la passe
+/outils/stryker-js/node_modules/
+/outils/stryker-js/.stryker-tmp/
 # Résultats et couverture des tests (dotnet test --collect, LCOV du JavaScript du parc écrit par ParcJsTests)
 /MonsutaPotaru.Tests/TestResults/

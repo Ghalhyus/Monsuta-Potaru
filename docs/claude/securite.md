@@ -22,6 +22,9 @@
 - Liste à la demande : `dotnet package list --project MonsutaPotaru.sln --vulnerable --include-transitive` (et
   `--deprecated`). Le 2026-11-26 : aucun paquet vulnérable ; `xunit` 2.9.3 marqué « Legacy » (remplaçant : `xunit.v3`).
 - Showdown : `npm audit --omit=dev` dans `showdown/` (0 vulnérabilité le 2026-11-26).
+- StrykerJS (`outils/stryker-js`, outil local, jamais sur le serveur) : `npm audit` le 2026-11-28, 6 « moderate »
+  (déni de service de `minimatch`, `glob`, `qs`, par `@stryker-mutator/core` 10.1.1), sans correction hors d'une
+  nouvelle version de Stryker. Sans portée ici : l'outil ne lit que les fichiers du dépôt. Revoir à la mise à jour.
 - Images Docker (`sdk:10.0`, `aspnet:10.0`, `node:22-bookworm-slim`) : pas encore analysées (Trivy, par exemple).
 
 ## Scan dynamique (ZAP) et en-têtes
