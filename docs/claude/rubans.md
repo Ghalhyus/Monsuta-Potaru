@@ -65,5 +65,9 @@ README : « Rubans ». Rubans comptés : `Services/Ribbons.cs` ; suivi : `Servic
 
 ## Tests
 - `RibbonsTests` (lecture par format, souvenirs, liste de `images.py`), `RibbonServiceTests` (sauvegarde mise à jour,
-  Pokémon parti puis revenu, refus), `RibbonPagesTests` (bUnit). Pokémon avec rubans pour le navigateur :
+  Pokémon parti puis revenu, refus), `RibbonPagesTests` (bUnit). Stryker sur `Ribbons.cs` (2026-11-28) : 91,4 % puis
+  98,7 % ; ajoutés : noms des 48 rubans des souvenirs et rangs de leurs textes, « comment l'obtenir » qui commence par une
+  majuscule (les textes en deux morceaux), Souvenir Combat obtenu, détail vide en 1re / 2e génération, chaque catégorie de
+  3e génération, `Holds` (un PK9 n'a ni `IRibbonSetUnique3` / `4` ni `IRibbonSetOnly3` : c'est lui qui distingue un ruban
+  simple d'un ruban de souvenir). Restent des équivalents (voir `docs/qualite-tests.md`). Pokémon avec rubans pour le navigateur :
   `rubis-omega.sav` (Pyrane, 4 rubans) ; les autres vraies sauvegardes n'en ont aucun.

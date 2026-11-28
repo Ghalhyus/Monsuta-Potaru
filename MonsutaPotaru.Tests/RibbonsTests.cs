@@ -28,6 +28,7 @@ public sealed partial class RibbonsTests
         Assert.All(Ribbons.All, r =>
         {
             Assert.False(string.IsNullOrWhiteSpace(r.Name));
+            Assert.True(char.IsUpper(r.HowTo[0]), r.HowTo); // une phrase entière, même en deux morceaux
             Assert.EndsWith(".", r.HowTo);
             Assert.False(string.IsNullOrWhiteSpace(Ribbons.CategoryName(r.Category)));
             Assert.True(Enum.TryParse<RibbonIndex>(r.Key, out _), r.Key);
@@ -46,6 +47,27 @@ public sealed partial class RibbonsTests
         Assert.Null(Ribbons.All.Single(r => r.Key == "Effort").Parts);
     }
 
+    /// <summary>Noms des rubans dans la fenêtre du détail d'un souvenir, dans l'ordre des catégories et des rangs.</summary>
+    [Fact]
+    public void MemoryParts_HaveTheirFrenchNames()
+    {
+        string[] categories = ["Sang-Froid", "Beauté", "Grâce", "Intelligence", "Robustesse"];
+        Assert.Equal(
+            [
+                .. categories.SelectMany(c => new[] { c, $"{c} Super", $"{c} Hyper", $"{c} Master" }),
+                .. categories.SelectMany(c => new[] { c, $"{c} Méga", $"{c} Ultra", $"{c} Master" }),
+            ],
+            Ribbons.ContestParts.Select(p => p.Name));
+        Assert.Equal(
+            ["Gagner un Concours Beauté de rang Normal (Rubis, Saphir, Émeraude).",
+             "Gagner un Super Concours Robustesse de rang Méga (Diamant, Perle, Platine)."],
+            new[] { Ribbons.ContestParts[4], Ribbons.ContestParts[37] }.Select(p => p.HowTo));
+        Assert.Equal(["Super", "Hyper", "Normal", "Ultra", "Master", "Master"],
+            new[] { 1, 2, 20, 22, 3, 23 }.Select(i => Ribbons.ContestParts[i].HowTo.Split(' ')[^4]));
+        Assert.Equal(["Gagnant", "Victoire", "Aptitude", "Aptitude Méga", "Aptitude Duo", "Aptitude Multi", "Aptitude Paire", "Aptitude Monde"],
+            Ribbons.BattleParts.Select(p => p.Name));
+    }
+
     [Fact]
     public void Gen1And2_HaveNoRibbon()
     {
@@ -53,6 +75,10 @@ public sealed partial class RibbonsTests
         Assert.Equal(0, Ribbons.CountOwned(new PK2 { Species = 25 }));
         Assert.Equal(0, Ribbons.CountOwned(null));
         Assert.All(Ribbons.Read(null), r => Assert.False(r.Owned));
+        // Aucun ruban dans le détail des souvenirs non plus
+        Assert.All(Ribbons.Read(new PK2 { Species = 25 }).Where(r => r.Parts is not null).SelectMany(r => r.Parts!), p => Assert.False(p.Owned));
+        Assert.All(Ribbons.Read(null).Where(r => r.Parts is not null).SelectMany(r => r.Parts!), p => Assert.False(p.Owned));
+        Assert.False(Ribbons.Holds(new PK1 { Species = 25 }, "Winning"));
     }
 
     [Fact]
@@ -67,6 +93,7 @@ public sealed partial class RibbonsTests
         Assert.Equal(7, State(states, Ribbons.ContestMemory).Count);
         Assert.Equal(1, State(states, Ribbons.BattleMemory).Count);
         Assert.True(State(states, Ribbons.ContestMemory).Owned);
+        Assert.True(State(states, Ribbons.BattleMemory).Owned); // Gagnant seul : Souvenir Combat obtenu
         Assert.False(State(states, Ribbons.ContestMemory).Complete);
         Assert.True(State(states, "ChampionG3").Owned);
         Assert.Equal(11, Ribbons.CountOwned(pk)); // 7 de concours, Gagnant, Maître, Effort, Artiste
@@ -81,6 +108,31 @@ public sealed partial class RibbonsTests
         Assert.Equal(["Winning"], State(states, Ribbons.BattleMemory).Parts!.Where(p => p.Owned == true).Select(p => p.Part.Key));
         Assert.Equal("Sang-Froid Super", contest.Parts![1].Part.Name);
         Assert.Equal("images/rubans/ribbong3coolsuper.png", contest.Parts[1].Part.Image);
+    }
+
+    /// <summary>Chaque catégorie de concours de 3e génération compte son rang.</summary>
+    [Fact]
+    public void Gen3_EveryContestCategory_Counts()
+    {
+        var pk = new PK3 { Species = 25, RibbonCountG3Cool = 1, RibbonCountG3Beauty = 2, RibbonCountG3Cute = 3, RibbonCountG3Smart = 4, RibbonCountG3Tough = 1 };
+        Assert.Equal((11, 0), Ribbons.MemoryCounts(pk));
+        var battle = State(Ribbons.Read(pk), Ribbons.BattleMemory);
+        Assert.Equal((false, 0), (battle.Owned, battle.Count));
+    }
+
+    /// <summary>
+    /// Complétion (« Obtenir le Ruban … ») : un ruban simple ou un de ceux des souvenirs, dans le format du Pokémon. Un
+    /// Pokémon de 9e génération n'a plus le détail des anciens rubans.
+    /// </summary>
+    [Fact]
+    public void Holds_SimpleRibbons_AndThoseOfTheMemories()
+    {
+        var pk3 = new PK3 { Species = 25, RibbonCountG3Beauty = 2, RibbonWinning = true };
+        Assert.Equal([true, false, true, false], new[] { "G3BeautySuper", "G3BeautyHyper", "Winning", "Victory" }.Select(k => Ribbons.Holds(pk3, k)));
+        var pk4 = new PK4 { Species = 448, RibbonAbilityWorld = true, RibbonG4CuteMaster = true };
+        Assert.Equal([true, false, true], new[] { "AbilityWorld", "AbilityPair", "G4CuteMaster" }.Select(k => Ribbons.Holds(pk4, k)));
+        var pk9 = new PK9 { Species = 25, RibbonChampionPaldea = true, RibbonCountMemoryBattle = 8 };
+        Assert.Equal([true, false, false], new[] { "ChampionPaldea", "ChampionKalos", "Winning" }.Select(k => Ribbons.Holds(pk9, k)));
     }
 
     [Fact]
