@@ -150,6 +150,22 @@ README : « Multijoueurs », « Échanges ».
 - Tests : `GtsServiceTests` (service), `GtsPageTests` (page, deux joueurs avec `RenderAs`, boîte mise à jour en direct).
   Les Pokémon de test doivent avoir réellement le niveau demandé (pas seulement la colonne `Level`) : la légalité et le
   niveau sont relus dans les octets.
+- Test de mutation du 2026-11-28 (Stryker, `GtsService.cs`, tests `Gts`, `StoredWorld`, `Cobblemon`) : 61,7 % puis
+  82,0 % (suivi : `docs/qualite-tests.md`). Règles tirées des trous bouchés :
+  - chaque requête filtrée par compte se vérifie avec **un autre joueur qui a des lignes du même genre** (offre d'une
+    sauvegarde, boîte de réception, Pokémon au stockage interne, sauvegarde stockée) : un `&&` changé en `||` lui
+    prenait son Pokémon, lui écrivait dans sa sauvegarde ou comptait ses Pokémon comme « à toi » sans qu'aucun test
+    échoue ;
+  - une offre annulée se vérifie aussi par `CandidatesAsync` et `PreviewAsync` : `AcceptAsync` revérifie l'offre en la
+    prenant (`ExecuteUpdateAsync` conditionnel), ce qui cachait un `OnlineOfferAsync` qui en renvoyait une autre ;
+  - un refus : `Assert.Equal(new GtsResult(false, "…"), …)`, `Ok` compris ;
+  - notifications (`GtsEvents`) : vider la liste avant l'opération et vérifier qui est prévenu, pas seulement
+    `Contains` ;
+  - copies de sécurité « avant » / « après » relues (`Backup` des tests) ; famille Game Boy des Pokémon japonais du
+    stockage interne lue dans leurs octets (`PK1(true)`, `PK2(true)`) ; première boîte pleine (boîte 2, puis départ
+    de la boîte 2).
+  - Non couverts restants : conflits de concurrence (deux onglets) et boîtes toutes pleines ; à faire avec un
+    intercepteur comme pour l'inventaire (`inventaire.md`, « Tester ») si besoin.
 
 ## Valeurs trafiquées (Blazor Server)
 - La valeur d'un événement (`<select>`, champ, `[JSInvokable]`) vient du navigateur. Un service appelé avec l'identifiant

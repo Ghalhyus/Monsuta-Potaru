@@ -70,6 +70,14 @@
     filtre des tests lu dans le `stryker-config.json` de la passe (ou `-Tests <filtre>`), survivants et non couverts
     affichés dans la console (ligne, mutateur, remplacement). Il ne remplit pas la colonne « Notes » : y écrire à la main
     les survivants laissés exprès et les mutants équivalents (le détail va dans la fiche du sujet).
+  - Un filtre avec « | » (`A|B`) ne passe pas par le `.cmd` (cmd le prend pour un tube) : laisser le script le lire
+    dans le `stryker-config.json` de la passe (rapport laissé dans le `StrykerOutput` de la copie), ou appeler
+    `powershell -ExecutionPolicy Bypass -File outils\qualite-tests.ps1 mutants <rapport> -Tests "A|B"`. Une ligne n'est
+    un doublon que si la date, le fichier, l'empreinte **et** les comptes sont les mêmes (une passe après de nouveaux
+    tests garde l'empreinte du code muté).
+  - **Deux passes par fichier** : une avant, une après les tests ajoutés. Entre les deux, vérifier dans le code que
+    chaque test échouerait vraiment avec le mutant visé (un autre contrôle plus loin peut refuser quand même : GTS,
+    offre revérifiée au moment de la prendre).
   - Le statut de la file d'attente compare l'empreinte du fichier (SHA-256, LF) à celle de la dernière passe : un fichier
     modifié depuis repasse « à refaire ». Prendre le suivant dans la file pour une séance de mutation.
   - Seul le contenu entre balises `<!-- <nom>:debut -->` / `<!-- <nom>:fin -->` est réécrit. Une ligne des résultats

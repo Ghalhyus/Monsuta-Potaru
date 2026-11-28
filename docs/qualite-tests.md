@@ -150,7 +150,7 @@ Le statut vient de la dernière ligne des résultats pour ce fichier.
 | 5 | [Services/SyncService.cs](../MonsutaPotaru/Services/SyncService.cs) | 90 (`DescribeForConsole`) | 1 | 1 | à faire |
 | 6 | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 66 (`For`) | 2 | 0 | à faire |
 | 7 | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | 60 (`ShinyLocked`) | 2 | 0 | à faire |
-| 8 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 49 (`Games`) | 3 | 2 | à faire |
+| 8 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 49 (`Games`) | 3 | 2 | fait (2026-11-28, 82,0 %) |
 | 9 | [Services/SortPreferences.cs](../MonsutaPotaru/Services/SortPreferences.cs) | 40 (`ToJson`) | 1 | 0 | à faire |
 | 10 | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 38 (`Reaches`) | 3 | 0 | à faire |
 | 11 | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 36 (`TryRead`) | 2 | 0 | à faire |
@@ -162,11 +162,12 @@ Le statut vient de la dernière ligne des résultats pour ce fichier.
 | 17 | [Services/Battle/BattleHub.cs](../MonsutaPotaru/Services/Battle/BattleHub.cs) | 26 (`Tick`) | 0 | 1 | à faire |
 | 18 | [Services/ParkLandscapes.cs](../MonsutaPotaru/Services/ParkLandscapes.cs) | 24 (`Expansion`) | 0 | 1 | à refaire, sans empreinte (2026-11-26, —) |
 | 19 | [Components/Account/IdentityRevalidatingAuthenticationStateProvider.cs](../MonsutaPotaru/Components/Account/IdentityRevalidatingAuthenticationStateProvider.cs) | 20 (`ValidateSecurityStampAsync`) | 0 | 1 | à faire |
-| 20 | [Services/CollectionCapacity.cs](../MonsutaPotaru/Services/CollectionCapacity.cs) | — | 0 | 0 | fait (2026-11-28, 62,5 %) |
-| 21 | [Services/ParkHabitats.cs](../MonsutaPotaru/Services/ParkHabitats.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, —) |
-| 22 | [Services/ParkService.cs](../MonsutaPotaru/Services/ParkService.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, 89,3 %) |
-| 23 | [Services/SaveBag.cs](../MonsutaPotaru/Services/SaveBag.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, 79,5 %) |
-| 24 | [wwwroot/js/parc-modele.js](../MonsutaPotaru/wwwroot/js/parc-modele.js) | — | 0 | 0 | fait (2026-11-28, 75,9 %) |
+| 20 | [Data/GtsPokemon.cs](../MonsutaPotaru/Data/GtsPokemon.cs) | — | 0 | 0 | fait (2026-11-28, 0,0 %) |
+| 21 | [Services/CollectionCapacity.cs](../MonsutaPotaru/Services/CollectionCapacity.cs) | — | 0 | 0 | fait (2026-11-28, 62,5 %) |
+| 22 | [Services/ParkHabitats.cs](../MonsutaPotaru/Services/ParkHabitats.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, —) |
+| 23 | [Services/ParkService.cs](../MonsutaPotaru/Services/ParkService.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, 89,3 %) |
+| 24 | [Services/SaveBag.cs](../MonsutaPotaru/Services/SaveBag.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, 79,5 %) |
+| 25 | [wwwroot/js/parc-modele.js](../MonsutaPotaru/wwwroot/js/parc-modele.js) | — | 0 | 0 | fait (2026-11-28, 75,9 %) |
 <!-- file-mutants:fin -->
 
 ### Résultats
@@ -188,6 +189,9 @@ rapports n'ont pas été gardés, d'où les comptes et empreintes manquants.
 | 2026-11-26 | [Services/ParkLandscapes.cs](../MonsutaPotaru/Services/ParkLandscapes.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Park` | — | — | — | — | — | — | score du fichier non noté (voir la ligne au-dessus) ; survivants sans intérêt : textes et couleurs |
 | 2026-11-28 | [Services/CollectionCapacity.cs](../MonsutaPotaru/Services/CollectionCapacity.cs) | `FullyQualifiedName~CollectionCapacity` | 62,5 % | 25 | 10 | 5 | 0 | `fc6437776a` | essai du script ; seuls les tests de `CollectionCapacity` (passe du 25 : toute la suite), d'où 2 non couverts de plus ; restent `IsFull` (l. 11), le filtre du propriétaire (l. 38), les messages de `SaveFullMessage` (l. 61-72) |
 | 2026-11-28 | [wwwroot/js/parc-modele.js](../MonsutaPotaru/wwwroot/js/parc-modele.js) | `parc-modele.test.mjs (node:test)` | 75,9 % | 521 | 184 | 4 | 72 | `b76b35943d` | |
+| 2026-11-28 | [Data/GtsPokemon.cs](../MonsutaPotaru/Data/GtsPokemon.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Gts\|FullyQualifiedName~MonsutaPotaru.Tests.StoredWorld\|FullyQualifiedName~MonsutaPotaru.Tests.Cobblemon` | 0,0 % | 0 | 6 | 0 | 0 | `7982a6f14b` | valeurs par défaut (`= ""`) des colonnes, toujours remplies avant l'écriture : équivalents |
+| 2026-11-28 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Gts\|FullyQualifiedName~MonsutaPotaru.Tests.StoredWorld\|FullyQualifiedName~MonsutaPotaru.Tests.Cobblemon` | 61,7 % | 293 | 116 | 90 | 39 | `898f30f8a2` | avant |
+| 2026-11-28 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Gts\|FullyQualifiedName~MonsutaPotaru.Tests.StoredWorld\|FullyQualifiedName~MonsutaPotaru.Tests.Cobblemon` | 82,0 % | 440 | 47 | 50 | 1 | `898f30f8a2` | après ; restent : textes et journalisation, sprites (`♀`, chromatique) des vues, bornes de l'heure d'expiration (`<` / `<=` à la milliseconde), égalités d'ordre (`ThenBy` sur l'id), mutants équivalents (bornes des boucles sur les cases, tables de `PersonalOf`, `??` de `MaxSpeciesID`, clone d'un Pokémon déjà au bon format), cases protégées (aucun jeu testé n'en a), conflits de concurrence (`TrySaveAsync` faux, non provoqués), `GtsExpiry` ; voir `multijoueurs.md`, « GTS » |
 <!-- resultats-mutants:fin -->
 
 ## Notes

@@ -366,9 +366,15 @@ function Invoke-Mutants {
             Write-Host ("  l. {0,-5} {1,-10} {2} : {3}" -f $m.location.start.line, $m.status, $m.mutatorName, $remplacement)
         }
 
-        $doublon = $existantes | Where-Object { $_[0] -eq $date -and (Get-RelatifDuLien $_[1]) -eq $relatif -and $_[8].Trim("``") -eq $empreinte }
+        # Le même rapport donné deux fois : même jour, même fichier, même empreinte et mêmes comptes. Une seconde passe
+        # après de nouveaux tests garde l'empreinte (le code muté n'a pas changé) mais pas les comptes.
+        $cellules = @($date, $relatif, "$(Format-Nombre $score "0.0") %", "$tues", "$($compte["Survived"])", "$($compte["NoCoverage"])",
+            "$($compte["Timeout"])", $empreinte)
+        $doublon = $existantes | Where-Object {
+            (@($_[0], (Get-RelatifDuLien $_[1]), $_[3], $_[4], $_[5], $_[6], $_[7], $_[8].Trim("``")) -join "|") -eq ($cellules -join "|")
+        }
         if ($doublon) { Write-Host "  (déjà dans le suivi)"; continue }
-        $section += "`n| $date | $(Format-Lien $relatif) | $cellTests | $(Format-Nombre $score "0.0") % | $($tues) | $($compte["Survived"]) | $($compte["NoCoverage"]) | $($compte["Timeout"]) | ``$empreinte`` | |"
+        $section += "`n| $date | $(Format-Lien $relatif) | $cellTests | $($cellules[2]) | $($cellules[3]) | $($cellules[4]) | $($cellules[5]) | $($cellules[6]) | ``$empreinte`` | |"
         $ajoutees++
     }
     if ($ajoutees -eq 0 -and -not ($json.files.PSObject.Properties | Select-Object -First 1)) {
