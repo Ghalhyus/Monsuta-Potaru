@@ -143,7 +143,7 @@ Le statut vient de la dernière ligne des résultats pour ce fichier.
 <!-- file-mutants:debut -->
 | # | Fichier | Pire CRAP | CRAP > 30 | À risque | Statut |
 |---:|---|---|---:|---:|---|
-| 1 | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 480 (`EndText`) | 10 | 8 | à faire |
+| 1 | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 480 (`EndText`) | 10 | 8 | fait (2026-11-28, 97,8 %) |
 | 2 | [Services/Ribbons.cs](../MonsutaPotaru/Services/Ribbons.cs) | 190 (`Has`) | 1 | 0 | à faire |
 | 3 | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | 122 (`Atom`) | 2 | 0 | à faire |
 | 4 | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 114 (`Name`) | 4 | 0 | à faire |
@@ -192,6 +192,8 @@ rapports n'ont pas été gardés, d'où les comptes et empreintes manquants.
 | 2026-11-28 | [Data/GtsPokemon.cs](../MonsutaPotaru/Data/GtsPokemon.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Gts\|FullyQualifiedName~MonsutaPotaru.Tests.StoredWorld\|FullyQualifiedName~MonsutaPotaru.Tests.Cobblemon` | 0,0 % | 0 | 6 | 0 | 0 | `7982a6f14b` | valeurs par défaut (`= ""`) des colonnes, toujours remplies avant l'écriture : équivalents |
 | 2026-11-28 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Gts\|FullyQualifiedName~MonsutaPotaru.Tests.StoredWorld\|FullyQualifiedName~MonsutaPotaru.Tests.Cobblemon` | 61,7 % | 293 | 116 | 90 | 39 | `898f30f8a2` | avant |
 | 2026-11-28 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Gts\|FullyQualifiedName~MonsutaPotaru.Tests.StoredWorld\|FullyQualifiedName~MonsutaPotaru.Tests.Cobblemon` | 82,0 % | 440 | 47 | 50 | 1 | `898f30f8a2` | après ; restent : textes et journalisation, sprites (`♀`, chromatique) des vues, bornes de l'heure d'expiration (`<` / `<=` à la milliseconde), égalités d'ordre (`ThenBy` sur l'id), mutants équivalents (bornes des boucles sur les cases, tables de `PersonalOf`, `??` de `MaxSpeciesID`, clone d'un Pokémon déjà au bon format), cases protégées (aucun jeu testé n'en a), conflits de concurrence (`TrySaveAsync` faux, non provoqués), `GtsExpiry` ; voir `multijoueurs.md`, « GTS » |
+| 2026-11-28 | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Battle` | 23,1 % | 166 | 443 | 123 | 4 | `3630a6c0ec` | avant ; seuls tests : 25 combats au hasard (« aucune ligne non traduite »), aucune phrase ni état du terrain vérifiés ; 32 min sur 10 cœurs |
+| 2026-11-28 | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Battle` | 97,8 % | 717 | 13 | 3 | 3 | `3630a6c0ec` | après (`BattleViewTests`, 303 cas sans le simulateur) ; restent, tous équivalents ou inaccessibles : bras de `StatusText` (`brn`, `frz`, `psn`, `tox`) et `("", "")` de `HealText` qui donnent la même phrase que le cas par défaut, valeurs de `Effect(null)`, `SideOf` / `De` / `Capital` / `colon <= 0` sur un texte vide, `^=` de Balance (deux lignes au plus), `?? ""` sans `[of]` (Showdown le donne toujours) ; 27 min sur 10 cœurs ; voir `combats.md`, « Tests » |
 <!-- resultats-mutants:fin -->
 
 ## Notes

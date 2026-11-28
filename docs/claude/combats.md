@@ -124,6 +124,15 @@ README : « Combats ».
 
 ## Tests
 - Les tests de combat lancent le vrai simulateur (`BattleTests.Showdown()` : échec clair s'il n'est pas installé ; il faut Node 22+).
+- La traduction (`BattleView`) se teste sans lui : `BattleViewTests` donne des lignes du protocole écrites à la main
+  (Sacha / Pika contre Ondine / Abo) et compare la phrase entière, l'animation, le côté (`Mine`) et le terrain (PV,
+  statut, Pokémon restants, météo, issue). Une nouvelle phrase de `BattleView` : un cas dans la théorie de son genre ; une
+  ligne passée sous silence : `QuietLines_ShowNothing`. Les combats au hasard (`RandomBattles_…`) ne vérifient que
+  l'absence de ligne non traduite : seuls, ils laissaient 23 % de mutants tués (Stryker, 2026-11-28) ; 97,8 % avec
+  `BattleViewTests`. Restent des équivalents : bras de `StatusText` (`brn`, `frz`, `psn`, `tox`) qui donnent la même
+  phrase que le cas par défaut, textes vides, `[of]` absent (Showdown le donne toujours). Une passe Stryker sur ce fichier
+  prend 30 min sur 10 cœurs : chaque mutant relance les combats au hasard, qui couvrent tout.
+- Les PV d'une ligne portent aussi le statut (« 70/110 brn ») : une ligne de PV sans statut l'efface (`SetHp`).
 - Le simulateur tire au hasard (coups critiques, précision) : un test qui attend un menu choisit des attaques sans
   dégâts (`BattlesPageTests` : Sécrétion contre Groz'Yeux). Un K.O. force un remplacement, sans menu ni ABANDONNER (échec en
   CI le 2026-11-13 : Balayage critique de Férosinge sur Chenipan niveau 4).
