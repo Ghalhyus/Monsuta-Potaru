@@ -121,6 +121,22 @@ README : « Living dex ». Jeux et modes : `LivingDexGames` (`Services/LivingDex
 - `LivingDexService.ProgressAsync` : chaque living dex dans tous ses modes, même comptage que `ListAsync` / `GetAsync`
   (une lecture par sauvegarde). Moyennes et règles : `statistiques.md`.
 
+## Tests
+- Test de mutation de `LivingDexService.cs` (2026-11-28, `docs/qualite-tests.md`) : 80,2 % → 86,2 % (Stryker ; plus en
+  réalité, voir plus bas). Règles :
+  - **toujours un autre joueur avec des lignes du même genre** : une sauvegarde d'Ondine (pas proposée à Sacha, ses
+    Pokémon ne comptent pas dans le living dex de Sacha), un global d'Ondine (il ne bloque pas celui de Sacha) ;
+  - refus : `Assert.Equal(new LivingDexResult(false, "…"), …)` ;
+  - ordre : plusieurs exemplaires d'une espèce (Dracaufeu de Let's Go), dépôts à des heures différentes pour le global ;
+  - formes lues dans les octets (Gigamax, Méga-Rayquaza, gemme tenue, décoration de Charmilly) : déposer de vrais `PK6` /
+    `PK8` (`GlobalLivingDexTests.Pokemon<T>`) ; une gemme tenue par une autre espèce ne remplit pas la Méga
+    (`OmegaRubyWithoutMegas`) ;
+  - numéros régionaux : une case où le numéro du jeu diffère de l'index (401e case d'Épée : Ramoloss, n° 1 de l'Isolarmure).
+- `All` est un champ statique : Stryker ne voit pas les mutants de ses chaînes (noms, jaquettes, dossiers), le champ est
+  déjà initialisé. Le test `Games_NamedForThePlayer_CoversAndSpriteFoldersFetchedByImagesPy` les attrape, vérifié en
+  remplaçant une jaquette par `""` à la main.
+- Pas testable : une sauvegarde d'Écarlate / Violet proposée à la création (`Generation <= 9`), aucune n'étant lisible.
+
 ## Images et jaquettes
 - Les tests n'exigent **pas** ces images (la CI les copie du VPS, qui ne les reçoit qu'au déploiement) : tester le chemin,
   pas la présence.

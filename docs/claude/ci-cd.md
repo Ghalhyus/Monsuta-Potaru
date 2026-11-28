@@ -114,6 +114,10 @@
     mutate filter » puis « N total mutants will be tested » (environ 600 pour deux fichiers). Sans `stryker-config.json`
     (vu le 2026-11-26 : fichier pas écrit), Stryker part sans erreur sur tout le site (près de 12 000 mutants, des heures) :
     l'arrêter. La barre de progression ne s'écrit pas dans un journal redirigé.
+  - **Champs statiques** (`static readonly` initialisé par une liste, `GameInfo.GetStrings`) : Stryker.NET les compte
+    « survivants » même quand un test les verrait, le champ étant initialisé avant que le mutant soit activé (vu le
+    2026-11-28 : 48 chaînes de `LivingDexGames.All`). Les vérifier à la main dans la copie (une valeur remplacée, le test
+    lancé), puis le noter dans le suivi.
   - Des `Timeout` sur des lignes sans effet (journalisation, textes) viennent de la machine (seuil calculé sur la première
     passe de tests) : Stryker les compte comme tués. Comparer avec une passe précédente, mutant par mutant (fichier, ligne,
     colonne, mutation), avant de croire à un progrès.

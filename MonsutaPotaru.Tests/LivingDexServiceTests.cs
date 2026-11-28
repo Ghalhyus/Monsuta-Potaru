@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using PKHeX.Core;
@@ -605,6 +606,59 @@ public sealed class LivingDexServiceTests : IDisposable
     }
 
     [Fact]
+    public void Games_NamedForThePlayer_CoversAndSpriteFoldersFetchedByImagesPy()
+    {
+        // Jaquettes et dossiers de sprites que outils/images.py télécharge (les images ne sont pas dans le dépôt)
+        var script = File.ReadAllText(Path.Combine(RealSavesTests.WebRoot(), "..", "..", "outils", "images.py"));
+        var covers = Regex.Matches(script, "\"([a-z0-9-]+)\": \"File:").Select(m => m.Groups[1].Value).ToHashSet();
+        var folders = Regex.Matches(script, "\"([a-z0-9-]+)\": \\(\"generation-").Select(m => m.Groups[1].Value).ToHashSet();
+        Assert.Equal(LivingDexGames.All.Count, covers.Count);
+        Assert.All(LivingDexGames.All, g =>
+        {
+            Assert.Matches("^(Pokémon|Légendes Pokémon :) [A-ZÉ]", g.Name);
+            Assert.NotEqual("", g.Region);
+            var cover = Regex.Match(g.Cover, "^images/livingdex/jaquettes/([a-z0-9-]+)\\.png$");
+            Assert.True(cover.Success && covers.Contains(cover.Groups[1].Value), $"{g.Name} : jaquette {g.Cover}");
+            if (g.SpriteFolder is { } folder)
+                Assert.Contains(Regex.Match(folder, "^images/livingdex/([a-z0-9-]+)/$").Groups[1].Value, folders);
+        });
+        Assert.Equal(LivingDexGames.All.Count, LivingDexGames.All.Select(g => g.Name).Distinct().Count());
+        Assert.Equal(LivingDexGames.All.Count, LivingDexGames.All.Select(g => g.Cover).Distinct().Count());
+        Assert.Equal(("Kalos", "Hisui"), (LivingDexGames.Get(LivingDexGame.Y).Region, LivingDexGames.Get(LivingDexGame.LegendsArceus).Region));
+    }
+
+    [Fact]
+    public void ModesAndFormNames_ShownToThePlayer()
+    {
+        LivingDexMode[] modes = [LivingDexMode.Regional, LivingDexMode.National, LivingDexMode.Complete, LivingDexMode.Ultimate];
+        Assert.Equal(["Régional", "National", "Complet", "Ultime"], modes.Select(LivingDexGames.ModeName));
+        Assert.False(new LivingDexModeProgress(LivingDexMode.National, 0, 0).Complete); // rien à remplir : pas complet
+
+        // La forme dans le nom : en Complet seulement
+        var sun = LivingDexGames.Get(LivingDexGame.Sun);
+        Assert.Equal("Zygarde", LivingDexGames.Name(sun, new(718, 0), LivingDexMode.National));
+        var platinum = LivingDexGames.Get(LivingDexGame.Platinum);
+        Assert.Equal("Cheniti (cape Plante)", LivingDexGames.Name(platinum, new(412, 0), LivingDexMode.Complete));
+        var sword = LivingDexGames.Get(LivingDexGame.Sword);
+        Assert.Equal(["Lait Vanille", "Lait Ruby", "Lait Matcha", "Lait Menthe", "Lait Citron", "Lait Salé", "Mélange Ruby", "Mélange Caramel", "Mélange Tricolore"],
+            LivingDexGames.Slots(sword, LivingDexMode.Complete).Where(s => s.Species == 869 && !s.Gigamax)
+                .Select(s => LivingDexGames.Name(sword, s, LivingDexMode.Complete)["Charmilly (".Length..^1]));
+
+        // Pikachu Cosplayeur : n'importe quel costume, jusqu'au dernier ; pas le Pikachu ordinaire
+        var omegaRuby = LivingDexGames.Get(LivingDexGame.OmegaRuby);
+        var cosplay = LivingDexGames.Slots(omegaRuby, LivingDexMode.Complete).Single(s => s.Species == 25 && s.FormsFrom != 0);
+        Assert.True(LivingDexGames.Fills(cosplay, 25, cosplay.Form, LivingDexMode.Complete));
+        Assert.False(LivingDexGames.Fills(cosplay, 25, 0, LivingDexMode.Complete));
+
+        // Légendes Arceus : Farfuret et Farfuret de Hisui, chacun sa case
+        var arceus = LivingDexGames.Get(LivingDexGame.LegendsArceus);
+        Assert.Equal(["Farfuret", "Farfuret de Hisui"], LivingDexGames.Slots(arceus, LivingDexMode.Complete).Where(s => s.Species == 215)
+            .Select(s => LivingDexGames.Name(arceus, s, LivingDexMode.Complete)));
+        // Noms des formes de Let's Go lus comme dans son jeu (casquettes de Pikachu en 7e)
+        Assert.Equal((EntityContext.Gen7b, EntityContext.Gen7), (LivingDexGames.ContextOf(LivingDexGames.Get(LivingDexGame.LetsGoPikachu)), LivingDexGames.ContextOf(sun)));
+    }
+
+    [Fact]
     public void ThirdGeneration_Sprites_AndCovers()
     {
         Assert.Equal("images/livingdex/rubis-saphir/", LivingDexGames.Get(LivingDexGame.Sapphire).SpriteFolder);
@@ -618,9 +672,11 @@ public sealed class LivingDexServiceTests : IDisposable
     [Fact]
     public async Task Create_OnePerGame_OneSaveForOne()
     {
+        await Store("ondine", "argent.sav"); // pas proposée à Sacha
         var red = await Store("sacha", "rouge.sav");
         await Store("sacha", "epee.sav");
         Assert.Equal(2, (await _dex.ListCandidatesAsync("sacha")).Count);
+        Assert.Equal(new LivingDexResult(false, "Le living dex global n'a pas de sauvegarde."), await _dex.CreateAsync("sacha", red, LivingDexGame.Global));
         Assert.True((await _dex.CreateAsync("sacha", (await _saves.ListAsync("sacha")).Single(s => s.FileName == "epee.sav").Id, LivingDexGame.Sword)).Ok);
 
         var candidate = Assert.Single(await _dex.ListCandidatesAsync("sacha"));
@@ -631,14 +687,14 @@ public sealed class LivingDexServiceTests : IDisposable
         Assert.False((await _dex.CreateAsync("ondine", red, LivingDexGame.Red)).Ok); // pas la sienne
         var created = await _dex.CreateAsync("sacha", red, LivingDexGame.Red);
         Assert.True(created.Ok, created.Message);
-        Assert.Equal("Cette sauvegarde a déjà un living dex.", (await _dex.CreateAsync("sacha", red, LivingDexGame.Blue)).Message);
+        Assert.Equal(new LivingDexResult(false, "Cette sauvegarde a déjà un living dex."), await _dex.CreateAsync("sacha", red, LivingDexGame.Blue));
         Assert.Empty(await _dex.ListCandidatesAsync("sacha")); // sauvegarde déjà liée
 
         // Une seconde partie de Rouge / Bleu : seul Bleu reste possible.
         var blue = await Store("sacha", "bleu.sav");
         Assert.Equal([LivingDexGame.Blue], Assert.Single(await _dex.ListCandidatesAsync("sacha")).Games);
-        Assert.Equal("Tu as déjà un living dex Pokémon Rouge : supprime-le pour en créer un autre.",
-            (await _dex.CreateAsync("sacha", blue, LivingDexGame.Red)).Message);
+        Assert.Equal(new LivingDexResult(false, "Tu as déjà un living dex Pokémon Rouge : supprime-le pour en créer un autre."),
+            await _dex.CreateAsync("sacha", blue, LivingDexGame.Red));
         Assert.True((await _dex.CreateAsync("sacha", blue, LivingDexGame.Blue)).Ok);
 
         Assert.Equal(["Pokémon Rouge", "Pokémon Bleu", "Pokémon Épée"], (await _dex.ListAsync("sacha", LivingDexMode.Regional)).Select(d => d.Game.Name));
@@ -651,12 +707,18 @@ public sealed class LivingDexServiceTests : IDisposable
         Assert.False(await _dex.DeleteAsync("ondine", created.Id!.Value));
         Assert.True(await _dex.DeleteAsync("sacha", created.Id!.Value));
         Assert.Equal([LivingDexGame.Red], Assert.Single(await _dex.ListCandidatesAsync("sacha")).Games); // Bleu reste pris
+
+        // Sauvegarde devenue illisible : plus proposée, sans bloquer la liste
+        using (var db = _db.NewContext())
+            await db.StoredSaves.Where(s => s.Id == red).ExecuteUpdateAsync(s => s.SetProperty(x => x.Data, new byte[16]));
+        Assert.Empty(await _dex.ListCandidatesAsync("sacha"));
     }
 
     [Fact]
     public async Task Counts_ThePokemonOfTheSave_WithTheirPlace()
     {
         var red = await Store("sacha", "rouge.sav");
+        await Store("ondine", "bleu.sav"); // ses Pokémon ne comptent pas dans le Rouge de Sacha
         var id = (await _dex.CreateAsync("sacha", red, LivingDexGame.Red)).Id!.Value;
 
         var view = await _dex.GetAsync("sacha", id, LivingDexMode.Complete); // pas proposé en 1re génération : Régional
@@ -670,8 +732,17 @@ public sealed class LivingDexServiceTests : IDisposable
             pokemon = db.BankPokemon.Where(p => p.StoredSaveId == red).OrderBy(p => p.Position)
                 .Select(p => new { p.Species, p.Id, p.Location }).AsEnumerable().Select(p => (p.Species, p.Id, p.Location)).ToList();
         var species = pokemon.Select(p => p.Species).Distinct().ToList();
+        using (var db = _db.NewContext())
+            Assert.Contains(db.BankPokemon.Where(p => p.OwnerId == "ondine").Select(p => p.Species).ToList(), s => !species.Contains(s));
         Assert.Equal(species.Count, view.Owned);
-        Assert.Equal(species.Count, Assert.Single(await _dex.ListAsync("sacha", LivingDexMode.Regional)).Owned);
+        var card = Assert.Single(await _dex.ListAsync("sacha", LivingDexMode.Regional));
+        Assert.Equal(species.Count, card.Owned);
+        // Nom du dresseur et du fichier pour le joueur ; le dresseur seul sur sa page publique
+        string trainer;
+        using (var db = _db.NewContext())
+            trainer = db.StoredSaves.Single(s => s.Id == red).TrainerName;
+        Assert.Equal(($"{trainer} · rouge.sav", trainer), (card.SaveLabel, card.PublicSaveLabel));
+        Assert.Equal(($"{trainer} · rouge.sav", trainer), (view.SaveLabel, view.PublicSaveLabel));
 
         // Chaque espèce possédée : son premier exemplaire (équipe, puis boîtes), en couleur ; les autres manquent.
         var first = pokemon.First();
@@ -697,6 +768,8 @@ public sealed class LivingDexServiceTests : IDisposable
         var national = (await _dex.GetAsync("sacha", id))!;
         Assert.Equal([LivingDexMode.Regional, LivingDexMode.National, LivingDexMode.Complete], johto.Modes);
         Assert.Equal(LivingDexMode.Regional, johto.Mode);
+        // Ultime : pas pour un jeu, il s'ouvre en National (pas dans son premier mode)
+        Assert.Equal(LivingDexMode.National, (await _dex.GetAsync("sacha", id, LivingDexMode.Ultimate))!.Mode);
 
         // Complet : les 26 lettres de Zarbi en plus ; un Zarbi de la sauvegarde ne remplit que la case de sa lettre.
         var complete = (await _dex.GetAsync("sacha", id, LivingDexMode.Complete))!;
@@ -977,6 +1050,10 @@ public sealed class LivingDexServiceTests : IDisposable
         var charizard = complete.Entries.Where(e => e.Species == 6).ToList();
         Assert.Equal(["Dracaufeu", "Méga-Dracaufeu X", "Méga-Dracaufeu Y"], charizard.Select(e => e.Name));
         Assert.True(charizard[0].Owned); // le premier Dracaufeu reste à sa case
+        int firstCharizard;
+        using (var db = _db.NewContext())
+            firstCharizard = db.BankPokemon.Where(p => p.StoredSaveId == candidate.SaveId && p.Species == 6).OrderBy(p => p.Position).First().Id;
+        Assert.Equal(firstCharizard, charizard[0].BankId); // le premier dans l'ordre de la sauvegarde
         Assert.Equal((x, xNote, y, yNote), (charizard[1].Owned, charizard[1].Note, charizard[2].Owned, charizard[2].Note));
         Assert.Equal(1 + (x ? 1 : 0) + (y ? 1 : 0), charizard.Select(e => e.BankId).Where(b => b is not null).Distinct().Count());
         Assert.Equal("il faut un Alakazam de plus et l'Alakazamite dans le sac", complete.Entries.Single(e => e.Name == "Méga-Alakazam").Note);
@@ -988,7 +1065,10 @@ public sealed class LivingDexServiceTests : IDisposable
     }
 
     /// <summary>Épée de l'utilisateur, avec des Dracaufeu en boîte (PID propre au dresseur), avec ou sans facteur Gigamax.</summary>
-    private static byte[] SwordWith(string owner, params bool[] gigamax)
+    private static byte[] SwordWith(string owner, params bool[] gigamax) => SwordWith(owner, 6, gigamax);
+
+    /// <summary>Épée de l'utilisateur, avec des Pokémon de cette espèce en boîte, avec ou sans facteur Gigamax.</summary>
+    private static byte[] SwordWith(string owner, ushort species, params bool[] gigamax)
     {
         Assert.True(SaveUtil.TryGetSaveFile(RealSave("epee.sav"), out var sav, "epee.sav"));
         var free = Enumerable.Range(0, sav!.SlotCount).Where(i => sav.GetBoxSlotAtIndex(i).Species == 0).ToList();
@@ -996,7 +1076,7 @@ public sealed class LivingDexServiceTests : IDisposable
         {
             var pk = new PK8
             {
-                Species = 6, Version = GameVersion.SW, Language = (int)LanguageID.French, OriginalTrainerName = "Celestia",
+                Species = species, Version = GameVersion.SW, Language = (int)LanguageID.French, OriginalTrainerName = "Celestia",
                 TID16 = 4242, PID = (uint)(0x60600000 + owner.Length * 16 + n), MetLevel = 50, Move1 = 33, CanGigantamax = gigamax[n],
             };
             pk.CurrentLevel = 50;
@@ -1028,10 +1108,81 @@ public sealed class LivingDexServiceTests : IDisposable
         var galar = (await _dex.GetAsync("sacha", id, LivingDexMode.Regional))!;
         Assert.Equal((584, 1, "Galar", (ushort)810), (galar.Entries.Count, galar.Entries[0].Number, galar.Entries[0].Section, galar.Entries[0].Species));
         Assert.Equal("Couronneige", galar.Entries[^1].Section);
+        // Chaque Pokédex du DLC recommence : Ramoloss est le n° 1 de l'Isolarmure, Sylveroy le n° 210 de la Couronneige
+        Assert.Equal((1, "Isolarmure", (ushort)79), (galar.Entries[400].Number, galar.Entries[400].Section, galar.Entries[400].Species));
+        Assert.Equal((210, (ushort)898), (galar.Entries[^1].Number, galar.Entries[^1].Species));
         var national = (await _dex.GetAsync("sacha", id))!;
         Assert.Equal(664, national.Entries.Count);
+        Assert.All(national.Entries, e => Assert.Null(e.Section)); // les sections : en Régional seulement
         Assert.Equal(139, national.Owned); // 138 espèces dans la sauvegarde, et le Dracaufeu
         Assert.True(complete.Owned > 0);
+    }
+
+    [Fact]
+    public async Task Sword_GigamaxPikachu_ItsFactorReadToo()
+    {
+        // Pikachu n'a le Gigamax que sous sa forme de base (pas ses casquettes) : le facteur se lit quand même
+        var result = await _saves.AddAsync("sacha", "epee.sav", SwordWith("sacha", 25, true, true));
+        Assert.True(result.Ok, result.Message);
+        var id = (await _dex.CreateAsync("sacha", Assert.Single(await _dex.ListCandidatesAsync("sacha")).SaveId, LivingDexGame.Sword)).Id!.Value;
+        var complete = (await _dex.GetAsync("sacha", id, LivingDexMode.Complete))!;
+        Assert.Equal((true, "avec le facteur Gigamax"), complete.Entries.Where(e => e.Name == "Pikachu Gigamax").Select(e => (e.Owned, e.Note)).Single());
+    }
+
+    /// <summary>
+    /// Rubis Oméga de l'utilisateur, son Rayquaza sans Draco-Ascension, et un Pikachu en boîte qui tient la Dracaufite X
+    /// (PID propre au dresseur).
+    /// </summary>
+    private static byte[] OmegaRubyWithoutMegas()
+    {
+        Assert.True(SaveUtil.TryGetSaveFile(RealSave("rubis-omega.sav"), out var sav, "rubis-omega.sav"));
+        static void Forget(PKM pk)
+        {
+            if (pk.Move1 == (ushort)Move.DragonAscent) pk.Move1 = 33;
+            if (pk.Move2 == (ushort)Move.DragonAscent) pk.Move2 = 33;
+            if (pk.Move3 == (ushort)Move.DragonAscent) pk.Move3 = 33;
+            if (pk.Move4 == (ushort)Move.DragonAscent) pk.Move4 = 33;
+            pk.RefreshChecksum();
+        }
+        var rayquazas = 0;
+        for (var i = 0; i < sav!.PartyCount; i++)
+            if (sav.GetPartySlotAtIndex(i) is { Species: LivingDexGames.Rayquaza } pk)
+            {
+                Forget(pk);
+                sav.SetPartySlotAtIndex(pk, i);
+                rayquazas++;
+            }
+        for (var i = 0; i < sav.SlotCount; i++)
+            if (sav.GetBoxSlotAtIndex(i) is { Species: LivingDexGames.Rayquaza } pk)
+            {
+                Forget(pk);
+                sav.SetBoxSlotAtIndex(pk, i);
+                rayquazas++;
+            }
+        Assert.True(rayquazas > 0);
+        var pikachu = new PK6
+        {
+            Species = 25, Version = GameVersion.OR, Language = (int)LanguageID.French, OriginalTrainerName = "Celestia", TID16 = 4242,
+            PID = 0x02500001, MetLevel = 30, Move1 = 33, HeldItem = 660, // Dracaufite X
+        };
+        pikachu.CurrentLevel = 30;
+        pikachu.ClearNickname();
+        pikachu.RefreshChecksum();
+        sav.SetBoxSlotAtIndex(pikachu, Enumerable.Range(0, sav.SlotCount).First(i => sav.GetBoxSlotAtIndex(i).Species == 0));
+        return sav.Write().ToArray();
+    }
+
+    [Fact]
+    public async Task OmegaRuby_MegaStoneOnlyForItsSpecies_MegaRayquazaNeedsDragonAscent()
+    {
+        var result = await _saves.AddAsync("sacha", "rubis-omega.sav", OmegaRubyWithoutMegas());
+        Assert.True(result.Ok, result.Message);
+        var id = (await _dex.CreateAsync("sacha", Assert.Single(await _dex.ListCandidatesAsync("sacha")).SaveId, LivingDexGame.OmegaRuby)).Id!.Value;
+        var complete = (await _dex.GetAsync("sacha", id, LivingDexMode.Complete))!;
+        (bool, string?) Mega(string name) => complete.Entries.Where(e => e.Name == name).Select(e => (e.Owned, e.Note)).Single();
+        Assert.Equal((false, "il faut un Rayquaza de plus qui connaît Draco-Ascension"), Mega("Méga-Rayquaza"));
+        Assert.Equal((false, "il faut un Dracaufeu de plus avec Dracaufite X"), Mega("Méga-Dracaufeu X")); // tenue par un Pikachu
+        Assert.True(complete.Entries.Single(e => e.Name == "Rayquaza").Owned);
     }
 
     [Fact]

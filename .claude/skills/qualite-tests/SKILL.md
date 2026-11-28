@@ -65,6 +65,8 @@ Lire tout le fichier, puis ranger chaque mutant :
 - **sans intérêt** : textes de journalisation, valeurs par défaut toujours remplacées, sprites ;
 - **équivalent** : ne change rien (bornes de boucles qui lisent une case vide, `??` dont les deux côtés valent pareil,
   bornes d'heure à la milliseconde). Le noter, ne pas l'écrire en test.
+- **survivant d'un champ statique** (liste `static readonly`, `GameInfo.GetStrings`) : Stryker ne le voit pas, même testé.
+  Après la passe « après », remplacer la valeur à la main dans la copie, lancer le test, remettre le fichier (`cmp`).
 
 ## 6. Écrire les tests
 

@@ -151,25 +151,87 @@ public sealed class GlobalLivingDexTests : IDisposable
         Assert.Equal(("8", (string?)null), (Owner(LivingDexMode.Complete, gmax, "Dracaufeu Gigamax"), Owner(LivingDexMode.Complete, gmax, "Dracaufeu")));
     }
 
-    /// <summary>Pokémon déposé dans le stockage interne (PID propre à chacun : pas de doublon).</summary>
-    private async Task Deposit(string owner, ushort species, byte gender = 0, int index = 0, bool shiny = false)
+    /// <summary>Pokémon déposé dans le stockage interne (PID propre à chacun : pas de doublon) ; son numéro en base.</summary>
+    private async Task<int> Deposit(string owner, ushort species, byte gender = 0, int index = 0, bool shiny = false, DateTime? at = null)
     {
         var pk = SaveSessionTests.CreatePk5(species, 10, owner, index);
         pk.Gender = gender;
         if (shiny)
             pk.SetShiny();
+        return await Deposit(owner, pk, at);
+    }
+
+    private async Task<int> Deposit(string owner, PKM pk, DateTime? at = null)
+    {
         pk.RefreshChecksum();
         using var db = _db.NewContext();
-        db.BankPokemon.Add(BankService.CreateEntry(new PokemonInfo(), pk, owner, DateTime.UtcNow));
+        var entry = BankService.CreateEntry(new PokemonInfo(), pk, owner, at ?? DateTime.UtcNow);
+        db.BankPokemon.Add(entry);
         await db.SaveChangesAsync();
+        return entry.Id;
+    }
+
+    /// <summary>Pokémon d'une sauvegarde d'un autre jeu (Méga en 6e génération, Gigamax et Charmilly en 8e).</summary>
+    private static T Pokemon<T>(ushort species, uint pid) where T : PKM, new()
+    {
+        var pk = new T
+        {
+            Species = species, Language = (int)LanguageID.French, OriginalTrainerName = "Sacha", TID16 = 4242, PID = pid,
+            MetLevel = 50, Move1 = 33,
+        };
+        pk.Version = pk is PK8 ? GameVersion.SW : GameVersion.OR;
+        pk.CurrentLevel = 50;
+        pk.ClearNickname();
+        return pk;
+    }
+
+    [Fact]
+    public async Task Global_FirstDepositedFillsTheSlot_ThenTheFirstEntered()
+    {
+        var id = (await _dex.CreateGlobalAsync("sacha")).Id!.Value;
+        var ten = new DateTime(2026, 11, 1, 10, 0, 0, DateTimeKind.Utc);
+        await Deposit("sacha", 1, index: 0, at: ten);
+        var earlier = await Deposit("sacha", 1, index: 1, at: ten.AddHours(-1)); // entré après, mais déposé avant
+        var first = await Deposit("sacha", 4, index: 2, at: ten);
+        await Deposit("sacha", 4, index: 3, at: ten); // même heure : le premier entré garde la case
+
+        var national = (await _dex.GetAsync("sacha", id))!;
+        Assert.Equal((earlier, first), (national.Entries.Single(e => e.Species == 1).BankId, national.Entries.Single(e => e.Species == 4).BankId));
+        Assert.Null(national.Entries.Single(e => e.Species == 7).Location); // case vide : pas de place
+    }
+
+    [Fact]
+    public async Task Global_MegaGigamaxAndDecorations_ReadInTheCopies()
+    {
+        var id = (await _dex.CreateGlobalAsync("sacha")).Id!.Value;
+        var gigamax = Pokemon<PK8>(6, 0x60600001);
+        gigamax.CanGigantamax = true;
+        await Deposit("sacha", gigamax);
+        var rayquaza = Pokemon<PK6>(384, 0x38400001);
+        rayquaza.Move2 = (ushort)Move.DragonAscent;
+        await Deposit("sacha", rayquaza);
+        var stone = Pokemon<PK6>(6, 0x60600002);
+        stone.HeldItem = 660; // Dracaufite X
+        await Deposit("sacha", stone);
+        var alcremie = Pokemon<PK8>(869, 0x86900001);
+        alcremie.FormArgument = 2; // troisième décoration
+        await Deposit("sacha", alcremie);
+
+        var ultimate = (await _dex.GetAsync("sacha", id, LivingDexMode.Ultimate))!;
+        bool Owned(string name) => ultimate.Entries.Single(e => e.Name == name).Owned;
+        string Sweet(byte sweet) => Slots(LivingDexMode.Ultimate).Single(s => s.Species == 869 && s.Form == 0 && s.Sweet == sweet).Name;
+        Assert.Equal((true, true, true), (Owned("Dracaufeu Gigamax"), Owned("Méga-Rayquaza"), Owned("Méga-Dracaufeu X")));
+        Assert.Equal((true, false), (Owned(Sweet(2)), Owned(Sweet(0))));
+        Assert.False(Owned("Méga-Dracaufeu Y"));
     }
 
     [Fact]
     public async Task Global_CountsTheInternalStorage_FirstOfTheList()
     {
+        Assert.True((await _dex.CreateGlobalAsync("ondine")).Ok); // le sien ne compte pas pour Sacha
         var created = await _dex.CreateGlobalAsync("sacha");
         Assert.True(created.Ok, created.Message);
-        Assert.Equal("Tu as déjà un living dex global.", (await _dex.CreateGlobalAsync("sacha")).Message);
+        Assert.Equal(new LivingDexResult(false, "Tu as déjà un living dex global."), await _dex.CreateGlobalAsync("sacha"));
         Assert.Contains(LivingDexGame.Global, await _dex.TakenGamesAsync("sacha"));
 
         await Deposit("sacha", 25, gender: 1);
@@ -179,7 +241,7 @@ public sealed class GlobalLivingDexTests : IDisposable
         await Deposit("ondine", 1); // pas le sien
 
         var national = (await _dex.GetAsync("sacha", created.Id!.Value))!;
-        Assert.Equal(("Stockage interne", 1025, 2), (national.SaveLabel, national.Entries.Count, national.Owned));
+        Assert.Equal(("Stockage interne", "Stockage interne", 1025, 2), (national.SaveLabel, national.PublicSaveLabel, national.Entries.Count, national.Owned));
         Assert.False(national.Entries.Single(e => e.Species == 1).Owned); // le Bulbizarre chromatique ne compte pas
         Assert.Equal("Stockage interne", national.Entries.Single(e => e.Species == 25).Location);
         var ultimate = (await _dex.GetAsync("sacha", created.Id!.Value, LivingDexMode.Ultimate))!;
@@ -196,6 +258,7 @@ public sealed class GlobalLivingDexTests : IDisposable
         var cards = LivingDexGames.Sort(await _dex.ListAsync("sacha", LivingDexMode.Regional), LivingDexSort.Generation, descending: true);
         Assert.Equal([LivingDexGame.Global, LivingDexGame.Red], cards.Select(c => c.Game.Game));
         Assert.Equal((LivingDexMode.National, 2), (cards[0].Mode, cards[0].Owned)); // le Rouge ne compte pas pour le global
+        Assert.Equal(("Stockage interne", "Stockage interne"), (cards[0].SaveLabel, cards[0].PublicSaveLabel));
         Assert.Equal([LivingDexGame.Global], (await _dex.ListAsync("sacha", LivingDexMode.Ultimate)).Select(c => c.Game.Game));
         Assert.Empty(await _dex.NamesBySaveAsync("ondine"));
 
