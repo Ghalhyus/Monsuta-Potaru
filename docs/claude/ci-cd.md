@@ -60,7 +60,20 @@
   - Pour reproduire en local : lancer la suite sur un ou deux cœurs, avec la couverture, plusieurs fois de suite
     (`start "" /affinity 1 /wait /b dotnet test ... --collect:"XPlat Code Coverage"` dans `cmd`).
 - **Qualité des tests**, outils locaux de `dotnet-tools.json` (racine ; `dotnet tool restore` sur un autre poste), lancés à
-  la main, hors CI (rapports ignorés par Git) :
+  la main, hors CI (rapports ignorés par Git). **Suivi dans `docs/qualite-tests.md`**, tenu par `outils\qualite-tests.cmd` :
+  - `crap` fait tout ce qui suit pour ReportGenerator (suite dans `%TEMP%\monsuta-potaru-qualite`, `.trx` gardé pour
+    nommer un test en échec), réécrit les tableaux CRAP, ajoute une ligne à l'historique et range la file d'attente. Les
+    critères (« à risque », « grandes méthodes bien couvertes ») sont en tête du script et du suivi : les changer aux deux
+    endroits.
+  - `mutants <...\StrykerOutput\<date>\reports\mutation-report.json>` après une passe de Stryker lancée avec le
+    reporter `json` (`"reporters": ["json", "html", "progress"]` dans `stryker-config.json`) : une ligne par fichier muté,
+    filtre des tests lu dans le `stryker-config.json` de la passe (ou `-Tests <filtre>`), survivants et non couverts
+    affichés dans la console (ligne, mutateur, remplacement). Il ne remplit pas la colonne « Notes » : y écrire à la main
+    les survivants laissés exprès et les mutants équivalents (le détail va dans la fiche du sujet).
+  - Le statut de la file d'attente compare l'empreinte du fichier (SHA-256, LF) à celle de la dernière passe : un fichier
+    modifié depuis repasse « à refaire ». Prendre le suivant dans la file pour une séance de mutation.
+  - Seul le contenu entre balises `<!-- <nom>:debut -->` / `<!-- <nom>:fin -->` est réécrit. Une ligne des résultats
+    s'ajoute à la fin du tableau (la dernière ligne d'un fichier donne son statut) ; ne pas les trier.
   - **ReportGenerator** : score CRAP de chaque méthode (complexité² × (1 − couverture)³ + complexité ; à garder sous
     30, viser 10). Il ne le calcule que d'après le format **Cobertura** (celui de coverlet par défaut : la couverture
     ci-dessus sans `Format=opencover` ; l'OpenCover de coverlet n'a pas le score) :
@@ -84,6 +97,11 @@
     par un `stryker-config.json` dans `MonsutaPotaru.Tests` de la copie (`"mutate": [...]`, `"test-case-filter":
     "FullyQualifiedName~MonsutaPotaru.Tests.Park"`), plus rapide aussi. Essai du 2026-11-26 sur les trois services du parc :
     voir `parc.md`, « Tester » ; sur l'inventaire : `inventaire.md`, « Tester ».
+  - Copie : `robocopy <dossier> <copie>\<dossier> /E /XD bin obj TestResults StrykerOutput backups /XF app.db*` pour
+    `MonsutaPotaru`, `MonsutaPotaru.Tests` et `showdown`, plus `MonsutaPotaru.sln` et `dotnet-tools.json`. Sans
+    `backups` et `app.db*` : ce sont les données des joueurs, et leurs chemins dépassent 260 caractères (`Remove-Item`
+    ne les efface plus ; `robocopy <dossier vide> <copie> /MIR` le peut). Avec un `test-case-filter` étroit, une passe
+    sur un petit fichier prend 2 min (`CollectionCapacity`, 2026-11-28).
   - **Vérifier le filtre dans les premières minutes** : le journal dit « N mutants got status Ignored. Reason: Removed by
     mutate filter » puis « N total mutants will be tested » (environ 600 pour deux fichiers). Sans `stryker-config.json`
     (vu le 2026-11-26 : fichier pas écrit), Stryker part sans erreur sur tout le site (près de 12 000 mutants, des heures) :

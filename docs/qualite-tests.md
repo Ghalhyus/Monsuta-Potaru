@@ -1,0 +1,193 @@
+# Qualité des tests
+
+Suivi du score CRAP des méthodes et du test de mutation. Les parties entre balises `<!-- …:debut -->` et
+`<!-- …:fin -->` sont réécrites par `outils\qualite-tests.cmd` ; le reste (cette introduction, la colonne « Notes » des
+résultats, la section « Notes ») s'écrit à la main et reste tel quel.
+
+- `outils\qualite-tests.cmd crap` : toute la suite avec la couverture (2 min environ, dans `%TEMP%`, hors de `bin`),
+  puis ReportGenerator. Il réécrit le score CRAP, ajoute une ligne à l'historique, range la file d'attente des mutants,
+  et le rapport complet est dans `coveragereport/index.html`.
+- `outils\qualite-tests.cmd mutants <...\StrykerOutput\<date>\reports\mutation-report.json>` : après une passe de
+  Stryker (lancée avec `--reporter json`, dans une copie du dépôt : `docs/claude/ci-cd.md`), une ligne par fichier muté
+  dans les résultats, et la liste des survivants dans la console.
+
+**Critères.** CRAP = complexité² × (1 − couverture des lignes)³ + complexité ; une méthode toute couverte vaut sa
+complexité. Une méthode est **à risque** si son CRAP dépasse 30 en étant d'au moins 20 % au-dessus de sa complexité, ou
+s'il dépasse 10 en valant au moins le double de sa complexité : il lui manque des tests. Au-dessus de 30 sans cela, elle
+est seulement grande (grand `switch` de données, page Razor) : à découper, pas à tester davantage. Cible : 10. Code
+écarté : migrations EF, code généré des `[GeneratedRegex]`.
+
+**Score de mutation** = (tués + timeouts) / (tués + timeouts + survivants + non couverts), comme Stryker. Un timeout
+compte comme tué mais vient souvent de la machine (lignes sans effet) : comparer mutant par mutant avec la passe
+précédente avant de croire à un progrès. L'**empreinte** est celle du fichier source muté (fins de ligne ramenées à
+LF) : quand le fichier change, la file d'attente le remet « à refaire ».
+
+## Score CRAP
+
+<!-- crap:debut -->
+Passe du 2026-11-28 16:26, commit `0c110d1 + modifications`, tests : 1176 / 1176. Rapport complet : `coveragereport/index.html`.
+
+**3 522 méthodes**, 66 au-dessus de 30, 354 au-dessus de 10 ; **38 à risque**.
+
+#### Méthodes à risque (38)
+
+| Méthode | Fichier | CRAP | Complexité | Lignes couvertes |
+|---|---|---:|---:|---:|
+| `BattleView.EndText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 480 | 90 | 63,6 % |
+| `BattleView.ActivateText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 438 | 96 | 66,7 % |
+| `BattleView.StartText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 147 | 74 | 76,3 % |
+| `SyncService.DescribeForConsole` | [Services/SyncService.cs](../MonsutaPotaru/Services/SyncService.cs) | 90 | 32 | 61,5 % |
+| `BattleView.CantText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 75 | 30 | 63,2 % |
+| `Chess.OnPieceOrEmptySquare` | [Components/Pages/Chess.razor](../MonsutaPotaru/Components/Pages/Chess.razor) | 58 | 20 | 54,5 % |
+| `BattleView.DamageText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 56 | 40 | 78,3 % |
+| `GtsService.Games` | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 49 | 20 | 58,3 % |
+| `Chess.Highlight` | [Components/Pages/Chess.razor](../MonsutaPotaru/Components/Pages/Chess.razor) | 43 | 24 | 68,2 % |
+| `PokemonSlot.BuildRenderTree` | [Components/Shared/PokemonSlot.razor](../MonsutaPotaru/Components/Shared/PokemonSlot.razor) | 43 | 34 | 80 % |
+| `Gts.Failed` | [Components/Pages/Gts.razor](../MonsutaPotaru/Components/Pages/Gts.razor) | 42 | 6 | 0 % |
+| `HideSeek.LeavingQuestion` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 42 | 6 | 0 % |
+| `HideSeek.NicknamedChanged` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 42 | 6 | 0 % |
+| `HideSeek.Quit` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 42 | 6 | 0 % |
+| `ItemTransferDialog.UnknownProblem` | [Components/Shared/ItemTransferDialog.razor](../MonsutaPotaru/Components/Shared/ItemTransferDialog.razor) | 42 | 6 | 0 % |
+| `WorldFolderPicker.OnWorldChosen` | [Components/Shared/WorldFolderPicker.razor](../MonsutaPotaru/Components/Shared/WorldFolderPicker.razor) | 42 | 6 | 0 % |
+| `BattleView.PrepareText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 40 | 22 | 66,7 % |
+| `CollectionFilterChips.Remove` | [Components/Shared/CollectionFilterChips.razor](../MonsutaPotaru/Components/Shared/CollectionFilterChips.razor) | 39 | 14 | 50 % |
+| `Statistics.BuildRenderTree` | [Components/Pages/Statistics.razor](../MonsutaPotaru/Components/Pages/Statistics.razor) | 35 | 29 | 80,5 % |
+| `BattleView.EndItemText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 33 | 10 | 38,5 % |
+| `GtsService.SourceProblem` | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 32 | 20 | 69,2 % |
+| `Visibility.OnValidSubmitAsync` | [Components/Account/Pages/Manage/Visibility.razor](../MonsutaPotaru/Components/Account/Pages/Manage/Visibility.razor) | 31 | 16 | 61,5 % |
+| `StoredSaveService.SlotTypeName` | [Services/StoredSaveService.cs](../MonsutaPotaru/Services/StoredSaveService.cs) | 30 | 5 | 0 % |
+| `CollectionPicker.get_OrderLabel` | [Components/Shared/CollectionPicker.razor](../MonsutaPotaru/Components/Shared/CollectionPicker.razor) | 27 | 10 | 44,4 % |
+| `Inventory.KindLabel` | [Components/Pages/Inventory.razor](../MonsutaPotaru/Components/Pages/Inventory.razor) | 25 | 9 | 41,7 % |
+| `ParkLandscapes.Expansion` | [Services/ParkLandscapes.cs](../MonsutaPotaru/Services/ParkLandscapes.cs) | 24 | 8 | 36,4 % |
+| `Bank.ShowResult` | [Components/Pages/Bank.razor](../MonsutaPotaru/Components/Pages/Bank.razor) | 22 | 8 | 40 % |
+| `BattleHub.OnRefused` | [Services/Battle/BattleHub.cs](../MonsutaPotaru/Services/Battle/BattleHub.cs) | 20 | 4 | 0 % |
+| `BattleView.SetHpLine` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 20 | 4 | 0 % |
+| `HideSeek.Copy` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 20 | 4 | 0 % |
+| `IdentityRevalidatingAuthenticationStateProvider.ValidateSecurityStampAsync` | [Components/Account/IdentityRevalidatingAuthenticationStateProvider.cs](../MonsutaPotaru/Components/Account/IdentityRevalidatingAuthenticationStateProvider.cs) | 20 | 4 | 0 % |
+| `Inventory.SaveRows` | [Components/Pages/Inventory.razor](../MonsutaPotaru/Components/Pages/Inventory.razor) | 20 | 10 | 53,8 % |
+| `ItemTransferDialog.NoneText` | [Components/Shared/ItemTransferDialog.razor](../MonsutaPotaru/Components/Shared/ItemTransferDialog.razor) | 20 | 4 | 0 % |
+| `PokemonSlot.KeyDown` | [Components/Shared/PokemonSlot.razor](../MonsutaPotaru/Components/Shared/PokemonSlot.razor) | 20 | 4 | 0 % |
+| `Chess.BeforeLeaving` | [Components/Pages/Chess.razor](../MonsutaPotaru/Components/Pages/Chess.razor) | 17 | 6 | 33,3 % |
+| `Chess.ChooseTeam` | [Components/Pages/Chess.razor](../MonsutaPotaru/Components/Pages/Chess.razor) | 16 | 8 | 50 % |
+| `TradePokemon.BuildRenderTree` | [Components/Shared/TradePokemon.razor](../MonsutaPotaru/Components/Shared/TradePokemon.razor) | 16 | 8 | 50 % |
+| `HideSeek.BeforeLeaving` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 12 | 6 | 44,4 % |
+
+#### Grandes méthodes bien couvertes (44)
+
+CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, pas le manque de tests (grands `switch` de données, pages Razor).
+
+| Méthode | Fichier | CRAP | Complexité | Lignes couvertes |
+|---|---|---:|---:|---:|
+| `Ribbons.Has` | [Services/Ribbons.cs](../MonsutaPotaru/Services/Ribbons.cs) | 190 | 190 | 97,7 % |
+| `CompletionFlags.Atom` | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | 122 | 122 | 98 % |
+| `LivingDexGames.Name` | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 114 | 114 | 100 % |
+| `InventoryTransfer.BuildRenderTree` | [Components/Pages/InventoryTransfer.razor](../MonsutaPotaru/Components/Pages/InventoryTransfer.razor) | 110 | 110 | 97,5 % |
+| `Park.BuildRenderTree` | [Components/Pages/Park.razor](../MonsutaPotaru/Components/Pages/Park.razor) | 96 | 96 | 100 % |
+| `ItemTransferDialog.BuildRenderTree` | [Components/Shared/ItemTransferDialog.razor](../MonsutaPotaru/Components/Shared/ItemTransferDialog.razor) | 91 | 86 | 91,1 % |
+| `LivingDexes.BuildRenderTree` | [Components/Pages/LivingDexes.razor](../MonsutaPotaru/Components/Pages/LivingDexes.razor) | 90 | 90 | 97,8 % |
+| `CompletionPage.BuildRenderTree` | [Components/Pages/CompletionPage.razor](../MonsutaPotaru/Components/Pages/CompletionPage.razor) | 88 | 88 | 100 % |
+| `Inventory.BuildRenderTree` | [Components/Pages/Inventory.razor](../MonsutaPotaru/Components/Pages/Inventory.razor) | 76 | 76 | 98 % |
+| `HideSeek.Lobby` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 74 | 74 | 98 % |
+| `LivingDexGames.Forms` | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 74 | 74 | 100 % |
+| `LivingDexGames.FormLabel` | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 72 | 72 | 100 % |
+| `HideSeek.SettingsForm` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 70 | 70 | 96,7 % |
+| `LivingDexGames.FormSuffix` | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 70 | 70 | 95,8 % |
+| `BattleView.FighterText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 68 | 66 | 92,9 % |
+| `Saves.BuildRenderTree` | [Components/Pages/Saves.razor](../MonsutaPotaru/Components/Pages/Saves.razor) | 68 | 58 | 85,5 % |
+| `Breadcrumbs.For` | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 66 | 66 | 100 % |
+| `BattleView.BattleLineText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 60 | 60 | 100 % |
+| `GlobalLivingDex.ShinyLocked` | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | 60 | 60 | 100 % |
+| `LivingDexPage.BuildRenderTree` | [Components/Pages/LivingDexPage.razor](../MonsutaPotaru/Components/Pages/LivingDexPage.razor) | 60 | 58 | 91,2 % |
+| `Chess.BuildRenderTree` | [Components/Pages/Chess.razor](../MonsutaPotaru/Components/Pages/Chess.razor) | 56 | 56 | 100 % |
+| `CompletionList.BuildRenderTree` | [Components/Pages/CompletionList.razor](../MonsutaPotaru/Components/Pages/CompletionList.razor) | 56 | 56 | 96,9 % |
+| `CollectionFilterChips.BuildRenderTree` | [Components/Shared/CollectionFilterChips.razor](../MonsutaPotaru/Components/Shared/CollectionFilterChips.razor) | 55 | 55 | 94,9 % |
+| `RibbonPage.BuildRenderTree` | [Components/Pages/RibbonPage.razor](../MonsutaPotaru/Components/Pages/RibbonPage.razor) | 54 | 54 | 97 % |
+| `GlobalLivingDex.UltimateName` | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | 50 | 50 | 100 % |
+| `Friends.BuildRenderTree` | [Components/Pages/Friends.razor](../MonsutaPotaru/Components/Pages/Friends.razor) | 45 | 44 | 93,1 % |
+| `SortPreferences.ToJson` | [Services/SortPreferences.cs](../MonsutaPotaru/Services/SortPreferences.cs) | 40 | 40 | 100 % |
+| `Collection.BuildRenderTree` | [Components/Pages/Collection.razor](../MonsutaPotaru/Components/Pages/Collection.razor) | 39 | 38 | 92,5 % |
+| `Breadcrumbs.Account` | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 38 | 38 | 93,1 % |
+| `ChessGame.Reaches` | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 38 | 38 | 95 % |
+| `ArdoiseLayout.BuildRenderTree` | [Components/Layout/ArdoiseLayout.razor](../MonsutaPotaru/Components/Layout/ArdoiseLayout.razor) | 37 | 34 | 85,7 % |
+| `CobblemonSave.TryRead` | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 36 | 36 | 98,4 % |
+| `ChessGame.Castles` | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 34 | 34 | 93,3 % |
+| `CobblemonSave.ZipFromFolder` | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 34 | 34 | 100 % |
+| `CompletionGames.For` | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | 34 | 34 | 100 % |
+| `RibbonList.BuildRenderTree` | [Components/Pages/RibbonList.razor](../MonsutaPotaru/Components/Pages/RibbonList.razor) | 34 | 34 | 94,3 % |
+| `BattleView.FailText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 32 | 32 | 93,8 % |
+| `Block.BuildRenderTree` | [Components/Shared/Block.razor](../MonsutaPotaru/Components/Shared/Block.razor) | 32 | 32 | 100 % |
+| `ChessGame.Play` | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 32 | 32 | 100 % |
+| `GtsService.PrepareAsync` | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 32 | 32 | 96,7 % |
+| `HideSeekSettings.get_Error` | [Services/HideSeek/HideSeekDraw.cs](../MonsutaPotaru/Services/HideSeek/HideSeekDraw.cs) | 32 | 32 | 100 % |
+| `InventoryService.TransferItemsAsync` | [Services/InventoryService.cs](../MonsutaPotaru/Services/InventoryService.cs) | 32 | 32 | 92,6 % |
+| `TradeService.PrepareAsync` | [Services/TradeService.cs](../MonsutaPotaru/Services/TradeService.cs) | 32 | 32 | 93,5 % |
+| `Snbt.Word` | [Services/Cobblemon/Snbt.cs](../MonsutaPotaru/Services/Cobblemon/Snbt.cs) | 31 | 30 | 88,9 % |
+<!-- crap:fin -->
+
+### Historique
+
+<!-- historique-crap:debut -->
+| Date | Commit | Tests réussis | Méthodes | CRAP > 30 | CRAP > 10 | À risque | Pire |
+|---|---|---|---:|---:|---:|---:|---|
+| 2026-11-28 16:26 | `0c110d1 + modifications` | 1176 / 1176 | 3 522 | 66 | 354 | 38 | 480 (`BattleView.EndText`) |
+<!-- historique-crap:fin -->
+
+## Test de mutation
+
+### File d'attente
+
+Fichiers C# rangés par pire CRAP (Stryker ne mute pas les `.razor`), puis ceux déjà passés sans méthode au-dessus de 30.
+Le statut vient de la dernière ligne des résultats pour ce fichier.
+
+<!-- file-mutants:debut -->
+| # | Fichier | Pire CRAP | CRAP > 30 | À risque | Statut |
+|---:|---|---|---:|---:|---|
+| 1 | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 480 (`EndText`) | 10 | 8 | à faire |
+| 2 | [Services/Ribbons.cs](../MonsutaPotaru/Services/Ribbons.cs) | 190 (`Has`) | 1 | 0 | à faire |
+| 3 | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | 122 (`Atom`) | 2 | 0 | à faire |
+| 4 | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 114 (`Name`) | 4 | 0 | à faire |
+| 5 | [Services/SyncService.cs](../MonsutaPotaru/Services/SyncService.cs) | 90 (`DescribeForConsole`) | 1 | 1 | à faire |
+| 6 | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 66 (`For`) | 2 | 0 | à faire |
+| 7 | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | 60 (`ShinyLocked`) | 2 | 0 | à faire |
+| 8 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 49 (`Games`) | 3 | 2 | à faire |
+| 9 | [Services/SortPreferences.cs](../MonsutaPotaru/Services/SortPreferences.cs) | 40 (`ToJson`) | 1 | 0 | à faire |
+| 10 | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 38 (`Reaches`) | 3 | 0 | à faire |
+| 11 | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 36 (`TryRead`) | 2 | 0 | à faire |
+| 12 | [Services/HideSeek/HideSeekDraw.cs](../MonsutaPotaru/Services/HideSeek/HideSeekDraw.cs) | 32 (`get_Error`) | 1 | 0 | à faire |
+| 13 | [Services/InventoryService.cs](../MonsutaPotaru/Services/InventoryService.cs) | 32 (`TransferItemsAsync`) | 1 | 0 | à refaire, sans empreinte (2026-11-26, 71,7 %) |
+| 14 | [Services/TradeService.cs](../MonsutaPotaru/Services/TradeService.cs) | 32 (`PrepareAsync`) | 1 | 0 | à faire |
+| 15 | [Services/Cobblemon/Snbt.cs](../MonsutaPotaru/Services/Cobblemon/Snbt.cs) | 31 (`Word`) | 1 | 0 | à faire |
+| 16 | [Services/StoredSaveService.cs](../MonsutaPotaru/Services/StoredSaveService.cs) | 30 (`SlotTypeName`) | 0 | 1 | à faire |
+| 17 | [Services/Battle/BattleHub.cs](../MonsutaPotaru/Services/Battle/BattleHub.cs) | 26 (`Tick`) | 0 | 1 | à faire |
+| 18 | [Services/ParkLandscapes.cs](../MonsutaPotaru/Services/ParkLandscapes.cs) | 24 (`Expansion`) | 0 | 1 | à refaire, sans empreinte (2026-11-26, —) |
+| 19 | [Components/Account/IdentityRevalidatingAuthenticationStateProvider.cs](../MonsutaPotaru/Components/Account/IdentityRevalidatingAuthenticationStateProvider.cs) | 20 (`ValidateSecurityStampAsync`) | 0 | 1 | à faire |
+| 20 | [Services/CollectionCapacity.cs](../MonsutaPotaru/Services/CollectionCapacity.cs) | — | 0 | 0 | fait (2026-11-28, 62,5 %) |
+| 21 | [Services/ParkHabitats.cs](../MonsutaPotaru/Services/ParkHabitats.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, —) |
+| 22 | [Services/ParkService.cs](../MonsutaPotaru/Services/ParkService.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, 89,3 %) |
+| 23 | [Services/SaveBag.cs](../MonsutaPotaru/Services/SaveBag.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, 79,5 %) |
+<!-- file-mutants:fin -->
+
+### Résultats
+
+Les passes du 2026-11-25 et du 2026-11-26 sont reprises des fiches (`ci-cd.md`, `inventaire.md`, `parc.md`) : leurs
+rapports n'ont pas été gardés, d'où les comptes et empreintes manquants.
+
+<!-- resultats-mutants:debut -->
+| Date | Fichier | Tests | Score | Tués | Survivants | Non couverts | Timeouts | Empreinte | Notes |
+|---|---|---|---:|---:|---:|---:|---:|---|---|
+| 2026-11-25 | [Services/CollectionCapacity.cs](../MonsutaPotaru/Services/CollectionCapacity.cs) | toute la suite | 67,5 % | — | 10 | 3 | — | — | 37 mutants ; non couverts : `IsFull`, `Exceeds` quand le total ne change pas, message de `SaveFullMessage` pour une nouvelle version d'une sauvegarde déjà stockée |
+| 2026-11-26 | [Services/InventoryService.cs](../MonsutaPotaru/Services/InventoryService.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Inventory` | 63,5 % | — | — | — | 1 | — | 1re passe ; non couverts de `BuyCollectionSlotsAsync` dus au filtre (testé dans `CollectionCapacityTests`) |
+| 2026-11-26 | [Services/SaveBag.cs](../MonsutaPotaru/Services/SaveBag.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Inventory` | 76,0 % | — | — | — | — | — | 1re passe |
+| 2026-11-26 | [Services/InventoryService.cs](../MonsutaPotaru/Services/InventoryService.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Inventory` | 71,7 % | — | — | — | 43 | — | 2e passe, après les tests ajoutés ; 80,1 % sans `BuyCollectionSlotsAsync` ; survivants laissés exprès : voir `inventaire.md`, « Tester » |
+| 2026-11-26 | [Services/SaveBag.cs](../MonsutaPotaru/Services/SaveBag.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Inventory` | 79,5 % | — | — | — | — | — | 2e passe ; tables des CT de Noir / Blanc, Rubis Oméga, Let's Go, Légendes Z-A non vérifiées |
+| 2026-11-26 | [Services/ParkService.cs](../MonsutaPotaru/Services/ParkService.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Park` | 81,9 % | — | — | — | — | — | 1re passe |
+| 2026-11-26 | [Services/ParkService.cs](../MonsutaPotaru/Services/ParkService.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Park` | 89,3 % | — | — | — | — | — | 2e passe, avant que les messages des refus faute d'argent soient vérifiés en entier ; voir `parc.md`, « Tests automatiques » |
+| 2026-11-26 | [Services/ParkHabitats.cs](../MonsutaPotaru/Services/ParkHabitats.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Park` | — | — | — | — | — | — | score du fichier non noté ; les trois fichiers du parc : 72,9 % puis 77,5 % ; survivants sans intérêt : textes et couleurs |
+| 2026-11-26 | [Services/ParkLandscapes.cs](../MonsutaPotaru/Services/ParkLandscapes.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Park` | — | — | — | — | — | — | score du fichier non noté (voir la ligne au-dessus) ; survivants sans intérêt : textes et couleurs |
+| 2026-11-28 | [Services/CollectionCapacity.cs](../MonsutaPotaru/Services/CollectionCapacity.cs) | `FullyQualifiedName~CollectionCapacity` | 62,5 % | 25 | 10 | 5 | 0 | `fc6437776a` | essai du script ; seuls les tests de `CollectionCapacity` (passe du 25 : toute la suite), d'où 2 non couverts de plus ; restent `IsFull` (l. 11), le filtre du propriétaire (l. 38), les messages de `SaveFullMessage` (l. 61-72) |
+<!-- resultats-mutants:fin -->
+
+## Notes
+
+- Un test a échoué une fois sous couverture le 2026-11-28 (1175 / 1176) puis est passé sans elle : test instable, à
+  identifier (le `.trx` est gardé depuis : la ligne de l'historique nomme le test).
