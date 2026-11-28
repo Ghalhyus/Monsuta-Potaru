@@ -146,6 +146,7 @@ public sealed class CompletionGen7Tests : IDisposable
         foreach (var flag in Events(rows.Single(r => r.Label == "Devenir Maître de la Ligue Pokémon d'Alola").Done))
             sav.EventWork.SetEventFlag(flag, true);
         sav.BattleTree.SetTreeStreak(20, 1, super: false, max: true);
+        sav.BattleTree.SetTreeStreak(50, 0, super: true, max: true); // Super Solo, sans série en Solo
         sav.EventWork.SetZygardeCell(2, 2); // cellule n° 3 ramassée
         sav.EventWork.SetZygardeCell(3, 1); // n° 4 seulement visible
         var trainer = rows.First(r => r.Section == CompletionSection.Trainers && r.Zone == "Route 1");
@@ -164,6 +165,8 @@ public sealed class CompletionGen7Tests : IDisposable
         Assert.False(steps.Single(s => s.Label == "CT02 Draco-Griffe").Done);
         Assert.True(steps.Single(s => s.Label == "Combat Duo : 20 victoires (Red ou Blue au 20e combat)").Done);
         Assert.False(steps.Single(s => s.Label == "Combat Solo : 20 victoires (Red ou Blue au 20e combat)").Done);
+        Assert.True(steps.Single(s => s.Label == "Combat Super Solo : 50 victoires").Done);
+        Assert.False(steps.Single(s => s.Label == "Combat Super Duo : 50 victoires").Done);
         Assert.True(steps.Single(s => s.Label == "Cellule Zygarde n° 3").Done);
         Assert.False(steps.Single(s => s.Label == "Cellule Zygarde n° 4").Done);
         Assert.InRange(CompletionProgress.Of(steps).Tenths, 1, 999);

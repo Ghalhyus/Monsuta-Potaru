@@ -33,6 +33,14 @@ public sealed class CompletionGen9Tests
         Assert.Fail("Liste pleine");
     }
 
+    /// <summary>Écrit une paire (clé en hexadécimal, valeur) à la place <paramref name="slot"/> d'une liste.</summary>
+    private static void WriteEntry(SAV9SV sav, uint block, int slot, string key, ulong value)
+    {
+        var data = sav.Accessor.GetBlock(block).Data;
+        BinaryPrimitives.WriteUInt64LittleEndian(data[(slot * 16)..], Convert.ToUInt64(key, 16));
+        BinaryPrimitives.WriteUInt64LittleEndian(data[(slot * 16 + 8)..], value);
+    }
+
     /// <summary>Donne à une variable (bloc numérique, sans type dans une sauvegarde vierge) la valeur voulue.</summary>
     private static void SetWork(SAV9SV sav, string condition, uint value)
     {
@@ -140,5 +148,26 @@ public sealed class CompletionGen9Tests
         Assert.False(steps.Single(s => s.Label.StartsWith("Finir l'histoire :", StringComparison.Ordinal)).Done);
         Assert.DoesNotContain(steps, s => s.State == CompletionState.Missed);
         Assert.InRange(CompletionProgress.Of(steps).Tenths, 1, 999);
+    }
+
+    [Fact]
+    public void Scarlet_InMemory_ListsReadToTheLastPlace_KeysNotMarkedDoneStayToDo()
+    {
+        var sav = new SAV9SV { Version = GameVersion.SL };
+        var rows = Gen9CompletionData.Scarlet;
+        var items = rows.Where(r => r.Done.StartsWith("FI:", StringComparison.Ordinal) && !r.Done.Contains('|')).Take(2).ToList();
+        var trainers = rows.Where(r => r.Section == CompletionSection.Trainers && r.Done.StartsWith("TR:", StringComparison.Ordinal)
+            && !r.Done.Contains('|')).Take(2).ToList();
+        static int Last(SAV9SV sav, uint block) => sav.Accessor.GetBlock(block).Data.Length / 16 - 1;
+        WriteEntry(sav, 0x2482AD60, Last(sav, 0x2482AD60), items[0].Done[3..], 1); // dernière place de la liste
+        WriteEntry(sav, 0x2482AD60, 0, items[1].Done[3..], 0); // dans la liste, pas encore ramassé
+        WriteEntry(sav, 0xF018C4AC, 0, trainers[0].Done[3..], 0); // dans la liste, pas encore battu
+        WriteEntry(sav, 0x28E475DE, Last(sav, 0x28E475DE), trainers[1].Done[3..], 1); // liste de la version 2.0.2, dernière place
+
+        var steps = Gen9Completion.Steps(sav, LivingDexGame.Scarlet);
+        var picked = Assert.Single(steps, s => s.Done && s.Section == CompletionSection.Items);
+        Assert.Equal((items[0].Zone, Gen9Completion.Label(items[0])), (picked.Zone, picked.Label));
+        var beaten = Assert.Single(steps, s => s.Done && s.Section == CompletionSection.Trainers);
+        Assert.Equal((trainers[1].Zone, trainers[1].Label), (beaten.Zone, beaten.Label));
     }
 }

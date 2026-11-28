@@ -122,17 +122,20 @@ public sealed class CompletionGen8Tests : IDisposable
         sav.Badges |= 1 << 4; // Sally
         SetBlocks(sav.Accessor, rows.Single(r => r.Label == "Mission d'Arène : le quiz").Done);
         var before = Gen8Completion.Steps(sav, LivingDexGame.Sword);
-        var hidden = rows.First(r => r.Done.StartsWith("HI:", StringComparison.Ordinal)
+        var hidden = rows.Where(r => r.Done.StartsWith("HI:", StringComparison.Ordinal)
             && !before.Single(s => s.Zone == r.Zone && s.Detail == r.Detail && s.Label == Gen8Completion.SwordShieldLabel(r)).Done
-            && int.Parse(r.Done[3..]) < 512);
-        sav.Accessor.GetBlock(0x6148F6AC).Data[int.Parse(hidden.Done[3..]) * 4] = 3; // ramassé pour de bon
+            && int.Parse(r.Done[3..]) < 512).Take(3).Select(r => int.Parse(r.Done[3..]) * 4).ToList();
+        var states = sav.Accessor.GetBlock(0x6148F6AC).Data;
+        states[hidden[0]] = 3; // ramassé pour de bon
+        states[hidden[1]] = 2; // ramassé, il reviendra : compte aussi
+        states[hidden[2]] = 1; // pas encore ramassé
         SaveSessionTests.GiveItems(sav, (1230, 1), (1130, 1)); // CT00, DT00
 
         var steps = Gen8Completion.Steps(sav, LivingDexGame.Sword);
         Assert.True(steps.Single(s => s.Label == "Badge Fée (Sally)").Done);
         Assert.False(steps.Single(s => s.Label == "Badge Combat (Faïza)").Done);
         Assert.True(steps.Single(s => s.Label == "Mission d'Arène : le quiz").Done);
-        Assert.Equal(before.Count(s => s.Done && s.Section == CompletionSection.Items) + 3,
+        Assert.Equal(before.Count(s => s.Done && s.Section == CompletionSection.Items) + 4, // deux objets cachés, CT00, DT00
             steps.Count(s => s.Done && s.Section == CompletionSection.Items));
         Assert.True(steps.Single(s => s.Label == "CT00 Ultimapoing").Done);
         Assert.True(steps.Single(s => s.Label == "DT00 Danse Lames").Done);
@@ -153,6 +156,10 @@ public sealed class CompletionGen8Tests : IDisposable
         sav.FlagWork.SetSystemFlag(10, true); // Concours Beauté Master
         sav.BattleTower.MasterRankMax = 10;
         sav.Zukan.SetHasFormFlag(201, 2, false, true); // Zarbi C
+        sav.Zukan.SetHasFormFlag(201, 3, true, true); // Zarbi D, chromatique seulement
+        var statues = sav.Underground.ReadItems().ToList();
+        statues[492].Count = 1; // statue de Bulbizarre
+        sav.Underground.WriteItems(statues);
         var flag = int.Parse(Gen8CompletionData.BrilliantDiamond.Single(r => r.Label == "Recevoir la Bicyclette").Done[2..]);
         sav.FlagWork.SetFlag(flag, true);
 
@@ -164,7 +171,10 @@ public sealed class CompletionGen8Tests : IDisposable
         Assert.False(steps.Single(s => s.Label == "Super Show Concours Grâce : rang Master").Done);
         Assert.True(steps.Single(s => s.Label == "Atteindre le rang 10 de la classe Expert").Done);
         Assert.True(steps.Single(s => s.Label == "Zarbi C").Done);
+        Assert.True(steps.Single(s => s.Label == "Zarbi D").Done);
         Assert.False(steps.Single(s => s.Label == "Zarbi A").Done);
+        Assert.True(steps.Single(s => s.Label == "Statue de Bulbizarre").Done);
+        Assert.False(steps.Single(s => s.Label == "Statue d’Herbizarre").Done);
         Assert.False(steps.Single(s => s.Label == "Obtenir le Pokédex National").Done);
         Assert.InRange(CompletionProgress.Of(steps).Tenths, 1, 999);
     }
@@ -180,6 +190,8 @@ public sealed class CompletionGen8Tests : IDisposable
         Assert.Equal(["#722 Brindibou : capturé", "#722 Brindibou : recherche au niveau 10", "#722 Brindibou : Parfait"],
             empty.Where(s => s.Section == CompletionSection.Pokedex && s.Species == 722).Select(s => s.Label));
         Assert.DoesNotContain(empty, s => s.Section == CompletionSection.Items);
+        // Histoire, Pokédex, rencontres, quêtes (ni dresseurs ni objets)
+        Assert.Equal("Chaque section compte pour un quart du total.", CompletionProgress.Of(empty).Weighting);
 
         // Sauvegarde vierge : blocs numériques sans type (et pas de drapeaux) ; on leur donne le leur
         foreach (var (key, value) in new[] { (0x50FE632Au, 3u), (0x8B18AC32u, 2u) }) // rang 3★, 2 Flammes des Plaines Obsidiennes

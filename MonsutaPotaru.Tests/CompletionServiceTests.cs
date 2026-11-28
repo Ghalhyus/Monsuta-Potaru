@@ -135,6 +135,16 @@ public sealed class CompletionServiceTests : IDisposable
         Assert.Equal("Quêtes annexes", CompletionSections.Name(CompletionSection.Quests));
         Assert.Equal(5, progress.Sections.Count); // pas de quêtes dans ces étapes : pas de section vide
         Assert.Equal("un cinquième", progress.Share);
+        Assert.Equal("moyenne des sections", progress.Basis);
+        Assert.Equal("Chaque section compte pour un cinquième du total.", progress.Weighting);
+    }
+
+    [Fact]
+    public void Share_InWords_FromTwoToSixSections()
+    {
+        static string Share(int sections) =>
+            new CompletionProgress([.. CompletionSections.All.Take(sections).Select(s => new CompletionSectionProgress(s, 0, 0, 1))]).Share;
+        Assert.Equal(["la moitié", "un tiers", "un quart", "un cinquième", "un sixième", "1/7"], Enumerable.Range(2, 6).Select(Share));
     }
 
     [Fact]
@@ -163,7 +173,7 @@ public sealed class CompletionServiceTests : IDisposable
         Assert.Equal(18 + 151 + 323 + 217 + 28, empty.Count);
         Assert.Equal(0, CompletionProgress.Of(empty).Tenths);
         Assert.Equal(CompletionSection.Story, empty[0].Section);
-        Assert.Equal("#001 Bulbizarre", empty[18].Label); // le Pokédex juste après l'histoire
+        Assert.Equal(("Pokédex", "#001 Bulbizarre"), (empty[18].Zone, empty[18].Label)); // le Pokédex juste après l'histoire
 
         sav.PikaFriendship = 255;
         sav.Badges = 0b1000_0001; // Roche et Terre

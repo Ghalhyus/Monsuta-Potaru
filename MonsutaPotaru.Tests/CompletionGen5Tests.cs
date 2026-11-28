@@ -119,6 +119,7 @@ public sealed class CompletionGen5Tests : IDisposable
         Assert.Equal((6, 0), (progress.Sections.Count, progress.Tenths));
         Assert.Equal(649, empty.Count(s => s.Section == CompletionSection.Pokedex));
         Assert.Equal("#649 Genesect", empty.Last(s => s.Section == CompletionSection.Pokedex).Label);
+        Assert.DoesNotContain(empty, s => s.Zone == "Métro de Combat" && s.Done); // modes Super fermés
 
         sav.Misc.Badges = 0b1; // Badge Basique
         sav.Zukan.IsNationalDexUnlocked = true;
@@ -145,11 +146,37 @@ public sealed class CompletionGen5Tests : IDisposable
         Assert.True(steps.Single(s => s.Label == "Battre les Chefs du Métro (Ligne Simple)").Done);
         Assert.False(steps.Single(s => s.Label == "Battre les Chefs du Métro (Ligne Super Simple)").Done);
         Assert.True(steps.Single(s => s.Label == "Battre les Chefs du Métro (Ligne Super Double)").Done);
+        Assert.False(steps.Single(s => s.Label == "Battre les Chefs du Métro (Ligne Double)").Done);
+        Assert.False(steps.Single(s => s.Label == "Battre les Chefs du Métro (Ligne Multi)").Done);
+
+        // Chefs battus sur les lignes Double et Multi : chacune son mode Super
+        sav.BattleSubway.SuperDouble = true;
+        sav.BattleSubway.SuperMulti = true;
+        steps = Gen5Completion.Steps(sav, LivingDexGame.White2);
+        Assert.True(steps.Single(s => s.Label == "Battre les Chefs du Métro (Ligne Double)").Done);
+        Assert.True(steps.Single(s => s.Label == "Battre les Chefs du Métro (Ligne Multi)").Done);
+        Assert.False(steps.Single(s => s.Label == "Battre les Chefs du Métro (Ligne Super Multi)").Done);
 
         // Un dresseur battu : son drapeau (0x5F0 + son numéro)
         var trainer = rows.First(r => r.Section == CompletionSection.Trainers);
         sav.EventWork.SetEventFlag(Events(trainer.Done).First(), true);
         Assert.Equal(1, Gen5Completion.Steps(sav, LivingDexGame.White2).Count(s => s.Done && s.Section == CompletionSection.Trainers));
+    }
+
+    [Fact]
+    public void Black_InMemory_StepWithSeveralFlags_DoneOnlyWithAll()
+    {
+        var sav = new SAV5BW { Version = GameVersion.B };
+        const string label = "Chasser la Team Plasma du Hangar Frigorifique";
+        var flags = Events(Gen5CompletionData.Black.Single(r => r.Label == label).Done).ToList();
+        Assert.Equal(4, flags.Count); // « E:282+E:283+E:284+E:285 » : les quatre sbires
+
+        foreach (var flag in flags.SkipLast(1))
+            sav.EventWork.SetEventFlag(flag, true);
+        Assert.False(Gen5Completion.Steps(sav, LivingDexGame.Black).Single(s => s.Label == label).Done); // trois sur quatre
+
+        sav.EventWork.SetEventFlag(flags[^1], true);
+        Assert.True(Gen5Completion.Steps(sav, LivingDexGame.Black).Single(s => s.Label == label).Done);
     }
 
     [Fact]

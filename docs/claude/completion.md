@@ -467,6 +467,14 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   `EventWork.GetWork(n)`, le sac (`Inventory.Pouches`), `Misc.Stamps`, `GetZygardeCell(n)`, `BattleTree.GetTreeStreak`.
 - **Tester** : `dotnet test … --filter "FullyQualifiedName~Completion"` ; sans `showdown/node_modules`, les tests des
   combats échouent (`npm ci --prefix showdown` les fait passer).
+  - Test de mutation de `Completion.cs` (2026-11-28, `docs/qualite-tests.md`) : 87,1 % → 95,1 %. Chaque sorte de
+    condition se vérifie dans les deux sens, avec une valeur voisine qui ne compte pas : une condition « + » avec un
+    atome de moins (Hangar Frigorifique de Noir) ; mode Super du Métro et de l'Arbre de Combat ; Zarbi de DÉ/PS vu
+    seulement chromatique ; statue voisine non possédée ; objet caché d'Épée à l'état 2 (« il reviendra », compte) et à
+    l'état 1 (non) ; listes d'Écarlate / Violet lues jusqu'à la dernière place, clé présente mais marquée 0 non comptée.
+    Statues de DÉ/PS dans un test : `Underground.ReadItems()`, `Count` changé, puis `WriteItems`.
+  - Non testable : une sauvegarde d'Écarlate / Violet sans le bloc 0x28E475DE (avant la version 2.0.2). `SwishCrypto.Encrypt`
+    refuse les blocs sans type d'une sauvegarde vierge, et aucune vraie sauvegarde n'est dans le dépôt.
 
 ## Épée / Bouclier / Diamant Étincelant / Perle Scintillante / Légendes Arceus (2026-11-13)
 - Choix de l'utilisateur : les trois jeux d'un coup ; **DLC d'Épée / Bouclier toujours comptés** (Isolarmure et

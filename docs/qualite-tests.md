@@ -25,21 +25,16 @@ LF) : quand le fichier change, la file d'attente le remet « à refaire ».
 ## Score CRAP
 
 <!-- crap:debut -->
-Passe du 2026-11-28 16:26, commit `0c110d1 + modifications`, tests : 1176 / 1176. Rapport complet : `coveragereport/index.html`.
+Passe du 2026-11-28 19:44, commit `1c6b696 + modifications`, tests : 1488 / 1488. Rapport complet : `coveragereport/index.html`.
 
-**3 522 méthodes**, 66 au-dessus de 30, 354 au-dessus de 10 ; **38 à risque**.
+**3 522 méthodes**, 62 au-dessus de 30, 349 au-dessus de 10 ; **29 à risque**.
 
-#### Méthodes à risque (38)
+#### Méthodes à risque (29)
 
 | Méthode | Fichier | CRAP | Complexité | Lignes couvertes |
 |---|---|---:|---:|---:|
-| `BattleView.EndText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 480 | 90 | 63,6 % |
-| `BattleView.ActivateText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 438 | 96 | 66,7 % |
-| `BattleView.StartText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 147 | 74 | 76,3 % |
 | `SyncService.DescribeForConsole` | [Services/SyncService.cs](../MonsutaPotaru/Services/SyncService.cs) | 90 | 32 | 61,5 % |
-| `BattleView.CantText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 75 | 30 | 63,2 % |
 | `Chess.OnPieceOrEmptySquare` | [Components/Pages/Chess.razor](../MonsutaPotaru/Components/Pages/Chess.razor) | 58 | 20 | 54,5 % |
-| `BattleView.DamageText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 56 | 40 | 78,3 % |
 | `GtsService.Games` | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 49 | 20 | 58,3 % |
 | `Chess.Highlight` | [Components/Pages/Chess.razor](../MonsutaPotaru/Components/Pages/Chess.razor) | 43 | 24 | 68,2 % |
 | `PokemonSlot.BuildRenderTree` | [Components/Shared/PokemonSlot.razor](../MonsutaPotaru/Components/Shared/PokemonSlot.razor) | 43 | 34 | 80 % |
@@ -49,11 +44,8 @@ Passe du 2026-11-28 16:26, commit `0c110d1 + modifications`, tests : 1176 / 1176
 | `HideSeek.Quit` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 42 | 6 | 0 % |
 | `ItemTransferDialog.UnknownProblem` | [Components/Shared/ItemTransferDialog.razor](../MonsutaPotaru/Components/Shared/ItemTransferDialog.razor) | 42 | 6 | 0 % |
 | `WorldFolderPicker.OnWorldChosen` | [Components/Shared/WorldFolderPicker.razor](../MonsutaPotaru/Components/Shared/WorldFolderPicker.razor) | 42 | 6 | 0 % |
-| `BattleView.PrepareText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 40 | 22 | 66,7 % |
 | `CollectionFilterChips.Remove` | [Components/Shared/CollectionFilterChips.razor](../MonsutaPotaru/Components/Shared/CollectionFilterChips.razor) | 39 | 14 | 50 % |
 | `Statistics.BuildRenderTree` | [Components/Pages/Statistics.razor](../MonsutaPotaru/Components/Pages/Statistics.razor) | 35 | 29 | 80,5 % |
-| `BattleView.EndItemText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 33 | 10 | 38,5 % |
-| `GtsService.SourceProblem` | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 32 | 20 | 69,2 % |
 | `Visibility.OnValidSubmitAsync` | [Components/Account/Pages/Manage/Visibility.razor](../MonsutaPotaru/Components/Account/Pages/Manage/Visibility.razor) | 31 | 16 | 61,5 % |
 | `StoredSaveService.SlotTypeName` | [Services/StoredSaveService.cs](../MonsutaPotaru/Services/StoredSaveService.cs) | 30 | 5 | 0 % |
 | `CollectionPicker.get_OrderLabel` | [Components/Shared/CollectionPicker.razor](../MonsutaPotaru/Components/Shared/CollectionPicker.razor) | 27 | 10 | 44,4 % |
@@ -61,7 +53,6 @@ Passe du 2026-11-28 16:26, commit `0c110d1 + modifications`, tests : 1176 / 1176
 | `ParkLandscapes.Expansion` | [Services/ParkLandscapes.cs](../MonsutaPotaru/Services/ParkLandscapes.cs) | 24 | 8 | 36,4 % |
 | `Bank.ShowResult` | [Components/Pages/Bank.razor](../MonsutaPotaru/Components/Pages/Bank.razor) | 22 | 8 | 40 % |
 | `BattleHub.OnRefused` | [Services/Battle/BattleHub.cs](../MonsutaPotaru/Services/Battle/BattleHub.cs) | 20 | 4 | 0 % |
-| `BattleView.SetHpLine` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 20 | 4 | 0 % |
 | `HideSeek.Copy` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 20 | 4 | 0 % |
 | `IdentityRevalidatingAuthenticationStateProvider.ValidateSecurityStampAsync` | [Components/Account/IdentityRevalidatingAuthenticationStateProvider.cs](../MonsutaPotaru/Components/Account/IdentityRevalidatingAuthenticationStateProvider.cs) | 20 | 4 | 0 % |
 | `Inventory.SaveRows` | [Components/Pages/Inventory.razor](../MonsutaPotaru/Components/Pages/Inventory.razor) | 20 | 10 | 53,8 % |
@@ -72,7 +63,7 @@ Passe du 2026-11-28 16:26, commit `0c110d1 + modifications`, tests : 1176 / 1176
 | `TradePokemon.BuildRenderTree` | [Components/Shared/TradePokemon.razor](../MonsutaPotaru/Components/Shared/TradePokemon.razor) | 16 | 8 | 50 % |
 | `HideSeek.BeforeLeaving` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 12 | 6 | 44,4 % |
 
-#### Grandes méthodes bien couvertes (44)
+#### Grandes méthodes bien couvertes (48)
 
 CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, pas le manque de tests (grands `switch` de données, pages Razor).
 
@@ -82,18 +73,21 @@ CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, 
 | `CompletionFlags.Atom` | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | 122 | 122 | 98 % |
 | `LivingDexGames.Name` | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 114 | 114 | 100 % |
 | `InventoryTransfer.BuildRenderTree` | [Components/Pages/InventoryTransfer.razor](../MonsutaPotaru/Components/Pages/InventoryTransfer.razor) | 110 | 110 | 97,5 % |
+| `BattleView.ActivateText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 96 | 96 | 100 % |
 | `Park.BuildRenderTree` | [Components/Pages/Park.razor](../MonsutaPotaru/Components/Pages/Park.razor) | 96 | 96 | 100 % |
 | `ItemTransferDialog.BuildRenderTree` | [Components/Shared/ItemTransferDialog.razor](../MonsutaPotaru/Components/Shared/ItemTransferDialog.razor) | 91 | 86 | 91,1 % |
+| `BattleView.EndText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 90 | 90 | 100 % |
 | `LivingDexes.BuildRenderTree` | [Components/Pages/LivingDexes.razor](../MonsutaPotaru/Components/Pages/LivingDexes.razor) | 90 | 90 | 97,8 % |
 | `CompletionPage.BuildRenderTree` | [Components/Pages/CompletionPage.razor](../MonsutaPotaru/Components/Pages/CompletionPage.razor) | 88 | 88 | 100 % |
 | `Inventory.BuildRenderTree` | [Components/Pages/Inventory.razor](../MonsutaPotaru/Components/Pages/Inventory.razor) | 76 | 76 | 98 % |
+| `BattleView.StartText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 74 | 74 | 100 % |
 | `HideSeek.Lobby` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 74 | 74 | 98 % |
 | `LivingDexGames.Forms` | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 74 | 74 | 100 % |
 | `LivingDexGames.FormLabel` | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 72 | 72 | 100 % |
 | `HideSeek.SettingsForm` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 70 | 70 | 96,7 % |
 | `LivingDexGames.FormSuffix` | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 70 | 70 | 95,8 % |
-| `BattleView.FighterText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 68 | 66 | 92,9 % |
 | `Saves.BuildRenderTree` | [Components/Pages/Saves.razor](../MonsutaPotaru/Components/Pages/Saves.razor) | 68 | 58 | 85,5 % |
+| `BattleView.FighterText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 66 | 66 | 100 % |
 | `Breadcrumbs.For` | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 66 | 66 | 100 % |
 | `BattleView.BattleLineText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 60 | 60 | 100 % |
 | `GlobalLivingDex.ShinyLocked` | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | 60 | 60 | 100 % |
@@ -104,6 +98,7 @@ CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, 
 | `RibbonPage.BuildRenderTree` | [Components/Pages/RibbonPage.razor](../MonsutaPotaru/Components/Pages/RibbonPage.razor) | 54 | 54 | 97 % |
 | `GlobalLivingDex.UltimateName` | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | 50 | 50 | 100 % |
 | `Friends.BuildRenderTree` | [Components/Pages/Friends.razor](../MonsutaPotaru/Components/Pages/Friends.razor) | 45 | 44 | 93,1 % |
+| `BattleView.DamageText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 40 | 40 | 100 % |
 | `SortPreferences.ToJson` | [Services/SortPreferences.cs](../MonsutaPotaru/Services/SortPreferences.cs) | 40 | 40 | 100 % |
 | `Collection.BuildRenderTree` | [Components/Pages/Collection.razor](../MonsutaPotaru/Components/Pages/Collection.razor) | 39 | 38 | 92,5 % |
 | `Breadcrumbs.Account` | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 38 | 38 | 93,1 % |
@@ -114,7 +109,7 @@ CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, 
 | `CobblemonSave.ZipFromFolder` | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 34 | 34 | 100 % |
 | `CompletionGames.For` | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | 34 | 34 | 100 % |
 | `RibbonList.BuildRenderTree` | [Components/Pages/RibbonList.razor](../MonsutaPotaru/Components/Pages/RibbonList.razor) | 34 | 34 | 94,3 % |
-| `BattleView.FailText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 32 | 32 | 93,8 % |
+| `BattleView.FailText` | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 32 | 32 | 100 % |
 | `Block.BuildRenderTree` | [Components/Shared/Block.razor](../MonsutaPotaru/Components/Shared/Block.razor) | 32 | 32 | 100 % |
 | `ChessGame.Play` | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 32 | 32 | 100 % |
 | `GtsService.PrepareAsync` | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 32 | 32 | 96,7 % |
@@ -130,6 +125,7 @@ CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, 
 | Date | Commit | Tests réussis | Méthodes | CRAP > 30 | CRAP > 10 | À risque | Pire |
 |---|---|---|---:|---:|---:|---:|---|
 | 2026-11-28 16:26 | `0c110d1 + modifications` | 1176 / 1176 | 3 522 | 66 | 354 | 38 | 480 (`BattleView.EndText`) |
+| 2026-11-28 19:44 | `1c6b696 + modifications` | 1488 / 1488 | 3 522 | 62 | 349 | 29 | 190 (`Ribbons.Has`) |
 <!-- historique-crap:fin -->
 
 ## Test de mutation
@@ -143,14 +139,14 @@ Le statut vient de la dernière ligne des résultats pour ce fichier.
 <!-- file-mutants:debut -->
 | # | Fichier | Pire CRAP | CRAP > 30 | À risque | Statut |
 |---:|---|---|---:|---:|---|
-| 1 | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 480 (`EndText`) | 10 | 8 | fait (2026-11-28, 97,8 %) |
-| 2 | [Services/Ribbons.cs](../MonsutaPotaru/Services/Ribbons.cs) | 190 (`Has`) | 1 | 0 | fait (2026-11-28, 98,7 %) |
-| 3 | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | 122 (`Atom`) | 2 | 0 | à faire |
-| 4 | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 114 (`Name`) | 4 | 0 | à faire |
+| 1 | [Services/Ribbons.cs](../MonsutaPotaru/Services/Ribbons.cs) | 190 (`Has`) | 1 | 0 | fait (2026-11-28, 98,7 %) |
+| 2 | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | 122 (`Atom`) | 2 | 0 | fait (2026-11-28, 95,1 %) |
+| 3 | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 114 (`Name`) | 4 | 0 | à faire |
+| 4 | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 96 (`ActivateText`) | 7 | 0 | fait (2026-11-28, 97,8 %) |
 | 5 | [Services/SyncService.cs](../MonsutaPotaru/Services/SyncService.cs) | 90 (`DescribeForConsole`) | 1 | 1 | à faire |
 | 6 | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 66 (`For`) | 2 | 0 | à faire |
 | 7 | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | 60 (`ShinyLocked`) | 2 | 0 | à faire |
-| 8 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 49 (`Games`) | 3 | 2 | fait (2026-11-28, 82,0 %) |
+| 8 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 49 (`Games`) | 2 | 1 | fait (2026-11-28, 82,0 %) |
 | 9 | [Services/SortPreferences.cs](../MonsutaPotaru/Services/SortPreferences.cs) | 40 (`ToJson`) | 1 | 0 | à faire |
 | 10 | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 38 (`Reaches`) | 3 | 0 | à faire |
 | 11 | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 36 (`TryRead`) | 2 | 0 | à faire |
@@ -196,6 +192,8 @@ rapports n'ont pas été gardés, d'où les comptes et empreintes manquants.
 | 2026-11-28 | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Battle` | 97,8 % | 717 | 13 | 3 | 3 | `3630a6c0ec` | après (`BattleViewTests`, 303 cas sans le simulateur) ; restent, tous équivalents ou inaccessibles : bras de `StatusText` (`brn`, `frz`, `psn`, `tox`) et `("", "")` de `HealText` qui donnent la même phrase que le cas par défaut, valeurs de `Effect(null)`, `SideOf` / `De` / `Capital` / `colon <= 0` sur un texte vide, `^=` de Balance (deux lignes au plus), `?? ""` sans `[of]` (Showdown le donne toujours) ; 27 min sur 10 cœurs ; voir `combats.md`, « Tests » |
 | 2026-11-28 | [Services/Ribbons.cs](../MonsutaPotaru/Services/Ribbons.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Ribbon\|FullyQualifiedName~MonsutaPotaru.Tests.Statistics\|FullyQualifiedName~MonsutaPotaru.Tests.CompletionGen4Tests` | 91,4 % | 363 | 33 | 1 | 0 | `7ccd2cce61` |  avant ; noms des rubans des souvenirs non lus, Owned de Souvenir Combat, détail des souvenirs en 1re / 2e génération, Grâce et Intelligence à 0 dans le test, `Holds` jamais testé seul |
 | 2026-11-28 | [Services/Ribbons.cs](../MonsutaPotaru/Services/Ribbons.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Ribbon\|FullyQualifiedName~MonsutaPotaru.Tests.Statistics\|FullyQualifiedName~MonsutaPotaru.Tests.CompletionGen4Tests` | 98,7 % | 392 | 4 | 1 | 0 | `7ccd2cce61` |  après ; restent, équivalents : `Any` / `All` de `PartsUnknown` (détail tout connu ou tout inconnu), `pk is null` de `Read` (`MemoryCounts(null)` vaut aussi 0), `First` / `FirstOrDefault` (la catégorie existe toujours), message de l'exception d'une clé inconnue (non couvert) ; le rang « Normal » de Sinnoh (l. 183) est vérifié depuis, après la passe |
+| 2026-11-28 | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Completion\|FullyQualifiedName~MonsutaPotaru.Tests.AllTheMonsCompletion\|FullyQualifiedName~MonsutaPotaru.Tests.Statistics\|FullyQualifiedName~MonsutaPotaru.Tests.SortPreferences` | 87,1 % | 230 | 23 | 11 | 0 | `284ea3fea0` | avant ; jamais vérifiés : conditions à plusieurs atomes (« + »), mode Super du Métro et de l'Arbre de Combat, Zarbi chromatiques et statues de DÉ/PS, fin des listes d'Écarlate / Violet et clés marquées 0, objet caché d'Épée « qui reviendra » (état 2), part des sections (« un quart »…), base du pourcentage, titre « Pokédex » ; 6 min sur 10 cœurs |
+| 2026-11-28 | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Completion\|FullyQualifiedName~MonsutaPotaru.Tests.AllTheMonsCompletion\|FullyQualifiedName~MonsutaPotaru.Tests.Statistics\|FullyQualifiedName~MonsutaPotaru.Tests.SortPreferences` | 95,1 % | 251 | 5 | 8 | 0 | `284ea3fea0` | après ; restent : équivalents (`>>>` au lieu de `>>` sur des valeurs positives : octet, badges, tampons ; `Count >= 1` : aucune table n'a `Count: 1` ; œufs comptés pour les rubans : un œuf n'en porte pas), messages des exceptions (conditions et champs inconnus, sauvegarde sans badges, drapeaux, variables, blocs ou Super Training : les tests des tables l'empêchent), bloc 0x28E475DE absent (sauvegarde d'avant la version 2.0.2 : PKHeX ne réécrit pas une sauvegarde vierge sans lui, aucune vraie sauvegarde) ; voir `completion.md`, « Tester » |
 <!-- resultats-mutants:fin -->
 
 ## Notes
