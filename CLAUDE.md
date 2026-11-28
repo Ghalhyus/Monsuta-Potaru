@@ -34,7 +34,7 @@ dans la session, demander à l'utilisateur de le brancher.
 | Tester dans le navigateur : instance de test, compte, envoi d'un `.sav`, deux comptes, anti-copie | `docs/claude/navigateur.md` |
 | Minecraft (All the Mons, Cobblemon) : format NBT, zip ou dossier du monde (envoi filtré), mondes stockés, mondes séparés | `docs/claude/minecraft.md` |
 | CI/CD : workflows, SonarCloud, déploiement | `docs/claude/ci-cd.md` |
-| Qualité des tests : score CRAP, test de mutation (Stryker), file d'attente des fichiers à passer | `docs/qualite-tests.md` (le suivi) ; outils et pièges : `docs/claude/ci-cd.md`, « Qualité des tests » |
+| Qualité des tests : score CRAP, test de mutation (Stryker), file d'attente des fichiers à passer | `docs/qualite-tests.md` (le suivi) ; outils et pièges : `docs/claude/ci-cd.md`, « Qualité des tests » ; déroulé d'une séance : skill `qualite-tests` (`.claude/skills/`) |
 | Sécurité : règles CA de sécurité, NuGet Audit, `npm audit`, ZAP, audit du code par un plugin | `docs/claude/securite.md` |
 
 Une fiche fausse ou incomplète : la corriger dans la même tâche. Un nouveau sujet : nouvelle fiche, et une ligne ici.

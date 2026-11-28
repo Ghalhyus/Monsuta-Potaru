@@ -5,7 +5,9 @@ obj/
 MonsutaPotaru/Data/app.db*
 MonsutaPotaru/Data/backups/
 
-.claude/
+# Réglages locaux de Claude Code ignorés ; ses skills du projet versionnés
+.claude/*
+!.claude/skills/
 *.zip
 *.sav
 
