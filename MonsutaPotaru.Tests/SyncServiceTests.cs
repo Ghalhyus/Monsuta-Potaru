@@ -22,7 +22,7 @@ public sealed class SyncServiceTests : IDisposable
     {
         var sav = new SAV5B2W2 { OT = ot, TID16 = 12345, SID16 = 54321, PlayedHours = hours, Money = money };
         for (int i = 0; i < box.Length; i++)
-            sav.SetBoxSlotAtIndex(SaveSessionTests.CreatePk5(box[i], 5), 0, i);
+            sav.SetBoxSlotAtIndex(SaveSessionTests.CreatePk5(box[i], 5, ot, i), 0, i); // PID propre à chaque partie (anti-copie)
         return sav.Write().ToArray();
     }
 
@@ -335,6 +335,289 @@ public sealed class SyncServiceTests : IDisposable
         if (family is not null)
             Assert.Equal(family, described.Family);
     }
+
+    /// <summary>Sauvegarde fabriquée en mémoire, pour les jeux sans vraie sauvegarde de chaque variante.</summary>
+    public static TheoryData<string, string, string> BuiltSaves => new()
+    {
+        { "Platine", "ds", "Pt" },
+        { "Blanc", "ds", "W" },
+        { "Noir ou Blanc", "ds", "BW" },
+        { "Blanc 2", "ds", "W2" },
+        { "Jaune", "gb", "YW" },
+        { "Rouge japonais", "gb", "RB-JP" },
+        { "Jaune japonais", "gb", "YW-JP" },
+        { "Cristal", "gb", "C" },
+        { "Or japonais", "gb", "GS-JP" },
+        { "Cristal japonais", "gb", "C-JP" },
+        { "Or coréen", "gb", "GS-KO" },
+    };
+
+    private static SaveFile Built(string game) => game switch
+    {
+        "Platine" => new SAV4Pt(),
+        "Blanc" => new SAV5BW { Version = GameVersion.W },
+        "Noir ou Blanc" => new SAV5BW(),
+        "Blanc 2" => new SAV5B2W2 { Version = GameVersion.W2 },
+        "Jaune" => new SAV1(LanguageID.French, GameVersion.YW),
+        "Rouge japonais" => new SAV1(LanguageID.Japanese, GameVersion.RB),
+        "Jaune japonais" => new SAV1(LanguageID.Japanese, GameVersion.YW),
+        "Cristal" => new SAV2(LanguageID.French, GameVersion.C),
+        "Or japonais" => new SAV2(LanguageID.Japanese, GameVersion.GS),
+        "Cristal japonais" => new SAV2(LanguageID.Japanese, GameVersion.C),
+        "Or coréen" => new SAV2(LanguageID.Korean, GameVersion.GS),
+        _ => throw new ArgumentException(game),
+    };
+
+    [Theory]
+    [MemberData(nameof(BuiltSaves))]
+    public void DescribeForConsole_TellsEachVariantApart(string game, string console, string family) =>
+        Assert.Equal((console, family), SyncService.DescribeForConsole(Built(game)));
+
+    /// <summary>Hors DS et Game Boy, la famille est le numéro de version de PKHeX, que le homebrew connaît.</summary>
+    [Theory]
+    [InlineData("perle.sav", "ds", "DP")]
+    [InlineData("heartgold.sav", "ds", "HGSS")]
+    [InlineData("noire-2.sav", "ds", "B2")]
+    [InlineData("y.sav", "3ds", "25")]
+    [InlineData("rubis-omega.sav", "3ds", "27")]
+    [InlineData("ultra-soleil.sav", "3ds", "32")]
+    [InlineData("rouge-feu.sav", "gba", "4")]
+    [InlineData("epee.sav", "autre", "44")]
+    public void DescribeForConsole_GivesTheVersionNumber_OutsideDsAndGameBoy(string file, string console, string family)
+    {
+        var data = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Sauvegardes", file));
+        Assert.True(SaveUtil.TryGetSaveFile(data, out var sav));
+        Assert.Equal((console, family), SyncService.DescribeForConsole(sav!));
+    }
+
+    // --- Liaison : cas limites -----------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task NewCode_KeepsOtherPlayersCodes_AndClearsExpiredOnes()
+    {
+        var ondine = await _sync.CreatePairingCodeAsync("ondine");
+        using (var db = _db.NewContext())
+        {
+            db.SyncPairingCodes.Add(new SyncPairingCode { Code = "ZZZZZZZZ", OwnerId = "ondine", ExpiresAt = DateTime.UtcNow.AddMinutes(-1) });
+            await db.SaveChangesAsync();
+        }
+
+        var before = DateTime.UtcNow;
+        var sacha = await _sync.CreatePairingCodeAsync("sacha");
+        Assert.InRange(sacha.ExpiresAt, before.AddMinutes(10), DateTime.UtcNow.AddMinutes(10));
+
+        // Le code expiré d'un autre compte est effacé ; celui, encore valable, d'Ondine reste et marche.
+        using (var db = _db.NewContext())
+            Assert.Equal(new[] { ondine.Code, sacha.Code }.Select(SyncService.NormalizeCode).Order(),
+                (await db.SyncPairingCodes.Select(c => c.Code).ToListAsync()).Order());
+        Assert.True((await _sync.LinkAsync(ondine.Code, null)).Ok);
+    }
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData("abcd efgh", "ABCDEFGH")]
+    [InlineData(" ab-cd\tef ", "ABCDEF")]
+    public void TypedCode_IsNormalized(string? typed, string expected) => Assert.Equal(expected, SyncService.NormalizeCode(typed));
+
+    [Fact]
+    public async Task Link_GivesExactMessages()
+    {
+        Assert.Equal(new SyncLinkResult(false, "Le code fait 8 caractères (lettres et chiffres), comme affiché dans « Synchronisation 3DS » sur le site."),
+            await _sync.LinkAsync(null, null));
+        Assert.Equal(new SyncLinkResult(false, "Code inconnu : vérifie-le, ou demandes-en un nouveau dans « Synchronisation 3DS » sur le site."),
+            await _sync.LinkAsync("ABCD-EFGH", null));
+
+        var code = await _sync.CreatePairingCodeAsync("sacha");
+        var link = await _sync.LinkAsync(code.Code, null);
+        Assert.Equal(("3DS reliée au compte sacha.", "sacha"), (link.Message, link.Account));
+    }
+
+    [Fact]
+    public async Task ExpiredCode_IsUsedUp_ByTheFirstAttempt()
+    {
+        var code = await _sync.CreatePairingCodeAsync("sacha");
+        using (var db = _db.NewContext())
+            await db.SyncPairingCodes.ExecuteUpdateAsync(s => s.SetProperty(c => c.ExpiresAt, DateTime.UtcNow.AddSeconds(-1)));
+
+        Assert.Equal(new SyncLinkResult(false, "Ce code a expiré : demandes-en un nouveau dans « Synchronisation 3DS » sur le site."),
+            await _sync.LinkAsync(code.Code, null));
+        using (var db = _db.NewContext())
+            Assert.Empty(db.SyncPairingCodes);
+        Assert.StartsWith("Code inconnu", (await _sync.LinkAsync(code.Code, null)).Message);
+    }
+
+    [Fact]
+    public async Task DeviceName_IsShortened()
+    {
+        var code = await _sync.CreatePairingCodeAsync("sacha");
+        Assert.True((await _sync.LinkAsync(code.Code, new string('a', 50))).Ok);
+        Assert.Equal(new string('a', SyncService.MaxDeviceNameLength), Assert.Single(await _sync.ListDevicesAsync("sacha")).Name);
+    }
+
+    [Fact]
+    public async Task Token_WithSpacesAround_StillWorks_AndOnlyThisConsoleIsMarkedUsed()
+    {
+        await _sync.LinkAsync((await _sync.CreatePairingCodeAsync("sacha")).Code, "Salon");
+        var second = await _sync.LinkAsync((await _sync.CreatePairingCodeAsync("sacha")).Code, "Chambre");
+
+        var caller = await _sync.AuthenticateAsync($"  {second.Token}\n");
+        Assert.NotNull(caller);
+        Assert.Equal("Chambre", caller.DeviceName);
+
+        var devices = await _sync.ListDevicesAsync("sacha");
+        Assert.Equal([("Salon", false), ("Chambre", true)], devices.Select(d => (d.Name, d.LastUsedAt is not null)));
+    }
+
+    [Fact]
+    public async Task Devices_AreListedInTheOrderTheyWereLinked()
+    {
+        await Linked(name: "Salon");
+        await Linked(name: "Chambre");
+        using (var db = _db.NewContext())
+            await db.SyncDevices.Where(d => d.Name == "Salon").ExecuteUpdateAsync(s => s.SetProperty(d => d.LinkedAt, DateTime.UtcNow.AddHours(1)));
+
+        Assert.Equal(["Chambre", "Salon"], (await _sync.ListDevicesAsync("sacha")).Select(d => d.Name));
+    }
+
+    [Fact]
+    public async Task AccountName_IsTheUserName_OrEmptyForAnUnknownAccount()
+    {
+        Assert.Equal("ondine", await _sync.AccountNameAsync("ondine"));
+        Assert.Equal("", await _sync.AccountNameAsync("inconnu"));
+    }
+
+    // --- Envoi : messages et emplacements ------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Upload_GivesExactMessages()
+    {
+        var caller = await Linked();
+        Assert.Equal(new SyncUploadResult(SyncUploadStatus.Refused, "Fichier non reconnu comme une sauvegarde Pokémon.", StoreStatus.Invalid),
+            await _sync.UploadAsync(caller, "zelda.sav", new byte[0x8000]));
+
+        Assert.Equal(SyncUploadStatus.Added, (await _sync.UploadAsync(caller, "b2.sav", Save(box: [25]))).Status);
+        Assert.Equal(new SyncUploadResult(SyncUploadStatus.Unchanged, "Déjà à jour sur le site : rien à envoyer."),
+            await _sync.UploadAsync(caller, "b2.sav", Save(box: [25])));
+        Assert.Equal(new SyncUploadResult(SyncUploadStatus.Unchanged, "Déjà à jour sur le site, renommée « Blanc 2.sav »."),
+            await _sync.UploadAsync(caller, "Blanc 2.sav", Save(box: [25])));
+    }
+
+    [Fact]
+    public async Task Upload_NotesTheLocation_OnTheGameSent_NotOnAnotherGameOfTheAccount()
+    {
+        var console = await Linked();
+        Assert.Equal(SyncUploadStatus.Added, (await _sync.UploadAsync(console, "autre.sav", Save(ot: "Autre", box: [133]), "sd:autre.sav")).Status);
+        Assert.Equal(SyncUploadStatus.Added, (await _sync.UploadAsync(console, "b2.sav", Save(box: [25]), Cle)).Status);
+
+        var keys = (await _sync.ListForDeviceAsync(console)).ToDictionary(e => e.FileName, e => e.Keys);
+        Assert.Equal(["sd:autre.sav"], keys["autre.sav"]);
+        Assert.Equal([Cle], keys["b2.sav"]);
+    }
+
+    [Fact]
+    public async Task Location_SameKeyOnTwoConsoles_StaysWithEachConsole()
+    {
+        var salon = await Linked(name: "Salon");
+        var chambre = await Linked(name: "Chambre");
+        Assert.Equal(SyncUploadStatus.Added, (await _sync.UploadAsync(salon, "autre.sav", Save(ot: "Autre", box: [133]), Cle)).Status);
+        Assert.Equal(SyncUploadStatus.Added, (await _sync.UploadAsync(chambre, "b2.sav", Save(box: [25]), Cle)).Status);
+
+        Assert.Equal([("autre.sav", 1), ("b2.sav", 0)],
+            (await _sync.ListForDeviceAsync(salon)).Select(e => (e.FileName, e.Keys.Count)).OrderBy(e => e.FileName));
+        Assert.Equal([("autre.sav", 0), ("b2.sav", 1)],
+            (await _sync.ListForDeviceAsync(chambre)).Select(e => (e.FileName, e.Keys.Count)).OrderBy(e => e.FileName));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    [InlineData("sd:sdmc:/saves/\nb2.sav")]
+    public async Task Location_Empty_OrWithAControlCharacter_IsNotNoted(string? key)
+    {
+        var console = await Linked();
+        Assert.Equal(SyncUploadStatus.Added, (await _sync.UploadAsync(console, "b2.sav", Save(box: [25]), key)).Status);
+        Assert.Empty(Assert.Single(await _sync.ListForDeviceAsync(console)).Keys);
+    }
+
+    [Fact]
+    public async Task Location_IsTrimmed_KeptUpToItsMaximumLength_AndSortedForTheConsole()
+    {
+        var console = await Linked();
+        var longest = "sd:" + new string('z', SyncService.MaxKeyLength - 3);
+        var data = Save(box: [25]);
+        Assert.Equal(SyncUploadStatus.Added, (await _sync.UploadAsync(console, "b2.sav", data, "  sd:b.sav  ")).Status);
+        await _sync.UploadAsync(console, "b2.sav", data, longest + "z"); // trop long : pas noté
+        await _sync.UploadAsync(console, "b2.sav", data, longest);
+        await _sync.UploadAsync(console, "b2.sav", data, "sd:a.sav");
+
+        Assert.Equal(["sd:a.sav", "sd:b.sav", longest], Assert.Single(await _sync.ListForDeviceAsync(console)).Keys);
+    }
+
+    [Fact]
+    public async Task ListForDevice_LeavesOutMinecraftWorlds()
+    {
+        var console = await Linked();
+        Assert.True((await _saves.AddAsync("sacha", "Kantalia.zip", CobblemonTests.World(CobblemonTests.Mon("eevee", 1)))).Ok);
+        Assert.Equal(SyncUploadStatus.Added, (await _sync.UploadAsync(console, "b2.sav", Save(box: [25]))).Status);
+
+        var entry = Assert.Single(await _sync.ListForDeviceAsync(console));
+        Assert.Equal(("b2.sav", "Ludo", "12345 / 54321"), (entry.FileName, entry.Trainer, entry.TrainerId));
+    }
+
+    // --- Comparaison : messages ----------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Compare_GivesExactMessages_WithoutChangesOnTheSite()
+    {
+        var console = await Linked();
+        Assert.Equal(new SyncCompareResult(SyncCompareVerdict.Refused, "Cette sauvegarde n'existe plus sur le site.", Refusal: SyncCompareRefusal.Missing),
+            await _sync.CompareAsync(console, 999, Save()));
+
+        Assert.True((await _saves.AddAsync("sacha", "b2.sav", Save(hours: 10, box: [25]))).Ok);
+        var id = Assert.Single(await _saves.ListAsync("sacha")).Id;
+
+        Assert.Equal(new SyncCompareResult(SyncCompareVerdict.UpToDate, "Identique à celle du site : rien à récupérer."),
+            await _sync.CompareAsync(console, id, Save(hours: 10, box: [25])));
+        Assert.Equal(new SyncCompareResult(SyncCompareVerdict.Refused,
+                "Le fichier de la console n'est pas une sauvegarde Pokémon reconnue : il ne sera pas écrasé.", Refusal: SyncCompareRefusal.Unreadable),
+            await _sync.CompareAsync(console, id, new byte[0x80000]));
+        Assert.Equal(new SyncCompareResult(SyncCompareVerdict.Refused,
+                "Le fichier de la console est une autre partie (dresseur Autre, 12345 / 54321) : il ne sera pas écrasé.", Refusal: SyncCompareRefusal.OtherGame),
+            await _sync.CompareAsync(console, id, Save(ot: "Autre", box: [25])));
+        Assert.Equal(new SyncCompareResult(SyncCompareVerdict.Refused,
+                "Ta partie sur la console est plus avancée (12 h 00 contre 10 h 00 sur le site) : la récupérer effacerait cette progression. Envoie-la plutôt.",
+                false, SyncCompareRefusal.MoreAdvanced),
+            await _sync.CompareAsync(console, id, Save(hours: 12, box: [25])));
+        Assert.Equal(new SyncCompareResult(SyncCompareVerdict.Retrievable, "Même temps de jeu, mais contenu différent de celui du site."),
+            await _sync.CompareAsync(console, id, Save(hours: 10, money: 2000, box: [25])));
+        Assert.Equal(new SyncCompareResult(SyncCompareVerdict.Retrievable, "Plus avancée sur le site (8 h 00 → 10 h 00)."),
+            await _sync.CompareAsync(console, id, Save(hours: 8, box: [25])));
+    }
+
+    [Fact]
+    public async Task Compare_GivesExactMessages_AfterAWithdrawalOnTheSite()
+    {
+        var console = await Linked();
+        Assert.True((await _saves.AddAsync("sacha", "b2.sav", Save(hours: 10, box: [25]))).Ok);
+        var id = Assert.Single(await _saves.ListAsync("sacha")).Id;
+        Assert.True((await _db.Inventory().WithdrawFromSaveAsync("sacha", id, 500)).Ok);
+
+        Assert.Equal(new SyncCompareResult(SyncCompareVerdict.Refused,
+                "Ta partie sur la console est plus avancée (12 h 00 contre 10 h 00 sur le site) : la récupérer effacerait cette progression. "
+                + "Attention : un retrait de 500 ₽ a modifié cette partie sur le site, et la console ne l'a pas.",
+                true, SyncCompareRefusal.MoreAdvanced),
+            await _sync.CompareAsync(console, id, Save(hours: 12, box: [25])));
+        Assert.Equal(new SyncCompareResult(SyncCompareVerdict.Retrievable, "Un retrait de 500 ₽ a modifié cette partie sur le site.", true),
+            await _sync.CompareAsync(console, id, Save(hours: 10, box: [25])));
+        Assert.Equal(new SyncCompareResult(SyncCompareVerdict.Retrievable, "Plus avancée sur le site (8 h 00 → 10 h 00).", true),
+            await _sync.CompareAsync(console, id, Save(hours: 8, box: [25])));
+    }
+
+    [Theory]
+    [InlineData(".abcdefghi")] // 10 caractères avec le point : coupée comme un nom sans extension
+    [InlineData(".abcdefghijk")]
+    public void FileName_WithAVeryLongExtension_IsCutWithoutKeepingIt(string extension) =>
+        Assert.Equal(new string('a', SyncService.MaxFileNameLength), SyncService.CleanFileName(new string('a', 300) + extension));
 
     [Fact]
     public async Task Locations_DisappearWithTheSave()

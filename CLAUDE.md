@@ -29,6 +29,7 @@ dans la session, demander à l'utilisateur de le brancher.
 | Complétion (100 %) : tables de la 1re à la 9e génération générées d'après pret (pokered, pokecrystal, pokeemerald, binaires de pokediamond…), pokebw2, la ROM de Noire et FlagsEditorEX, conditions, ratés ; All the Mons (quêtes FTB et succès du modpack) | `docs/claude/completion.md` ; écarts avec les check-lists : `docs/claude/completion-ecarts.md` ; dresseurs de la 7e génération (ROM 3DS, code du jeu, reprise) : `docs/claude/completion-gen7-dresseurs.md` |
 | Statistiques : argent, moyennes des living dex, rubans et complétions, échanges et combats, mini-jeux (échecs), sur le profil | `docs/claude/statistiques.md` |
 | Inventaire : sacs, numéros d'objets, CT, nouvelle catégorie | `docs/claude/inventaire.md` |
+| Synchronisation 3DS (homebrew PokeBank Sync) : liaison, envoi, récupération, tests | `docs/claude/synchronisation-3ds.md` |
 | Pièges de PKHeX (octets, sauvegardes vides) | `docs/claude/pkhex.md` |
 | Ma collection : colonnes remplies au démarrage, doublons, PID des Pokémon de test ; « Dépôt / Retrait » : Pokémon incompatibles grisés | `docs/claude/collection.md` |
 | Tester dans le navigateur : instance de test, compte, envoi d'un `.sav`, deux comptes, anti-copie | `docs/claude/navigateur.md` |
