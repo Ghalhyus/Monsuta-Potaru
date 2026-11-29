@@ -93,6 +93,17 @@ Même modèle que les Pokéballs, médicaments, baies et CT :
 - Survivants restants, laissés exprès : textes (messages de réussite, onglets vides, libellés), filtres `> 0` / `>= 0`
   sur des listes déjà sans zéro, vérifications faites deux fois (PC refusé par le service puis par `SaveBag`), bornes des
   conversions de numéros, tables des CT de Noir / Blanc, Rubis Oméga, Let's Go et Légendes Z-A (libellé « CT », réutilisable).
+- Passes du 2026-11-29 sur `InventoryService.cs` seul (tests de l'inventaire, de la capacité de la collection, de la banque,
+  du parc, des mondes Minecraft, de la synchronisation 3DS et des statistiques) : 76,4 % → 90,8 %. Trous bouchés : achat
+  d'emplacements (prix exact, porte-monnaie et limite d'un **autre joueur** qui en a, messages au singulier et au pluriel,
+  100 000 lots au plus), sauvegarde illisible (`Data` remplacé en base : retraits, listes, transfert), conflits du retrait
+  d'argent et du transfert, copies de sécurité du dépôt et du transfert relues, valeurs du navigateur (quantité négative
+  pour le PC seulement, 0 pour le PC d'un jeu sans PC, réception seule dans le PC d'un jeu sans PC), solde noté au
+  journal (un autre joueur avec un porte-monnaie), ordre des sources et des lignes de même heure, textes du journal
+  comparés en entier (« PC : » ou « Reçu : » vides, « (sac) » / « (PC) »), textes des onglets vides (champ statique :
+  vérifiés à la main). Restes, tous équivalents ou inaccessibles : `docs/qualite-tests.md`.
+- Le nombre de lots d'un refus d'achat s'écrit sans espace (« 100000 lots coûtent… », `{lots}` sans format) : sans
+  importance tant que personne n'en achète autant.
 - Autre onglet au milieu d'une opération : `_db.Inventory(intercepteurs)` (`TestDatabase`), avec un `DbCommandInterceptor`
   qui vide l'inventaire juste avant le débit, ou un `SaveChangesInterceptor` qui change la `Version` juste avant
   l'écriture ; les deux agissent dans la transaction du service, annulée avec elle.

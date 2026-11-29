@@ -92,6 +92,27 @@ public sealed class InventoryPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task Storage_EmptyInternalInventory_SaysWhereToGetEachKindOfItem()
+    {
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("inventaire?source=interne");
+        var cut = Render<Inventory>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[role=tab]")));
+
+        foreach (var (tab, text) in new[]
+                 {
+                     ("Objets", "Aucun objet pour l'instant : retires-en du sac d'une de tes sauvegardes stockées."),
+                     ("Pokéballs", "Aucune Pokéball pour l'instant : retires-en du sac d'une de tes sauvegardes stockées."),
+                     ("Médicaments", "Aucun médicament pour l'instant : retires-en du sac d'une de tes sauvegardes stockées."),
+                     ("Baies", "Aucune baie pour l'instant : retires-en du sac d'une de tes sauvegardes stockées."),
+                     ("CT", "Aucune CT ni DT pour l'instant : retires-en du sac d'une de tes sauvegardes stockées."),
+                 })
+        {
+            await cut.InvokeAsync(() => cut.FindAll("[role=tab]").First(t => t.TextContent.Contains(tab)).ClickAsync(new()));
+            cut.WaitForText(text);
+        }
+    }
+
+    [Fact]
     public async Task Storage_ShowsEachTab_EachSource_SearchAndSorts()
     {
         var saveId = await StoreWithItems();

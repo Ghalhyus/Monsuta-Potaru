@@ -179,6 +179,38 @@ public sealed class CollectionCapacityTests : IDisposable
     }
 
     [Fact]
+    public async Task BuyingSlots_RefusalSaysWhatIsMissing_FromThisPlayersWallet()
+    {
+        await SetWallet("sacha", 5_000);
+        await SetWallet("ondine", 1_000_000); // un autre joueur, riche : jamais son porte-monnaie
+        static string Money(long amount) => InventoryService.FormatMoney(amount);
+        const string Hint = "Retire de l'argent d'une sauvegarde depuis « Banque d'objets ».";
+
+        Assert.Equal(new PurchaseResult(false, $"1 lot coûte {Money(10_000)}, ton porte-monnaie contient {Money(5_000)} : il manque {Money(5_000)}. {Hint}"),
+            await _inventory.BuyCollectionSlotsAsync("sacha", 1));
+        Assert.Equal(new PurchaseResult(false, $"2 lots coûtent {Money(20_000)}, ton porte-monnaie contient {Money(5_000)} : il manque {Money(15_000)}. {Hint}"),
+            await _inventory.BuyCollectionSlotsAsync("sacha", 2));
+        // Au plus 100 000 lots en une fois (le refus suivant vient alors du porte-monnaie).
+        Assert.Equal(new PurchaseResult(false, "Trop de lots en une seule fois."), await _inventory.BuyCollectionSlotsAsync("sacha", 100_001));
+        Assert.StartsWith("100000 lots coûtent", (await _inventory.BuyCollectionSlotsAsync("sacha", 100_000)).Message);
+        Assert.Equal(5_000, await _inventory.GetBalanceAsync("sacha"));
+    }
+
+    [Fact]
+    public async Task BuyingSlots_WithExactlyThePrice_RaisesTheLimitOfThisPlayer()
+    {
+        await SetWallet("sacha", 10_000);
+        await SetLimit("ondine", 5_000); // un autre joueur, avec une autre limite
+
+        var result = await _inventory.BuyCollectionSlotsAsync("sacha", 1);
+
+        Assert.Equal(new PurchaseResult(true, $"Collection agrandie : {CollectionCapacity.FormatCount(1_050)} emplacements. " +
+            $"Solde : {InventoryService.FormatMoney(0)}.", 1_050, 0), result);
+        Assert.Equal(1_050, (await _bank.GetUsageAsync("sacha")).Limit);
+        Assert.Equal(5_000, (await _bank.GetUsageAsync("ondine")).Limit);
+    }
+
+    [Fact]
     public void FullMessages_AreReadable()
     {
         var message = CollectionCapacity.BankFullMessage(new CollectionUsage(999, 1000), 3);
