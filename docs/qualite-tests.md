@@ -25,9 +25,9 @@ LF) : quand le fichier change, la file d'attente le remet « à refaire ».
 ## Score CRAP
 
 <!-- crap:debut -->
-Passe du 2026-11-29 10:49, commit `2b72425 + modifications`, tests : 1612 / 1612. Rapport complet : `coveragereport/index.html`.
+Passe du 2026-11-29 12:06, commit `01b9764 + modifications`, tests : 1639 / 1639. Rapport complet : `coveragereport/index.html`.
 
-**3 523 méthodes**, 62 au-dessus de 30, 349 au-dessus de 10 ; **28 à risque**.
+**3 531 méthodes**, 61 au-dessus de 30, 350 au-dessus de 10 ; **28 à risque**.
 
 #### Méthodes à risque (28)
 
@@ -62,7 +62,7 @@ Passe du 2026-11-29 10:49, commit `2b72425 + modifications`, tests : 1612 / 1612
 | `TradePokemon.BuildRenderTree` | [Components/Shared/TradePokemon.razor](../MonsutaPotaru/Components/Shared/TradePokemon.razor) | 16 | 8 | 50 % |
 | `HideSeek.BeforeLeaving` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 12 | 6 | 44,4 % |
 
-#### Grandes méthodes bien couvertes (49)
+#### Grandes méthodes bien couvertes (48)
 
 CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, pas le manque de tests (grands `switch` de données, pages Razor).
 
@@ -103,7 +103,6 @@ CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, 
 | `Breadcrumbs.Account` | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 38 | 38 | 93,1 % |
 | `ChessGame.Reaches` | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 38 | 38 | 95 % |
 | `ArdoiseLayout.BuildRenderTree` | [Components/Layout/ArdoiseLayout.razor](../MonsutaPotaru/Components/Layout/ArdoiseLayout.razor) | 37 | 34 | 85,7 % |
-| `CobblemonSave.TryRead` | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 36 | 36 | 98,4 % |
 | `ChessGame.Castles` | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 34 | 34 | 93,3 % |
 | `CobblemonSave.ZipFromFolder` | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 34 | 34 | 100 % |
 | `CompletionGames.For` | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | 34 | 34 | 100 % |
@@ -113,9 +112,9 @@ CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, 
 | `ChessGame.Play` | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 32 | 32 | 100 % |
 | `GtsService.PrepareAsync` | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 32 | 32 | 96,7 % |
 | `HideSeekSettings.get_Error` | [Services/HideSeek/HideSeekDraw.cs](../MonsutaPotaru/Services/HideSeek/HideSeekDraw.cs) | 32 | 32 | 100 % |
-| `InventoryService.TransferItemsAsync` | [Services/InventoryService.cs](../MonsutaPotaru/Services/InventoryService.cs) | 32 | 32 | 92,6 % |
+| `InventoryService.TransferItemsAsync` | [Services/InventoryService.cs](../MonsutaPotaru/Services/InventoryService.cs) | 32 | 32 | 96,3 % |
 | `SyncService.DescribeForConsole` | [Services/SyncService.cs](../MonsutaPotaru/Services/SyncService.cs) | 32 | 32 | 100 % |
-| `TradeService.PrepareAsync` | [Services/TradeService.cs](../MonsutaPotaru/Services/TradeService.cs) | 32 | 32 | 93,5 % |
+| `TradeService.PrepareAsync` | [Services/TradeService.cs](../MonsutaPotaru/Services/TradeService.cs) | 32 | 32 | 100 % |
 | `Snbt.Word` | [Services/Cobblemon/Snbt.cs](../MonsutaPotaru/Services/Cobblemon/Snbt.cs) | 31 | 30 | 88,9 % |
 <!-- crap:fin -->
 
@@ -127,6 +126,7 @@ CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, 
 | 2026-11-28 16:26 | `0c110d1 + modifications` | 1176 / 1176 | 3 522 | 66 | 354 | 38 | 480 (`BattleView.EndText`) |
 | 2026-11-28 19:44 | `1c6b696 + modifications` | 1488 / 1488 | 3 522 | 62 | 349 | 29 | 190 (`Ribbons.Has`) |
 | 2026-11-29 10:49 | `2b72425 + modifications` | 1612 / 1612 | 3 523 | 62 | 349 | 28 | 190 (`Ribbons.Has`) |
+| 2026-11-29 12:06 | `01b9764 + modifications` | 1639 / 1639 | 3 531 | 61 | 350 | 28 | 190 (`Ribbons.Has`) |
 <!-- historique-crap:fin -->
 
 ## Test de mutation
@@ -144,12 +144,12 @@ Le statut vient de la dernière ligne des résultats pour ce fichier.
 | 2 | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | 122 (`Atom`) | 2 | 0 | fait (2026-11-28, 95,1 %) |
 | 3 | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 114 (`Name`) | 4 | 0 | à refaire, modifié depuis (2026-11-28, 86,2 %) |
 | 4 | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 96 (`ActivateText`) | 7 | 0 | fait (2026-11-28, 97,8 %) |
-| 5 | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 66 (`For`) | 2 | 0 | fait (2026-11-29, 100,0 %) |
+| 5 | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 66 (`For`) | 2 | 0 | à refaire, modifié depuis (2026-11-29, 100,0 %) |
 | 6 | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | 60 (`ShinyLocked`) | 2 | 0 | à refaire, modifié depuis (2026-11-29, 48,4 %) |
 | 7 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 49 (`Games`) | 2 | 1 | fait (2026-11-28, 82,0 %) |
 | 8 | [Services/SortPreferences.cs](../MonsutaPotaru/Services/SortPreferences.cs) | 40 (`ToJson`) | 1 | 0 | à faire |
 | 9 | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 38 (`Reaches`) | 3 | 0 | à faire |
-| 10 | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 36 (`TryRead`) | 2 | 0 | à faire |
+| 10 | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 34 (`ZipFromFolder`) | 1 | 0 | à faire |
 | 11 | [Services/HideSeek/HideSeekDraw.cs](../MonsutaPotaru/Services/HideSeek/HideSeekDraw.cs) | 32 (`get_Error`) | 1 | 0 | à faire |
 | 12 | [Services/InventoryService.cs](../MonsutaPotaru/Services/InventoryService.cs) | 32 (`TransferItemsAsync`) | 1 | 0 | fait (2026-11-29, 90,8 %) |
 | 13 | [Services/SyncService.cs](../MonsutaPotaru/Services/SyncService.cs) | 32 (`DescribeForConsole`) | 1 | 0 | fait (2026-11-29, 86,5 %) |
@@ -164,7 +164,7 @@ Le statut vient de la dernière ligne des résultats pour ce fichier.
 | 22 | [Services/ParkHabitats.cs](../MonsutaPotaru/Services/ParkHabitats.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, —) |
 | 23 | [Services/ParkService.cs](../MonsutaPotaru/Services/ParkService.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, 89,3 %) |
 | 24 | [Services/SaveBag.cs](../MonsutaPotaru/Services/SaveBag.cs) | — | 0 | 0 | à refaire, sans empreinte (2026-11-26, 79,5 %) |
-| 25 | [wwwroot/js/parc-modele.js](../MonsutaPotaru/wwwroot/js/parc-modele.js) | — | 0 | 0 | fait (2026-11-28, 75,9 %) |
+| 25 | [wwwroot/js/parc-modele.js](../MonsutaPotaru/wwwroot/js/parc-modele.js) | — | 0 | 0 | à refaire, modifié depuis (2026-11-28, 75,9 %) |
 <!-- file-mutants:fin -->
 
 ### Résultats
