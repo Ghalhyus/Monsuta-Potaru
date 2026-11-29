@@ -96,22 +96,25 @@ public sealed record ChessDraft(int Id, string Note, string? BaseTeam, bool Coun
         var empty = Required.Where(s => At(s) is null).Select(SlotName).ToList();
         if (empty.Count > 0)
             list.Add($"À remplir avant d'être compté dans l'équilibrage : {string.Join(", ", empty)}.");
-        foreach (var m in Members.OrderBy(m => Array.IndexOf(DisplayOrder, m.Slot)))
-        {
-            if (!PokemonSprites.HasImage(m.Species, m.Form, EntityContext.Gen9, false))
-                list.Add($"{m.Name} ({SlotName(m.Slot)}) n'a pas d'image fixe : la liste des équipes montrerait {(m.Form == 0 ? "une image vide" : "l'image de l'espèce")}.");
-            if (!PokemonSprites.HasDonjonForm(m.Species, m.Form, EntityContext.Gen9, false))
-                list.Add($"{m.Name} ({SlotName(m.Slot)}) n'a pas de sprites animés : le plateau ne peut pas le montrer{(m.Form == 0 ? "" : " (il montrerait la forme de base)")}.");
-            else if (!PokemonSprites.HasDonjonForm(m.Species, m.Form, EntityContext.Gen9, true))
-                list.Add($"{m.Name} ({SlotName(m.Slot)}) n'a pas de sprites animés chromatiques : dans une partie où les deux joueurs ont cette équipe, il resterait ordinaire chez les noirs.");
-            if (m.Entry is { } entry && !entry.Types.Contains(m.Type))
-                list.Add($"{m.Name} ({SlotName(m.Slot)}) est {PokeTypes.Name(m.Type)}, qui n'est pas un de ses types.");
-        }
+        list.AddRange(Members.OrderBy(m => Array.IndexOf(DisplayOrder, m.Slot)).SelectMany(MemberWarnings));
         foreach (var twice in Members.GroupBy(m => m.Species).Where(g => g.Count() > 1))
             list.Add($"{ChessDex.Name(twice.Key, 0)} est {twice.Count()} fois dans l'équipe ({string.Join(", ", twice.Select(m => SlotName(m.Slot)))}).");
         if (At(ChessDraftSlot.PawnA1) is { } a && At(ChessDraftSlot.PawnB1) is { } b && a.Type == b.Type)
             list.Add($"Les deux pions sont {PokeTypes.Name(a.Type)} : une seule ligne « Pion » dans les listes et les tables.");
         return list;
+    }
+
+    /// <summary>Avertissements d'un membre de l'équipe (<see cref="Warnings"/>) : images, sprites animés, type.</summary>
+    private static IEnumerable<string> MemberWarnings(ChessDraftMember m)
+    {
+        if (!PokemonSprites.HasImage(m.Species, m.Form, EntityContext.Gen9, false))
+            yield return $"{m.Name} ({SlotName(m.Slot)}) n'a pas d'image fixe : la liste des équipes montrerait {(m.Form == 0 ? "une image vide" : "l'image de l'espèce")}.";
+        if (!PokemonSprites.HasDonjonForm(m.Species, m.Form, EntityContext.Gen9, false))
+            yield return $"{m.Name} ({SlotName(m.Slot)}) n'a pas de sprites animés : le plateau ne peut pas le montrer{(m.Form == 0 ? "" : " (il montrerait la forme de base)")}.";
+        else if (!PokemonSprites.HasDonjonForm(m.Species, m.Form, EntityContext.Gen9, true))
+            yield return $"{m.Name} ({SlotName(m.Slot)}) n'a pas de sprites animés chromatiques : dans une partie où les deux joueurs ont cette équipe, il resterait ordinaire chez les noirs.";
+        if (m.Entry is { } entry && !entry.Types.Contains(m.Type))
+            yield return $"{m.Name} ({SlotName(m.Slot)}) est {PokeTypes.Name(m.Type)}, qui n'est pas un de ses types.";
     }
 
     /// <summary>
@@ -210,10 +213,10 @@ public sealed class ChessDraftService(IDbContextFactory<ApplicationDbContext> db
             teams.Add(team);
             origins[team.Id] = game;
         }
-        foreach (var draft in counted.Where(d => d.Base is null))
+        foreach (var team in counted.Where(d => d.Base is null).Select(d => d.Team!))
         {
-            teams.Add(draft.Team!);
-            origins[draft.Team!.Id] = null;
+            teams.Add(team);
+            origins[team.Id] = null;
         }
         return new(teams, origins);
     }
@@ -278,26 +281,41 @@ public sealed class ChessDraftService(IDbContextFactory<ApplicationDbContext> db
             return new(false, "Ce Pokémon n'existe pas.");
         if (type is { } wanted && !entry.Types.Contains(wanted))
             return new(false, $"{entry.Name} n'est pas de type {PokeTypes.Name(wanted)}.");
-        return await ChangeAsync(userId, id, members =>
+        return await ChangeAsync(userId, id, members => PlaceMember(members, slot, entry, type));
+    }
+
+    /// <summary>Membres après <see cref="SetMemberAsync"/> (null : refusé), et le message.</summary>
+    private static (IReadOnlyList<ChessDraftMember>? Members, string Message) PlaceMember(
+        IReadOnlyList<ChessDraftMember> members, ChessDraftSlot slot, ChessDexEntry entry, PokeType? type)
+    {
+        var first = Partner(slot) is { } p && IsSecond(slot) ? members.FirstOrDefault(m => m.Slot == p) : null;
+        if (IsSecond(slot) && first is null)
+            return (null, "Choisis d'abord la première espèce de ce pion.");
+        var kept = KeptType(entry, type, first, members.FirstOrDefault(m => m.Slot == slot));
+        if (first is not null && kept != first.Type)
+            return (null, $"La 2e espèce d'un pion a le type de la première ({PokeTypes.Name(first.Type)}) : {entry.Name} ne l'a pas.");
+        var list = members.Where(m => m.Slot != slot).Append(new ChessDraftMember(slot, entry.Species, entry.Form, kept)).ToList();
+        var placed = $"{ChessDraft.SlotName(slot)} : {entry.Name} ({PokeTypes.Name(kept)}).";
+        // La première espèce d'un pion change de type : la seconde n'est plus du même type, elle est retirée.
+        if (!IsSecond(slot) && Partner(slot) is { } second && list.FirstOrDefault(m => m.Slot == second) is { } other && other.Type != kept)
         {
-            var first = Partner(slot) is { } p && IsSecond(slot) ? members.FirstOrDefault(m => m.Slot == p) : null;
-            if (IsSecond(slot) && first is null)
-                return (null, "Choisis d'abord la première espèce de ce pion.");
-            var current = members.FirstOrDefault(m => m.Slot == slot);
-            var kept = type
-                ?? (first is not null && entry.Types.Contains(first.Type) ? first.Type : (PokeType?)null)
-                ?? (current is not null && entry.Types.Contains(current.Type) ? current.Type : entry.Types[0]);
-            if (first is not null && kept != first.Type)
-                return (null, $"La 2e espèce d'un pion a le type de la première ({PokeTypes.Name(first.Type)}) : {entry.Name} ne l'a pas.");
-            var list = members.Where(m => m.Slot != slot).Append(new ChessDraftMember(slot, species, form, kept)).ToList();
-            // La première espèce d'un pion change de type : la seconde n'est plus du même type, elle est retirée.
-            if (!IsSecond(slot) && Partner(slot) is { } second && list.FirstOrDefault(m => m.Slot == second) is { } other && other.Type != kept)
-            {
-                list.Remove(other);
-                return (list, $"{ChessDraft.SlotName(slot)} : {entry.Name} ({PokeTypes.Name(kept)}). {other.Name} retiré : la 2e espèce doit avoir le même type.");
-            }
-            return (list, $"{ChessDraft.SlotName(slot)} : {entry.Name} ({PokeTypes.Name(kept)}).");
-        });
+            list.Remove(other);
+            return (list, $"{placed} {other.Name} retiré : la 2e espèce doit avoir le même type.");
+        }
+        return (list, placed);
+    }
+
+    /// <summary>
+    /// Type gardé pour <paramref name="entry"/> : celui demandé, sinon celui de la première espèce du pion, sinon celui
+    /// qu'avait la case s'il est encore un des siens, sinon son premier.
+    /// </summary>
+    private static PokeType KeptType(ChessDexEntry entry, PokeType? type, ChessDraftMember? first, ChessDraftMember? current)
+    {
+        if (type is { } wanted)
+            return wanted;
+        if (first is not null && entry.Types.Contains(first.Type))
+            return first.Type;
+        return current is not null && entry.Types.Contains(current.Type) ? current.Type : entry.Types[0];
     }
 
     /// <summary>Vide une case ; vider la première espèce d'un pion y remonte la seconde.</summary>

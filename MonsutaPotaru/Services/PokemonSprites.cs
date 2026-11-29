@@ -18,6 +18,9 @@ public static partial class PokemonSprites
     /// <summary>Dossier des images, dans wwwroot.</summary>
     private const string ImagesFolder = "images";
 
+    /// <summary>Sous-dossier des images chromatiques (« chromatique/ »), vide pour les autres.</summary>
+    private static string ShinyFolder(bool shiny) => shiny ? "chromatique/" : "";
+
     /// <summary>Lit la liste des images du site (dossier wwwroot) ; sans elle, chaque Pokémon a l'image de son espèce.</summary>
     public static void Load(string webRoot)
     {
@@ -58,7 +61,10 @@ public static partial class PokemonSprites
             folder = FormName(species, form, context) is { } name && DonjonForm(dex, name) is { } key ? $"{dex}/{key}" : null;
         if (folder is null)
             return false;
-        return DonjonExists(shiny ? $"{(form == 0 ? $"{dex}/0000" : folder)}/0001" : folder);
+        if (!shiny)
+            return DonjonExists(folder);
+        var shinyBase = form == 0 ? $"{dex}/0000" : folder;
+        return DonjonExists($"{shinyBase}/0001");
     }
 
     /// <summary>
@@ -67,7 +73,7 @@ public static partial class PokemonSprites
     public static bool HasImage(ushort species, byte form, EntityContext context, bool shiny)
     {
         var url = Url(species, form, context, female: false, heldItem: 0, shiny);
-        var folder = shiny ? "chromatique/" : "";
+        var folder = ShinyFolder(shiny);
         return _files.Contains(url["images/pokemon/".Length..]) && (form == 0 || url != $"images/pokemon/{folder}{species}.png");
     }
 
@@ -169,7 +175,7 @@ public static partial class PokemonSprites
     /// </summary>
     public static string Url(ushort species, byte form, EntityContext context, bool female, int heldItem, bool shiny, bool egg = false)
     {
-        var folder = shiny ? "chromatique/" : "";
+        var folder = ShinyFolder(shiny);
         if (!egg)
         {
             var (shown, names) = MegaForm(species, form, heldItem) is { } mega ? (mega, MegaContext) : (form, context);
@@ -190,7 +196,7 @@ public static partial class PokemonSprites
     /// </summary>
     public static string GigamaxUrl(ushort species, byte form, EntityContext context, bool shiny = false)
     {
-        var folder = shiny ? "chromatique/" : "";
+        var folder = ShinyFolder(shiny);
         if (FormName(species, form, context) is { } name
             && Candidates(name).Select(slug => $"{folder}{species}-{slug}-gmax.png").FirstOrDefault(_files.Contains) is { } file)
             return $"images/pokemon/{file}";
@@ -204,7 +210,7 @@ public static partial class PokemonSprites
     /// </summary>
     public static string AlcremieUrl(byte cream, string sweet, bool shiny = false)
     {
-        var folder = shiny ? "chromatique/" : "";
+        var folder = ShinyFolder(shiny);
         if (FormName((ushort)Species.Alcremie, cream, EntityContext.Gen8) is { } name
             && _files.Contains($"{folder}{(ushort)Species.Alcremie}-{Slug(name)}-{sweet}-sweet.png"))
             return $"images/pokemon/{folder}{(ushort)Species.Alcremie}-{Slug(name)}-{sweet}-sweet.png";

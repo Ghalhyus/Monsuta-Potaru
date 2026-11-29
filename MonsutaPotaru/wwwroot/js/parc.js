@@ -117,6 +117,14 @@ const FRONT = 0;
 const directionOf = (dx, dy) => (((Math.round((90 - Math.atan2(dy, dx) * 180 / Math.PI) / 45)) % 8) + 8) % 8;
 const vectorOf = dir => { const a = (90 - dir * 45) * Math.PI / 180; return [Math.cos(a), Math.sin(a)]; };
 
+/** Regarde où il va, et ne change de direction que franchement (pas de tremblement entre deux directions voisines). */
+function faceMotion(p) {
+    const moving = hypot(p.vx, p.vy);
+    if (moving <= 3) return;
+    const [fx, fy] = vectorOf(p.dir);
+    if ((fx * p.vx + fy * p.vy) / moving < 0.85) p.dir = directionOf(p.vx, p.vy);
+}
+
 /**
  * Hasard de la simulation (décisions, endroits, caractères) : Math.random, ou au cache-cache un tirage à graine commun à
  * tous les joueurs (seeded) ; avec le même pas de temps (SYNC_STEP), chacun voit les mêmes Pokémon aux mêmes endroits. Le
@@ -1264,14 +1272,6 @@ export async function create(container, component, options) {
         else if (ground.isFree(nx, p.y, pass)) { p.x = nx; p.vy = 0; }
         else if (ground.isFree(p.x, ny, pass)) { p.y = ny; p.vx = 0; }
         else { p.vx = p.vy = 0; }
-    }
-
-    /** Regarde où il va, et ne change de direction que franchement (pas de tremblement entre deux directions voisines). */
-    function faceMotion(p) {
-        const moving = hypot(p.vx, p.vy);
-        if (moving <= 3) return;
-        const [fx, fy] = vectorOf(p.dir);
-        if ((fx * p.vx + fy * p.vy) / moving < 0.85) p.dir = directionOf(p.vx, p.vy);
     }
 
     /** Abandon si quelqu'un lui barre la route, et petites pauses en chemin. */

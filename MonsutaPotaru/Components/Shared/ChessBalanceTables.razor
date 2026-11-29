@@ -109,7 +109,7 @@ else
                             {
                                 var m = ChessBalance.Matchup(team, other);
                                 var edible = ChessBalance.Points(m.Edible);
-                                <td class="@(other == team ? withoutSelf ? "chess-balance-same chess-balance-excluded" : "chess-balance-same" : "")" style="--hue: @EdibleHue(m.Edible)">
+                                <td class="@SameTeamClass(team, other)" style="--hue: @EdibleHue(m.Edible)">
                                     <strong>@edible %</strong>@Delta(edible, Before(team, other, (a, v) => ChessBalance.Points(ChessBalance.Matchup(a, v).Edible)), true)
                                     <span class="d-block small">dont ×2 : @ChessBalance.Points(m.Super) %</span>
                                 </td>
@@ -333,7 +333,19 @@ else
 
     private bool IsCollapsed(string id) => collapsed.Contains(id);
 
-    private Task SetCollapsed(string id, bool on) => (on ? collapsed.Add(id) : collapsed.Remove(id)) ? SaveCollapsed() : Task.CompletedTask;
+    private Task SetCollapsed(string id, bool on)
+    {
+        var changed = on ? collapsed.Add(id) : collapsed.Remove(id);
+        return changed ? SaveCollapsed() : Task.CompletedTask;
+    }
+
+    /// <summary>Case d'une équipe contre elle-même : grisée, et barrée quand « sans elle-même » l'écarte des moyennes.</summary>
+    private string SameTeamClass(ChessTeam team, ChessTeam other)
+    {
+        if (other != team)
+            return "";
+        return withoutSelf ? "chess-balance-same chess-balance-excluded" : "chess-balance-same";
+    }
 
     /// <summary>« Tout replier » (les sections affichées) ou « Tout déplier ».</summary>
     private Task SetAll(bool on)
@@ -432,11 +444,19 @@ else
     {
         if (before is { } b && now != b)
         {
-            var color = higherIsBetter is not { } higher ? "" : now > b == higher ? "chess-balance-better" : "chess-balance-worse";
+            var color = DeltaClass(now > b, higherIsBetter);
             <span class="chess-balance-delta @color"
                   title="@($"Avec les équipes du jeu : {b}")">(@(now > b ? "+" : "−")@Math.Abs(now - b))</span>
         }
     };
+
+    /// <summary>Couleur de l'écart : vert s'il va dans le bon sens pour l'équipe de la ligne, rouge sinon, rien sans sens.</summary>
+    private static string DeltaClass(bool higherNow, bool? higherIsBetter)
+    {
+        if (higherIsBetter is not { } higher)
+            return "";
+        return higherNow == higher ? "chess-balance-better" : "chess-balance-worse";
+    }
 
     /// <summary>Ancre d'une équipe (« equipe-psy »).</summary>
     private static string TeamAnchor(ChessTeam team) => $"equipe-{team.Id}";
@@ -512,11 +532,7 @@ else
                     <tr>
                         @foreach (var other in columns)
                         {
-                            var lines = other.Lines(Order);
-                            @foreach (var line in lines)
-                            {
-                                <th scope="col" class="chess-balance-col @(line == lines[0] ? "chess-balance-first" : "")">@PieceHeader(line, true)</th>
-                            }
+                            @BigTableHeaders(other)
                         }
                     </tr>
                 </thead>
@@ -527,17 +543,33 @@ else
                             <th scope="row" class="chess-balance-sticky chess-balance-row">@PieceHeader(row)</th>
                             @foreach (var other in columns)
                             {
-                                var lines = other.Lines(Order);
-                                @foreach (var column in lines)
-                                {
-                                    var mark = attacking ? ChessBalance.Mark(row, column) : ChessBalance.Mark(column, row);
-                                    @ChessMarkCell.Cell(mark, true, column == lines[0] ? "chess-balance-first" : null)
-                                }
+                                @BigTableCells(row, other, attacking)
                             }
                         </tr>
                     }
                 </tbody>
             </table>
         </div>
+    };
+
+    /// <summary>En-têtes de <see cref="BigTable"/> pour les lignes d'une équipe (la première marque le début du groupe).</summary>
+    private RenderFragment BigTableHeaders(ChessTeam other) => __builder =>
+    {
+        var lines = other.Lines(Order);
+        @foreach (var line in lines)
+        {
+            <th scope="col" class="chess-balance-col @(line == lines[0] ? "chess-balance-first" : "")">@PieceHeader(line, true)</th>
+        }
+    };
+
+    /// <summary>Cases de <see cref="BigTable"/> d'une ligne contre les lignes d'une équipe.</summary>
+    private RenderFragment BigTableCells(ChessLine row, ChessTeam other, bool attacking) => __builder =>
+    {
+        var lines = other.Lines(Order);
+        @foreach (var column in lines)
+        {
+            var mark = attacking ? ChessBalance.Mark(row, column) : ChessBalance.Mark(column, row);
+            @ChessMarkCell.Cell(mark, true, column == lines[0] ? "chess-balance-first" : null)
+        }
     };
 }

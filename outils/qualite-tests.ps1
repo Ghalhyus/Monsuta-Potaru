@@ -230,12 +230,12 @@ function Invoke-Crap {
     try {
         dotnet tool restore | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "dotnet tool restore a échoué (outils de dotnet-tools.json)." }
-        Write-Host "== Tests avec la couverture (2 min environ)"
+        Write-Output "== Tests avec la couverture (2 min environ)"
         dotnet test "MonsutaPotaru.Tests\MonsutaPotaru.Tests.csproj" --artifacts-path (Join-Path $temp "build") `
             --collect:"XPlat Code Coverage" --results-directory $resultats --logger "trx;LogFileName=tests.trx"
         $couverture = @(Get-ChildItem $resultats -Recurse -Filter coverage.cobertura.xml -ErrorAction SilentlyContinue)
         if ($couverture.Count -eq 0) { throw "Pas de couverture : la compilation a-t-elle échoué ? (voir les messages ci-dessus)" }
-        Write-Host "== Rapport de ReportGenerator"
+        Write-Output "== Rapport de ReportGenerator"
         dotnet reportgenerator "-reports:$(($couverture.FullName) -join ';')" "-targetdir:$rapport" "-reporttypes:Html;Xml" `
             "-classfilters:-System.Text.RegularExpressions.Generated*;-MonsutaPotaru.Migrations.*" "-verbosity:Error"
         if ($LASTEXITCODE -ne 0) { throw "ReportGenerator a échoué (voir les messages ci-dessus)." }
@@ -292,10 +292,10 @@ function Invoke-Crap {
     }
     $texte = Update-FileAttente $texte @($parFichier)
     Write-Suivi $texte
-    Write-Host ""
-    Write-Host "Tests : $bilanTests"
-    Write-Host "$($methodes.Count) méthodes, $plus30 au-dessus de $seuilCrap, $($risque.Count) à risque ; pire : $($pire.Nom) ($($pire.Crap))."
-    Write-Host "Mis à jour : $suivi"
+    Write-Output ""
+    Write-Output "Tests : $bilanTests"
+    Write-Output "$($methodes.Count) méthodes, $plus30 au-dessus de $seuilCrap, $($risque.Count) à risque ; pire : $($pire.Nom) ($($pire.Crap))."
+    Write-Output "Mis à jour : $suivi"
 }
 
 # ---------------------------------------------------------------- Commande mutants
@@ -329,6 +329,25 @@ function Get-DatePasse([string] $rapport) {
     return (Get-Item $rapport).LastWriteTime.ToString("yyyy-MM-dd")
 }
 
+# Nombre de mutants de chaque statut de Stryker.
+function Get-ComptesMutants($mutants) {
+    $compte = @{}
+    foreach ($s in @("Killed", "Survived", "NoCoverage", "Timeout", "RuntimeError")) {
+        $compte[$s] = @($mutants | Where-Object { $_.status -eq $s }).Count
+    }
+    return $compte
+}
+
+# Une ligne par survivant ou non couvert, dans l'ordre du fichier : ligne, statut, mutateur, remplacement (raccourci).
+function Format-Survivants($mutants) {
+    foreach ($m in ($mutants | Where-Object { $_.status -eq "Survived" -or $_.status -eq "NoCoverage" } |
+            Sort-Object { $_.location.start.line })) {
+        $remplacement = "$($m.replacement)" -replace "\s+", " "
+        if ($remplacement.Length -gt 70) { $remplacement = $remplacement.Substring(0, 70) + "…" }
+        "  l. {0,-5} {1,-10} {2} : {3}" -f $m.location.start.line, $m.status, $m.mutatorName, $remplacement
+    }
+}
+
 function Invoke-Mutants {
     if (-not $Rapport -or -not (Test-Path $Rapport)) {
         throw "Donner le rapport JSON d'une passe Stryker : ...\StrykerOutput\<date>\reports\mutation-report.json (passe lancée avec --reporter json)."
@@ -346,10 +365,7 @@ function Invoke-Mutants {
     $ajoutees = 0
     foreach ($propriete in $json.files.PSObject.Properties) {
         $mutants = @($propriete.Value.mutants)
-        $compte = @{}
-        foreach ($s in @("Killed", "Survived", "NoCoverage", "Timeout", "RuntimeError")) {
-            $compte[$s] = @($mutants | Where-Object { $_.status -eq $s }).Count
-        }
+        $compte = Get-ComptesMutants $mutants
         $tues = $compte["Killed"] + $compte["RuntimeError"]
         $testes = $tues + $compte["Timeout"] + $compte["Survived"] + $compte["NoCoverage"]
         if ($testes -eq 0) { continue }   # fichier écarté par le filtre « mutate »
@@ -357,14 +373,9 @@ function Invoke-Mutants {
         $score = 100.0 * ($tues + $compte["Timeout"]) / $testes
         $empreinte = Get-Empreinte $propriete.Value.source
 
-        Write-Host ""
-        Write-Host "$relatif : $(Format-Nombre $score "0.0") % ($testes mutants : $tues tués, $($compte["Timeout"]) en timeout, $($compte["Survived"]) survivants, $($compte["NoCoverage"]) non couverts)"
-        foreach ($m in ($mutants | Where-Object { $_.status -eq "Survived" -or $_.status -eq "NoCoverage" } |
-                Sort-Object { $_.location.start.line })) {
-            $remplacement = "$($m.replacement)" -replace "\s+", " "
-            if ($remplacement.Length -gt 70) { $remplacement = $remplacement.Substring(0, 70) + "…" }
-            Write-Host ("  l. {0,-5} {1,-10} {2} : {3}" -f $m.location.start.line, $m.status, $m.mutatorName, $remplacement)
-        }
+        Write-Output ""
+        Write-Output "$relatif : $(Format-Nombre $score "0.0") % ($testes mutants : $tues tués, $($compte["Timeout"]) en timeout, $($compte["Survived"]) survivants, $($compte["NoCoverage"]) non couverts)"
+        Format-Survivants $mutants
 
         # Le même rapport donné deux fois : même jour, même fichier, même empreinte et mêmes comptes. Une seconde passe
         # après de nouveaux tests garde l'empreinte (le code muté n'a pas changé) mais pas les comptes.
@@ -373,7 +384,7 @@ function Invoke-Mutants {
         $doublon = $existantes | Where-Object {
             (@($_[0], (Get-RelatifDuLien $_[1]), $_[3], $_[4], $_[5], $_[6], $_[7], $_[8].Trim("``")) -join "|") -eq ($cellules -join "|")
         }
-        if ($doublon) { Write-Host "  (déjà dans le suivi)"; continue }
+        if ($doublon) { Write-Output "  (déjà dans le suivi)"; continue }
         $section += "`n| $date | $(Format-Lien $relatif) | $cellTests | $($cellules[2]) | $($cellules[3]) | $($cellules[4]) | $($cellules[5]) | $($cellules[6]) | ``$empreinte`` | |"
         $ajoutees++
     }
@@ -383,9 +394,9 @@ function Invoke-Mutants {
     $texte = Set-Section $texte "resultats-mutants" $section
     $texte = Update-FileAttente $texte $null
     Write-Suivi $texte
-    Write-Host ""
-    Write-Host "$ajoutees ligne(s) ajoutée(s) aux résultats. Mis à jour : $suivi"
-    Write-Host "Écrire ce qui reste à faire dans la colonne « Notes » (survivants laissés exprès, mutants équivalents)."
+    Write-Output ""
+    Write-Output "$ajoutees ligne(s) ajoutée(s) aux résultats. Mis à jour : $suivi"
+    Write-Output "Écrire ce qui reste à faire dans la colonne « Notes » (survivants laissés exprès, mutants équivalents)."
 }
 
 if ($Commande -eq "crap") { Invoke-Crap } else { Invoke-Mutants }

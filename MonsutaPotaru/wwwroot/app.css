@@ -1465,8 +1465,8 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .chess-help-row .chess-help-title { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .1rem .4rem; }
 .chess-help-piece { margin-top: .1rem; }
 .chess-help-mark { text-align: center; vertical-align: middle; font-size: 1.2rem; font-weight: 700; }
-.chess-help-mark.super { color: #198754; background: rgba(25, 135, 84, .16); }
-.chess-help-mark.blocked { color: #dc3545; background: rgba(220, 53, 69, .13); }
+.chess-help-mark.super { color: #146c43; background: rgba(25, 135, 84, .16); }
+.chess-help-mark.blocked { color: #b02a37; background: rgba(220, 53, 69, .13); }
 .chess-help-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
 .chess-help-legend .chess-help-mark { display: inline-block; min-width: 2rem; padding: 0 .3rem; border-radius: .3rem; font-size: 1rem; }
 

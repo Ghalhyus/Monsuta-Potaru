@@ -5,7 +5,7 @@ namespace MonsutaPotaru.Tests;
 /// <summary>Fil d'Ariane du thème Ardoise : chemin de la page dans le menu, déduit de son adresse.</summary>
 public class BreadcrumbsTests
 {
-    private static string Labels(string url) => string.Join(" › ", Breadcrumbs.For(url).Select(c => c.Label));
+    private static string Labels(string? url) => string.Join(" › ", Breadcrumbs.For(url).Select(c => c.Label));
 
     [Theory]
     [InlineData("", "Accueil")]
@@ -60,7 +60,7 @@ public class BreadcrumbsTests
     [InlineData("Account/Manage/ChangePassword", "Mon compte › Mot de passe")]
     [InlineData("Account/Manage/Visibility", "Mon compte › Visibilité")]
     [InlineData("Account/Manage/PersonalData", "Mon compte › Données personnelles")]
-    public void For_FollowsTheMenu(string url, string expected) => Assert.Equal(expected, Labels(url));
+    public void For_FollowsTheMenu(string? url, string expected) => Assert.Equal(expected, Labels(url));
 
     [Fact]
     public void For_LinksEveryStepButTheLast()

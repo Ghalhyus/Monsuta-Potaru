@@ -132,7 +132,7 @@
                                 }
                                 else
                                 {
-                                    <span class="text-muted small">@(locked ? "choisis d'abord la 1re espèce" : IsSecond(s) ? "vide (facultatif)" : "vide")</span>
+                                    <span class="text-muted small">@EmptyText(locked, s)</span>
                                 }
                             </td>
                             <td>
@@ -284,6 +284,14 @@
     {
         SetOpen(id);
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("brouillon", id), replace: true);
+    }
+
+    /// <summary>Texte d'une case vide : la 2e espèce d'un pion attend la 1re, et elle est facultative.</summary>
+    private static string EmptyText(bool locked, ChessDraftSlot slot)
+    {
+        if (locked)
+            return "choisis d'abord la 1re espèce";
+        return IsSecond(slot) ? "vide (facultatif)" : "vide";
     }
 
     private static bool IsSecond(ChessDraftSlot slot) => slot is ChessDraftSlot.PawnA2 or ChessDraftSlot.PawnB2;

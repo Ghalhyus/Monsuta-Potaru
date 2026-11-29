@@ -10,6 +10,12 @@ public sealed partial class RibbonsTests
     [GeneratedRegex("\"([a-z0-9]+)\"")]
     private static partial Regex QuotedKey();
 
+    // Parties de concours d'un rang de chaque sorte (Super, Hyper, Normal, Ultra, Master des deux générations).
+    private static readonly int[] RankedContestParts = [1, 2, 20, 22, 3, 23];
+    private static readonly string[] Gen3Keys = ["G3BeautySuper", "G3BeautyHyper", "Winning", "Victory"];
+    private static readonly string[] Gen4Keys = ["AbilityWorld", "AbilityPair", "G4CuteMaster"];
+    private static readonly string[] Gen9Keys = ["ChampionPaldea", "ChampionKalos", "Winning"];
+
     private static RibbonState State(List<RibbonState> states, string key) => states.Single(s => s.Ribbon.Key == key);
 
     [Fact]
@@ -63,7 +69,7 @@ public sealed partial class RibbonsTests
              "Gagner un Super Concours Robustesse de rang Méga (Diamant, Perle, Platine)."],
             new[] { Ribbons.ContestParts[4], Ribbons.ContestParts[37] }.Select(p => p.HowTo));
         Assert.Equal(["Super", "Hyper", "Normal", "Ultra", "Master", "Master"],
-            new[] { 1, 2, 20, 22, 3, 23 }.Select(i => Ribbons.ContestParts[i].HowTo.Split(' ')[^4]));
+            RankedContestParts.Select(i => Ribbons.ContestParts[i].HowTo.Split(' ')[^4]));
         Assert.Equal(["Gagnant", "Victoire", "Aptitude", "Aptitude Méga", "Aptitude Duo", "Aptitude Multi", "Aptitude Paire", "Aptitude Monde"],
             Ribbons.BattleParts.Select(p => p.Name));
     }
@@ -128,11 +134,11 @@ public sealed partial class RibbonsTests
     public void Holds_SimpleRibbons_AndThoseOfTheMemories()
     {
         var pk3 = new PK3 { Species = 25, RibbonCountG3Beauty = 2, RibbonWinning = true };
-        Assert.Equal([true, false, true, false], new[] { "G3BeautySuper", "G3BeautyHyper", "Winning", "Victory" }.Select(k => Ribbons.Holds(pk3, k)));
+        Assert.Equal([true, false, true, false], Gen3Keys.Select(k => Ribbons.Holds(pk3, k)));
         var pk4 = new PK4 { Species = 448, RibbonAbilityWorld = true, RibbonG4CuteMaster = true };
-        Assert.Equal([true, false, true], new[] { "AbilityWorld", "AbilityPair", "G4CuteMaster" }.Select(k => Ribbons.Holds(pk4, k)));
+        Assert.Equal([true, false, true], Gen4Keys.Select(k => Ribbons.Holds(pk4, k)));
         var pk9 = new PK9 { Species = 25, RibbonChampionPaldea = true, RibbonCountMemoryBattle = 8 };
-        Assert.Equal([true, false, false], new[] { "ChampionPaldea", "ChampionKalos", "Winning" }.Select(k => Ribbons.Holds(pk9, k)));
+        Assert.Equal([true, false, false], Gen9Keys.Select(k => Ribbons.Holds(pk9, k)));
     }
 
     [Fact]

@@ -276,7 +276,7 @@ public sealed class GlobalLivingDexTests : IDisposable
 
         // Forme propre à Minecraft (forme 0, faute de numéro chez PKHeX) : seul un exemplaire de cette forme la remplit.
         var minecraftOnly = new GlobalSlot(121, 0, EntityContext.Gen9, "patrick", "Stari Patrickyu", Image: "images/minecraft/patrick.png");
-        Assert.Equal([null], GlobalLivingDex.Assign([minecraftOnly], [Minecraft(1, 121, isBase: true)], LivingDexMode.Ultimate));
+        Assert.Null(Assert.Single(GlobalLivingDex.Assign([minecraftOnly], [Minecraft(1, 121, isBase: true)], LivingDexMode.Ultimate)));
     }
 
     [Fact]

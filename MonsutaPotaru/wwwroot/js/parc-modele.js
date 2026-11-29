@@ -26,7 +26,7 @@ export function seeded(seed) {
 /** Nombre au hasard entre <min> et <max>, tiré par <rand>. */
 export const between = (rand, min, max) => min + rand() * (max - min);
 // Racine exacte partout (Math.hypot peut différer d'un navigateur à l'autre au dernier chiffre : simulation commune)
-export const hypot = (x, y) => Math.sqrt(x * x + y * y);
+export const hypot = (x, y) => Math.sqrt(x * x + y * y); // NOSONAR : Math.hypot voulu absent (voir au-dessus)
 export const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 export const distance = (a, b) => hypot(a.x - b.x, a.y - b.y);
 

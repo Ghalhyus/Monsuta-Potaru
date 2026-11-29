@@ -210,7 +210,7 @@ def faces_cube(cube, miroir_os):
     return [(coins[n], faces[n], n) for n in coins if n in faces]
 
 
-def triangles(geo, tw, th):
+def triangles(geo):
     """Triangles du modèle (sommets, coordonnées de texture, face) dans la pose de repos."""
     os_par_nom = {b["name"]: b for b in geo["bones"]}
 
@@ -242,7 +242,7 @@ def triangles(geo, tw, th):
 def rendu(geo, textures):
     """Image RGBA du modèle, de trois quarts face, cadrée au centre."""
     tw, th = geo["description"]["texture_width"], geo["description"]["texture_height"]
-    tris = triangles(geo, tw, th)
+    tris = triangles(geo)
     vue = mul(rot_x(math.radians(-15)), rot_y(math.radians(225)))  # de face (vers +z), un peu de côté et d'en haut
     proj = [[app(vue, p) for p in pts] for pts, _, _ in tris]
     xs = [p[0] for t in proj for p in t]

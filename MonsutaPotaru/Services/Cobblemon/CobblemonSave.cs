@@ -192,6 +192,20 @@ public sealed partial class CobblemonSave
         return TryRead(entries, out error);
     }
 
+    /// <summary>Ce qui empêche de lire ces fichiers comme un monde Cobblemon solo en NBT ; null s'il n'y a rien.</summary>
+    private static string? StoresProblem(List<(string Name, string Root, string Kind, string Player, bool Json, bool Old)> stores)
+    {
+        if (stores.Count == 0)
+            return "Ce zip ne contient pas le dossier « pokemon » d'un monde Cobblemon (avec ses dossiers « pcstore » et « playerpartystore »).";
+        if (stores.Select(s => s.Root).Distinct().Count() > 1)
+            return "Ce zip contient plusieurs mondes : envoie-les un par un.";
+        if (stores.All(s => s.Json))
+            return "Ce monde enregistre ses Pokémon en JSON : seul le format NBT (le réglage par défaut de Cobblemon, celui d'All the Mons) est pris en charge.";
+        if (stores.Where(s => !s.Json).Select(s => s.Player).Distinct().Count() > 1)
+            return "Ce monde a plusieurs joueurs : seuls les mondes solo sont pris en charge.";
+        return null;
+    }
+
     private static CobblemonSave? TryRead(List<(string Name, byte[]? Data)> entries, out string error)
     {
         error = "";
@@ -203,27 +217,12 @@ public sealed partial class CobblemonSave
                 Player: e.Match.Groups["player"].Value.ToLowerInvariant(),
                 Json: e.Match.Groups["ext"].Value.Equals("json", StringComparison.OrdinalIgnoreCase), Old: e.Match.Groups["old"].Success))
             .ToList();
-        if (stores.Count == 0)
+        if (StoresProblem(stores) is { } problem)
         {
-            error = "Ce zip ne contient pas le dossier « pokemon » d'un monde Cobblemon (avec ses dossiers « pcstore » et « playerpartystore »).";
-            return null;
-        }
-        if (stores.Select(s => s.Root).Distinct().Count() > 1)
-        {
-            error = "Ce zip contient plusieurs mondes : envoie-les un par un.";
-            return null;
-        }
-        if (stores.All(s => s.Json))
-        {
-            error = "Ce monde enregistre ses Pokémon en JSON : seul le format NBT (le réglage par défaut de Cobblemon, celui d'All the Mons) est pris en charge.";
+            error = problem;
             return null;
         }
         var players = stores.Where(s => !s.Json).Select(s => s.Player).Distinct().ToList();
-        if (players.Count > 1)
-        {
-            error = "Ce monde a plusieurs joueurs : seuls les mondes solo sont pris en charge.";
-            return null;
-        }
 
         var root = stores[0].Root;
         var player = players[0];

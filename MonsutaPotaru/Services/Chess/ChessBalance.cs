@@ -44,9 +44,6 @@ public static class ChessBalance
         _ => 1,
     };
 
-    /// <summary>Nombre de pièces d'une équipe (16).</summary>
-    public static int PiecesPerTeam => Enum.GetValues<ChessPiece>().Sum(Count);
-
     /// <summary>
     /// Nombre de pièces de cette ligne au début de la partie : les pions d'un type sont ceux des colonnes où
     /// <see cref="ChessTeam.PawnAt"/> place un de ses Pokémon (4 sur 8).
@@ -54,6 +51,9 @@ public static class ChessBalance
     public static int Count(ChessTeam team, ChessLine line) => line.Piece == ChessPiece.Pawn
         ? Enumerable.Range(0, 8).Count(file => line.Has(team.PawnAt(file)))
         : Count(line.Piece);
+
+    /// <summary>Nombre de pièces d'une équipe (16).</summary>
+    public static int PiecesPerTeam => Enum.GetValues<ChessPiece>().Sum(Count);
 
     /// <summary>La ligne <paramref name="attacker"/> contre la ligne <paramref name="victim"/> : prise, multiplicateur, phrase.</summary>
     public static ChessMark Mark(ChessLine attacker, ChessLine victim)

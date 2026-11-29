@@ -17,10 +17,24 @@ namespace MonsutaPotaru.Tests;
 /// SoulSilver, Noire, Noire 2, Rubis Oméga, Ultra-Soleil et Épée (MonsutaPotaru.Tests/Sauvegardes) ; Let's Go et Diamant
 /// Étincelant fabriquées en mémoire ; ni Légendes Arceus ni Écarlate / Violet (une sauvegarde vide n'est pas relue).
 /// </summary>
-public sealed class LivingDexServiceTests : IDisposable
+public sealed partial class LivingDexServiceTests : IDisposable
 {
     /// <summary>Premières et dernières cases des trois Pokédex de Kalos.</summary>
     private static readonly int[] KalosStarts = [0, 152, 153, 456];
+
+    /// <summary>Jaquette d'un jeu dans <c>outils/images.py</c> (« "noir-2": "File:… »).</summary>
+    [GeneratedRegex("\"([a-z0-9-]+)\": \"File:")]
+    private static partial Regex CoverEntry();
+
+    /// <summary>Dossier de sprites d'un jeu dans <c>outils/images.py</c> (« "noir-2": ("generation-v", … »).</summary>
+    [GeneratedRegex("\"([a-z0-9-]+)\": \\(\"generation-")]
+    private static partial Regex SpriteFolderEntry();
+
+    [GeneratedRegex("^images/livingdex/jaquettes/([a-z0-9-]+)\\.png$")]
+    private static partial Regex CoverPath();
+
+    [GeneratedRegex("^images/livingdex/([a-z0-9-]+)/$")]
+    private static partial Regex SpriteFolderPath();
 
     /// <summary>Première et 400e case d'un Pokédex régional.</summary>
     private static readonly int[] FirstAndFourHundredth = [0, 399];
@@ -610,17 +624,17 @@ public sealed class LivingDexServiceTests : IDisposable
     {
         // Jaquettes et dossiers de sprites que outils/images.py télécharge (les images ne sont pas dans le dépôt)
         var script = File.ReadAllText(Path.Combine(RealSavesTests.WebRoot(), "..", "..", "outils", "images.py"));
-        var covers = Regex.Matches(script, "\"([a-z0-9-]+)\": \"File:").Select(m => m.Groups[1].Value).ToHashSet();
-        var folders = Regex.Matches(script, "\"([a-z0-9-]+)\": \\(\"generation-").Select(m => m.Groups[1].Value).ToHashSet();
+        var covers = CoverEntry().Matches(script).Select(m => m.Groups[1].Value).ToHashSet();
+        var folders = SpriteFolderEntry().Matches(script).Select(m => m.Groups[1].Value).ToHashSet();
         Assert.Equal(LivingDexGames.All.Count, covers.Count);
         Assert.All(LivingDexGames.All, g =>
         {
             Assert.Matches("^(Pokémon|Légendes Pokémon :) [A-ZÉ]", g.Name);
             Assert.NotEqual("", g.Region);
-            var cover = Regex.Match(g.Cover, "^images/livingdex/jaquettes/([a-z0-9-]+)\\.png$");
+            var cover = CoverPath().Match(g.Cover);
             Assert.True(cover.Success && covers.Contains(cover.Groups[1].Value), $"{g.Name} : jaquette {g.Cover}");
             if (g.SpriteFolder is { } folder)
-                Assert.Contains(Regex.Match(folder, "^images/livingdex/([a-z0-9-]+)/$").Groups[1].Value, folders);
+                Assert.Contains(SpriteFolderPath().Match(folder).Groups[1].Value, folders);
         });
         Assert.Equal(LivingDexGames.All.Count, LivingDexGames.All.Select(g => g.Name).Distinct().Count());
         Assert.Equal(LivingDexGames.All.Count, LivingDexGames.All.Select(g => g.Cover).Distinct().Count());

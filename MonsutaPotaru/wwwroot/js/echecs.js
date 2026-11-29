@@ -569,18 +569,23 @@ export async function create(container, component, options) {
         if (Number.isInteger(marks.selected)) frame(marks.selected, 0xffe14d, 1, 2);
         // Pièces adverses face à la pièce choisie. Contraste élevé : cadre vert, elle leur est super efficace ; rouge, elle ne
         // peut pas les manger. Sinon un petit bouclier, par-dessus le sprite (sa teinte et son animation : tick)
-        if (contrast) {
-            for (const square of marks.weak ?? []) frame(square, 0x3cd65a, 1, 2);
-            for (const square of marks.resist ?? []) frame(square, 0xff3b3b, 1, 2);
-        } else {
-            for (const square of marks.weak ?? []) drawShield(crosses, originOf(square), "weak");
-            for (const square of marks.resist ?? []) drawShield(crosses, originOf(square), "resist");
-        }
+        drawTypeMarks(frame);
         // Cases permises : un point ; prise : quatre coins (dorés si super efficace : la pièce rejouera)
         for (const move of marks.moves ?? []) drawMoveMark(g, originOf(move.to), move);
         // Pièce atteinte mais que son type empêche de manger : en contraste élevé, une grande croix rouge sur tout le Pokémon,
         // par-dessus son sprite ; sinon rien de plus (elle est déjà bleue, avec son bouclier)
         if (contrast) for (const square of marks.blocked ?? []) drawCross(crosses, originOf(square));
+    }
+
+    /** Pièces adverses faibles ou qui résistent à la pièce choisie : cadres en contraste élevé, boucliers sinon. */
+    function drawTypeMarks(frame) {
+        if (contrast) {
+            for (const square of marks.weak ?? []) frame(square, 0x3cd65a, 1, 2);
+            for (const square of marks.resist ?? []) frame(square, 0xff3b3b, 1, 2);
+            return;
+        }
+        for (const square of marks.weak ?? []) drawShield(crosses, originOf(square), "weak");
+        for (const square of marks.resist ?? []) drawShield(crosses, originOf(square), "resist");
     }
 
     // ---------- Pièces ----------
