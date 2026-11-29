@@ -46,6 +46,20 @@ public class BreadcrumbsTests
     [InlineData("Account/Manage/DeletePersonalData", "Mon compte › Données personnelles › Suppression du compte")]
     [InlineData("Account/Login?ReturnUrl=%2Fparc", "Connexion")]
     [InlineData("page-inconnue", "")]
+    [InlineData(null, "Accueil")]
+    [InlineData("statistiques#haut", "Mon compte › Statistiques")] // l'ancre ne fait pas partie de la page
+    [InlineData("administration", "Administration")]
+    [InlineData("mini-jeux", "")] // rubrique sans page à elle
+    [InlineData("mini-jeux/autre", "")]
+    [InlineData("joueurs/Sacha/collection", "Multijoueurs › Rechercher un joueur › Sacha › Collection")]
+    [InlineData("joueurs/Sacha/livingdex", "Multijoueurs › Rechercher un joueur › Sacha › Living dex")]
+    [InlineData("Account/Register", "Inscription")]
+    [InlineData("Account/Pseudo", "Choix du pseudo")]
+    [InlineData("Account/AccessDenied", "Accès refusé")]
+    [InlineData("Account/Manage/Email", "Mon compte › Adresse mail")]
+    [InlineData("Account/Manage/ChangePassword", "Mon compte › Mot de passe")]
+    [InlineData("Account/Manage/Visibility", "Mon compte › Visibilité")]
+    [InlineData("Account/Manage/PersonalData", "Mon compte › Données personnelles")]
     public void For_FollowsTheMenu(string url, string expected) => Assert.Equal(expected, Labels(url));
 
     [Fact]
@@ -56,6 +70,14 @@ public class BreadcrumbsTests
         Assert.Equal([null, "joueurs", "joueurs/Jean%20Luc", "joueurs/Jean%20Luc/livingdex", null], crumbs.Select(c => c.Href));
         Assert.Equal("Jean Luc", crumbs[2].Label); // pseudo décodé pour l'affichage, encodé dans le lien
     }
+
+    [Theory]
+    [InlineData("joueurs/Sacha/completion/3", new[] { null, "joueurs", "joueurs/Sacha", "joueurs/Sacha/completion", null })]
+    [InlineData("statistiques", new[] { "Account/Manage", null })]
+    [InlineData("Account/Manage/Themes", new[] { "Account/Manage", null })]
+    [InlineData("Account/Manage/DeletePersonalData", new[] { "Account/Manage", "Account/Manage/PersonalData", null })]
+    public void For_LinksBackToTheParentPages(string url, string?[] hrefs) =>
+        Assert.Equal(hrefs, Breadcrumbs.For(url).Select(c => c.Href));
 
     [Fact]
     public void For_SectionsHaveNoLink()

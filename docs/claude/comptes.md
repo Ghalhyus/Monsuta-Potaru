@@ -53,6 +53,10 @@ README : « Comptes », « Administration », « Thèmes ».
   (`pokemonOpen`, `inventoryOpen`, `challengesOpen`, `playersOpen`, `savesOpen` : `IsOn` compare le premier segment de
   l'adresse, donc `joueurs/x/inventaire` ouvre Multijoueurs, pas Inventaire), dans `Breadcrumbs.For` (« Rubrique › Page »,
   la rubrique sans lien) et dans `SiteMenusTests`. Une rubrique sans page à elle n'a pas de lien.
+- **Tests du fil d'Ariane** (`BreadcrumbsTests`) : une ligne par page dans `For_FollowsTheMenu` (libellés) et, pour une
+  page à plusieurs étapes, ses liens dans `For_LinksBackToTheParentPages`. Une rubrique seule (`mini-jeux`) donne un fil
+  vide sans planter. Test de mutation du 2026-11-29 : 83,7 % → 100 %. `Split('?', '#')` (signalé S3220 par SonarCloud)
+  coupe bien l'ancre : `'#'` n'est pas pris pour un `count`.
 - Noms des pages = libellé du menu = titre (`PageTitle`, `PageHeader`) = dernière étape du fil d'Ariane : « Dépôt /
   Retrait » (`/transfert`), « Banque d'objets » (`/inventaire` ; « Inventaire » sur la page d'un autre joueur, onglet de
   `PlayerHeader`), « Échange » (`/echanges`), « Combat » (`/combats`), « Living dex » (typo française, comme « Ma
