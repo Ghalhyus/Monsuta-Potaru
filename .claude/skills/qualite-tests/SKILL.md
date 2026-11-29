@@ -67,6 +67,8 @@ Lire tout le fichier, puis ranger chaque mutant :
   bornes d'heure à la milliseconde). Le noter, ne pas l'écrire en test.
 - **survivant d'un champ statique** (liste `static readonly`, `GameInfo.GetStrings`) : Stryker ne le voit pas, même testé.
   Après la passe « après », remplacer la valeur à la main dans la copie, lancer le test, remettre le fichier (`cmp`).
+  Un `Lazy` statique est pire : tué ou non selon l'ordre des tests, le score peut **baisser** après des tests ajoutés.
+  Comparer les deux rapports mutant par mutant, et tester le code appelé à chaque fois par appel direct (`ci-cd.md`).
 
 ## 6. Écrire les tests
 

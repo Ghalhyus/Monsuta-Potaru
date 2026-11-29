@@ -93,13 +93,13 @@ public static class GlobalLivingDex
         || slot.Species == Greninja && slot.FormKey == "Ash"
         || slot.Species is Scatterbug or Spewpa or Vivillon && slot.FormKey == "Poké Ball"
         || slot.Species == 901 && slot.FormKey == "Bloodmoon"
-        || slot.Species == 809 && slot.Gigamax
+        || slot.Species == Melmetal && slot.Gigamax
         || slot.FormKey == "Large";
 
     private const ushort Pikachu = 25, Eevee = 133, Mothim = 414, Arceus = 493, Genesect = 649,
         Greninja = 658, Floette = 670, Furfrou = 676, Zygarde = 718, Rockruff = 744, Silvally = 773, Necrozma = 800,
         Toxtricity = 849, Alcremie = 869, Zacian = 888, Zamazenta = 889, Koraidon = 1007, Miraidon = 1008, Scatterbug = 664,
-        Spewpa = 665, Vivillon = 666;
+        Spewpa = 665, Vivillon = 666, Melmetal = 809;
 
     /// <summary>Formes de combat dues à un objet tenu : Zacian et Zamazenta Suprêmes, Ultra-Necrozma.</summary>
     private static readonly Dictionary<(ushort Species, byte Form), (ushort Item, string Name)> HeldBattleForms = new()
@@ -214,8 +214,25 @@ public static class GlobalLivingDex
                     slots[key] = (slot, known.Order); // la forme exacte l'emporte
             }
         }
+        AddHomeGigamax(slots);
         return Ordered(slots.Values);
     });
+
+    /// <summary>
+    /// Gigamax venus dans Épée / Bouclier par HOME, sans place dans leurs Pokédex (donc dans aucun living dex par jeu) :
+    /// Melmetal. Le global leur donne leur case Gigamax, comme aux autres.
+    /// </summary>
+    internal static readonly ushort[] HomeGigamax = [Melmetal];
+
+    private static void AddHomeGigamax(Dictionary<(ushort, int, string), (GlobalSlot Slot, int Order)> slots)
+    {
+        foreach (var species in HomeGigamax)
+        {
+            var slot = new GlobalSlot(species, 0, EntityContext.Gen8, FormKey(species, 0, EntityContext.Gen8),
+                $"{SpeciesName(species)} Gigamax", Gigamax: true);
+            slots.TryAdd(Key(slot), (slot, slots.Count));
+        }
+    }
 
     private static List<GlobalSlot> Ordered(IEnumerable<(GlobalSlot Slot, int Order)> slots) =>
         slots.OrderBy(s => s.Slot.Species).ThenBy(s => Key(s.Slot).Item2).ThenBy(s => s.Order).Select(s => s.Slot).ToList();

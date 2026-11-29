@@ -29,8 +29,8 @@ public sealed class GlobalLivingDexTests : IDisposable
         Assert.Equal([LivingDexMode.National, LivingDexMode.Complete, LivingDexMode.Ultimate], LivingDexGames.Modes(game));
         Assert.DoesNotContain(LivingDexGames.All, g => g.Game == LivingDexGame.Global); // pas parmi les jeux
         Assert.Equal(1025, Slots(LivingDexMode.National).Count);
-        Assert.Equal(1283, Slots(LivingDexMode.Complete).Count);
-        Assert.Equal(1578, Slots(LivingDexMode.Ultimate).Count);
+        Assert.Equal(1284, Slots(LivingDexMode.Complete).Count);
+        Assert.Equal(1579, Slots(LivingDexMode.Ultimate).Count);
         foreach (var mode in GlobalLivingDex.Modes)
             Assert.Equal(Slots(mode).Count, Slots(mode).Select(s => s.Name).Distinct().Count()); // chaque case a son nom
         Assert.Equal(("ultime", LivingDexMode.Ultimate, "Ultime"),
@@ -151,6 +151,178 @@ public sealed class GlobalLivingDexTests : IDisposable
         Assert.Equal(("8", (string?)null), (Owner(LivingDexMode.Complete, gmax, "Dracaufeu Gigamax"), Owner(LivingDexMode.Complete, gmax, "Dracaufeu")));
     }
 
+    private static GlobalSlot Slot(LivingDexMode mode, string name) => Slots(mode).Single(s => s.Name == name);
+
+    [Fact]
+    public void Slots_FollowTheNationalOrder_AndTheUltimateNamesEachForm()
+    {
+        foreach (var mode in GlobalLivingDex.Modes)
+            Assert.Equal(("Bulbizarre", "Pêchaminus"), (Slots(mode)[0].Name, Slots(mode)[^1].Name));
+
+        // Hoopa : n'importe lequel en 6e génération, la forme exacte en 7e : la forme exacte l'emporte.
+        Assert.Equal([("Hoopa", false), ("Hoopa Déchaîné", false)],
+            Slots(LivingDexMode.Complete).Where(s => s.Species == 720).Select(s => (s.Name, s.AnyForm)));
+
+        var ultimate = Slots(LivingDexMode.Ultimate);
+        Assert.DoesNotContain(ultimate, s => s.AnyOfKeys is not null); // plus de « n'importe quel costume » : chacun a sa case
+        Assert.DoesNotContain(ultimate, s => s.AnyForm && !s.ExtraCopy); // plus de « n'importe quelle forme »
+        Assert.Equal(["Florizarre ♂", "Florizarre ♀", "Méga-Florizarre", "Florizarre Gigamax"], Names(LivingDexMode.Ultimate, 3));
+        Assert.Equal(["Salarsen (forme Aigüe)", "Salarsen (forme Grave)", "Salarsen Gigamax (forme Aigüe)", "Salarsen Gigamax (forme Grave)"],
+            Names(LivingDexMode.Ultimate, 849));
+        Assert.Equal(["Amphinobi", "Amphinobi (Lien Naturel)"], Names(LivingDexMode.Ultimate, 658)); // pas Amphinobi Sacha
+        Assert.Equal(["Zygarde (forme 50 %)", "Zygarde (forme 10 %)", "Zygarde (forme 10 %, Rassemblement)", "Zygarde (forme 50 %, Rassemblement)"],
+            Names(LivingDexMode.Ultimate, 718));
+        Assert.Equal(["Rocabot", "Rocabot (forme Crépusculaire)"], Names(LivingDexMode.Ultimate, 744));
+        Assert.Equal(["Papilord (cape Plante)", "Papilord (cape Sable)", "Papilord (cape Déchet)"], Names(LivingDexMode.Ultimate, 414));
+        Assert.Equal(["Necrozma", "Necrozma Crinière du Couchant", "Necrozma Ailes de l’Aurore", "Ultra-Necrozma"], Names(LivingDexMode.Ultimate, 800));
+        Assert.Equal(["Arceus", "Arceus (type Feu)", "Arceus (Plaque Légende)"],
+            Names(LivingDexMode.Ultimate, 493).Where(n => !n.Contains("type") || n.Contains("Feu")));
+        Assert.Contains("Silvallié (type Feu)", Names(LivingDexMode.Ultimate, 773));
+        Assert.Contains("Genesect (module Eau)", Names(LivingDexMode.Ultimate, 649));
+        Assert.Contains("Prismillon (motif Banquise)", Names(LivingDexMode.Ultimate, 666));
+        Assert.Equal((ushort)1104, Slot(LivingDexMode.Ultimate, "Zamazenta Suprême").HeldItem);
+    }
+
+    [Theory]
+    [InlineData("Victini", true)]
+    [InlineData("Pikachu ♂", false)]
+    [InlineData("Pikachu Rockeur", true)]
+    [InlineData("Pikachu (casquette Originale)", true)]
+    [InlineData("Pikachu Partenaire", true)]
+    [InlineData("Évoli Partenaire", true)]
+    [InlineData("Évoli ♀", false)]
+    [InlineData("Rattatac Dominant", true)]
+    [InlineData("Ossatueur Dominant", true)]
+    [InlineData("Pikachu (casquette Hoenn)", true)]
+    [InlineData("Pikachu (casquette Sinnoh)", true)]
+    [InlineData("Pikachu (casquette Unys)", true)]
+    [InlineData("Pikachu (casquette Kalos)", true)]
+    [InlineData("Pikachu (casquette Alola)", true)]
+    [InlineData("Pikachu (casquette Monde)", true)]
+    [InlineData("Pikachu (casquette Partenaire)", false)] // distribuée en chromatique
+    [InlineData("Pichu (Troizépi)", true)]
+    [InlineData("Pichu", false)]
+    [InlineData("Amphinobi (Lien Naturel)", true)]
+    [InlineData("Amphinobi", false)]
+    [InlineData("Lépidonille (motif Poké Ball)", true)]
+    [InlineData("Pérégrain (motif Poké Ball)", true)]
+    [InlineData("Prismillon (motif Poké Ball)", true)]
+    [InlineData("Prismillon (motif Banquise)", false)]
+    public void ShinyLocked_OnlyWhatWasNeverShiny(string name, bool locked) =>
+        Assert.Equal(locked, GlobalLivingDex.ShinyLocked(Slot(LivingDexMode.Ultimate, name)));
+
+    [Fact]
+    public void ShinyLocked_ThePlainPikachuOfTheSixthGeneration_IsNot()
+    {
+        var plain = Slot(LivingDexMode.Ultimate, "Pikachu Rockeur") with { Form = 0, FormKey = "Normal", Name = "Pikachu" };
+        Assert.False(GlobalLivingDex.ShinyLocked(plain));
+    }
+
+    [Fact]
+    public void ShinyLocked_UrsakingBloodmoon()
+    {
+        var ursaking = Slots(LivingDexMode.Ultimate).Where(s => s.Species == 901).ToList();
+        Assert.Equal([("Normal", false), ("Bloodmoon", true)], ursaking.Select(s => (s.FormKey, GlobalLivingDex.ShinyLocked(s))));
+    }
+
+    [Fact]
+    public void ShinyLocked_MelmetalGigamax()
+    {
+        var melmetal = Slot(LivingDexMode.Ultimate, "Melmetal");
+        Assert.Equal((false, true), (GlobalLivingDex.ShinyLocked(melmetal), GlobalLivingDex.ShinyLocked(melmetal with { Gigamax = true })));
+    }
+
+    [Theory]
+    [InlineData(20, 2, EntityContext.Gen7b, "2")] // Rattatac Dominant : pas nommé dans Let's Go
+    [InlineData(1, 0, EntityContext.Gen9, "Normal")] // une seule forme : PKHeX ne la nomme pas
+    [InlineData(718, 2, EntityContext.Gen7, "10%-C")]
+    public void FormKey_NamesTheForm_OrGivesItsNumber(ushort species, byte form, EntityContext context, string key) =>
+        Assert.Equal(key, GlobalLivingDex.FormKey(species, form, context));
+
+    [Theory]
+    [InlineData(718, 2, "10%")] // Zygarde avec Rassemblement : son pourcentage
+    [InlineData(718, 3, "50%")]
+    [InlineData(718, 1, "10%")]
+    [InlineData(201, 2, "C")] // Zarbi C : une autre espèce garde sa forme
+    [InlineData(20, 2, "Alola")] // Dominant : sa forme ordinaire
+    public void CompleteKey_FollowsTheRulesOfTheGames(ushort species, byte form, string key) =>
+        Assert.Equal(key, GlobalLivingDex.CompleteKey(species, form, EntityContext.Gen7));
+
+    [Theory]
+    [InlineData(718, "10%-C", "10%")]
+    [InlineData(718, "50%", "50%")]
+    [InlineData(25, "Rock-C", "Rock-C")]
+    public void CompleteKey_OfAMinecraftForm_DropsOnlyZygardesAssembly(ushort species, string known, string key) =>
+        Assert.Equal(key, GlobalLivingDex.CompleteKey(species, known));
+
+    [Fact]
+    public void Assign_AnExactFormSlot_IsNotFilledByAnotherForm()
+    {
+        var shaymins = new[] { Copy(1, 492, context: EntityContext.Gen4), Copy(2, 492, context: EntityContext.Gen4) };
+        Assert.Equal(("1", (string?)null), (Owner(LivingDexMode.Complete, shaymins, "Shaymin"), Owner(LivingDexMode.Complete, shaymins, "Shaymin (forme Céleste)")));
+    }
+
+    /// <summary>Pokémon de Minecraft : sa clé est celle de Cobblemon ; « Base » : la forme par défaut de l'espèce.</summary>
+    private static GlobalLivingDex.Copy Minecraft(int id, ushort species, bool isBase, bool gigamax = false) =>
+        new(id, species, 0, EntityContext.Gen9, 0, 0, null, gigamax, false, KnownKey: "standard", Base: isBase);
+
+    [Fact]
+    public void Assign_AMinecraftDefaultForm_FillsTheDefaultSlots_ButNotAMinecraftOnlyForm()
+    {
+        Assert.Equal("1", Owner(LivingDexMode.Ultimate, [Minecraft(1, 6, isBase: true)], "Dracaufeu"));
+        Assert.Null(Owner(LivingDexMode.Ultimate, [Minecraft(1, 6, isBase: false)], "Dracaufeu"));
+        Assert.Equal("1", Owner(LivingDexMode.Ultimate, [Minecraft(1, 6, isBase: true, gigamax: true)], "Dracaufeu Gigamax"));
+        Assert.Null(Owner(LivingDexMode.Ultimate, [Minecraft(1, 6, isBase: false, gigamax: true)], "Dracaufeu Gigamax"));
+
+        // Forme propre à Minecraft (forme 0, faute de numéro chez PKHeX) : seul un exemplaire de cette forme la remplit.
+        var minecraftOnly = new GlobalSlot(121, 0, EntityContext.Gen9, "patrick", "Stari Patrickyu", Image: "images/minecraft/patrick.png");
+        Assert.Equal([null], GlobalLivingDex.Assign([minecraftOnly], [Minecraft(1, 121, isBase: true)], LivingDexMode.Ultimate));
+    }
+
+    [Fact]
+    public void Note_SaysWhatTheExtraCopyNeeds()
+    {
+        Assert.Null(GlobalLivingDex.Note(Slot(LivingDexMode.Ultimate, "Dracaufeu"), false));
+        var megaX = Slot(LivingDexMode.Ultimate, "Méga-Dracaufeu X");
+        Assert.Equal(("avec Dracaufite X", "il faut un Dracaufeu de plus avec Dracaufite X"), (GlobalLivingDex.Note(megaX, true), GlobalLivingDex.Note(megaX, false)));
+        var gigamax = Slot(LivingDexMode.Ultimate, "Dracaufeu Gigamax");
+        Assert.Equal(("avec le facteur Gigamax", "il faut un Dracaufeu de plus avec le facteur Gigamax"), (GlobalLivingDex.Note(gigamax, true), GlobalLivingDex.Note(gigamax, false)));
+        var rayquaza = Slot(LivingDexMode.Ultimate, "Méga-Rayquaza");
+        Assert.Equal(("qui connaît Draco-Ascension", "il faut un Rayquaza de plus qui connaît Draco-Ascension"), (GlobalLivingDex.Note(rayquaza, true), GlobalLivingDex.Note(rayquaza, false)));
+        Assert.Equal("il faut un Zacian de plus avec Épée Rouillée", GlobalLivingDex.Note(Slot(LivingDexMode.Ultimate, "Zacian Suprême"), false));
+    }
+
+    [Theory]
+    [InlineData("F", "il faut un Dracaufeu femelle de plus avec Dracaufite X")]
+    [InlineData("M", "il faut un Dracaufeu mâle de plus avec Dracaufite X")]
+    public void Note_OfAMegaWithAGivenSex_NamesIt(string baseKey, string note) =>
+        Assert.Equal(note, GlobalLivingDex.Note(Slot(LivingDexMode.Ultimate, "Méga-Dracaufeu X") with { BaseFormKey = baseKey }, false));
+
+    [Theory]
+    [InlineData("Eternal", "il faut un Floette (Éternelle) de plus avec Master Ball")]
+    [InlineData("Red", "il faut un Floette (Rouge) de plus avec Master Ball")] // forme 0
+    [InlineData("Inconnue", "il faut un Floette de plus avec Master Ball")]
+    public void Note_OfAMegaWithAGivenForm_NamesTheForm(string baseKey, string note)
+    {
+        var floette = Slot(LivingDexMode.Ultimate, "Floette (fleur Rouge)") with { Context = EntityContext.Gen6, HeldItem = 1, BaseFormKey = baseKey };
+        Assert.Equal(note, GlobalLivingDex.Note(floette, false));
+    }
+
+    [Theory]
+    [InlineData("Dracaufeu Gigamax", false, "images/pokemon/6-gmax.png")]
+    [InlineData("Dracaufeu Gigamax", true, "images/pokemon/chromatique/6-gmax.png")]
+    [InlineData("Pikachu ♀", false, "images/pokemon/femelle/25.png")]
+    [InlineData("Pikachu ♂", false, "images/pokemon/25.png")]
+    [InlineData("Méga-Dracaufeu X", false, "images/pokemon/6-mega-x.png")]
+    [InlineData("Méga-Rayquaza", false, "images/pokemon/384-mega.png")]
+    [InlineData("Zacian Suprême", false, "images/pokemon/888-crowned.png")]
+    [InlineData("Charmilly (Lait Ruby, Étoile)", false, "images/pokemon/869-ruby-cream-star-sweet.png")]
+    public void Sprite_IsTheImageOfTheSlot(string name, bool shiny, string url)
+    {
+        RealSavesTests.WebRootWithImages();
+        Assert.Equal(url, GlobalLivingDex.Sprite(Slot(LivingDexMode.Ultimate, name), shiny));
+    }
+
     /// <summary>Pokémon déposé dans le stockage interne (PID propre à chacun : pas de doublon) ; son numéro en base.</summary>
     private async Task<int> Deposit(string owner, ushort species, byte gender = 0, int index = 0, bool shiny = false, DateTime? at = null)
     {
@@ -225,6 +397,31 @@ public sealed class GlobalLivingDexTests : IDisposable
         Assert.False(Owned("Méga-Dracaufeu Y"));
     }
 
+    /// <summary>
+    /// Melmetal Gigamax : Melmetal n'est dans aucun Pokédex d'Épée / Bouclier (il y vient par HOME), donc dans aucun living
+    /// dex par jeu, mais le global a sa case Gigamax ; jamais distribué en chromatique.
+    /// </summary>
+    [Fact]
+    public async Task Global_HasMelmetalGigamax_FilledByAMelmetalWithTheFactor()
+    {
+        foreach (var mode in new[] { LivingDexMode.Complete, LivingDexMode.Ultimate })
+            Assert.Equal(["Melmetal", "Melmetal Gigamax"], Names(mode, 809));
+        Assert.Equal(["Melmetal"], GlobalLivingDex.Slots(LivingDexMode.Ultimate, shiny: true).Where(s => s.Species == 809).Select(s => s.Name));
+        Assert.Equal("images/pokemon/809-gmax.png", GlobalLivingDex.Sprite(Slot(LivingDexMode.Complete, "Melmetal Gigamax")));
+
+        var id = (await _dex.CreateGlobalAsync("sacha")).Id!.Value;
+        await Deposit("sacha", Pokemon<PK8>(809, 0x80900001));
+        var complete = (await _dex.GetAsync("sacha", id, LivingDexMode.Complete))!;
+        Assert.Equal((true, false), (complete.Entries.Single(e => e.Name == "Melmetal").Owned, complete.Entries.Single(e => e.Name == "Melmetal Gigamax").Owned));
+        Assert.Equal("il faut un Melmetal de plus avec le facteur Gigamax", complete.Entries.Single(e => e.Name == "Melmetal Gigamax").Note);
+
+        var gigamax = Pokemon<PK8>(809, 0x80900002);
+        gigamax.CanGigantamax = true;
+        await Deposit("sacha", gigamax);
+        complete = (await _dex.GetAsync("sacha", id, LivingDexMode.Complete))!;
+        Assert.Equal((true, true), (complete.Entries.Single(e => e.Name == "Melmetal").Owned, complete.Entries.Single(e => e.Name == "Melmetal Gigamax").Owned));
+    }
+
     [Fact]
     public async Task Global_CountsTheInternalStorage_FirstOfTheList()
     {
@@ -245,7 +442,7 @@ public sealed class GlobalLivingDexTests : IDisposable
         Assert.False(national.Entries.Single(e => e.Species == 1).Owned); // le Bulbizarre chromatique ne compte pas
         Assert.Equal("Stockage interne", national.Entries.Single(e => e.Species == 25).Location);
         var ultimate = (await _dex.GetAsync("sacha", created.Id!.Value, LivingDexMode.Ultimate))!;
-        Assert.Equal(1578, ultimate.Entries.Count);
+        Assert.Equal(1579, ultimate.Entries.Count);
         Assert.Equal([true, true], ultimate.Entries.Where(e => e.Name is "Pikachu ♂" or "Pikachu ♀").Select(e => e.Owned));
         Assert.Equal("il faut un Dracaufeu de plus avec Dracaufite X", ultimate.Entries.Single(e => e.Name == "Méga-Dracaufeu X").Note);
         // Régional : pas pour le global, il compte en National.

@@ -136,6 +136,20 @@ README : « Living dex ». Jeux et modes : `LivingDexGames` (`Services/LivingDex
   déjà initialisé. Le test `Games_NamedForThePlayer_CoversAndSpriteFoldersFetchedByImagesPy` les attrape, vérifié en
   remplaçant une jaquette par `""` à la main.
 - Pas testable : une sauvegarde d'Écarlate / Violet proposée à la création (`Generation <= 9`), aucune n'étant lisible.
+- Test de mutation de `GlobalLivingDex.cs` (2026-11-29) : 55,1 % → 48,4 % selon Stryker, **score trompeur**. Les cases
+  (`CompleteSlots`, `UltimateSlots`, chromatiques) sont des `Lazy` calculés une fois par processus : un mutant n'y est tué
+  que si le calcul se fait pendant qu'il est actif, ce qui dépend de l'ordre des tests (60 tués « avant », plus
+  « après »). Ce qui est vérifié pour de bon :
+  - par Stryker, le code appelé à chaque fois : `ShinyLocked`, `FormKey`, `CompleteKey`, `Sprite`, `Note`, `Assign` (37
+    mutants de plus tués). `ShinyLocked` se teste case par case (`ShinyLocked_OnlyWhatWasNeverShiny`), pas par le
+    nombre de cases du chromatique ;
+  - à la main, dans la copie (un remplacement, les tests, le fichier remis) : 25 mutants des `Lazy`, des tableaux
+    statiques et des règles de `ShinyLocked`, tous tués (noms des formes, exclusions, ordre, Salarsen, Charmilly).
+  - Restent, équivalents : `female` des images de Méga et des formes de combat (la forme montrée n'est jamais 0).
+- **Melmetal Gigamax** (ajouté le 2026-11-29, à la demande de l'utilisateur) : les Gigamax du global viennent du Complet
+  d'Épée / Bouclier, limité à leurs Pokédex, où Melmetal n'est pas ; sa case est ajoutée à part (`HomeGigamax`), et
+  entre aussi dans All the Mons. Jamais distribué en chromatique (`ShinyLocked`). Test :
+  `Global_HasMelmetalGigamax_FilledByAMelmetalWithTheFactor` (un `PK8` avec et sans le facteur).
 
 ## Images et jaquettes
 - Les tests n'exigent **pas** ces images (la CI les copie du VPS, qui ne les reçoit qu'au déploiement) : tester le chemin,
@@ -301,11 +315,13 @@ Peut recouper les sections ci-dessus : en cas de désaccord, le code fait foi, c
   Une forme y est reconnue par son **nom anglais chez PKHeX**, pas par son numéro : Pikachu 1 est Rockeur en 6e
   génération, à casquette Originale ensuite. Trois modes :
   - **National** : les 1 025 espèces ;
-  - **Complet** (1 283) : les cases Complet de tous les living dex par jeu réunies (formes régionales, Méga, Gigamax,
+  - **Complet** (1 284) : les cases Complet de tous les living dex par jeu réunies (formes régionales, Méga, Gigamax,
     formes d'aspect, avec les mêmes choix : un seul Prismillon, 9 crèmes de Charmilly, pas de casquettes...), sans
     Légendes Z-A ; la forme exacte l'emporte quand un jeu accepte n'importe laquelle et un autre non (Hoopa) ; plus de
-    condition de sac (Shaymin Céleste, Méga de Let's Go : la gemme tenue) ;
-  - **Ultime** (1 578 : 12 lots de 50 emplacements au-delà des 1 000 de départ) : **toutes les formes** qu'une boîte
+    condition de sac (Shaymin Céleste, Méga de Let's Go : la gemme tenue) ; plus **Melmetal Gigamax**
+    (`GlobalLivingDex.HomeGigamax` : Melmetal vient par HOME dans Épée / Bouclier, hors de leurs Pokédex, donc d'aucun
+    living dex par jeu ; ses octets sont lus pour le facteur, `GlobalDataSpecies`) ;
+  - **Ultime** (1 579 : 12 lots de 50 emplacements au-delà des 1 000 de départ) : **toutes les formes** qu'une boîte
     d'un jeu pris en charge peut garder (tables de chaque jeu de PKHeX ; présence dans le jeu à partir de la 8e), même
     celles au même aspect (Pikachu Partenaire, costumes et casquettes, Dominants, Papilord, Lépidonille, Théffroi
     Authentique, Zygarde Rassemblement...), les formes de couleur (20 Prismillon, **63 Charmilly** : crème × décoration,

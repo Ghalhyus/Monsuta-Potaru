@@ -73,8 +73,8 @@ public sealed class AllTheMonsLivingDexTests : IDisposable
         Assert.False(LivingDexGames.HasShiny(game)); // pas encore de chromatique
         Assert.False(LivingDexGames.RegionalOnly(game));
         Assert.Equal(1027, Slots(LivingDexMode.National).Count); // 1 025 et les deux espèces du modpack
-        Assert.Equal(1335, Slots(LivingDexMode.Complete).Count);
-        Assert.Equal(1593, Slots(LivingDexMode.Ultimate).Count);
+        Assert.Equal(1336, Slots(LivingDexMode.Complete).Count);
+        Assert.Equal(1594, Slots(LivingDexMode.Ultimate).Count);
         foreach (var mode in GlobalLivingDex.Modes)
             Assert.Equal(Slots(mode).Count, Slots(mode).Select(s => s.Name).Distinct().Count()); // chaque case a son nom
         Assert.Equal(["Piglich", "Creepyon"], Slots(LivingDexMode.National).TakeLast(2).Select(s => s.Name));
@@ -222,7 +222,7 @@ public sealed class AllTheMonsLivingDexTests : IDisposable
 
         // Vue générale (tous les modes) et statistiques : le même comptage
         var summary = Assert.Single(await _dex.ListAsync("sacha", LivingDexMode.Ultimate));
-        Assert.Equal((ultimate.Owned, 1593), (summary.Owned, summary.Total));
+        Assert.Equal((ultimate.Owned, 1594), (summary.Owned, summary.Total));
         Assert.Equal((national.Owned, 1027), ((await _dex.ListAsync("sacha", LivingDexMode.Regional)).Single().Owned, (await _dex.ListAsync("sacha", LivingDexMode.Regional)).Single().Total));
         var progress = Assert.Single(await _dex.ProgressAsync("sacha"));
         Assert.Equal([national.Owned, complete.Owned, ultimate.Owned], progress.Modes.Select(m => m.Owned));

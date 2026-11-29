@@ -740,7 +740,7 @@ jeu par jeu, préférences de l'utilisateur, images : `docs/claude/living-dex.md
   (`Shared/GridColumns.cs`, commun avec « Ma collection »).
 - **Global** (`LivingDexGame.Global`, `StoredSaveId` null) : stockage interne seulement, sans œufs ni chromatiques,
   chaque exemplaire pour une seule case ; formes reconnues par leur nom anglais chez PKHeX ; National 1 025, Complet
-  1 283, Ultime 1 578. **Global chromatique** (`LivingDexGame.GlobalShiny`) : les chromatiques seulement, sans
+  1 284, Ultime 1 579. **Global chromatique** (`LivingDexGame.GlobalShiny`) : les chromatiques seulement, sans
   `GlobalLivingDex.ShinyLocked` (National 1 000, Complet 1 244, Ultime 1 508).
 - Images : `outils/images.py livingdex` (sprites PokéAPI, jaquettes Bulbagarden Archives) ; sans elles, l'image de la
   collection (`LivingDexGames.Fallback`).
@@ -751,7 +751,7 @@ jeu par jeu, préférences de l'utilisateur, images : `docs/claude/living-dex.md
   Dominants, Partenaires de Let's Go, capes de Papilord, motifs de Lépidonille et Pérégrain, Arceus Légende, Fragilady
   Reine) ; avec, en Complet et Ultime, toutes les Méga de Légendes Z-A (celles de PKHeX), Stari Patrickyu, Floette
   Éternelle, Piglich et Creepyon (espèces du modpack, n° 9901 et 9902, aussi en National) ; en Ultime, les coupes de
-  Couafarel et trois motifs de Prismillon de Cobblemon. National 1 027, Complet 1 335, Ultime 1 593. Forme d'un Pokémon :
+  Couafarel et trois motifs de Prismillon de Cobblemon. National 1 027, Complet 1 336, Ultime 1 594. Forme d'un Pokémon :
   `CobblemonPokemon.FormKey` (nom anglais de PKHeX, ou identifiant de Cobblemon). Jaquette et images propres au modpack
   versionnées dans `wwwroot/minecraft/` (rendus des modèles du mod : `outils/rendu-cobblemon.py`). Tables relevées dans
   les fichiers du modpack : à revoir à sa mise à jour (`docs/claude/living-dex.md`).

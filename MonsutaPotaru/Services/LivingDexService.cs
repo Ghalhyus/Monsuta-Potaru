@@ -1535,8 +1535,12 @@ public sealed class LivingDexService(
 
     private static string GlobalLabelOf(LivingDexGame game) => game == LivingDexGame.GlobalShiny ? "Stockage interne, chromatiques" : GlobalLabel;
 
-    /// <summary>Espèces dont les octets servent au living dex global : Méga-Rayquaza, décoration de Charmilly, Gigamax.</summary>
-    private static readonly ushort[] GlobalDataSpecies = [LivingDexGames.Rayquaza, (ushort)Species.Alcremie, .. LivingDexGames.GigamaxSpecies];
+    /// <summary>
+    /// Espèces dont les octets servent au living dex global : Méga-Rayquaza, décoration de Charmilly, Gigamax (aussi ceux
+    /// venus par HOME, hors des Pokédex d'Épée / Bouclier : Melmetal).
+    /// </summary>
+    private static readonly ushort[] GlobalDataSpecies =
+        [LivingDexGames.Rayquaza, (ushort)Species.Alcremie, .. LivingDexGames.GigamaxSpecies, .. GlobalLivingDex.HomeGigamax];
 
     /// <summary>
     /// Cases du living dex global avec leur exemplaire, pris dans le stockage interne du compte (pas les sauvegardes

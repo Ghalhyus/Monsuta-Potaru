@@ -117,7 +117,12 @@
   - **Champs statiques** (`static readonly` initialisé par une liste, `GameInfo.GetStrings`) : Stryker.NET les compte
     « survivants » même quand un test les verrait, le champ étant initialisé avant que le mutant soit activé (vu le
     2026-11-28 : 48 chaînes de `LivingDexGames.All`). Les vérifier à la main dans la copie (une valeur remplacée, le test
-    lancé), puis le noter dans le suivi.
+    lancé), puis le noter dans le suivi. Même piège, en pire, pour un **`Lazy` statique** (`GlobalLivingDex`, 2026-11-29) :
+    calculé une fois par processus de tests, il n'est tué que si le calcul tombe pendant le mutant, ce qui change avec
+    l'ordre des tests. Le score peut alors **baisser** après des tests ajoutés : comparer les deux rapports mutant par
+    mutant (ligne, colonne, mutateur) et vérifier ces mutants-là à la main. Un script qui remplace un texte, lance les tests
+    du sujet et remet le fichier (`filecmp`) en passe une quinzaine en 2 min ; ne compter un mutant comme tué que si le
+    bilan des tests est affiché (« échec : N »), pas sur une erreur de compilation.
   - Des `Timeout` sur des lignes sans effet (journalisation, textes) viennent de la machine (seuil calculé sur la première
     passe de tests) : Stryker les compte comme tués. Comparer avec une passe précédente, mutant par mutant (fichier, ligne,
     colonne, mutation), avant de croire à un progrès.
