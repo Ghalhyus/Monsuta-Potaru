@@ -92,8 +92,9 @@ public sealed class TradeServiceTests : IDisposable
 
         var outcome = await _trades.ExecuteAsync(new TradeSide("sacha", sachaSave, kadabra), new TradeSide("ondine", ondineSave, staryu));
         Assert.True(outcome.Ok, outcome.FirstMessage);
-        Assert.Contains("Stari", outcome.FirstMessage);
-        Assert.Contains("tu as reçu Kadabra, qui a évolué en Alakazam", outcome.SecondMessage);
+        Assert.Equal("Échange réussi : tu as reçu Stari dans « Jeu de génération 5 — Sacha ». " + Download, outcome.FirstMessage);
+        Assert.Equal("Échange réussi : tu as reçu Kadabra, qui a évolué en Alakazam dans « Jeu de génération 5 — Ondine ». " + Download,
+            outcome.SecondMessage);
 
         // Animation : chacun voit le Pokémon qu'il envoie et celui qu'il reçoit ; seule Ondine voit l'évolution (de son Kadabra).
         var sachaShow = outcome.FirstShow!;
@@ -125,8 +126,184 @@ public sealed class TradeServiceTests : IDisposable
         Assert.True(info.MustDownloadBeforeUpdate);
         Assert.Equal("un échange de Pokémon", info.ServerChanges);
 
+        // Copies de sécurité de chacun, avant (son Pokémon encore là) et après (celui reçu à sa place).
+        Assert.Equal(64, Backup("sacha", "echange-avant").GetBoxSlotAtIndex(0, 0).Species);
+        Assert.Equal(120, Backup("sacha", "echange-apres").GetBoxSlotAtIndex(0, 0).Species);
+        Assert.Equal(120, Backup("ondine", "echange-avant").GetPartySlotAtIndex(0).Species);
+        Assert.Equal(65, Backup("ondine", "echange-apres").GetPartySlotAtIndex(0).Species);
+
         Assert.Equal(new TradeStats(1, 1), await _trades.StatsAsync("sacha"));
         Assert.Equal(new TradeStats(1, 1), await _trades.StatsAsync("ondine"));
+    }
+
+    /// <summary>Fin des messages d'un échange réussi.</summary>
+    private const string Download = "Télécharge cette sauvegarde (« Mes sauvegardes », ou « Récupérer » depuis ta 3DS) et remets-la dans ton jeu.";
+
+    /// <summary>La copie de sécurité d'une sauvegarde (une seule par suffixe dans le test), relue.</summary>
+    private SaveFile Backup(string owner, string suffix)
+    {
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(_db.BackupRoot, owner), $"*_stockee-{suffix}.sav"));
+        Assert.True(SaveUtil.TryGetSaveFile(File.ReadAllBytes(file), out var sav, file));
+        return sav!;
+    }
+
+    /// <summary>La sauvegarde <paramref name="data"/> avec un œuf (Évoli de <paramref name="ot"/>) dans la boîte 1, case <paramref name="slot"/>.</summary>
+    internal static byte[] WithEgg(byte[] data, string ot, int slot, bool shiny = false)
+    {
+        Assert.True(SaveUtil.TryGetSaveFile(data, out var sav));
+        var egg = SaveSessionTests.CreatePk5(133, 1, ot, 50 + slot);
+        egg.IsEgg = true;
+        if (shiny)
+            egg.SetShiny();
+        egg.RefreshChecksum();
+        sav!.SetBoxSlotAtIndex(egg, 0, slot);
+        return sav.Write().ToArray();
+    }
+
+    [Fact]
+    public async Task Candidates_ShowWhereAndWhatEachPokemonIs_AnEggStaysAnEgg()
+    {
+        var data = Bw2("Sacha", 1, [25, 4], 64);
+        Assert.True(SaveUtil.TryGetSaveFile(data, out var sav));
+        var bob = SaveSessionTests.CreatePk5(7, 30, "Sacha", 20);
+        bob.SetNickname("Bob");
+        bob.RefreshChecksum();
+        sav!.SetBoxSlotAtIndex(bob, 1, 3);
+        var sachaSave = await Store("sacha", "b2.sav", WithEgg(sav.Write().ToArray(), "Sacha", 1, shiny: true));
+        var ondineSave = await Store("ondine", "b2.sav", Bw2("Ondine", 2, [120]));
+
+        var candidates = await _trades.CandidatesAsync("sacha", sachaSave, "ondine", ondineSave);
+        // Un œuf chromatique ne se montre pas comme tel : ni nom, ni espèce, ni niveau, ni éclat.
+        Assert.Equal([
+            ("Équipe 1", "Pikachu", "Pikachu", 30, false, false),
+            ("Équipe 2", "Salamèche", "Salamèche", 30, false, false),
+            ("Boîte 1, case 1", "Kadabra", "Kadabra", 30, false, false),
+            ("Boîte 1, case 2", "Œuf", "", 0, true, false),
+            ("Boîte 2, case 4", "Bob", "Carapuce", 30, false, false),
+        ], candidates.Select(c => (c.Location, c.Name, c.SpeciesName, c.Level, c.IsEgg, c.IsShiny)));
+    }
+
+    [Fact]
+    public async Task Trade_NamesNicknamesEggsAndAPartnerWithoutPseudo()
+    {
+        var data = Bw2("Sacha", 1, [25], 4);
+        Assert.True(SaveUtil.TryGetSaveFile(data, out var sav));
+        var bob = sav!.GetBoxSlotAtIndex(0, 0);
+        bob.SetNickname("Bob");
+        bob.RefreshChecksum();
+        sav.SetBoxSlotAtIndex(bob, 0, 0);
+        var sachaSave = await Store("sacha", "b2.sav", sav.Write().ToArray());
+        var ondineSave = await Store("ondine", "b2.sav", WithEgg(Bw2("Ondine", 2, [120]), "Ondine", 0));
+        await using (var db = _db.NewContext())
+        {
+            db.Users.Single(u => u.Id == "ondine").UserName = "ondine@exemple.fr"; // pas encore de pseudo
+            await db.SaveChangesAsync();
+        }
+        var salameche = (await _trades.CandidatesAsync("sacha", sachaSave, "ondine", ondineSave)).Single(c => c.Species == 4);
+        var egg = (await _trades.CandidatesAsync("ondine", ondineSave, "sacha", sachaSave)).Single(c => c.IsEgg);
+
+        var outcome = await _trades.ExecuteAsync(new TradeSide("sacha", sachaSave, salameche), new TradeSide("ondine", ondineSave, egg));
+
+        Assert.Equal("Échange réussi : tu as reçu un œuf dans « Jeu de génération 5 — Sacha ». " + Download, outcome.FirstMessage);
+        Assert.Equal("Échange réussi : tu as reçu Bob (Salamèche) dans « Jeu de génération 5 — Ondine ». " + Download, outcome.SecondMessage);
+        Assert.Equal(("ton ami", "sacha"), (outcome.FirstShow!.Partner, outcome.SecondShow!.Partner));
+    }
+
+    [Fact]
+    public async Task Trade_AnEggForAPartyPokemon_OnlyIfTheTeamKeepsAnother()
+    {
+        var sachaSave = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25], 4)); // Pikachu seul dans l'équipe
+        var ondineSave = await Store("ondine", "b2.sav", WithEgg(Bw2("Ondine", 2, [120]), "Ondine", 0));
+        var pikachu = (await _trades.CandidatesAsync("sacha", sachaSave, "ondine", ondineSave)).Single(c => c.Species == 25);
+        var egg = (await _trades.CandidatesAsync("ondine", ondineSave, "sacha", sachaSave)).Single(c => c.IsEgg);
+
+        var refused = await _trades.ExecuteAsync(new TradeSide("sacha", sachaSave, pikachu), new TradeSide("ondine", ondineSave, egg));
+        Assert.Equal(TradeOutcome.Failed("Une équipe garderait seulement des œufs : choisis un autre Pokémon."), refused);
+        Assert.Equal(25, (await Read(sachaSave)).GetPartySlotAtIndex(0).Species);
+
+        // Avec Salamèche dans l'équipe, Pikachu peut partir contre l'œuf.
+        var withTwo = await Store("sacha", "w2.sav", Bw2("Regis", 3, [25, 4]));
+        var otherPikachu = (await _trades.CandidatesAsync("sacha", withTwo, "ondine", ondineSave)).Single(c => c.Species == 25);
+        var outcome = await _trades.ExecuteAsync(new TradeSide("sacha", withTwo, otherPikachu), new TradeSide("ondine", ondineSave, egg));
+        Assert.True(outcome.Ok, outcome.FirstMessage);
+        var after = await Read(withTwo);
+        Assert.Equal((true, 4), (after.GetPartySlotAtIndex(0).IsEgg, (int)after.GetPartySlotAtIndex(1).Species));
+    }
+
+    [Fact]
+    public async Task Trade_RefusesAnEmptySlot_OrASlotOutsideTheSave()
+    {
+        var sachaSave = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25], 4));
+        var ondineSave = await Store("ondine", "b2.sav", Bw2("Ondine", 2, [120], 7));
+        var pikachu = (await _trades.CandidatesAsync("sacha", sachaSave, "ondine", ondineSave)).Single(c => c.Species == 25);
+        var staryu = (await _trades.CandidatesAsync("ondine", ondineSave, "sacha", sachaSave)).Single(c => c.Species == 120);
+
+        // Navigateur modifié : Ondine « donne » une case vide de sa boîte, avec l'empreinte de ce vide, ou une case qui n'existe pas.
+        var ondine = await Read(ondineSave);
+        var empty = staryu with { Slot = new TradeSlot(0, 5), Fingerprint = PokemonFingerprint.Of(ondine.GetBoxSlotAtIndex(0, 5)) };
+        TradeSlot[] outside = [TradeSlot.Party(1), TradeSlot.Party(-1), new(ondine.BoxCount, 0), new(0, ondine.BoxSlotCount), new(0, -1)];
+        foreach (var gives in outside.Select(slot => staryu with { Slot = slot }).Prepend(empty))
+        {
+            var refused = await _trades.ExecuteAsync(new TradeSide("sacha", sachaSave, pikachu), new TradeSide("ondine", ondineSave, gives));
+            Assert.Equal(TradeOutcome.Failed("Une des sauvegardes a changé depuis le choix (mise à jour, autre échange) : choisis de nouveau."), refused);
+        }
+        // Et du côté de celui qui demande l'échange : Sacha « donne » une case vide de sa boîte pour avoir le Stari.
+        var sachaEmpty = pikachu with { Slot = new TradeSlot(0, 5), Fingerprint = PokemonFingerprint.Of((await Read(sachaSave)).GetBoxSlotAtIndex(0, 5)) };
+        Assert.Equal(TradeOutcome.Failed("Une des sauvegardes a changé depuis le choix (mise à jour, autre échange) : choisis de nouveau."),
+            await _trades.ExecuteAsync(new TradeSide("sacha", sachaSave, sachaEmpty), new TradeSide("ondine", ondineSave, staryu)));
+        Assert.Equal(120, (await Read(ondineSave)).GetPartySlotAtIndex(0).Species); // le Stari n'est pas parti
+        Assert.Equal(25, (await Read(sachaSave)).GetPartySlotAtIndex(0).Species); // Pikachu n'est pas parti
+        Assert.Equal(new TradeStats(0, 0), await _trades.StatsAsync("sacha"));
+    }
+
+    [Fact]
+    public async Task Trade_RefusesTheSaveOfAnotherAccount_OnTheFirstSide()
+    {
+        var sachaSave = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25], 4));
+        var ondineSave = await Store("ondine", "b2.sav", Bw2("Ondine", 2, [120], 7));
+        var pikachu = (await _trades.CandidatesAsync("sacha", sachaSave, "ondine", ondineSave)).Single(c => c.Species == 25);
+        var staryu = (await _trades.CandidatesAsync("ondine", ondineSave, "sacha", sachaSave)).Single(c => c.Species == 120);
+
+        // Pierre envoie l'identifiant de la sauvegarde de Sacha comme si c'était la sienne.
+        var refused = await _trades.ExecuteAsync(new TradeSide("pierre", sachaSave, pikachu), new TradeSide("ondine", ondineSave, staryu));
+        Assert.Equal(TradeOutcome.Failed("Une des deux sauvegardes n'existe plus : l'échange est annulé.", retry: false), refused);
+        Assert.Equal(25, (await Read(sachaSave)).GetPartySlotAtIndex(0).Species);
+    }
+
+    [Fact]
+    public async Task Trade_SaveChangedElsewhereMeanwhile_NothingWritten()
+    {
+        var sachaSave = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25], 4));
+        var ondineSave = await Store("ondine", "b2.sav", Bw2("Ondine", 2, [120], 7));
+        var pikachu = (await _trades.CandidatesAsync("sacha", sachaSave, "ondine", ondineSave)).Single(c => c.Species == 25);
+        var staryu = (await _trades.CandidatesAsync("ondine", ondineSave, "sacha", sachaSave)).Single(c => c.Species == 120);
+
+        var trades = _db.Trades(new InventoryServiceTests.BumpSaveVersionBeforeWrite());
+        var refused = await trades.ExecuteAsync(new TradeSide("sacha", sachaSave, pikachu), new TradeSide("ondine", ondineSave, staryu));
+
+        Assert.Equal(TradeOutcome.Failed("Une des sauvegardes vient d'être modifiée ailleurs : choisis de nouveau."), refused);
+        Assert.Equal(25, (await Read(sachaSave)).GetPartySlotAtIndex(0).Species);
+        Assert.Equal(120, (await Read(ondineSave)).GetPartySlotAtIndex(0).Species);
+        Assert.Equal(new TradeStats(0, 0), await _trades.StatsAsync("sacha"));
+        Assert.Empty(Directory.GetFiles(_db.BackupRoot, "*echange-apres*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task Stats_CountTradesAndDistinctPartners_OfThisPlayerOnly()
+    {
+        await using (var db = _db.NewContext())
+        {
+            db.TradeRecords.AddRange(
+                new TradeRecord { FirstId = "sacha", SecondId = "ondine", FirstGave = 25, SecondGave = 120 },
+                new TradeRecord { FirstId = "sacha", SecondId = "pierre", FirstGave = 4, SecondGave = 74 },
+                new TradeRecord { FirstId = "ondine", SecondId = "sacha", FirstGave = 7, SecondGave = 1 },
+                new TradeRecord { FirstId = "ondine", SecondId = "pierre", FirstGave = 54, SecondGave = 95 });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(new TradeStats(3, 2), await _trades.StatsAsync("sacha"));
+        Assert.Equal(new TradeStats(3, 2), await _trades.StatsAsync("ondine"));
+        Assert.Equal(new TradeStats(2, 2), await _trades.StatsAsync("pierre"));
     }
 
     [Fact]
@@ -156,6 +333,8 @@ public sealed class TradeServiceTests : IDisposable
     [InlineData(64, 0, 0, 65, false)]      // Kadabra → Alakazam
     [InlineData(588, 0, 616, 589, false)]  // Carabing contre Escargaume → Lançargot
     [InlineData(588, 0, 25, null, false)]  // Carabing contre autre chose : rien
+    [InlineData(616, 0, 588, 617, false)]  // Escargaume contre Carabing → Limaspeed
+    [InlineData(616, 0, 616, null, false)] // Escargaume contre Escargaume : rien
     public void EvolveByTrade_FollowsTheGameRules(ushort species, int item, ushort partner, int? expected, bool itemUsed)
     {
         var pk = SaveSessionTests.CreatePk5(species, 30);
@@ -167,5 +346,21 @@ public sealed class TradeServiceTests : IDisposable
             Assert.Equal(itemUsed ? 0 : item, pk.HeldItem);
             Assert.Equal(new PokemonInfo().Describe(pk).SpeciesName, pk.Nickname); // sans surnom : le nom de la nouvelle espèce
         }
+    }
+
+    [Fact]
+    public void EvolveByTrade_GivesTheTalentAndStatsOfTheNewSpecies()
+    {
+        // Hypocéan (Point Poison, 1er talent) + Écaille Draco → Hyporoi, avec son 1er talent (Glissade) et ses stats.
+        var pk = SaveSessionTests.CreatePk5(117, 30);
+        pk.HeldItem = 235;
+        pk.SetNickname("Bulle");
+
+        Assert.Equal((ushort)230, TradeService.EvolveByTrade(pk, 25));
+        Assert.Equal((230, 0, (int)Ability.SwiftSwim, "Bulle"), (pk.Species, pk.HeldItem, pk.Ability, pk.Nickname)); // surnom gardé
+        var expected = pk.Clone();
+        expected.ResetPartyStats();
+        Assert.True(pk.Stat_HPMax > 0);
+        Assert.Equal((expected.Stat_HPMax, expected.Stat_ATK, expected.Stat_SPA), (pk.Stat_HPMax, pk.Stat_ATK, pk.Stat_SPA));
     }
 }

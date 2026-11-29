@@ -371,8 +371,11 @@ public sealed class InventoryServiceTests : IDisposable
         }
     }
 
-    /// <summary>Change la version des sauvegardes juste avant leur écriture (« un autre onglet l'a modifiée »), une seule fois.</summary>
-    private sealed class BumpSaveVersionBeforeWrite : SaveChangesInterceptor
+    /// <summary>
+    /// Change la version des sauvegardes juste avant leur écriture (« un autre onglet l'a modifiée »), une seule fois. Servi
+    /// aussi aux échanges (<c>TradeServiceTests</c>).
+    /// </summary>
+    internal sealed class BumpSaveVersionBeforeWrite : SaveChangesInterceptor
     {
         private bool _done;
 

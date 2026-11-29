@@ -56,7 +56,10 @@ public sealed class TestDatabase : IDisposable
 
     public PlayerService Players() => new(Factory);
 
-    public TradeService Trades() => new(Factory, StoredSaves(), new PokemonInfo(), NullLogger<TradeService>.Instance);
+    /// <summary>Service des échanges ; avec des <paramref name="interceptors"/> d'EF, comme <see cref="Inventory"/>.</summary>
+    public TradeService Trades(params IInterceptor[] interceptors) =>
+        new(interceptors.Length == 0 ? Factory : new DbFactory(new DbContextOptionsBuilder<ApplicationDbContext>(Options).AddInterceptors(interceptors).Options),
+            StoredSaves(), new PokemonInfo(), NullLogger<TradeService>.Instance);
 
     public GtsService Gts(GtsEvents? events = null) =>
         new(Factory, StoredSaves(), new PokemonInfo(), events ?? new GtsEvents(), NullLogger<GtsService>.Instance);

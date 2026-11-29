@@ -85,6 +85,16 @@ public sealed class InternalTradeServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task InternalSaves_LeaveMinecraftWorldsOut()
+    {
+        var b2 = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [25]));
+        var b2Bis = await Store("sacha", "b2-bis.sav", TradeServiceTests.Bw2("Regis", 2, [133]));
+        await Store("sacha", "Kantalia.zip", CobblemonTests.World());
+
+        Assert.Equal([b2, b2Bis], (await _trades.InternalSavesAsync("sacha")).Select(s => s.Save.Id));
+    }
+
+    [Fact]
     public async Task InternalTrade_SwapsBothWays_EvolvesKadabra_ButNotInStats()
     {
         var first = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [25, 4], 64)); // Pikachu, Salamèche ; Kadabra en boîte
@@ -95,13 +105,14 @@ public sealed class InternalTradeServiceTests : IDisposable
         Assert.Null(received.Problem);
 
         var preview = await _trades.InternalPreviewAsync("sacha", first, sent, second, received);
-        Assert.Null(preview.Problem);
-        Assert.Equal("Kadabra évoluera en Alakazam en arrivant dans « Jeu de génération 5 — Regis ».", preview.FirstEvolution);
-        Assert.Null(preview.SecondEvolution);
+        Assert.Equal(new TradePreview(null, false, "Kadabra évoluera en Alakazam en arrivant dans « Jeu de génération 5 — Regis ».", null), preview);
 
         var outcome = await _trades.ExecuteInternalAsync("sacha", first, sent, second, received);
         Assert.True(outcome.Ok, outcome.FirstMessage);
-        Assert.Contains("« Jeu de génération 5 — Sacha » a reçu Stari, et « Jeu de génération 5 — Regis » a reçu Kadabra, qui a évolué en Alakazam.", outcome.FirstMessage);
+        Assert.Equal("Échange réussi : « Jeu de génération 5 — Sacha » a reçu Stari, et « Jeu de génération 5 — Regis » a reçu Kadabra, "
+            + "qui a évolué en Alakazam. Télécharge les deux sauvegardes (« Mes sauvegardes », ou « Récupérer » depuis ta 3DS) et "
+            + "remets-les dans tes jeux.", outcome.FirstMessage);
+        Assert.Equal(outcome.FirstMessage, outcome.SecondMessage);
 
         // Animation : la première sauvegarde envoie le Kadabra à la seconde ; le joueur voit aussi son évolution.
         var show = outcome.FirstShow!;
@@ -146,6 +157,37 @@ public sealed class InternalTradeServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task InternalTrade_EggSentByTheFirst_GreysTheLastPokemonOfTheSecondTeam()
+    {
+        var first = await Store("sacha", "b2.sav", TradeServiceTests.WithEgg(TradeServiceTests.Bw2("Sacha", 1, [25]), "Sacha", 0));
+        var second = await Store("sacha", "w2.sav", TradeServiceTests.Bw2("Regis", 2, [120], 7)); // Stari seul dans l'équipe
+        var egg = (await _trades.CandidatesAsync("sacha", first, "sacha", second)).Single(c => c.IsEgg);
+
+        var receivable = await _trades.InternalReceivableAsync("sacha", first, egg, second);
+        Assert.Equal([(120, "L'équipe de « Jeu de génération 5 — Regis » garderait seulement des œufs."), (7, null)],
+            receivable.Select(c => ((int)c.Species, c.Problem)));
+
+        // Le navigateur prétend que ce n'est pas un œuf : le site regarde le vrai Pokémon de la sauvegarde.
+        var lying = await _trades.InternalReceivableAsync("sacha", first, egg with { IsEgg = false }, second);
+        Assert.Equal(receivable.Select(c => c.Problem), lying.Select(c => c.Problem));
+    }
+
+    [Fact]
+    public async Task InternalTrade_RefusesTwoSavesThatCannotTrade()
+    {
+        var b2 = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [25, 4]));
+        var b2Bis = await Store("sacha", "w2.sav", TradeServiceTests.Bw2("Regis", 2, [120, 7]));
+        var platinum = await Store("sacha", "platine.sav", SaveSessionTests.CreatePlatinumSave(3));
+        var pikachu = (await _trades.CandidatesAsync("sacha", b2, "sacha", b2Bis)).First();
+        var staryu = (await _trades.CandidatesAsync("sacha", b2Bis, "sacha", b2)).First();
+
+        Assert.Empty(await _trades.CandidatesAsync("sacha", b2, "sacha", platinum));
+        var refused = await _trades.ExecuteInternalAsync("sacha", b2, pikachu, platinum, staryu); // identifiants trafiqués
+        Assert.Equal(TradeOutcome.Failed("Une des deux sauvegardes ne peut plus être lue : l'échange est annulé.", retry: false), refused);
+        Assert.Equal(25, (await Read(b2)).GetPartySlotAtIndex(0).Species);
+    }
+
+    [Fact]
     public async Task InternalTrade_RefusesOtherAccounts_TheSameSave_AndChangedPokemon()
     {
         var mine = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [25, 4]));
@@ -156,21 +198,47 @@ public sealed class InternalTradeServiceTests : IDisposable
         var eevee = (await _trades.CandidatesAsync("ondine", hers, "ondine", hers)).FirstOrDefault();
         Assert.Null(eevee); // une sauvegarde avec elle-même : rien
 
-        // Identifiants envoyés par un navigateur modifié : la sauvegarde d'Ondine n'est pas à Sacha.
+        // Identifiants envoyés par un navigateur modifié : la sauvegarde d'Ondine n'est pas à Sacha, d'un côté comme de l'autre.
         Assert.Empty(await _trades.CandidatesAsync("sacha", hers, "sacha", mine));
+        Assert.Empty(await _trades.CandidatesAsync("sacha", mine2, "sacha", hers));
         Assert.Empty(await _trades.InternalReceivableAsync("sacha", mine, pikachu, hers));
-        var theirs = await _trades.ExecuteInternalAsync("sacha", mine, pikachu, hers, staryu);
-        Assert.False(theirs.Ok);
-        Assert.False(theirs.Retry);
+        var missing = TradeOutcome.Failed("Une des deux sauvegardes n'existe plus : l'échange est annulé.", retry: false);
+        Assert.Equal(missing, await _trades.ExecuteInternalAsync("sacha", mine, pikachu, hers, staryu));
+        Assert.Equal(missing, await _trades.ExecuteInternalAsync("sacha", hers, pikachu, mine2, staryu));
         var itself = await _trades.ExecuteInternalAsync("sacha", mine, pikachu, mine, pikachu);
-        Assert.False(itself.Ok);
-        Assert.Contains("elle-même", itself.FirstMessage);
+        Assert.Equal(TradeOutcome.Failed("Une sauvegarde ne peut pas échanger avec elle-même : choisis-en deux.", retry: false), itself);
 
         // Un Pokémon qui n'est plus le même (empreinte) : choisir de nouveau.
         var stale = await _trades.InternalPreviewAsync("sacha", mine, pikachu with { Fingerprint = "autre" }, mine2, staryu);
         Assert.NotNull(stale.Problem);
         Assert.True(stale.Retry);
         Assert.Equal(25, (await Read(mine)).GetPartySlotAtIndex(0).Species);
+    }
+
+    [Fact]
+    public async Task RealSaves_TimeCapsule_MewGoesBack_ButNotAGen2Pokemon()
+    {
+        // Argent, avec un Mew (151, la dernière espèce de Rouge) dans la première case vide de ses boîtes.
+        Assert.True(SaveUtil.TryGetSaveFile(File.ReadAllBytes(Path.Combine(RealSaves, "argent.sav")), out var silverSave, "argent.sav"));
+        var (box, slot) = (from b in Enumerable.Range(0, silverSave!.BoxCount)
+                           from s in Enumerable.Range(0, silverSave.BoxSlotCount)
+                           where silverSave.GetBoxSlotAtIndex(b, s).Species == 0
+                           select (b, s)).First();
+        silverSave.SetBoxSlotAtIndex(new PK2 { Species = 151, CurrentLevel = 30, Move1 = 1, OriginalTrainerName = "Ludo", TID16 = 1 }, box, slot);
+        var silver = await Store("sacha", "argent.sav", silverSave.Write().ToArray());
+        var red = await StoreReal("rouge.sav");
+
+        var fromSilver = await _trades.CandidatesAsync("sacha", silver, "sacha", red);
+        Assert.Contains(fromSilver, c => c.Species == 151);
+
+        // Navigateur modifié (ou sauvegarde changée) : Argent donne son Octillery (224, 2e génération), que Rouge ne connaît pas.
+        var octillery = (await Read(silver)).GetPartySlotAtIndex(1);
+        Assert.Equal(224, octillery.Species);
+        var gives = fromSilver[0] with { Slot = TradeSlot.Party(1), Species = 224, Fingerprint = PokemonFingerprint.Of(octillery) };
+        var sent = (await _trades.CandidatesAsync("sacha", red, "sacha", silver))[0];
+        var refused = await _trades.ExecuteInternalAsync("sacha", red, sent, silver, gives);
+        Assert.Equal(TradeOutcome.Failed("Un des deux Pokémon ne peut plus aller dans l'autre jeu : choisis-en un autre."), refused);
+        Assert.Equal(224, (await Read(silver)).GetPartySlotAtIndex(1).Species);
     }
 
     /// <summary>Vraies sauvegardes : Rouge ↔ Bleu, Rouge ↔ Argent (Time Capsule), Rouge Feu ↔ Vert Feuille, Noir ↔ Noire 2.</summary>

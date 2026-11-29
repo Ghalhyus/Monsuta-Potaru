@@ -25,15 +25,14 @@ LF) : quand le fichier change, la file d'attente le remet « à refaire ».
 ## Score CRAP
 
 <!-- crap:debut -->
-Passe du 2026-11-28 19:44, commit `1c6b696 + modifications`, tests : 1488 / 1488. Rapport complet : `coveragereport/index.html`.
+Passe du 2026-11-29 10:49, commit `2b72425 + modifications`, tests : 1612 / 1612. Rapport complet : `coveragereport/index.html`.
 
-**3 522 méthodes**, 62 au-dessus de 30, 349 au-dessus de 10 ; **29 à risque**.
+**3 523 méthodes**, 62 au-dessus de 30, 349 au-dessus de 10 ; **28 à risque**.
 
-#### Méthodes à risque (29)
+#### Méthodes à risque (28)
 
 | Méthode | Fichier | CRAP | Complexité | Lignes couvertes |
 |---|---|---:|---:|---:|
-| `SyncService.DescribeForConsole` | [Services/SyncService.cs](../MonsutaPotaru/Services/SyncService.cs) | 90 | 32 | 61,5 % |
 | `Chess.OnPieceOrEmptySquare` | [Components/Pages/Chess.razor](../MonsutaPotaru/Components/Pages/Chess.razor) | 58 | 20 | 54,5 % |
 | `GtsService.Games` | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 49 | 20 | 58,3 % |
 | `Chess.Highlight` | [Components/Pages/Chess.razor](../MonsutaPotaru/Components/Pages/Chess.razor) | 43 | 24 | 68,2 % |
@@ -63,7 +62,7 @@ Passe du 2026-11-28 19:44, commit `1c6b696 + modifications`, tests : 1488 / 1488
 | `TradePokemon.BuildRenderTree` | [Components/Shared/TradePokemon.razor](../MonsutaPotaru/Components/Shared/TradePokemon.razor) | 16 | 8 | 50 % |
 | `HideSeek.BeforeLeaving` | [Components/Pages/HideSeek.razor](../MonsutaPotaru/Components/Pages/HideSeek.razor) | 12 | 6 | 44,4 % |
 
-#### Grandes méthodes bien couvertes (48)
+#### Grandes méthodes bien couvertes (49)
 
 CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, pas le manque de tests (grands `switch` de données, pages Razor).
 
@@ -115,6 +114,7 @@ CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, 
 | `GtsService.PrepareAsync` | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 32 | 32 | 96,7 % |
 | `HideSeekSettings.get_Error` | [Services/HideSeek/HideSeekDraw.cs](../MonsutaPotaru/Services/HideSeek/HideSeekDraw.cs) | 32 | 32 | 100 % |
 | `InventoryService.TransferItemsAsync` | [Services/InventoryService.cs](../MonsutaPotaru/Services/InventoryService.cs) | 32 | 32 | 92,6 % |
+| `SyncService.DescribeForConsole` | [Services/SyncService.cs](../MonsutaPotaru/Services/SyncService.cs) | 32 | 32 | 100 % |
 | `TradeService.PrepareAsync` | [Services/TradeService.cs](../MonsutaPotaru/Services/TradeService.cs) | 32 | 32 | 93,5 % |
 | `Snbt.Word` | [Services/Cobblemon/Snbt.cs](../MonsutaPotaru/Services/Cobblemon/Snbt.cs) | 31 | 30 | 88,9 % |
 <!-- crap:fin -->
@@ -126,6 +126,7 @@ CRAP au-dessus de 30 mais proche de la complexité : c'est la taille qui pèse, 
 |---|---|---|---:|---:|---:|---:|---|
 | 2026-11-28 16:26 | `0c110d1 + modifications` | 1176 / 1176 | 3 522 | 66 | 354 | 38 | 480 (`BattleView.EndText`) |
 | 2026-11-28 19:44 | `1c6b696 + modifications` | 1488 / 1488 | 3 522 | 62 | 349 | 29 | 190 (`Ribbons.Has`) |
+| 2026-11-29 10:49 | `2b72425 + modifications` | 1612 / 1612 | 3 523 | 62 | 349 | 28 | 190 (`Ribbons.Has`) |
 <!-- historique-crap:fin -->
 
 ## Test de mutation
@@ -141,18 +142,18 @@ Le statut vient de la dernière ligne des résultats pour ce fichier.
 |---:|---|---|---:|---:|---|
 | 1 | [Services/Ribbons.cs](../MonsutaPotaru/Services/Ribbons.cs) | 190 (`Has`) | 1 | 0 | fait (2026-11-28, 98,7 %) |
 | 2 | [Services/Completion/Completion.cs](../MonsutaPotaru/Services/Completion/Completion.cs) | 122 (`Atom`) | 2 | 0 | fait (2026-11-28, 95,1 %) |
-| 3 | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 114 (`Name`) | 4 | 0 | fait (2026-11-28, 86,2 %) |
+| 3 | [Services/LivingDexService.cs](../MonsutaPotaru/Services/LivingDexService.cs) | 114 (`Name`) | 4 | 0 | à refaire, modifié depuis (2026-11-28, 86,2 %) |
 | 4 | [Services/Battle/BattleView.cs](../MonsutaPotaru/Services/Battle/BattleView.cs) | 96 (`ActivateText`) | 7 | 0 | fait (2026-11-28, 97,8 %) |
-| 5 | [Services/SyncService.cs](../MonsutaPotaru/Services/SyncService.cs) | 90 (`DescribeForConsole`) | 1 | 1 | fait (2026-11-29, 86,5 %) |
-| 6 | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 66 (`For`) | 2 | 0 | fait (2026-11-29, 100,0 %) |
-| 7 | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | 60 (`ShinyLocked`) | 2 | 0 | fait (2026-11-29, 48,4 %) |
-| 8 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 49 (`Games`) | 2 | 1 | fait (2026-11-28, 82,0 %) |
-| 9 | [Services/SortPreferences.cs](../MonsutaPotaru/Services/SortPreferences.cs) | 40 (`ToJson`) | 1 | 0 | à faire |
-| 10 | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 38 (`Reaches`) | 3 | 0 | à faire |
-| 11 | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 36 (`TryRead`) | 2 | 0 | à faire |
-| 12 | [Services/HideSeek/HideSeekDraw.cs](../MonsutaPotaru/Services/HideSeek/HideSeekDraw.cs) | 32 (`get_Error`) | 1 | 0 | à faire |
-| 13 | [Services/InventoryService.cs](../MonsutaPotaru/Services/InventoryService.cs) | 32 (`TransferItemsAsync`) | 1 | 0 | à refaire, sans empreinte (2026-11-26, 71,7 %) |
-| 14 | [Services/TradeService.cs](../MonsutaPotaru/Services/TradeService.cs) | 32 (`PrepareAsync`) | 1 | 0 | à faire |
+| 5 | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | 66 (`For`) | 2 | 0 | fait (2026-11-29, 100,0 %) |
+| 6 | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | 60 (`ShinyLocked`) | 2 | 0 | à refaire, modifié depuis (2026-11-29, 48,4 %) |
+| 7 | [Services/GtsService.cs](../MonsutaPotaru/Services/GtsService.cs) | 49 (`Games`) | 2 | 1 | fait (2026-11-28, 82,0 %) |
+| 8 | [Services/SortPreferences.cs](../MonsutaPotaru/Services/SortPreferences.cs) | 40 (`ToJson`) | 1 | 0 | à faire |
+| 9 | [Services/Chess/ChessGame.cs](../MonsutaPotaru/Services/Chess/ChessGame.cs) | 38 (`Reaches`) | 3 | 0 | à faire |
+| 10 | [Services/Cobblemon/CobblemonSave.cs](../MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs) | 36 (`TryRead`) | 2 | 0 | à faire |
+| 11 | [Services/HideSeek/HideSeekDraw.cs](../MonsutaPotaru/Services/HideSeek/HideSeekDraw.cs) | 32 (`get_Error`) | 1 | 0 | à faire |
+| 12 | [Services/InventoryService.cs](../MonsutaPotaru/Services/InventoryService.cs) | 32 (`TransferItemsAsync`) | 1 | 0 | à refaire, sans empreinte (2026-11-26, 71,7 %) |
+| 13 | [Services/SyncService.cs](../MonsutaPotaru/Services/SyncService.cs) | 32 (`DescribeForConsole`) | 1 | 0 | fait (2026-11-29, 86,5 %) |
+| 14 | [Services/TradeService.cs](../MonsutaPotaru/Services/TradeService.cs) | 32 (`PrepareAsync`) | 1 | 0 | fait (2026-11-29, 89,3 %) |
 | 15 | [Services/Cobblemon/Snbt.cs](../MonsutaPotaru/Services/Cobblemon/Snbt.cs) | 31 (`Word`) | 1 | 0 | à faire |
 | 16 | [Services/StoredSaveService.cs](../MonsutaPotaru/Services/StoredSaveService.cs) | 30 (`SlotTypeName`) | 0 | 1 | à faire |
 | 17 | [Services/Battle/BattleHub.cs](../MonsutaPotaru/Services/Battle/BattleHub.cs) | 26 (`Tick`) | 0 | 1 | à faire |
@@ -202,6 +203,8 @@ rapports n'ont pas été gardés, d'où les comptes et empreintes manquants.
 | 2026-11-29 | [Components/Layout/Breadcrumbs.cs](../MonsutaPotaru/Components/Layout/Breadcrumbs.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Breadcrumbs\|FullyQualifiedName~MonsutaPotaru.Tests.ArdoiseLayout` | 100,0 % | 141 | 0 | 0 | 0 | `4ce6c07ea4` | après ; rien ne reste ; le problème SonarCloud S3220 de la l. 23 (`Split('?', '#')`) n'est pas un bug : l'ancre est bien coupée (test `statistiques#haut`) ; 2 min 30 sur 8 cœurs |
 | 2026-11-29 | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.GlobalLivingDex\|FullyQualifiedName~MonsutaPotaru.Tests.AllTheMonsLivingDex\|FullyQualifiedName~MonsutaPotaru.Tests.ShinyLivingDex\|FullyQualifiedName~MonsutaPotaru.Tests.LivingDexService\|FullyQualifiedName~MonsutaPotaru.Tests.LivingDexPages\|FullyQualifiedName~MonsutaPotaru.Tests.StatisticsService` | 55,1 % | 189 | 143 | 11 | 0 | `6276c71c60` | avant ; jamais vérifiés en appel direct : `ShinyLocked`, `FormKey` d'une forme sans nom, `CompleteKey` (Zygarde avec Rassemblement, clé de Minecraft), `Sprite`, `Note` (exemplaire de plus, forme ou sexe imposés), `Assign` (case de forme exacte laissée vide, Pokémon de Minecraft de forme par défaut) ; les cases (`Lazy`) et les tableaux statiques ne sont calculés qu'une fois par processus : Stryker ne voit leurs mutants que par hasard ; 6 min 30 sur 10 cœurs |
 | 2026-11-29 | [Services/GlobalLivingDex.cs](../MonsutaPotaru/Services/GlobalLivingDex.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.GlobalLivingDex\|FullyQualifiedName~MonsutaPotaru.Tests.AllTheMonsLivingDex\|FullyQualifiedName~MonsutaPotaru.Tests.ShinyLivingDex\|FullyQualifiedName~MonsutaPotaru.Tests.LivingDexService\|FullyQualifiedName~MonsutaPotaru.Tests.LivingDexPages\|FullyQualifiedName~MonsutaPotaru.Tests.StatisticsService` | 48,4 % | 166 | 176 | 1 | 0 | `6276c71c60` | après ; score trompeur (baisse) : 37 mutants du code appelé à chaque fois tués en plus, 60 des `Lazy` tués « avant » par hasard (calcul fait sous le mutant) et plus maintenant ; 25 mutants des `Lazy`, des tableaux statiques et des règles de `ShinyLocked` (l. 49 à 356) vérifiés à la main dans la copie : tous tués ; restent, équivalents : `female` des images de Méga et des formes de combat (l. 370-373, forme montrée jamais 0), `FrenchForm` hors de la liste (l. 170, jamais atteint) ; 6 min 30 sur 10 cœurs ; voir `living-dex.md`, « Tests » |
+| 2026-11-29 | [Services/TradeService.cs](../MonsutaPotaru/Services/TradeService.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Trade\|FullyQualifiedName~MonsutaPotaru.Tests.InternalTrade\|FullyQualifiedName~MonsutaPotaru.Tests.Gts\|FullyQualifiedName~MonsutaPotaru.Tests.StatisticsPage` | 70,4 % | 196 | 67 | 16 | 1 | `a72dabca13` | avant ; jamais vérifiés : copies de sécurité de l'échange, conflit de concurrence (sauvegarde modifiée ailleurs), messages exacts (refus et réussite, surnom « Bob (Salamèche) », « un œuf », « ton ami » sans pseudo), case vide donnée en échange, sauvegarde d'un autre compte du premier côté, emplacement et affichage des œufs dans les listes, œuf reçu à la place d'un Pokémon de l'équipe quand il en reste un autre, œuf envoyé par la première sauvegarde (échange interne), Escargaume contre Carabing, talent et stats après l'évolution, mondes Minecraft dans l'échange interne, Mew par le Time Capsule, Pokémon de 2e génération vers Rouge, partenaires distincts des statistiques ; 5 min sur 10 cœurs |
+| 2026-11-29 | [Services/TradeService.cs](../MonsutaPotaru/Services/TradeService.cs) | `FullyQualifiedName~MonsutaPotaru.Tests.Trade\|FullyQualifiedName~MonsutaPotaru.Tests.InternalTrade\|FullyQualifiedName~MonsutaPotaru.Tests.Gts\|FullyQualifiedName~MonsutaPotaru.Tests.StatisticsPage` | 89,3 % | 250 | 26 | 4 | 0 | `a72dabca13` | après ; case vide donnée par le premier côté (l. 368) ajoutée depuis et vérifiée à la main dans la copie : tué (avec le mutant, l'échange d'une case vide contre un Pokémon réussit) ; restent, équivalents : bornes de `Get` (l. 245-247 : une case vide ou hors de la sauvegarde est refusée plus loin par `Species > 0` et l'empreinte, sans plantage), bornes des boucles sur l'équipe et les boîtes (l. 227-234, 272, et `>= 0` de la l. 274 : une case de l'équipe n'est jamais vide), `Move >= MaxMoveID` (l. 260 : Lutte, 165, qu'aucun Pokémon ne connaît), `IsCompatiblePKM` (l. 262 : ne refuse rien de plus dans les jeux pris en charge, essayé avec un objet de Noire 2 et Kyurem Blanc vers Noir), « Œuf » (l. 217 : `PokemonInfo` le donne déjà), Pierre Stase de la 1re génération (l. 281 : pas d'objet tenu), `Format > 3` (l. 324 : en 3e génération le talent se déduit de l'espèce), `>>>` (l. 325, valeur positive) ; journalisation (l. 449-450, 492-493) ; 5 min sur 10 cœurs ; voir `multijoueurs.md`, « Échanges » |
 <!-- resultats-mutants:fin -->
 
 ## Notes

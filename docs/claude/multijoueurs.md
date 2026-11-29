@@ -41,6 +41,18 @@ README : « Multijoueurs », « Échanges ».
   les œufs. Un Pokémon de 5e génération n'a pas de dresseur actuel (`HandlingTrainerName` vide).
 - Mécanique commune : `PrepareAsync` (relecture, empreintes, œufs, conversion, évolution sur des copies) puis
   `WriteAsync` (transaction, copies, trace anti-copie ; ligne `TradeRecords` pour les amis seulement).
+- Tests (`TradeServiceTests`, `InternalTradeServiceTests` ; test de mutation du 2026-11-29 : 70,4 % → 89,3 %, détail
+  dans `docs/qualite-tests.md`) :
+  - chaque refus comparé en entier (`TradeOutcome.Failed("…", retry: …)`), sauvegardes relues ensuite : rien n'a bougé ;
+  - valeurs du navigateur trafiquées : case vide donnée avec l'empreinte de ce vide (des **deux** côtés : un seul côté
+    testé laissait passer l'échange d'une case vide contre un Pokémon), case hors de la sauvegarde, sauvegarde d'un
+    autre compte de chaque côté (pour que `&&` → `||` trouve une autre sauvegarde du joueur, il lui en faut deux),
+    œuf annoncé comme n'en étant pas un, paire incompatible ;
+  - copies de sécurité relues (avant : le Pokémon qui part ; après : celui reçu) ; conflit de concurrence par
+    `InventoryServiceTests.BumpSaveVersionBeforeWrite` (`TestDatabase.Trades(intercepteur)`) ;
+  - Time Capsule : vraie sauvegarde Argent complétée d'un Mew (dernière espèce de Rouge, borne de `MaxSpeciesID`) ; une
+    sauvegarde de 1re ou 2e génération créée vide n'est pas relue (`pkhex.md`) ;
+  - `ConvertFor` et `Get` sont `internal` sans `InternalsVisibleTo` : tests par les méthodes publiques.
 
 ## Recommencer (échange entre amis, combat, échecs ; demandé le 2026-11-22)
 - But de l'utilisateur : ne pas renvoyer une demande pour refaire la même chose avec le même joueur. Choix de
