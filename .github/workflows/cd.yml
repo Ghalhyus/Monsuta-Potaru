@@ -33,14 +33,17 @@ jobs:
       group: deploiement-production # jamais deux déploiements à la fois
       cancel-in-progress: false
     steps:
-      # Dernière exécution de la CI sur ce commit (gh est installé sur les machines de GitHub).
+      # Dernière exécution de la CI sur ce commit (gh est installé sur les machines de GitHub). Les 100 dernières, triées
+      # par GitHub de la plus récente à la plus ancienne, et le commit cherché ici : les filtres de l'API (head_sha=,
+      # branch=) passent par un index qui peut avoir des heures de retard (2 décembre 2026 : CI réussie introuvable).
       - name: Résultat de la CI
         env:
           GH_TOKEN: ${{ github.token }}
           FORCER: ${{ inputs.forcer }}
         run: |
-          resultat=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=1" \
-            --jq '.workflow_runs[0] | if . == null then "absente" elif .status != "completed" then "en cours" else .conclusion end')
+          resultat=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?per_page=100" \
+            --jq '[.workflow_runs[] | select(.head_sha == $ENV.GITHUB_SHA)][0]
+              | if . == null then "absente" elif .status != "completed" then "en cours" else .conclusion end')
           commit=${GITHUB_SHA::7}
           case "$resultat" in
             success) echo "CI réussie sur $commit : déploiement." ; exit 0 ;;

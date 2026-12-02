@@ -34,7 +34,11 @@
   puis compter `SequencePoint` (lignes) et `BranchPoint` (conditions) du `coverage.opencover.xml` avec la même formule.
   Pages Blazor : tests bUnit (`PageTestContext`) ; `Program.cs`, `SyncEndpoints`, pages du compte : `SiteFactory`.
 - CD : bouton « Run workflow » de « CD » ; ne relance pas les tests, lit le résultat de la CI du commit (case « Forcer »
-  pour passer outre) ; vérifie que `blazor.web.js` répond.
+  pour passer outre) ; vérifie que `blazor.web.js` répond. Le commit se cherche dans les 100 dernières exécutions de
+  `ci.yml` (liste sans filtre), **pas** avec `?head_sha=` ni `?branch=` : ces filtres passent par un index de GitHub
+  qui peut avoir des heures de retard (2 décembre 2026 : « Aucune CI » alors que la CI avait réussi dix minutes avant).
+  Un commit plus vieux que 100 exécutions donne « Aucune CI » : « Forcer », ou relancer la CI dessus.
+  Dépôt renommé `Ghalhyus/Monsuta-Potaru` : l'ancienne adresse de l'API répond 301 (`curl -L`).
 - Image construite **sur le VPS** à chaque déploiement : `cd.yml` et `publier.ps1` vident ensuite les images inutiles
   et le cache de construction de plus de 3 jours (`docker builder prune -f --filter until=72h`). Sans ce nettoyage, le
   cache montait à 20 Go (`docker system df`, ligne « Build Cache »).
