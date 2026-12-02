@@ -415,6 +415,13 @@ else
     private string userId = "";
     private string pseudo = "";
     private ChessSession? session;
+
+    /// <summary>
+    /// Page reliée au navigateur (premier rendu fait chez lui). Faux pendant le pré-rendu : la simple ouverture de l'adresse
+    /// (un lien suffit, même envoyé par l'adversaire) rend la page sur le serveur, qui reprend la partie en cours, puis la
+    /// jette à la fin de la requête ; la jeter ne doit pas quitter la partie.
+    /// </summary>
+    private bool interactive;
     private ChessSnapshot? snapshot;
     private IReadOnlyList<ChessUnit> units = [];
     private List<FriendEntry>? friends;
@@ -514,6 +521,7 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        interactive = true; // jamais appelé pendant le pré-rendu
         // Le plateau naît quand la partie commence (la case qui le contient vient d'être affichée)
         if (board is not null || boardStarting || session is null || snapshot is null
             || snapshot.Stage is ChessStage.Requested or ChessStage.TeamChoice || (snapshot.Stage == ChessStage.Cancelled && snapshot.Position is null))
@@ -663,11 +671,17 @@ else
             moveSeconds = seconds; // revérifié par ChessHub.Request
     }
 
-    private void Invite()
+    private async Task Invite()
     {
-        // L'ami est cherché dans la liste lue sur le serveur : une valeur trafiquée de la liste déroulante ne trouve personne
-        if (friends?.FirstOrDefault(f => f.UserId == friendId) is not { } friend)
+        // L'ami est cherché dans la liste relue sur le serveur : une valeur trafiquée de la liste déroulante ne trouve
+        // personne, un ami retiré depuis l'ouverture de la page non plus
+        friends = (await FriendStore.ListAsync(userId)).Friends.ToList();
+        if (friends.FirstOrDefault(f => f.UserId == friendId) is not { } friend)
+        {
+            message = "Ce joueur n'est plus dans tes amis.";
+            messageIsError = true;
             return;
+        }
         var (created, text) = Hub.Request(new ChessParty(userId, pseudo), new ChessParty(friend.UserId, friend.Pseudo ?? FriendService.NoPseudo), moveSeconds);
         message = text;
         messageIsError = created is null;
@@ -1439,11 +1453,13 @@ else
         if (clock is not null)
             await clock.DisposeAsync();
         Hub.RequestsChanged -= OnRequestsChanged;
-        DeclineGuestOffers();
         if (session is not null)
-        {
             session.Changed -= OnSessionChanged;
-            Hub.Leave(session, userId, $"{pseudo} a quitté la partie."); // onglet fermé, connexion perdue : sans effet si finie
+        if (interactive)
+        {
+            DeclineGuestOffers();
+            if (session is not null)
+                Hub.Leave(session, userId, $"{pseudo} a quitté la partie."); // onglet fermé, connexion perdue : sans effet si finie
         }
         await DisposeBoard();
         try

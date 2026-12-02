@@ -234,7 +234,7 @@ public sealed class InternalTradeServiceTests : IDisposable
         // Navigateur modifié (ou sauvegarde changée) : Argent donne son Octillery (224, 2e génération), que Rouge ne connaît pas.
         var octillery = (await Read(silver)).GetPartySlotAtIndex(1);
         Assert.Equal(224, octillery.Species);
-        var gives = fromSilver[0] with { Slot = TradeSlot.Party(1), Species = 224, Fingerprint = PokemonFingerprint.Of(octillery) };
+        var gives = fromSilver[0] with { Slot = TradeSlot.Party(1), Species = 224, Fingerprint = TradeService.FingerprintOf(octillery) };
         var sent = (await _trades.CandidatesAsync("sacha", red, "sacha", silver))[0];
         var refused = await _trades.ExecuteInternalAsync("sacha", red, sent, silver, gives);
         Assert.Equal(TradeOutcome.Failed("Un des deux Pokémon ne peut plus aller dans l'autre jeu : choisis-en un autre."), refused);
@@ -278,6 +278,6 @@ public sealed class InternalTradeServiceTests : IDisposable
         var silverAfter = await Read(silver);
         var arrived = received.Slot.InParty ? silverAfter.GetPartySlotAtIndex(received.Slot.Slot) : silverAfter.GetBoxSlotAtIndex(received.Slot.Box, received.Slot.Slot);
         Assert.IsType<PK2>(arrived);
-        Assert.Equal(PokemonFingerprint.Of(arrived), sent.Fingerprint); // même Pokémon (empreinte sans l'espèce)
+        Assert.StartsWith(PokemonFingerprint.Of(arrived) + ":", sent.Fingerprint); // même Pokémon (identité sans l'espèce)
     }
 }

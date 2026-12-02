@@ -105,8 +105,8 @@
                                 {
                                     <span class="small">@other.Pseudo a validé.</span>
                                 }
-                                <button type="button" class="btn btn-primary ms-auto" @onclick="() => Confirm(true)" disabled="@busy">Valider l'échange</button>
-                                <button type="button" class="btn btn-outline-secondary" @onclick="() => Confirm(false)" disabled="@busy">Refuser</button>
+                                <button type="button" class="btn btn-primary ms-auto" @onclick="() => Confirm(true, wants, wantedFromMe)" disabled="@busy">Valider l'échange</button>
+                                <button type="button" class="btn btn-outline-secondary" @onclick="() => Confirm(false, null, null)" disabled="@busy">Refuser</button>
                             }
                         </div>
                     }
@@ -134,7 +134,7 @@
                                 var c = candidate;
                                 <button type="button" class="trade-candidate @(wants?.Slot == c.Slot ? "selected" : "")" title="@c.Location"
                                         @onclick="() => Choose(c)" disabled="@(busy || s.Confirmed(userId))">
-                                    <img src="@c.SpriteUrl" alt="" loading="lazy" data-remplacement="images/pokemon/inconnu.png" />
+                                    <TradeSprite Url="@c.SpriteUrl" />
                                     <span class="trade-candidate-name">@c.Name@(c.IsShiny ? " ✨" : "")</span>
                                     <span class="small text-muted">@(c.IsEgg ? "Œuf" : $"N.{c.Level}") · @c.Location</span>
                                 </button>
@@ -273,6 +273,13 @@ else
     private string userId = "";
     private string pseudo = "";
     private TradeSession? session;
+
+    /// <summary>
+    /// Page reliée au navigateur (premier rendu fait chez lui). Faux pendant le pré-rendu : la simple ouverture de l'adresse
+    /// (un lien suffit, même envoyé par l'adversaire) rend la page sur le serveur, qui reprend la partie en cours, puis la
+    /// jette à la fin de la requête ; la jeter ne doit pas quitter la partie.
+    /// </summary>
+    private bool interactive;
     private TradeStage? shownStage; // pour recharger les Pokémon de l'autre à chaque retour au choix
     private Guid? closedShow; // échange dont l'animation est déjà fermée
     private List<TradeCandidate>? theirs;
@@ -344,11 +351,20 @@ else
             pairs = await TradeStore.SavePairsAsync(userId, friendId);
     }
 
-    private async Task Propose(TradeSavePair pair)
+    private async Task Propose(TradeSavePair shown)
     {
         var friend = friends?.FirstOrDefault(f => f.UserId == friendId);
         if (friend is null)
             return;
+        // La liste date de l'ouverture de la page : l'amitié et les sauvegardes sont relues sur le serveur
+        var pair = (await TradeStore.SavePairsAsync(userId, friend.UserId))
+            .FirstOrDefault(p => p.Mine.Id == shown.Mine.Id && p.Theirs.Id == shown.Theirs.Id);
+        if (pair is null)
+        {
+            message = "Ces deux sauvegardes ne peuvent plus échanger ensemble (sauvegarde supprimée, ami retiré…) : propose un nouvel échange.";
+            messageIsError = true;
+            return;
+        }
         var (created, text) = Hub.Request(new TradeParty(userId, pseudo, pair.Mine.Id, pair.Mine.Label),
             new TradeParty(friend.UserId, friend.Pseudo ?? FriendService.NoPseudo, pair.Theirs.Id, pair.Theirs.Label));
         message = text;
@@ -444,10 +460,13 @@ else
             Hub.Choose(session, userId, wanted);
     }
 
-    /// <summary>Validation ; le second à valider fait l'échange des deux sauvegardes.</summary>
-    private async Task Confirm(bool accept)
+    /// <summary>
+    /// Validation de l'offre affichée (<paramref name="seenWants"/>, <paramref name="seenGives"/>) ; le second à valider fait
+    /// l'échange des deux sauvegardes.
+    /// </summary>
+    private async Task Confirm(bool accept, TradeCandidate? seenWants, TradeCandidate? seenGives)
     {
-        if (session is not { } s || !Hub.Confirm(s, userId, accept))
+        if (session is not { } s || !Hub.Confirm(s, userId, accept, seenWants, seenGives))
             return;
         busy = true;
         try
@@ -502,12 +521,15 @@ else
         theirs = null;
     }
 
+    protected override void OnAfterRender(bool firstRender) => interactive = true; // jamais appelé pendant le pré-rendu
+
     public void Dispose()
     {
         Hub.RequestsChanged -= OnRequestsChanged;
         if (session is null)
             return;
         session.Changed -= OnSessionChanged;
-        Hub.Cancel(session, userId, $"{pseudo} a quitté l'échange."); // onglet fermé, connexion perdue : sans effet si fini
+        if (interactive)
+            Hub.Cancel(session, userId, $"{pseudo} a quitté l'échange."); // onglet fermé, connexion perdue : sans effet si fini
     }
 }

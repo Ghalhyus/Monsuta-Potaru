@@ -176,14 +176,18 @@ public sealed class TradeHub : IDisposable
 
     /// <summary>
     /// Validation (ou refus, qui ramène les deux au choix). Vrai quand l'appelant est le second à valider : c'est à lui de
-    /// faire l'échange, puis de rendre le résultat par <see cref="Complete"/>.
+    /// faire l'échange, puis de rendre le résultat par <see cref="Complete"/>. Une validation porte sur l'offre que la page
+    /// affichait (<paramref name="seenWants"/> reçu, <paramref name="seenGives"/> donné) : si l'autre a choisi un autre
+    /// Pokémon pendant le clic, elle est ignorée (la page montre la nouvelle offre, à valider de nouveau).
     /// </summary>
-    public bool Confirm(TradeSession session, string userId, bool accept)
+    public bool Confirm(TradeSession session, string userId, bool accept, TradeCandidate? seenWants, TradeCandidate? seenGives)
     {
         bool execute = false;
         lock (gate)
         {
             if (session.Stage != TradeStage.Confirming || !session.Involves(userId))
+                return false;
+            if (accept && (!Equals(session.Wants(userId), seenWants) || !Equals(session.WantedFromMe(userId), seenGives)))
                 return false;
             if (!accept)
             {

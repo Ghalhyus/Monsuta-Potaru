@@ -1,3 +1,4 @@
+using System.Text;
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
@@ -69,6 +70,18 @@ public sealed class SyncService(
     public const int MaxDeviceNameLength = 40;
     public const int MaxFileNameLength = 100;
     public const int MaxKeyLength = 300;
+
+    /// <summary>
+    /// Octets au plus du nom d'un fichier stocké, en UTF-8 : les copies de sécurité y ajoutent une cinquantaine d'octets
+    /// (« s12_20261202-101010-123_…_stockee-remplacee.sav »), sous la limite de 255 de Linux.
+    /// </summary>
+    public const int MaxFileNameBytes = 150;
+
+    /// <summary>
+    /// Emplacements notés au plus par console (<see cref="SyncSaveLocation"/>) : au-delà, le plus ancien est oublié. Sans
+    /// limite, une console pourrait envoyer des millions de clés différentes et remplir la base.
+    /// </summary>
+    public const int MaxLocationsPerDevice = 300;
 
     public const string UnknownTokenMessage =
         "Cette 3DS n'est plus reliée à ton compte : relie-la de nouveau depuis « Synchronisation 3DS » (menu « Sauvegardes ») sur le site.";
@@ -366,22 +379,31 @@ public sealed class SyncService(
     {
         if (await storedSaves.DownloadAsync(caller.OwnerId, saveId) is not { } file)
             return null;
+        string? recorded;
         await using (var db = await dbFactory.CreateDbContextAsync())
-            await RecordLocationAsync(db, caller, saveId, key);
-        if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Utilisateur {User} : sauvegarde {Id} récupérée par la 3DS {Device} ({Key}).", caller.OwnerId, saveId, caller.DeviceId, key);
+            recorded = await RecordLocationAsync(db, caller, saveId, key);
+        if (logger.IsEnabled(LogLevel.Information)) // la clé notée, jamais celle reçue (retours à la ligne, séquences du terminal)
+            logger.LogInformation("Utilisateur {User} : sauvegarde {Id} récupérée par la 3DS {Device} ({Key}).", caller.OwnerId, saveId, caller.DeviceId, recorded ?? "-");
         return file;
     }
 
-    /// <summary>Note que ce fichier de la console correspond à cette sauvegarde stockée (remplace l'ancienne correspondance).</summary>
-    private static async Task RecordLocationAsync(ApplicationDbContext db, SyncCaller caller, int saveId, string? key)
+    /// <summary>
+    /// Note que ce fichier de la console correspond à cette sauvegarde stockée (remplace l'ancienne correspondance) ; au plus
+    /// <see cref="MaxLocationsPerDevice"/> par console. Renvoie la clé notée, null si elle est refusée (vide, trop longue,
+    /// caractères de contrôle).
+    /// </summary>
+    private static async Task<string?> RecordLocationAsync(ApplicationDbContext db, SyncCaller caller, int saveId, string? key)
     {
         key = key?.Trim();
         if (string.IsNullOrEmpty(key) || key.Length > MaxKeyLength || key.Any(char.IsControl))
-            return;
+            return null;
         var location = await db.SyncSaveLocations.FirstOrDefaultAsync(l => l.DeviceId == caller.DeviceId && l.Key == key);
         if (location is null)
         {
+            var oldest = await db.SyncSaveLocations.Where(l => l.DeviceId == caller.DeviceId)
+                .OrderByDescending(l => l.UpdatedAt).ThenByDescending(l => l.Id).Skip(MaxLocationsPerDevice - 1).Select(l => l.Id).ToListAsync();
+            if (oldest.Count > 0)
+                await db.SyncSaveLocations.Where(l => oldest.Contains(l.Id)).ExecuteDeleteAsync();
             location = new SyncSaveLocation { DeviceId = caller.DeviceId, Key = key };
             db.SyncSaveLocations.Add(location);
         }
@@ -395,6 +417,7 @@ public sealed class SyncService(
         {
             // notée au même moment par une autre requête : la sienne vaut autant
         }
+        return key;
     }
 
     private static string Capitalize(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
@@ -425,9 +448,13 @@ public sealed class SyncService(
         clean = new string(clean.Where(c => !char.IsControl(c) && !"<>:\"|?*".Contains(c)).ToArray()).Trim(); // interdits sous Windows (téléchargement)
         if (clean.Length == 0)
             return "sauvegarde.sav";
-        if (clean.Length <= MaxFileNameLength)
-            return clean;
         var ext = Path.GetExtension(clean);
-        return ext.Length < 10 ? clean[..(MaxFileNameLength - ext.Length)] + ext : clean[..MaxFileNameLength];
+        if (ext.Length >= 10)
+            ext = "";
+        var stem = clean[..^ext.Length];
+        // Au plus MaxFileNameLength caractères et MaxFileNameBytes octets, sans couper un caractère en deux
+        while (stem.Length > 0 && (stem.Length + ext.Length > MaxFileNameLength || Encoding.UTF8.GetByteCount(stem) + Encoding.UTF8.GetByteCount(ext) > MaxFileNameBytes))
+            stem = stem[..^(stem.Length > 1 && char.IsLowSurrogate(stem[^1]) ? 2 : 1)];
+        return stem.Length == 0 ? "sauvegarde" + ext : stem + ext;
     }
 }

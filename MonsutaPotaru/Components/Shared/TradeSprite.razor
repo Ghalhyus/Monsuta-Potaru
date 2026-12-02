@@ -1,0 +1,14 @@
+@* Image d'un Pokémon proposé dans un échange ; un œuf n'en a pas (son image révélerait l'espèce) : un œuf dessiné. *@
+@if (Url is null)
+{
+    <span class="trade-egg" role="img" aria-label="Œuf"><span class="trade-show-egg"></span></span>
+}
+else
+{
+    <img src="@Url" alt="" width="56" height="56" class="trade-pokemon-sprite" loading="lazy" data-remplacement="images/pokemon/inconnu.png" />
+}
+
+@code {
+    /// <summary>Image du Pokémon, null pour un œuf.</summary>
+    [Parameter] public string? Url { get; set; }
+}

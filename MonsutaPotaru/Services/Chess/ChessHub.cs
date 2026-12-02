@@ -698,19 +698,29 @@ public sealed class ChessHub : IDisposable
     /// </summary>
     public void Leave(ChessSession session, string userId, string? reason = null)
     {
-        if (session.Stage == ChessStage.Playing)
+        // Les deux verrous, dans l'ordre de Tick : l'annulation ne se glisse pas entre la vérification d'un choix d'équipe
+        // et le début de la partie (ChooseTeam, Decide), qui ne tiennent que celui de la partie.
+        bool playing;
+        lock (gate)
+        {
+            lock (session.Gate)
+            {
+                if (session.IsOver || !session.Involves(userId))
+                    return;
+                playing = session.Stage == ChessStage.Playing;
+                if (!playing)
+                {
+                    var refused = session.Stage == ChessStage.Requested && !session.IsInviter(userId);
+                    session.Stage = ChessStage.Cancelled;
+                    session.Notice = reason ?? (refused ? $"{session.Me(userId).Pseudo} a refusé la partie." : $"{session.Me(userId).Pseudo} a annulé la partie.");
+                    sessions.Remove(session);
+                }
+            }
+        }
+        if (playing)
         {
             ForceLoss(session, userId, ChessEnd.Left, reason ?? $"{session.Me(userId).Pseudo} a quitté la partie.");
             return;
-        }
-        lock (gate)
-        {
-            if (session.IsOver || !session.Involves(userId))
-                return;
-            var refused = session.Stage == ChessStage.Requested && !session.IsInviter(userId);
-            session.Stage = ChessStage.Cancelled;
-            session.Notice = reason ?? (refused ? $"{session.Me(userId).Pseudo} a refusé la partie." : $"{session.Me(userId).Pseudo} a annulé la partie.");
-            sessions.Remove(session);
         }
         session.Notify();
         RequestsChanged?.Invoke(session.Invitee.UserId);

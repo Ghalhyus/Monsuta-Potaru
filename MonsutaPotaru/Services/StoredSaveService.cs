@@ -38,6 +38,13 @@ public sealed record StoreResult(StoreStatus Status, string Message, int OldPlay
 public sealed record SaveHolder(string OwnerId, string FileName);
 
 /// <summary>
+/// Sauvegarde stockée vue par un administrateur (onglet « Sauvegardes ») : le compte qui la stocke (son pseudo, null s'il
+/// n'en a pas encore), la partie et le fichier.
+/// </summary>
+public sealed record AdminStoredSave(int Id, string? OwnerPseudo, string GameName, string TrainerName, string TrainerId,
+    string FileName, int PokemonCount, DateTime UpdatedAt);
+
+/// <summary>
 /// Sauvegardes conservées sur le serveur pour consultation. Leurs Pokémon sont copiés en base (lecture seule)
 /// pour apparaître dans « Ma collection ». Une même partie ne peut être stockée qu'une fois sur tout le serveur.
 /// </summary>
@@ -119,6 +126,8 @@ public sealed class StoredSaveService(
 
     public async Task<StoreResult> AddAsync(string ownerId, string fileName, byte[] data)
     {
+        // Nom donné par le navigateur ou la console : affiché, écrit dans les journaux et dans le nom des copies de sécurité
+        fileName = SyncService.CleanFileName(fileName);
         if (CobblemonSave.IsZip(data))
             return await AddWorldAsync(ownerId, fileName, data);
         if (!TryRead(data, fileName, out var sav))
@@ -178,6 +187,8 @@ public sealed class StoredSaveService(
     /// </summary>
     public async Task<StoreResult> UpdateAsync(string ownerId, int saveId, string fileName, byte[] data, bool acceptOlder = false)
     {
+        // Nom donné par le navigateur ou la console : affiché, écrit dans les journaux et dans le nom des copies de sécurité
+        fileName = SyncService.CleanFileName(fileName);
         if (CobblemonSave.IsZip(data))
             return await UpdateWorldAsync(ownerId, saveId, fileName, data, acceptOlder);
         if (!TryRead(data, fileName, out var sav))
@@ -389,6 +400,63 @@ public sealed class StoredSaveService(
             return ConflictResult(); // un retrait ou un transfert d'objets vient de la modifier
         }
         return new(StoreStatus.Ok, $"Sauvegarde « {save.FileName} » retirée du serveur ({save.PokemonCount} Pokémon).");
+    }
+
+    /// <summary>Sauvegardes trouvées au plus par une recherche de l'administration (<see cref="FindForAdminAsync"/>).</summary>
+    public const int AdminSearchLimit = 50;
+
+    /// <summary>
+    /// Administration : sauvegardes stockées dont le nom de dresseur, l'ID de dresseur ou le pseudo du compte contient
+    /// <paramref name="query"/> (les <see cref="AdminSearchLimit"/> premières), pour un administrateur (liste vide sinon).
+    /// </summary>
+    public async Task<List<AdminStoredSave>> FindForAdminAsync(string callerId, string? query)
+    {
+        query = query?.Trim() ?? "";
+        await using var db = await dbFactory.CreateDbContextAsync();
+        if (query.Length == 0 || !await AdminService.IsAdminAsync(db, callerId))
+            return [];
+        var upper = query.ToUpperInvariant();
+        var found = await (from s in db.StoredSaves
+                           join u in db.Users on s.OwnerId equals u.Id
+                           where s.TrainerName.ToUpper().Contains(upper) || s.TrainerId.Contains(query)
+                                 || (u.NormalizedUserName != null && u.NormalizedUserName.Contains(upper))
+                           orderby s.TrainerName, s.Id
+                           select new { s.Id, u.UserName, s.GameName, s.TrainerName, s.TrainerId, s.FileName, s.PokemonCount, s.UpdatedAt })
+            .Take(AdminSearchLimit).ToListAsync();
+        return [.. found.Select(s => new AdminStoredSave(s.Id, AccountService.HasPseudo(s.UserName) ? s.UserName : null,
+            s.GameName, s.TrainerName, s.TrainerId, s.FileName, s.PokemonCount, s.UpdatedAt))];
+    }
+
+    /// <summary>
+    /// Administration : libère une partie, pour un joueur dont la sauvegarde est refusée parce qu'un autre compte la
+    /// stocke (l'identité d'une partie ne prouve rien : un fichier modifié peut prendre le nom et l'ID d'un autre). La
+    /// sauvegarde est retirée du compte qui la stocke, avec ses Pokémon (copie de sécurité gardée), même si le serveur l'a
+    /// modifiée depuis son dernier téléchargement ; la trace de cette modification est effacée, sans quoi elle refuserait
+    /// encore le vrai fichier (<see cref="CheckServerModification"/>).
+    /// </summary>
+    public async Task<AdminResult> ReleaseForAdminAsync(string callerId, int saveId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        if (!await AdminService.IsAdminAsync(db, callerId))
+            return new(false, AdminService.NotAdminMessage);
+        var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId);
+        if (save is null)
+            return new(false, "Cette sauvegarde n'existe plus.");
+        var owner = await db.Users.Where(u => u.Id == save.OwnerId).Select(u => u.UserName).FirstOrDefaultAsync();
+        try
+        {
+            await RemoveAsync(db, save.OwnerId, save);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new(false, ConflictResult().Message);
+        }
+        await db.SaveModifications.Where(m => m.IdentityKey == save.IdentityKey).ExecuteDeleteAsync();
+        if (logger.IsEnabled(LogLevel.Warning))
+            logger.LogWarning("Administrateur {Admin} : sauvegarde {Id} libérée (retirée du compte {Owner}).", callerId, save.Id, save.OwnerId);
+        var who = AccountService.HasPseudo(owner) ? $"du compte {owner}" : "de son compte";
+        return new(true, $"Sauvegarde « {save.FileName} » retirée {who} ({save.PokemonCount} Pokémon), une copie de sécurité est gardée : " +
+            "cette partie peut maintenant être stockée par un autre compte.");
     }
 
     /// <summary>

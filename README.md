@@ -153,7 +153,8 @@ les boîtes du PC (100 dans All the Mons, 30 cases).
 - **Inscription** : pseudo, adresse, mot de passe, **code d'invitation** (en base, voir « Administration » ; majuscules,
   tirets et espaces ignorés). Rôle Standard. Mot de passe de 12 caractères au moins (`AccountService.PasswordMinLength`),
   majuscule, minuscule, chiffre, caractère spécial (un ancien compte garde le sien jusqu'au changement).
-- **Pseudo** : 3 à 20 caractères (lettres, accents, chiffres, espaces, tirets, points, tirets bas), unique sans la casse,
+- **Pseudo** : 3 à 20 caractères (lettres, accents, chiffres, espaces, tirets, points, tirets bas), lettres d'un seul
+  alphabet (latin, cyrillique, grec, japonais… : un « а » cyrillique imiterait le pseudo d'un autre), unique sans la casse,
   **définitif** ; c'est le `UserName` d'Identity. L'adresse n'est montrée à personne. Compte d'avant le pseudo (`UserName`
   = adresse, « @ » interdit dans un pseudo : `AccountService.HasPseudo`) : `Shared/PseudoGuard.razor` le renvoie sur
   `/Account/Pseudo` ; la 3DS continue de marcher.
@@ -162,9 +163,12 @@ les boîtes du PC (100 dans All the Mons, 30 cases).
   et relus dans la base, pour que des connexions envoyées en même temps comptent toutes) ; 10 envois par minute et par IP
   pour la connexion, 10 par heure pour l'inscription (`AccountLimiter`, IP transmise par Caddy) ; les mauvais mots de
   passe de « Mon compte » (`CheckPasswordAsync`) comptent avec ceux de la connexion ; un seul message pour tout échec, et
-  le mot de passe est vérifié même pour une adresse inconnue (durée de réponse identique).
-- **Mon compte** : Profil, Adresse mail (changée directement, aucun mail envoyé), Mot de passe, Thèmes, Préférences
-  (tris par défaut, voir ci-dessous), Visibilité, Données personnelles (JSON ; suppression du compte et de tout ce qu'il contient).
+  toute connexion ratée répond au bout d'une seconde au moins (`Bank:FailedLoginMinimumMs`), adresse connue ou non.
+  Après la connexion, seule une adresse du site est suivie (`IdentityRedirectManager` : pas de `ReturnUrl=//autre.site`).
+- **Mon compte** : Profil, Adresse mail (changée directement, aucun mail envoyé ; 5 essais par heure et par compte, car
+  une adresse prise est refusée en le disant), Mot de passe, Thèmes, Préférences (tris par défaut, voir ci-dessous),
+  Visibilité, Données personnelles (JSON ; suppression du compte et de tout ce qu'il contient, refusée au dernier
+  administrateur). Un changement de mot de passe ou d'adresse **délie les 3DS** du compte (`AccountService.UnlinkConsolesAsync`).
 - **Retirés** : téléphone, double authentification, connexions externes, mot de passe oublié, confirmation par mail
   (migration `RemovePhoneAndTwoFactor`). Un mot de passe oublié passe par l'administrateur.
 
@@ -179,7 +183,8 @@ Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : 
   refusent un visiteur), ni journal, ni noms de fichiers, ni ID de dresseur (`PokemonCard.HideTrainerId`).
 - **Visibilité** (colonnes `Audience` et `PublicPages`) : Tout le monde (défaut), Amis seulement (trouvable, pages pour
   les amis), Personne (introuvable, rien de visible, même des amis ; ami par code seulement). Un profil introuvable ou une
-  page non visible répond comme un joueur inexistant, administrateurs compris (`Services/PlayerService.cs`).
+  page non visible répond comme un joueur inexistant, administrateurs compris (`Services/PlayerService.cs`). Revérifiée
+  avant chaque lecture d'une page déjà ouverte (collection, parc) : cacher sa page ou retirer un ami coupe aussitôt.
 - **Amis** (`/amis`, `Pages/Friends.razor`, `Services/FriendService.cs`) : code ami `ABCD-EFGH` permanent et
   régénérable (`FriendCode`), demandes reçues et envoyées, compteur rouge dans le menu. Deux demandes croisées sont
   acceptées d'emblée. Tables `FriendRequests` (une par sens et par paire) et `Friendships` (deux lignes par amitié),
@@ -343,16 +348,20 @@ Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : 
   plus le Time Capsule (Rouge / Bleu / Jaune ↔ Or / Argent / Cristal : espèces et attaques de la 1re génération, sans
   œuf) ; en 1re et 2e génération, pas de japonais ↔ non japonais (Or / Argent coréens : avec les non japonais de 2e
   génération seulement). Les conditions de progression du jeu ne sont pas vérifiées. Avec un ami, en direct. Le serveur revérifie l'amitié avant de montrer les
-  sauvegardes de l'autre (`TradeService.SavePairsAsync`). Demande valable 10 minutes, un échange à la fois.
+  sauvegardes de l'autre (`TradeService.SavePairsAsync`), et de nouveau à l'envoi de la demande (de même pour les
+  combats et les échecs). Demande valable 10 minutes, un échange à la fois.
 - Chacun choisit le Pokémon qu'il **reçoit** (équipe et boîtes, hors cases verrouillées, œufs compris), parmi ceux que sa
-  sauvegarde accepte (`SaveFile.IsCompatiblePKM` après conversion) ; validation par les deux. Recherche et pastilles de
+  sauvegarde accepte (`SaveFile.IsCompatiblePKM` après conversion) ; un œuf de l'ami s'affiche sans l'image de son espèce.
+  Validation par les deux, chacun de l'offre que sa page affiche (ignorée si l'autre vient d'en changer). Recherche et pastilles de
   « Ma collection » au-dessus des Pokémon de l'ami (voir « Filtres de « Ma collection » »).
 - **Échange** : chaque Pokémon prend la place de l'autre, au format de l'autre jeu, avec le joueur comme dresseur actuel
   (`EntityImportSettings.All`) ; évolution par échange selon PKHeX (simple, objet tenu consommé, Carabing ↔ Escargaume ;
-  ni œuf, ni Pierre Stase). Refusé si un Pokémon a changé depuis le choix (empreinte) ou si une équipe ne garderait que
+  ni œuf, ni Pierre Stase). Refusé si un Pokémon a changé depuis le choix (`TradeService.FingerprintOf` : identité et
+  hachage de toutes ses données, pas seulement PID et ID de dresseur) ou si une équipe ne garderait que
   des œufs. Les deux sauvegardes sont écrites dans une même transaction (copies `echange-avant` / `echange-apres`) et
   marquées modifiées sur le serveur (`SaveModification.PokemonTraded`).
-- Quitter la page pendant un échange demande confirmation (`NavigationLock`) puis l'annule.
+- Quitter la page pendant un échange demande confirmation (`NavigationLock`) puis l'annule. Le pré-rendu d'une page de
+  jeu en direct (échange, combat, échecs, cache-cache : un simple lien ouvert) ne quitte jamais la partie.
 - **Recommencer** (`TradeHub.Rematch`, même règle pour les combats et les échecs ; détails :
   `docs/claude/multijoueurs.md`) : sur l'écran de fin d'un échange **accepté** puis fini ou annulé en cours de route
   (pas après une demande refusée ou expirée), « Recommencer avec … » envoie une nouvelle demande au même ami, entre les
@@ -482,9 +491,9 @@ Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : 
 
 Rôles Identity **exclusifs** (`Data/SiteSetting.cs`, `SiteRoles`, créés avec la base, identifiants fixes) : **Standard**
 pour tous, **Administrateur** en plus pour ceux qui gèrent le site. Page `/administration` (`Components/Pages/Admin.razor`,
-lien du menu pour les seuls administrateurs ; les autres lisent « Accès refusé »), en trois onglets : « Général » (tout
-ce qui suit, sauf les deux derniers points), « Échecs » (`?onglet=echecs`) et « Brouillons d'échecs »
-(`?onglet=brouillons-echecs`) :
+lien du menu pour les seuls administrateurs ; les autres lisent « Accès refusé »), en quatre onglets : « Général » (tout
+ce qui suit, sauf les trois derniers points), « Échecs » (`?onglet=echecs`), « Brouillons d'échecs »
+(`?onglet=brouillons-echecs`) et « Sauvegardes » (`?onglet=sauvegardes`) :
 
 - **Code d'invitation** (`ABCD-EFGH`, sans caractères ambigus) : régénéré après confirmation, l'ancien ne marche plus.
   Table `SiteSettings` : au premier démarrage, il reprend `Bank:InviteCode` (`INVITE_CODE` du `.env`) ou est tiré au
@@ -492,8 +501,9 @@ ce qui suit, sauf les deux derniers points), « Échecs » (`?onglet=echecs`) et
 - **Comptes** : pseudo et rôle (jamais l'adresse), rôle administrateur donné ou retiré. Pas sur soi-même, et il en reste
   toujours un (vérifié dans la requête même du retrait). Un changement de rôle renouvelle le tampon de sécurité
   (déconnexion sous 30 minutes) ; chaque action revérifie le rôle en base (`AdminService`).
-- **Premier administrateur** : le pseudo `Bank:AdminPseudo` (`ADMIN_PSEUDO` du `.env`), **tant que le site n'en a aucun**
-  (au démarrage, à l'inscription ou au choix du pseudo) ; ignoré ensuite.
+- **Premier administrateur** : le pseudo `Bank:AdminPseudo` (`ADMIN_PSEUDO` du `.env` ; « Test » seulement dans
+  `appsettings.Development.json`), **tant que le site n'en a aucun** (au démarrage, à l'inscription ou au choix du
+  pseudo) ; ignoré ensuite. Le dernier administrateur ne peut pas supprimer son compte (`AccountService.LastAdminMessage`).
 - **Mode debug** (`Services/DebugService.cs`) : **en mémoire** (`DebugMode`), pour le compte, jusqu'à sa déconnexion ou au
   redémarrage ; chaque action revérifie en base que le compte est administrateur. Inventaire : +10 000, +100 000 et
   +1 000 000 ₽ (montants fixes, tout autre refusé, écrits au journal) ; Parc : « + taille » / « − taille » (gratuits, hors
@@ -523,6 +533,10 @@ ce qui suit, sauf les deux derniers points), « Échecs » (`?onglet=echecs`) et
   chaque valeur (case, espèce, forme, type, équipe de départ). **Un seul brouillon compté par équipe du jeu** (en compter un
   décompte les autres). Remarques (sans bloquer) : cases vides (pas compté), pas d'image fixe, pas de sprites animés de la
   forme (le plateau ne pourrait pas le montrer), pas de sprites chromatiques, même espèce deux fois, deux pions du même type.
+- **Sauvegardes** (onglet, `Shared/AdminStoredSaves.razor`) : une partie stockée par un autre compte (un fichier
+  modifié peut prendre le nom et l'ID de dresseur d'un autre) se cherche par nom de dresseur, ID ou pseudo, puis se
+  **libère** : retirée de ce compte avec ses Pokémon (copie de sécurité), trace de modification du site effacée
+  (`StoredSaveService.ReleaseForAdminAsync`).
 
 ### Sauvegardes stockées (consultation)
 
@@ -581,8 +595,9 @@ sauvegardes stockées et les récupère. Page `/sauvegardes/3ds` (`Pages/Sync3ds
   secondes tant que le code est affiché. **Retirer** une console rend son jeton inutilisable.
 - **Envoi** : ajoute une partie, ou met à jour celle **de ce compte**, avec toutes les règles des sauvegardes stockées.
   Fichier identique ignoré (`inchangee` ; en Game Boy, même mémoire du jeu) ; sous un autre nom, seul le nom change. Rien
-  n'est jamais forcé. Nom de fichier nettoyé (sans dossier, 100 caractères au plus). Emplacement sur la console (`cle`)
-  noté à chaque envoi réussi (table `SyncSaveLocations`).
+  n'est jamais forcé. Nom de fichier nettoyé (sans dossier ni caractère de contrôle, 100 caractères et 150 octets au
+  plus : `SyncService.CleanFileName`, aussi pour les fichiers envoyés depuis le site). Emplacement sur la console (`cle`)
+  noté à chaque envoi réussi (table `SyncSaveLocations`, 300 par console au plus, le plus ancien oublié).
 - **Récupération** : la console fait **comparer** sa sauvegarde par le site avant de la remplacer : refusé si autre
   partie ou plus de temps de jeu sur la console ; identique : « à jour » ; sinon récupérable. Le téléchargement par la
   console vaut « Télécharger » (lève le blocage de « Mettre à jour »). Cas sans issue : la console a joué après une
@@ -1010,6 +1025,7 @@ jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 �
 | `MonsutaPotaru/Components/Pages/Trades.razor` | « Multijoueurs » → « Échange » (`/echanges`) : demandes, choix de l'ami et des sauvegardes, échange en direct, « Recommencer » (bouton et proposition de l'ami sur l'écran de fin) |
 | `MonsutaPotaru/Components/Pages/InternalTrade.razor` | « Échange interne » (`/echange-interne`) : deux sauvegardes du compte, Pokémon envoyé, Pokémon reçu, confirmation, « Retour » à chaque étape |
 | `MonsutaPotaru/Components/Shared/TradePokemon.razor` | Pokémon choisi dans un échange (image, nom, place) |
+| `MonsutaPotaru/Components/Shared/TradeSprite.razor` | Image d'un Pokémon proposé dans un échange ; un œuf dessiné, sans l'image de son espèce |
 | `MonsutaPotaru/Components/Shared/TradeAnimation.razor` | Animation d'échange (échanges entre amis, échange interne, GTS) : la scène et les textes de chaque moment ; données dans `Services/TradeShow.cs` |
 | `MonsutaPotaru/Components/Shared/PokemonPickerSearch.razor` | Recherche et pastilles de « Ma collection » au-dessus des Pokémon à choisir (échanges, équipe de combat) |
 | `MonsutaPotaru/Components/Pages/Statistics.razor` | Statistiques du joueur (menu du pseudo, ou profil d'un joueur) : onglets Générale (argent), Défis (living dex, rubans, complétion), Multijoueurs (échanges, combats), Mini-jeux (général, échecs, cache-cache) |
@@ -1017,6 +1033,7 @@ jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 �
 | `MonsutaPotaru/Components/Shared/ChessMarkCell.razor` | Case d'une table de type des échecs (×2, ✓, ✗, phrase au survol ; multiplicateur et « sans effet » en plus pour l'administration) : fenêtre « Table de type des pièces », onglet « Échecs » de l'administration |
 | `MonsutaPotaru/Components/Shared/ChessBalanceTables.razor` | Onglet « Échecs » de l'administration : brouillons comptés (case « Avec les brouillons », écarts), synthèse, rois menacés, solde, types, puis les deux grandes tables de chaque équipe contre les lignes de toutes les équipes |
 | `MonsutaPotaru/Components/Shared/ChessTeamDrafts.razor` | Onglet « Brouillons d'échecs » de l'administration : liste des brouillons, éditeur (cases, recherche d'un Pokémon, type, note, compté), remarques, « Copier pour Claude » |
+| `MonsutaPotaru/Components/Shared/AdminStoredSaves.razor` | Onglet « Sauvegardes » de l'administration : recherche d'une sauvegarde stockée (dresseur, ID, pseudo) et libération |
 | `MonsutaPotaru/Services/MiniGames.cs` | Statistiques des mini-jeux : une partie vue par un joueur, parties gagnées, perdues, nulles, joueurs différents (sans les invités), le plus joué ; `MiniGameService` pour l'onglet Mini-jeux |
 | `MonsutaPotaru/Components/Shared/LivingDexStatsBlock.razor` | Statistiques d'un groupe de living dex (normaux ou chromatiques) : moyennes en barres, living dex complétés |
 | `MonsutaPotaru/Components/Shared/RibbonStatsBlock.razor` | Statistiques des rubans des Pokémon suivis : rubans gagnés, par Pokémon, complétion moyenne, Pokémon complets |

@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
@@ -38,8 +39,8 @@ public sealed class TestDatabase : IDisposable
     public BankService Bank() =>
         new(Factory, new PokemonInfo(), Config, new FakeEnvironment(), NullLogger<BankService>.Instance);
 
-    public StoredSaveService StoredSaves() =>
-        new(Factory, new PokemonInfo(), Config, new FakeEnvironment(), NullLogger<StoredSaveService>.Instance);
+    public StoredSaveService StoredSaves(ILogger<StoredSaveService>? logger = null) =>
+        new(Factory, new PokemonInfo(), Config, new FakeEnvironment(), logger ?? NullLogger<StoredSaveService>.Instance);
 
     /// <summary>
     /// Service de l'inventaire ; avec des <paramref name="interceptors"/> d'EF, pour provoquer ce que ferait un autre onglet au
@@ -49,8 +50,8 @@ public sealed class TestDatabase : IDisposable
         new(interceptors.Length == 0 ? Factory : new DbFactory(new DbContextOptionsBuilder<ApplicationDbContext>(Options).AddInterceptors(interceptors).Options),
             StoredSaves(), new PokemonInfo(), NullLogger<InventoryService>.Instance);
 
-    public SyncService Sync() =>
-        new(Factory, StoredSaves(), NullLogger<SyncService>.Instance);
+    public SyncService Sync(ILogger<SyncService>? logger = null) =>
+        new(Factory, StoredSaves(), logger ?? NullLogger<SyncService>.Instance);
 
     public AdminService Admin() => new(Factory, NullLogger<AdminService>.Instance);
 
@@ -85,5 +86,21 @@ public sealed class TestDatabase : IDisposable
         public string EnvironmentName { get; set; } = "Test";
         public string WebRootPath { get; set; } = Path.GetTempPath();
         public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
+    }
+}
+
+/// <summary>Journal qui garde ses lignes (texte final, comme dans la console), pour vérifier ce qui y est écrit.</summary>
+public sealed class RecordingLogger<T> : ILogger<T>
+{
+    public List<string> Lines { get; } = [];
+
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        lock (Lines)
+            Lines.Add(formatter(state, exception));
     }
 }

@@ -10,7 +10,6 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject IdentityUserAccessor UserAccessor
 @inject IdentityRedirectManager RedirectManager
-@inject ILogger<DeletePersonalData> Logger
 
 <PageTitle>Supprimer mon compte</PageTitle>
 
@@ -69,24 +68,15 @@
     {
         if (user is null)
             return; // compte supprimé : page redirigée
-        // Vérifié en comptant les échecs (blocage partagé avec la connexion).
-        if (requirePassword && await Accounts.CheckPasswordAsync(user, Input.Password) is not PasswordCheck.Ok and var refused)
+        // Mot de passe vérifié en comptant les échecs (blocage partagé avec la connexion) ; jamais le dernier administrateur.
+        var result = await Accounts.DeleteAccountAsync(user, requirePassword ? Input.Password : null);
+        if (!result.Ok)
         {
-            message = AccountService.AsError(AccountService.PasswordCheckMessage(refused));
+            message = AccountService.AsError(result.Message);
             return;
         }
 
-        var result = await UserManager.DeleteAsync(user);
-        if (!result.Succeeded)
-        {
-            throw new InvalidOperationException($"Suppression du compte impossible : {string.Join(" ", result.Errors.Select(e => e.Description))}");
-        }
-
         await SignInManager.SignOutAsync();
-
-        var userId = await UserManager.GetUserIdAsync(user);
-        Logger.LogInformation("Compte {UserId} supprimé par son propriétaire.", userId);
-
         RedirectManager.RedirectToCurrentPage();
     }
 

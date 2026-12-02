@@ -367,4 +367,19 @@ public sealed class ParkPageTests : PageTestContext
         var hidden = Render<Park>(p => p.Add(x => x.Pseudo, "pierre"));
         hidden.WaitForAssertion(() => Assert.DoesNotContain("vivent ici", hidden.Text()));
     }
+
+    [Fact]
+    public async Task Visitor_LosesThePark_AsSoonAsItIsHidden()
+    {
+        var ids = AddToBank("ondine", 7);
+        Assert.True((await Parks.SetAsync("ondine", (await Parks.ListParksAsync("ondine"))[0].Id, ids)).Ok);
+        var cut = Render<Park>(p => p.Add(x => x.Pseudo, "ondine"));
+        cut.WaitForText("Les Pokémon de ondine vivent ici");
+
+        // Ondine cache son parc pendant que la page est ouverte : la fiche d'un Pokémon n'est plus lue.
+        UpdateUser("ondine", u => u.Audience = ProfileAudience.Nobody);
+        await cut.Instance.OnPokemonClicked(ids[0]);
+        cut.WaitForText("Joueur introuvable");
+        Assert.False(cut.HasButton("Fermer"));
+    }
 }

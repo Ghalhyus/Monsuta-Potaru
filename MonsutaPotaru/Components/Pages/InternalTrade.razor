@@ -496,7 +496,7 @@ else
     {
         <button type="button" class="trade-candidate @(chosen == c ? "selected" : "")" title="@(c.Problem ?? c.Location)"
                 disabled="@(busy || c.Problem is not null)" @onclick="() => choose(c)">
-            <img src="@c.SpriteUrl" alt="" loading="lazy" data-remplacement="images/pokemon/inconnu.png" />
+            <TradeSprite Url="@c.SpriteUrl" />
             <span class="trade-candidate-name">@c.Name@(c.IsShiny ? " ✨" : "")</span>
             <span class="small text-muted">@(c.IsEgg ? "Œuf" : $"N.{c.Level}") · @c.Location</span>
             @if (c.Problem is not null)

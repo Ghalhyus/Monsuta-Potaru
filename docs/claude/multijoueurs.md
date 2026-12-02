@@ -22,6 +22,9 @@ README : « Multijoueurs », « Échanges ».
   qui regarde : un ami (ou le joueur lui-même) voit les pages d'un profil « Amis seulement » ; « Personne » reste
   introuvable, même des amis.
 - Profil caché, page non visible, compte sans pseudo : même réponse (`PlayerHidden`), administrateurs compris.
+- Une page de visiteur déjà ouverte revérifie la visibilité avant chaque lecture (`StillVisibleAsync` dans
+  `Collection.razor` et `Park.razor` : liste, défilement, fiche, changement de parc, décor) ; les autres pages de
+  visiteur la revérifient dans `OnParametersSetAsync`, et l'inventaire ne relit rien après son chargement.
 - Pages visibles : `PublicPages` (drapeaux) et `PlayerService.Pages` (onglets du profil, ordre). Une nouvelle page : son
   drapeau dans `All`, sa case dans `Visibility.razor`, une migration SQL pour les comptes existants (`StatisticsVisibility`,
   cochée pour tous ; le modèle ne change pas), son étape dans `Breadcrumbs.Player`.
@@ -34,6 +37,20 @@ README : « Multijoueurs », « Échanges ».
 - `TradeService` : mécanique, testée sans navigateur. `TradeHub` : déroulé en direct, singleton ; tout changement passe
   par ses méthodes sous verrou, les pages s'abonnent à `TradeSession.Changed`.
 - La page du second à valider écrit les deux sauvegardes.
+- Validation liée à l'offre affichée : `TradeHub.Confirm(…, seenWants, seenGives)` ignore la validation si l'autre a
+  changé de choix pendant le clic (les candidats sont des `record` : égalité de valeur).
+- Empreinte d'un candidat : `TradeService.FingerprintOf` (identité `PokemonFingerprint` + SHA-256 des données stockées,
+  `BankService.StoredData`). L'identité seule (PID et ID de dresseur) laissait passer un autre Pokémon mis à la même
+  place par une mise à jour de la sauvegarde pendant l'échange.
+- Un œuf de l'ami n'a pas d'image (`TradeCandidate.SpriteUrl` null, `Shared/TradeSprite.razor` dessine un œuf) : celle de
+  son espèce, chromatique ou non, révélait ce qu'il contient.
+- Amitié revérifiée à l'envoi de la demande (`Propose` relit la paire par `SavePairsAsync`, comme `Rematch`) ; de même
+  pour les combats ; les échecs relisent la liste d'amis (`Invite`). Une page ouverte avant un retrait d'ami gardait sa liste.
+- Pages de jeu en direct (échanges, combats, échecs, cache-cache) : la page quitte la partie en étant jetée (`Dispose`),
+  seulement si elle a été rendue chez le navigateur (`interactive`, posé par `OnAfterRender`, jamais appelé au
+  pré-rendu). Sinon un simple lien vers la page (pré-rendu, puis page jetée) faisait abandonner. Testé par une vraie
+  requête (`SiteTests.OpeningALiveGamePage_ByALink_DoesNotLeaveTheGame`) : bUnit exige `SetRendererInfo` avant toute
+  lecture des services, incompatible avec `HideSeekPageTests` qui remplace un service après `PageTestContext`.
 - Confirmation de départ (`NavigationLock`) : se teste en remplaçant `window.confirm` dans la page.
 - Compatibilité : `TradeFamily` (contexte PKHeX + Time Capsule + région Game Boy), la même pour l'échange entre amis et
   l'échange interne. `SAV1.Japanese`, `SAV2.Japanese` / `Korean`. Conversion PK1 ↔ PK2 par `EntityConverter` ;

@@ -209,6 +209,24 @@ else
     private bool Visitor => Pseudo is not null;
     private PlayerProfile? player; // joueur consulté, si sa collection est publique
     private bool playerChecked;
+    private string? viewerId; // compte qui regarde
+
+    /// <summary>
+    /// Visiteur : la collection lui est-elle encore visible ? Revérifié avant chaque lecture (liste, défilement, fiche) : le
+    /// joueur a pu la cacher ou retirer le visiteur de ses amis depuis l'ouverture de la page. Sinon, plus rien d'affiché
+    /// (« Joueur introuvable »).
+    /// </summary>
+    private async Task<bool> StillVisibleAsync()
+    {
+        if (!Visitor)
+            return true;
+        if (player is not null)
+            player = await Players.FindAsync(viewerId, Pseudo, PublicPages.Collection);
+        if (player is not null)
+            return true;
+        (total, groups, layout, selected, selectedView) = (0, [], CollectionFolderLayout.Empty, null, null);
+        return false;
+    }
 
     /// <summary>
     /// Nombre de colonnes choisi au curseur, gardé dans l'adresse (?colonnes=12) pour survivre à un rechargement.
@@ -301,17 +319,18 @@ else
     protected override async Task OnInitializedAsync()
     {
         // Le tri par défaut est celui du joueur connecté, même sur la collection d'un autre : sa façon de lire une liste.
-        defaultSort = (await Preferences.SortsAsync((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier))).Collection;
+        viewerId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier);
+        defaultSort = (await Preferences.SortsAsync(viewerId)).Collection;
         if (Visitor)
         {
-            player = await Players.FindAsync((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier), Pseudo, PublicPages.Collection);
+            player = await Players.FindAsync(viewerId, Pseudo, PublicPages.Collection);
             playerChecked = true;
             if (player is null)
                 return;
             userId = player.Id;
         }
         else
-            userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+            userId = viewerId ?? "";
         saves = await Saves.ListAsync(userId);
         usage = await BankStore.GetUsageAsync(userId);
         abilities = await BankStore.ListAbilitiesAsync(userId);
@@ -386,6 +405,11 @@ else
     /// <summary>Appelé par Virtualize pour les lignes à afficher : on ne lit que ces Pokémon-là en base.</summary>
     private async ValueTask<ItemsProviderResult<CollectionCell[]>> LoadRows(ItemsProviderRequest request)
     {
+        if (!await StillVisibleAsync())
+        {
+            _ = InvokeAsync(StateHasChanged); // « Joueur introuvable » à la place de la grille
+            return new ItemsProviderResult<CollectionCell[]>([], 0);
+        }
         var cols = columns;
         var first = request.StartIndex * cols;
         if (compact)
@@ -431,6 +455,8 @@ else
     private async Task Reload()
     {
         var request = ++reloadRequest;
+        if (!await StillVisibleAsync())
+            return;
         if (compact)
         {
             var found = await BankStore.GetGroupsAsync(userId, search, Filter, sort);
@@ -560,6 +586,8 @@ else
 
     private async Task Open(BankListItem item)
     {
+        if (!await StillVisibleAsync())
+            return;
         var entry = await BankStore.GetAsync(userId, item.Id);
         if (entry is null || BankService.Describe(Info, entry) is not { } view) return;
         selected = entry;

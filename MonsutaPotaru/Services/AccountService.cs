@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ public enum PasswordCheck { Ok, Wrong, LockedOut }
 /// (« @ », interdit dans un pseudo) : le site lui demande d'en choisir un (<see cref="HasPseudo"/>).
 /// </summary>
 public sealed class AccountService(UserManager<ApplicationUser> userManager, IDbContextFactory<ApplicationDbContext> dbFactory,
-    IConfiguration configuration, ILogger<AccountService> logger)
+    IConfiguration configuration, ILogger<AccountService> logger, AccountLimiter limiter)
 {
     public const int PseudoMinLength = 3;
     public const int PseudoMaxLength = 20;
@@ -35,6 +36,19 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     /// <summary>Message de tout échec de connexion : il ne dit pas si l'adresse a un compte, ni si ce compte est bloqué.</summary>
     public static readonly string LoginFailedMessage =
         $"Adresse mail ou mot de passe incorrect. Après {MaxFailedLogins} échecs, la connexion à ce compte est bloquée {LoginLockout.TotalMinutes:0} minutes.";
+
+    /// <summary>
+    /// Refus de supprimer le compte du dernier administrateur : le site resterait sans administrateur, et le premier compte
+    /// qui prendrait le pseudo de <c>Bank:AdminPseudo</c> le deviendrait (<see cref="AdminService.PromoteFirstAdminAsync"/>).
+    /// </summary>
+    public const string LastAdminMessage =
+        "Tu es le seul administrateur du site : donne d'abord ce rôle à un autre compte (« Administration »), puis supprime le tien.";
+
+    /// <summary>
+    /// Durée minimale d'une connexion ratée, en millisecondes (<c>Bank:FailedLoginMinimumMs</c>, 1 seconde par défaut) :
+    /// une adresse inconnue et un mauvais mot de passe (qui écrit le compteur d'échecs) répondent au même moment.
+    /// </summary>
+    private TimeSpan FailedLoginMinimum => TimeSpan.FromMilliseconds(configuration.GetValue("Bank:FailedLoginMinimumMs", 1000));
 
     /// <summary>Empreinte d'un mot de passe quelconque, vérifiée pour une adresse inconnue (voir <see cref="FindForLoginAsync"/>).</summary>
     private static string? unknownAccountHash;
@@ -71,8 +85,25 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
             return $"Le pseudo ne peut pas contenir « {rune} » : lettres, chiffres, espaces, tirets, points et tirets bas seulement.";
         if (!pseudo.EnumerateRunes().Any(Rune.IsLetterOrDigit))
             return "Le pseudo doit contenir au moins une lettre ou un chiffre.";
+        if (pseudo.EnumerateRunes().Where(Rune.IsLetter).Select(AlphabetOf).Distinct().Skip(1).Any())
+            return "Le pseudo doit prendre ses lettres dans un seul alphabet (latin, cyrillique, grec, japonais…) : un « а » cyrillique imiterait le pseudo d'un autre.";
         return null;
     }
+
+    /// <summary>
+    /// Alphabet d'une lettre, pour <see cref="CheckPseudo"/> : un pseudo qui en mélange plusieurs peut imiter celui d'un autre
+    /// (« Sаcha » avec un « а » cyrillique). Kanji, kana et hangûl comptent comme un seul (ils se mêlent en japonais).
+    /// Autres écritures : par bloc de 128 caractères.
+    /// </summary>
+    private static string AlphabetOf(Rune letter) => letter.Value switch
+    {
+        < 0x0250 or (>= 0x1E00 and < 0x1F00) or (>= 0x2C60 and < 0x2C80) or (>= 0xA720 and < 0xA800) or (>= 0xFF21 and < 0xFF5B) => "latin",
+        (>= 0x0370 and < 0x0400) or (>= 0x1F00 and < 0x2000) => "grec",
+        (>= 0x0400 and < 0x0530) or (>= 0x1C80 and < 0x1C90) or (>= 0x2DE0 and < 0x2E00) or (>= 0xA640 and < 0xA6A0) => "cyrillique",
+        (>= 0x1100 and < 0x1200) or (>= 0x3040 and < 0x3190) or (>= 0x31F0 and < 0x3200) or (>= 0x3400 and < 0xA000)
+            or (>= 0xAC00 and < 0xD7B0) or (>= 0xFF66 and < 0xFFDD) or >= 0x20000 => "cjk",
+        var value => $"bloc {value >> 7}",
+    };
 
     /// <summary>Crée un compte (rôle Standard), si le code d'invitation est le bon (en base : page « Administration »).</summary>
     public async Task<AccountResult> RegisterAsync(string pseudo, string email, string password, string inviteCode)
@@ -109,15 +140,21 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     /// </summary>
     public async Task<ApplicationUser?> FindForLoginAsync(string email, string password)
     {
+        var started = Stopwatch.GetTimestamp();
         var user = await userManager.FindByEmailAsync(email.Trim());
         if (user is null)
         {
             var unknown = new ApplicationUser();
             userManager.PasswordHasher.VerifyHashedPassword(unknown, UnknownAccountHash(userManager.PasswordHasher, unknown), password);
-            return null;
         }
+        else if (await CheckPasswordAsync(user, password) == PasswordCheck.Ok)
+            return user;
 
-        return await CheckPasswordAsync(user, password) == PasswordCheck.Ok ? user : null;
+        // Un mauvais mot de passe écrit le compteur d'échecs, une adresse inconnue rien : la même attente pour les deux.
+        var remaining = FailedLoginMinimum - Stopwatch.GetElapsedTime(started);
+        if (remaining > TimeSpan.Zero)
+            await Task.Delay(remaining);
+        return null;
     }
 
     /// <summary>
@@ -193,11 +230,17 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         return new(true, $"Bienvenue, {pseudo} !", user);
     }
 
-    /// <summary>Change l'adresse mail du compte, après vérification du mot de passe (le site n'envoie pas de lien de confirmation).</summary>
+    /// <summary>
+    /// Change l'adresse mail du compte, après vérification du mot de passe (le site n'envoie pas de lien de confirmation),
+    /// au plus <see cref="AccountLimiter.EmailChangesPerHour"/> essais par heure : une adresse prise est refusée en le
+    /// disant. Les consoles 3DS reliées sont déliées (<see cref="UnlinkConsolesAsync"/>).
+    /// </summary>
     public async Task<AccountResult> ChangeEmailAsync(ApplicationUser user, string newEmail, string password)
     {
         if (await CheckPasswordAsync(user, password) is not PasswordCheck.Ok and var refused)
             return new(false, PasswordCheckMessage(refused));
+        if (!limiter.TryEmailChange(user.Id))
+            return new(false, AccountLimiter.TooManyEmailChangesMessage);
         newEmail = newEmail.Trim();
         if (string.Equals(newEmail, user.Email, StringComparison.OrdinalIgnoreCase))
             return new(false, "C'est déjà ton adresse mail.");
@@ -210,7 +253,64 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
             return new(false, Describe(result));
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : adresse mail changée.", user.Id);
-        return new(true, "Ton adresse mail a été changée : utilise-la pour te connecter.", user);
+        return new(true, "Ton adresse mail a été changée : utilise-la pour te connecter." + await UnlinkConsolesAsync(user.Id), user);
+    }
+
+    /// <summary>
+    /// Change le mot de passe, après vérification de l'actuel (échecs comptés comme à la connexion). Les consoles 3DS
+    /// reliées sont déliées (<see cref="UnlinkConsolesAsync"/>). La page renouvelle ensuite la connexion.
+    /// </summary>
+    public async Task<AccountResult> ChangePasswordAsync(ApplicationUser user, string oldPassword, string newPassword)
+    {
+        if (await CheckPasswordAsync(user, oldPassword) is not PasswordCheck.Ok and var refused)
+            return new(false, PasswordCheckMessage(refused));
+        var result = await userManager.ChangePasswordAsync(user, oldPassword, newPassword);
+        if (!result.Succeeded)
+            return new(false, Describe(result));
+        if (logger.IsEnabled(LogLevel.Information))
+            logger.LogInformation("Compte {User} : mot de passe changé.", user.Id);
+        return new(true, "Ton mot de passe a été changé." + await UnlinkConsolesAsync(user.Id), user);
+    }
+
+    /// <summary>
+    /// Délie les consoles 3DS du compte (et efface son code de liaison en attente) : le nouveau mot de passe ou la nouvelle
+    /// adresse doivent couper l'accès de qui aurait relié une console avec l'ancien (le jeton d'une console ne dépend pas du
+    /// mot de passe). Fin du message pour le joueur, vide s'il n'avait aucune console.
+    /// </summary>
+    private async Task<string> UnlinkConsolesAsync(string userId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        await db.SyncPairingCodes.Where(c => c.OwnerId == userId).ExecuteDeleteAsync();
+        var removed = await db.SyncDevices.Where(d => d.OwnerId == userId).ExecuteDeleteAsync();
+        if (removed == 0)
+            return "";
+        if (logger.IsEnabled(LogLevel.Information))
+            logger.LogInformation("Compte {User} : {Count} console(s) 3DS déliée(s) (mot de passe ou adresse changés).", userId, removed);
+        return removed == 1
+            ? " Ta console 3DS a été déliée : relie-la à nouveau (« Synchronisation 3DS »)."
+            : $" Tes {removed} consoles 3DS ont été déliées : relie-les à nouveau (« Synchronisation 3DS »).";
+    }
+
+    /// <summary>
+    /// Supprime le compte, après vérification du mot de passe (<paramref name="password"/> null : compte sans mot de passe).
+    /// Refusé pour le dernier administrateur (<see cref="LastAdminMessage"/>).
+    /// </summary>
+    public async Task<AccountResult> DeleteAccountAsync(ApplicationUser user, string? password)
+    {
+        if (password is not null && await CheckPasswordAsync(user, password) is not PasswordCheck.Ok and var refused)
+            return new(false, PasswordCheckMessage(refused));
+        await using (var db = await dbFactory.CreateDbContextAsync())
+        {
+            if (await AdminService.IsAdminAsync(db, user.Id)
+                && !await db.UserRoles.AnyAsync(r => r.RoleId == SiteRoles.AdminId && r.UserId != user.Id))
+                return new(false, LastAdminMessage);
+        }
+        var result = await userManager.DeleteAsync(user);
+        if (!result.Succeeded)
+            throw new InvalidOperationException($"Suppression du compte impossible : {Describe(result)}");
+        if (logger.IsEnabled(LogLevel.Information))
+            logger.LogInformation("Compte {UserId} supprimé par son propriétaire.", user.Id);
+        return new(true, "Ton compte a été supprimé.");
     }
 
     /// <summary>Thème du compte (clé de <see cref="SiteThemes"/>), le thème par défaut (Ardoise) sans compte ou sans choix.</summary>

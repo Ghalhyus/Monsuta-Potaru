@@ -250,6 +250,25 @@ public sealed class BattlesPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task Request_IsRefused_ToAFriendWhoRemovedYou()
+    {
+        await MakeFriends("sacha", "ondine");
+        await StoreReal("sacha", "vert-feuille.sav");
+        await StoreReal("ondine", "rouge-feu.sav");
+        var sacha = Render<Battles>();
+        var ondine = RenderAs<Battles>("ondine");
+        await sacha.ChangeOn("select.battle-friend", "ondine");
+        sacha.WaitForText("Proposer le combat");
+
+        // Ondine retire Sacha de ses amis : sa page, ouverte avant, propose encore le combat, le serveur le refuse.
+        Assert.True((await Services.GetRequiredService<FriendService>().RemoveAsync("ondine", "sacha")).Ok);
+        await sacha.Click("Proposer le combat");
+        sacha.WaitForText("ne peuvent plus combattre ensemble");
+        Assert.DoesNotContain("te propose un combat", ondine.Text());
+        await DisposeComponentsAsync();
+    }
+
+    [Fact]
     public async Task Request_Refused_ThenCancelledFromTeamBuilding()
     {
         var (sacha, ondine) = await Requested();

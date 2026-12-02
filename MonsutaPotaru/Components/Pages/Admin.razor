@@ -14,7 +14,8 @@
    action revérifie le rôle en base (AdminService) : le cookie de connexion peut garder un rôle retiré pendant quelques
    minutes. Onglet « Échecs » (?onglet=echecs) : équilibrage des équipes d'échecs (ChessBalanceTables), avec ou sans
    les brouillons (&brouillons=oui). Onglet « Brouillons d'échecs » (?onglet=brouillons-echecs) : équipes proposées,
-   jamais jouées (ChessTeamDrafts). *@
+   jamais jouées (ChessTeamDrafts). Onglet « Sauvegardes » (?onglet=sauvegardes) : libérer une partie stockée par un
+   autre compte (AdminStoredSaves). *@
 
 <PageHeader Title="Administration" Icon="bi-lock-nav-menu" />
 
@@ -54,6 +55,10 @@ else
     else if (tab == DraftsTab)
     {
         <ChessTeamDrafts UserId="@userId" />
+    }
+    else if (tab == SavesTab)
+    {
+        <AdminStoredSaves UserId="@userId" />
     }
     else
     {
@@ -134,7 +139,7 @@ else
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
-    /// <summary>Onglet ouvert, gardé dans l'adresse (« echecs », « brouillons-echecs » ; rien : « Général »).</summary>
+    /// <summary>Onglet ouvert, gardé dans l'adresse (« echecs », « brouillons-echecs », « sauvegardes » ; rien : « Général »).</summary>
     [SupplyParameterFromQuery(Name = "onglet")] private string? TabFromQuery { get; set; }
 
     /// <summary>Case « Avec les brouillons » de l'onglet « Échecs » (« oui »), gardée dans l'adresse d'un onglet à l'autre.</summary>
@@ -142,9 +147,10 @@ else
 
     private const string ChessTab = "echecs";
     private const string DraftsTab = "brouillons-echecs";
+    private const string SavesTab = "sauvegardes";
 
     /// <summary>Les onglets : valeur dans l'adresse (vide : « Général ») et nom.</summary>
-    private static readonly (string Key, string Label)[] Tabs = [("", "Général"), (ChessTab, "Échecs"), (DraftsTab, "Brouillons d'échecs")];
+    private static readonly (string Key, string Label)[] Tabs = [("", "Général"), (ChessTab, "Échecs"), (DraftsTab, "Brouillons d'échecs"), (SavesTab, "Sauvegardes")];
 
     private string userId = "";
     private bool loaded;

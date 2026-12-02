@@ -29,7 +29,12 @@ public sealed class AccountServiceTests : IDisposable
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Bank:AdminPseudo"] = AdminPseudo }).Build());
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Bank:AdminPseudo"] = AdminPseudo,
+                ["Bank:FailedLoginMinimumMs"] = "0", // durée minimale d'une connexion ratée : à part (FailedLogins_AllTakeTheMinimumTime)
+            }).Build());
+        services.AddSingleton<AccountLimiter>();
         services.AddScoped(_ => _db.NewContext());
         services.AddSingleton(_db.Factory);
         services.AddIdentityCore<ApplicationUser>(AccountService.ConfigureIdentity)
@@ -77,6 +82,8 @@ public sealed class AccountServiceTests : IDisposable
     [InlineData("Sacha😀", "« 😀 »")]
     [InlineData("Sa/cha", "« / »")]
     [InlineData("-._", "au moins une lettre ou un chiffre")]
+    [InlineData("S\u0430cha", "un seul alphabet")] // « а » cyrillique : sosie de « Sacha »
+    [InlineData("Ash \u30B5\u30C8\u30B7", "un seul alphabet")]
     public void CheckPseudo_Refuses(string pseudo, string expected) => Assert.Contains(expected, AccountService.CheckPseudo(pseudo));
 
     [Fact]
@@ -244,6 +251,116 @@ public sealed class AccountServiceTests : IDisposable
         Assert.Null(await _accounts.FindForLoginAsync("sacha@kanto.fr", Password));
         Assert.Equal("Sacha", (await _users.FindByIdAsync(sacha.Id))!.UserName); // le pseudo ne bouge pas
     }
+    [Fact]
+    public async Task ChangeEmail_IsLimited_PerAccount()
+    {
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
+        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, Invite)).User!;
+
+        // Chaque essai d'une adresse prise dit qu'elle a un compte : limité, pour qu'on ne puisse pas en essayer des milliers.
+        for (int i = 0; i < AccountLimiter.EmailChangesPerHour; i++)
+            Assert.Contains("a déjà un compte", (await _accounts.ChangeEmailAsync(sacha, "ondine@azuria.fr", Password)).Message);
+        Assert.Equal(AccountLimiter.TooManyEmailChangesMessage, (await _accounts.ChangeEmailAsync(sacha, "sacha@johto.fr", Password)).Message);
+        Assert.Equal("sacha@kanto.fr", (await _users.FindByIdAsync(sacha.Id))!.Email);
+
+        Assert.True((await _accounts.ChangeEmailAsync(ondine, "ondine@johto.fr", Password)).Ok); // un autre compte n'est pas gêné
+    }
+
+    [Fact]
+    public async Task ChangePasswordOrEmail_UnlinksThe3dsConsoles()
+    {
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
+        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, Invite)).User!;
+        await LinkConsolesAsync(sacha.Id, ondine.Id);
+
+        // Mauvais mot de passe : rien ne change.
+        Assert.Equal("Mot de passe incorrect.", (await _accounts.ChangePasswordAsync(sacha, "Mauvais-1", "Nouveau-mot-2")).Message);
+        Assert.Equal(2, await ConsolesOfAsync(sacha.Id));
+
+        // Mot de passe changé : les consoles reliées (peut-être par un voleur du mot de passe) perdent l'accès.
+        var changed = await _accounts.ChangePasswordAsync(sacha, Password, "Nouveau-mot-2");
+        Assert.True(changed.Ok, changed.Message);
+        Assert.Equal("Ton mot de passe a été changé. Tes 2 consoles 3DS ont été déliées : relie-les à nouveau (« Synchronisation 3DS »).", changed.Message);
+        Assert.Equal(0, await ConsolesOfAsync(sacha.Id));
+        Assert.Equal(0, await PairingCodesOfAsync(sacha.Id)); // code de liaison en attente : effacé aussi
+        Assert.Equal(1, await ConsolesOfAsync(ondine.Id)); // les autres comptes gardent les leurs
+        Assert.Equal(sacha.Id, (await _accounts.FindForLoginAsync("sacha@kanto.fr", "Nouveau-mot-2"))?.Id);
+
+        // Adresse mail changée : de même ; sans console, le message n'en parle pas.
+        var email = await _accounts.ChangeEmailAsync(ondine, "ondine@johto.fr", Password);
+        Assert.Equal("Ton adresse mail a été changée : utilise-la pour te connecter. Ta console 3DS a été déliée : relie-la à nouveau (« Synchronisation 3DS »).", email.Message);
+        Assert.Equal(0, await ConsolesOfAsync(ondine.Id));
+        Assert.Equal("Ton mot de passe a été changé.", (await _accounts.ChangePasswordAsync(sacha, "Nouveau-mot-2", Password)).Message);
+    }
+
+    private async Task LinkConsolesAsync(string first, string second)
+    {
+        await using var db = _db.NewContext();
+        foreach (var (owner, name) in new[] { (first, "3DS"), (first, "New 3DS"), (second, "2DS") })
+            db.SyncDevices.Add(new SyncDevice { OwnerId = owner, Name = name, TokenHash = Guid.NewGuid().ToString("N"), LinkedAt = DateTime.UtcNow });
+        db.SyncPairingCodes.Add(new SyncPairingCode { OwnerId = first, Code = "ABCDEFGH", ExpiresAt = DateTime.UtcNow.AddMinutes(10) });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<int> ConsolesOfAsync(string userId)
+    {
+        await using var db = _db.NewContext();
+        return await db.SyncDevices.CountAsync(d => d.OwnerId == userId);
+    }
+
+    private async Task<int> PairingCodesOfAsync(string userId)
+    {
+        await using var db = _db.NewContext();
+        return await db.SyncPairingCodes.CountAsync(c => c.OwnerId == userId);
+    }
+
+    [Fact]
+    public async Task TheLastAdmin_CannotDeleteTheirAccount()
+    {
+        var pierre = (await _accounts.RegisterAsync("Pierre", "pierre@argenta.fr", Password, Invite)).User!; // administrateur
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
+
+        // Supprimé, le dernier administrateur laisserait le site sans administrateur : le premier qui prendrait son pseudo
+        // (Bank:AdminPseudo) le deviendrait.
+        Assert.Equal(AccountService.LastAdminMessage, (await _accounts.DeleteAccountAsync(pierre, Password)).Message);
+        Assert.NotNull(await _users.FindByIdAsync(pierre.Id));
+
+        Assert.Equal("Mot de passe incorrect.", (await _accounts.DeleteAccountAsync(sacha, "Mauvais-1")).Message);
+        Assert.True((await _accounts.DeleteAccountAsync(sacha, Password)).Ok); // un compte ordinaire
+        Assert.Null(await _users.FindByIdAsync(sacha.Id));
+
+        // Un autre administrateur : il peut partir.
+        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, Invite)).User!;
+        Assert.True((await _db.Admin().SetAdminAsync(pierre.Id, ondine.Id, true)).Ok);
+        using var request = _provider.CreateScope(); // nouvelle requête : le compte relu (son jeton de concurrence a changé)
+        var users = request.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var accounts = request.ServiceProvider.GetRequiredService<AccountService>();
+        Assert.True((await accounts.DeleteAccountAsync((await users.FindByIdAsync(pierre.Id))!, Password)).Ok);
+        Assert.Null(await users.FindByIdAsync(pierre.Id));
+    }
+
+    [Fact]
+    public async Task FailedLogins_AllTakeTheMinimumTime()
+    {
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Bank:FailedLoginMinimumMs"] = "400" }).Build();
+        var accounts = new AccountService(_users, _db.Factory, configuration,
+            _provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AccountService>>(), _provider.GetRequiredService<AccountLimiter>());
+
+        // Adresse inconnue ou mauvais mot de passe d'un compte : la même durée minimale, qui ne dit pas si l'adresse a un compte.
+        foreach (var (email, password) in new[] { ("ondine@azuria.fr", Password), ("sacha@kanto.fr", "Mauvais-1") })
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Null(await accounts.FindForLoginAsync(email, password));
+            Assert.True(watch.ElapsedMilliseconds >= 390, $"{email} : {watch.ElapsedMilliseconds} ms");
+        }
+
+        var success = System.Diagnostics.Stopwatch.StartNew(); // le bon mot de passe n'attend pas
+        Assert.Equal(sacha.Id, (await accounts.FindForLoginAsync("sacha@kanto.fr", Password))?.Id);
+        Assert.True(success.ElapsedMilliseconds < 390, $"{success.ElapsedMilliseconds} ms");
+    }
+
     [Fact]
     public async Task TheAdminPseudo_BecomesAdmin_OnlyWhileThereIsNone()
     {

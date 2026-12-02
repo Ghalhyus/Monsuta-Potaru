@@ -1,0 +1,102 @@
+@using MonsutaPotaru.Services
+@inject StoredSaveService StoredSaves
+@* Onglet « Sauvegardes » de l'administration : un joueur dont la sauvegarde est refusée (« déjà enregistrée sur le serveur
+   par un autre compte ») ; un autre compte a pu fabriquer un fichier avec son nom et son ID de dresseur. L'administrateur
+   cherche la sauvegarde stockée et la libère (StoredSaveService, qui revérifie le rôle). *@
+
+<Block Title="Sauvegardes stockées" Id="admin-stored-saves">
+    <p class="small text-muted">
+        Un joueur ne peut pas stocker sa partie parce qu'elle est « déjà enregistrée sur le serveur par un autre compte » ?
+        Cherche-la par nom de dresseur, ID de dresseur ou pseudo du compte, puis libère-la : elle est retirée du compte qui
+        la stocke, avec ses Pokémon (une copie de sécurité est gardée), et le joueur peut alors la stocker.
+    </p>
+    <form class="d-flex flex-wrap align-items-center gap-2 mb-3" @onsubmit="Search">
+        <input class="form-control w-auto" id="admin-save-search" aria-label="Nom de dresseur, ID ou pseudo" placeholder="Nom de dresseur, ID ou pseudo"
+               @bind="query" />
+        <button type="submit" class="btn btn-outline-primary" disabled="@busy">Chercher</button>
+    </form>
+
+    @if (message is not null)
+    {
+        <div class="alert @(messageIsError ? "alert-danger" : "alert-success") small" role="alert">@message</div>
+    }
+
+    @if (found is { Count: 0 })
+    {
+        <p class="text-muted">Aucune sauvegarde stockée ne correspond.</p>
+    }
+    else if (found is not null)
+    {
+        <div class="list-group">
+            @foreach (var save in found)
+            {
+                @SaveRow(save)
+            }
+        </div>
+    }
+</Block>
+
+@code {
+    [Parameter, EditorRequired] public string UserId { get; set; } = "";
+
+    private string query = "";
+    private List<AdminStoredSave>? found; // null : pas encore cherché
+    private int? confirming; // sauvegarde dont la libération attend sa confirmation
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+
+    private async Task Search()
+    {
+        confirming = null;
+        message = null;
+        found = await StoredSaves.FindForAdminAsync(UserId, query);
+    }
+
+    private async Task Release(AdminStoredSave save)
+    {
+        busy = true;
+        try
+        {
+            var result = await StoredSaves.ReleaseForAdminAsync(UserId, save.Id);
+            (message, messageIsError, confirming) = (result.Message, !result.Ok, null);
+            found = await StoredSaves.FindForAdminAsync(UserId, query);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>Une sauvegarde trouvée : son compte, sa partie, et le bouton qui la libère (après confirmation).</summary>
+    private RenderFragment SaveRow(AdminStoredSave save) => __builder =>
+    {
+        <div class="list-group-item">
+            <div>
+                <strong>@save.TrainerName</strong> <span class="text-muted">(ID @save.TrainerId)</span> · @save.GameName
+                · compte <strong>@(save.OwnerPseudo ?? "sans pseudo")</strong>
+            </div>
+            <div class="small text-muted">« @save.FileName » · @save.PokemonCount Pokémon · mise à jour le @save.UpdatedAt.ToLocalTime().ToString("d MMMM yyyy")</div>
+            @if (confirming == save.Id)
+            {
+                @Confirmation(save)
+            }
+            else
+            {
+                <button type="button" class="btn btn-sm btn-outline-danger mt-2" disabled="@busy" @onclick="() => confirming = save.Id">Libérer</button>
+            }
+        </div>
+    };
+
+    private RenderFragment Confirmation(AdminStoredSave save) => __builder =>
+    {
+        <div class="alert alert-warning small mt-2 mb-0">
+            La sauvegarde et ses @save.PokemonCount Pokémon sont retirés du compte @(save.OwnerPseudo ?? "sans pseudo"), y compris ce
+            que le site y a changé sans que le joueur l'ait téléchargé (argent, objets) ; une copie de sécurité est gardée.
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <button type="button" class="btn btn-sm btn-danger" disabled="@busy" @onclick="() => Release(save)">Libérer cette sauvegarde</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirming = null">Annuler</button>
+            </div>
+        </div>
+    };
+}

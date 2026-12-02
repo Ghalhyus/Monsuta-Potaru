@@ -16,18 +16,24 @@ internal sealed class IdentityRedirectManager(NavigationManager navigationManage
 
     public void RedirectTo(string? uri)
     {
-        uri ??= "";
-
-        // Prevent open redirects.
-        if (!Uri.IsWellFormedUriString(uri, UriKind.Relative))
-        {
-            uri = navigationManager.ToBaseRelativePath(uri);
-        }
+        uri = LocalPath(uri ?? "");
 
         // Rendu statique, .NET 10 (BlazorDisableThrowNavigationException dans le .csproj) : NavigateTo ne lance plus
         // d'exception, la redirection part à la fin du rendu. Le code qui suit s'exécute donc : l'appelant doit sortir
         // (return) juste après.
         navigationManager.NavigateTo(uri);
+    }
+
+    /// <summary>
+    /// Adresse sur le site seulement (contre les redirections vers un autre site, par le <c>ReturnUrl</c> d'un lien piégé) :
+    /// un chemin relatif tel quel, sauf « //hôte » et « /\hôte » que le navigateur lit comme un autre site ; une adresse
+    /// complète du site ramenée à son chemin ; toute autre, l'accueil.
+    /// </summary>
+    private string LocalPath(string uri)
+    {
+        if (Uri.IsWellFormedUriString(uri, UriKind.Relative))
+            return uri.StartsWith("//", StringComparison.Ordinal) || uri.StartsWith("/\\", StringComparison.Ordinal) ? "" : uri;
+        return uri.StartsWith(navigationManager.BaseUri, StringComparison.OrdinalIgnoreCase) ? navigationManager.ToBaseRelativePath(uri) : "";
     }
 
     public void RedirectTo(string uri, Dictionary<string, object?> queryParameters)

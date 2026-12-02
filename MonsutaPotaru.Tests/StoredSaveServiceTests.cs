@@ -102,6 +102,49 @@ public sealed class StoredSaveServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Admin_ReleasesAGameStoredByAnotherAccount()
+    {
+        // Ondine stocke un fichier fabriqué avec le nom et l'ID de dresseur de Sacha (« Ludo », 12345), que le site modifie
+        // ensuite (retrait d'argent) : la vraie partie de Sacha est refusée.
+        Assert.True((await _saves.AddAsync("ondine", "faux.sav", Save(hours: 1))).Ok);
+        var forged = await StoredId("ondine");
+        using (var db = _db.NewContext())
+        {
+            var key = (await db.StoredSaves.FindAsync(forged))!.IdentityKey;
+            db.SaveModifications.Add(new MonsutaPotaru.Data.SaveModification { IdentityKey = key, PlayTimeSeconds = 99 * 3600, ModifiedAt = DateTime.UtcNow });
+            db.Users.Add(new MonsutaPotaru.Data.ApplicationUser { Id = "pierre", UserName = "pierre" });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(StoredSaveService.OtherAccountMessage, (await _saves.AddAsync("sacha", "b2.sav", Save(hours: 20))).Message);
+
+        // Un joueur ordinaire ne voit ni ne libère rien.
+        Assert.Empty(await _saves.FindForAdminAsync("sacha", "Ludo"));
+        Assert.Equal(AdminService.NotAdminMessage, (await _saves.ReleaseForAdminAsync("sacha", forged)).Message);
+
+        // Pierre, administrateur, la trouve par le nom ou l'ID de dresseur, puis la libère.
+        using (var db = _db.NewContext())
+        {
+            db.UserRoles.Add(new() { UserId = "pierre", RoleId = MonsutaPotaru.Data.SiteRoles.AdminId });
+            await db.SaveChangesAsync();
+        }
+        var found = Assert.Single(await _saves.FindForAdminAsync("pierre", "ludo"));
+        Assert.Equal((forged, "ondine", "Ludo", "faux.sav"), (found.Id, found.OwnerPseudo, found.TrainerName, found.FileName));
+        Assert.Equal(forged, Assert.Single(await _saves.FindForAdminAsync("pierre", "12345")).Id);
+        Assert.Empty(await _saves.FindForAdminAsync("pierre", "Ondine")); // ni dresseur, ni ID (pseudo : NormalizedUserName, vide ici)
+        Assert.Empty(await _saves.FindForAdminAsync("pierre", "  "));
+
+        var released = await _saves.ReleaseForAdminAsync("pierre", forged);
+        Assert.True(released.Ok, released.Message);
+        Assert.StartsWith("Sauvegarde « faux.sav » retirée du compte ondine (0 Pokémon)", released.Message);
+        Assert.Empty(await _saves.ListAsync("ondine"));
+        Assert.False((await _saves.ReleaseForAdminAsync("pierre", forged)).Ok); // déjà libérée
+
+        // La trace de la modification du site est effacée aussi : sinon elle refuserait encore la vraie partie.
+        var stored = await _saves.AddAsync("sacha", "b2.sav", Save(hours: 20));
+        Assert.True(stored.Ok, stored.Message);
+    }
+
+    [Fact]
     public async Task Add_BeyondTheSaveLimit_IsRefused_ForGamesAndWorlds()
     {
         // 100 sauvegardes vides déjà stockées (une partie sans Pokémon ne compte pas dans la taille de la collection).

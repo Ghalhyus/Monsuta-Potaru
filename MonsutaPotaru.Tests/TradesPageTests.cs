@@ -2,6 +2,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MonsutaPotaru.Components.Pages;
+using MonsutaPotaru.Services;
 
 namespace MonsutaPotaru.Tests;
 
@@ -22,6 +23,25 @@ public sealed class TradesPageTests : PageTestContext
         sacha.WaitForText("En attente de la réponse de ondine");
         ondine.WaitForText("te propose un échange");
         return (sacha, ondine);
+    }
+
+    [Fact]
+    public async Task Request_IsRefused_ToAFriendWhoRemovedYou()
+    {
+        await MakeFriends("sacha", "ondine");
+        await StoreBw2("sacha", "Sacha");
+        await StoreBw2("ondine", "Ondine");
+        var sacha = Render<Trades>();
+        var ondine = RenderAs<Trades>("ondine");
+        await sacha.Find("select.trade-friend").ChangeAsync(new() { Value = "ondine" });
+        sacha.WaitForText("Proposer l'échange");
+
+        // Ondine retire Sacha de ses amis : sa page, ouverte avant, propose encore l'échange, le serveur le refuse.
+        Assert.True((await Services.GetRequiredService<FriendService>().RemoveAsync("ondine", "sacha")).Ok);
+        await sacha.Click("Proposer l'échange");
+        sacha.WaitForText("ne peuvent plus échanger ensemble");
+        Assert.DoesNotContain("te propose un échange", ondine.Text());
+        await DisposeComponentsAsync();
     }
 
     [Fact]

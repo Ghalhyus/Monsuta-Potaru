@@ -25,6 +25,10 @@ public sealed class TradeHubTests : IDisposable
         new(new TradeSlot(0, species), $"empreinte-{species}", species, $"n°{species}", $"n°{species}", 10, false, false, "", "Boîte 1",
             new PokemonFilterTraits(species, false, $"n°{species}", $"n°{species}", 10, 0, false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, FormKind.Standard, false));
 
+    /// <summary>Validation de <paramref name="userId"/>, devant ce que sa page affiche à ce moment-là.</summary>
+    private bool Confirm(TradeSession session, string userId) =>
+        _hub.Confirm(session, userId, true, session.Wants(userId), session.WantedFromMe(userId));
+
     private TradeSession Started()
     {
         var (session, _) = _hub.Request(Sacha, Ondine);
@@ -64,13 +68,32 @@ public sealed class TradeHubTests : IDisposable
         Assert.Equal(TradeStage.Confirming, session.Stage);
         Assert.Equal(64, session.WantedFromMe("sacha")!.Species);
 
-        Assert.False(_hub.Confirm(session, "sacha", true));
+        Assert.False(Confirm(session, "sacha"));
         Assert.True(session.Confirmed("sacha"));
-        Assert.False(_hub.Confirm(session, "ondine", false)); // refus
+        Assert.False(_hub.Confirm(session, "ondine", false, null, null)); // refus
         Assert.Equal(TradeStage.Choosing, session.Stage);
         Assert.Null(session.FirstWants);
         Assert.False(session.Confirmed("sacha"));
         Assert.Contains("Ondine a refusé", session.Notice);
+    }
+
+    [Fact]
+    public void Confirm_OfAnOfferThatChanged_IsIgnored()
+    {
+        var session = Started();
+        _hub.Choose(session, "sacha", Pokemon(120));
+        _hub.Choose(session, "ondine", Pokemon(64));
+        var (seenWants, seenGives) = (session.Wants("sacha"), session.WantedFromMe("sacha")); // la page de Sacha
+
+        // Ondine choisit un autre Pokémon de Sacha pendant que son clic sur « Valider l'échange » arrive.
+        _hub.Choose(session, "ondine", Pokemon(150));
+        Assert.False(_hub.Confirm(session, "sacha", true, seenWants, seenGives));
+        Assert.False(session.Confirmed("sacha")); // Sacha n'a pas validé ce qu'il n'a pas vu
+        Assert.False(Confirm(session, "ondine"));
+        Assert.Equal(TradeStage.Confirming, session.Stage);
+
+        Assert.True(Confirm(session, "sacha")); // devant la nouvelle offre
+        Assert.Equal(TradeStage.Trading, session.Stage);
     }
 
     [Fact]
@@ -79,8 +102,8 @@ public sealed class TradeHubTests : IDisposable
         var session = Started();
         _hub.Choose(session, "sacha", Pokemon(120));
         _hub.Choose(session, "ondine", Pokemon(64));
-        Assert.False(_hub.Confirm(session, "ondine", true));
-        Assert.True(_hub.Confirm(session, "sacha", true)); // le second à valider fait l'échange
+        Assert.False(Confirm(session, "ondine"));
+        Assert.True(Confirm(session, "sacha")); // le second à valider fait l'échange
         Assert.Equal(TradeStage.Trading, session.Stage);
         _hub.Cancel(session, "ondine"); // trop tard : l'écriture est en cours
         Assert.Equal(TradeStage.Trading, session.Stage);
@@ -97,8 +120,8 @@ public sealed class TradeHubTests : IDisposable
         var session = Started();
         _hub.Choose(session, "sacha", Pokemon(120));
         _hub.Choose(session, "ondine", Pokemon(64));
-        _hub.Confirm(session, "sacha", true);
-        _hub.Confirm(session, "ondine", true);
+        Confirm(session, "sacha");
+        Confirm(session, "ondine");
         _hub.Complete(session, TradeOutcome.Failed("a changé"));
         Assert.Equal(TradeStage.Choosing, session.Stage);
         Assert.Equal("a changé", session.Notice);
@@ -136,8 +159,8 @@ public sealed class TradeHubTests : IDisposable
         var session = Started();
         _hub.Choose(session, "sacha", Pokemon(120));
         _hub.Choose(session, "ondine", Pokemon(64));
-        _hub.Confirm(session, "sacha", true);
-        _hub.Confirm(session, "ondine", true);
+        Confirm(session, "sacha");
+        Confirm(session, "ondine");
         _hub.Complete(session, new TradeOutcome(true, "reçu Kadabra", "reçu Stari"));
         return session;
     }

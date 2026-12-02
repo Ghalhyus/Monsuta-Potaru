@@ -352,6 +352,31 @@ else
     private bool Visitor => Pseudo is not null;
     private PlayerProfile? player; // joueur consulté, si son parc est public
     private bool playerChecked;
+    private string? viewerId; // compte qui regarde
+
+    /// <summary>
+    /// Visiteur : le parc lui est-il encore visible ? Revérifié avant chaque lecture (changement de parc, démarrage du
+    /// décor, fiche d'un Pokémon) : le joueur a pu le cacher ou retirer le visiteur de ses amis depuis l'ouverture de la
+    /// page. Sinon, le décor s'arrête et plus rien n'est affiché (« Joueur introuvable »).
+    /// </summary>
+    private async Task<bool> StillVisibleAsync()
+    {
+        if (!Visitor)
+            return true;
+        if (player is not null)
+            player = await Players.FindAsync(viewerId, Pseudo, PublicPages.Park);
+        if (player is not null)
+            return true;
+        members = [];
+        CloseDetail();
+        if (engine is not null)
+        {
+            await engine.InvokeVoidAsync("dispose");
+            await engine.DisposeAsync();
+            engine = null;
+        }
+        return false;
+    }
     private bool engineStarted;
 
     private string userId = "";
@@ -397,9 +422,10 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        viewerId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (Visitor)
         {
-            player = await Players.FindAsync((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier), Pseudo, PublicPages.Park);
+            player = await Players.FindAsync(viewerId, Pseudo, PublicPages.Park);
             playerChecked = true;
             if (player is null)
                 return;
@@ -407,7 +433,7 @@ else
         }
         else
         {
-            userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+            userId = viewerId ?? "";
             debug = await Debug.IsActiveAsync(userId);
         }
         await LoadParks(null);
@@ -432,6 +458,8 @@ else
         current = park;
         CloseDetail();
         message = null;
+        if (!await StillVisibleAsync())
+            return;
         members = await Parks.ListAsync(userId, park.Id);
         if (module is not null)
             await StartEngine();
@@ -470,6 +498,8 @@ else
             fullscreen = parkBlock,
         });
         // Relue : temps restant des malus « attaqué » (ParkPokemon.Malus) à jour, même longtemps après le chargement
+        if (!await StillVisibleAsync())
+            return;
         members = await Parks.ListAsync(userId, ParkId);
         await engine.InvokeVoidAsync("setPokemon", members);
         if (showHabitats)
@@ -565,6 +595,11 @@ else
     [JSInvokable]
     public Task OnPokemonClicked(int id) => InvokeAsync(async () =>
     {
+        if (!await StillVisibleAsync())
+        {
+            StateHasChanged();
+            return;
+        }
         var entry = await Parks.GetMemberAsync(userId, ParkId, id);
         if (entry is null || current is null || BankService.ToPkm(entry) is not { } pk)
             return;

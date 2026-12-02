@@ -367,15 +367,84 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         var (_, loggedIn) = await Login(browser, "sacha2@exemple.fr", "Nouveau-mot-2");
         Assert.DoesNotContain("alert-danger", loggedIn);
 
-        // Suppression du compte : mauvais mot de passe, puis le bon
+        // Suppression du compte : mauvais mot de passe, puis le bon, refusé tant que Sacha est le seul administrateur
         var (_, refused) = await Submit(browser, "/Account/Manage/DeletePersonalData", "delete-user",
             new Dictionary<string, string> { ["Input.Password"] = "Faux-mot-de-passe-1" });
         Assert.Contains("alert-danger", refused);
+        var (_, lastAdmin) = await Submit(browser, "/Account/Manage/DeletePersonalData", "delete-user",
+            new Dictionary<string, string> { ["Input.Password"] = "Nouveau-mot-2" });
+        Assert.Contains("seul administrateur du site", WebUtility.HtmlDecode(lastAdmin));
+        using (var scope = site.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var other = new ApplicationUser { UserName = "Relève", Email = "releve@exemple.fr" };
+            Assert.True((await users.CreateAsync(other, SiteFactory.Password)).Succeeded);
+            Assert.True((await users.AddToRoleAsync(other, SiteRoles.Admin)).Succeeded);
+        }
         var (deleted, _) = await Submit(browser, "/Account/Manage/DeletePersonalData", "delete-user",
             new Dictionary<string, string> { ["Input.Password"] = "Nouveau-mot-2" });
         Assert.True(deleted.IsSuccessStatusCode);
         var (_, gone) = await Login(browser, "sacha2@exemple.fr", "Nouveau-mot-2");
         Assert.Contains("alert-danger", gone);
+    }
+
+    [Theory]
+    [InlineData("//pirate.example/connexion")]
+    [InlineData(@"/\pirate.example/connexion")]
+    [InlineData("https://pirate.example/connexion")]
+    public async Task Login_NeverRedirectsToAnotherSite(string returnUrl)
+    {
+        var email = $"redirige-{Guid.NewGuid():N}@exemple.fr";
+        using (var scope = site.Services.CreateScope()) // sans le formulaire d'inscription : limité par adresse IP
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            Assert.True((await users.CreateAsync(new ApplicationUser { UserName = email[..20], Email = email }, SiteFactory.Password)).Succeeded);
+        }
+        var browser = site.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, HandleCookies = true });
+
+        var (response, _) = await Submit(browser, "/Account/Login?ReturnUrl=" + Uri.EscapeDataString(returnUrl), "login",
+            new Dictionary<string, string> { ["Input.Email"] = email, ["Input.Password"] = SiteFactory.Password });
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        var target = new Uri(new Uri("http://localhost/"), response.Headers.Location!);
+        Assert.Equal("localhost", target.Host); // connecté, et resté sur le site
+    }
+
+    [Fact]
+    public async Task OpeningALiveGamePage_ByALink_DoesNotLeaveTheGame()
+    {
+        string me, other;
+        var email = $"lien-{Guid.NewGuid():N}@exemple.fr";
+        using (var scope = site.Services.CreateScope()) // sans le formulaire d'inscription : limité par adresse IP
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var player = new ApplicationUser { UserName = "Lien", Email = email };
+            var opponent = new ApplicationUser { UserName = "Adversaire", Email = $"adversaire-{Guid.NewGuid():N}@exemple.fr" };
+            Assert.True((await users.CreateAsync(player, SiteFactory.Password)).Succeeded);
+            Assert.True((await users.CreateAsync(opponent, SiteFactory.Password)).Succeeded);
+            (me, other) = (player.Id, opponent.Id);
+        }
+        // Une demande en cours dans chaque jeu en direct
+        var battles = site.Services.GetRequiredService<BattleHub>();
+        var chess = site.Services.GetRequiredService<ChessHub>();
+        var hideSeek = site.Services.GetRequiredService<HideSeekHub>();
+        var trades = site.Services.GetRequiredService<TradeHub>();
+        Assert.NotNull(battles.Request(new BattleParty(me, "Lien", 1, "Noire"), new BattleParty(other, "Adversaire", 2, "Blanche"), "gen5ou").Session);
+        Assert.NotNull(chess.Request(new ChessParty(me, "Lien"), new ChessParty(other, "Adversaire"), ChessTiming.MoveSeconds[0]).Session);
+        Assert.NotNull(hideSeek.Create(new HideSeekParty(me, "Lien"), new HideSeekSettings()).Session);
+        Assert.NotNull(trades.Request(new TradeParty(me, "Lien", 1, "Noire"), new TradeParty(other, "Adversaire", 2, "Blanche")).Session);
+
+        // Un lien vers chaque page, ouvert dans un nouvel onglet (envoyé par l'adversaire) : la page est pré-rendue sur le
+        // serveur, reprend la partie en cours, puis est jetée à la fin de la requête. Elle ne doit pas la quitter.
+        var browser = site.Browser();
+        await Login(browser, email);
+        foreach (var url in new[] { "/combats", "/mini-jeux/echecs", "/mini-jeux/cache-cache", "/echanges" })
+            Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(url)).StatusCode);
+
+        Assert.NotNull(battles.Active(me));
+        Assert.NotNull(chess.Active(me));
+        Assert.NotNull(hideSeek.Active(me));
+        Assert.NotNull(trades.Active(me));
     }
 
     [Fact]

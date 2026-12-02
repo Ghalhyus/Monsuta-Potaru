@@ -4,6 +4,18 @@ Homebrew **PokeBank Sync** (autre dépôt) : liaison de la console par un code �
 comparaison et récupération des sauvegardes. Service `SyncService`, page `Pages/Sync3ds.razor`, API `Api/SyncEndpoints.cs`.
 Les routes de l'API et le format des réponses sont dans le README (« Synchronisation 3DS »).
 
+## Limites et journaux
+- Emplacements notés (`SyncSaveLocations`) : `SyncService.MaxLocationsPerDevice` (300) par console, le plus ancien
+  (`UpdatedAt`) oublié à l'arrivée d'une nouvelle clé.
+- Rien de ce que la console envoie n'est écrit tel quel dans les journaux : la clé notée (ou « - »), le nom nettoyé
+  (`CleanFileName`, aussi dans l'erreur de `SyncEndpoints.UploadAsync`). Un retour chariot ou une séquence ANSI y
+  écrirait de fausses lignes dans le terminal de `docker compose logs`.
+- `CleanFileName` borne aussi le nom à 150 octets UTF-8 (`MaxFileNameBytes`) : 100 « € » faisaient échouer la copie de
+  sécurité (limite de 255 octets de Linux). `StoredSaveService.AddAsync` / `UpdateAsync` nettoient de même le nom donné
+  par le navigateur.
+- Changer de mot de passe ou d'adresse délie toutes les consoles du compte (`docs/claude/comptes.md`).
+- Tests : `SyncServiceTests` (`RecordingLogger` de `TestDatabase.cs` pour lire les journaux).
+
 ## Tests
 
 `SyncServiceTests` (service), `SiteTests.SyncApi_…` (API par `SiteFactory`), `AccountPagesTests.Sync3ds_…` (page).

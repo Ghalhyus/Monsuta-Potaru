@@ -32,6 +32,22 @@ public sealed class ChessPageTests : PageTestContext
         return (sacha, ondine);
     }
 
+    [Fact]
+    public async Task Invitation_IsRefused_ToAFriendWhoRemovedYou()
+    {
+        await MakeFriends("sacha", "ondine");
+        var sacha = Render<Chess>();
+        var ondine = RenderAs<Chess>("ondine");
+        await sacha.ChangeOn("select.chess-friend", "ondine");
+
+        // Ondine retire Sacha de ses amis : sa page, ouverte avant, l'a encore dans la liste, l'invitation est refusée.
+        Assert.True((await Services.GetRequiredService<FriendService>().RemoveAsync("ondine", "sacha")).Ok);
+        await sacha.Click("Inviter");
+        sacha.WaitForText("Ce joueur n'est plus dans tes amis.");
+        Assert.DoesNotContain("t'invite à une partie", ondine.Text());
+        await DisposeComponentsAsync();
+    }
+
     private static async Task Click(IRenderedComponent<Chess> cut, string square) =>
         await cut.InvokeAsync(() => cut.Instance.OnSquareClicked(Sq(square)));
 

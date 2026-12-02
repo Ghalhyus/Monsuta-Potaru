@@ -21,13 +21,21 @@ public sealed class AccountLimiter : IDisposable
     /// <summary>Codes de parties d'échecs publiques essayés par adresse IP et par minute.</summary>
     public const int ChessCodesPerMinute = 10;
 
+    /// <summary>
+    /// Changements d'adresse mail permis par compte et par heure : une adresse prise est refusée (« a déjà un compte »),
+    /// la limite empêche d'en essayer des milliers pour savoir qui est inscrit.
+    /// </summary>
+    public const int EmailChangesPerHour = 5;
+
     public const string TooManyLoginsMessage = "Trop d'essais de connexion : attends une minute et réessaie.";
     public const string TooManyRegistrationsMessage = "Trop d'essais d'inscription : réessaie dans une heure.";
     public const string TooManyChessCodesMessage = "Trop de codes essayés : attends une minute et réessaie.";
+    public const string TooManyEmailChangesMessage = "Trop de changements d'adresse mail : réessaie dans une heure.";
 
     private readonly PartitionedRateLimiter<string> logins = PerAddress(LoginsPerMinute, TimeSpan.FromMinutes(1));
     private readonly PartitionedRateLimiter<string> registrations = PerAddress(RegistrationsPerHour, TimeSpan.FromHours(1));
     private readonly PartitionedRateLimiter<string> chessCodes = PerAddress(ChessCodesPerMinute, TimeSpan.FromMinutes(1));
+    private readonly PartitionedRateLimiter<string> emailChanges = PerAddress(EmailChangesPerHour, TimeSpan.FromHours(1)); // par compte
 
     private static PartitionedRateLimiter<string> PerAddress(int permits, TimeSpan window) =>
         PartitionedRateLimiter.Create<string, string>(ip => RateLimitPartition.GetFixedWindowLimiter(ip, _ =>
@@ -42,6 +50,9 @@ public sealed class AccountLimiter : IDisposable
     /// <summary>Un code de partie d'échecs de plus : faux au-delà de la limite (le code n'est alors pas cherché).</summary>
     public bool TryChessCode(string? ip) => TryAcquire(chessCodes, ip);
 
+    /// <summary>Un changement d'adresse mail de plus pour ce compte : faux au-delà de la limite.</summary>
+    public bool TryEmailChange(string userId) => TryAcquire(emailChanges, userId);
+
     private static bool TryAcquire(PartitionedRateLimiter<string> limiter, string? ip)
     {
         using var lease = limiter.AttemptAcquire(ip ?? "inconnue");
@@ -53,5 +64,6 @@ public sealed class AccountLimiter : IDisposable
         logins.Dispose();
         registrations.Dispose();
         chessCodes.Dispose();
+        emailChanges.Dispose();
     }
 }

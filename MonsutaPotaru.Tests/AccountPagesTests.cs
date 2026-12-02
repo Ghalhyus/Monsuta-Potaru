@@ -194,6 +194,34 @@ public sealed class AccountPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task Admin_SavesTab_ReleasesAGameStoredByAnotherAccount()
+    {
+        MakeAdmin("sacha");
+        await AdminService.InitializeAsync(Db.NewContext(), Db.Config, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        await StoreBw2("ondine", "Rival");
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("administration");
+        var cut = Render<Admin>();
+        cut.WaitForText("Code d'invitation");
+
+        await cut.Click("Sauvegardes");
+        cut.WaitForText("Sauvegardes stockées");
+        Assert.EndsWith("administration?onglet=sauvegardes", navigation.Uri);
+        await cut.Find("#admin-save-search").ChangeAsync(new() { Value = "rival" });
+        await cut.Find("#admin-stored-saves form").SubmitAsync();
+        cut.WaitForText("compte ondine");
+
+        await cut.Click("Libérer");
+        await cut.Click("Annuler"); // rien n'est fait
+        Assert.Single(await Services.GetRequiredService<StoredSaveService>().ListAsync("ondine"));
+        await cut.Click("Libérer");
+        await cut.Click("Libérer cette sauvegarde");
+        cut.WaitForText("cette partie peut maintenant être stockée par un autre compte");
+        cut.WaitForText("Aucune sauvegarde stockée ne correspond.");
+        Assert.Empty(await Services.GetRequiredService<StoredSaveService>().ListAsync("ondine"));
+    }
+
+    [Fact]
     public void Admin_NotAnAdministrator_SeesNothing()
     {
         var cut = Render<Admin>();

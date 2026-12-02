@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using MonsutaPotaru.Data;
 using PKHeX.Core;
@@ -13,13 +14,14 @@ public readonly record struct TradeSlot(int Box, int Slot)
 
 /// <summary>
 /// Pokémon qu'une sauvegarde peut recevoir de l'autre : de quoi l'afficher, sa place, et son empreinte
-/// (<see cref="PokemonFingerprint"/>) pour vérifier au moment de l'échange qu'il n'a pas changé entre-temps.
+/// (<see cref="TradeService.FingerprintOf"/>) pour vérifier au moment de l'échange qu'il n'a pas changé entre-temps.
+/// <see cref="SpriteUrl"/> : null pour un œuf (son image révélerait l'espèce, et s'il est chromatique).
 /// </summary>
 /// <param name="Problem">Échange interne : pourquoi ce Pokémon ne peut pas être choisi avec celui déjà choisi en face
 /// (une équipe qui garderait seulement des œufs) ; null s'il peut l'être.</param>
 /// <param name="Traits">Ce que regardent la recherche et les filtres de « Ma collection » au-dessus de la grille.</param>
 public sealed record TradeCandidate(TradeSlot Slot, string Fingerprint, ushort Species, string Name, string SpeciesName, int Level,
-    bool IsEgg, bool IsShiny, string SpriteUrl, string Location, PokemonFilterTraits Traits, string? Problem = null);
+    bool IsEgg, bool IsShiny, string? SpriteUrl, string Location, PokemonFilterTraits Traits, string? Problem = null);
 
 /// <summary>Deux sauvegardes qui peuvent échanger (<see cref="TradeFamily.CanTradeWith"/>) : la mienne et celle de l'ami.</summary>
 public sealed record TradeSavePair(StoredSaveInfo Mine, StoredSaveInfo Theirs);
@@ -192,7 +194,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (await ReadPairAsync(userId, secondSaveId, userId, firstSaveId) is not { } pair)
             return [];
         var (second, first) = (pair.From, pair.To);
-        var sent = Get(first, firstGives.Slot) is { Species: > 0 } pk && PokemonFingerprint.Of(pk) == firstGives.Fingerprint ? pk : null;
+        var sent = Get(first, firstGives.Slot) is { Species: > 0 } pk && FingerprintOf(pk) == firstGives.Fingerprint ? pk : null;
         var sentIsEgg = sent?.IsEgg ?? firstGives.IsEgg;
         return Candidates(second, first, (slot, received) =>
         {
@@ -214,12 +216,20 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
                 continue;
             var view = info.Describe(pk);
             var location = slot.InParty ? $"Équipe {slot.Slot + 1}" : $"Boîte {slot.Box + 1}, case {slot.Slot + 1}";
-            candidates.Add(new TradeCandidate(slot, PokemonFingerprint.Of(pk), pk.Species, pk.IsEgg ? "Œuf" : view.Nickname,
+            candidates.Add(new TradeCandidate(slot, FingerprintOf(pk), pk.Species, pk.IsEgg ? "Œuf" : view.Nickname,
                 pk.IsEgg ? "" : view.SpeciesName, pk.IsEgg ? 0 : pk.CurrentLevel, pk.IsEgg, pk.IsShiny && !pk.IsEgg,
-                PokemonSprites.Url(pk), location, PokemonFilterTraits.Of(pk, view), problem(slot, pk)));
+                pk.IsEgg ? null : PokemonSprites.Url(pk), location, PokemonFilterTraits.Of(pk, view), problem(slot, pk)));
         }
         return candidates;
     }
+
+    /// <summary>
+    /// Empreinte d'un Pokémon proposé à l'échange : son identité (<see cref="PokemonFingerprint"/>) et un hachage de toutes
+    /// ses données. L'identité seule ne suffit pas : une sauvegarde mise à jour pendant l'échange pourrait mettre à sa place
+    /// un autre Pokémon (autre espèce, niveau, objet) avec les mêmes PID et ID de dresseur.
+    /// </summary>
+    internal static string FingerprintOf(PKM pk) =>
+        $"{PokemonFingerprint.Of(pk)}:{Convert.ToHexString(SHA256.HashData(BankService.StoredData(pk)))}";
 
     /// <summary>Pokémon de l'équipe puis des boîtes (cases verrouillées exclues : Boîte Combat, équipe de combat...).</summary>
     private static IEnumerable<(TradeSlot Slot, PKM Pokemon)> Pokemon(SaveFile sav)
@@ -365,8 +375,8 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
 
         var pkA = Get(savA, first.Gives.Slot);
         var pkB = Get(savB, second.Gives.Slot);
-        if (pkA is not { Species: > 0 } || PokemonFingerprint.Of(pkA) != first.Gives.Fingerprint
-            || pkB is not { Species: > 0 } || PokemonFingerprint.Of(pkB) != second.Gives.Fingerprint)
+        if (pkA is not { Species: > 0 } || FingerprintOf(pkA) != first.Gives.Fingerprint
+            || pkB is not { Species: > 0 } || FingerprintOf(pkB) != second.Gives.Fingerprint)
             return (null, TradeOutcome.Failed("Une des sauvegardes a changé depuis le choix (mise à jour, autre échange) : choisis de nouveau."));
         if (!LeavesAPokemon(savA, first.Gives.Slot, pkB.IsEgg) || !LeavesAPokemon(savB, second.Gives.Slot, pkA.IsEgg))
             return (null, TradeOutcome.Failed("Une équipe garderait seulement des œufs : choisis un autre Pokémon."));

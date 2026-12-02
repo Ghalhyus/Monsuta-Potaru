@@ -273,6 +273,33 @@ public sealed class ChessHubTests : IDisposable
     }
 
     [Fact]
+    public async Task Leave_WhileTheTeamsAreBeingChosen_WaitsForTheChoice()
+    {
+        var (session, _) = _hub.Request(Sacha, Ondine, 60);
+        _hub.Accept(session!, "ondine");
+        Assert.Null(_hub.ChooseTeam(session!, "ondine", "feu"));
+
+        // Sacha choisit son équipe dans un onglet (le choix tient le verrou de la partie) pendant qu'il annule dans
+        // l'autre : l'annulation attend la fin du choix, sinon la partie commencerait sans être suivie (ni délai par coup,
+        // ni moyen d'en sortir sans perdre).
+        Task leave;
+        lock (session!.Gate)
+        {
+            leave = Task.Run(() => _hub.Leave(session, "sacha"));
+            Assert.False(leave.Wait(TimeSpan.FromMilliseconds(200)));
+            Assert.Equal(ChessStage.TeamChoice, session.Stage);
+            Assert.Null(_hub.ChooseTeam(session, "sacha", "psy")); // la partie commence
+        }
+        await leave;
+
+        // Partie commencée : quitter, c'est abandonner ; elle est finie, et plus suivie.
+        Assert.Equal(ChessStage.Done, session.Stage);
+        Assert.Equal("Sacha a quitté la partie.", session.Notice);
+        Assert.Null(_hub.Active("sacha"));
+        Assert.Null(_hub.Active("ondine"));
+    }
+
+    [Fact]
     public void Invitation_RefusedCancelledOrExpired()
     {
         var (refused, _) = _hub.Request(Sacha, Ondine, 60);

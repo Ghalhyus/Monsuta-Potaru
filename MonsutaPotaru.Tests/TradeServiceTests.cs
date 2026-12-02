@@ -307,6 +307,51 @@ public sealed class TradeServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Trade_RefusesAPokemonReplaced_UnderTheSameIdentity()
+    {
+        var sachaSave = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25], 4));
+        var ondineSave = await Store("ondine", "b2.sav", Bw2("Ondine", 2, [133], 7));
+        var pikachu = (await _trades.CandidatesAsync("sacha", sachaSave, "ondine", ondineSave)).Single(c => c.Species == 25);
+        var eevee = (await _trades.CandidatesAsync("ondine", ondineSave, "sacha", sachaSave)).Single(c => c.Species == 133);
+
+        // Après le choix d'Ondine, Sacha met à jour sa sauvegarde : un Magicarpe à la place de Pikachu, avec ses PID et ID.
+        var sav = await Read(sachaSave);
+        var magikarp = sav.GetPartySlotAtIndex(0);
+        magikarp.Species = 129;
+        magikarp.RefreshChecksum();
+        sav.SetPartySlotAtIndex(magikarp, 0);
+        await using (var db = _db.NewContext())
+        {
+            var save = await db.StoredSaves.SingleAsync(s => s.Id == sachaSave);
+            save.Data = sav.Write().ToArray();
+            await db.SaveChangesAsync();
+        }
+
+        var swapped = await _trades.ExecuteAsync(new TradeSide("sacha", sachaSave, pikachu), new TradeSide("ondine", ondineSave, eevee));
+        Assert.Equal(TradeOutcome.Failed("Une des sauvegardes a changé depuis le choix (mise à jour, autre échange) : choisis de nouveau."), swapped);
+        Assert.Equal(133, (await Read(ondineSave)).GetPartySlotAtIndex(0).Species); // Ondine garde Évoli
+    }
+
+    [Fact]
+    public async Task Candidates_DoNotShowWhatIsInAnEgg()
+    {
+        var sachaSave = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25], 4));
+        var sav = new SAV5B2W2 { OT = "Ondine", TID16 = 2, SID16 = 1, PlayedHours = 10 };
+        var egg = SaveSessionTests.CreatePk5(147, 1, "Ondine", 9);
+        egg.IsEgg = true;
+        egg.SetIsShiny(true);
+        egg.RefreshChecksum();
+        sav.SetPartySlotAtIndex(SaveSessionTests.CreatePk5(133, 30, "Ondine", 8), 0);
+        sav.SetPartySlotAtIndex(egg, 1);
+        var ondineSave = await Store("ondine", "b2.sav", sav.Write().ToArray());
+
+        // Sacha choisit parmi les Pokémon d'Ondine : l'œuf ne dit ni son espèce (Minidraco), ni s'il est chromatique.
+        var shown = (await _trades.CandidatesAsync("ondine", ondineSave, "sacha", sachaSave)).Single(c => c.IsEgg);
+        Assert.Null(shown.SpriteUrl);
+        Assert.Equal(("Œuf", "", false), (shown.Name, shown.SpeciesName, shown.IsShiny));
+    }
+
+    [Fact]
     public async Task Trade_RefusesAPokemonThatChanged_OrAMissingSave()
     {
         var sachaSave = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25], 4));

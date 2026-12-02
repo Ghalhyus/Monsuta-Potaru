@@ -48,10 +48,13 @@
   connexion en SQL (`AccountService.CheckPasswordAsync`), combats : annulation pendant le lancement du simulateur,
   100 combats au plus, égalité au tour 300 (`combats.md`), colonnes bornées par le serveur (`Collection.razor`,
   `CollectionPicker.razor`).
-- **Restent** les 20 faibles du rapport (F15 à F34), dont : remplacement du Pokémon pendant un échange (empreinte sans
-  l'espèce), adresse mail révélée par le changement d'adresse et la durée de connexion, redirection `ReturnUrl=//…`,
-  visibilité vérifiée une seule fois (collection, parc, échecs, demande de combat), jetons 3DS gardés après un
-  changement de mot de passe, valeurs de la 3DS écrites telles quelles dans les journaux, GET `/combats` qui fait
-  abandonner.
+- **Corrigées aussi** (les 20 faibles, 2026-12-02, chacune par un test qui la reproduit) : Pokémon remplacé pendant un
+  échange (empreinte complète), validation liée à l'offre vue, œufs sans image d'espèce (`multijoueurs.md`) ;
+  redirection `ReturnUrl=//…`, adresse révélée (5 changements par heure, connexion ratée d'au moins 1 s), pseudos à
+  alphabets mélangés, dernier administrateur et « Test » hors production, 3DS déliées au changement de mot de passe ou
+  d'adresse (`comptes.md`) ; visibilité et amitié revérifiées (collection, parc, combats, échanges, échecs) ; pré-rendu
+  qui faisait quitter une partie (`multijoueurs.md`) ; annulation des échecs sous les deux verrous (`echecs.md`) ;
+  emplacements 3DS plafonnés, noms et clés nettoyés avant les journaux (`synchronisation-3ds.md`) ; partie accaparée
+  par un autre compte : onglet « Sauvegardes » de l'administration (README « Administration »).
 - Piège des tests : les échecs de connexion s'écrivent en SQL, l'utilisateur chargé par `UserManager` dans le même
   contexte reste ancien ; un test les relit avec un nouveau contexte (`AccountServiceTests`).

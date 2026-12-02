@@ -377,4 +377,20 @@ public sealed class CollectionPageTests : PageTestContext
         var hidden = Render<Collection>(p => p.Add(c => c.Pseudo, "pierre"));
         hidden.WaitForAssertion(() => Assert.DoesNotContain("Collection", hidden.Text()));
     }
+
+    [Fact]
+    public async Task Visitor_LosesTheCollection_AsSoonAsItIsHidden()
+    {
+        AddToBank("ondine", 120, 121);
+        var cut = Render<Collection>(p => p.Add(c => c.Pseudo, "ondine"));
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".collection .slot").Count));
+        var slot = cut.FindAll(".collection .slot")[0];
+
+        // Ondine cache sa collection pendant que la page est ouverte : la fiche et la liste ne sont plus lues.
+        UpdateUser("ondine", u => u.Audience = ProfileAudience.Nobody);
+        await slot.ClickAsync(new());
+        cut.WaitForText("Joueur introuvable");
+        Assert.False(cut.HasButton("Fermer"));
+        Assert.Empty(cut.FindAll(".collection .slot"));
+    }
 }

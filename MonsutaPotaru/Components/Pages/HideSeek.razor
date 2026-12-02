@@ -123,6 +123,13 @@ else
     private string pseudo = "";
     private bool signedIn;
     private HideSeekSession? session;
+
+    /// <summary>
+    /// Page reliée au navigateur (premier rendu fait chez lui). Faux pendant le pré-rendu : la simple ouverture de l'adresse
+    /// (un lien suffit, même envoyé par l'adversaire) rend la page sur le serveur, qui reprend la partie en cours, puis la
+    /// jette à la fin de la requête ; la jeter ne doit pas quitter la partie.
+    /// </summary>
+    private bool interactive;
     private HideSeekSnapshot? snapshot;
     private List<FriendEntry>? friends;
     private string friendId = "";
@@ -420,7 +427,11 @@ else
 
     // ---------- Pendant la partie ----------
 
-    protected override async Task OnAfterRenderAsync(bool firstRender) => await ShowRound();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        interactive = true; // jamais appelé pendant le pré-rendu
+        await ShowRound();
+    }
 
     /// <summary>
     /// Met le parc du tour affiché à jour : un nouveau tour, un nouveau parc (paysage, taille, Pokémon) ; à la fin du tour,
@@ -637,11 +648,13 @@ else
         if (clock is not null)
             await clock.DisposeAsync();
         Hub.RequestsChanged -= OnRequestsChanged;
-        DeclineGuestOffers();
         if (session is not null)
-        {
             session.Changed -= OnSessionChanged;
-            Hub.Leave(session, userId, $"{pseudo} a quitté la partie."); // onglet fermé, connexion perdue : sans effet si finie
+        if (interactive)
+        {
+            DeclineGuestOffers();
+            if (session is not null)
+                Hub.Leave(session, userId, $"{pseudo} a quitté la partie."); // onglet fermé, connexion perdue : sans effet si finie
         }
         await DisposeBoard();
         try

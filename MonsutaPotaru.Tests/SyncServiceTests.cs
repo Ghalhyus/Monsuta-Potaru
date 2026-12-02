@@ -36,6 +36,67 @@ public sealed class SyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Logs_NeverCarryControlCharacters_FromTheConsoleOrTheBrowser()
+    {
+        // Retour chariot et séquences ANSI : dans un terminal, ils écriraient de fausses lignes par-dessus les vraies.
+        const string Forged = "x\r\u001b[2K\u001b[1Ainfo: faux message";
+        var syncLog = new RecordingLogger<SyncService>();
+        var savesLog = new RecordingLogger<StoredSaveService>();
+        var sync = _db.Sync(syncLog);
+
+        var stored = await _db.StoredSaves(savesLog).AddAsync("sacha", $"b2{Forged}.sav", Save()); // nom donné par le navigateur
+        Assert.True(stored.Ok, stored.Message);
+        var save = Assert.Single(await _saves.ListAsync("sacha"));
+        Assert.DoesNotContain(save.FileName, char.IsControl);
+        var console = await Linked();
+        Assert.NotNull(await sync.DownloadAsync(console, save.Id, Forged)); // clé de la console
+
+        Assert.NotEmpty(savesLog.Lines);
+        Assert.NotEmpty(syncLog.Lines);
+        Assert.All(savesLog.Lines.Concat(syncLog.Lines), line => Assert.DoesNotContain(line, char.IsControl));
+    }
+
+    [Fact]
+    public async Task Locations_AreCapped_PerConsole()
+    {
+        var console = await Linked();
+        var other = await Linked(name: "2DS");
+        Assert.True((await _saves.AddAsync("sacha", "b2.sav", Save())).Ok);
+        var id = Assert.Single(await _saves.ListAsync("sacha")).Id;
+        await using (var db = _db.NewContext())
+        {
+            var start = DateTime.UtcNow.AddDays(-1);
+            db.SyncSaveLocations.AddRange(Enumerable.Range(0, SyncService.MaxLocationsPerDevice).Select(i =>
+                new SyncSaveLocation { DeviceId = console.DeviceId, Key = $"cle-{i}", StoredSaveId = id, UpdatedAt = start.AddSeconds(i) }));
+            db.SyncSaveLocations.Add(new SyncSaveLocation { DeviceId = other.DeviceId, Key = "cle-0", StoredSaveId = id, UpdatedAt = start });
+            await db.SaveChangesAsync();
+        }
+
+        // Une clé de plus (des millions envoyées par un script feraient grossir la base) : la plus ancienne s'en va.
+        Assert.NotNull(await _sync.DownloadAsync(console, id, "sd:sdmc:/saves/nouvelle.sav"));
+        await using (var db = _db.NewContext())
+        {
+            var keys = await db.SyncSaveLocations.Where(l => l.DeviceId == console.DeviceId).Select(l => l.Key).ToListAsync();
+            Assert.Equal(SyncService.MaxLocationsPerDevice, keys.Count);
+            Assert.Contains("sd:sdmc:/saves/nouvelle.sav", keys);
+            Assert.DoesNotContain("cle-0", keys);
+            Assert.Contains("cle-1", keys);
+            Assert.Equal(1, await db.SyncSaveLocations.CountAsync(l => l.DeviceId == other.DeviceId)); // l'autre console garde la sienne
+        }
+    }
+
+    [Theory]
+    [InlineData(100, "€")] // 3 octets chacun en UTF-8
+    [InlineData(60, "😀")] // 4 octets, deux caractères chacun
+    public void CleanFileName_FitsInALinuxFileName_WithTheBackupSuffix(int count, string letter)
+    {
+        var name = SyncService.CleanFileName(string.Concat(Enumerable.Repeat(letter, count)) + ".sav");
+        Assert.EndsWith(".sav", name);
+        Assert.True(System.Text.Encoding.UTF8.GetByteCount(name) <= SyncService.MaxFileNameBytes, name);
+        Assert.False(char.IsHighSurrogate(name[^5])); // pas de moitié de caractère
+    }
+
+    [Fact]
     public async Task PairingCode_LinksTheConsole_Once()
     {
         var code = await _sync.CreatePairingCodeAsync("sacha");

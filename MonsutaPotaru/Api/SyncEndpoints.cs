@@ -161,7 +161,7 @@ public static class SyncEndpoints
         }
         catch (Exception ex) // copie de sécurité impossible, base indisponible... : la console affiche le message
         {
-            logger.LogError(ex, "Envoi de « {File} » depuis la 3DS {Device} impossible.", fileName, caller.DeviceId);
+            logger.LogError(ex, "Envoi de « {File} » depuis la 3DS {Device} impossible.", SyncService.CleanFileName(fileName), caller.DeviceId);
             return ServerError();
         }
     }

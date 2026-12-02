@@ -32,6 +32,21 @@ README : « Comptes », « Administration », « Thèmes ».
   `DebugMode` singleton ; `Account/Logout` le coupe). Toute nouvelle action debug passe par `DebugService.IsActiveAsync`
   (revérifie le rôle) et prend des valeurs fixes côté serveur (`MoneyAmounts`), jamais un montant libre venu du navigateur.
   En test : `--Bank:AdminPseudo=<pseudo>` sur une base neuve, puis « Activer » dans « Administration ».
+- `Bank:AdminPseudo` vaut « Test » dans `appsettings.Development.json` seulement (plus dans `appsettings.json` : un
+  serveur lancé sans `ADMIN_PSEUDO` donnait le rôle au premier inscrit sous ce pseudo). Le dernier administrateur ne peut
+  pas supprimer son compte (`AccountService.DeleteAccountAsync`) : le site resterait sans administrateur, et le premier
+  qui prendrait son pseudo le deviendrait.
+- Changer de mot de passe ou d'adresse **délie les 3DS** et efface le code de liaison en attente
+  (`AccountService.UnlinkConsolesAsync`) : le jeton d'une console ne dépend pas du mot de passe, un voleur qui en a relié
+  une la garderait. Le message de la page le dit (« relie-la à nouveau »).
+- Contre les sondages d'adresses : 5 changements d'adresse par heure et par compte (`AccountLimiter.TryEmailChange` ; une
+  adresse prise est refusée en le disant), et toute connexion ratée répond au bout de `Bank:FailedLoginMinimumMs`
+  (1 000 par défaut ; 0 dans `AccountServiceTests`) : un mauvais mot de passe écrit le compteur d'échecs, une adresse
+  inconnue rien, l'écart de durée trahissait les adresses inscrites.
+- Pseudo : lettres d'un seul alphabet (`AccountService.AlphabetOf` : latin, grec, cyrillique, CJK ensemble ; les autres
+  écritures par bloc de 128 caractères). Les pseudos déjà pris ne sont pas revérifiés.
+- Redirection après la connexion (`IdentityRedirectManager.LocalPath`) : un `ReturnUrl` « //hôte » ou « /\hôte » est
+  une adresse relative bien formée que le navigateur lit comme un autre site ; seule une adresse du site est suivie.
 - EF ne traduit pas `Guid.NewGuid()` dans un `ExecuteUpdate` : calculer la valeur avant.
 
 ## Thèmes

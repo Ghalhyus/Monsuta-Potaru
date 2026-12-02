@@ -224,6 +224,9 @@ pièces », bouton « Types », place d'« Abandonner », cases « Désactiver l
 - Position de test : `ChessGame.FromPosition` (pièces, K.O. ; roques seulement si roi et tour sur leurs cases).
 
 ## En direct (`ChessHub`)
+- `Leave` prend les deux verrous (hub puis `Gate`) et relit l'étape dessous : `ChooseTeam` et `Decide` ne tiennent que
+  `Gate` jusqu'à `Start`, une annulation glissée entre les deux laissait une partie commencée hors de `sessions` (ni
+  délai par coup, ni sortie sans défaite). Test : `ChessHubTests.Leave_WhileTheTeamsAreBeingChosen_WaitsForTheChoice`.
 - Calqué sur `BattleHub` : verrou du hub puis celui de la session (`Gate`), jamais l'inverse ; pages abonnées à
   `ChessSession.Changed`, lecture par `Snapshot`, `Steps`, `Options`, `At`, `Units` (copies sous verrou).
 - Délai : `Deadline` = maintenant + durée des animations du coup (`ChessTiming.Playback` : 350 ms par case, 1,6 s pour
