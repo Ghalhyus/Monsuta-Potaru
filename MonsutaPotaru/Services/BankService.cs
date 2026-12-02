@@ -421,6 +421,9 @@ public sealed class BankService(
         if (!session.IsLoaded)
             throw new InvalidOperationException("Aucune sauvegarde chargée.");
 
+        // Copie « avant » écrite avant la transaction : aucune écriture de fichier attendue pendant que la base est verrouillée.
+        if (session.OriginalData is { } original)
+            await WriteBackupAsync(ownerId, session, "avant", original);
         await using var db = await dbFactory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
 
@@ -452,8 +455,8 @@ public sealed class BankService(
 
         await db.SaveChangesAsync();
         var newData = session.Write();
-        await WriteBackupsAsync(ownerId, session, newData);
         await tx.CommitAsync();
+        await WriteBackupAsync(ownerId, session, "apres", newData); // après la transaction : la base n'attend pas le disque
 
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Utilisateur {User} : {Deposits} dépôt(s), {Withdrawals} retrait(s).",
@@ -472,15 +475,36 @@ public sealed class BankService(
         return dir;
     }
 
-    /// <summary>Copie de sécurité de la sauvegarde avant et après chaque validation.</summary>
-    private async Task WriteBackupsAsync(string ownerId, SaveSession session, byte[] newData)
+    /// <summary>Copies de sécurité gardées par sauvegarde (les plus anciennes sont supprimées).</summary>
+    public const int KeptBackups = 20;
+
+    /// <summary>
+    /// Copie de sécurité de la sauvegarde avant (<paramref name="when"/> « avant ») ou après une validation. Regroupées par
+    /// partie (identité du jeu ou du monde, pas le nom du fichier envoyé, que le joueur choisit) : <see cref="KeptBackups"/>
+    /// au plus par partie.
+    /// </summary>
+    private async Task WriteBackupAsync(string ownerId, SaveSession session, string when, byte[] data)
     {
         var dir = BackupDirectory(config, env, ownerId);
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         var name = Path.GetFileNameWithoutExtension(session.FileName);
         var ext = Path.GetExtension(session.FileName);
-        if (session.OriginalData is { } original)
-            await File.WriteAllBytesAsync(Path.Combine(dir, $"{stamp}_{name}_avant{ext}"), original);
-        await File.WriteAllBytesAsync(Path.Combine(dir, $"{stamp}_{name}_apres{ext}"), newData);
+        var game = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(session.IdentityKey ?? session.FileName)))[..12];
+        await WriteBackupAsync(dir, $"t{game}", $"{stamp}_{name}_{when}{ext}", data);
+    }
+
+    /// <summary>
+    /// Écrit une copie de sécurité nommée « &lt;groupe&gt;_&lt;nom&gt; », puis ne garde que les <see cref="KeptBackups"/> plus
+    /// récentes du groupe : un joueur qui envoie sans cesse ne remplit pas le disque.
+    /// </summary>
+    internal static async Task WriteBackupAsync(string dir, string group, string name, byte[] data)
+    {
+        await File.WriteAllBytesAsync(Path.Combine(dir, $"{group}_{name}"), data);
+        var older = new DirectoryInfo(dir).GetFiles($"{group}_*")
+            .OrderByDescending(f => f.LastWriteTimeUtc).ThenByDescending(f => f.Name, StringComparer.Ordinal)
+            .Skip(KeptBackups);
+        foreach (var file in older)
+            file.Delete();
     }
 }

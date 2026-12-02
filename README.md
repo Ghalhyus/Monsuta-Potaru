@@ -95,7 +95,8 @@ chaque sujet est dans sa fiche `docs/claude/` (voir `CLAUDE.md`).
 1. L'utilisateur charge sa sauvegarde (`.sav`, `.dsv`…) dans « Dépôt / Retrait » (`/transfert`).
 2. Il dépose / retire des Pokémon : les changements restent **en attente** (en mémoire, `SaveSession`) et sont annulables.
 3. « Valider et télécharger » : la base est mise à jour dans une transaction, une copie *avant/après* de la
-   sauvegarde est écrite dans `Data/backups/<id utilisateur>/`, et la sauvegarde modifiée est téléchargée.
+   sauvegarde est écrite dans `Data/backups/<id utilisateur>/` (hors de la transaction : la base n'attend jamais le disque),
+   et la sauvegarde modifiée est téléchargée. Un second clic arrivé pendant la validation est ignoré par le serveur.
 4. L'utilisateur **remplace** sa sauvegarde par ce fichier.
 
 Un retrait convertit le Pokémon au format du jeu si PKHeX le peut (PK4 → PK5) et refuse ce qui est incompatible (espèce,
@@ -157,7 +158,8 @@ les boîtes du PC (100 dans All the Mons, 30 cases).
   = adresse, « @ » interdit dans un pseudo : `AccountService.HasPseudo`) : `Shared/PseudoGuard.razor` le renvoie sur
   `/Account/Pseudo` ; la 3DS continue de marcher.
 - **Connexion** par l'adresse (`RequireUniqueEmail`), pas par le pseudo, sans double authentification. Contre les essais :
-  5 échecs d'affilée bloquent le compte 5 minutes (`AccountService.FindForLoginAsync`) ; 10 envois par minute et par IP
+  5 échecs d'affilée bloquent le compte 5 minutes (`AccountService.FindForLoginAsync` ; échecs et blocage écrits en SQL
+  et relus dans la base, pour que des connexions envoyées en même temps comptent toutes) ; 10 envois par minute et par IP
   pour la connexion, 10 par heure pour l'inscription (`AccountLimiter`, IP transmise par Caddy) ; les mauvais mots de
   passe de « Mon compte » (`CheckPasswordAsync`) comptent avec ceux de la connexion ; un seul message pour tout échec, et
   le mot de passe est vérifié même pour une adresse inconnue (durée de réponse identique).
@@ -192,7 +194,8 @@ Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : 
 - **Moteur** : [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (`@pkmn/sim`, dossier `showdown/`), un
   processus Node.js par combat (`showdown/combat.js`, lancé par `Services/Battle/ShowdownBattle.cs`). Le pont ne
   transmet que les choix (« p1 move 2 ») et la fin forcée, **jamais `eval`** ; la graine est tirée par le serveur. PP Plus
-  réels transmis. Deoxys a la forme du jeu de sa sauvegarde.
+  réels transmis. Deoxys a la forme du jeu de sa sauvegarde. Au plus 100 combats en cours sur le site
+  (`BattleHub.MaxBattles`, « Trop de combats en cours ») ; égalité forcée au tour 300 (`BattleHub.MaxTurns`).
 - **Déroulé** : avec un ami, en direct ; paire de sauvegardes de même génération (`BattleService.SavePairsAsync`, amitié
   revérifiée), demande valable 10 minutes, un combat à la fois. Équipe de 6 (équipe et boîtes, sans œufs), place et
   empreinte revérifiées au départ (`BattleService.TeamAsync`). Recherche et pastilles de « Ma collection » au-dessus
@@ -533,6 +536,11 @@ sont dans la collection en **lecture seule** (ni retrait vers un jeu, ni téléc
 - **Suppression** : « télécharger et supprimer » ou « supprimer sans télécharger », ce second choix refusé par le serveur
   (`StoredSaveService.DeleteWithoutDownloadAsync`) tant qu'une version modifiée sur le serveur n'a pas été téléchargée.
   Une copie est gardée dans `Data/backups/` à chaque fois (non mentionnée au joueur).
+- **Copies de sécurité** : 20 au plus par sauvegarde (`BankService.KeptBackups`), les plus anciennes supprimées à chaque
+  nouvelle. Nom préfixé par la sauvegarde : `s<id>_` (sauvegarde stockée), `t<empreinte de la partie>_` (« Dépôt /
+  Retrait », regroupées par partie et non par nom de fichier). Les copies d'avant ce préfixe ne sont jamais purgées.
+- **Nombre** : 100 sauvegardes et mondes stockés par compte au plus (`StoredSaveService.MaxSavesPerAccount`) ; la taille
+  de la collection ne compte que les Pokémon, une partie vide passerait sinon toujours.
 - **Nom de fichier** : il accompagne « Jeu — Dresseur » partout (en dessous, ou « Noire — Ghal · noir.sav » sur une
   ligne). Le journal garde le nom du moment de l'opération (`WalletOperation.SaveLabelOf` ; migration `JournalFileNames`).
 - **Rouge Feu ou Vert Feuille** : même format, PKHeX répond toujours Rouge Feu. `SaveVersion` (à chaque lecture, rien
@@ -585,7 +593,7 @@ API (JSON, messages en français prêts à afficher ; `MonsutaPotaru/Api/SyncEnd
 | Requête | Réponse |
 |---|---|
 | `POST /api/sync/liaison` `{"code", "nom"}` | `{"jeton", "compte", "message"}` ; 400 si le code est faux ou expiré, 429 au-delà de 10 essais par minute depuis la même adresse IP (celle transmise par Caddy) |
-| `GET /api/sync/compte` | `{"compte", "console"}` : vérifie le jeton (`compte` : le pseudo, ou l'adresse d'un compte qui ne l'a pas encore choisi) |
+| `GET /api/sync/compte` | 429 sur toutes les requêtes ci-dessous au-delà de 60 par minute pour un même jeton (`SyncEndpoints.ApiCallsPerMinute`). `{"compte", "console"}` : vérifie le jeton (`compte` : le pseudo, ou l'adresse d'un compte qui ne l'a pas encore choisi) |
 | `POST /api/sync/sauvegardes?fichier=nom.sav&cle=...`, corps = fichier brut (4 Mo au plus) | `{"statut", "raison", "message"}` ; `statut` : `ajoutee`, `mise-a-jour`, `inchangee` ou `refusee` (`raison` : `StoreStatus`) |
 | `GET /api/sync/sauvegardes` | `{"sauvegardes": [{"id", "jeu", "dresseur", "idDresseur", "fichier", "empreinte", "tempsDeJeu", "modifieeSurSite", "console", "famille", "cles"}]}` ; `console` : `3ds`, `ds`, `gba`, `gb` ou `autre` ; `famille` en DS : `DP`, `Pt`, `HGSS`, `B`, `W`, `BW`, `B2`, `W2`, `B2W2` ; en Game Boy : `RB` (Rouge, Bleu, Vert), `YW` (Jaune), `GS` (Or, Argent), `C` (Cristal), suivis de `-JP` ou `-KO` (versions japonaise et coréenne, de disposition différente) (`SyncService.DescribeForConsole`) |
 | `POST /api/sync/sauvegardes/{id}/comparer`, corps = sauvegarde de la console | `{"verdict", "raison", "modifieeSurSite", "message"}` ; `verdict` : `recuperable`, `a-jour` ou `refusee` ; `raison` d'un refus : `autre-partie` (la console cherche alors une autre place), `plus-avancee`, `illisible`, `absente` |

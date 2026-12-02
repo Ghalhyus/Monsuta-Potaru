@@ -190,6 +190,111 @@ public sealed class CobblemonTests : IDisposable
         Assert.Throws<InvalidDataException>(() => Nbt.Read([10, 0, 0, 7, 0, 1, (byte)'x', 0x7F, 0, 0, 0])); // longueur folle
     }
 
+    /// <summary>Gros-boutiste, comme dans un fichier NBT.</summary>
+    private static byte[] BigEndian(int value) => [(byte)(value >> 24), (byte)(value >> 16), (byte)(value >> 8), (byte)value];
+
+    private static byte[] Gzip(byte[] plain)
+    {
+        using var packed = new MemoryStream();
+        using (var gzip = new GZipStream(packed, CompressionLevel.Fastest, leaveOpen: true))
+            gzip.Write(plain);
+        return packed.ToArray();
+    }
+
+    [Fact]
+    public void Nbt_GzipBomb_IsRefused()
+    {
+        // 40 Mo de zéros dans un tableau d'octets : une quarantaine de Ko une fois compressés (un fichier gardé en a 4 au plus).
+        const int size = 40 * 1024 * 1024;
+        var plain = new byte[7 + 4 + size + 1];
+        new byte[] { 10, 0, 0, 7, 0, 1, (byte)'x' }.CopyTo(plain, 0);
+        BigEndian(size).CopyTo(plain, 7);
+        var packed = Gzip(plain);
+        Assert.True(packed.Length < 4 * 1024 * 1024);
+
+        var error = Assert.Throws<InvalidDataException>(() => Nbt.Read(packed));
+        Assert.Contains("trop gros", error.Message);
+    }
+
+    [Fact]
+    public void Nbt_TooManyValues_AreRefused()
+    {
+        // Une liste de 1,5 million d'ensembles vides : un octet chacun dans le fichier, des dizaines d'octets en mémoire.
+        const int count = 1_500_000;
+        var plain = new byte[3 + 4 + 1 + 4 + count + 1];
+        new byte[] { 10, 0, 0, 9, 0, 1, (byte)'l', 10 }.CopyTo(plain, 0);
+        BigEndian(count).CopyTo(plain, 8);
+
+        var error = Assert.Throws<InvalidDataException>(() => Nbt.Read(plain));
+        Assert.Contains("trop de valeurs", error.Message);
+    }
+
+    /// <summary>Ensemble NBT de <paramref name="keys"/> octets aux noms tous différents (« k0 », « k1 »...), avec ces valeurs en tête.</summary>
+    private static byte[] ManyKeys(int keys, params (string Name, int Value)[] ints)
+    {
+        using var plain = new MemoryStream();
+        plain.Write([10, 0, 0]);
+        foreach (var (name, value) in ints)
+        {
+            plain.WriteByte(3);
+            plain.Write([0, (byte)name.Length]);
+            plain.Write(System.Text.Encoding.ASCII.GetBytes(name));
+            plain.Write(BigEndian(value));
+        }
+        for (int i = 0; i < keys; i++)
+        {
+            var name = System.Text.Encoding.ASCII.GetBytes($"k{i}");
+            plain.WriteByte(1);
+            plain.Write([0, (byte)name.Length]);
+            plain.Write(name);
+            plain.WriteByte(0);
+        }
+        plain.WriteByte(0);
+        return plain.ToArray();
+    }
+
+    [Fact]
+    public void Nbt_ManyKeys_AreReadQuickly()
+    {
+        var data = ManyKeys(150_000);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var root = Nbt.Read(data);
+        clock.Stop();
+
+        Assert.Equal(150_000, root.Keys.Count());
+        Assert.True(root.Contains("k149999"));
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(3), $"Lecture en {clock.Elapsed}");
+    }
+
+    [Fact]
+    public void World_WithHugeBoxCountAndJunkKeys_IsReadQuickly()
+    {
+        // Le PC annonce 10 000 boîtes et porte 20 000 valeurs inutiles : chaque boîte n'est cherchée qu'une fois.
+        var files = Unzip(RealZip());
+        var pcPath = files.Keys.Single(k => k.Contains("pcstore") && k.EndsWith(".dat"));
+        files[pcPath] = Gzip(ManyKeys(20_000, ("BoxCount", 10_000)));
+        var zip = Zip([.. files.Select(f => (f.Key, f.Value))]);
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var world = CobblemonSave.TryRead(zip, out var error);
+        clock.Stop();
+
+        Assert.True(world is not null, error);
+        Assert.Equal(10_000, world.BoxCount);
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(3), $"Lecture en {clock.Elapsed}");
+    }
+
+    [Fact]
+    public void UnknownForms_AreNotKeptInMemory()
+    {
+        // Une forme inconnue de PKHeX (identifiant choisi par le joueur) ne doit pas rester dans le cache du serveur.
+        var before = CobblemonPokemon.CachedForms;
+        for (int i = 0; i < 50; i++)
+            Assert.Equal(0, Mon("pikachu", i, n => n["FormId"] = Text($"{new string('a', 1000)}{i}")).Form);
+
+        Assert.True(CobblemonPokemon.CachedForms - before < 10, $"{CobblemonPokemon.CachedForms - before} formes gardées");
+    }
+
     // ---------- Lecture du monde ----------
 
     [Fact]

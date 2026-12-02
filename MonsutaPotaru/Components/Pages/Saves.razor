@@ -317,8 +317,14 @@ else
         gtsOffersBySave = await Gts.OffersBySaveAsync(userId);
     }
 
+    /// <summary>
+    /// Une opération à la fois : le bouton grisé ne suffit pas, le serveur reçoit quand même un second clic envoyé vite (ou
+    /// à la main), qui attendrait le verrou de la base pendant que la première opération écrit.
+    /// </summary>
     private async Task RunBusy(Func<Task> action)
     {
+        if (busy)
+            return;
         busy = true;
         try { await action(); }
         catch (Exception ex) { Show($"Opération impossible : {ex.Message}", isError: true); }

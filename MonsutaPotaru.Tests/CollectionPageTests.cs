@@ -33,6 +33,21 @@ public sealed class CollectionPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task Columns_FromTheSlider_StayWithinTheLimits()
+    {
+        AddToBank("sacha", 25, 133, 1);
+        var cut = Render<Collection>();
+        cut.WaitForAssertion(() => Assert.Equal(3, Slots(cut).Count));
+
+        // Valeur envoyée à la main (curseur modifié dans le navigateur) : bornée par le serveur, pas seulement par le HTML.
+        await cut.InputOn(".collection-columns input", "50");
+        cut.WaitForAssertion(() => Assert.Contains($"--columns: {MonsutaPotaru.Components.Shared.GridColumns.Max}", cut.Markup));
+        await cut.InputOn(".collection-columns input", "0");
+        cut.WaitForAssertion(() => Assert.Contains($"--columns: {MonsutaPotaru.Components.Shared.GridColumns.Min}", cut.Markup));
+        cut.WaitForAssertion(() => Assert.Equal(3, Slots(cut).Count));
+    }
+
+    [Fact]
     public void EmptyCollection_SaysSo()
     {
         var cut = Render<Collection>();

@@ -168,7 +168,12 @@ else
     }
 
     /// <summary>Choix au curseur, rendu à la page ; revenir à la valeur de la fenêtre lui rend la main.</summary>
-    private Task ColumnsChosen() => ColumnsChanged.InvokeAsync(columns == screenColumns ? null : columns);
+    /// <summary>Valeur du curseur bornée ici : le min et le max du HTML n'arrêtent pas une valeur envoyée à la main.</summary>
+    private Task ColumnsChosen()
+    {
+        columns = GridColumns.Clamp(columns);
+        return ColumnsChanged.InvokeAsync(columns == screenColumns ? null : columns);
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

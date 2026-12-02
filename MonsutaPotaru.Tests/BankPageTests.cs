@@ -146,6 +146,29 @@ public sealed class BankPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task Commit_SecondClickWhileCommitting_IsIgnored()
+    {
+        // Téléchargement jamais terminé : la première validation reste en cours.
+        JSInterop.SetupVoid("downloadFileFromStream", _ => true);
+        int Downloads() => JSInterop.Invocations.Count(i => i.Identifier == "downloadFileFromStream");
+        var cut = await RenderWithSave();
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("Déposer dans le stockage interne");
+        cut.WaitForText("Modifications en attente");
+
+        _ = cut.Buttons("Valider et télécharger la sauvegarde")[0].ClickAsync(new());
+        // Le téléchargement est demandé sans nouveau rendu de la page : attendre l'appel lui-même.
+        for (var wait = 0; Downloads() == 0 && wait < 150; wait++)
+            await Task.Delay(100);
+        Assert.Equal(1, Downloads());
+
+        // Second clic envoyé au serveur malgré le bouton grisé : il ne relance rien.
+        var second = cut.Buttons("Valider et télécharger la sauvegarde")[0].ClickAsync(new());
+        await second.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, Downloads());
+    }
+
+    [Fact]
     public async Task DragAndDrop_DepositsAndWithdraws()
     {
         var cut = await RenderWithSave();

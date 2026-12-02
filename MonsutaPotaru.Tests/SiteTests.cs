@@ -400,15 +400,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
     [Fact]
     public async Task SyncApi_LinksAConsole_ThenSendsListsComparesAndDownloads()
     {
-        var browser = site.Browser();
-        await Register(browser, "Ondine", "ondine@exemple.fr");
-        string code;
-        using (var scope = site.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var ondine = db.Users.Single(u => u.UserName == "Ondine").Id;
-            code = (await scope.ServiceProvider.GetRequiredService<SyncService>().CreatePairingCodeAsync(ondine)).Code;
-        }
+        var code = await PairingCodeAsync("Ondine", "ondine@exemple.fr");
         var console = site.CreateClient();
 
         // Liaison : un mauvais code, puis le bon
@@ -443,6 +435,30 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             (await console.PostAsync($"/api/sync/sauvegardes/{id}/comparer", new ByteArrayContent(new byte[SyncEndpointsMax + 1]))).StatusCode);
         Assert.Equal(save.Length, (await console.GetByteArrayAsync($"/api/sync/sauvegardes/{id}?cle=sdmc:/noir2.sav")).Length);
         Assert.Equal(HttpStatusCode.NotFound, (await console.GetAsync("/api/sync/sauvegardes/9999")).StatusCode);
+    }
+
+    /// <summary>Inscrit un joueur et lui donne un code de liaison 3DS.</summary>
+    private async Task<string> PairingCodeAsync(string pseudo, string email)
+    {
+        await Register(site.Browser(), pseudo, email);
+        using var scope = site.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = db.Users.Single(u => u.UserName == pseudo).Id;
+        return (await scope.ServiceProvider.GetRequiredService<SyncService>().CreatePairingCodeAsync(user)).Code;
+    }
+
+    [Fact]
+    public async Task SyncApi_LimitsCallsPerConsole()
+    {
+        var console = site.CreateClient();
+        var link = await console.PostAsJsonAsync("/api/sync/liaison", new { code = await PairingCodeAsync("Pierre", "pierre@exemple.fr"), nom = "3DS" });
+        console.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await link.Content.ReadFromJsonAsync<SyncEndpointsLink>())!.jeton);
+
+        for (int i = 0; i < MonsutaPotaru.Api.SyncEndpoints.ApiCallsPerMinute; i++)
+            Assert.Equal(HttpStatusCode.OK, (await console.GetAsync("/api/sync/compte")).StatusCode);
+        var refused = await console.GetAsync("/api/sync/sauvegardes");
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        Assert.Contains("Trop de demandes de cette console", await refused.Content.ReadAsStringAsync());
     }
 
     private const int SyncEndpointsMax = MonsutaPotaru.Api.SyncEndpoints.MaxSaveBytes;

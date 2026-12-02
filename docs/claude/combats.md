@@ -38,6 +38,12 @@ README : « Combats ».
 - `BattleHub` tient l'état sous `BattleSession.Gate` (le simulateur écrit sur son propre fil) ; les pages lisent par
   `Snapshot` et `Steps` (copies).
 - Ordre des verrous : celui du hub, puis celui de la session, jamais l'inverse.
+- `Leave` relit l'étape sous le verrou du hub : un « Annuler » arrivé pendant que `SubmitTeam` lance le simulateur attend
+  la fin du lancement, puis abandonne (sinon le combat était annulé et le processus Node restait vivant pour toujours).
+  Test : `BattleHubTests.Leave_WhileTheSimulatorStarts...`, avec le crochet interne `BattleHub.Starting`.
+- Limites (constructeur, réglables dans les tests) : `maxBattles` (100) combats en cours sur le site, refus au second
+  `SubmitTeam` qui le lancerait (son équipe n'est pas gardée, il peut réessayer) ; `maxTurns` (300) : `forcetie` envoyé
+  au simulateur dès que `FirstView.Turn` l'atteint (combats sans fin de deux joueurs qui changent de Pokémon).
 - Délai de choix : à partir de la requête + la durée des étapes du tour (`BattleTiming.Playback`).
 - Page : `PlayAsync` ne fait rien quand il n'y a pas d'étape nouvelle (un simple « l'autre a choisi » refermerait le menu
   ouvert sous le clic du joueur).

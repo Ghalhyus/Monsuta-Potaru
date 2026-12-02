@@ -49,7 +49,9 @@ README : « Minecraft (All the Mons, Cobblemon) ». Code : `MonsutaPotaru/Servic
   du joueur et, s'il est membre d'un groupe, rang `owner` / `officer` / `member` dans `ranks`, le groupe et sa
   progression, prise en priorité : `CobblemonSave.Quests`). Facultatifs (`HasProgress`). SNBT lu par `Snbt.cs`
   (ensembles, listes, tableaux typés `[I; …]`, suffixes `L b s d f`, clés entre guillemets ou non, profondeur 64 ; null si
-  illisible). `ftbteams/player/…` n'est jamais envoyé (rien d'utile). Zip piégé : 20 000 entrées, 64 Mo décompressés au plus, taille annoncée vérifiée (`CopyAtMost`).
+  illisible). `ftbteams/player/…` n'est jamais envoyé (rien d'utile). Zip piégé : 20 000 entrées, 64 Mo décompressés au plus, taille annoncée vérifiée (`CopyAtMost`). Fichiers NBT piégés (`Nbt.Read`) : 32 Mo décompressés au plus (gzip lu par morceaux), un million de valeurs au plus
+  par fichier ; `NbtCompound` indexé par nom (lecture linéaire même avec des centaines de milliers de noms) ; chaque boîte
+  du PC cherchée une seule fois. Une forme inconnue de PKHeX n'entre pas dans le cache des formes (`FormIndex`).
 - `Write()` : le zip rendu au joueur, seulement `pokemon/…` (avec les `.dat.old`). `level.dat` et `stats` ne sont jamais
   rendus : le joueur a pu rejouer, ses fichiers seraient remplacés par une vieille copie.
 - **Dossier choisi** : `<input type="file" webkitdirectory>` (pas `InputFile` : Blazor enverrait au serveur le nom et la

@@ -102,6 +102,48 @@ public sealed class StoredSaveServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Add_BeyondTheSaveLimit_IsRefused_ForGamesAndWorlds()
+    {
+        // 100 sauvegardes vides déjà stockées (une partie sans Pokémon ne compte pas dans la taille de la collection).
+        using (var db = _db.NewContext())
+        {
+            for (int i = 0; i < 100; i++)
+                db.StoredSaves.Add(new MonsutaPotaru.Data.StoredSave
+                    { OwnerId = "sacha", IdentityKey = $"test:{i}", FileName = $"vide{i}.sav", GameName = "Noir 2" });
+            await db.SaveChangesAsync();
+        }
+
+        var game = await _saves.AddAsync("sacha", "b2.sav", Save());
+        Assert.False(game.Ok);
+        Assert.Equal("Tu as déjà 100 sauvegardes stockées, le maximum : supprimes-en une avant d'en ajouter une autre.", game.Message);
+        var world = await _saves.AddAsync("sacha", "Kantalia.zip", CobblemonTests.World());
+        Assert.Equal(game.Message, world.Message);
+        Assert.Equal(100, (await _saves.ListAsync("sacha")).Count);
+
+        Assert.True((await _saves.AddAsync("ondine", "b2.sav", Save())).Ok); // la limite est par compte
+    }
+
+    [Fact]
+    public async Task Backups_KeepOnlyTheLast20_OfEachSave()
+    {
+        await _saves.AddAsync("sacha", "b2.sav", Save(box: 25));
+        var id = await StoredId("sacha");
+        Assert.True((await _saves.AddAsync("sacha", "autre.sav", Save(sid: 1))).Ok); // sans Pokémon : pas de doublon avec la première
+
+        // Un nom de fichier différent à chaque envoi : chaque copie a son propre nom.
+        for (int i = 1; i <= 25; i++)
+            Assert.True((await _saves.UpdateAsync("sacha", id, $"b2-{i}.sav", Save(hours: 10 + i, box: 25))).Ok);
+        var other = (await _saves.ListAsync("sacha")).Single(s => s.Id != id).Id;
+        Assert.True((await _saves.UpdateAsync("sacha", other, "autre.sav", Save(sid: 1, hours: 11))).Ok);
+
+        var backups = Directory.GetFiles(_db.BackupRoot, "*", SearchOption.AllDirectories).Select(Path.GetFileName).ToList();
+        Assert.Equal(21, backups.Count); // 20 de la première, la seule de l'autre
+        Assert.Contains(backups, b => b!.Contains("_b2-24_")); // la plus récente gardée (version 24, remplacée par la 25)
+        Assert.DoesNotContain(backups, b => b!.Contains("_b2-3_")); // les plus anciennes supprimées
+        Assert.Contains(backups, b => b!.Contains("_autre_"));
+    }
+
+    [Fact]
     public async Task Update_WithAnotherTrainer_IsRefused()
     {
         await _saves.AddAsync("sacha", "b2.sav", Save(box: 25));

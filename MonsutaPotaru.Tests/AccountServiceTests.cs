@@ -105,25 +105,52 @@ public sealed class AccountServiceTests : IDisposable
     public async Task Login_LocksTheAccount_AfterFiveWrongPasswordsInARow()
     {
         var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
-        async Task<int> Failures() => await _users.GetAccessFailedCountAsync((await _users.FindByIdAsync(sacha.Id))!);
+        int Failures() // lu dans la base : les échecs y sont comptés par une requête SQL
+        {
+            using var db = _db.NewContext();
+            return db.Users.Where(u => u.Id == sacha.Id).Select(u => u.AccessFailedCount).Single();
+        }
 
         // 4 échecs, puis le bon mot de passe : le compteur repart à zéro.
         for (int i = 0; i < AccountService.MaxFailedLogins - 1; i++)
             Assert.Null(await _accounts.FindForLoginAsync("sacha@kanto.fr", "Mauvais-1"));
-        Assert.Equal(AccountService.MaxFailedLogins - 1, await Failures());
+        Assert.Equal(AccountService.MaxFailedLogins - 1, Failures());
         Assert.NotNull(await _accounts.FindForLoginAsync("sacha@kanto.fr", Password));
-        Assert.Equal(0, await Failures());
+        Assert.Equal(0, Failures());
 
         // 5 d'affilée : bloqué, même avec le bon mot de passe.
         for (int i = 0; i < AccountService.MaxFailedLogins; i++)
             Assert.Null(await _accounts.FindForLoginAsync("sacha@kanto.fr", "Mauvais-1"));
         Assert.Null(await _accounts.FindForLoginAsync("sacha@kanto.fr", Password));
-        var lockedUntil = await _users.GetLockoutEndDateAsync((await _users.FindByIdAsync(sacha.Id))!);
+        DateTimeOffset? lockedUntil;
+        using (var db = _db.NewContext())
+            lockedUntil = db.Users.Where(u => u.Id == sacha.Id).Select(u => u.LockoutEnd).Single();
         Assert.InRange(lockedUntil!.Value - DateTimeOffset.UtcNow, AccountService.LoginLockout - TimeSpan.FromMinutes(1), AccountService.LoginLockout);
 
         // Blocage passé : le bon mot de passe marche de nouveau.
-        await _users.SetLockoutEndDateAsync((await _users.FindByIdAsync(sacha.Id))!, DateTimeOffset.UtcNow.AddSeconds(-1));
+        using (var db = _db.NewContext())
+            await db.Users.Where(u => u.Id == sacha.Id).ExecuteUpdateAsync(u => u.SetProperty(x => x.LockoutEnd, DateTimeOffset.UtcNow.AddSeconds(-1)));
         Assert.Equal(sacha.Id, (await _accounts.FindForLoginAsync("sacha@kanto.fr", Password))?.Id);
+    }
+
+    [Fact]
+    public async Task Login_ParallelWrongPasswords_AllCount_AndLockTheAccount()
+    {
+        await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite);
+
+        // Connexions envoyées en même temps : chaque requête a lu le compte avant que les autres comptent leur échec.
+        var requests = Enumerable.Range(0, AccountService.MaxFailedLogins + 1).Select(_ => _provider.CreateScope()).ToList();
+        var loaded = new List<ApplicationUser>();
+        foreach (var request in requests)
+            loaded.Add((await request.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>().FindByEmailAsync("sacha@kanto.fr"))!);
+
+        for (int i = 0; i < AccountService.MaxFailedLogins; i++)
+            Assert.NotEqual(PasswordCheck.Ok, await requests[i].ServiceProvider.GetRequiredService<AccountService>().CheckPasswordAsync(loaded[i], "Mauvais-1"));
+        // La dernière, lue avant le blocage, a le bon mot de passe : refusée quand même.
+        Assert.Equal(PasswordCheck.LockedOut,
+            await requests[^1].ServiceProvider.GetRequiredService<AccountService>().CheckPasswordAsync(loaded[^1], Password));
+
+        requests.ForEach(r => r.Dispose());
     }
 
     [Fact]

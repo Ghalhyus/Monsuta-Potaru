@@ -33,6 +33,14 @@ public static class SyncEndpoints
     /// <summary>Essais de code permis par adresse IP et par minute.</summary>
     public const int PairingAttemptsPerMinute = 10;
 
+    /// <summary>
+    /// Limite des autres appels, par jeton de console (par adresse IP sans jeton) : chaque envoi peut écrire une copie de
+    /// sécurité et chaque liste relit toutes les sauvegardes du compte. Une console en use quelques-uns par minute.
+    /// </summary>
+    public const string ApiRateLimit = "api-3ds";
+
+    public const int ApiCallsPerMinute = 60;
+
     /// <summary>Plus grosse sauvegarde acceptée (celles des jeux lus par une 3DS font au plus 1 Mo).</summary>
     public const int MaxSaveBytes = 4 * 1024 * 1024;
 
@@ -90,9 +98,19 @@ public static class SyncEndpoints
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                 }));
+            options.AddPolicy(ApiRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
+                BearerToken(http.Request) is { } token ? $"jeton:{token}" : $"ip:{http.Connection.RemoteIpAddress}",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = ApiCallsPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = (context, token) => new ValueTask(context.HttpContext.Response.WriteAsJsonAsync(
-                new ErrorResponse("Trop d'essais de code : attends une minute et réessaie."), token));
+                new ErrorResponse(context.HttpContext.Request.Path.StartsWithSegments("/api/sync/liaison")
+                    ? "Trop d'essais de code : attends une minute et réessaie."
+                    : "Trop de demandes de cette console : attends une minute et réessaie."), token));
         });
 
     public static IEndpointRouteBuilder MapSyncEndpoints(this IEndpointRouteBuilder app)
@@ -100,11 +118,11 @@ public static class SyncEndpoints
         var api = app.MapGroup("/api/sync");
 
         api.MapPost("/liaison", LinkAsync).RequireRateLimiting(PairingRateLimit);
-        api.MapGet("/compte", AccountAsync);
-        api.MapPost("/sauvegardes", UploadAsync);
-        api.MapGet("/sauvegardes", ListAsync);
-        api.MapPost("/sauvegardes/{id:int}/comparer", CompareAsync);
-        api.MapGet("/sauvegardes/{id:int}", DownloadAsync);
+        api.MapGet("/compte", AccountAsync).RequireRateLimiting(ApiRateLimit);
+        api.MapPost("/sauvegardes", UploadAsync).RequireRateLimiting(ApiRateLimit);
+        api.MapGet("/sauvegardes", ListAsync).RequireRateLimiting(ApiRateLimit);
+        api.MapPost("/sauvegardes/{id:int}/comparer", CompareAsync).RequireRateLimiting(ApiRateLimit);
+        api.MapGet("/sauvegardes/{id:int}", DownloadAsync).RequireRateLimiting(ApiRateLimit);
         return app;
     }
 

@@ -139,13 +139,26 @@ public sealed class BattleHub : IDisposable
     private readonly ILogger logger;
     private readonly Func<IReadOnlyList<int>> newSeed;
 
+    /// <summary>Combats en cours au plus sur tout le site : chacun a son processus Node (quelques dizaines de Mo).</summary>
+    public const int MaxBattles = 100;
+
+    /// <summary>Tour où le combat s'arrête sur une égalité (le simulateur ne le ferait qu'au 1000e, après des heures).</summary>
+    public const int MaxTurns = 300;
+
+    private readonly int maxBattles, maxTurns;
+
     public BattleHub(ShowdownOptions options, ILogger<BattleHub> logger) : this(TimeProvider.System, options, logger) { }
 
     /// <param name="ticking">Faux pour les tests : <see cref="Tick"/> est alors appelé à la main.</param>
     /// <param name="seed">Pour les tests : graine fixe, pour un combat qui se déroule toujours pareil (sinon un coup
     /// critique au hasard peut changer le tour attendu). Par défaut, <see cref="BattleSetup.NewSeed"/>.</param>
-    public BattleHub(TimeProvider time, ShowdownOptions options, ILogger logger, bool ticking = true, IReadOnlyList<int>? seed = null)
+    /// <param name="maxBattles">Combats en cours au plus sur tout le site (un processus Node chacun).</param>
+    /// <param name="maxTurns">Tour où le combat s'arrête sur une égalité (deux joueurs qui ne finissent jamais).</param>
+    public BattleHub(TimeProvider time, ShowdownOptions options, ILogger logger, bool ticking = true, IReadOnlyList<int>? seed = null,
+        int maxBattles = MaxBattles, int maxTurns = MaxTurns)
     {
+        this.maxBattles = maxBattles;
+        this.maxTurns = maxTurns;
         this.time = time;
         this.options = options;
         this.logger = logger;
@@ -259,6 +272,9 @@ public sealed class BattleHub : IDisposable
             {
                 if (session.Stage != BattleStage.TeamBuilding || !session.Involves(userId))
                     return "Ce combat n'attend plus d'équipe.";
+                var otherReady = (session.IsFirst(userId) ? session.SecondTeam : session.FirstTeam) is not null;
+                if (otherReady && sessions.Count(s => s.Stage == BattleStage.Fighting) >= maxBattles)
+                    return "Trop de combats en cours sur le site : réessaie dans un moment.";
                 if (session.IsFirst(userId))
                     (session.FirstTeam, session.FirstIllegal) = (team, illegal);
                 else
@@ -271,8 +287,12 @@ public sealed class BattleHub : IDisposable
         return null;
     }
 
+    /// <summary>Pour les tests : appelé au lancement du simulateur, hub verrouillé.</summary>
+    internal Action<BattleSession>? Starting;
+
     private void Start(BattleSession session)
     {
+        Starting?.Invoke(session);
         try
         {
             var setup = new BattleSetup(session.Format, newSeed(), session.FirstTeam!, session.SecondTeam!);
@@ -307,10 +327,23 @@ public sealed class BattleHub : IDisposable
                 OnRefused(session, errorSide, english);
             else
                 finished = OnSteps(session, chunk);
+            if (!finished && !session.Ending && session.FirstView.Turn >= maxTurns)
+                EndInADraw(session);
         }
         if (finished)
             Finish(session);
         session.Notify();
+    }
+
+    /// <summary>Tour maximal atteint : le simulateur arrête le combat sur une égalité.</summary>
+    private void EndInADraw(BattleSession session)
+    {
+        session.Ending = true;
+        (session.FirstDeadline, session.SecondDeadline) = (null, null);
+        var notice = $"Tour {maxTurns} atteint : le combat s'arrête sur une égalité.";
+        foreach (var (view, steps) in new[] { (session.FirstView, session.FirstSteps), (session.SecondView, session.SecondSteps) })
+            steps.Add(new BattleStep(notice, BattleCue.None, false, view.Scene));
+        session.Simulator!.Send("forcetie");
     }
 
     /// <summary>Nouvelle requête d'un joueur : il a <see cref="BattleTiming.Decision"/> pour choisir, après les animations en attente.</summary>
@@ -463,22 +496,32 @@ public sealed class BattleHub : IDisposable
     /// </summary>
     public void Leave(BattleSession session, string userId, string? reason = null)
     {
-        if (session.Stage == BattleStage.Fighting)
+        bool fighting;
+        lock (gate) // l'étape est relue sous le verrou : un lancement du simulateur en cours (SubmitTeam) se termine d'abord
+        {
+            fighting = session.Stage == BattleStage.Fighting;
+            if (!fighting && !Cancel(session, userId, reason))
+                return;
+        }
+        if (fighting)
         {
             ForceLoss(session, userId, reason ?? $"{session.Me(userId).Pseudo} a quitté le combat.");
             return;
         }
-        lock (gate)
-        {
-            if (session.IsOver || !session.Involves(userId))
-                return;
-            var refused = session.Stage == BattleStage.Requested && !session.IsFirst(userId);
-            session.Stage = BattleStage.Cancelled;
-            session.Notice = reason ?? (refused ? $"{session.Me(userId).Pseudo} a refusé le combat." : $"{session.Me(userId).Pseudo} a annulé le combat.");
-            sessions.Remove(session);
-        }
         session.Notify();
         RequestsChanged?.Invoke(session.Second.UserId);
+    }
+
+    /// <summary>Annule un combat pas encore commencé (hub verrouillé) ; faux s'il n'y avait rien à annuler.</summary>
+    private bool Cancel(BattleSession session, string userId, string? reason)
+    {
+        if (session.IsOver || !session.Involves(userId))
+            return false;
+        var refused = session.Stage == BattleStage.Requested && !session.IsFirst(userId);
+        session.Stage = BattleStage.Cancelled;
+        session.Notice = reason ?? (refused ? $"{session.Me(userId).Pseudo} a refusé le combat." : $"{session.Me(userId).Pseudo} a annulé le combat.");
+        sessions.Remove(session);
+        return true;
     }
 
     /// <summary>Chaque seconde : demandes expirées, et joueurs qui n'ont pas choisi à temps (défaite).</summary>

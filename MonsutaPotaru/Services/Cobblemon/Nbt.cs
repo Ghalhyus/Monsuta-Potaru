@@ -44,10 +44,14 @@ public sealed class NbtList(NbtType elementType, List<INbtTag> items) : INbtTag
     public INbtTag Clone() => new NbtList(ElementType, Items.Select(i => i.Clone()).ToList());
 }
 
-/// <summary>Ensemble de valeurs nommées, dans l'ordre du fichier (gardé à la réécriture).</summary>
+/// <summary>
+/// Ensemble de valeurs nommées, dans l'ordre du fichier (gardé à la réécriture). Index par nom : un fichier envoyé avec des
+/// centaines de milliers de noms se lit en temps linéaire (une recherche dans la liste à chaque nom serait quadratique).
+/// </summary>
 public sealed class NbtCompound : INbtTag
 {
     private readonly List<KeyValuePair<string, INbtTag>> _entries = [];
+    private readonly Dictionary<string, int> _index = new(StringComparer.Ordinal);
 
     public NbtType Type => NbtType.Compound;
     public IEnumerable<KeyValuePair<string, INbtTag>> Entries => _entries;
@@ -55,20 +59,35 @@ public sealed class NbtCompound : INbtTag
 
     public INbtTag? this[string name]
     {
-        get => _entries.FirstOrDefault(e => e.Key == name).Value;
+        get => _index.TryGetValue(name, out var index) ? _entries[index].Value : null;
         set
         {
-            var index = _entries.FindIndex(e => e.Key == name);
+            var found = _index.TryGetValue(name, out var index);
             if (value is null)
             {
-                if (index >= 0) _entries.RemoveAt(index);
+                if (found) Remove(index);
             }
-            else if (index >= 0) _entries[index] = new(name, value);
-            else _entries.Add(new(name, value));
+            else if (found) _entries[index] = new(name, value);
+            else Add(name, value);
         }
     }
 
-    public bool Contains(string name) => _entries.Exists(e => e.Key == name);
+    private void Add(string name, INbtTag value)
+    {
+        _index[name] = _entries.Count;
+        _entries.Add(new(name, value));
+    }
+
+    /// <summary>Retire une valeur ; celles qui la suivaient reculent d'un rang.</summary>
+    private void Remove(int index)
+    {
+        _index.Remove(_entries[index].Key);
+        _entries.RemoveAt(index);
+        for (int i = index; i < _entries.Count; i++)
+            _index[_entries[i].Key] = i;
+    }
+
+    public bool Contains(string name) => _index.ContainsKey(name);
 
     public NbtCompound? Compound(string name) => this[name] as NbtCompound;
     public NbtList? List(string name) => this[name] as NbtList;
@@ -90,7 +109,7 @@ public sealed class NbtCompound : INbtTag
     {
         var copy = new NbtCompound();
         foreach (var (key, tag) in _entries)
-            copy._entries.Add(new(key, tag.Clone()));
+            copy.Add(key, tag.Clone());
         return copy;
     }
 }
@@ -104,24 +123,43 @@ public static class Nbt
     /// <summary>Profondeur maximale (comme Minecraft) : un fichier trafiqué ne fait pas déborder la pile.</summary>
     private const int MaxDepth = 512;
 
+    /// <summary>
+    /// Taille d'un fichier décompressé et nombre de valeurs qu'il peut porter : un fichier piégé (quelques Ko de gzip qui
+    /// donnent des gigaoctets, ou des millions de valeurs vides) ne fait pas déborder la mémoire. Un vrai PC de 100 boîtes
+    /// pleines reste loin dessous.
+    /// </summary>
+    private const int MaxPlainBytes = 32 * 1024 * 1024;
+    private const int MaxValues = 1_000_000;
+
     public static bool IsGzip(ReadOnlySpan<byte> data) => data.Length >= 2 && data[0] == 0x1F && data[1] == 0x8B;
 
     /// <summary>Ensemble racine d'un fichier, compressé en gzip ou non ; une erreur si ce n'est pas du NBT.</summary>
     public static NbtCompound Read(byte[] data)
     {
         if (IsGzip(data))
-        {
-            using var gzip = new GZipStream(new MemoryStream(data), CompressionMode.Decompress);
-            using var plain = new MemoryStream();
-            gzip.CopyTo(plain);
-            data = plain.ToArray();
-        }
+            data = Gunzip(data);
         var reader = new BinaryReaderBE(data);
         if ((NbtType)reader.Byte() != NbtType.Compound)
             throw new InvalidDataException("Le fichier ne commence pas par un ensemble NBT.");
         reader.String(); // nom de la racine (vide)
         var root = (NbtCompound)ReadPayload(reader, NbtType.Compound, 0);
         return root;
+    }
+
+    /// <summary>Décompresse au plus <see cref="MaxPlainBytes"/> octets ; une erreur au-delà.</summary>
+    private static byte[] Gunzip(byte[] data)
+    {
+        using var gzip = new GZipStream(new MemoryStream(data), CompressionMode.Decompress);
+        using var plain = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = gzip.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            if (plain.Length + read > MaxPlainBytes)
+                throw new InvalidDataException("Fichier NBT trop gros une fois décompressé.");
+            plain.Write(buffer, 0, read);
+        }
+        return plain.ToArray();
     }
 
     /// <summary>Écrit l'ensemble racine (nom vide), compressé en gzip si <paramref name="gzip"/>.</summary>
@@ -144,6 +182,8 @@ public static class Nbt
     {
         if (depth > MaxDepth)
             throw new InvalidDataException("Fichier NBT trop imbriqué.");
+        if (++r.Values > MaxValues)
+            throw new InvalidDataException("Fichier NBT avec trop de valeurs.");
         return type switch
         {
             NbtType.Byte => new NbtValue(type, (sbyte)r.Byte()),
@@ -263,6 +303,9 @@ public static class Nbt
         private int _pos;
 
         public int Remaining => data.Length - _pos;
+
+        /// <summary>Valeurs lues jusqu'ici (limite <see cref="MaxValues"/>).</summary>
+        public int Values { get; set; }
 
         public ReadOnlySpan<byte> Bytes(int count)
         {

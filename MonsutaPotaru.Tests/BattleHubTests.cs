@@ -101,6 +101,70 @@ public sealed class BattleHubTests : IDisposable
     }
 
     [Fact]
+    public void Leave_WhileTheSimulatorStarts_ForfeitsInsteadOfLeavingItRunning()
+    {
+        var (session, _) = _hub.Request(Sacha, Ondine, Format);
+        Assert.Null(_hub.Accept(session!, "ondine"));
+        Assert.Null(_hub.SubmitTeam(session!, "sacha", Team("Sacha", "vert-feuille.sav"), 0));
+
+        // « Annuler le combat » arrive pendant que le simulateur se lance (le hub est alors verrouillé).
+        Thread? leaving = null;
+        _hub.Starting = _ =>
+        {
+            leaving = new Thread(() => _hub.Leave(session!, "sacha"));
+            leaving.Start();
+            leaving.Join(TimeSpan.FromMilliseconds(300)); // bloqué par le verrou : il passera après le lancement
+        };
+        Assert.Null(_hub.SubmitTeam(session!, "ondine", Team("Ondine", "rouge-feu.sav"), 0));
+        Assert.True(leaving!.Join(TimeSpan.FromSeconds(10)));
+
+        // Le combat avait commencé : c'est un abandon, le simulateur finit le combat et s'arrête.
+        WaitUntil(() => session!.Stage == BattleStage.Done, "fin du combat");
+        Assert.Equal(BattleOutcome.Lost, session!.Snapshot("sacha").Outcome);
+    }
+
+    [Fact]
+    public void Battles_AreLimitedOnTheWholeSite()
+    {
+        using var hub = new BattleHub(_time, BattleTests.Showdown(), NullLogger.Instance, ticking: false, seed: [1, 2, 3, 4], maxBattles: 1);
+        BattleSession Ready(BattleParty first, BattleParty second)
+        {
+            var (session, _) = hub.Request(first, second, Format);
+            Assert.Null(hub.Accept(session!, second.UserId));
+            Assert.Null(hub.SubmitTeam(session!, first.UserId, Team(first.Pseudo, "vert-feuille.sav"), 0));
+            return session!;
+        }
+        var one = Ready(Sacha, Ondine);
+        Assert.Null(hub.SubmitTeam(one, "ondine", Team("Ondine", "rouge-feu.sav"), 0));
+        var two = Ready(new("pierre", "Pierre", 3, "Vert Feuille"), new("flora", "Flora", 4, "Rouge Feu"));
+
+        Assert.Equal("Trop de combats en cours sur le site : réessaie dans un moment.",
+            hub.SubmitTeam(two, "flora", Team("Flora", "rouge-feu.sav"), 0));
+        Assert.Equal(BattleStage.TeamBuilding, two.Stage);
+
+        BattleHub.Forfeit(one, "sacha"); // un combat se termine : la place se libère
+        WaitUntil(() => one.Stage == BattleStage.Done, "fin du premier combat");
+        Assert.Null(hub.SubmitTeam(two, "flora", Team("Flora", "rouge-feu.sav"), 0));
+        Assert.Equal(BattleStage.Fighting, two.Stage);
+    }
+
+    [Fact]
+    public void Battle_EndsInADraw_AtTheTurnLimit()
+    {
+        using var hub = new BattleHub(_time, BattleTests.Showdown(), NullLogger.Instance, ticking: false, seed: [1, 2, 3, 4], maxTurns: 2);
+        var (session, _) = hub.Request(Sacha, Ondine, Format);
+        Assert.Null(hub.Accept(session!, "ondine"));
+        Assert.Null(hub.SubmitTeam(session!, "sacha", Team("Sacha", "vert-feuille.sav"), 0));
+        Assert.Null(hub.SubmitTeam(session!, "ondine", Team("Ondine", "rouge-feu.sav"), 0));
+        WaitUntil(() => ReadyToChoose(session!, "sacha") && ReadyToChoose(session!, "ondine"), "premières requêtes");
+
+        Assert.Null(BattleHub.Choose(session!, "sacha", BattleChoice.Move(1)));
+        Assert.Null(BattleHub.Choose(session!, "ondine", BattleChoice.Move(1)));
+        WaitUntil(() => session!.Stage == BattleStage.Done, "égalité au tour 2");
+        Assert.Equal(BattleOutcome.Draw, session!.Snapshot("sacha").Outcome);
+    }
+
+    [Fact]
     public void Forfeit_TheOtherWins()
     {
         var session = Fighting();

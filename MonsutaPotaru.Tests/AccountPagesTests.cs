@@ -68,6 +68,26 @@ public sealed class AccountPagesTests : PageTestContext
     // ---------- Mes sauvegardes ----------
 
     [Fact]
+    public async Task Saves_SecondClickWhileBusy_IsIgnored()
+    {
+        Assert.True((await Services.GetRequiredService<StoredSaveService>().AddAsync("sacha", "noir2.sav", SaveSessionTests.CreateBw2Save())).Ok);
+        // Téléchargement jamais terminé : la première opération reste en cours.
+        JSInterop.SetupVoid("downloadFileFromStream", _ => true);
+        int Downloads() => JSInterop.Invocations.Count(i => i.Identifier == "downloadFileFromStream");
+        var cut = Render<Saves>();
+        cut.WaitForText("noir2.sav");
+
+        _ = cut.Buttons("Télécharger")[0].ClickAsync(new());
+        for (var wait = 0; Downloads() == 0 && wait < 150; wait++)
+            await Task.Delay(100);
+        Assert.Equal(1, Downloads());
+
+        // Second clic envoyé au serveur malgré le bouton grisé : il ne relance rien.
+        await cut.Buttons("Télécharger")[0].ClickAsync(new()).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, Downloads());
+    }
+
+    [Fact]
     public async Task Saves_AddUpdateDownloadDelete()
     {
         var cut = Render<Saves>();

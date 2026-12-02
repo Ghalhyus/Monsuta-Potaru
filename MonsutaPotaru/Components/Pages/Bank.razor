@@ -532,6 +532,8 @@
 
     private async Task LoadSave(InputFileChangeEventArgs e)
     {
+        if (busy)
+            return;
         busy = true;
         try
         {
@@ -547,6 +549,8 @@
     /// <summary>Dossier d'un monde Minecraft choisi dans le navigateur (seuls ses fichiers utiles, déjà vérifiés).</summary>
     private async Task LoadWorld(WorldFolderPicker.WorldFolder world)
     {
+        if (busy)
+            return;
         busy = true;
         try { await LoadData(world.Zip, world.FileName); }
         finally { busy = false; }
@@ -745,6 +749,8 @@
 
     private async Task Commit()
     {
+        if (busy)
+            return; // second clic arrivé pendant la validation (le bouton grisé n'arrête pas un événement envoyé au serveur)
         busy = true;
         try
         {

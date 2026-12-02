@@ -148,10 +148,12 @@ public sealed partial class CobblemonSave
         _partySlots = Enumerable.Range(0, slotCount).Select(i => Read(party, $"Slot{i}")).ToArray();
 
         var boxCount = (int)Math.Clamp(pc.Integer("BoxCount") ?? 0, 0, 10_000);
-        _boxes = Enumerable.Range(0, boxCount)
-            .Select(b => Enumerable.Range(0, BoxSize).Select(s => pc.Compound($"Box{b}") is { } box ? Read(box, $"Slot{s}") : null).ToArray())
-            .ToArray();
+        _boxes = Enumerable.Range(0, boxCount).Select(b => ReadBox(pc.Compound($"Box{b}"))).ToArray();
     }
+
+    /// <summary>Les cases d'une boîte du PC (toutes vides si la boîte manque).</summary>
+    private static CobblemonPokemon?[] ReadBox(NbtCompound? box) =>
+        Enumerable.Range(0, BoxSize).Select(s => box is null ? null : Read(box, $"Slot{s}")).ToArray();
 
     private static CobblemonPokemon? Read(NbtCompound parent, string key) =>
         parent.Compound(key) is { } nbt && nbt.String("Species") is { Length: > 0 } ? new CobblemonPokemon(nbt) : null;

@@ -494,7 +494,12 @@ else
         await Reload();
     }
 
-    private void ColumnsChanged() => listVersion++;
+    /// <summary>Valeur du curseur bornée ici : le min et le max du HTML n'arrêtent pas une valeur envoyée à la main.</summary>
+    private void ColumnsChanged()
+    {
+        columns = GridColumns.Clamp(columns);
+        listVersion++;
+    }
 
     /// <summary>Choix au curseur ; revenir à la valeur de la fenêtre rend la main à sa largeur.</summary>
     private void RememberColumns() =>

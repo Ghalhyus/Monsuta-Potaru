@@ -253,6 +253,16 @@ public sealed class CobblemonPokemon(NbtCompound nbt)
 
     private static readonly Dictionary<(ushort, string), byte> FormCache = [];
 
+    /// <summary>Nombre de formes gardées en cache (tests : une forme envoyée par un joueur ne doit pas s'y ajouter).</summary>
+    internal static int CachedForms
+    {
+        get
+        {
+            lock (FormCache)
+                return FormCache.Count;
+        }
+    }
+
     /// <summary>Forme de PKHeX en 9e génération qui porte ce nom (<see cref="FormKey"/>, « Alola ») ; 0 si aucune.</summary>
     private static byte FormIndex(ushort species, string formKey)
     {
@@ -263,7 +273,9 @@ public sealed class CobblemonPokemon(NbtCompound nbt)
             var names = FormConverter.GetFormList(species, English.types, English.forms, GameInfo.GenderSymbolASCII, FormContext);
             var wanted = Key(formKey);
             var index = Array.FindIndex(names, n => Key(n) == wanted);
-            return FormCache[(species, formKey)] = (byte)Math.Max(0, index);
+            if (index < 0)
+                return 0; // forme inconnue de PKHeX (identifiant venu du fichier envoyé) : pas gardée, le cache reste borné
+            return FormCache[(species, formKey)] = (byte)index;
         }
     }
 

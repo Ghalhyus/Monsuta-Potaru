@@ -37,3 +37,21 @@
 ## Audit du code par Claude
 
 - Plugin retenu : « Claude Security » (Anthropic, annuaire des plugins), installé par l'utilisateur.
+- Lancé par `/claude-security` (menu : scanner le code, scanner des changements, trier, proposer des correctifs). Scan du
+  2026-12-02 sur `MonsutaPotaru` (effort `medium`, 393 fichiers) : 34 failles vérifiées, 14 moyennes, 20 faibles. Rapport
+  dans `CLAUDE-SECURITY-<date>/` à la racine (ignoré par Git grâce à son `.gitignore`). Coûteux (75 chercheurs, des heures
+  avec les reprises) : un scan arrêté reprend par `/claude-security continue the scan`, dans la même session, sans
+  changer de commit.
+- **Corrigées** (14 moyennes, une par test qui les reproduit) : fichiers NBT piégés (`minecraft.md`), 100 sauvegardes par
+  compte et 20 copies de sécurité par sauvegarde (README, « Mes sauvegardes »), 60 appels par minute et par jeton sur
+  l'API 3DS, copies écrites hors des transactions et second clic ignoré (`Bank.razor`, `Saves.razor`), blocage de
+  connexion en SQL (`AccountService.CheckPasswordAsync`), combats : annulation pendant le lancement du simulateur,
+  100 combats au plus, égalité au tour 300 (`combats.md`), colonnes bornées par le serveur (`Collection.razor`,
+  `CollectionPicker.razor`).
+- **Restent** les 20 faibles du rapport (F15 à F34), dont : remplacement du Pokémon pendant un échange (empreinte sans
+  l'espèce), adresse mail révélée par le changement d'adresse et la durée de connexion, redirection `ReturnUrl=//…`,
+  visibilité vérifiée une seule fois (collection, parc, échecs, demande de combat), jetons 3DS gardés après un
+  changement de mot de passe, valeurs de la 3DS écrites telles quelles dans les journaux, GET `/combats` qui fait
+  abandonner.
+- Piège des tests : les échecs de connexion s'écrivent en SQL, l'utilisateur chargé par `UserManager` dans le même
+  contexte reste ancien ; un test les relit avec un nouveau contexte (`AccountServiceTests`).

@@ -25,7 +25,7 @@ public sealed record StoredSaveInfo(
     public string ServerChanges => StoredSaveService.DescribeServerChanges(WithdrawnOnServer, ItemsChangedOnServer, PokemonTradedOnServer, GtsChangedOnServer);
 }
 
-public enum StoreStatus { Ok, Invalid, AlreadyStored, NotFound, WrongTrainer, OlderPlayTime, ModifiedOnServer, Conflict, CollectionFull, Duplicate }
+public enum StoreStatus { Ok, Invalid, AlreadyStored, NotFound, WrongTrainer, OlderPlayTime, ModifiedOnServer, Conflict, CollectionFull, Duplicate, SaveLimit }
 
 /// <param name="OldPlayTime">Pour <see cref="StoreStatus.OlderPlayTime"/> : temps de jeu de la version stockée (secondes).</param>
 /// <param name="NewPlayTime">Pour <see cref="StoreStatus.OlderPlayTime"/> : temps de jeu du fichier envoyé (secondes).</param>
@@ -58,6 +58,21 @@ public sealed class StoredSaveService(
     public const int MaxFileBytes = 8 * 1024 * 1024;
 
     public const string TooBigMessage = "Fichier trop gros (plus de 8 Mo) : ce n'est pas une sauvegarde Pokémon.";
+
+    /// <summary>
+    /// Sauvegardes et mondes stockés par compte, au plus : la taille de la collection ne compte que les Pokémon, une partie
+    /// vide passerait toujours (chacune garde son fichier en base, jusqu'à 8 Mo).
+    /// </summary>
+    public const int MaxSavesPerAccount = 100;
+
+    public static readonly string SaveLimitMessage =
+        $"Tu as déjà {MaxSavesPerAccount} sauvegardes stockées, le maximum : supprimes-en une avant d'en ajouter une autre.";
+
+    /// <summary>Refus d'une nouvelle sauvegarde quand le compte en a déjà <see cref="MaxSavesPerAccount"/> ; null sinon.</summary>
+    private static async Task<StoreResult?> SaveLimitRefusalAsync(ApplicationDbContext db, string ownerId) =>
+        await db.StoredSaves.CountAsync(s => s.OwnerId == ownerId) >= MaxSavesPerAccount
+            ? new(StoreStatus.SaveLimit, SaveLimitMessage)
+            : null;
 
     /// <summary>Contenu d'un fichier choisi dans le navigateur, refusé au-delà de <see cref="MaxFileBytes"/>.</summary>
     public static async Task<byte[]> ReadUploadAsync(Microsoft.AspNetCore.Components.Forms.IBrowserFile file)
@@ -117,6 +132,8 @@ public sealed class StoredSaveService(
             .Select(s => new SaveHolder(s.OwnerId, s.FileName)).FirstOrDefaultAsync();
         if (holder is not null)
             return new(StoreStatus.AlreadyStored, AlreadyStoredMessage(holder, ownerId, "Utilise « Mettre à jour » pour la remplacer."));
+        if (await SaveLimitRefusalAsync(db, ownerId) is { } limit)
+            return limit;
 
         // Partie déjà modifiée par le serveur, puis supprimée : on ne peut la renvoyer que dans la version rendue ou plus avancée.
         var modification = await db.SaveModifications.FindAsync(identity.Key);
@@ -184,6 +201,8 @@ public sealed class StoredSaveService(
         if (VersionRefusal(modification, save, identity, data, acceptOlder) is { } refusal)
             return refusal;
 
+        // Copie écrite avant la transaction : aucune écriture de fichier attendue pendant que la base est verrouillée.
+        await WriteBackupAsync(ownerId, save, "remplacee");
         await using var tx = await db.Database.BeginTransactionAsync();
 
         // Seule la différence avec la version stockée compte ; une version avec moins de Pokémon passe toujours.
@@ -191,7 +210,6 @@ public sealed class StoredSaveService(
         if (CollectionCapacity.Exceeds(usage, usage.Used - save.PokemonCount + pokemon.Count))
             return new(StoreStatus.CollectionFull, CollectionCapacity.SaveFullMessage(usage, pokemon.Count, save.PokemonCount));
 
-        await WriteBackupAsync(ownerId, save, "remplacee");
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
         var now = DateTime.UtcNow;
         Fill(save, sav, identity, fileName, data, now);
@@ -593,6 +611,8 @@ public sealed class StoredSaveService(
             .Select(s => new SaveHolder(s.OwnerId, s.FileName)).FirstOrDefaultAsync();
         if (holder is not null)
             return new(StoreStatus.AlreadyStored, AlreadyStoredMessage(holder, ownerId, "Utilise « Mettre à jour » pour le remplacer."));
+        if (await SaveLimitRefusalAsync(db, ownerId) is { } limit)
+            return limit;
 
         var pokemon = world.AllWithLocation().ToList();
         if (await WorldDuplicateRefusalAsync(db, ownerId, pokemon, exceptSaveId: null) is { } duplicate)
@@ -648,12 +668,12 @@ public sealed class StoredSaveService(
                 $"Ce monde a moins de temps de jeu que la version stockée ({SaveIdentity.FormatPlayTime(save.PlayTimeSeconds)} → {SaveIdentity.FormatPlayTime(playTime)}) : c'est peut-être une ancienne copie.",
                 save.PlayTimeSeconds, playTime);
 
+        await WriteBackupAsync(ownerId, save, "remplacee"); // avant la transaction, comme pour un jeu
         await using var tx = await db.Database.BeginTransactionAsync();
         var usage = await CollectionCapacity.GetUsageAsync(db, ownerId);
         if (CollectionCapacity.Exceeds(usage, usage.Used - save.PokemonCount + pokemon.Count))
             return new(StoreStatus.CollectionFull, CollectionCapacity.SaveFullMessage(usage, pokemon.Count, save.PokemonCount));
 
-        await WriteBackupAsync(ownerId, save, "remplacee");
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
         var now = DateTime.UtcNow;
         FillWorld(save, world, fileName, now);
@@ -717,12 +737,13 @@ public sealed class StoredSaveService(
         save.PokemonCount = position;
     }
 
+    /// <summary>Copie de sécurité d'une sauvegarde stockée ; seules ses <see cref="BankService.KeptBackups"/> dernières sont gardées.</summary>
     internal async Task WriteBackupAsync(string ownerId, StoredSave save, string suffix)
     {
         var dir = BankService.BackupDirectory(config, env, ownerId);
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
         var name = Path.GetFileNameWithoutExtension(save.FileName);
         var ext = Path.GetExtension(save.FileName);
-        await File.WriteAllBytesAsync(Path.Combine(dir, $"{stamp}_{name}_stockee-{suffix}{ext}"), save.Data);
+        await BankService.WriteBackupAsync(dir, $"s{save.Id}", $"{stamp}_{name}_stockee-{suffix}{ext}", save.Data);
     }
 }

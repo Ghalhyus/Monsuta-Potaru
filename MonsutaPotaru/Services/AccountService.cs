@@ -125,27 +125,44 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     /// les mauvais mots de passe des pages du compte (adresse, mot de passe, suppression) s'ajoutent à ceux de la connexion.
     /// Un compte bloqué est refusé même avec le bon mot de passe. Message à afficher : <see cref="PasswordCheckMessage"/>.
     /// </summary>
+    /// <remarks>
+    /// Les échecs et le blocage s'écrivent en une requête SQL chacun, et le blocage est relu dans la base : des connexions
+    /// envoyées en même temps lisent toutes le compte avant les échecs des autres (Identity, qui réécrit l'utilisateur lu, n'en
+    /// compterait qu'un, et laisserait passer le bon mot de passe d'une requête lue avant le blocage).
+    /// </remarks>
     public async Task<PasswordCheck> CheckPasswordAsync(ApplicationUser user, string password)
     {
         var correct = await userManager.CheckPasswordAsync(user, password);
-        if (await userManager.IsLockedOutAsync(user))
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var account = db.Users.Where(u => u.Id == user.Id);
+        var now = DateTimeOffset.UtcNow;
+        if (await IsLockedOutAsync(account, now))
         {
             logger.LogWarning("Compte {User} bloqué : mot de passe refusé.", user.Id);
             return PasswordCheck.LockedOut;
         }
         if (!correct)
         {
-            await userManager.AccessFailedAsync(user);
-            if (!await userManager.IsLockedOutAsync(user))
+            await account.ExecuteUpdateAsync(u => u.SetProperty(x => x.AccessFailedCount, x => x.AccessFailedCount + 1));
+            var locked = await account.Where(u => u.LockoutEnabled && u.AccessFailedCount >= MaxFailedLogins)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.LockoutEnd, now + LoginLockout).SetProperty(x => x.AccessFailedCount, 0));
+            user.AccessFailedCount++; // l'utilisateur chargé suit la base : la page peut encore l'enregistrer
+            if (locked == 0)
                 return PasswordCheck.Wrong;
+            (user.LockoutEnd, user.AccessFailedCount) = (now + LoginLockout, 0);
             logger.LogWarning("Compte {User} : {Count} mauvais mots de passe, compte bloqué {Minutes} minutes.",
                 user.Id, MaxFailedLogins, LoginLockout.TotalMinutes);
             return PasswordCheck.LockedOut;
         }
-        if (await userManager.GetAccessFailedCountAsync(user) > 0)
-            await userManager.ResetAccessFailedCountAsync(user);
+        await account.Where(u => u.AccessFailedCount > 0).ExecuteUpdateAsync(u => u.SetProperty(x => x.AccessFailedCount, 0));
+        user.AccessFailedCount = 0;
         return PasswordCheck.Ok;
     }
+
+    /// <summary>Blocage du compte lu dans la base (pas dans l'utilisateur chargé par la requête, peut-être d'avant le blocage).</summary>
+    private static async Task<bool> IsLockedOutAsync(IQueryable<ApplicationUser> account, DateTimeOffset now) =>
+        (await account.Select(u => new { u.LockoutEnabled, u.LockoutEnd }).SingleAsync()) is { LockoutEnabled: true, LockoutEnd: { } end }
+        && end > now;
 
     /// <summary>
     /// Message d'un mot de passe refusé sur les pages du compte. Le compte est celui de la personne connectée : on peut lui
