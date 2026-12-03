@@ -11,6 +11,7 @@
      draggable="@(CanDrag ? "true" : "false")"
      data-drag-count="@(DragCount > 1 ? DragCount : null)"
      @onclick="Click"
+     @ondblclick="OnDoubleClick"
      @onkeydown="KeyDown"
      @ondragstart="OnDragStart"
      @ondragend="OnDragEnd"
@@ -49,6 +50,8 @@
     [Parameter] public string? Class { get; set; }
     /// <summary>Les touches Ctrl / Cmd / Maj servent à la sélection multiple.</summary>
     [Parameter] public EventCallback<MouseEventArgs> OnClick { get; set; }
+    /// <summary>Double clic (« Dépôt / Retrait » : la fiche du Pokémon). Précédé de deux <see cref="OnClick"/>.</summary>
+    [Parameter] public EventCallback OnDoubleClick { get; set; }
 
     /// <summary>La case peut être prise et déplacée.</summary>
     [Parameter] public bool Draggable { get; set; }

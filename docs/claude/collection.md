@@ -61,4 +61,15 @@ README : « Filtres de « Ma collection » », « Mode compact de « Ma collecti
   plus), gardé par identifiant tant que `Session.Save` (ou `Session.Minecraft`) est le même objet (`checkedSave` ; `Reset` et un nouveau
   chargement créent un autre `SaveFile` : le cache repart de zéro). Sans sauvegarde : rien n'est grisé.
 - Gris : `PokemonSlot Locked` (style commun, voir `parc.md`). Un clic affiche la raison (`Show`), sans sélectionner ;
-  Maj+clic, « Tout sélectionner », le glisser et « Retirer les N » sautent les grisés.
+  Maj+clic, « Tout sélectionner », le glisser et « Retirer (N) » sautent les grisés. Le double clic ouvre quand même sa fiche.
+
+## « Dépôt / Retrait » : disposition
+- Trois colonnes : sauvegarde, stockage interne, modifications en attente (`PendingChanges` : déposés puis retirés, une
+  `PokemonSlot` par Pokémon dans `.pending-item`, bouton `.pending-undo` « × » qui annule ; « Valider » / « Tout annuler »
+  dessous). Un déposé se lit dans `PendingDeposit` (case d'origine dans le titre), un retiré dans sa case de la sauvegarde.
+- Plus de vue « Détails » : « Déposer (N) » / « Retirer (N) » sont dans la barre de chaque boîte (sélection sans les
+  verrouillés, grisés, déjà retirés). La fiche (`PokemonCard`, seule avec « Fermer », fenêtre `.collection-dialog`)
+  s'ouvre au double clic (`PokemonSlot.OnDoubleClick`) : un double clic envoie d'abord deux clics, donc il ne doit rien
+  faire d'irréversible au clic (d'où le « × » plutôt qu'un clic pour annuler) ; `.slot` en `user-select: none` (sinon
+  surlignée). Pas de téléchargement du `.pkX` sur cette page (« Ma collection » le propose). bUnit : `DoubleClickAsync`
+  ne déclenche que `dblclick`, sans les deux clics.

@@ -46,10 +46,20 @@ public sealed class BankPageTests : PageTestContext
     }
 
     private static IReadOnlyList<AngleSharp.Dom.IElement> SaveSlots(IRenderedComponent<Bank> cut) =>
-        cut.FindAll("section:first-child .box-grid .slot");
+        cut.FindAll(".row > section:first-child .box-grid .slot");
 
     private static IReadOnlyList<AngleSharp.Dom.IElement> BankSlots(IRenderedComponent<Bank> cut) =>
         cut.FindAll(".bank-zone .box-grid .slot");
+
+    /// <summary>Pokémon déposés ou retirés en attente (colonne de droite), dans l'ordre : déposés, puis retirés.</summary>
+    private static IReadOnlyList<AngleSharp.Dom.IElement> PendingSlots(IRenderedComponent<Bank> cut) =>
+        cut.FindAll(".pending-item .slot");
+
+    /// <summary>Texte des boutons de la fiche ouverte par un double clic.</summary>
+    private static List<string> CardButtons(IRenderedComponent<Bank> cut) =>
+        cut.Find(".collection-dialog").QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ToList();
+
+    private const string NothingPending = "Les Pokémon que tu déposes ou retires apparaissent ici";
 
     [Fact]
     public async Task WithoutStoredSave_PointsToMySaves_AndNoFileCanBeChosen()
@@ -120,23 +130,45 @@ public sealed class BankPageTests : PageTestContext
         var cut = await RenderWithSave();
         var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
 
-        // Un Pokémon : sa fiche, son dépôt, l'annulation
-        await SaveSlots(cut)[0].ClickAsync(new());
-        cut.WaitForText("Déposer dans le stockage interne");
-        await cut.Click("Déposer dans le stockage interne");
-        cut.WaitForText("Modifications en attente");
-        await cut.Click("annuler");
-        Assert.DoesNotContain("Modifications en attente", cut.Text());
+        // La fiche d'un Pokémon s'ouvre au double clic, seule (aucun bouton d'action), et se referme
+        Assert.Contains(NothingPending, cut.Text());
+        await SaveSlots(cut)[0].DoubleClickAsync(new());
+        Assert.Contains("Pikachu", cut.Find(".collection-dialog .pokemon-card").TextContent);
+        Assert.Equal(["Fermer"], CardButtons(cut));
+        await cut.Find(".collection-backdrop").ClickAsync(new());
+        Assert.Empty(cut.FindAll(".collection-dialog"));
+        await SaveSlots(cut)[0].DoubleClickAsync(new());
+        await cut.Click("Fermer");
+        Assert.Empty(cut.FindAll(".collection-dialog"));
 
-        // Deux Pokémon (Ctrl+clic), déposés puis validés ; pas d'autre sauvegarde tant que c'est en attente
+        // Un Pokémon déposé : dans la colonne de droite, sa fiche au double clic, « × » l'annule
+        Assert.True(cut.Button("Déposer (0)").HasAttribute("disabled"));
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("Déposer (1)");
+        cut.WaitForText("1 dépôt ajouté");
+        Assert.Contains("⬆ Déposés (1)", cut.Text());
+        var deposited = Assert.Single(PendingSlots(cut));
+        Assert.Matches(@"^Pikachu N\.20 \(vient de .+, case 1\)$", deposited.GetAttribute("title"));
+        await deposited.DoubleClickAsync(new());
+        Assert.Contains("Pikachu", cut.Find(".collection-dialog").TextContent);
+        await cut.Click("Fermer");
+        await cut.Find(".pending-undo").ClickAsync(new());
+        Assert.Empty(PendingSlots(cut));
+        Assert.Contains(NothingPending, cut.Text());
+        Assert.Equal(2, SaveSlots(cut).Count(s => s.GetAttribute("title") is { Length: > 0 })); // revenu dans sa boîte
+
+        // Deux Pokémon (Ctrl+clic ajoute et retire, Maj+clic pour une plage), déposés puis validés ; pas d'autre sauvegarde tant que c'est en attente
         await SaveSlots(cut)[0].ClickAsync(new());
         await SaveSlots(cut)[1].ClickAsync(new MouseEventArgs { CtrlKey = true });
-        cut.WaitForText("2 Pokémon sélectionnés");
-        await cut.Click("Désélectionner");
+        cut.WaitForText("Déposer (2)");
+        await SaveSlots(cut)[1].ClickAsync(new MouseEventArgs { CtrlKey = true });
+        cut.WaitForText("Déposer (1)");
         await SaveSlots(cut)[0].ClickAsync(new());
         await SaveSlots(cut)[1].ClickAsync(new MouseEventArgs { ShiftKey = true });
-        await cut.Click("Déposer les 2");
+        await cut.Click("Déposer (2)");
         cut.WaitForText("2 dépôts ajoutés");
+        Assert.Equal(2, PendingSlots(cut).Count);
+        Assert.Equal("2", cut.Find(".col-xl-3 .block-count").TextContent);
         Assert.DoesNotContain("en attente)", cut.Find(".capacity").TextContent); // la collection garde sa taille
         Assert.True(cut.Find("#bank-save").HasAttribute("disabled"));
         Assert.Contains("Valide ou annule les modifications en attente pour changer de sauvegarde.", cut.Text());
@@ -155,29 +187,37 @@ public sealed class BankPageTests : PageTestContext
         Assert.False(Assert.Single(await StoredSaves.ListAsync("sacha")).MustDownloadBeforeUpdate);
         Assert.Equal(saveId, Session().StoredSaveId);
 
-        // Retrait d'un Pokémon de la banque : sa fiche, son fichier, puis tout annuler
+        // Un Pokémon du stockage interne : sa fiche seule, sans « Télécharger » ni date de dépôt
+        await BankSlots(cut)[0].DoubleClickAsync(new());
+        Assert.Equal(["Fermer"], CardButtons(cut));
+        Assert.DoesNotContain("Déposé le", cut.Find(".collection-dialog").TextContent);
+        await cut.Click("Fermer");
+
+        // Son retrait, annulé par « × », puis deux retraits et tout annuler
         await BankSlots(cut)[0].ClickAsync(new());
-        cut.WaitForText("Retirer vers la sauvegarde");
-        await cut.Click("Télécharger le fichier");
-        await cut.Click("Retirer vers la sauvegarde");
+        await cut.Click("Retirer (1)");
         cut.WaitForText("Retrait ajouté");
-        Assert.Contains("Retrait :", cut.Text());
-        await cut.Click("annuler");
+        Assert.Contains("⬇ Retirés (1)", cut.Text());
+        Assert.Matches(@" N\.\d+ \(→ .+, case 1\)$", Assert.Single(PendingSlots(cut)).GetAttribute("title"));
+        await cut.Find(".pending-undo").ClickAsync(new());
+        Assert.Empty(PendingSlots(cut));
         await BankSlots(cut)[0].ClickAsync(new());
         await BankSlots(cut)[1].ClickAsync(new MouseEventArgs { ShiftKey = true });
-        cut.WaitForText("2 Pokémon sélectionnés");
-        await cut.Click("Retirer les 2");
+        await cut.Click("Retirer (2)");
         cut.WaitForText("2 retraits ajoutés");
+        Assert.True(cut.Button("Retirer (0)").HasAttribute("disabled")); // déjà retirés
         await cut.Click("Tout annuler");
         cut.WaitForText("Modifications annulées.");
+        Assert.Empty(PendingSlots(cut));
 
         // Sélection d'une page entière, multiple au toucher, recherche
         await cut.Buttons("Tout sélectionner")[1].ClickAsync(new());
-        cut.WaitForText("2 Pokémon sélectionnés");
+        cut.WaitForText("Retirer (2)");
         await cut.Find("#multiSelect").ChangeAsync(new() { Value = true });
         await BankSlots(cut)[0].ClickAsync(new());
-        cut.WaitForText("Retirer vers la sauvegarde");
+        cut.WaitForText("Retirer (1)");
         await BankSlots(cut)[1].ClickAsync(new());
+        cut.WaitForText("Retirer (0)");
         await cut.Find(".bank-zone input").InputAsync(new() { Value = "zzz" });
         cut.WaitForText("Le stockage interne est vide");
         await cut.Find(".bank-zone input").InputAsync(new() { Value = "" });
@@ -233,11 +273,15 @@ public sealed class BankPageTests : PageTestContext
         Assert.Empty(cut.FindAll(".bank-zone .slot.selected"));
         await cut.Find(".bank-zone .slot.locked").ClickAsync(new MouseEventArgs { CtrlKey = true });
         Assert.Empty(cut.FindAll(".bank-zone .slot.selected"));
+        // Sa fiche s'ouvre quand même au double clic
+        await cut.Find(".bank-zone .slot.locked").DoubleClickAsync(new());
+        Assert.Contains("Marisson", cut.Find(".collection-dialog").TextContent);
+        await cut.Click("Fermer");
 
         // « Tout sélectionner » le saute : seul Pikachu est choisi, puis retiré
         await cut.Buttons("Tout sélectionner")[1].ClickAsync(new());
         Assert.Contains("Pikachu", Assert.Single(cut.FindAll(".bank-zone .slot.selected")).GetAttribute("title"));
-        await cut.Click("Retirer vers la sauvegarde");
+        await cut.Click("Retirer (1)");
         cut.WaitForText("Retrait ajouté");
     }
 
@@ -249,8 +293,8 @@ public sealed class BankPageTests : PageTestContext
         Services.AddSingleton(Db.FactoryWith(gate));
         var cut = await RenderWithSave();
         await SaveSlots(cut)[0].ClickAsync(new());
-        await cut.Click("Déposer dans le stockage interne");
-        cut.WaitForText("Modifications en attente");
+        await cut.Click("Déposer (1)");
+        cut.WaitForText("1 dépôt ajouté");
 
         gate.Armed = true;
         var first = cut.Buttons("Valider")[0].ClickAsync(new());
@@ -318,7 +362,7 @@ public sealed class BankPageTests : PageTestContext
         cut.WaitForText("Retrait ajouté");
         // Remettre en banque un Pokémon tout juste retiré annule le retrait
         await SaveSlots(cut)[0].ClickAsync(new());
-        await cut.Click("Déposer dans le stockage interne");
+        await cut.Click("Déposer (1)");
         cut.WaitForText("1 retrait annulé");
     }
 
@@ -334,7 +378,7 @@ public sealed class BankPageTests : PageTestContext
 
         // Déposer ne fait que déplacer un Pokémon dans la collection : permis même pleine
         await SaveSlots(cut)[0].ClickAsync(new());
-        await cut.Click("Déposer dans le stockage interne");
+        await cut.Click("Déposer (1)");
         cut.WaitForText("1 dépôt ajouté");
         await cut.Click("Valider");
         cut.WaitForText("Sauvegarde mise à jour sur le serveur");
@@ -368,7 +412,7 @@ public sealed class BankPageTests : PageTestContext
 
         // Payé par la sauvegarde ouverte, modifiée sur le serveur : relue, le retrait suivant se valide
         await BankSlots(cut)[0].ClickAsync(new());
-        await cut.Click("Retirer vers la sauvegarde");
+        await cut.Click("Retirer (1)");
         cut.WaitForText("Retrait ajouté");
         await cut.Click("Valider");
         cut.WaitForText("Sauvegarde mise à jour sur le serveur");
@@ -391,22 +435,26 @@ public sealed class BankPageTests : PageTestContext
         cut.WaitForText(SaveSession.GameToMinecraftRefusal);
 
         // Fiche d'un Pokémon de l'équipe : pas de légalité (PKHeX n'en juge pas), le pseudo pour dresseur
-        await SaveSlots(cut)[0].ClickAsync(new());
-        cut.WaitForText("Déposer dans le stockage interne");
+        await SaveSlots(cut)[0].DoubleClickAsync(new());
         Assert.Contains("Feunnec · N.10 · Cobblemon", cut.Text());
         Assert.DoesNotContain("Légal", cut.Text());
-        Assert.Contains("sacha", cut.Find(".pokemon-card").TextContent);
+        Assert.Contains("sacha", cut.Find(".collection-dialog .pokemon-card").TextContent);
+        await cut.Click("Fermer");
 
         // Maj+clic de l'équipe (6 cases) à la première boîte (30 cases)
+        await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Find(".box-nav select").ChangeAsync(new() { Value = "1" });
         Assert.Equal(30, cut.Find(".box-grid").QuerySelectorAll(".slot").Length);
         await SaveSlots(cut)[0].ClickAsync(new MouseEventArgs { ShiftKey = true });
-        cut.WaitForText("2 Pokémon sélectionnés");
-        Assert.Contains("Équipe, case 1", cut.Text());
-        Assert.Contains("Boîte 1, case 1", cut.Text());
-        await cut.Click("Déposer les 2");
+        await cut.Click("Déposer (2)");
         cut.WaitForText("2 dépôts ajoutés");
-        Assert.Contains("Dépôt : Feunnec N.10", cut.Text());
+        var titles = PendingSlots(cut).Select(s => s.GetAttribute("title")).ToList();
+        Assert.Equal("Feunnec N.10 (vient de Équipe, case 1)", titles[0]);
+        Assert.EndsWith("(vient de Boîte 1, case 1)", titles[1]);
+        // Fiche d'un déposé de Minecraft : son dresseur est toujours le pseudo
+        await PendingSlots(cut)[0].DoubleClickAsync(new());
+        Assert.Contains("sacha", cut.Find(".collection-dialog .pokemon-card").TextContent);
+        await cut.Click("Fermer");
         Assert.Contains("La validation modifie ton monde sur le serveur : télécharge-le ensuite et, Minecraft fermé, décompresse le zip dans le dossier de ton monde avant de rejouer", cut.Text());
         await cut.Click("Valider");
         cut.WaitForText("Monde mis à jour sur le serveur. Télécharge-le puis, Minecraft fermé, décompresse le zip");
@@ -418,11 +466,9 @@ public sealed class BankPageTests : PageTestContext
         // Retour du Feunnec : dans le PC, sans fichier à télécharger
         var feunnec = BankSlots(cut).First(s => s.GetAttribute("title")!.Contains("Feunnec"));
         await feunnec.ClickAsync(new());
-        cut.WaitForText("Retirer vers la sauvegarde");
-        Assert.False(cut.HasButton("Télécharger le fichier"));
-        await cut.Click("Retirer vers la sauvegarde");
+        await cut.Click("Retirer (1)");
         cut.WaitForText("Retrait ajouté aux modifications en attente (Boîte 1, case 1).");
-        Assert.Contains("Retrait : Feunnec → Boîte 1", cut.Text());
+        Assert.Equal("Feunnec N.10 (→ Boîte 1, case 1)", Assert.Single(PendingSlots(cut)).GetAttribute("title"));
 
         // Glissé de la banque dans l'équipe
         await cut.Find(".box-nav select").ChangeAsync(new() { Value = "0" });

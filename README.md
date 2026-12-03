@@ -95,8 +95,10 @@ chaque sujet est dans sa fiche `docs/claude/` (voir `CLAUDE.md`).
 1. L'utilisateur choisit une de ses **sauvegardes stockées** (jeu ou monde Minecraft) dans « Dépôt / Retrait »
    (`/transfert?sauvegarde=<id>`), dans une liste où l'on écrit pour filtrer (`Shared/StoredSaveCombobox.razor`). Aucun
    fichier ne s'envoie depuis cette page. `BankService.OpenAsync` revérifie que la sauvegarde est au joueur.
-2. Il dépose / retire des Pokémon : les changements restent **en attente** (en mémoire, `SaveSession`) et sont annulables ;
-   pas d'autre sauvegarde tant que c'est en attente.
+2. Il dépose / retire des Pokémon (glisser-déposer, ou « Déposer (N) » / « Retirer (N) » dans la barre de chaque boîte) :
+   les changements restent **en attente** (en mémoire, `SaveSession`), montrés dans la colonne de droite (une case par
+   Pokémon, « × » l'annule) ; pas d'autre sauvegarde tant que c'est en attente. Un double clic sur une case (sauvegarde,
+   stockage interne, attente) ouvre la fiche du Pokémon dans une fenêtre, sans action.
 3. « Valider » (`BankService.CommitAsync`) : dans une transaction, le stockage interne est mis à jour et la sauvegarde
    stockée réécrite sur le serveur (règle anti-copie : « modifiée sur le serveur », `SaveModification.PokemonMoved`).
    Refusé si elle a changé depuis son ouverture (`SaveSession.StoredVersion`, jeton de concurrence). Copies *avant/après*
@@ -107,7 +109,7 @@ chaque sujet est dans sa fiche `docs/claude/` (voir `CLAUDE.md`).
 Un retrait convertit le Pokémon au format du jeu si PKHeX le peut (PK4 → PK5) et refuse ce qui est incompatible (espèce,
 attaques ou objets absents du jeu, génération antérieure). La page grise d'avance les Pokémon du stockage interne
 incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les mêmes vérifications que `TryWithdraw`) :
-ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer les N » les sautent.
+ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
 
 ### Minecraft (All the Mons, Cobblemon)
 
@@ -1092,7 +1094,7 @@ jaune de 80 à 95 %, rouge au-delà.
 | `MonsutaPotaru/Services/CollectionFolders.cs` | Mode compact de « Ma collection » : dossiers par espèce (clé, nombre, place dans le tri) et cases de la grille quand des dossiers sont ouverts |
 | `MonsutaPotaru/Services/PokemonFingerprint.cs` | Empreinte d'un Pokémon et recherche de ses doublons dans le compte (vieille copie d'une sauvegarde) |
 | `MonsutaPotaru/Services/PokemonInfo.cs` | Noms français (dont « Rouge / Bleu », « Or / Argent », « Diamant / Perle », « Or HeartGold / Argent SoulSilver » pour les groupes de jeux : une sauvegarde de ces jeux ne dit pas lequel des deux ; migrations `GameNames` et `GameGroupNames` pour les noms déjà enregistrés), sprites, légalité |
-| `MonsutaPotaru/Components/Pages/Bank.razor` | Page « Dépôt / Retrait » (`/transfert?sauvegarde=<id>`, rubrique « Mes Pokémon ») : choix d'une sauvegarde stockée, boîtes, glisser-déposer, sélection multiple, « Télécharger » après validation |
+| `MonsutaPotaru/Components/Pages/Bank.razor` | Page « Dépôt / Retrait » (`/transfert?sauvegarde=<id>`, rubrique « Mes Pokémon ») : choix d'une sauvegarde stockée, boîtes, glisser-déposer, sélection multiple, modifications en attente (colonne de droite), fiche au double clic, « Télécharger » après validation |
 | `MonsutaPotaru/Components/Pages/Park.razor` | Page « Parc » : carte où vivent de 20 à 80 Pokémon, liste déroulante des parcs, « Agrandir le parc » et « Acheter un parc » (confirmation, prix et solde), fenêtre de choix (« Seulement ceux du parc », « Tout retirer », Pokémon d'un autre parc), « Vider le parc », fiche au clic |
 | `MonsutaPotaru/SecurityHeaders.cs` | En-têtes de sécurité de toutes les réponses : nosniff, Referrer-Policy, CSP stricte (plus aucun script écrit dans la page) |
 | `MonsutaPotaru/wwwroot/js/app.js` | Scripts du site (chargés dans le `<head>`) : images de remplacement (`data-remplacement`), téléchargement, dossier d'un monde Minecraft (tri des fichiers envoyés), largeur d'écran, glisser-déposer, menu sur téléphone, cadre du thème Ardoise (repli du menu, rubriques, menu du compte) |
