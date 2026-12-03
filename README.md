@@ -980,7 +980,8 @@ Chaque compte a une limite (stockage interne + sauvegardes stockées + Pokémon 
 la dépasserait est refusée **en entier** avec un message qui chiffre le manque : dépôt dans le stockage interne (dès le
 glisser-déposer, puis à la validation), ajout ou mise à jour d'une sauvegarde stockée. Ce qui réduit la collection n'est
 jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 ₽, payés par une sauvegarde choisie (journal de l'inventaire). Valeurs dans
-`Services/CollectionCapacity.cs`.
+`Services/CollectionCapacity.cs`. La jauge (`CollectionGauge`) a la même couleur dans tous les thèmes : verte sous 80 %,
+jaune de 80 à 95 %, rouge au-delà.
 
 ## Organisation du code
 

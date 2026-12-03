@@ -31,7 +31,7 @@
         }
     </div>
     <div class="progress" role="progressbar" aria-label="Emplacements utilisés" aria-valuenow="@projected" aria-valuemin="0" aria-valuemax="@Usage.Limit">
-        <div class="progress-bar @BarClass(percent)" style="width: @(percent)%"></div>
+        <div class="progress-bar @BarClass(projected, Usage.Limit)" style="width: @(percent)%"></div>
     </div>
 </div>
 
@@ -118,8 +118,18 @@
     /// <summary>La sauvegarde choisie a de quoi payer <paramref name="cost"/> (le service revérifie).</summary>
     private bool CanPay(long cost) => saves?.FirstOrDefault(s => s.SaveId == payer) is { } save && save.Money >= cost;
 
-    /// <summary>Couleur de la jauge : rouge pleine, orange à partir de 90 %.</summary>
-    private static string BarClass(int percent) => percent switch { >= 100 => "bg-danger", >= 90 => "bg-warning", _ => "" };
+    /// <summary>
+    /// Couleur de la jauge, la même dans tous les thèmes (celle du thème pouvait faire croire à une collection pleine :
+    /// orange en Ardoise, rouge en Pokédex) : verte sous 80 %, jaune de 80 à 95 %, rouge au-delà. Calculée sur le
+    /// rapport exact, pas sur le pourcentage arrondi (95,4 % est déjà rouge).
+    /// </summary>
+    private static string BarClass(int used, int limit)
+    {
+        var scaled = (long)used * 100;
+        if (limit <= 0 || scaled > (long)limit * 95)
+            return "bg-danger";
+        return scaled >= (long)limit * 80 ? "bg-warning" : "bg-success";
+    }
 
     private async Task OpenPurchase()
     {
