@@ -213,8 +213,9 @@ public static class SiteSorts
 /// pages du joueur comme sur celles des autres joueurs qu'il consulte. S'y ajoute la disposition des écrans d'un combat
 /// (<see cref="Battle"/>) et son mode agrandi (<see cref="BattleEnlarged"/>), et l'affichage des étapes d'une complétion
 /// (<see cref="CompletionView"/>), et les Pokémon au repos des échecs (<see cref="ChessIdle"/>) et leur contraste élevé
-/// (<see cref="ChessContrast"/>). Rangés en JSON dans <see cref="ApplicationUser.SortPreferences"/>, avec les noms de l'adresse :
-/// <c>{"inventaire":{"ct":{"tri":"nom"}},"collection":{"tri":"nom","ordre":"desc"},"rubans":{"tri":"completion"},"combat":"cote","combatAgrandi":true,"completionVue":"grille","echecsRepos":false,"echecsContraste":true}</c>.
+/// (<see cref="ChessContrast"/>), et le mode compact des vues générales des living dex (<see cref="LivingDexCompact"/>) et
+/// des complétions (<see cref="CompletionCompact"/>). Rangés en JSON dans <see cref="ApplicationUser.SortPreferences"/>, avec les noms de l'adresse :
+/// <c>{"inventaire":{"ct":{"tri":"nom"}},"collection":{"tri":"nom","ordre":"desc"},"rubans":{"tri":"completion"},"combat":"cote","combatAgrandi":true,"completionVue":"grille","echecsRepos":false,"echecsContraste":true,"livingdexCompact":true,"completionCompact":true}</c>.
 /// </summary>
 public sealed record SortPreferences
 {
@@ -246,6 +247,12 @@ public sealed record SortPreferences
     /// </summary>
     public bool ChessContrast { get; init; }
 
+    /// <summary>Vue générale des living dex en mode compact : cartes sans le nom du fichier de sauvegarde.</summary>
+    public bool LivingDexCompact { get; init; }
+
+    /// <summary>Vue générale des complétions en mode compact : cartes sans le nom du fichier ni le détail des sections.</summary>
+    public bool CompletionCompact { get; init; }
+
     public ItemSort InventoryFor(ItemCategory category) => Inventory.GetValueOrDefault(category);
 
     private static readonly JsonSerializerOptions Json = new()
@@ -266,6 +273,8 @@ public sealed record SortPreferences
         public string? CompletionVue { get; set; }
         public bool? EchecsRepos { get; set; }
         public bool? EchecsContraste { get; set; }
+        public bool? LivingdexCompact { get; set; }
+        public bool? CompletionCompact { get; set; }
     }
 
     private sealed class StoredSort
@@ -293,10 +302,13 @@ public sealed record SortPreferences
             CompletionVue = CompletionView == CompletionStepsView.List ? null : SiteSorts.Slug(CompletionView),
             EchecsRepos = ChessIdle ? null : false,
             EchecsContraste = ChessContrast ? true : null,
+            LivingdexCompact = LivingDexCompact ? true : null,
+            CompletionCompact = CompletionCompact ? true : null,
         };
         return stored.Inventaire is null && stored.Collection is null && stored.Livingdex is null && stored.Completion is null
             && stored.Rubans is null && stored.Combat is null && stored.CombatAgrandi is null && stored.CompletionVue is null
-            && stored.EchecsRepos is null && stored.EchecsContraste is null
+            && stored.EchecsRepos is null && stored.EchecsContraste is null && stored.LivingdexCompact is null
+            && stored.CompletionCompact is null
             ? null
             : JsonSerializer.Serialize(stored, Json);
     }
@@ -334,13 +346,16 @@ public sealed record SortPreferences
             CompletionView = SiteSorts.CompletionViewFrom(stored.CompletionVue),
             ChessIdle = stored.EchecsRepos != false,
             ChessContrast = stored.EchecsContraste == true,
+            LivingDexCompact = stored.LivingdexCompact == true,
+            CompletionCompact = stored.CompletionCompact == true,
         };
     }
 }
 
 /// <summary>
 /// Lecture et enregistrement des préférences d'un compte : les tris par défaut, la disposition des écrans d'un combat,
-/// l'affichage des étapes d'une complétion, les Pokémon au repos des échecs et leur contraste élevé.
+/// l'affichage des étapes d'une complétion, les Pokémon au repos des échecs et leur contraste élevé, le mode compact des
+/// vues générales des living dex et des complétions.
 /// </summary>
 public sealed class PreferencesService(IDbContextFactory<ApplicationDbContext> dbFactory)
 {
@@ -406,6 +421,31 @@ public sealed class PreferencesService(IDbContextFactory<ApplicationDbContext> d
     {
         var result = await SetSortsAsync(userId, await SortsAsync(userId) with { ChessIdle = animated, ChessContrast = contrast });
         return result.Ok ? new(true, "Réglages des échecs enregistrés.") : result;
+    }
+
+    /// <summary>Mode compact de la vue générale des living dex, choisi sur la page (même chez un autre joueur) ; le reste ne change pas.</summary>
+    public async Task<AccountResult> SetLivingDexCompactAsync(string userId, bool compact)
+    {
+        var result = await SetSortsAsync(userId, await SortsAsync(userId) with { LivingDexCompact = compact });
+        if (!result.Ok)
+            return result;
+        return new(true, compact ? "Living dex en mode compact." : "Living dex en affichage complet.");
+    }
+
+    /// <summary>Mode compact de la vue générale des complétions, choisi sur la page (même chez un autre joueur) ; le reste ne change pas.</summary>
+    public async Task<AccountResult> SetCompletionCompactAsync(string userId, bool compact)
+    {
+        var result = await SetSortsAsync(userId, await SortsAsync(userId) with { CompletionCompact = compact });
+        if (!result.Ok)
+            return result;
+        return new(true, compact ? "Complétions en mode compact." : "Complétions en affichage complet.");
+    }
+
+    /// <summary>Les deux cases du mode compact, enregistrées ensemble par le formulaire de « Préférences » ; le reste ne change pas.</summary>
+    public async Task<AccountResult> SetCompactModesAsync(string userId, bool livingDex, bool completion)
+    {
+        var result = await SetSortsAsync(userId, await SortsAsync(userId) with { LivingDexCompact = livingDex, CompletionCompact = completion });
+        return result.Ok ? new(true, "Mode compact enregistré.") : result;
     }
 
     /// <summary>Mode agrandi des écrans d'un combat, choisi sur la page du combat ; le reste ne change pas.</summary>

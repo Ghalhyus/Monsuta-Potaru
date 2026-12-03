@@ -322,6 +322,26 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.False(Parser.ParseDocument(animated).QuerySelector("input[name=figes]")?.HasAttribute("checked") ?? true);
         Assert.False(Parser.ParseDocument(animated).QuerySelector("input[name=contraste]")?.HasAttribute("checked") ?? true);
 
+        // Préférences : mode compact des living dex et des complétions, décochés par défaut ; leur propre formulaire (case
+        // décochée : rien d'envoyé ; ni « Enregistrer » ni « Revenir aux tris d'origine » des tris n'y touchent)
+        Assert.False(Parser.ParseDocument(animated).QuerySelector("input[name=compact-livingdex]")?.HasAttribute("checked") ?? true);
+        Assert.False(Parser.ParseDocument(animated).QuerySelector("input[name=compact-completion]")?.HasAttribute("checked") ?? true);
+        var (_, compact) = await Submit(browser, "/Account/Manage/Preferences", "compact",
+            new Dictionary<string, string> { ["compact-livingdex"] = "oui", ["compact-completion"] = "oui" });
+        var compactPage = Parser.ParseDocument(compact);
+        Assert.Contains("Mode compact enregistré.", compactPage.QuerySelector(".alert")?.TextContent ?? compact);
+        Assert.True(compactPage.QuerySelector("input[name=compact-livingdex]")?.HasAttribute("checked"));
+        Assert.True(compactPage.QuerySelector("input[name=compact-completion]")?.HasAttribute("checked"));
+        var (_, compactSorted) = await Submit(browser, "/Account/Manage/Preferences", "sorts", new Dictionary<string, string> { ["Action"] = "save", ["tri-collection"] = "nom" });
+        Assert.True(Parser.ParseDocument(compactSorted).QuerySelector("input[name=compact-livingdex]")?.HasAttribute("checked"));
+        Assert.Equal("nom", Parser.ParseDocument(compactSorted).QuerySelector("select[name=tri-collection] option[selected]")?.GetAttribute("value"));
+        var (_, compactKept) = await Submit(browser, "/Account/Manage/Preferences", "sorts", new Dictionary<string, string> { ["Action"] = "reset" });
+        Assert.True(Parser.ParseDocument(compactKept).QuerySelector("input[name=compact-completion]")?.HasAttribute("checked"));
+        Assert.True(Parser.ParseDocument(compactKept).QuerySelector("input[name=figes]") is { } figes && !figes.HasAttribute("checked")); // échecs intacts
+        var (_, onlyDex) = await Submit(browser, "/Account/Manage/Preferences", "compact", new Dictionary<string, string> { ["compact-livingdex"] = "oui", ["compact-completion"] = "" });
+        Assert.True(Parser.ParseDocument(onlyDex).QuerySelector("input[name=compact-livingdex]")?.HasAttribute("checked"));
+        Assert.False(Parser.ParseDocument(onlyDex).QuerySelector("input[name=compact-completion]")?.HasAttribute("checked") ?? true);
+
         // Adresse mail : mauvais mot de passe, puis la bonne
         var (_, wrongEmail) = await Submit(browser, "/Account/Manage/Email", "change-email", new Dictionary<string, string>
         {

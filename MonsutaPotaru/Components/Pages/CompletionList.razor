@@ -142,6 +142,11 @@ else
                     title="@(descending ? "Décroissant : clique pour trier en croissant" : "Croissant : clique pour trier en décroissant")"
                     aria-label="@(descending ? "Ordre décroissant" : "Ordre croissant")">@(descending ? "↓" : "↑")</button>
         </div>
+        @* Mode compact : réglage du compte qui regarde (« Préférences »), enregistré à chaque clic. *@
+        <div class="form-check form-switch small livingdex-compact" title="Cache le nom du fichier de sauvegarde et le détail des sections de chaque carte">
+            <input class="form-check-input" type="checkbox" role="switch" id="completion-compact" checked="@compact" @onchange="CompactChanged" />
+            <label class="form-check-label" for="completion-compact">Mode compact</label>
+        </div>
     </div>
     <div class="livingdex-cards">
         @foreach (var c in CompletionGames.Sort(completions, sort, descending))
@@ -150,15 +155,21 @@ else
                 <LivingDexCover Game="c.Game" Alt="@($"Jaquette de {c.Game.Name}")" />
                 <div class="livingdex-card-body">
                     <strong>@c.Game.Name</strong>
-                    <div class="small text-muted">@(Visitor ? c.PublicSaveLabel : c.SaveLabel)</div>
+                    @if (!compact)
+                    {
+                        <div class="small text-muted">@(Visitor ? c.PublicSaveLabel : c.SaveLabel)</div>
+                    }
                     <LivingDexProgress Owned="c.Progress.Tenths" Total="1000" Class="mt-2"
                                        ValueText="@($"{c.Progress.Percent}, {c.Progress.Basis}")" />
-                    <div class="small mt-1 completion-card-sections">
-                        @foreach (var s in c.Progress.Sections)
-                        {
-                            <span title="@s.Done / @s.Total">@s.Name @LivingDexGames.Percent(s.Done, s.Total)</span>
-                        }
-                    </div>
+                    @if (!compact)
+                    {
+                        <div class="small mt-1 completion-card-sections">
+                            @foreach (var s in c.Progress.Sections)
+                            {
+                                <span title="@s.Done / @s.Total">@s.Name @LivingDexGames.Percent(s.Done, s.Total)</span>
+                            }
+                        </div>
+                    }
                 </div>
             </a>
         }
@@ -193,6 +204,8 @@ else
     private CompletionSort sort;
     private bool descending;
     private CompletionOrder? defaultOrder; // tri par défaut du compte qui regarde (visiteur compris) ; null : pas encore lu
+    private bool compact; // mode compact du compte qui regarde (visiteur compris)
+    private string viewerId = "";
     private List<CompletionSummary>? completions;
     private HashSet<LivingDexGame> taken = [];
     private List<CompletionCandidate> candidates = [];
@@ -207,8 +220,15 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        // Le tri par défaut est celui du joueur connecté, même chez un autre joueur : sa façon de lire une liste.
-        defaultOrder ??= (await Preferences.SortsAsync((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier))).Completion;
+        // Le tri par défaut et le mode compact sont ceux du joueur connecté, même chez un autre joueur : sa façon de lire
+        // une liste. Lus une seule fois (un changement d'adresse ne les relit pas).
+        if (defaultOrder is null)
+        {
+            viewerId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+            var preferences = await Preferences.SortsAsync(viewerId);
+            defaultOrder = preferences.Completion;
+            compact = preferences.CompletionCompact;
+        }
         (sort, descending) = SiteSorts.CompletionFromQuery(new(SortFromQuery, OrderFromQuery)) ?? defaultOrder.Value;
         if (Visitor)
         {
@@ -235,6 +255,14 @@ else
     private void ApplyOrder(CompletionOrder order) =>
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(
             SiteSorts.AddressFor(SiteSorts.CompletionQuery(order), SiteSorts.CompletionQuery(defaultOrder ?? default))), replace: true);
+
+    /// <summary>Interrupteur du mode compact : appliqué tout de suite, enregistré dans le compte qui regarde.</summary>
+    private async Task CompactChanged(ChangeEventArgs e)
+    {
+        compact = e.Value is true;
+        if (viewerId.Length > 0)
+            await Preferences.SetCompletionCompactAsync(viewerId, compact);
+    }
 
     private string CardLink(CompletionSummary c) =>
         player is null ? $"completion/{c.Id}" : PlayerService.Link(player.Pseudo, $"completion/{c.Id}");

@@ -31,6 +31,9 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
 - **Tri** « Trier par » Génération / Complétion et ↑ / ↓, comme les living dex : `?tri=generation|completion`,
   `?ordre=desc`, `CompletionGames.Sort`, noms `SiteSorts.CompletionChoices`, `CompletionOrder` / `CompletionSort` ;
   sans tri dans l'adresse, celui du compte (« Préférences », clé `completion`, voir `comptes.md`).
+- **Mode compact** (2026-12-03) : interrupteur `#completion-compact` à côté du tri ; cartes sans la ligne de la
+  sauvegarde ni `.completion-card-sections`, il reste le jeu et la barre totale. Réglage du compte qui regarde
+  (`"completionCompact":true`, voir `comptes.md`) ; la page d'une complétion ne change pas.
 - Par complétion : **moyenne exacte** (choix de l'utilisateur), `CompletionProgress.CompareAverages` compare les
   moyennes en fractions (`BigInteger`) : un `decimal` arrondirait 1 / 3 + 2 / 3, et `Tenths` (arrondi de l'affichage)
   laisserait des égalités. À égalité, l'ordre des jeux, dans les deux sens (`Order` est stable).
@@ -860,7 +863,8 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
 - **Vue générale** : tri « Génération » (ordre des jeux, ou son exact inverse) ou « Complétion » (moyenne exacte des
   sections, en fractions : deux cartes affichées au même pourcentage restent départagées ; à égalité, l'ordre des jeux),
   ↑ / ↓ ; gardé dans l'adresse (`?tri=generation|completion`, `?ordre=desc`), sinon celui du compte (« Tris par
-  défaut »). Création : jaquettes groupées par génération, repliées au départ, comme pour les living dex
+  défaut »). **Mode compact** (interrupteur de la page, réglage du compte qui regarde, aussi dans « Préférences ») :
+  cartes sans la sauvegarde ni le détail des sections. Création : jaquettes groupées par génération, repliées au départ, comme pour les living dex
   (`Shared/GamePicker.razor`).
 - Page : `?section=pokedex|dresseurs|objets|rencontres|quetes` (Histoire sans rien), `?filtre=manquants|faits` ; étapes
   groupées par lieu dans l'ordre de l'aventure ; Pokédex et Zarbi en sprites du jeu, comme le living dex.

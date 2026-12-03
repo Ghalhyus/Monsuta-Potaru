@@ -150,6 +150,18 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   enregistrés. ») ; la case de la page d'une partie appelle `SetChessContrastAsync`. « Revenir aux tris d'origine » le
   garde.
 
+## Préférences : mode compact des living dex et des complétions (2026-12-03)
+- Même colonne JSON (`"livingdexCompact":true`, `"completionCompact":true` ; absents ou autre : cartes complètes),
+  `SortPreferences.LivingDexCompact` / `CompletionCompact` (faux par défaut : seul le choix est écrit). Un réglage par page
+  (choix de l'utilisateur). Bloc « Mode compact », son propre formulaire (`@formname="compact"`, cases
+  `compact-livingdex` et `compact-completion` de valeur `oui`) : `SetCompactModesAsync` enregistre les deux ensemble.
+- Interrupteur « Mode compact » (`#livingdex-compact`, `#completion-compact`) sur les **vues générales** seulement
+  (`LivingDexes.razor`, `CompletionList.razor`, pas la page d'un living dex ou d'une complétion) : appliqué tout de
+  suite, enregistré dans le compte **qui regarde** (`SetLivingDexCompactAsync`, `SetCompletionCompactAsync`), même chez
+  un autre joueur. Pas dans l'adresse (contrairement à celui de « Ma collection »).
+- Le formulaire des tris part de `saved with { … }` : il ne change que les tris, tout autre réglage (présent ou futur)
+  reste tel quel, pour « Enregistrer » comme pour « Revenir aux tris d'origine ».
+
 ## Tests
 - `AccountServiceTests` monte Identity comme `Program.cs` (`AccountService.ConfigureIdentity`) sur la base de test.
 - Les comptes de `TestDatabase` sont créés sans Identity (pas d'adresse) : n'y appeler aucune méthode qui les revalide.
@@ -206,7 +218,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   complétion** (`"completionVue":"grille"` ; absent : liste), aussi choisi par le bouton « Liste / Grille » de la page,
   qui l'enregistre dans le compte qui regarde (voir « Complétion (100 %) »). Et des **Pokémon des échecs au repos**
   (`"echecsRepos":false` ; absent : animés) et de leur **contraste élevé** (`"echecsContraste":true` ; absent : teintes et
-  boucliers), aussi choisis par les cases de la page d'une partie (voir « Échecs »).
+  boucliers), aussi choisis par les cases de la page d'une partie (voir « Échecs »). Et du **mode compact** des vues
+  générales des living dex (`"livingdexCompact":true`) et des complétions (`"completionCompact":true`), aussi choisi par
+  l'interrupteur de chacune de ces pages, enregistré dans le compte qui regarde (voir « Living dex » et « Complétion »).
 
 ## Thèmes : règles en bref
 

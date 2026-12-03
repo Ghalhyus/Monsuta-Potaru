@@ -219,6 +219,61 @@ public sealed class LivingDexPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task List_CompactMode_HidesTheSaveFile_KeptInTheAccount()
+    {
+        await StoreReal("sacha", "noir.sav");
+        var candidate = (await Dexes.ListCandidatesAsync("sacha")).Single();
+        var id = (await Dexes.CreateAsync("sacha", candidate.SaveId, candidate.Games[0])).Id!.Value;
+        var summary = (await Dexes.ListAsync("sacha")).Single();
+        var preferences = Services.GetRequiredService<PreferencesService>();
+        var cut = Render<LivingDexes>();
+        cut.WaitForAssertion(() => Assert.Contains("noir.sav", cut.Find(".livingdex-card").TextContent));
+        Assert.False(cut.Find("#livingdex-compact").HasAttribute("checked"));
+
+        // Compact : plus de fichier, mais le jeu et la progression ; enregistré dans le compte
+        await cut.Find("#livingdex-compact").ChangeAsync(new() { Value = true });
+        var card = cut.Find(".livingdex-card").TextContent;
+        Assert.DoesNotContain("noir.sav", card);
+        Assert.Contains(summary.Game.Name, card);
+        Assert.Contains($"{summary.Owned} / {summary.Total}", card);
+        Assert.True((await preferences.SortsAsync("sacha")).LivingDexCompact);
+        Assert.False((await preferences.SortsAsync("sacha")).CompletionCompact); // chaque page son réglage
+
+        // Rouverte : compacte d'office ; la page d'un living dex, elle, ne change pas
+        var again = Render<LivingDexes>();
+        again.WaitForAssertion(() => Assert.True(again.Find("#livingdex-compact").HasAttribute("checked")));
+        Assert.DoesNotContain("noir.sav", again.Find(".livingdex-card").TextContent);
+        var page = Render<LivingDexPage>(p => p.Add(x => x.Id, id));
+        page.WaitForText("noir.sav");
+
+        await again.Find("#livingdex-compact").ChangeAsync(new() { Value = false });
+        Assert.Contains("noir.sav", again.Find(".livingdex-card").TextContent);
+        Assert.False((await preferences.SortsAsync("sacha")).LivingDexCompact);
+    }
+
+    [Fact]
+    public async Task Visitor_CompactMode_IsTheViewersSetting()
+    {
+        await StoreReal("ondine", "noir.sav");
+        var candidate = (await Dexes.ListCandidatesAsync("ondine")).Single();
+        Assert.True((await Dexes.CreateAsync("ondine", candidate.SaveId, candidate.Games[0])).Ok);
+        var trainer = (await Dexes.ListAsync("ondine")).Single().PublicSaveLabel;
+        SetSorts("sacha", new SortPreferences { LivingDexCompact = true });
+        var preferences = Services.GetRequiredService<PreferencesService>();
+        var list = Render<LivingDexes>(p => p.Add(x => x.Pseudo, "ondine"));
+        list.WaitForAssertion(() => Assert.True(list.Find("#livingdex-compact").HasAttribute("checked")));
+        Assert.DoesNotContain(trainer, list.Find(".livingdex-card").TextContent);
+
+        // L'interrupteur change le réglage de sacha (qui regarde), pas celui d'ondine
+        await list.Find("#livingdex-compact").ChangeAsync(new() { Value = false });
+        Assert.Contains(trainer, list.Find(".livingdex-card").TextContent);
+        Assert.False((await preferences.SortsAsync("sacha")).LivingDexCompact);
+        await list.Find("#livingdex-compact").ChangeAsync(new() { Value = true });
+        Assert.True((await preferences.SortsAsync("sacha")).LivingDexCompact);
+        Assert.False((await preferences.SortsAsync("ondine")).LivingDexCompact);
+    }
+
+    [Fact]
     public async Task List_CreationRefused_SaysWhy()
     {
         var cut = Render<LivingDexes>();

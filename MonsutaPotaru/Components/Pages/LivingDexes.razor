@@ -182,6 +182,11 @@ else
                     title="@(descending ? "Décroissant : clique pour trier en croissant" : "Croissant : clique pour trier en décroissant")"
                     aria-label="@(descending ? "Ordre décroissant" : "Ordre croissant")">@(descending ? "↓" : "↑")</button>
         </div>
+        @* Mode compact : réglage du compte qui regarde (« Préférences »), enregistré à chaque clic. *@
+        <div class="form-check form-switch small livingdex-compact" title="Cache le nom du fichier de sauvegarde de chaque carte">
+            <input class="form-check-input" type="checkbox" role="switch" id="livingdex-compact" checked="@compact" @onchange="CompactChanged" />
+            <label class="form-check-label" for="livingdex-compact">Mode compact</label>
+        </div>
     </div>
     var shownDexes = dexes.Where(d => LivingDexGames.Matches(d.Game, kind)).ToList();
     @if (shownDexes.Count == 0)
@@ -197,7 +202,10 @@ else
                 <LivingDexCover Game="d.Game" Alt="@(GlobalLivingDex.IsGlobal(d.Game.Game) ? d.Game.Name : $"Jaquette de {d.Game.Name}")" />
                 <div class="livingdex-card-body">
                     <strong>@d.Game.Name</strong>
-                    <div class="small text-muted">@(Visitor ? d.PublicSaveLabel : d.SaveLabel)</div>
+                    @if (!compact)
+                    {
+                        <div class="small text-muted">@(Visitor ? d.PublicSaveLabel : d.SaveLabel)</div>
+                    }
                     <LivingDexProgress Owned="d.Owned" Total="d.Total" Class="mt-2" />
                     <div class="small mt-1">
                         @d.Owned / @d.Total
@@ -249,6 +257,8 @@ else
     private LivingDexSort sort;
     private bool descending;
     private LivingDexOrder? defaultOrder; // tri par défaut du compte qui regarde (visiteur compris) ; null : pas encore lu
+    private bool compact; // mode compact du compte qui regarde (visiteur compris)
+    private string viewerId = "";
     private List<LivingDexSummary>? dexes;
     private HashSet<LivingDexGame> taken = []; // jeux qui ont déjà leur living dex normal (globaux compris, même cachés par le mode Ultime)
     private HashSet<LivingDexGame> takenShiny = []; // jeux qui ont déjà leur living dex chromatique
@@ -271,8 +281,15 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        // Le tri par défaut est celui du joueur connecté, même chez un autre joueur : sa façon de lire une liste.
-        defaultOrder ??= (await Preferences.SortsAsync((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier))).LivingDex;
+        // Le tri par défaut et le mode compact sont ceux du joueur connecté, même chez un autre joueur : sa façon de lire
+        // une liste. Lus une seule fois (un changement d'adresse ne les relit pas).
+        if (defaultOrder is null)
+        {
+            viewerId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+            var preferences = await Preferences.SortsAsync(viewerId);
+            defaultOrder = preferences.LivingDex;
+            compact = preferences.LivingDexCompact;
+        }
         if (Visitor)
         {
             player = await Players.FindAsync((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier), Pseudo, PublicPages.LivingDex);
@@ -289,6 +306,14 @@ else
         dexes = await Dexes.ListAsync(userId, mode);
         taken = await Dexes.TakenGamesAsync(userId);
         takenShiny = await Dexes.TakenGamesAsync(userId, shiny: true);
+    }
+
+    /// <summary>Interrupteur du mode compact : appliqué tout de suite, enregistré dans le compte qui regarde.</summary>
+    private async Task CompactChanged(ChangeEventArgs e)
+    {
+        compact = e.Value is true;
+        if (viewerId.Length > 0)
+            await Preferences.SetLivingDexCompactAsync(viewerId, compact);
     }
 
     private void SetMode(LivingDexMode value) =>

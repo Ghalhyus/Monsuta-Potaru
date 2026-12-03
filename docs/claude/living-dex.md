@@ -381,7 +381,9 @@ jeu par jeu, préférences de l'utilisateur, images : `docs/claude/living-dex.md
   « chromatiques », `LivingDexGames.Matches`), `?tri=generation|completion`, `?ordre=desc` (`LivingDexGames.Sort` : le chromatique
   d'un jeu suit son normal ; sans tri dans l'adresse, celui du compte, voir « Tris par défaut ») ; une carte sans le
   mode demandé compte en National, ou dans son seul mode (« Régional seul »), sauf la 1re génération, cachée hors du
-  Régional ; pourcentage arrondi vers le bas (`LivingDexGames.Percent`). Page : `?filtre=manquants|possedes`, colonnes `?colonnes=12`
+  Régional ; pourcentage arrondi vers le bas (`LivingDexGames.Percent`). **Mode compact** (interrupteur de la vue
+  générale, réglage du compte qui regarde, aussi dans « Préférences ») : cartes sans la ligne de la sauvegarde (fichier,
+  ou dresseur chez un autre joueur) ; la page d'un living dex ne change pas. Page : `?filtre=manquants|possedes`, colonnes `?colonnes=12`
   (`Shared/GridColumns.cs`, commun avec « Ma collection »).
 - **Global** (`LivingDexGame.Global`, `StoredSaveId` null) : stockage interne seulement, sans œufs ni chromatiques,
   chaque exemplaire pour une seule case ; formes reconnues par leur nom anglais chez PKHeX ; National 1 025, Complet

@@ -9,8 +9,8 @@
 
 <PageTitle>Préférences</PageTitle>
 
-@* Quatre réglages, chacun son bloc et son formulaire : les tris par défaut, la disposition des écrans d'un combat,
-   l'affichage des étapes d'une complétion, puis les Pokémon au repos des échecs.
+@* Cinq réglages, chacun son bloc et son formulaire : les tris par défaut, la disposition des écrans d'un combat,
+   l'affichage des étapes d'une complétion, le mode compact des living dex et des complétions, puis les échecs.
    Tris par défaut de l'inventaire (un par onglet), de « Ma collection » et des vues générales des living dex, des complétions et des rubans : appliqués
    quand l'adresse ne précise pas de tri, chez soi comme chez les autres joueurs. Rendu statique : un formulaire envoyé au
    serveur, des listes HTML simples (name="tri-…" / "ordre-…"), relues avec les règles de l'adresse (SiteSorts). *@
@@ -124,6 +124,31 @@
     </form>
 </Block>
 
+@* Mode compact des vues générales des living dex et des complétions : leur propre formulaire. Le même choix se fait sur
+   chacune de ces pages (interrupteur « Mode compact »). *@
+<Block Title="Mode compact">
+    <p>
+        Choisis d'afficher des cartes plus courtes sur les pages « Living dex » et « Complétion ».<br/>
+        En mode compact, le nom du fichier de sauvegarde disparaît ; sur « Complétion », le détail des sections aussi : il ne
+        reste que la progression totale.<br/>
+        Tu peux aussi changer ce réglage sur chacune de ces pages.
+    </p>
+    <form method="post" @formname="compact" @onsubmit="OnCompactSubmitAsync">
+        <AntiforgeryToken />
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="compact-livingdex" name="compact-livingdex" value="oui" checked="@saved.LivingDexCompact" />
+            <label class="form-check-label small" for="compact-livingdex">Living dex</label>
+        </div>
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="compact-completion" name="compact-completion" value="oui" checked="@saved.CompletionCompact" />
+            <label class="form-check-label small" for="compact-completion">Complétion</label>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+        </div>
+    </form>
+</Block>
+
 @* Pokémon des échecs animés au repos ou figés, contraste élevé : leur propre formulaire. Les mêmes choix se font pendant
    une partie (cases « Désactiver les animations », cochée : ils sont figés, et « Contraste élevé » de la page « Échecs »). *@
 <Block Title="Échecs">
@@ -213,20 +238,16 @@
         if (user is null)
             return; // compte supprimé : page redirigée
         // Valeurs du formulaire relues comme une adresse : une valeur inconnue (trafiquée) donne le tri d'origine.
-        // Les écrans du combat, l'affichage des complétions et les échecs ont leur propre formulaire : gardés tels quels.
+        // Seuls les tris changent : les autres réglages (combat, complétion, échecs, mode compact) ont leur propre
+        // formulaire et restent tels quels.
         var sorts = Action == "reset"
-            ? SortPreferences.Default with
+            ? saved with
             {
-                Battle = saved.Battle, BattleEnlarged = saved.BattleEnlarged, CompletionView = saved.CompletionView, ChessIdle = saved.ChessIdle,
-                ChessContrast = saved.ChessContrast,
+                Inventory = SortPreferences.Default.Inventory, Collection = default, LivingDex = default, Completion = default,
+                Ribbons = default,
             }
-            : new SortPreferences
+            : saved with
         {
-            Battle = saved.Battle,
-            BattleEnlarged = saved.BattleEnlarged,
-            CompletionView = saved.CompletionView,
-            ChessIdle = saved.ChessIdle,
-            ChessContrast = saved.ChessContrast,
             Inventory = SiteSorts.InventoryTabs.ToDictionary(t => t.Key, t => SiteSorts.ItemFromQuery(Posted(t.Value)) ?? default),
             Collection = SiteSorts.CollectionFromQuery(Posted(CollectionKey)) ?? default,
             LivingDex = SiteSorts.LivingDexFromQuery(Posted(LivingDexKey)) ?? default,
@@ -284,6 +305,22 @@
         var form = HttpContext.Request.Form;
         var result = await PreferenceStore.SetChessDisplayAsync(user.Id, form["figes"].FirstOrDefault() != "oui",
             form["contraste"].FirstOrDefault() == "oui");
+        if (!result.Ok)
+        {
+            message = AccountService.AsError(result.Message);
+            return;
+        }
+        RedirectManager.RedirectToCurrentPageWithStatus(result.Message, HttpContext);
+    }
+
+    /// <summary>Cases du mode compact des living dex et des complétions : cochée, une case envoie « oui », décochée rien du tout.</summary>
+    private async Task OnCompactSubmitAsync()
+    {
+        if (user is null)
+            return; // compte supprimé : page redirigée
+        var form = HttpContext.Request.Form;
+        var result = await PreferenceStore.SetCompactModesAsync(user.Id, form["compact-livingdex"].FirstOrDefault() == "oui",
+            form["compact-completion"].FirstOrDefault() == "oui");
         if (!result.Ok)
         {
             message = AccountService.AsError(result.Message);

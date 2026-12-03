@@ -261,7 +261,7 @@ h1:focus {
 .collection-columns { display: flex; align-items: center; gap: .5rem; margin: 0; }
 .collection-columns .form-range { width: 10rem; }
 .collection-columns span { min-width: 1.5rem; }
-.collection-compact { margin: 0; }
+.collection-compact, .livingdex-compact { margin: 0; }
 
 /* Filtres de « Ma collection » en pastilles : « Type : Feu, Eau ▾ × », valeurs dans une fenêtre sous la pastille. */
 .filter-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }

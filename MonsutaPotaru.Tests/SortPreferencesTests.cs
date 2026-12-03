@@ -127,6 +127,50 @@ public sealed class SortPreferencesTests : IDisposable
     }
 
     [Fact]
+    public void Json_KeepsTheCompactModes_OnlyWhenChosen()
+    {
+        Assert.False(SortPreferences.Default.LivingDexCompact); // cartes complètes par défaut
+        Assert.False(SortPreferences.Default.CompletionCompact);
+        var dex = new SortPreferences { LivingDexCompact = true };
+        Assert.Equal("""{"livingdexCompact":true}""", dex.ToJson());
+        Assert.Equal((true, false), (SortPreferences.FromJson(dex.ToJson()).LivingDexCompact, SortPreferences.FromJson(dex.ToJson()).CompletionCompact));
+        var completion = new SortPreferences { CompletionCompact = true };
+        Assert.Equal("""{"completionCompact":true}""", completion.ToJson());
+        Assert.Equal((false, true), (SortPreferences.FromJson(completion.ToJson()).LivingDexCompact, SortPreferences.FromJson(completion.ToJson()).CompletionCompact));
+        Assert.Null(new SortPreferences { LivingDexCompact = false, CompletionCompact = false }.ToJson()); // réglage d'origine
+        Assert.False(SortPreferences.FromJson("""{"completionCompact":false}""").CompletionCompact);
+        Assert.False(SortPreferences.FromJson("""{"livingdexCompact":"oui"}""").LivingDexCompact); // trafiquée : réglages d'origine
+    }
+
+    [Fact]
+    public async Task Service_SavesTheCompactModes_WithoutTouchingTheRest()
+    {
+        var service = new PreferencesService(_db.Factory);
+        Assert.True((await service.SetSortsAsync("sacha", Sample() with { ChessContrast = true })).Ok);
+        var dex = await service.SetLivingDexCompactAsync("sacha", true);
+        Assert.Equal((true, "Living dex en mode compact."), (dex.Ok, dex.Message));
+        var completion = await service.SetCompletionCompactAsync("sacha", true);
+        Assert.Equal((true, "Complétions en mode compact."), (completion.Ok, completion.Message));
+        var read = await service.SortsAsync("sacha");
+        Assert.Equal((true, true, true), (read.LivingDexCompact, read.CompletionCompact, read.ChessContrast));
+        Assert.Equal(new CollectionSort(CollectionSortBy.Dex, true), read.Collection);
+
+        Assert.Equal("Living dex en affichage complet.", (await service.SetLivingDexCompactAsync("sacha", false)).Message);
+        Assert.Equal((false, true), ((await service.SortsAsync("sacha")).LivingDexCompact, (await service.SortsAsync("sacha")).CompletionCompact));
+        Assert.Equal("Complétions en affichage complet.", (await service.SetCompletionCompactAsync("sacha", false)).Message);
+        Assert.False((await service.SortsAsync("sacha")).CompletionCompact);
+        Assert.Equal("Ce compte n'existe plus.", (await service.SetLivingDexCompactAsync("disparu", true)).Message);
+        Assert.Equal("Ce compte n'existe plus.", (await service.SetCompletionCompactAsync("disparu", true)).Message);
+
+        // Le formulaire de « Préférences » enregistre les deux cases ensemble
+        var both = await service.SetCompactModesAsync("sacha", true, false);
+        Assert.Equal((true, "Mode compact enregistré."), (both.Ok, both.Message));
+        read = await service.SortsAsync("sacha");
+        Assert.Equal((true, false, true), (read.LivingDexCompact, read.CompletionCompact, read.ChessContrast));
+        Assert.False((await service.SetCompactModesAsync("disparu", true, true)).Ok);
+    }
+
+    [Fact]
     public async Task Service_SavesTheChessContrast_WithoutTouchingTheRest()
     {
         var service = new PreferencesService(_db.Factory);

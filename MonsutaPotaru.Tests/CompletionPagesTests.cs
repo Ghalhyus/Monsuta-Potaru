@@ -401,6 +401,61 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task List_CompactMode_HidesTheSaveAndTheSections_KeptInTheAccount()
+    {
+        var id = await RedCompletion();
+        var preferences = Services.GetRequiredService<PreferencesService>();
+        var cut = Render<CompletionList>();
+        cut.WaitForText("35,8 %");
+        Assert.False(cut.Find("#completion-compact").HasAttribute("checked"));
+        Assert.Contains("rouge.sav", cut.Find(".livingdex-card").TextContent);
+        Assert.Contains("Histoire 64,7 %", cut.Text());
+
+        // Compact : ni fichier ni sections, mais le jeu et la progression totale ; enregistré dans le compte
+        await cut.Find("#completion-compact").ChangeAsync(new() { Value = true });
+        var card = cut.Find(".livingdex-card").TextContent;
+        Assert.DoesNotContain("rouge.sav", card);
+        Assert.Empty(cut.FindAll(".completion-card-sections"));
+        Assert.Contains("Pokémon Rouge", card);
+        Assert.Contains("35,8 %", cut.Text());
+        Assert.True((await preferences.SortsAsync("sacha")).CompletionCompact);
+        Assert.False((await preferences.SortsAsync("sacha")).LivingDexCompact); // chaque page son réglage
+
+        // Rouverte : compacte d'office ; la page d'une complétion, elle, ne change pas
+        var again = Render<CompletionList>();
+        again.WaitForAssertion(() => Assert.True(again.Find("#completion-compact").HasAttribute("checked")));
+        Assert.DoesNotContain("rouge.sav", again.Find(".livingdex-card").TextContent);
+        var page = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        page.WaitForText("rouge.sav");
+
+        await again.Find("#completion-compact").ChangeAsync(new() { Value = false });
+        Assert.Contains("Histoire 64,7 %", again.Text());
+        Assert.False((await preferences.SortsAsync("sacha")).CompletionCompact);
+    }
+
+    [Fact]
+    public async Task Visitor_CompactMode_IsTheViewersSetting()
+    {
+        await RedCompletion("ondine");
+        SetSorts("sacha", new SortPreferences { CompletionCompact = true });
+        var preferences = Services.GetRequiredService<PreferencesService>();
+        var trainer = (await Completions.ListAsync("ondine")).Single().PublicSaveLabel;
+        var list = Render<CompletionList>(p => p.Add(x => x.Pseudo, "ondine"));
+        list.WaitForAssertion(() => Assert.True(list.Find("#completion-compact").HasAttribute("checked")));
+        Assert.DoesNotContain(trainer, list.Find(".livingdex-card").TextContent);
+        Assert.Empty(list.FindAll(".completion-card-sections"));
+
+        // L'interrupteur change le réglage de sacha (qui regarde), pas celui d'ondine
+        await list.Find("#completion-compact").ChangeAsync(new() { Value = false });
+        Assert.Contains(trainer, list.Find(".livingdex-card").TextContent);
+        Assert.NotEmpty(list.FindAll(".completion-card-sections"));
+        Assert.False((await preferences.SortsAsync("sacha")).CompletionCompact);
+        await list.Find("#completion-compact").ChangeAsync(new() { Value = true });
+        Assert.True((await preferences.SortsAsync("sacha")).CompletionCompact);
+        Assert.False((await preferences.SortsAsync("ondine")).CompletionCompact);
+    }
+
+    [Fact]
     public async Task Visitor_SeesPublicCompletions()
     {
         var id = await RedCompletion("ondine");
