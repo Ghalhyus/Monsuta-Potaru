@@ -219,7 +219,7 @@ public sealed class RealSavesTests : IDisposable
 
     [Theory]
     [MemberData(nameof(Files))]
-    public async Task StoredSave_ShowsAllItsPokemon_AndLetsMoneyBeWithdrawn(string file)
+    public async Task StoredSave_ShowsAllItsPokemon_ItsMoneyAndBattlePoints_AndPays(string file)
     {
         if (Read(file) is not { } data)
             return;
@@ -230,41 +230,51 @@ public sealed class RealSavesTests : IDisposable
         Assert.True(stored.PokemonCount >= sav.PartyCount + inBoxes, $"{file} : {stored.PokemonCount} Pokémon lus");
         Assert.Equal(stored.PokemonCount, await _db.Bank().CountAsync(Owner, filter: CollectionFilter.Save(id)));
 
+        // Argent et PCo recopiés en colonnes (totaux de l'inventaire, choix de la sauvegarde qui paie)
+        var info = Assert.Single((await _db.Inventory().MoneyAsync(Owner)).Saves);
+        Assert.Equal((sav.Money, SaveMoney.BattlePoints(sav)), (info.Money, info.BattlePoints));
+
         var amount = Math.Min(1000, sav.Money); // au plus ce que contient la sauvegarde (rouge-feu.sav : 18 ₽)
-        var result = await _db.Inventory().WithdrawFromSaveAsync(Owner, id, amount);
-        Assert.True(result.Ok, $"{file} : {result.Message}");
-        Assert.Equal(sav.Money - amount, (await Stored(id, file)).Money);
-        Assert.Equal(amount, await _db.Inventory().GetBalanceAsync(Owner));
+        var result = await _db.PayAsync(Owner, id, amount);
+        Assert.True(result.Ok, $"{file} : {result.Error}");
+        var paid = await Stored(id, file);
+        Assert.Equal(sav.Money - amount, paid.Money);
+        Assert.Equal(SaveMoney.BattlePoints(sav), SaveMoney.BattlePoints(paid)); // PCo intacts
+        Assert.Equal(sav.Money - amount, await _db.Inventory().TotalMoneyAsync(Owner));
     }
 
     [Theory]
     [MemberData(nameof(Files))]
-    public async Task Items_AllWithdrawn_ThenAllDepositedBack(string file)
+    public async Task Items_AllTakenOut_ThenAllPutBack(string file)
     {
+        // Ce que fait « Transfert entre sauvegardes » de chaque côté (SaveBag.Withdraw / Deposit), sur chaque vraie partie.
         if (Read(file) is not { } data)
             return;
         var id = await Store(file, data);
+        var gameName = (await _db.StoredSaves().ListAsync(Owner)).Single().GameName;
         var before = await Stored(id, file);
         var bag = SaveBag.ReadItems(before, BagPlace.Bag);
         var pc = SaveBag.ReadItems(before, BagPlace.Pc); // PC d'objets : 1re à 3e génération
         Assert.NotEmpty(SaveBag.ReadItems(before));
         Assert.Equal(SaveBag.HasPc(before), before.Generation <= 3);
+        var names = new PokemonInfo();
 
-        var withdrawn = await _db.Inventory().WithdrawItemsAsync(Owner, id, bag, pc);
-        Assert.True(withdrawn.Ok, $"{file} : {withdrawn.Message}");
-        var emptied = await Stored(id, file);
+        var emptied = Open(data, file);
+        Assert.Null(SaveBag.Withdraw(emptied, bag, names.ItemName));
+        if (pc.Count > 0)
+            Assert.Null(SaveBag.Withdraw(emptied, pc, names.ItemName, BagPlace.Pc));
+        emptied = Open(emptied.Write().ToArray(), file);
         Assert.Empty(SaveBag.ReadItems(emptied));
         // Ce qui reste (objets rares, CS, Lettres...) n'a pas bougé d'un exemplaire.
         var untouched = Slots(emptied);
         AssertContained(untouched, Slots(before), file);
-        Assert.Equal(bag.Values.Sum() + pc.Values.Sum(), (await _db.Inventory().GetItemsAsync(Owner)).Sum(i => i.Count));
 
-        var deposited = await _db.Inventory().DepositItemsAsync(Owner, id, bag, pc);
-        Assert.True(deposited.Ok, $"{file} : {deposited.Message}");
-        var after = await Stored(id, file);
+        Assert.Null(SaveBag.Deposit(emptied, bag, names.ItemName, gameName));
+        if (pc.Count > 0)
+            Assert.Null(SaveBag.Deposit(emptied, pc, names.ItemName, gameName, BagPlace.Pc));
+        var after = Open(emptied.Write().ToArray(), file);
         Assert.Equal(bag.OrderBy(i => i.Key), SaveBag.ReadItems(after, BagPlace.Bag).OrderBy(i => i.Key));
         Assert.Equal(pc.OrderBy(i => i.Key), SaveBag.ReadItems(after, BagPlace.Pc).OrderBy(i => i.Key));
         AssertContained(untouched, Slots(after), file);
-        Assert.Empty(await _db.Inventory().GetItemsAsync(Owner));
     }
 }

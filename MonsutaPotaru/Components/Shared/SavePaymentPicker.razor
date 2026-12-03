@@ -1,0 +1,108 @@
+@using MonsutaPotaru.Services
+@* Choix de la sauvegarde stockée qui paie un achat (emplacements de la collection, parc, agrandissement ; crédit du mode
+   debug avec Price = 0) : recherche par nom (jeu, dresseur ou fichier), tri par nom ou par argent, sauvegardes sans assez
+   d'argent grisées avec ce qui manque. Rien n'est payé ici : la fenêtre qui l'affiche paie avec SelectedId, et le service
+   revérifie tout (sauvegarde à ce joueur, argent). *@
+
+@if (Saves is null)
+{
+    <p class="text-muted small">Chargement des sauvegardes…</p>
+}
+else if (Saves.Count == 0)
+{
+    <p class="small">Aucune sauvegarde stockée pour payer. Ajoutes-en une dans <a href="sauvegardes">Mes sauvegardes</a>.</p>
+}
+else
+{
+    <div class="d-flex flex-wrap gap-2 mb-2">
+        <input type="search" class="form-control form-control-sm payment-search" placeholder="Rechercher une sauvegarde…"
+               aria-label="Rechercher une sauvegarde" @bind="search" @bind:event="oninput" />
+        <select class="form-select form-select-sm payment-sort" aria-label="Trier les sauvegardes" value="@sort" @onchange="SortChanged">
+            <option value="@MoneyDown">Argent : du plus au moins</option>
+            <option value="@MoneyUp">Argent : du moins au plus</option>
+            <option value="@NameUp">Nom : A → Z</option>
+            <option value="@NameDown">Nom : Z → A</option>
+        </select>
+    </div>
+    var shown = Shown();
+    @if (shown.Count == 0)
+    {
+        <p class="text-muted small">Aucune sauvegarde ne correspond à « @search.Trim() ».</p>
+    }
+    else
+    {
+        <div class="list-group payment-saves mb-2" role="listbox" aria-label="Sauvegarde qui paie">
+            @foreach (var save in shown)
+            {
+                @SaveRow(save)
+            }
+        </div>
+    }
+    @if (Price > 0)
+    {
+        <p class="small text-muted mb-0">
+            Seule la copie du serveur est payée : télécharge ensuite la sauvegarde depuis « Mes sauvegardes » et remets-la dans
+            ton jeu, qui a toujours cet argent. Sa mise à jour reste bloquée en attendant.
+        </p>
+    }
+}
+
+@code {
+    /// <summary>Sauvegardes du joueur avec leur argent (<see cref="InventoryService.MoneyAsync"/>) ; null pendant le chargement.</summary>
+    [Parameter] public IReadOnlyList<SaveMoneyInfo>? Saves { get; set; }
+
+    /// <summary>Prix de l'achat : une sauvegarde qui a moins est grisée. 0 : toutes se choisissent (crédit du mode debug).</summary>
+    [Parameter] public long Price { get; set; }
+
+    [Parameter] public int? SelectedId { get; set; }
+    [Parameter] public EventCallback<int?> SelectedIdChanged { get; set; }
+
+    private const string MoneyDown = "argent-desc", MoneyUp = "argent", NameUp = "nom", NameDown = "nom-desc";
+
+    private string search = "";
+    private string sort = MoneyDown;
+
+    private static readonly System.Globalization.CompareInfo French = System.Globalization.CultureInfo.GetCultureInfo("fr-FR").CompareInfo;
+    private const System.Globalization.CompareOptions IgnoreCaseAndAccents =
+        System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace;
+
+    private RenderFragment SaveRow(SaveMoneyInfo save) => __builder =>
+    {
+        var missing = Price - save.Money;
+        var selected = save.SaveId == SelectedId;
+        <button type="button" role="option" aria-selected="@(selected ? "true" : "false")" disabled="@(missing > 0)"
+                class="list-group-item list-group-item-action d-flex align-items-center gap-2 @(selected ? "active" : "")"
+                title="@(missing > 0 ? $"Il manque {InventoryService.FormatMoney(missing)}" : null)" @onclick="() => Choose(save)">
+            <span>
+                <strong>@save.Label</strong>
+                <span class="d-block small @(selected ? "" : "text-muted")">@save.FileName</span>
+            </span>
+            <span class="ms-auto text-end text-nowrap">
+                @InventoryService.FormatMoney(save.Money)
+                @if (missing > 0)
+                {
+                    <span class="d-block small">il manque @InventoryService.FormatMoney(missing)</span>
+                }
+            </span>
+        </button>
+    };
+
+    /// <summary>Sauvegardes qui correspondent à la recherche (nom du jeu, du dresseur ou du fichier), dans l'ordre choisi.</summary>
+    private List<SaveMoneyInfo> Shown()
+    {
+        var text = search.Trim();
+        var found = (Saves ?? []).Where(s => text.Length == 0 || French.IndexOf(s.LabelAndFile, text, IgnoreCaseAndAccents) >= 0);
+        var byName = Comparer<string>.Create((a, b) => French.Compare(a, b, IgnoreCaseAndAccents));
+        return sort switch
+        {
+            MoneyUp => found.OrderBy(s => s.Money).ThenBy(s => s.Label, byName).ToList(),
+            NameUp => found.OrderBy(s => s.Label, byName).ThenBy(s => s.FileName, byName).ToList(),
+            NameDown => found.OrderByDescending(s => s.Label, byName).ThenByDescending(s => s.FileName, byName).ToList(),
+            _ => found.OrderByDescending(s => s.Money).ThenBy(s => s.Label, byName).ToList(),
+        };
+    }
+
+    private void SortChanged(ChangeEventArgs e) => sort = e.Value?.ToString() ?? MoneyDown;
+
+    private Task Choose(SaveMoneyInfo save) => save.Money < Price ? Task.CompletedTask : SelectedIdChanged.InvokeAsync(save.SaveId);
+}

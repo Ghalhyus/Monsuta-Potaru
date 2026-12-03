@@ -75,8 +75,8 @@ Pour simuler « j'ai rejoué un peu » et passer la règle anti-copie de « Mes 
 `MONSUTA_POTARU_ADD_PLAYTIME=chemin/fichier.sav dotnet test` ajoute une heure de jeu au fichier, modifié sur place (n'importe quel jeu). Pour la régénérer : `MONSUTA_POTARU_SAMPLE_PT_OUT=chemin/fichier.sav dotnet test`.
 
 **Vraies sauvegardes de test** : les fichiers déposés dans `MonsutaPotaru.Tests/Sauvegardes/` (versionnés, malgré la règle `*.sav`) passent tout le parcours du site dans `RealSavesTests` : lecture et réécriture à l'identique,
-dépôt d'un Pokémon puis retour au même emplacement, stockage (tous ses Pokémon dans la collection), retrait d'argent,
-retrait de tous les objets du sac et du PC puis dépôt de retour (objets rares, CS et Cristaux Z intacts). Il suffit d'y ajouter un
+dépôt d'un Pokémon puis retour au même emplacement, stockage (tous ses Pokémon dans la collection), argent et PCo lus
+puis paiement d'un achat, retrait de tous les objets du sac et du PC puis dépôt de retour (objets rares, CS et Cristaux Z intacts). Il suffit d'y ajouter un
 fichier pour qu'il soit testé ; sans le dossier, ces tests ne vérifient rien. Actuellement : Rouge, Bleu, Argent (partie
 randomisée : ses Pokémon sont signalés illégaux), Rouge Feu, Vert Feuille (2 parties de 3e génération, pour les combats ; PKHeX les reconnaît toutes deux comme Rouge Feu, `SaveVersion` reconnaît Vert Feuille d'après ses Pokémon), Perle (`perle.sav`, partie à 3 badges ; PKHeX la lit comme
 « Diamant / Perle »), HeartGold (`heartgold.sav`, une partie de PokéAthlon gagnée), SoulSilver, Noire (`noir.sav`), Noire 2, Y (`y.sav`, partie à 1 badge), Rubis Oméga, Ultra-Soleil, Épée. 4e génération : les blocs
@@ -455,8 +455,8 @@ Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : 
   Administration (administrateurs seulement). Chaque rubrique est fermée et s'ouvre d'elle-même sur l'une de ses pages
   (`SiteMenuBase`, `pokemonOpen`…), puis d'un clic. Le nom d'une page est le même dans le menu, son titre et le fil
   d'Ariane ; les adresses n'ont pas changé (`/transfert`, `/inventaire`, `/livingdex`, `/echanges`, `/combats`).
-- Compteurs du menu (demandes reçues) : `Components/Layout/SiteMenuBase.cs`, communs aux deux menus. Le porte-monnaie
-  est dans la barre du haut, dans tous les thèmes (`Components/Layout/WalletLink.razor`).
+- Compteurs du menu (demandes reçues) : `Components/Layout/SiteMenuBase.cs`, communs aux deux menus. Le total des
+  Pokédollars est dans la barre du haut, dans tous les thèmes (`Components/Layout/WalletLink.razor`).
 - **Une nouvelle page** : un `Shared/PageHeader.razor` en tête (titre h1, nombre, aide, actions, icône), des
   `Shared/Block.razor` pour ses parties (titre h2 ; `Flush` : liste collée aux bords).
 - **L'aide d'une page ou d'un bloc** va dans une infobulle (paramètre `Help` : icône « ? » à côté du titre, la bulle
@@ -506,7 +506,8 @@ ce qui suit, sauf les trois derniers points), « Échecs » (`?onglet=echecs`), 
   pseudo) ; ignoré ensuite. Le dernier administrateur ne peut pas supprimer son compte (`AccountService.LastAdminMessage`).
 - **Mode debug** (`Services/DebugService.cs`) : **en mémoire** (`DebugMode`), pour le compte, jusqu'à sa déconnexion ou au
   redémarrage ; chaque action revérifie en base que le compte est administrateur. Inventaire : +10 000, +100 000 et
-  +1 000 000 ₽ (montants fixes, tout autre refusé, écrits au journal) ; Parc : « + taille » / « − taille » (gratuits, hors
+  +1 000 000 ₽ ajoutés à une sauvegarde choisie (montants fixes, tout autre refusé, sans dépasser le maximum du jeu,
+  écrits au journal) ; Parc : « + taille » / « − taille » (gratuits, hors
   journal ; réduit, le parc rend ses derniers arrivés à la collection), « Habitats (debug) », « Attaquer (debug) ».
 - **Équilibrage des échecs** (onglet « Échecs », `Shared/ChessBalanceTables.razor`, calculs `Services/Chess/ChessBalance.cs`) :
   lecture seule, recalculé d'après `ChessTeams.All` et la table des types (rien en base). Parts **pondérées par le
@@ -562,7 +563,7 @@ sont dans la collection en **lecture seule** (ni retrait vers un jeu, ni téléc
   viennent en majorité ; son Deoxys prend alors la forme Défense en combat. `SaveIdentity` garde Rouge Feu pour les deux,
   pour que l'empreinte ne change pas. Les anciennes sont renommées au démarrage (`StoredSaveService.FillGameNamesAsync`).
 - **Modifiée sur le serveur** (règle anti-copie, `SaveModification`, écrite par `InventoryService.SaveServerChangeAsync`) :
-  après un retrait d'argent ou d'objets, un dépôt d'objets ou un échange, la mise à jour est bloquée tant que la version
+  après un paiement (ou un ancien retrait d'argent), un transfert d'objets, un échange ou la GTS, la mise à jour est bloquée tant que la version
   modifiée n'a pas été téléchargée, puis n'accepte qu'un fichier avec **plus** de temps de jeu, ou à temps égal le fichier
   exact rendu par le serveur (empreinte SHA-256 ; en Game Boy, la même mémoire du jeu, les 32 premiers Ko :
   `StoredSaveService.SameGameBoyMemory`). L'ancienne sauvegarde du jeu est refusée. Dissuasif, pas infaillible.
@@ -662,15 +663,28 @@ utilisées. Détails : `docs/claude/images.md`.
 `Pages/Inventory.razor`, `Services/InventoryService.cs`, règles des sacs dans `Services/SaveBag.cs` ; détails :
 `docs/claude/inventaire.md`.
 
-- Page : porte-monnaie et « Stockage » des objets, un onglet par catégorie (`?onglet=baies`), source `?source=interne`
-  (« Tout » additionne l'interne et les sauvegardes ; une sauvegarde est en lecture seule, les transferts passent par les
-  fenêtres). Grille : colonnes automatiques mesurées par le navigateur (`.item-grid-probe`, `watchGridColumns` dans
+- **Le site ne garde ni argent ni objet** (refonte du 2026-12-03 : plus de porte-monnaie, de retrait ni de dépôt ; tables
+  `Wallets` et `OwnedItems` supprimées par la migration `PayWithSaves`). Tout reste dans les sauvegardes stockées.
+- Page en **lecture seule** : deux cases, **Pokédollars** et **PCo** (Points Combat), totaux de toutes les sauvegardes
+  stockées ; un clic ouvre le détail par sauvegarde (de la plus riche à la moins riche ; PCo : seulement les jeux qui en
+  ont). Puis les objets des sauvegardes, un onglet par catégorie (`?onglet=baies`), source `?source=sauvegarde-3` (« Tout »
+  par défaut, additionne les sauvegardes ; une source inconnue, comme l'ancienne `interne`, revient à « Tout »). Grille : colonnes automatiques mesurées par le navigateur (`.item-grid-probe`, `watchGridColumns` dans
   `wwwroot/js/app.js`) ou fixées au curseur ; vue et colonnes retenues par le navigateur ; tri de l'onglet dans l'adresse (`?tri=nom&ordre=desc`),
   sinon celui du compte (« Tris par défaut »).
-- **Argent** : « Retirer de l'argent » prend la somme dans la **copie stockée** et la crédite au porte-monnaie, en une
-  transaction (copie avant/après). Pas encore de transfert vers une sauvegarde.
-- **Objets** dans les deux sens (objets, Pokéballs, médicaments, baies, CT / DT), plusieurs catégories par opération ; sac
-  et **PC d'objets** pour les jeux de 1re à 3e génération. Le journal liste les objets déplacés.
+- **Argent et PCo en colonnes** (`StoredSave.Money`, `StoredSave.BattlePoints`, `Services/SaveMoney.cs`) : recopiés à
+  chaque écriture du fichier, remplis au démarrage pour les sauvegardes d'avant (`StoredSaveService.FillMoneyAsync`) ; null
+  pour un monde Minecraft. PCo : Émeraude, 4e à 7e génération, Épée / Bouclier, DEPS ; ailleurs, pas de PCo. Barre du
+  haut : le total des Pokédollars (`WalletState`, `WalletLink`).
+- **Payer** (emplacements de la collection, parc, agrandissement) : le joueur choisit **une** sauvegarde
+  (`Shared/SavePaymentPicker.razor` : recherche sans accents sur le jeu, le dresseur ou le fichier ; tri par argent ou par
+  nom ; une sauvegarde qui n'a pas assez est grisée avec ce qui manque). `InventoryService.PayAsync` revérifie que la
+  sauvegarde est à lui et son argent, puis paie et fait l'achat dans **une seule transaction** (un achat refusé annule le
+  paiement), copie avant/après, sauvegarde **modifiée sur le serveur** (trace « un retrait de X ₽ ») et ligne de journal
+  (solde : l'argent laissé dans la sauvegarde). Le message rappelle de la télécharger et de la remettre dans le jeu.
+- **Mode debug** : les montants fixes vont dans une sauvegarde choisie de la même façon, sans dépasser le maximum de son
+  jeu (`InventoryService.CreditAsync`).
+- **Journal** : paiements, crédits du mode debug, transferts entre sauvegardes ; les anciennes lignes (retraits, dépôts)
+  restent lisibles.
 - **Objet tenu** par un Pokémon : nommé par son numéro de 4e génération et suivantes, comme dans l'inventaire
   (`SaveBag.HeldItem`), jamais par le numéro du jeu du Pokémon (la 2e et la 3e génération ont les leurs).
 - Catégories : `SaveBag.ItemPouches` (objets ordinaires), `BallItems`, `MedicineItems`, `BerryItems`, CT et DT.
@@ -687,9 +701,9 @@ utilisées. Détails : `docs/claude/images.md`.
   à la 3e et pour les CT de la 4e, 20 objets différents dans le sac de Rouge / Bleu, 50 dans le PC). CT réutilisable : 1
   par sac. **CT à usage unique** : à 80 exemplaires ou plus dans une sauvegarde (sac et PC), cette CT y est cachée et
   bloquée, un dépôt ne peut pas l'y amener (`SaveBag.LimitedMachineThreshold`).
-- Après un retrait ou un dépôt, la sauvegarde est **modifiée sur le serveur** (voir « Sauvegardes stockées »).
+- Après un transfert ou un paiement, la sauvegarde est **modifiée sur le serveur** (voir « Sauvegardes stockées »).
 - **Transfert entre deux sauvegardes** (`/inventaire/transfert?gauche=3&droite=5`, `Pages/InventoryTransfer.razor`,
-  `InventoryService.TransferBetweenSavesAsync`) : sans passer par l'inventaire interne, dans les deux sens, glisser-déposer
+  `InventoryService.TransferBetweenSavesAsync`) : la seule façon de déplacer des objets, dans les deux sens, glisser-déposer
   (souris, ou appui long au doigt : `wwwroot/js/transfert-objets.js`) ou bouton flèche, compteur par objet (1 au départ,
   borné à ce que l'objet a et à la place dans l'autre). Mêmes règles qu'un retrait puis un dépôt : un objet refusé par
   l'autre jeu est grisé (raison au survol) ; un interrupteur cache les grisés des deux colonnes (`?invalides=caches`),
@@ -705,12 +719,13 @@ faites dans [Tiled](https://www.mapeditor.org) avec le pack Cute Fantasy (voir �
 chaque paysage, générateurs, types de cases, comportement, tests) : `docs/claude/parc.md`.
 
 - Pokémon de la collection, toutes générations, hors œufs. **20 places** (`ParkService.BaseCapacity`), **Agrandir** :
-  25 000 ₽ pour 20 de plus, 3 fois (`ParkService.ExpansionPrice`, `ExpandAsync`). Taille et débit vérifiés dans les mises
-  à jour elles-mêmes (deux achats simultanés ne dépassent ni la taille ni le solde) ; achat au journal. Un parc déjà
+  25 000 ₽ pour 20 de plus, 3 fois (`ParkService.ExpansionPrice`, `ExpandAsync`), payés par une sauvegarde choisie
+  (`InventoryService.PayAsync`, voir « Inventaire »). Taille vérifiée dans la mise à jour elle-même, dans la transaction
+  du paiement (deux achats simultanés ne la dépassent pas ; refus : paiement annulé) ; achat au journal. Un parc déjà
   au-dessus de sa capacité garde ses Pokémon, sans pouvoir en ajouter.
 - **Un parc par paysage** (`ParkLandscape`, table `Parks`, index unique compte + paysage) : Forêt créée à la première
   visite, puis Plage, Volcan, Désert, Océan, Grotte, Montagne et Donjon à **25 000 ₽** (`ParkService.ParkPrice`,
-  `BuyAsync` : `INSERT OR IGNORE` et débit dans la même transaction). Chaque parc a sa taille. Chaque méthode revérifie que
+  `BuyAsync` : `INSERT OR IGNORE` dans la transaction du paiement). Chaque parc a sa taille. Chaque méthode revérifie que
   le parc (numéro venu du navigateur) est à ce joueur. **Un Pokémon dans un seul parc** (table `ParkMembers`, suppression
   en cascade quand il quitte la collection). Nom, cartes et textes de chaque paysage : `ParkLandscapes`.
 - Océan : seuls les nageurs (`ParkLandscapes.Refusal`, revérifié par `ParkService.SetAsync`). Espèces sans sprites
@@ -930,8 +945,9 @@ Détails : `docs/claude/statistiques.md`.
   écran étroit : **Générale**, **Défis**, **Multijoueurs**, **Mini-jeux** (`?onglet=defis`, `?onglet=multijoueurs`,
   `?onglet=mini-jeux`). Chaque onglet est
   calculé à son ouverture, sans cache (`Services/StatisticsService.cs`).
-- **Argent dépensé** : toutes les sorties du porte-monnaie (montants négatifs du journal : emplacements, agrandissements,
-  parcs). **Argent déposé** : le solde plus l'argent dépensé (un aller-retour d'argent ne compte pas deux fois).
+- **Pokédollars possédés** : l'argent des sauvegardes stockées (colonne `Money`). **Pokédollars dépensés** : montants
+  négatifs du journal (emplacements, agrandissements, parcs). **Pokédollars cumulés** : les deux additionnés (les entrées
+  d'argent du journal, crédits du mode debug ou anciens retraits, ne comptent pas).
 - **Living dex** : les normaux (globaux compris) et les chromatiques **à part**. Pourcentage = **moyenne** des
   pourcentages des living dex (chacun pèse autant ; fractions exactes, arrondi vers le bas comme les barres : 100 %
   seulement quand tous sont complets). Un living dex ne compte que dans les modes qu'il a (`LivingDexGames.Modes` : un
@@ -963,7 +979,7 @@ Détails : `docs/claude/statistiques.md`.
 Chaque compte a une limite (stockage interne + sauvegardes stockées + Pokémon de la GTS, œufs compris) : 1 000 au départ. Toute opération qui
 la dépasserait est refusée **en entier** avec un message qui chiffre le manque : dépôt dans le stockage interne (dès le
 glisser-déposer, puis à la validation), ajout ou mise à jour d'une sauvegarde stockée. Ce qui réduit la collection n'est
-jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 ₽ (journal de l'inventaire). Valeurs dans
+jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 ₽, payés par une sauvegarde choisie (journal de l'inventaire). Valeurs dans
 `Services/CollectionCapacity.cs`.
 
 ## Organisation du code
@@ -1038,7 +1054,7 @@ jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 �
 | `MonsutaPotaru/Components/Shared/LivingDexStatsBlock.razor` | Statistiques d'un groupe de living dex (normaux ou chromatiques) : moyennes en barres, living dex complétés |
 | `MonsutaPotaru/Components/Shared/RibbonStatsBlock.razor` | Statistiques des rubans des Pokémon suivis : rubans gagnés, par Pokémon, complétion moyenne, Pokémon complets |
 | `MonsutaPotaru/Components/Shared/CompletionStatsBlock.razor` | Statistiques des complétions : moyenne générale et par section en barres, complétions à 100 % |
-| `MonsutaPotaru/Services/StatisticsService.cs` | Statistiques : argent déposé et dépensé, moyennes des living dex, rubans des Pokémon suivis, moyennes des complétions |
+| `MonsutaPotaru/Services/StatisticsService.cs` | Statistiques : Pokédollars cumulés, possédés et dépensés, moyennes des living dex, rubans des Pokémon suivis, moyennes des complétions |
 | `MonsutaPotaru/Data/TradeRecord.cs` | Table des échanges réussis (statistiques, succès) |
 | `MonsutaPotaru/Components/Pages/PlayerSearch.razor` | « Multijoueurs » → « Rechercher un joueur » (`/joueurs`) |
 | `MonsutaPotaru/Components/Pages/PlayerProfilePage.razor` | Profil d'un joueur (`/joueurs/{pseudo}`) : ses pages publiques en onglets |
@@ -1053,7 +1069,7 @@ jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 �
 | `MonsutaPotaru/Components/Shared/PageHeader.razor` | En-tête de chaque page : titre, nombre, aide en infobulle, actions, icône (bandeau dans le thème Ardoise) |
 | `MonsutaPotaru/Components/Shared/Block.razor` | Partie titrée d'une page, avec son aide en infobulle et ses actions (panneau blanc dans le thème Ardoise) ; repliable (`Collapsible`, `Collapsed`) |
 | `MonsutaPotaru/Components/Shared/HelpTip.razor` | Infobulle d'aide : icône « ? », bulle ouverte d'un clic (élément `details`, refermé par `wwwroot/js/app.js`) |
-| `MonsutaPotaru/Components/Layout/ArdoiseLayout.razor` | Cadre du thème Ardoise (choisi par `MainLayout`) : menu repliable (le compte en bas, `ArdoiseLayoutTests`), barre du haut (fil d'Ariane, porte-monnaie, menu du compte) |
+| `MonsutaPotaru/Components/Layout/ArdoiseLayout.razor` | Cadre du thème Ardoise (choisi par `MainLayout`) : menu repliable (le compte en bas, `ArdoiseLayoutTests`), barre du haut (fil d'Ariane, Pokédollars, menu du compte) |
 | `MonsutaPotaru/Components/Layout/SiteMenuBase.cs` | Commun aux menus (`NavMenu`, `ArdoiseLayout`) : adresse de la page, solde, demandes reçues en direct, rubriques ouvertes (`SiteMenusTests`) |
 | `MonsutaPotaru/Components/Layout/WalletLink.razor` | Porte-monnaie de la barre du haut (tous les thèmes), tenu à jour en direct |
 | `MonsutaPotaru/Components/Layout/Breadcrumbs.cs` | Fil d'Ariane du thème Ardoise, déduit de l'adresse de la page (`BreadcrumbsTests`) |
@@ -1127,14 +1143,15 @@ jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 �
 | `MonsutaPotaru/Services/StoredSaveService.cs` | Stockage, mise à jour et suppression des sauvegardes stockées |
 | `MonsutaPotaru/Services/SaveIdentity.cs` | Empreinte d'une sauvegarde (unicité sur le serveur) |
 | `MonsutaPotaru/Services/SaveVersion.cs` | Rouge Feu ou Vert Feuille : jeu d'une sauvegarde deviné d'après le jeu d'origine des Pokémon du dresseur |
-| `MonsutaPotaru/Services/InventoryService.cs` | Inventaire : retrait de Pokédollars, retrait et dépôt d'objets (sauvegardes stockées), transfert direct entre deux sauvegardes, achat d'emplacements, journal |
-| `MonsutaPotaru/Services/SaveBag.cs` | Objets du sac et du PC d'une sauvegarde (objets, Pokéballs, médicaments, baies, CT/DT par capacité ; jamais les objets rares, Lettres ni CS) : lecture, retrait, dépôt (PKHeX), conversion des numéros d'objets des jeux de 1re à 3e génération |
+| `MonsutaPotaru/Services/InventoryService.cs` | Inventaire : Pokédollars et PCo des sauvegardes stockées (totaux, détail), paiement d'un achat par une sauvegarde (`PayAsync`), crédit du mode debug, objets des sauvegardes, transfert direct entre deux sauvegardes, achat d'emplacements, journal |
+| `MonsutaPotaru/Services/SaveMoney.cs` | Argent et PCo d'une sauvegarde (bloc de chaque jeu) recopiés dans les colonnes de `StoredSave` |
+| `MonsutaPotaru/Services/SaveBag.cs` | Objets du sac et du PC d'une sauvegarde (objets, Pokéballs, médicaments, baies, CT/DT par capacité ; jamais les objets rares, Lettres ni CS) : lecture, retrait, dépôt (PKHeX, pour le transfert entre sauvegardes), conversion des numéros d'objets des jeux de 1re à 3e génération |
 | `MonsutaPotaru/Services/CollectionCapacity.cs` | Taille maximale de la collection : règles, occupation, messages |
-| `MonsutaPotaru/Components/Pages/Inventory.razor` | Page « Banque d'objets » (`/inventaire`, rubrique « Inventaire » ; « Inventaire » sur la page d'un autre joueur) (solde, stockage en onglets avec recherche, tri par onglet, liste/grille (colonnes de la grille au curseur) et choix de la source — interne, tout, une sauvegarde —, journal et détail d'un objet en panneau latéral, fenêtre de retrait d'argent) |
+| `MonsutaPotaru/Components/Pages/Inventory.razor` | Page « Banque d'objets » (`/inventaire`, rubrique « Inventaire » ; « Inventaire » sur la page d'un autre joueur) (totaux des Pokédollars et des PCo avec leur détail par sauvegarde, objets en onglets avec recherche, tri par onglet, liste/grille (colonnes de la grille au curseur) et choix de la source — toutes les sauvegardes ou une seule —, journal et détail d'un objet en panneau latéral, crédit du mode debug) |
 | `MonsutaPotaru/Components/Pages/InventoryTransfer.razor` | Page « Transfert d'inventaire » (`/inventaire/transfert`) : deux sauvegardes côte à côte, objets glissés de l'une à l'autre (compteurs, flèches, objets grisés, interrupteur qui les cache), récapitulatif, « Valider » / « Annuler » |
 | `MonsutaPotaru/wwwroot/js/echange.js` | Déroulé de l'animation d'échange (envoi, voyage, arrivée, évolutions ; textes tapés lettre à lettre) et ses musiques (fondus, fanfare attendue) ; son coupé retenu (`localStorage`) |
 | `MonsutaPotaru/wwwroot/js/transfert-objets.js` | Glisser-déposer de cette page (événements pointeur : souris, appui long au doigt ; image qui suit, défilement près des bords) |
-| `MonsutaPotaru/Components/Shared/ItemTransferDialog.razor` | Fenêtre de retrait / dépôt d'objets (toutes catégories en une opération ; onglets Sac / PC pour les jeux de 1re à 3e génération) |
+| `MonsutaPotaru/Components/Shared/SavePaymentPicker.razor` | Choix de la sauvegarde qui paie (emplacements, parcs, agrandissements, crédit du mode debug) : recherche, tri par argent ou par nom, sauvegardes trop pauvres grisées |
 | `MonsutaPotaru/Components/Shared/ItemSprite.razor` | Image d'un objet ; celle de l'objet inconnu quand le site n'en a pas |
 | `MonsutaPotaru/Services/PokemonCriteria.cs` | Filtres de « Ma collection » : valeurs choisies, requête en base, lecture et écriture dans l'adresse |
 | `MonsutaPotaru/Services/PokemonFilterTraits.cs` | Caractéristiques des filtres d'un Pokémon lu dans une sauvegarde, recherche et filtres en mémoire (`PokemonSearch`) pour les Pokémon à choisir |
@@ -1173,10 +1190,9 @@ jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 �
 | `deploy/images-serveur.cmd` (`images-serveur.ps1`) | Remplit ou met à jour les images du serveur (`~/monsuta-potaru-images`) et redémarre le site |
 | `outils/images.py` | Rassemble ces images (PokéAPI ; pour les objets, puis pokesprite et PKHeX par numéro d'objet ; rubans : PKHeX) ; à relancer pour en ajouter |
 | `MonsutaPotaru/Data/BankPokemon.cs` | Table des Pokémon (octets bruts + métadonnées ; `StoredSaveId` si lecture seule) |
-| `MonsutaPotaru/Data/StoredSave.cs` | Table des sauvegardes stockées |
+| `MonsutaPotaru/Data/StoredSave.cs` | Table des sauvegardes stockées (argent et PCo en colonnes) |
 | `MonsutaPotaru/Data/SyncDevice.cs` | Tables des consoles 3DS reliées (empreinte du jeton), des emplacements des sauvegardes sur chaque console et des codes de liaison |
-| `MonsutaPotaru/Data/Wallet.cs` | Tables du porte-monnaie et du journal des opérations |
-| `MonsutaPotaru/Data/OwnedItem.cs` | Table des objets de l'inventaire (objets, Pokéballs, médicaments, baies ; CT/DT sous une clé de capacité, `SaveBag.MachineKey`) |
+| `MonsutaPotaru/Data/Wallet.cs` | Table du journal des opérations de l'inventaire (paiements, crédits, transferts ; anciens retraits et dépôts) |
 
 Ajouter une migration après modification du modèle :
 

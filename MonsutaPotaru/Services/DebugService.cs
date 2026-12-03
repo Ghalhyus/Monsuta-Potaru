@@ -27,11 +27,12 @@ public sealed class DebugMode
 public sealed record DebugResult(bool Ok, string Message);
 
 /// <summary>
-/// Mode debug d'un administrateur, pour tester le site avec son compte : de l'argent ajouté au porte-monnaie (montants fixes,
-/// écrits dans le journal) et le parc agrandi ou réduit gratuitement. Chaque action revérifie en base que le compte est
+/// Mode debug d'un administrateur, pour tester le site avec son compte : de l'argent ajouté à une sauvegarde stockée (montants
+/// fixes, écrits dans le journal) et le parc agrandi ou réduit gratuitement. Chaque action revérifie en base que le compte est
 /// encore administrateur (le cookie peut garder un rôle retiré) : sinon le mode est coupé.
 /// </summary>
-public sealed class DebugService(IDbContextFactory<ApplicationDbContext> dbFactory, DebugMode mode, ILogger<DebugService> logger)
+public sealed class DebugService(IDbContextFactory<ApplicationDbContext> dbFactory, DebugMode mode, InventoryService inventory,
+    ILogger<DebugService> logger)
 {
     public const string NotActiveMessage = "Le mode debug n'est pas activé (page « Administration »).";
 
@@ -64,41 +65,27 @@ public sealed class DebugService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : mode debug {State}.", userId, active ? "activé" : "désactivé");
         return new(true, active
-            ? "Mode debug activé jusqu'à ta déconnexion : argent dans « Banque d'objets », taille du parc dans « Parc »."
+            ? "Mode debug activé jusqu'à ta déconnexion : argent dans « Banque d'objets » (ajouté à une sauvegarde), taille du parc dans « Parc »."
             : "Mode debug désactivé.");
     }
 
-    /// <summary>Ajoute l'un des <see cref="MoneyAmounts"/> au porte-monnaie (crédit atomique, ligne du journal).</summary>
-    public async Task<DebugResult> AddMoneyAsync(string userId, long amount)
+    /// <summary>
+    /// Ajoute l'un des <see cref="MoneyAmounts"/> à la sauvegarde stockée <paramref name="saveId"/> (choisie comme pour un
+    /// paiement), sans dépasser le maximum de son jeu ; ligne du journal, partie « modifiée sur le serveur ».
+    /// </summary>
+    public async Task<DebugResult> AddMoneyAsync(string userId, int saveId, long amount)
     {
         if (!MoneyAmounts.Contains(amount))
             return new(false, "Ce montant n'est pas proposé.");
         if (!await IsActiveAsync(userId))
             return new(false, NotActiveMessage);
 
-        await using var db = await dbFactory.CreateDbContextAsync();
-        await using var tx = await db.Database.BeginTransactionAsync();
-        var credited = await db.Wallets.Where(w => w.OwnerId == userId)
-            .ExecuteUpdateAsync(w => w.SetProperty(x => x.Money, x => x.Money + amount));
-        if (credited == 0)
-            db.Wallets.Add(new Wallet { OwnerId = userId, Money = amount });
-        await db.SaveChangesAsync();
-        var balance = await db.Wallets.Where(w => w.OwnerId == userId).Select(w => w.Money).FirstAsync();
-        db.WalletOperations.Add(new WalletOperation
-        {
-            OwnerId = userId,
-            At = DateTime.UtcNow,
-            Kind = WalletOperationKind.DebugCredit,
-            Amount = amount,
-            BalanceAfter = balance,
-            Details = "Mode debug",
-        });
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-
+        var credit = await inventory.CreditAsync(userId, saveId, amount, "Mode debug");
+        if (!credit.Ok)
+            return new(false, credit.Error!);
         if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Compte {User} : {Amount} ₽ ajoutés (mode debug).", userId, amount);
-        return new(true, $"{InventoryService.FormatMoney(amount)} ajoutés (mode debug). Solde : {InventoryService.FormatMoney(balance)}.");
+            logger.LogInformation("Compte {User} : {Amount} ₽ ajoutés à la sauvegarde {Save} (mode debug).", userId, amount, saveId);
+        return new(true, $"Mode debug : {credit.Receipt}");
     }
 
     /// <summary>

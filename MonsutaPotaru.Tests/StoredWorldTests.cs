@@ -163,9 +163,9 @@ public sealed class StoredWorldTests : IDisposable
 
         // Inventaire : ni argent ni objets à lire
         var inventory = _db.Inventory();
-        Assert.DoesNotContain(await inventory.ListMoneySourcesAsync("sacha"), s => s.SaveId == world.Id);
+        Assert.DoesNotContain((await inventory.MoneyAsync("sacha")).Saves, s => s.SaveId == world.Id);
         Assert.DoesNotContain(await inventory.ListItemSourcesAsync("sacha"), s => s.SaveId == world.Id);
-        Assert.False((await inventory.WithdrawFromSaveAsync("sacha", world.Id, 100)).Ok);
+        Assert.Equal("Impossible de lire cette sauvegarde.", (await _db.PayAsync("sacha", world.Id, 100)).Error);
 
         // Échange interne : absent
         Assert.DoesNotContain(await _db.Trades().InternalSavesAsync("sacha"), s => s.Save.Id == world.Id);

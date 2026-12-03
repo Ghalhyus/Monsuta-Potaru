@@ -64,22 +64,28 @@ else
                         else
                         {
                             <div class="stat-tiles">
-                                <div class="card">
+                                <div class="card" title="Pokédollars possédés + dépensés sur le site">
                                     <div class="card-body">
-                                        <div class="small text-muted">Argent déposé</div>
-                                        <div class="stat-value">@InventoryService.FormatMoney(money.Deposited)</div>
+                                        <div class="small text-muted">Pokédollars cumulés</div>
+                                        <div class="stat-value">@InventoryService.FormatMoney(money.Cumulated)</div>
                                     </div>
                                 </div>
                                 <div class="card">
                                     <div class="card-body">
-                                        <div class="small text-muted">Argent dépensé</div>
+                                        <div class="small text-muted">Pokédollars possédés</div>
+                                        <div class="stat-value">@InventoryService.FormatMoney(money.Owned)</div>
+                                    </div>
+                                </div>
+                                <div class="card">
+                                    <div class="card-body">
+                                        <div class="small text-muted">Pokédollars dépensés</div>
                                         <div class="stat-value">@InventoryService.FormatMoney(money.Spent)</div>
                                     </div>
                                 </div>
                             </div>
                             <p class="text-muted small mt-3 mb-0">
-                                Argent déposé : @(Visitor ? "son" : "ton") porte-monnaie (@InventoryService.FormatMoney(money.Balance)) et ce
-                                qui a été dépensé sur le site. Argent dépensé : emplacements de stockage, parcs et agrandissements.
+                                Pokédollars cumulés : ceux de @(Visitor ? "ses" : "tes") sauvegardes stockées et ceux dépensés sur le site.
+                                Pokédollars dépensés : emplacements de stockage, parcs et agrandissements.
                             </p>
                         }
                     </Block>

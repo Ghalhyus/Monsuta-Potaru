@@ -8,9 +8,11 @@ README : « Statistiques ». Page `Components/Pages/Statistics.razor` (deux adre
 - Onglets à gauche comme « Mon compte » (`nav-pills flex-lg-column`, `col-lg-3 col-xxl-2`), en ligne au-dessus sous
   992 px CSS. Pourcentages en barres (`LivingDexProgress`, `Owned` = dixièmes de pour cent, `Total` = 1 000, `ValueText`
   pour le lecteur d'écran), nombres en tuiles (`.stat-tiles`). Pas « tous les living dex » dans le titre du général.
-- **Argent déposé = solde + dépensé** (sa règle contre « je retire, je redépose »), pas la somme des retraits. Dépensé :
-  `Amount < 0` dans `WalletOperations` (tout achat futur y entre tout seul). Les crédits du mode debug entrent dans le
-  solde, donc dans le déposé.
+- **Pokédollars cumulés = possédés + dépensés** (nom choisi par l'utilisateur le 2026-12-03, ex-« Argent déposé » :
+  le porte-monnaie n'existe plus). Possédés : somme de `StoredSaves.Money` (null exclus : mondes Minecraft). Dépensés :
+  `Amount < 0` dans `WalletOperations` (tout achat futur y entre tout seul). Les entrées du journal (crédits du mode
+  debug, anciens retraits) ne comptent pas à part : un crédit est déjà dans l'argent de la sauvegarde. Trois tuiles :
+  cumulés, possédés, dépensés (`MoneyStats(Owned, Spent)`, `Cumulated`). Une tuile des PCo a été proposée, pas faite.
 - Living dex : **moyenne** des pourcentages (pas le total des cases), **chromatiques à part**, le général dans le
   **plus grand mode** (`Modes[^1]`). Un mode caché parce qu'identique à un autre ne compte pas : même règle que les modes
   affichés. **1re génération** : seulement en régional (demandé le 2026-11-15 ; avant, en national).

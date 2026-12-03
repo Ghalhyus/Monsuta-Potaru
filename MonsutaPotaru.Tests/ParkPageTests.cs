@@ -163,9 +163,9 @@ public sealed class ParkPageTests : PageTestContext
     {
         // Pikachu dans la Forêt, Carapuce à la Plage, Bulbizarre et Salamèche dans aucun parc
         var ids = AddToBank("sacha", 25, 7, 1, 4);
-        GiveMoney("sacha", ParkService.ParkPrice);
+        var purse = GiveMoney("sacha", ParkService.ParkPrice);
         var forest = (await Parks.ListParksAsync("sacha"))[0].Id;
-        var beach = await Parks.BuyAsync("sacha", ParkLandscape.Beach);
+        var beach = await Parks.BuyAsync("sacha", purse, ParkLandscape.Beach);
         Assert.True(beach.Ok, beach.Message);
         Assert.True((await Parks.SetAsync("sacha", forest, [ids[0]])).Ok);
         Assert.True((await Parks.SetAsync("sacha", beach.ParkId, [ids[1]])).Ok);
@@ -210,8 +210,8 @@ public sealed class ParkPageTests : PageTestContext
     {
         // Tissenboule (n° 917) n'a pas encore de sprites Donjon Mystère ; l'océan ne prend que ceux qui nagent.
         AddToBank("sacha", 917, 25, 7);
-        GiveMoney("sacha", ParkService.ParkPrice);
-        var ocean = await Parks.BuyAsync("sacha", ParkLandscape.Ocean);
+        var purse = GiveMoney("sacha", ParkService.ParkPrice);
+        var ocean = await Parks.BuyAsync("sacha", purse, ParkLandscape.Ocean);
         Assert.True(ocean.Ok, ocean.Message);
         var cut = Render<Park>();
         string[] Shown() => [.. cut.FindAll(".park-candidates .slot").Select(slot => slot.GetAttribute("title")!.Split('(', ')')[1])];
@@ -243,21 +243,34 @@ public sealed class ParkPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task Expand_AndBuy_ArePaidWithTheWallet()
+    public async Task Expand_AndBuy_ArePaidByTheChosenSave()
     {
+        // Sans sauvegarde stockée : rien pour payer
         var cut = Render<Park>();
         await cut.Click("Agrandir le parc");
-        cut.WaitForText("Il manque");
+        cut.WaitForText("Aucune sauvegarde stockée pour payer.");
+        Assert.True(cut.Button("Payer").HasAttribute("disabled"));
+        await cut.Click("Annuler");
+
+        // Pas assez d'argent : la sauvegarde est grisée, avec ce qui manque
+        GiveMoney("sacha", 10_000);
+        await cut.Click("Agrandir le parc");
+        cut.WaitForText("il manque");
+        Assert.True(cut.Find(".payment-saves button").HasAttribute("disabled"));
         await cut.Click("Annuler");
         await cut.Click("Acheter un parc");
         cut.WaitForText("Paysage");
-        Assert.Contains("Il manque", cut.Text());
+        Assert.Contains("il manque", cut.Text());
         await cut.Find(".dialog-backdrop").ClickAsync(new());
 
         GiveMoney("sacha", 3 * ParkService.ExpansionPrice);
         await cut.Click("Agrandir le parc");
+        cut.WaitForText("Seule la copie du serveur est payée"); // rappel : remettre la sauvegarde dans le jeu
+        Assert.True(cut.Button("Payer").HasAttribute("disabled")); // aucune sauvegarde choisie
+        await cut.Find(".payment-saves button").ClickAsync(new());
         await cut.Click("Payer");
         cut.WaitForText("/ 40");
+        Assert.Contains("Payé par « Jeu de génération 5 — Bourse »", cut.Text());
         // Le message de l'agrandissement, affiché quand le parc redémarre, ne compte pas dans sa hauteur (parc.js)
         Assert.True(cut.Find(".alert").HasAttribute("data-hors-mesure"));
         // Redémarré avec la carte de la taille suivante
@@ -266,14 +279,15 @@ public sealed class ParkPageTests : PageTestContext
         await cut.Click("Agrandir le parc");
         await cut.Find(".dialog-backdrop").ClickAsync(new());
         Assert.False(cut.HasButton($"Payer {InventoryService.FormatMoney(ParkService.ExpansionPrice)}")); // fenêtre fermée, rien payé
-        Assert.Equal(2 * ParkService.ExpansionPrice, await Services.GetRequiredService<InventoryService>().GetBalanceAsync("sacha"));
+        Assert.Equal(2 * ParkService.ExpansionPrice, await Services.GetRequiredService<InventoryService>().TotalMoneyAsync("sacha"));
 
         await cut.Click("Acheter un parc");
+        await cut.Find(".payment-saves button").ClickAsync(new());
         Assert.True(cut.Button("Payer").HasAttribute("disabled")); // aucun paysage choisi
         await cut.Find("#landscape-" + (int)ParkLandscape.Beach).ChangeAsync(new() { Value = true });
         await cut.Click("Payer");
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("select.park-choice")));
-        Assert.Equal(ParkService.ExpansionPrice, await Services.GetRequiredService<InventoryService>().GetBalanceAsync("sacha"));
+        Assert.Equal(ParkService.ExpansionPrice, await Services.GetRequiredService<InventoryService>().TotalMoneyAsync("sacha"));
         cut.WaitForAssertion(() => Assert.Equal(("plage-1", 1, true), Starts()[^1])); // la plage, sans agrandissement
         var forest = (await Parks.ListParksAsync("sacha")).Single(p => p.Landscape == ParkLandscape.Forest).Id;
         await cut.Find("select.park-choice").ChangeAsync(new() { Value = forest.ToString() });

@@ -743,7 +743,7 @@ public sealed class CobblemonTests : IDisposable
         Assert.Contains("Minecraft", added.Message);
 
         // Parc
-        var park = new ParkService(_db.Factory, NullLogger<ParkService>.Instance);
+        var park = _db.Parks();
         var parkId = (await park.ListParksAsync("sacha")).Single().Id;
         Assert.Empty(await park.ListCandidatesAsync("sacha", parkId));
 

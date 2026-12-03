@@ -42,7 +42,7 @@ main {
     }
 
 @media (max-width: 640.98px) {
-    /* Le porte-monnaie (seul dans la barre) reste à droite, comme dans le thème Ardoise */
+    /* Les Pokédollars (seuls dans la barre) restent à droite, comme dans le thème Ardoise */
     .top-row {
         justify-content: flex-end;
     }

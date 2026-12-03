@@ -8,7 +8,7 @@ namespace MonsutaPotaru.Components.Layout;
 
 /// <summary>
 /// Ce que les menus du site ont en commun (menu du thème Classique et du Pokédex, <c>NavMenu</c> ; cadre du thème Ardoise,
-/// <c>ArdoiseLayout</c>) : adresse de la page affichée, solde du porte-monnaie et demandes reçues (amis, échanges,
+/// <c>ArdoiseLayout</c>) : adresse de la page affichée, Pokédollars de toutes les sauvegardes et demandes reçues (amis, échanges,
 /// combats), tenus à jour en direct.
 /// </summary>
 public abstract class SiteMenuBase : ComponentBase, IDisposable
@@ -89,7 +89,7 @@ public abstract class SiteMenuBase : ComponentBase, IDisposable
         HideSeek.RequestsChanged += OnHideSeekRequestsChanged;
         GtsEvents.InboxChanged += OnGtsInboxChanged;
 
-        // Solde du porte-monnaie pour l'utilisateur connecté (rafraîchi par « Banque d'objets » après un retrait).
+        // Pokédollars de toutes ses sauvegardes pour l'utilisateur connecté (rafraîchis par la page qui paie ou crédite).
         userId = AuthState is null ? null : (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (userId is not null)
         {
@@ -184,7 +184,7 @@ public abstract class SiteMenuBase : ComponentBase, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>Se désabonne des événements (navigation, porte-monnaie, demandes reçues).</summary>
+    /// <summary>Se désabonne des événements (navigation, Pokédollars, demandes reçues).</summary>
     protected virtual void Dispose(bool disposing)
     {
         if (!disposing)

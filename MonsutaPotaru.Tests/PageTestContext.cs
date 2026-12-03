@@ -149,16 +149,11 @@ public abstract class PageTestContext : BunitContext
         return entries.Select(e => e.Id).ToList();
     }
 
-    /// <summary>Met cette somme dans le porte-monnaie du compte.</summary>
-    protected void GiveMoney(string owner, long money)
-    {
-        using var db = Db.NewContext();
-        if (db.Wallets.Find(owner) is { } wallet)
-            wallet.Money = money;
-        else
-            db.Wallets.Add(new Wallet { OwnerId = owner, Money = money });
-        db.SaveChanges();
-    }
+    /// <summary>
+    /// Donne au compte une sauvegarde stockée (dresseur « Bourse », sans Pokémon) qui contient cette somme ; la même à
+    /// chaque appel. Rend son identifiant.
+    /// </summary>
+    protected int GiveMoney(string owner, long money) => Db.SetMoneyAsync(owner, money).GetAwaiter().GetResult();
 
     /// <summary>Modifie un compte de la base de test (visibilité, limite de la collection...).</summary>
     protected void UpdateUser(string userId, Action<ApplicationUser> change)

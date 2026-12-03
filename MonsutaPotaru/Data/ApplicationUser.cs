@@ -7,7 +7,7 @@ public class ApplicationUser : IdentityUser
 {
     /// <summary>
     /// Nombre maximal de Pokémon dans la collection (banque + sauvegardes stockées), agrandi en achetant des
-    /// emplacements avec les Pokédollars du porte-monnaie (voir <see cref="Services.CollectionCapacity"/>).
+    /// emplacements avec les Pokédollars d'une sauvegarde stockée (voir <see cref="Services.CollectionCapacity"/>).
     /// </summary>
     public int CollectionLimit { get; set; } = Services.CollectionCapacity.DefaultLimit;
 

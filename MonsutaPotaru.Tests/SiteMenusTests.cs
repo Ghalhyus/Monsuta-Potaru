@@ -11,7 +11,7 @@ namespace MonsutaPotaru.Tests;
 /// <summary>
 /// Menu latéral en rubriques (Mes Pokémon, Inventaire, Défis, Multijoueurs, Mini-jeux, Sauvegardes), le même dans le cadre du thème
 /// Ardoise (<see cref="ArdoiseLayout"/>) et dans le menu des thèmes Classique et Pokédex (<see cref="NavMenu"/>) :
-/// rubriques fermées, chacune ouverte d'elle-même sur l'une de ses pages ; porte-monnaie dans la barre du haut.
+/// rubriques fermées, chacune ouverte d'elle-même sur l'une de ses pages ; Pokédollars de toutes les sauvegardes dans la barre du haut.
 /// </summary>
 public sealed class SiteMenusTests : PageTestContext
 {
@@ -176,10 +176,10 @@ public sealed class SiteMenusTests : PageTestContext
         await cut.InvokeAsync(() => state.RefreshAsync("sacha"));
         var link = cut.Find("a.top-wallet");
         Assert.Equal("inventaire", link.GetAttribute("href"));
-        Assert.Equal("Ton porte-monnaie (Banque d'objets)", link.GetAttribute("title"));
+        Assert.Equal("Tes Pokédollars, toutes sauvegardes stockées (Banque d'objets)", link.GetAttribute("title"));
         Assert.Contains(InventoryService.FormatMoney(500), link.TextContent);
 
-        GiveMoney("sacha", 800); // retrait d'argent : la page « Banque d'objets » relit le solde
+        GiveMoney("sacha", 800); // achat ou crédit du mode debug : la page qui l'a fait relit le total
         await cut.InvokeAsync(() => state.RefreshAsync("sacha"));
         Assert.Contains(InventoryService.FormatMoney(800), cut.Find("a.top-wallet").TextContent);
     }

@@ -35,12 +35,10 @@ public sealed class CollectionCapacityTests : IDisposable
         await db.Users.Where(u => u.Id == owner).ExecuteUpdateAsync(u => u.SetProperty(x => x.CollectionLimit, limit));
     }
 
-    private async Task SetWallet(string owner, long money)
-    {
-        using var db = _db.NewContext();
-        db.Wallets.Add(new Wallet { OwnerId = owner, Money = money });
-        await db.SaveChangesAsync();
-    }
+    /// <summary>Une sauvegarde stockée (sans Pokémon) qui contient cette somme, pour payer : son identifiant.</summary>
+    private Task<int> SetWallet(string owner, long money) => _db.SetMoneyAsync(owner, money);
+
+    private const string Purse = "Jeu de génération 5 — Bourse";
 
     private async Task<int> AddBankPokemon(string owner, int count)
     {
@@ -146,66 +144,69 @@ public sealed class CollectionCapacityTests : IDisposable
     }
 
     [Fact]
-    public async Task BuyingSlots_DebitsTheWallet_AndRaisesTheLimit()
+    public async Task BuyingSlots_IsPaidByTheChosenSave_AndRaisesTheLimit()
     {
-        await SetWallet("sacha", 25_000);
+        var purse = await SetWallet("sacha", 25_000);
 
-        var result = await _inventory.BuyCollectionSlotsAsync("sacha", 2);
+        var result = await _inventory.BuyCollectionSlotsAsync("sacha", purse, 2);
         Assert.True(result.Ok, result.Message);
-        Assert.Equal((1_100, 5_000L), (result.Limit, result.Balance)); // 2 lots de 50 emplacements à 10 000 ₽
+        Assert.Equal(1_100, result.Limit); // 2 lots de 50 emplacements à 10 000 ₽
         Assert.Equal(1_100, (await _bank.GetUsageAsync("sacha")).Limit);
-        Assert.Equal(5_000, await _inventory.GetBalanceAsync("sacha"));
+        Assert.Equal(5_000, await _inventory.TotalMoneyAsync("sacha"));
 
         var op = Assert.Single(await _inventory.ListOperationsAsync("sacha"));
-        Assert.Equal((WalletOperationKind.BuyCollectionSlots, -20_000L, 5_000L), (op.Kind, op.Amount, op.BalanceAfter));
+        Assert.Equal((WalletOperationKind.BuyCollectionSlots, -20_000L, 5_000L, Purse), (op.Kind, op.Amount, op.BalanceAfter, op.SaveName));
         Assert.Contains("1 100", op.Details.Replace(' ', ' ').Replace(' ', ' '));
     }
 
     [Theory]
-    [InlineData(0L, 1)]       // porte-monnaie vide
+    [InlineData(0L, 1)]       // sauvegarde sans argent
     [InlineData(15_000L, 2)]  // pas assez pour 2 lots
     [InlineData(50_000L, 0)]  // aucun lot
     [InlineData(50_000L, -3)]
     public async Task BuyingSlots_IsRefused_WithoutEnoughMoneyOrLots(long money, int lots)
     {
-        if (money > 0) await SetWallet("sacha", money);
+        var purse = await SetWallet("sacha", money);
 
-        var result = await _inventory.BuyCollectionSlotsAsync("sacha", lots);
+        var result = await _inventory.BuyCollectionSlotsAsync("sacha", purse, lots);
         Assert.False(result.Ok);
         Assert.NotEmpty(result.Message);
         Assert.Equal(1_000, (await _bank.GetUsageAsync("sacha")).Limit);
-        Assert.Equal(money, await _inventory.GetBalanceAsync("sacha"));
+        Assert.Equal(money, await _inventory.TotalMoneyAsync("sacha"));
         Assert.Empty(await _inventory.ListOperationsAsync("sacha"));
     }
 
     [Fact]
-    public async Task BuyingSlots_RefusalSaysWhatIsMissing_FromThisPlayersWallet()
+    public async Task BuyingSlots_RefusalSaysWhatIsMissing_FromTheChosenSave()
     {
-        await SetWallet("sacha", 5_000);
-        await SetWallet("ondine", 1_000_000); // un autre joueur, riche : jamais son porte-monnaie
+        var purse = await SetWallet("sacha", 5_000);
+        var hers = await SetWallet("ondine", 1_000_000); // un autre joueur, riche : jamais sa sauvegarde
         static string Money(long amount) => InventoryService.FormatMoney(amount);
-        const string Hint = "Retire de l'argent d'une sauvegarde depuis « Banque d'objets ».";
 
-        Assert.Equal(new PurchaseResult(false, $"1 lot coûte {Money(10_000)}, ton porte-monnaie contient {Money(5_000)} : il manque {Money(5_000)}. {Hint}"),
-            await _inventory.BuyCollectionSlotsAsync("sacha", 1));
-        Assert.Equal(new PurchaseResult(false, $"2 lots coûtent {Money(20_000)}, ton porte-monnaie contient {Money(5_000)} : il manque {Money(15_000)}. {Hint}"),
-            await _inventory.BuyCollectionSlotsAsync("sacha", 2));
-        // Au plus 100 000 lots en une fois (le refus suivant vient alors du porte-monnaie).
-        Assert.Equal(new PurchaseResult(false, "Trop de lots en une seule fois."), await _inventory.BuyCollectionSlotsAsync("sacha", 100_001));
-        Assert.StartsWith("100000 lots coûtent", (await _inventory.BuyCollectionSlotsAsync("sacha", 100_000)).Message);
-        Assert.Equal(5_000, await _inventory.GetBalanceAsync("sacha"));
+        Assert.Equal(new PurchaseResult(false, $"Il te faut {Money(10_000)}, « {Purse} » ne contient que {Money(5_000)} : il manque {Money(5_000)}."),
+            await _inventory.BuyCollectionSlotsAsync("sacha", purse, 1));
+        Assert.Equal(new PurchaseResult(false, $"Il te faut {Money(20_000)}, « {Purse} » ne contient que {Money(5_000)} : il manque {Money(15_000)}."),
+            await _inventory.BuyCollectionSlotsAsync("sacha", purse, 2));
+        Assert.Equal(new PurchaseResult(false, "Cette sauvegarde n'existe plus."), await _inventory.BuyCollectionSlotsAsync("sacha", hers, 1));
+        // Au plus 100 000 lots en une fois (le refus suivant vient alors de la sauvegarde).
+        Assert.Equal(new PurchaseResult(false, "Trop de lots en une seule fois."), await _inventory.BuyCollectionSlotsAsync("sacha", purse, 100_001));
+        Assert.StartsWith($"Il te faut {Money(1_000_000_000)}", (await _inventory.BuyCollectionSlotsAsync("sacha", purse, 100_000)).Message);
+        Assert.Equal(5_000, await _inventory.TotalMoneyAsync("sacha"));
+        Assert.Equal(1_000_000, await _inventory.TotalMoneyAsync("ondine"));
+        Assert.Equal(1_000, (await _bank.GetUsageAsync("ondine")).Limit);
     }
 
     [Fact]
     public async Task BuyingSlots_WithExactlyThePrice_RaisesTheLimitOfThisPlayer()
     {
-        await SetWallet("sacha", 10_000);
+        var purse = await SetWallet("sacha", 10_000);
         await SetLimit("ondine", 5_000); // un autre joueur, avec une autre limite
 
-        var result = await _inventory.BuyCollectionSlotsAsync("sacha", 1);
+        var result = await _inventory.BuyCollectionSlotsAsync("sacha", purse, 1);
 
         Assert.Equal(new PurchaseResult(true, $"Collection agrandie : {CollectionCapacity.FormatCount(1_050)} emplacements. " +
-            $"Solde : {InventoryService.FormatMoney(0)}.", 1_050, 0), result);
+            $"Payé par « {Purse} », il lui reste {InventoryService.FormatMoney(0)}. Télécharge-la depuis « Mes sauvegardes » " +
+            "et remets-la dans ton jeu : il a toujours cet argent.", 1_050), result);
         Assert.Equal(1_050, (await _bank.GetUsageAsync("sacha")).Limit);
         Assert.Equal(5_000, (await _bank.GetUsageAsync("ondine")).Limit);
     }

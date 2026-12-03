@@ -210,8 +210,6 @@ public sealed class BankPageTests : PageTestContext
     {
         var stored = await StoreBw2("sacha", "Ludo", money: 900_000);
         UpdateUser("sacha", u => u.CollectionLimit = 2);
-        var inventory = Services.GetRequiredService<InventoryService>();
-        Assert.True((await inventory.WithdrawFromSaveAsync("sacha", stored, 900_000)).Ok);
         var cut = await RenderWithSave();
         cut.WaitForText("collection pleine");
 
@@ -224,18 +222,25 @@ public sealed class BankPageTests : PageTestContext
         Assert.Contains("Indique un nombre de lots", cut.Text());
         await cut.Find("#purchase-lots").InputAsync(new() { Value = "200000" });
         Assert.Contains("Trop de lots", cut.Text());
+        // Trop cher pour la sauvegarde (900 000 ₽) : grisée, avec ce qui manque
         await cut.Find("#purchase-lots").InputAsync(new() { Value = "1000" });
-        Assert.Contains("il manque", cut.Text());
-        await cut.Find("#purchase-lots").InputAsync(new() { Value = "1" });
         await cut.Click("Suivant");
         cut.WaitForText("2/2");
+        Assert.True(cut.Find(".payment-saves button").HasAttribute("disabled"));
+        Assert.Contains("il manque", cut.Find(".payment-saves").TextContent);
+        Assert.True(cut.FindAll(".dialog-panel button").Single(b => b.TextContent.StartsWith("Payer", StringComparison.Ordinal)).HasAttribute("disabled"));
         await cut.Click("Retour");
         await cut.Click("Annuler");
+
+        // Un lot : la sauvegarde choisie paie
         await cut.Click("Agrandir");
         await cut.Find("#purchase-lots").InputAsync(new() { Value = "1" });
         await cut.Click("Suivant");
-        await cut.Click("Confirmer l'achat");
+        await cut.Find(".payment-saves button").ClickAsync(new());
+        await cut.InvokeAsync(() => cut.FindAll(".dialog-panel button").Single(b => b.TextContent.StartsWith("Payer", StringComparison.Ordinal)).ClickAsync(new()));
         cut.WaitForAssertion(() => Assert.DoesNotContain("collection pleine", cut.Text()));
+        var left = (await Services.GetRequiredService<InventoryService>().MoneyAsync("sacha")).Saves.Single(s => s.SaveId == stored).Money;
+        Assert.Equal(900_000 - CollectionCapacity.LotPrice, left);
         await cut.Click("Agrandir");
         await cut.Find(".dialog-backdrop").ClickAsync(new());
     }

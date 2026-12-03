@@ -27,6 +27,16 @@ public class StoredSave
     public int PlayTimeSeconds { get; set; }
     public int PokemonCount { get; set; }
 
+    /// <summary>
+    /// Argent du fichier, recopié à chaque écriture (<c>SaveMoney.Fill</c>) : totaux de l'inventaire et choix de la
+    /// sauvegarde qui paie, sans relire les fichiers. Null pour un monde Minecraft, un fichier illisible, ou une sauvegarde
+    /// pas encore relue depuis l'arrivée de la colonne (remplie au démarrage).
+    /// </summary>
+    public long? Money { get; set; }
+
+    /// <summary>Points Combat (PCo) du fichier, recopiés comme <see cref="Money"/> ; null si son jeu n'en a pas.</summary>
+    public int? BattlePoints { get; set; }
+
     public DateTime UploadedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
