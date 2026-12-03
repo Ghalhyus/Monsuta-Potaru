@@ -1,6 +1,6 @@
 # Images des Pokémon et des objets
 
-README : « Images des Pokémon », « Mise en ligne » (Images), « Lancer en local ».
+README : « Images des Pokémon », « Mise en ligne et CI/CD » ; envoi, récupération et mise à jour des images : manuel d'installation (chapitre « Images, planches du parc et musiques »).
 
 ## Où elles sont
 - **Hors du dépôt Git et de la publication** : sur le VPS (`~/monsuta-potaru-images`, monté sur `wwwroot/images`, rempli

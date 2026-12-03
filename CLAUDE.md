@@ -5,13 +5,18 @@ Identity, PKHeX.Core, xUnit). « Monsuta Potaru » affiché, `MonsutaPotaru` dan
 (dossiers, service, volumes Docker). Restent « PokeBank » exprès : le homebrew 3DS **PokeBank Sync** (autre dépôt, à
 renommer plus tard) et `SetApplicationName("PokeBank")` (le changer déconnecte tout le monde).
 
-Le `README.md` (75 Ko, pour les développeurs) donne les règles métier en bref, l'organisation du code et la mise en
-ligne : n'en lire que la section utile à la tâche. Ce fichier ne garde que ce que le README ne dit pas.
+Le `README.md` (pour les développeurs) donne les règles métier en bref, l'organisation du code et ce que la mise en
+ligne impose au code : n'en lire que la section utile à la tâche. Ce fichier ne garde que ce que le README ne dit pas.
 
 Le mode d'emploi pour les joueurs est le **guide du joueur**, un Google Doc
 (`1cCz7BaDp5PWYgcoyKmB7m63tj9R6L9jGBg1o5HDLijM`, un chapitre par menu du site, tutoiement, aucun détail technique).
-Il s'écrit avec le connecteur Google Docs (`update_doc`) : lire d'abord la skill `google-workspace`. Sans le connecteur
-dans la session, demander à l'utilisateur de le brancher.
+Les procédures d'installation sont dans le **manuel d'installation**, un autre Google Doc
+(`1vrvXbFxRnPeTgk321qsX3Q9WquFrj9aPoHCldwHL4wI`) : poste de développement, première installation du VPS, mises à jour,
+mise en place de GitHub Actions et SonarCloud, images du serveur, sauvegardes et restauration, migrations du serveur,
+dépannage. Même mise en forme que le guide (titres H1 sombres, H2 orange, Lato, encadrés orange pour les mises en
+garde), commandes dans des blocs gris en Roboto Mono.
+Les deux s'écrivent avec le connecteur Google Docs (`update_doc`) : lire d'abord la skill `google-workspace`. Sans le
+connecteur dans la session, demander à l'utilisateur de le brancher.
 
 ## Fiches par sujet : lire celle du sujet avant d'y toucher
 
@@ -70,7 +75,8 @@ Une fiche fausse ou incomplète : la corriger dans la même tâche. Un nouveau s
   suffit, sans lire le document.
 - À chaque fonctionnalité, tenir à jour **le guide du joueur** (ce que le joueur voit et peut faire, dans le chapitre de
   son menu) et **le README** (règles que le code doit respecter, en bref ; sauvegardes d'exemple ; tableau « Organisation
-  du code »). Le détail technique va dans la fiche du sujet, pas dans le README.
+  du code »). Le détail technique va dans la fiche du sujet, pas dans le README. Un changement de l'installation, du
+  déploiement ou des scripts de `deploy/` met à jour **le manuel d'installation** (même méthode économe que le guide).
 - **Toute ressource venant d'un autre projet** (bibliothèque, paquet, images, données, table reprise d'un site) : citée
   dans la section « Crédits » du README, avec son usage et sa licence, dès qu'elle entre dans le projet.
 

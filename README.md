@@ -8,6 +8,9 @@ son nom, **PokeBank Sync**, et les clés de connexion leur nom technique « Poke
 **Pour les joueurs** : le mode d'emploi du site est dans le [guide du joueur](https://docs.google.com/document/d/1cCz7BaDp5PWYgcoyKmB7m63tj9R6L9jGBg1o5HDLijM/edit)
 (Google Doc). Ce README est pour les développeurs.
 
+**Pour installer et mettre en ligne** : poste de développement, serveur, mises à jour, publication par GitHub, images,
+sauvegardes, migrations du serveur et dépannage sont dans le [manuel d'installation](https://docs.google.com/document/d/1vrvXbFxRnPeTgk321qsX3Q9WquFrj9aPoHCldwHL4wI/edit) (Google Doc).
+
 - **Stack** : ASP.NET Core 10 + Blazor Server (tout en C#, pas de JavaScript à écrire), SQLite, ASP.NET Identity.
 - **Jeux testés** (vraies sauvegardes, `RealSavesTests` : voir plus bas) : Rouge, Bleu, Argent, Rouge Feu, Vert Feuille,
   Perle, HeartGold, SoulSilver, Noire, Noire 2, Y, Rubis Oméga, Ultra-Soleil, Épée ; Platine par la sauvegarde d'exemple. Pas encore de vraie
@@ -16,36 +19,13 @@ son nom, **PokeBank Sync**, et les clés de connexion leur nom technique « Poke
   (`all-the-mons.zip` : dossier `pokemon`, `level.dat`, `stats`, `advancements` et `ftbquests` ; `CobblemonTests`,
   `StoredWorldTests`, `AllTheMonsCompletionTests`).
 
-## Lancer en local
+## Installer et lancer
 
-Les images (Pokémon, objets, sprites Donjon Mystère, ~90 Mo) ne sont pas dans le dépôt Git : elles sont stockées sur le
-serveur. Après avoir cloné, les récupérer par SSH (une archive, quelques secondes) :
+Tout est dans le [manuel d'installation](https://docs.google.com/document/d/1vrvXbFxRnPeTgk321qsX3Q9WquFrj9aPoHCldwHL4wI/edit) : prérequis, images (hors du dépôt Git,
+`outils\recuperer-images.cmd`), simulateur de combats (`npm ci --ignore-scripts --prefix showdown`), lancement
+(`dotnet run --project MonsutaPotaru`, http://localhost:5265, code d'invitation `pokeamis` en développement).
 
-```bash
-outils\recuperer-images.cmd debian@IP_DU_VPS
-```
-
-Sans accès au serveur, `python outils/images.py` les reconstruit depuis leurs projets d'origine (~10 minutes). Sans images,
-le site marche mais affiche des points d'interrogation, et les tests d'images échouent avec un message qui l'explique.
-
-Les combats font tourner le simulateur de Pokémon Showdown avec Node.js (22 ou plus) : l'installer une fois après avoir
-cloné (sans lui, le site marche mais les combats et leurs tests échouent avec un message qui l'explique) :
-
-```bash
-npm ci --ignore-scripts --prefix showdown
-```
-
-Sous PowerShell, si l'exécution des scripts est bloquée (« npm.ps1 ne peut pas être chargé »), appeler `npm.cmd` à la
-place (`npm.cmd ci --ignore-scripts --prefix showdown`) : inutile de changer la politique d'exécution de Windows.
-
-```bash
-dotnet run --project MonsutaPotaru
-```
-
-Puis ouvrir http://localhost:5265. En développement, le code d'invitation de départ est `pokeamis`
-(voir `MonsutaPotaru/appsettings.Development.json` ; ensuite, page « Administration »). La base SQLite est créée automatiquement dans `MonsutaPotaru/Data/app.db`.
-
-Tests :
+## Tests
 
 ```bash
 dotnet test
@@ -56,7 +36,7 @@ Blazor rendus par [bUnit](https://bunit.dev) avec les vrais services (`PageTestC
 simulé, deux joueurs sur la même page pour les échanges et les combats) ; le **site entier** démarré par `Program.cs`
 (`SiteFactory`, WebApplicationFactory : base, copies et clés dans un dossier temporaire, jamais `Data/app.db`) pour
 l'inscription, la connexion, les pages du compte (formulaires envoyés au serveur), le rendu serveur de chaque page et
-l'API de la 3DS. Couverture mesurée par SonarCloud (lignes et conditions) : environ 88 %, objectif 70 % (voir « CI/CD »).
+l'API de la 3DS. Couverture mesurée par SonarCloud (lignes et conditions) : environ 88 %, objectif 70 % (voir « Mise en ligne et CI/CD »).
 Le modèle du parc en JavaScript (`wwwroot/js/parc-modele.js` : carte, chemins, hasard, caractère, humeur) a ses tests
 Node (`MonsutaPotaru.Tests/js/*.test.mjs`, `node --test`), lancés par `ParcJsTests` : `dotnet test` les passe aussi
 (Node.js 22.12 ou plus).
@@ -1171,7 +1151,7 @@ jaune de 80 à 95 %, rouge au-delà.
 | `MonsutaPotaru/Services/PokemonFilterTraits.cs` | Caractéristiques des filtres d'un Pokémon lu dans une sauvegarde, recherche et filtres en mémoire (`PokemonSearch`) pour les Pokémon à choisir |
 | `MonsutaPotaru/Services/PokemonTraits.cs` | Caractéristiques d'un Pokémon enregistrées pour ces filtres (types récents, nature, talent, IV, forme, Méga) |
 | `MonsutaPotaru/Services/PokemonSprites.cs` | Choix de l'image d'un Pokémon : forme (noms de PKHeX → noms de PokéAPI), Méga-Évolution selon l'objet tenu, femelle, chromatique |
-| `MonsutaPotaru/wwwroot/images/` | Hors du dépôt Git (voir « Lancer en local ») ; images servies par le site : `pokemon/<numéro d'espèce>.png`, `pokemon/<numéro>-<forme>.png` (`19-alola.png`, `6-mega-x.png`, `6-gmax.png`), `pokemon/femelle/`, `pokemon/chromatique/` (mêmes sous-dossiers), `objets/<numéro d'objet>.png`, `objets/ct-<type>.png` pour les CT/DT, un `inconnu.png` dans chaque dossier |
+| `MonsutaPotaru/wwwroot/images/` | Hors du dépôt Git (voir le manuel d'installation) ; images servies par le site : `pokemon/<numéro d'espèce>.png`, `pokemon/<numéro>-<forme>.png` (`19-alola.png`, `6-mega-x.png`, `6-gmax.png`), `pokemon/femelle/`, `pokemon/chromatique/` (mêmes sous-dossiers), `objets/<numéro d'objet>.png`, `objets/ct-<type>.png` pour les CT/DT, un `inconnu.png` dans chaque dossier |
 | `MonsutaPotaru/wwwroot/images/sons/` | Musiques (bande originale de HeartGold / SoulSilver ; hors Git, envoyées par `deploy/sons-serveur.cmd`) : animation d'échange (`echange.mp3`, `evolution.mp3`, `felicitations.mp3`) ; combats, rangées mais pas encore jouées (`combat-rival.mp3`, `combat-champion.mp3`, `combat-meneur-de-zone.mp3`, `combat-champion-arene-kanto.mp3`, `combat-champion-arene-johto.mp3`) |
 | `MonsutaPotaru/wwwroot/images/parc/tuiles/` | Planches du pack Cute Fantasy utilisées par la carte du parc (hors Git : copiées par `outils/carte-parc.py`, envoyées par `deploy/fond-parc.cmd`) |
 | `outils/generer-parc.py` | Génère les cartes du parc 1 (`Parc_1-1.tmx` à `Parc_1-4.tmx`, pour Tiled) : herbe, chemins et eau à bordures automatiques, forêt, arbres, bancs, rochers, fleurs et collisions, avec des aperçus en PNG (Python avec Pillow) |
@@ -1215,11 +1195,17 @@ dotnet tool restore
 dotnet ef migrations add NomDeLaMigration --project MonsutaPotaru
 ```
 
-## Mise en ligne sur un serveur
+## Mise en ligne et CI/CD
 
-Sur un VPS Ubuntu / Debian, avec Docker : l'application tourne derrière **Caddy**, qui reçoit les visiteurs et gère
-seul le certificat HTTPS (Let's Encrypt). Il faut un nom de domaine dont l'enregistrement DNS (type A) pointe vers
-l'IP du VPS.
+Les procédures (première installation du VPS, mises à jour, mise en place de GitHub Actions et de SonarCloud, images
+du serveur, sauvegardes et restauration, changement de nom du serveur, dépannage) sont dans le
+[manuel d'installation](https://docs.google.com/document/d/1vrvXbFxRnPeTgk321qsX3Q9WquFrj9aPoHCldwHL4wI/edit). Ici, seulement ce que le code doit respecter.
+
+Sur un VPS Ubuntu / Debian, avec Docker : l'application tourne derrière **Caddy** (HTTPS par Let's Encrypt). Les
+données (base, copies de sécurité, clés de connexion `Data/keys`) sont dans le volume `monsuta-potaru_monsuta-potaru-data` ;
+les images, hors du dépôt et de la publication, dans `~/monsuta-potaru-images` sur le VPS, monté en lecture seule sur
+`wwwroot/images` et servi depuis le disque (`Program.cs` : `MapStaticAssets` ne connaît que les fichiers présents à la
+compilation). Les migrations de la base s'appliquent au démarrage.
 
 | Fichier | Rôle |
 |---|---|
@@ -1229,114 +1215,30 @@ l'IP du VPS.
 | `.env.example` | Modèle des réglages : `DOMAIN`, `INVITE_CODE` (code de départ) et `ADMIN_PSEUDO` (premier administrateur) ; le vrai `.env` est créé sur le serveur |
 | `deploy/publier.cmd` (`publier.ps1`) | Depuis Windows : envoie le code sur le VPS et le met à jour |
 | `deploy/installer-serveur.sh` | Sur le VPS, une seule fois : pare-feu, sécurisation de SSH, Docker, `.env`, sauvegarde nocturne, démarrage |
-| `deploy/securiser-serveur.sh` | Sur le VPS (lancé par `installer-serveur.sh`, relançable) : fail2ban pour SSH (5 échecs en 10 min : banni 1 h, plus à chaque récidive, une semaine au plus), SSH réservé à l'utilisateur courant (3 essais, 1 min pour s'identifier, sans X11), clé de GitHub bridée (`restrict`). Adresse bannie par erreur : `sudo fail2ban-client set sshd unbanip <IP>`, depuis une autre connexion (partage de connexion du téléphone) ou la console KVM d'OVH |
+| `deploy/securiser-serveur.sh` | Sur le VPS (lancé par `installer-serveur.sh`, relançable) : fail2ban pour SSH (5 échecs en 10 min : banni 1 h, plus à chaque récidive, une semaine au plus), SSH réservé à l'utilisateur courant (3 essais, 1 min pour s'identifier, sans X11), clé de GitHub bridée (`restrict`) ; adresse bannie par erreur : manuel d'installation, « En cas de problème » |
 | `deploy/sauvegarder.sh` | Sauvegarde du volume de données (lancée chaque nuit par cron, gardée 14 jours) |
-| `deploy/renommer-serveur.cmd` (`.ps1`, `.sh`) | Une seule fois : passage du serveur de « PokeBank » à « Monsuta Potaru » (voir plus bas) |
-| `.github/workflows/ci.yml` | GitHub Actions, CI : tests à chaque push, et analyse SonarCloud (voir « CI/CD ») |
-| `.github/workflows/cd.yml` | GitHub Actions, CD : déploiement par un bouton, après lecture du résultat de la CI (voir « CI/CD ») |
+| `deploy/renommer-serveur.cmd` (`.ps1`, `.sh`) | Une seule fois : passage du serveur de « PokeBank » à « Monsuta Potaru » (voir « Migrations » du manuel d'installation) |
+| `.github/workflows/ci.yml` | GitHub Actions, CI : tests à chaque push, et analyse SonarCloud (voir plus bas) |
+| `.github/workflows/cd.yml` | GitHub Actions, CD : déploiement par un bouton, après lecture du résultat de la CI (voir plus bas) |
 
-**Première installation**
-
-1. Depuis Windows, dans le dossier du projet : `deploy\publier.cmd ubuntu@IP_DU_VPS`
-2. Sur le VPS (`ssh ubuntu@IP_DU_VPS`) : `bash ~/monsuta-potaru/deploy/installer-serveur.sh`
-   (demande le nom de domaine et le pseudo de ton compte, futur administrateur ; génère le code d'invitation de départ et
-   l'affiche à la fin). Inscris-toi ensuite avec ce pseudo : le compte devient administrateur.
-3. Depuis Windows : `deploy\images-serveur.cmd ubuntu@IP_DU_VPS` (images, voir plus bas), puis
-   `deploy\fond-parc.cmd ubuntu@IP_DU_VPS` (planches du parc, copiées en local depuis le pack), puis
-   `deploy\sons-serveur.cmd ubuntu@IP_DU_VPS` (musiques de l'animation d'échange).
-
-**Mises à jour** : par GitHub (« CI/CD » ci-dessous), ou `deploy\publier.cmd ubuntu@IP_DU_VPS` depuis Windows. Les
-migrations de la base s'appliquent au démarrage ; les données restent dans le volume Docker.
-
-**Serveur installé avant les rôles** (une seule fois) : ajouter `ADMIN_PSEUDO=<ton pseudo>` au `.env` du serveur
-(`~/monsuta-potaru/.env`) avant le déploiement. Si ton compte n'a pas encore choisi son pseudo, il devient administrateur
-quand il le choisit.
-
-**Changement de nom du serveur** (une seule fois, pour un serveur installé sous le nom « PokeBank ») : Docker préfixe ses
-volumes du nom du projet, le nouveau nom repartirait donc d'une base vide. Après avoir poussé le code renommé :
-
-1. `deploy\renommer-serveur.cmd ubuntu@IP_DU_VPS` : sauvegarde (comme chaque nuit), arrêt de l'ancien site, **copie**
-   des volumes `pokebank_*` vers `monsuta-potaru_*` (base, copies de sécurité, clés de connexion, certificats HTTPS ;
-   nombre de fichiers vérifié), `~/pokebank-images` déplacé en `~/monsuta-potaru-images`, `.env` copié dans
-   `~/monsuta-potaru`, sauvegarde nocturne repointée. Relancé, il ne refait rien. Le site est arrêté à partir d'ici.
-2. « Run workflow » : envoie le code dans `~/monsuta-potaru` et redémarre le site (sa sauvegarde du début est sautée
-   cette fois-là : le dossier n'a encore que le `.env`).
-
-`~/pokebank` et les volumes `pokebank_*` restent pour revenir en arrière ; le script affiche à la fin les commandes de
-retour et de ménage (à faire une fois le site vérifié). Les anciennes archives `pokebank-*.tgz` de `~/sauvegardes`
-partent au bout de 14 jours, comme les nouvelles.
-
-**CI/CD** (GitHub Actions, deux workflows séparés : `.github/workflows/ci.yml` et `cd.yml`, l'un se lance sans l'autre) :
-
-- **CI, tests** à chaque push (ou « Run workflow » du workflow « CI » pour les relancer), sur une machine Ubuntu propre (un fichier oublié dans un commit s'y voit) : .NET 10, simulateur de combat (`npm ci --ignore-scripts --prefix showdown`), images
-  copiées depuis `~/monsuta-potaru-images` du VPS par SSH (exigées par les tests d'images), puis `dotnet test`. Résultat dans
-  l'onglet « Actions » du dépôt et à côté de chaque commit. Attention : Linux distingue majuscules et minuscules dans les
-  noms de fichiers, Windows non.
-- **Qualité du code** : dans le même job, [SonarCloud](https://sonarcloud.io) (organisation `ghalhyus`, projet
-  `Monsuta-Potaru`, clé `ghalhyus_monsuta-potaru`) analyse le code pendant la compilation des tests (`dotnet-sonarscanner` : début avant les tests,
-  envoi après), avec la **couverture** des tests (coverlet, format OpenCover ; celle de `parc-modele.js` en LCOV, écrite
-  par `ParcJsTests`). Exclus : `Data/Migrations` (généré), `wwwroot/lib` (Bootstrap) et `wwwroot/images` (copiées du
-  VPS) ; pas de couverture comptée pour `outils`, `deploy` et les scripts de `wwwroot/js` sans tests (liste
-  `SCRIPTS_SANS_TESTS` de `ci.yml`). **Pour information seulement** : un échec de l'analyse (jeton absent, SonarCloud injoignable, Quality Gate
-  non passée) est signalé en avertissement, la CI reste verte si les tests passent, et le déploiement n'en dépend pas.
-  Dans SonarCloud, l'**analyse automatique** doit rester désactivée (Administration → Analysis Method) : sinon l'envoi
-  de la CI est refusé.
-- **CD, déploiement** : onglet « Actions » → « CD » → « Run workflow » sur `main`. Il **ne relance pas les tests** : il lit
-  le résultat de la CI déjà passée sur ce commit (API de GitHub, quelques secondes) et refuse de déployer si elle a
-  échoué, n'a pas fini ou n'a jamais tourné, avec le motif en rouge ; la case **« Forcer »** du bouton déploie quand
-  même (avertissement orange). Puis :
-  sauvegarde des données (`sauvegarder.sh`, quelques secondes de coupure), envoi de la même archive que `publier.ps1`,
-  **images manquantes** (`outils/images.py --sortie ~/monsuta-potaru-images`, comme `images-serveur` : les présentes sont gardées ;
-  un échec ne bloque pas, avertissement orange et journal complet dans `~/monsuta-potaru-images.log` sur le VPS),
-  `docker compose up -d --build`, nettoyage (anciennes images, cache de construction de plus de 3 jours : `docker builder prune`,
-  comme `publier.ps1` ; sans lui, il atteignait 20 Go), et vérification que le site répond, script de Blazor compris (`_framework/blazor.web.js` ; une minute au plus, sinon échec). Le dépôt est
-  public, ses journaux d'Actions aussi : ils n'affichent ni secret ni journal du site (à lire par SSH). Jamais deux déploiements à la fois. La première installation se fait toujours avec `publier.cmd`.
-
-Mise en place (une fois), avec une clé SSH réservée à GitHub (révocable sans toucher à la tienne), dans PowerShell :
-
-1. Créer la clé, sans phrase de passe (Entrée deux fois) :
-   `ssh-keygen -t ed25519 -C github-actions-monsuta-potaru -f "$HOME\.ssh\monsuta-potaru-github"`
-2. L'autoriser sur le VPS :
-   `Get-Content "$HOME\.ssh\monsuta-potaru-github.pub" | ssh ubuntu@IP_DU_VPS "cat >> ~/.ssh/authorized_keys"`, puis
-   la brider (ni terminal ni redirection ; `scp` et commandes marchent) :
-   `ssh ubuntu@IP_DU_VPS bash ~/monsuta-potaru/deploy/securiser-serveur.sh`
-3. Lire l'empreinte du VPS que ton PC connaît déjà (lignes sans `#`) : `ssh-keygen -F IP_DU_VPS`
-4. Sur GitHub, « Settings » → « Secrets and variables » → « Actions » → « New repository secret » :
-   `VPS_HOST` (IP du VPS), `VPS_USER` (`ubuntu`, `debian`...), `VPS_SSH_KEY` (tout le contenu de
-   `$HOME\.ssh\monsuta-potaru-github`, la clé **privée**, lignes `-----BEGIN/END` comprises), `VPS_KNOWN_HOSTS` (les lignes
-   de l'étape 3).
-5. Pour SonarCloud : `SONAR_TOKEN` (jeton créé dans SonarCloud, « My Account » → « Security »).
-
-Pour retirer l'accès de GitHub : effacer la ligne `github-actions-monsuta-potaru` de `~/.ssh/authorized_keys` sur le VPS
-(`github-actions-pokebank` pour la clé créée avant le changement de nom : elle reste valable, rien à refaire).
-
-**Images** : ni dans le dépôt ni dans la publication. Elles sont stockées sur le VPS dans `~/monsuta-potaru-images` (hors de la
-sauvegarde nocturne : elles se retéléchargent), monté en lecture seule à la place de `wwwroot/images` (`docker-compose.yml`)
-et servi depuis le disque (`Program.cs` : `MapStaticAssets` ne connaît que les fichiers présents à la compilation).
-`deploy\images-serveur.cmd ubuntu@IP_DU_VPS` lance `outils/images.py --sortie ~/monsuta-potaru-images` sur le VPS (téléchargement
-depuis les projets d'origine, ~10 minutes la première fois, les images présentes sont gardées), puis redémarre le site,
-qui lit la liste des images au démarrage. À relancer pour mettre les images à jour. Les développeurs les copient depuis le
-VPS avec `outils\recuperer-images.cmd` (voir « Lancer en local »). Exceptions, qui ne se téléchargent nulle part : les
-planches du parc (pack acheté, `outils/carte-parc.py`, voir « Parc »), que `deploy\fond-parc.cmd ubuntu@IP_DU_VPS` envoie
-depuis le PC, et les musiques de l'animation d'échange (`images/sons/`), envoyées par `deploy\sons-serveur.cmd
-ubuntu@IP_DU_VPS` (jouées aussitôt, sans redémarrage).
-
-**Sauvegardes** : la sauvegarde de l'hébergeur ne couvre souvent que 24 h, or la base est le seul endroit où sont les
-Pokémon déposés. `deploy/sauvegarder.sh` archive chaque nuit le volume dans `~/sauvegardes` sur le VPS ; en garder aussi
-une copie ailleurs, par exemple : `scp -r ubuntu@IP_DU_VPS:~/sauvegardes C:\Sauvegardes\Monsuta Potaru`.
-Pour restaurer une archive : `docker compose stop monsuta-potaru`, puis
-`docker run --rm -v monsuta-potaru_monsuta-potaru-data:/data -v ~/sauvegardes:/backup alpine sh -c "rm -rf /data/* && tar xzf /backup/ARCHIVE.tgz -C /data"`,
-puis `docker compose start monsuta-potaru`.
-
-Réglages avancés (variables d'environnement, jamais de secret dans `appsettings.json`) : `Bank__InviteCode`,
-`ConnectionStrings__DefaultConnection`, `Bank__BackupPath`, `Bank__KeysPath` (clés de connexion ; par défaut dans
-`Data/keys`, donc dans le volume).
+- **Un nouveau fichier nécessaire au déploiement** s'ajoute à l'archive des deux côtés : `publier.ps1` et `cd.yml`.
+- **CI** (`ci.yml`) : tests à chaque push sur une machine Ubuntu propre (un fichier oublié dans un commit s'y voit), images
+  copiées du VPS. Linux distingue majuscules et minuscules dans les noms de fichiers, Windows non.
+- **SonarCloud** (organisation `ghalhyus`, clé `ghalhyus_monsuta-potaru`), dans le même job : analyse pendant la
+  compilation des tests (`dotnet-sonarscanner`), couverture coverlet (OpenCover) et celle de `parc-modele.js` en LCOV
+  (écrite par `ParcJsTests`). Exclus : `Data/Migrations`, `wwwroot/lib`, `wwwroot/images` ; pas de couverture comptée pour
+  `outils`, `deploy` et les scripts de `wwwroot/js` sans tests (liste `SCRIPTS_SANS_TESTS` de `ci.yml`). Pour information
+  seulement : un échec de l'analyse laisse la CI verte et ne bloque pas le déploiement. Détails : `docs/claude/ci-cd.md`.
+- **CD** (`cd.yml`) : ne relance pas les tests, lit le résultat de la CI du commit ; vérifie à la fin que
+  `_framework/blazor.web.js` répond. Le dépôt et ses journaux d'Actions sont publics : jamais de secret ni de journal du
+  site dans ce qu'ils affichent.
+- Réglages : variables d'environnement (`Bank__InviteCode`, `Bank__AdminPseudo`, `ConnectionStrings__DefaultConnection`,
+  `Bank__BackupPath`, `Bank__KeysPath`), jamais de secret dans `appsettings.json`.
 
 ## Points de vigilance
 
 - Licence : PKHeX est sous GPL-3.0 ; si tu publies ce code, il doit l'être sous GPL aussi (voir « Crédits »).
-- Les images des Pokémon et des objets sont servies par le site (`wwwroot/images`, stockées sur le serveur, voir « Images » de
-  la mise en ligne) : le navigateur ne charge plus rien depuis GitHub. Les formes, femelles et Méga-Évolutions sont décrites plus haut (« Images des Pokémon »). Pour
+- Les images des Pokémon et des objets sont servies par le site (`wwwroot/images`, stockées sur le serveur, voir « Mise en ligne et CI/CD ») : le navigateur ne charge plus rien depuis GitHub. Les formes, femelles et Méga-Évolutions sont décrites plus haut (« Images des Pokémon »). Pour
   les objets, PokéAPI les nomme d'après le nom anglais, qui ne correspond pas toujours (pokesprite et PKHeX complètent, par numéro).
   Depuis le 17/10/2026, PokéAPI a aussi les objets d'Épée/Bouclier et suivants (bonbons de Let's Go, ingrédients...) : il
   ne reste sans image (~330) que des objets rares, Cristaux Z en double, objets de Légendes Arceus et accessoires de

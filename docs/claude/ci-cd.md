@@ -1,6 +1,6 @@
 # CI/CD
 
-`.github/workflows/ci.yml` et `cd.yml` (README, « CI/CD »), séparés :
+`.github/workflows/ci.yml` et `cd.yml` (README, « Mise en ligne et CI/CD » ; procédures : manuel d'installation), séparés :
 - CI : tests sur Ubuntu à chaque push, avec l'analyse SonarCloud (organisation `ghalhyus`, clé `ghalhyus_monsuta-potaru`,
   secret `SONAR_TOKEN` ; pour information, jamais bloquante : `continue-on-error`). Réglages passés à
   `dotnet sonarscanner begin` (pas de `sonar-project.properties`) ; règles écartées pour `outils/**` par
