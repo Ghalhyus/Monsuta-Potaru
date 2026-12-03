@@ -671,7 +671,7 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
    sans l'accord de l'utilisateur), Let's Go (RomFS à extraire par l'utilisateur) ; Ultra-Lune vérifiée sur sa ROM (mêmes dresseurs qu'Ultra-Soleil) :
    `completion-gen7-dresseurs.md`.
 2. **Sauvegardes** de Soleil / Lune et de Let's Go à demander (à ranger dans `MonsutaPotaru.Tests/Sauvegardes/` :
-   `soleil.sav`, `lune.sav`, `lets-go-pikachu.sav`… ; `RealSavesTests`, ligne « Jeux testés » du README, chapitre « Jeux
+   `soleil.sav`, `lune.sav`, `lets-go-pikachu.sav`… ; `RealSavesTests`, liste « Jeux testés » du README, chapitre « Jeux
    pris en charge » du guide ; un test `Real…` comme `RealUltraSun_ProgressReadInItsFlags`). Y vérifier : titres des
    Experts (`TF:n`, ordre supposé d'après PKHeX), ordre des échanges de Let's Go (`FE_FIELD_TRADE_FIRST_01` à `08`),
    Coachs, objets rares de Let's Go gardés après usage (Scope Sylphe, Poké Flûte), lieux des Cœurs de Zygarde d'Ultra.

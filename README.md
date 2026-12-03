@@ -1,12 +1,14 @@
 # Monsuta Potaru
 
-Banque Pokémon privée pour un cercle d'amis, basée sur [PKHeX](https://github.com/kwsch/PKHeX). Chacun y range les
-Pokémon et les objets de ses sauvegardes, échange avec ses amis, se lance des défis (living dex, rubans, complétion à
-100 %) et joue à des mini-jeux.
+Banque Pokémon privée pour un cercle d'amis, basée sur [PKHeX](https://github.com/kwsch/PKHeX).
 
-Anciennement « PokeBank » (renommé pour s'éloigner de Pokémon Bank, le service de Nintendo). Le homebrew 3DS garde pour
-l'instant son nom, **PokeBank Sync**, et les clés de connexion leur nom technique « PokeBank » (`SetApplicationName`
-dans `Program.cs` : le changer déconnecterait tout le monde).
+Chacun y range les Pokémon et les objets de ses sauvegardes, échange avec ses amis,
+se lance des défis (living dex, rubans, complétion à 100 %) et joue à des mini-jeux.
+
+> Anciennement « PokeBank », renommé pour s'éloigner de Pokémon Bank, le service de Nintendo.
+>
+> Gardent encore l'ancien nom : le homebrew 3DS **PokeBank Sync**, et `SetApplicationName("PokeBank")` dans
+> `Program.cs` (le changer déconnecterait tout le monde).
 
 ## Documentation
 
@@ -14,25 +16,33 @@ dans `Program.cs` : le changer déconnecterait tout le monde).
 |---|---|
 | Les joueurs : ce que fait chaque page du site | [Guide du joueur](https://docs.google.com/document/d/1cCz7BaDp5PWYgcoyKmB7m63tj9R6L9jGBg1o5HDLijM/edit) |
 | Installer, mettre en ligne, mettre à jour, sauvegarder, dépanner | [Manuel d'installation](https://docs.google.com/document/d/1vrvXbFxRnPeTgk321qsX3Q9WquFrj9aPoHCldwHL4wI/edit) |
-| Développer : règles du code, organisation des fichiers, tests, CI/CD | [Manuel du développeur](https://docs.google.com/document/d/1n5xNza_Fi3ro0ZiME_kAl4SRnpCJ-AP8s6Qk4X8ToCI/edit) |
+| Développer : règles du code, organisation, tests, CI/CD | [Manuel du développeur](https://docs.google.com/document/d/1n5xNza_Fi3ro0ZiME_kAl4SRnpCJ-AP8s6Qk4X8ToCI/edit) |
 
 ## Stack
 
-ASP.NET Core 10 + Blazor Server (tout en C#), SQLite avec Entity Framework Core, ASP.NET Identity, PKHeX.Core pour les
-sauvegardes, Pokémon Showdown (Node.js) pour les combats, Phaser pour le parc et les échecs. Tests : xUnit et bUnit.
+- **Site** : ASP.NET Core 10 et Blazor Server, tout en C#
+- **Base de données** : SQLite avec Entity Framework Core, comptes avec ASP.NET Identity
+- **Sauvegardes** : PKHeX.Core
+- **Combats** : Pokémon Showdown (Node.js)
+- **Parc et échecs** : Phaser
+- **Tests** : xUnit et bUnit
 
 ## Jeux testés
 
-Avec de vraies sauvegardes (`MonsutaPotaru.Tests/Sauvegardes/`, passées par `RealSavesTests`) : Rouge, Bleu, Argent,
-Rouge Feu, Vert Feuille, Perle, HeartGold, SoulSilver, Noire, Noire 2, Y, Rubis Oméga, Ultra-Soleil, Épée ; Platine par
-la sauvegarde d'exemple.
+Avec de vraies sauvegardes (`MonsutaPotaru.Tests/Sauvegardes/`, passées par `RealSavesTests`) :
 
-Pas encore de vraie sauvegarde de la 9e génération (Écarlate / Violet), ni de Let's Go, Diamant Étincelant ou Légendes
-Arceus : PKHeX sait les lire, à valider au cas par cas.
+- **1re génération** : Rouge, Bleu
+- **2e génération** : Argent
+- **3e génération** : Rouge Feu, Vert Feuille
+- **4e génération** : Perle, HeartGold, SoulSilver (Platine par la sauvegarde d'exemple)
+- **5e génération** : Noire, Noire 2
+- **6e génération** : Y, Rubis Oméga
+- **7e génération** : Ultra-Soleil
+- **8e génération** : Épée
+- **Minecraft** : modpack All the Mons (Cobblemon 1.8.4, NeoForge 1.21.1), monde solo `all-the-mons.zip`
 
-Minecraft : modpack All the Mons (Cobblemon 1.8.4, NeoForge 1.21.1), monde solo (`all-the-mons.zip` : dossier
-`pokemon`, `level.dat`, `stats`, `advancements` et `ftbquests` ; `CobblemonTests`, `StoredWorldTests`,
-`AllTheMonsCompletionTests`).
+Pas encore de vraie sauvegarde d'Écarlate / Violet, Let's Go, Diamant Étincelant ou Légendes Arceus.
+PKHeX sait les lire : à valider au cas par cas.
 
 ## Démarrage rapide
 
@@ -46,55 +56,70 @@ dotnet test                                 # tous les tests
 
 ## Licence et usage
 
-PKHeX est sous GPL-3.0 : si ce code est publié, il doit l'être sous GPL aussi (voir « Crédits »). Usage privé
-uniquement.
+Usage privé uniquement.
+
+PKHeX est sous GPL-3.0 : si ce code est publié, il doit l'être sous GPL aussi.
 
 ## Crédits
 
-Monsuta Potaru s'appuie sur le travail d'autres projets :
+Monsuta Potaru s'appuie sur le travail d'autres projets.
 
-| Projet | Utilisé pour | Licence |
+### Sauvegardes, combats et données
+
+| Ressource | Utilisée pour | Licence |
 |---|---|---|
-| [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (Guangcong Luo et contributeurs), paquet [`@pkmn/sim`](https://github.com/pkmn/ps) | Simulateur des combats (`showdown/combat.js`) : règles, capacités, talents, objets de chaque génération ; catégorie, puissance et précision des capacités de la 3e génération (lues par `outils/combats_textes.py`, reprises dans `BattleDexData.cs`) | MIT |
-| [PKHeX](https://github.com/kwsch/PKHeX) (Kaphotics et contributeurs), paquet `PKHeX.Core` | Lecture et écriture des sauvegardes, Pokémon, sacs, noms français (dont les noms des lieux de 3e et 4e génération repris dans `outils/completion_gen3_lieux.json` et `completion_gen4_lieux.json`, ceux de la 5e à la 9e génération, des objets et des espèces lus par `outils/completion_gen5.py` à `completion_gen9.py`, noms des épreuves du Super Training, lieux des cellules Zygarde de son éditeur `SAV_ZygardeCell.cs` lus par `completion_gen7.py`, statues des Grands Souterrains de DÉ/PS, `UgItemUtil.cs` et `text_ug_item_fr.txt`, lues par `completion_gen8.py`), légalité, bloc PokéAthlon d'HG / SS (`Pokeathlon4` : médailles, records, compteurs, seuils des trophées de l'Amitié, lus par `CompletionPokeathlon.cs`) ; images d'objets « Big Items » et « Artwork Items » (`outils/images.py`) ; images des rubans (`PKHeX.Drawing.Misc/Resources/img/ribbons`, `wwwroot/images/rubans`, par `outils/images.py rubans`) | GPL-3.0 ; images © Nintendo / Creatures Inc. / GAME FREAK Inc. |
-| [PokéAPI sprites](https://github.com/PokeAPI/sprites) | Images des Pokémon (normales et chromatiques, formes, femelles, Méga-Évolutions, Gigamax), de la plupart des objets et des CT (`wwwroot/images`) ; sprites de Rouge / Bleu, Jaune, Or, Argent, Cristal, Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille, Diamant / Perle, Platine, HeartGold / SoulSilver et Noire / Blanche des living dex, formes comprises (`versions/generation-i` à `generation-v`, `wwwroot/images/livingdex`) ; sprites de dos et chromatiques de Rubis / Saphir, Émeraude et Rouge Feu / Vert Feuille des combats (`back/`, `shiny/`) | CC0 1.0 pour le dépôt ; images © The Pokémon Company |
-| [PokéAPI](https://github.com/PokeAPI/pokeapi) (données) | Liste des formes de chaque espèce et des espèces dont la femelle est différente (tables `pokemon`, `pokemon_forms`, `pokemon_species`, lues par `outils/images.py` ; `has_gender_differences` reprise dans `GlobalLivingDex.GenderDifferences`) ; ordre des Pokédex régionaux des living dex (`pokemon_dex_numbers`, Pokédex « original-johto », « hoenn », « original-sinnoh », « extended-sinnoh », « updated-johto », « original-unova », « updated-unova », « kalos-central », « kalos-coastal », « kalos-mountain », « updated-hoenn », « original-alola », « updated-alola », « letsgo-kanto », « galar », « isle-of-armor », « crown-tundra », « hisui », « paldea », « kitakami » et « blueberry », repris dans `LivingDexGames`) ; descriptions françaises des talents et des capacités de la fiche Pokémon des combats (`ability_flavor_text`, `move_flavor_text`, lues par `outils/combats_textes.py`, reprises dans `BattleDexData.cs`) | BSD-3-Clause ; textes des jeux © Nintendo / Creatures Inc. / GAME FREAK Inc. |
-| [PokéSprite](https://github.com/msikma/pokesprite) (msikma) | Images d'objets absentes de PokéAPI, retrouvées par numéro d'objet (`data/item-map.json`) | MIT ; images © Nintendo / Creatures Inc. / GAME FREAK Inc. |
-| [SpriteCollab](https://github.com/PMDCollab/SpriteCollab) (PMD Collab, [sprites.pmdcollab.org](https://sprites.pmdcollab.org)) | Sprites animés façon Donjon Mystère du « Parc » et des pièces des « Échecs », animations Idle, Walk, Sleep, Charge, Attack et Hurt, et portraits Normal, Happy et Sad (humeur dans la fiche d'un Pokémon du parc) (`wwwroot/images/donjon`, `donjon/portraits`, par `outils/images.py donjon`) ; auteurs de chaque sprite et portrait dans `wwwroot/images/donjon/credits.txt` | CC BY-NC 4.0 (usage non commercial, auteurs à citer) |
-| [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) (Kenmi), version premium, et ses extensions | Tuiles des cartes du « Parc » (herbe, chemins, eau, arbres, décors ; plage et palmiers de l'extension Desert, et tout le désert (sable, falaises, eau, cascade, herbe, cactus, rochers, acacias, plantes) ; îlots et rochers animés de l'océan ; sol, parois, eau, cristaux, stalagmites et torches de la grotte ; herbes, hauteurs à flancs de pierre, rivière, pont de bois, sapins et nids de la montagne ; murs, dallage, bassins d'égout, piliers, pics, objets, or, coffres et petit pont de l'extension Dungeons ; roche, lave, cascades, pont, rochers et plantes de l'extension Volcano ; `wwwroot/images/parc/tuiles`, hors Git, copiées par `outils/carte-parc.py`) | Licence du pack (acheté) : usage dans tout projet, même commercial, modifications permises ; redistribution ou revente interdite, même modifié (ni le pack ni ses planches dans le dépôt) |
-| Bande originale de *Pokémon HeartGold / SoulSilver* (GAME FREAK, 2009 ; Shota Kageyama, Junichi Masuda), pistes « Trade », « Evolution » et « Congratulations! Your Pokémon Evolved! », et « Battle! » (Rival, Champion, Frontier Brain, Gym Leader Kanto et Johto), fournies par l'utilisateur | Musiques de l'animation d'échange (`wwwroot/images/sons/` : `echange.mp3`, `evolution.mp3`, `felicitations.mp3`) ; musiques des combats rangées pour plus tard (`combat-*.mp3`) ; hors Git, jamais redistribuées avec le code | © Nintendo / GAME FREAK ; non libre |
-| [Phaser](https://phaser.io) 3.90.0 (Richard Davey, Phaser Studio) | Moteur de jeu 2D du « Parc » (carte en tuiles, caméra, dessin) et du plateau des « Échecs » (`wwwroot/lib/phaser`) | MIT |
-| [Tiled](https://www.mapeditor.org) (Thorbjørn Lindeijer) | Éditeur de la carte du « Parc » (format lu par Phaser ; outil seulement, rien de Tiled dans le site) | GPL-2.0 (l'éditeur ; les cartes faites avec appartiennent à leur auteur) |
-| [Cobblemon](https://gitlab.com/cable-mc/cobblemon) (Cable MC et contributeurs), dans le modpack [All the Mons](https://www.curseforge.com/minecraft/modpacks/all-the-mons) | Format des fichiers de l'équipe et du PC (noms des champs NBT, lus dans le mod 1.8.4) pour `Services/Cobblemon/` ; formes, traits et noms des formes de chaque espèce (`data/cobblemon/species`), repris dans `CobblemonPokemon` et `AllTheMonsLivingDex` ; modèles et textures des coupes de Couafarel et des motifs de Prismillon propres à Cobblemon, rendus en images par `outils/rendu-cobblemon.py` (`wwwroot/minecraft/pokemon/`) | MPL-2.0 (le mod) ; modèles : CC BY-NC 3.0 (fichiers `license` des modèles) |
-| [All the Mons](https://www.curseforge.com/minecraft/modpacks/all-the-mons) (modpack 2.1.0, mod `allthemons` de LobsterJonn), [Complete Cobblemon Collection](https://www.curseforge.com/minecraft/mc-mods/complete-cobblemon-collection) (Xcavalier), [Cobblemon: Mega Showdown](https://www.curseforge.com/minecraft/mc-mods/cobblemon-mega-showdown) et zamega (Yajat Kaul, Navas) | Logo du modpack, jaquette du living dex All the Mons (`wwwroot/minecraft/all-the-mons.png`, fourni par l'utilisateur) ; espèces et formes du modpack (Piglich, Creepyon, Stari Patrickyu ; espèces rendues disponibles ; Méga) relevées dans les mods pour `AllTheMonsLivingDex` ; modèles et textures de Piglich, Creepyon (texture du Creeper de Minecraft) et Patrickyu rendus en images (`wwwroot/minecraft/pokemon/`) | All Rights Reserved (`allthemons`, Complete Cobblemon Collection), Mega Showdown License v2.1 ; Minecraft © Mojang ; usage de fan, non commercial |
-| Livre de quêtes d'All the Mons ([All the Mods Team](https://www.curseforge.com/minecraft/modpacks/all-the-mons), FTB Quests) et succès (advancements) de Minecraft et des mods du modpack | Identifiants et **titres seulement** (jamais les descriptions) des quêtes et des succès, relevés par `outils/completion_allthemons.py` dans `AllTheMonsCompletionData.cs` pour la complétion All the Mons | Quêtes : All Rights Reserved (All the Mods Team) ; succès : licences de chaque mod, Minecraft © Mojang ; usage de fan, non commercial |
-| [Bootstrap](https://getbootstrap.com) | Mise en page et composants de l'interface (`wwwroot/lib/bootstrap`) | MIT |
-| [Bootstrap Icons](https://icons.getbootstrap.com) | Icônes des menus (dessins SVG dans `wwwroot/app.css`, « Icônes des menus », dont dice-5-fill pour « Mini-jeux » et search pour « Cache-cache » ; sauf la Poké Ball de « Mes Pokémon » et le pion des « Échecs », dessins du site) et des boutons du « Parc » (`ICONS` dans `wwwroot/js/parc.js` : dash-lg, plus-lg, fullscreen, fullscreen-exit) | MIT |
-| [ASP.NET Core, Blazor, Identity, Entity Framework Core](https://dotnet.microsoft.com) (Microsoft) | Site, comptes, accès à la base | MIT |
-| [SQLite](https://sqlite.org) | Base de données | Domaine public |
-| [xUnit](https://xunit.net), [coverlet](https://github.com/coverlet-coverage/coverlet) | Tests, couverture des tests (envoyée à SonarCloud) | Apache-2.0, MIT |
-| [bUnit](https://bunit.dev) (Egil Hansen et contributeurs), avec [AngleSharp](https://anglesharp.github.io) | Tests des pages et composants Blazor (`PageTestContext`) ; AngleSharp lit aussi les pages HTML dans `SiteTests` | MIT, MIT |
-| [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) (Stryker Mutator), [ReportGenerator](https://github.com/danielpalme/ReportGenerator) (Daniel Palme) | Qualité des tests, lancés à la main (outils locaux de `dotnet-tools.json`, voir `docs/claude/ci-cd.md`) : test de mutation (le code est modifié, les tests doivent le remarquer) ; rapport de couverture et score CRAP de chaque méthode (complexité et couverture croisées) | Apache-2.0, Apache-2.0 |
-| [StrykerJS](https://stryker-mutator.io/docs/stryker-js/introduction/) et son lanceur [tap-runner](https://stryker-mutator.io/docs/stryker-js/tap-runner/) (Stryker Mutator) | Test de mutation du JavaScript testé par Node (`parc-modele.js`), lancé à la main par `outils\stryker-js.cmd` (paquets npm de `outils/stryker-js`, hors du site et de l'image Docker) | Apache-2.0 |
-| [Microsoft.AspNetCore.Mvc.Testing](https://learn.microsoft.com/aspnet/core/test/integration-tests) (Microsoft) | Site entier démarré dans les tests (`SiteFactory`, WebApplicationFactory) | MIT |
-| [SonarScanner for .NET](https://github.com/SonarSource/sonar-scanner-msbuild) (SonarSource), [SonarCloud](https://sonarcloud.io) | Revue de la qualité du code dans la CI (`.github/workflows/ci.yml`), service en ligne gratuit pour les projets publics | LGPL-3.0 (scanner) |
-| [Caddy](https://caddyserver.com), [Docker](https://www.docker.com) | Mise en ligne (HTTPS, conteneurs) | Apache-2.0 |
-| [GitHub Actions](https://github.com/features/actions) : [actions/checkout](https://github.com/actions/checkout), [actions/setup-dotnet](https://github.com/actions/setup-dotnet) | Tests et déploiement (`.github/workflows/ci.yml`, `cd.yml`) | MIT |
-| [pokered](https://github.com/pret/pokered) et [pokeyellow](https://github.com/pret/pokeyellow) (pret) | Désassemblages de Rouge / Bleu et de Jaune : numéros des drapeaux d'événements, objets du décor, objets cachés, équipes des dresseurs, échanges et adresses de la sauvegarde, lus par `outils/completion_gen1.py` pour les tables de la complétion (`Services/Completion/Gen1CompletionData.cs`) ; les dépôts ne sont pas copiés dans le projet | Aucune licence déclarée ; données des jeux © Nintendo / Creatures Inc. / GAME FREAK Inc. |
-| [pokegold](https://github.com/pret/pokegold) et [pokecrystal](https://github.com/pret/pokecrystal) (pret) | Désassemblages d'Or / Argent et de Cristal : drapeaux d'événements, objets, objets cachés, cadeaux, équipes des dresseurs, échanges et octets de la WRAM (scènes, Zarbi), lus par `outils/completion_gen2.py` pour `Services/Completion/Gen2CompletionData.cs` ; les dépôts ne sont pas copiés dans le projet | Aucune licence déclarée ; données des jeux © Nintendo / Creatures Inc. / GAME FREAK Inc. |
-| [pokeruby](https://github.com/pret/pokeruby), [pokeemerald](https://github.com/pret/pokeemerald) et [pokefirered](https://github.com/pret/pokefirered) (pret) | Désassemblages de Rubis / Saphir, d'Émeraude et de Rouge Feu / Vert Feuille : drapeaux, objets au sol et cachés, cadeaux, dresseurs et leurs équipes, sections des cartes, lus par `outils/completion_gen3.py` pour `Services/Completion/Gen3CompletionData.cs` ; les dépôts ne sont pas copiés dans le projet | Aucune licence déclarée ; données des jeux © Nintendo / Creatures Inc. / GAME FREAK Inc. |
-| [pokediamond](https://github.com/pret/pokediamond), [pokeplatinum](https://github.com/pret/pokeplatinum) et [pokeheartgold](https://github.com/pret/pokeheartgold) (pret) | Désassemblages de Diamant / Perle (fichiers binaires du jeu qu'il contient : événements des cartes, scripts compilés, table des objets cachés), de Platine et d'HeartGold / SoulSilver : drapeaux, objets au sol et cachés, cadeaux, dresseurs et leurs équipes, lieux des cartes, capacités des CT, lus par `outils/completion_gen4.py` pour `Services/Completion/Gen4CompletionData.cs` ; les dépôts ne sont pas copiés dans le projet | Aucune licence déclarée ; données des jeux © Nintendo / Creatures Inc. / GAME FREAK Inc. |
-| Check-lists de complétion d'Or / Argent, de Cristal, de Rubis / Saphir, d'Émeraude, de Rouge Feu / Vert Feuille, de Diamant / Perle, de Platine, d'HeartGold / SoulSilver, de Noire / Blanche, de Noire 2 / Blanche 2, de X / Y, de Rubis Oméga / Saphir Alpha, de Soleil / Lune, d'Ultra-Soleil / Ultra-Lune, de Let's Go, d'Épée / Bouclier, de Diamant Étincelant / Perle Scintillante, de Légendes Arceus et d'Écarlate / Violet (fichiers de l'utilisateur, d'après [Pokébip](https://www.pokebip.com), Eternia et Bulbapedia) | Choix des étapes de l'histoire, des rencontres uniques et des quêtes annexes de la 2e à la 9e génération, ordre des lieux de la 3e à la 8e, CT / CS et Méga-Gemmes de la 6e, CT, cristaux Z, Scanner des Îles et Experts de la 7e, CT, DT et lieux des Zarbi de la 8e, Pokédex, CT et lieux des légendaires de la 9e (`outils/completion_gen2.py` à `completion_gen9.py`, `completion_gen3_ordre.json` à `completion_gen7_ordre.json`) | Consultées, textes réécrits |
-| [pokebw2](https://github.com/fuddlesworth/pokebw2) (fuddlesworth et contributeurs) | Désassemblage en cours de Noire 2 / Blanche 2 : zones, événements des cartes, scripts, dresseurs et leurs équipes, constantes (objets, espèces, lieux), macros des scripts (servent aussi à lire ceux de Noire / Blanche), lus par `outils/completion_gen5.py` pour `Services/Completion/Gen5CompletionData.cs` ; le dépôt n'est pas copié dans le projet | GPL-3.0 ; données des jeux © Nintendo / Creatures Inc. / GAME FREAK Inc. |
-| [FlagsEditorEXPlugin](https://github.com/fattard/FlagsEditorEXPlugin) (fattard) | Listes des drapeaux de Noire / Blanche, de Noire 2 / Blanche 2, de X / Y, de Rubis Oméga / Saphir Alpha, de Soleil / Lune, d'Ultra-Soleil / Ultra-Lune, de Let's Go, d'Épée / Bouclier, de Diamant Étincelant / Perle Scintillante, de Légendes Arceus et d'Écarlate / Violet (`flags_gen5bw_en.txt`, `flags_gen5b2w2_en.txt`, `flags_gen6xy_en.txt`, `flags_gen6oras_en.txt`, `flags_gen7sm_en.txt`, `flags_gen7usum_en.txt`, `flags_gen7blgpe_en.txt`, `flags_gen8swsh_en.txt`, `flags_gen8bdsp_en.txt`, `flags_gen8la_en.txt`, `flags_gen9sv_en.txt`) : noms internes des drapeaux et variables de l'histoire, contenu et lieu des objets au sol, cachés et (X / Y, Let's Go) des cadeaux, rencontres et échanges de la 7e et de la 8e génération, Taupiqueur d'Alola, dresseurs d'Écarlate / Violet, lus par `outils/completion_gen5.py` à `completion_gen9.py` ; blocs des objets cachés d'Épée / Bouclier repris de `FlagsGen8SWSH.cs`, listes des objets au sol et des dresseurs d'Écarlate / Violet de `FlagsGen9SV.cs` ; les fichiers ne sont pas copiés dans le projet | GPL-3.0 |
-| ROM de Pokémon Version Noire et de Pokémon Version Blanche 2 (cartouches françaises de l'utilisateur) | Noire / Blanche n'a pas de désassemblage : zones, événements, scripts, dresseurs et noms des lieux lus dans la cartouche de Noire ; noms français des médailles et des parures lus dans celle de Blanche 2 (`outils/completion_gen5_rom.py`) ; rien des ROM n'est copié dans le projet, seulement les tables générées | Données des jeux © Nintendo / Creatures Inc. / GAME FREAK Inc. |
-| ROM de Pokémon X et de Pokémon Rubis Oméga (cartouches de l'utilisateur, déchiffrées) | Pas de désassemblage pour la 3DS : dresseurs (classes et noms français, équipes), zones où on les combat, scripts des zones (drapeaux levés, combats des champions) lus par `outils/completion_gen6_rom.py` ; rien des ROM n'est copié dans le projet, seulement les tables générées | Données des jeux © Nintendo / Creatures Inc. / GAME FREAK Inc. |
-| ROM de Pokémon Soleil, Lune, Ultra-Soleil et Ultra-Lune (cartouches de l'utilisateur, déchiffrées) | Dresseurs de la 7e génération (classes et noms français, équipes, zones où on les combat, lieux des zones ; combats lancés par les scripts d'événements et zones qui lancent ces scripts) lus par `outils/completion_gen7_rom.py` ; le format des blocs de dresseurs et la table des numéros de script ont été trouvés en désassemblant le module `FieldRo.cro` et le `code.bin` du jeu (devkitARM) ; Ultra-Lune a servi à vérifier qu'elle a les mêmes dresseurs qu'Ultra-Soleil ; rien des ROM n'est copié dans le projet, seulement les tables générées | Données des jeux © Nintendo / Creatures Inc. / GAME FREAK Inc. |
-| [pk3DS](https://github.com/kwsch/pk3DS) (Kaphotics et contributeurs) | Formats de la 3DS consultés pour écrire `outils/completion_gen6_rom.py` (repris par `completion_gen7_rom.py`) : archives GARC, numéros des archives des dresseurs et des zones, données des dresseurs, textes chiffrés, décompression des scripts ; aucun code repris | GPL-3.0 |
-| [Bulbapedia](https://bulbapedia.bulbagarden.net) | Référence consultée pour vérifier l'ordre des Noigrumes d'Or/Argent/Cristal | — |
-| [Pokébip](https://www.pokebip.com/page/jeux-video/pokemon-heartgold-soulsilver/guide-pokeathlon/salles-musee), « Salles du musée » (guide du PokéAthlon) | Trophées et objets exposés des quatre salles du musée du Dôme Pokéathlon et leurs seuils (scores des parcours, records des épreuves, compteurs), comptés par la complétion d'HG / SS (`Services/Completion/CompletionPokeathlon.cs`) | Consultée, seuils repris, textes réécrits ; contenu © Pokébip |
-| [Pokébip](https://www.pokebip.com/page/general/tous-les-rubans), « Tous les rubans » | Liste des rubans, leurs noms français et leurs familles (Panthéon, Concours, Installations de combat, Commémoratifs, Cadeaux), base de ceux que compte le suivi des rubans (`Services/Ribbons.cs` ; façons de les obtenir réécrites) | Consultée, rien de recopié tel quel ; contenu © Pokébip |
-| [Bulbagarden Archives](https://archives.bulbagarden.net) | Jaquettes officielles de Pokémon Rouge, Bleu, Jaune, Or, Argent, Cristal, Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille, Diamant, Perle, Platine, HeartGold, SoulSilver, Noire, Blanche, Noire 2, Blanche 2, X, Y, Rubis Oméga, Saphir Alpha, Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go Pikachu, Let's Go Évoli, Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus, Écarlate et Violet (versions anglaises réduites, « Red/Blue/Yellow/Gold/Silver/Crystal/Ruby/Sapphire/Emerald/FireRed/LeafGreen/Diamond/Pearl/Platinum/HeartGold/SoulSilver/Black/White/Black 2/White 2/X/Y/Omega Ruby/Alpha Sapphire/Sun/Moon/Ultra Sun/Ultra Moon/Lets Go Pikachu/Lets Go Eevee/Sword/Shield/Brilliant Diamond/Shining Pearl/Legends Arceus/Scarlet/Violet EN boxart », Émeraude, Diamant, Perle, HeartGold et SoulSilver en JPEG), images des living dex (`wwwroot/images/livingdex/jaquettes`, par `outils/images.py livingdex`) | Images © Nintendo / Creatures Inc. / GAME FREAK Inc. ; usage de fan, non commercial |
+| [PKHeX](https://github.com/kwsch/PKHeX) (Kaphotics) | Lecture et écriture des sauvegardes, noms français, légalité, images des objets et des rubans | GPL-3.0 |
+| [Pokémon Showdown](https://github.com/smogon/pokemon-showdown), paquet [`@pkmn/sim`](https://github.com/pkmn/ps) | Simulateur des combats, données des capacités | MIT |
+| [PokéAPI](https://github.com/PokeAPI/pokeapi) (données) | Formes des espèces, ordre des Pokédex régionaux, descriptions des talents et capacités | BSD-3-Clause |
+| [Pokébip](https://www.pokebip.com/page/general/tous-les-rubans), « Tous les rubans » | Liste des rubans suivis, leurs noms et leurs familles | Consultée, rien de recopié |
+| [Cobblemon](https://gitlab.com/cable-mc/cobblemon) | Format des fichiers Minecraft, formes des espèces, modèles rendus en images | MPL-2.0 ; modèles CC BY-NC 3.0 |
+| [All the Mons](https://www.curseforge.com/minecraft/modpacks/all-the-mons) et ses mods ([Complete Cobblemon Collection](https://www.curseforge.com/minecraft/mc-mods/complete-cobblemon-collection), [Mega Showdown](https://www.curseforge.com/minecraft/mc-mods/cobblemon-mega-showdown), zamega) | Logo, espèces et formes propres au modpack | All Rights Reserved, Mega Showdown License v2.1 ; usage de fan |
+| Quêtes FTB d'All the Mons, succès de Minecraft et des mods | Titres seulement (jamais les descriptions), pour la complétion All the Mons | All Rights Reserved ; usage de fan |
 
-Pokémon et tous les noms et images associés sont des marques et créations de Nintendo, Creatures Inc., GAME FREAK Inc. et
-The Pokémon Company. Monsuta Potaru est un projet de fan privé, sans lien avec eux.
+### Complétion à 100 %
+
+| Ressource | Utilisée pour | Licence |
+|---|---|---|
+| Désassemblages [pret](https://github.com/pret) (pokered, pokeyellow, pokegold, pokecrystal, pokeruby, pokeemerald, pokefirered, pokediamond, pokeplatinum, pokeheartgold) | Drapeaux, objets, dresseurs et cadeaux de la 1re à la 4e génération (dépôts non copiés) | Aucune licence déclarée |
+| [pokebw2](https://github.com/fuddlesworth/pokebw2) | Même chose pour Noire 2 / Blanche 2, et lecture des scripts de Noire / Blanche | GPL-3.0 |
+| [FlagsEditorEXPlugin](https://github.com/fattard/FlagsEditorEXPlugin) (fattard) | Listes des drapeaux de la 5e à la 9e génération | GPL-3.0 |
+| [pk3DS](https://github.com/kwsch/pk3DS) (Kaphotics) | Formats de la 3DS consultés, aucun code repris | GPL-3.0 |
+| ROM des cartouches de l'utilisateur (Noire, Blanche 2, X, Rubis Oméga, Soleil, Lune, Ultra-Soleil, Ultra-Lune) | Dresseurs, scripts et lieux des jeux sans désassemblage (seules les tables générées sont dans le projet) | Données © Nintendo |
+| Check-lists de l'utilisateur (d'après [Pokébip](https://www.pokebip.com), Eternia et Bulbapedia) | Étapes, rencontres et quêtes retenues de la 2e à la 9e génération | Consultées, textes réécrits |
+| [Pokébip](https://www.pokebip.com/page/jeux-video/pokemon-heartgold-soulsilver/guide-pokeathlon/salles-musee), « Salles du musée » | Trophées du PokéAthlon d'HG / SS et leurs seuils | Consultée, textes réécrits |
+| [Bulbapedia](https://bulbapedia.bulbagarden.net) | Vérification de l'ordre des Noigrumes d'Or / Argent / Cristal | Consultée |
+
+### Images et sons
+
+| Ressource | Utilisée pour | Licence |
+|---|---|---|
+| [PokéAPI sprites](https://github.com/PokeAPI/sprites) | Images des Pokémon, des objets et des CT ; sprites des living dex et des combats | CC0 1.0 ; images © The Pokémon Company |
+| [PokéSprite](https://github.com/msikma/pokesprite) (msikma) | Images d'objets absentes de PokéAPI | MIT ; images © Nintendo |
+| [SpriteCollab](https://github.com/PMDCollab/SpriteCollab) (PMD Collab) | Sprites animés et portraits du Parc et des Échecs (auteurs dans `wwwroot/images/donjon/credits.txt`) | CC BY-NC 4.0 |
+| [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) (Kenmi) et ses extensions | Tuiles des cartes du Parc (hors Git) | Pack acheté : redistribution interdite |
+| [Bulbagarden Archives](https://archives.bulbagarden.net) | Jaquettes des jeux pour les living dex | © Nintendo ; usage de fan |
+| Bande originale de *Pokémon HeartGold / SoulSilver* | Musiques de l'échange et des combats (hors Git, fournies par l'utilisateur) | © Nintendo / GAME FREAK ; non libre |
+| [Bootstrap Icons](https://icons.getbootstrap.com) | Icônes des menus et des boutons du Parc | MIT |
+
+### Code et outils
+
+| Ressource | Utilisée pour | Licence |
+|---|---|---|
+| [ASP.NET Core, Blazor, Identity, Entity Framework Core](https://dotnet.microsoft.com) | Site, comptes, accès à la base | MIT |
+| [SQLite](https://sqlite.org) | Base de données | Domaine public |
+| [Bootstrap](https://getbootstrap.com) | Mise en page de l'interface | MIT |
+| [Phaser](https://phaser.io) 3.90.0 | Moteur 2D du Parc et du plateau des Échecs | MIT |
+| [Tiled](https://www.mapeditor.org) | Éditeur des cartes du Parc (outil seulement) | GPL-2.0 |
+| [xUnit](https://xunit.net), [coverlet](https://github.com/coverlet-coverage/coverlet) | Tests et couverture | Apache-2.0, MIT |
+| [bUnit](https://bunit.dev), [AngleSharp](https://anglesharp.github.io) | Tests des pages Blazor | MIT |
+| [Microsoft.AspNetCore.Mvc.Testing](https://learn.microsoft.com/aspnet/core/test/integration-tests) | Site entier démarré dans les tests | MIT |
+| [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/), [ReportGenerator](https://github.com/danielpalme/ReportGenerator) | Test de mutation et score CRAP, lancés à la main | Apache-2.0 |
+| [StrykerJS](https://stryker-mutator.io/docs/stryker-js/introduction/) et [tap-runner](https://stryker-mutator.io/docs/stryker-js/tap-runner/) | Test de mutation du JavaScript du Parc | Apache-2.0 |
+| [SonarScanner for .NET](https://github.com/SonarSource/sonar-scanner-msbuild), [SonarCloud](https://sonarcloud.io) | Qualité du code dans la CI | LGPL-3.0 |
+| [GitHub Actions](https://github.com/features/actions) (checkout, setup-dotnet) | Tests et déploiement | MIT |
+| [Caddy](https://caddyserver.com), [Docker](https://www.docker.com) | Mise en ligne (HTTPS, conteneurs) | Apache-2.0 |
+
+---
+
+Pokémon et tous les noms et images associés sont des marques et créations de Nintendo, Creatures Inc., GAME FREAK Inc.
+et The Pokémon Company. Monsuta Potaru est un projet de fan privé, sans lien avec eux.

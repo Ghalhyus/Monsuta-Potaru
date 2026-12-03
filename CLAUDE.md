@@ -87,7 +87,8 @@ Une fiche fausse ou incomplète : la corriger dans la même tâche. Un nouveau s
   sujet, en phrases courtes ; même méthode économe que le guide). Un changement de l'installation, du déploiement ou des
   scripts de `deploy/` met à jour **le manuel d'installation** (même méthode).
 - **Toute ressource venant d'un autre projet** (bibliothèque, paquet, images, données, table reprise d'un site) : citée
-  dans la section « Crédits » du README, avec son usage et sa licence, dès qu'elle entre dans le projet.
+  dans la section « Crédits » du README, avec son usage et sa licence, dès qu'elle entre dans le projet. Une ligne
+  courte par ressource, dans le tableau de son groupe (pas de noms de fichiers ni de liste détaillée).
 
 ## Conventions du code
 
@@ -112,7 +113,7 @@ Une fiche fausse ou incomplète : la corriger dans la même tâche. Un nouveau s
 - Vraies sauvegardes de l'utilisateur dans `MonsutaPotaru.Tests/Sauvegardes/` (versionnées, exception à `*.sav` dans
   `.gitignore`) : `RealSavesTests` les passe toutes. Quand il en ajoute (fichiers bruts d'un émulateur, souvent sans
   extension) : les ranger sous un nom clair en `.sav` (`rubis-omega.sav`), les inspecter, lancer les tests, s'en servir
-  pour les essais dans le navigateur, mettre à jour la ligne « Jeux testés » du README, la liste de
+  pour les essais dans le navigateur, mettre à jour la liste « Jeux testés » du README, la liste de
   `docs/claude/tests.md` et du chapitre « Les tests » du manuel du développeur, et le chapitre « Jeux pris en charge » du
   guide du joueur.
   **`git status` ne montre pas les `.sav`** (ignorés) : chercher les fichiers déposés avec `ls`.
