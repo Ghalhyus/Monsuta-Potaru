@@ -96,9 +96,6 @@ public static class PokemonFingerprint
     /// <summary>Conseil d'un refus dans « Mes sauvegardes » et pour la 3DS.</summary>
     public const string StoreAdvice = "envoie la sauvegarde actuelle de ton jeu.";
 
-    /// <summary>Conseil d'un refus au chargement dans « Transfert ».</summary>
-    public const string TransferAdvice = "charge la sauvegarde actuelle de ton jeu.";
-
     /// <summary>Remplit l'empreinte des Pokémon enregistrés avant son ajout (au démarrage, repère : Fingerprint null).</summary>
     public static async Task FillAsync(ApplicationDbContext db)
     {

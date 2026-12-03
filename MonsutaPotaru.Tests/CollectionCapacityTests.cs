@@ -115,32 +115,19 @@ public sealed class CollectionCapacityTests : IDisposable
     }
 
     [Fact]
-    public async Task BankCommit_ThatDoesNotFit_IsRefusedEntirely()
+    public async Task BankCommit_MovesPokemonInsideTheCollection_EvenWhenItIsFull()
     {
-        await AddBankPokemon("sacha", 2);
-        await SetLimit("sacha", 3);
-        var session = new SaveSession();
-        Assert.True(session.TryLoad(Save(2, ot: "Pierre"), "p.sav", out var error), error);
-        Assert.True(session.TryDeposit(0, 0, out error), error);
+        var bankId = await AddBankPokemon("sacha", 1);
+        var session = await _db.OpenStoredAsync("sacha", "p.sav", Save(2, ot: "Pierre"));
+        await SetLimit("sacha", 3); // pleine : 1 au stockage interne, 2 dans la sauvegarde
+        Assert.True(session.TryDeposit(0, 0, out var error), error);
         Assert.True(session.TryDeposit(0, 1, out error), error);
-
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _bank.CommitAsync("sacha", session));
-        Assert.Contains("2 Pokémon à déposer, 1 emplacement libre (2 / 3)", ex.Message);
-        Assert.Equal(2, (await _bank.GetUsageAsync("sacha")).Used); // rien n'a été déposé
-    }
-
-    [Fact]
-    public async Task BankCommit_WithdrawalsFreeTheirSlots()
-    {
-        var bankId = await AddBankPokemon("sacha", 3);
-        await SetLimit("sacha", 3); // pleine
-        var session = new SaveSession();
-        Assert.True(session.TryLoad(Save(1, ot: "Pierre"), "p.sav", out var error), error);
-        Assert.True(session.TryDeposit(0, 0, out error), error);                                  // +1
-        Assert.True(session.TryWithdraw(bankId, SaveSessionTests.CreatePk5(25, 5), out error), error); // −1
+        Assert.True(session.TryWithdraw(bankId, SaveSessionTests.CreatePk5(25, 5), out error), error);
 
         await _bank.CommitAsync("sacha", session);
         Assert.Equal(new CollectionUsage(3, 3), await _bank.GetUsageAsync("sacha"));
+        Assert.Equal(2, await _bank.CountAsync("sacha", filter: CollectionFilter.Bank));
+        Assert.Equal(1, Assert.Single(await _saves.ListAsync("sacha")).PokemonCount);
     }
 
     [Fact]
@@ -209,16 +196,6 @@ public sealed class CollectionCapacityTests : IDisposable
             "et remets-la dans ton jeu : il a toujours cet argent.", 1_050), result);
         Assert.Equal(1_050, (await _bank.GetUsageAsync("sacha")).Limit);
         Assert.Equal(5_000, (await _bank.GetUsageAsync("ondine")).Limit);
-    }
-
-    [Fact]
-    public void FullMessages_AreReadable()
-    {
-        var message = CollectionCapacity.BankFullMessage(new CollectionUsage(999, 1000), 3);
-        Assert.Equal("Pas assez de place dans ta collection : 3 Pokémon à déposer, 1 emplacement libre (999 / 1 000). Agrandis-la depuis « Ma collection ».",
-            message.Replace(' ', ' ').Replace(' ', ' '));
-        Assert.Contains("aucun emplacement libre (1 050 / 1 000)",
-            CollectionCapacity.BankFullMessage(new CollectionUsage(1050, 1000), 1).Replace(' ', ' ').Replace(' ', ' '));
     }
 
     public void Dispose() => _db.Dispose();

@@ -249,18 +249,66 @@ public sealed class StoredSaveServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task BankCommit_IsRefused_OnceTheSaveIsStored()
+    public async Task BankCommit_RewritesTheStoredSave_ThenTheOldFileIsRefused()
     {
-        var data = Save(box: 25);
-        var session = new SaveSession();
-        Assert.True(session.TryLoad(data, "b2.sav", out var error), error);
+        var original = Save(box: 25); // un seul Pokémon : ceux de CreatePk5 ont tous le même PID (même empreinte)
+        var session = await _db.OpenStoredAsync("sacha", "b2.sav", original);
+        var id = session.StoredSaveId!.Value;
+        Assert.True(session.TryDeposit(0, 0, out var error), error);
+        await _db.Bank().CommitAsync("sacha", session);
+
+        // Le Pikachu est passé de la sauvegarde au stockage interne, sur le serveur
+        Assert.True(SaveUtil.TryGetSaveFile(_db.StoredData(id), out var stored));
+        Assert.Equal(0, stored!.GetBoxSlotAtIndex(0, 0).Species);
+        Assert.Equal((ushort)Species.Pikachu, Assert.Single(await _db.Bank().ListAsync("sacha")).Species);
+        var info = Assert.Single(await _saves.ListAsync("sacha"));
+        Assert.Equal((0, true, true, "un dépôt ou retrait de Pokémon"),
+            (info.PokemonCount, info.ModifiedOnServer, info.MustDownloadBeforeUpdate, info.ServerChanges));
+
+        // L'ancien fichier du jeu, où le Pikachu est encore : refusé (il est déjà au stockage interne)
+        Assert.Equal(StoreStatus.Duplicate, (await _saves.UpdateAsync("sacha", id, "b2.sav", original)).Status);
+
+        // Règle anti-copie : à télécharger d'abord, puis seulement la version rendue (ou une partie plus avancée)
+        stored.Money = 1234; // même temps de jeu, sans le Pikachu, mais pas le fichier rendu
+        var sameTime = stored.Write().ToArray();
+        var notDownloaded = await _saves.UpdateAsync("sacha", id, "b2.sav", sameTime);
+        Assert.Equal(StoreStatus.ModifiedOnServer, notDownloaded.Status);
+        Assert.StartsWith("Un dépôt ou retrait de Pokémon a modifié cette sauvegarde sur le serveur : télécharge-la", notDownloaded.Message);
+        var downloaded = (await _saves.DownloadAsync("sacha", id))!.Value.Data;
+        Assert.Equal(StoreStatus.ModifiedOnServer, (await _saves.UpdateAsync("sacha", id, "b2.sav", sameTime)).Status);
+        Assert.True((await _saves.UpdateAsync("sacha", id, "b2.sav", downloaded)).Ok);
+    }
+
+    [Fact]
+    public async Task BankCommit_IsRefused_WhenTheSaveChangedOrIsGone()
+    {
+        // Mise à jour depuis un autre onglet après l'ouverture : rien n'est enregistré
+        var session = await _db.OpenStoredAsync("sacha", "b2.sav", Save(box: 25));
+        var id = session.StoredSaveId!.Value;
+        Assert.True(session.TryDeposit(0, 0, out var error), error);
+        Assert.True((await _saves.UpdateAsync("sacha", id, "b2.sav", Save(hours: 11, box: [25, 133]))).Ok);
+        var changed = await Assert.ThrowsAsync<InvalidOperationException>(() => _db.Bank().CommitAsync("sacha", session));
+        Assert.Equal(BankService.ChangedSaveMessage, changed.Message);
+        Assert.Empty(await _db.Bank().ListAsync("sacha"));
+        Assert.Equal(2, Assert.Single(await _saves.ListAsync("sacha")).PokemonCount);
+
+        // Supprimée après l'ouverture
+        Assert.Null(await _db.Bank().OpenAsync("sacha", id, session));
         Assert.True(session.TryDeposit(0, 0, out error), error);
+        Assert.NotNull(await _saves.DeleteAsync("sacha", id));
+        var gone = await Assert.ThrowsAsync<InvalidOperationException>(() => _db.Bank().CommitAsync("sacha", session));
+        Assert.Equal(BankService.MissingSaveMessage, gone.Message);
+        Assert.Empty(await _db.Bank().ListAsync("sacha"));
 
-        await _saves.AddAsync("ondine", "b2.sav", data); // stockée entre-temps, depuis un autre compte
-
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _db.Bank().CommitAsync("sacha", session));
-        Assert.Contains("stockée", ex.Message);
-        Assert.Equal(0, await _db.Bank().CountAsync("sacha", filter: CollectionFilter.Bank));
+        // La sauvegarde d'un autre compte (identifiant trafiqué) ne s'ouvre pas, un fichier non stocké ne se valide pas
+        Assert.True((await _saves.AddAsync("ondine", "o.sav", Save(ot: "Ondine", box: 25))).Ok);
+        var other = new SaveSession();
+        Assert.Equal(BankService.MissingSaveMessage, await _db.Bank().OpenAsync("sacha", await StoredId("ondine"), other));
+        Assert.False(other.IsLoaded);
+        Assert.True(other.TryLoad(Save(ot: "Pierre", box: 25), "p.sav", out error), error);
+        Assert.True(other.TryDeposit(0, 0, out error), error);
+        var notStored = await Assert.ThrowsAsync<InvalidOperationException>(() => _db.Bank().CommitAsync("sacha", other));
+        Assert.Equal("Choisis d'abord une de tes sauvegardes stockées.", notStored.Message);
     }
 
     public void Dispose() => _db.Dispose();

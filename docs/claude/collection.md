@@ -39,6 +39,22 @@ README : « Filtres de « Ma collection » », « Mode compact de « Ma collecti
 - Une espèce seule n'est jamais « ouverte » (`IsOpen` l'ignore) : sa case est celle de son Pokémon.
 - `PokemonSlot` a pour cela `Count` (pastille du nombre), `Expanded` (`aria-expanded`) et `Class`.
 
+## « Dépôt / Retrait » : sauvegardes stockées seulement
+- Aucun envoi de fichier : la page ouvre une sauvegarde stockée (`BankService.OpenAsync`, qui revérifie le compte) choisie
+  dans `StoredSaveCombobox` (mots tapés cherchés chacun dans « Jeu — Dresseur · fichier », `CompareOptions.IgnoreCase |
+  IgnoreNonSpace` ; une option se choisit sur `mousedown` avec `preventDefault`, sinon la perte du focus fermerait la liste
+  avant le clic). Le choix va dans l'adresse (`?sauvegarde=<id>`, `NavigateTo(..., replace: true)`) ; une adresse
+  trafiquée tombe sur « n'est plus dans Mes sauvegardes ».
+- `SaveSession` est par circuit : en revenant sur la page sans rien en attente, la sauvegarde est **relue** (elle a pu
+  changer : échange, GTS, mise à jour, achat payé par elle — `OnPurchase` la relit aussi). Avec des modifications en
+  attente, la liste est grisée et la validation compare `SaveSession.StoredVersion` à `StoredSave.Version`.
+- `CommitAsync` : dépôts et retraits, puis `ApplyServerVersionAsync` (jeu) ou `ApplyServerWorldVersionAsync` (monde) avec
+  `PokemonMoved`, dans une seule transaction. Pas de contrôle de la taille de la collection : les Pokémon ne font que
+  changer de place (la jauge n'a plus de « en attente »).
+- Tests bUnit : deux pages rendues dans le même test reçoivent toutes deux un `NavigateTo` (paramètre d'adresse) et
+  partagent la `SaveSession` ; vérifier sur la page déjà affichée. Double clic sur « Valider » : un intercepteur d'EF
+  (`GateBeforeSave`, `TestDatabase.FactoryWith`) bloque la première validation.
+
 ## « Dépôt / Retrait » : Pokémon incompatibles grisés
 - `Bank.razor` `Incompatibility(entry)` : `SaveSession.WithdrawalProblem` (espèce, conversion, `EvaluateCompatibility`,
   rien d'écrit ; `TryWithdraw` passe par la même méthode `Prepare`). Calculé à la demande pour la page affichée (30 au

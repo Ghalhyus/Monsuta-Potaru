@@ -554,6 +554,15 @@ a.ardoise-link.active {
 }
 [data-theme="ardoise"] main .list-group-item-action:not(:disabled):hover { box-shadow: inset 3px 0 0 var(--ard-accent); }
 
+/* Menus déroulants (liste des sauvegardes, filtres) : l'élément mis en avant comme une ligne choisie des listes */
+[data-theme="ardoise"] main .dropdown-menu {
+    --bs-dropdown-border-color: var(--ard-line);
+    --bs-dropdown-link-hover-bg: var(--ard-head);
+    --bs-dropdown-link-active-color: var(--ard-accent-ink);
+    --bs-dropdown-link-active-bg: var(--ard-accent-soft);
+}
+[data-theme="ardoise"] main .dropdown-item.active { box-shadow: inset 3px 0 0 var(--ard-accent); }
+
 /* Tableaux : un bloc blanc, en-tête gris clair */
 [data-theme="ardoise"] main .table {
     --bs-table-bg: #fff;

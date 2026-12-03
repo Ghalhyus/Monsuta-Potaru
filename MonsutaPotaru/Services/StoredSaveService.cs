@@ -11,7 +11,7 @@ public sealed record StoredSaveInfo(
     int Id, string FileName, string GameName, byte Generation, string TrainerName, string TrainerId,
     int PlayTimeSeconds, int PokemonCount, DateTime UploadedAt, DateTime UpdatedAt,
     bool ModifiedOnServer, bool MustDownloadBeforeUpdate, long WithdrawnOnServer, bool ItemsChangedOnServer, bool PokemonTradedOnServer = false,
-    bool GtsChangedOnServer = false)
+    bool GtsChangedOnServer = false, bool PokemonMovedOnServer = false)
 {
     public string Label => $"{GameName} — {TrainerName}";
 
@@ -22,7 +22,8 @@ public sealed record StoredSaveInfo(
     public string LabelAndFile => $"{Label} · {FileName}";
 
     /// <summary>« un retrait de 5 000 ₽ et un transfert d'objets » (voir <see cref="StoredSaveService.DescribeServerChanges"/>).</summary>
-    public string ServerChanges => StoredSaveService.DescribeServerChanges(WithdrawnOnServer, ItemsChangedOnServer, PokemonTradedOnServer, GtsChangedOnServer);
+    public string ServerChanges => StoredSaveService.DescribeServerChanges(WithdrawnOnServer, ItemsChangedOnServer, PokemonTradedOnServer, GtsChangedOnServer,
+        PokemonMovedOnServer);
 }
 
 public enum StoreStatus { Ok, Invalid, AlreadyStored, NotFound, WrongTrainer, OlderPlayTime, ModifiedOnServer, Conflict, CollectionFull, Duplicate, SaveLimit }
@@ -104,18 +105,8 @@ public sealed class StoredSaveService(
                 select new StoredSaveInfo(s.Id, s.FileName, s.GameName, s.Generation, s.TrainerName, s.TrainerId,
                     s.PlayTimeSeconds, s.PokemonCount, s.UploadedAt, s.UpdatedAt,
                     m != null, m != null && !s.DownloadedSinceModification, m != null ? m.Withdrawn : 0, m != null && m.ItemsChanged,
-                    m != null && m.PokemonTraded, m != null && m.GtsChanged))
+                    m != null && m.PokemonTraded, m != null && m.GtsChanged, m != null && m.PokemonMoved))
             .ToListAsync();
-    }
-
-    /// <summary>Qui a stocké la sauvegarde de cette identité, s'il y en a une (tous comptes confondus).</summary>
-    public async Task<SaveHolder?> FindHolderAsync(string identityKey)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync();
-        return await db.StoredSaves.AsNoTracking()
-            .Where(s => s.IdentityKey == identityKey)
-            .Select(s => new SaveHolder(s.OwnerId, s.FileName))
-            .FirstOrDefaultAsync();
     }
 
     /// <summary>Message à afficher quand une sauvegarde est refusée parce qu'elle est déjà stockée.</summary>
@@ -146,7 +137,7 @@ public sealed class StoredSaveService(
 
         // Partie déjà modifiée par le serveur, puis supprimée : on ne peut la renvoyer que dans la version rendue ou plus avancée.
         var modification = await db.SaveModifications.FindAsync(identity.Key);
-        if (CheckServerModification(modification, identity, data, current: null) is { } refused)
+        if (CheckServerModification(modification, identity.PlayTimeSeconds, m => IsServerVersion(m, data, current: null)) is { } refused)
             return refused;
 
         var pokemon = ReadAllPokemon(sav).ToList();
@@ -160,7 +151,7 @@ public sealed class StoredSaveService(
         var save = new StoredSave { OwnerId = ownerId, IdentityKey = identity.Key, UploadedAt = now };
         Fill(save, sav, identity, fileName, data, now);
         save.DownloadedSinceModification = modification is not null; // c'est la version rendue par le serveur
-        ClearIfMoreAdvanced(db, modification, identity, save);
+        ClearIfMoreAdvanced(db, modification, identity.PlayTimeSeconds, save);
         db.StoredSaves.Add(save);
         AddPokemon(db, save, pokemon, ownerId, now);
 
@@ -224,7 +215,7 @@ public sealed class StoredSaveService(
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
         var now = DateTime.UtcNow;
         Fill(save, sav, identity, fileName, data, now);
-        ClearIfMoreAdvanced(db, modification, identity, save);
+        ClearIfMoreAdvanced(db, modification, identity.PlayTimeSeconds, save);
         AddPokemon(db, save, pokemon, ownerId, now);
         try
         {
@@ -261,14 +252,6 @@ public sealed class StoredSaveService(
     }
 
     /// <summary>
-    /// Refuse le fichier d'une partie modifiée par le serveur s'il n'est pas plus avancé que la version modifiée :
-    /// c'est alors l'ancienne sauvegarde du jeu, qui n'a pas ces changements (argent ou objets retirés encore là, objets
-    /// déposés absents). Seule exception, la version modifiée elle-même, rendue au joueur par « Télécharger » ou la
-    /// suppression : même temps de jeu et fichier identique (même argent ou moins pour les traces sans empreinte).
-    /// <paramref name="current"/> : fichier stocké, qui reste la version modifiée tant que la trace existe (null après une
-    /// suppression).
-    /// </summary>
-    /// <summary>
     /// Refus de la nouvelle version d'une partie : modifiée par le serveur et pas téléchargée depuis, pas assez avancée
     /// par rapport à la version modifiée, ou moins de temps de jeu (sans <paramref name="acceptOlder"/>). Null : acceptée.
     /// </summary>
@@ -276,12 +259,7 @@ public sealed class StoredSaveService(
         bool acceptOlder)
     {
         if (modification is not null)
-        {
-            if (!save.DownloadedSinceModification)
-                return new(StoreStatus.ModifiedOnServer,
-                    $"{Capitalize(DescribeServerChanges(modification))} a modifié cette sauvegarde sur le serveur : télécharge-la et remplace celle de ton jeu avant de la mettre à jour.");
-            return CheckServerModification(modification, identity, data, save.Data);
-        }
+            return ModifiedRefusal(modification, save, identity.PlayTimeSeconds, m => IsServerVersion(m, data, save.Data));
         if (identity.PlayTimeSeconds < save.PlayTimeSeconds && !acceptOlder)
             return new(StoreStatus.OlderPlayTime,
                 $"Ce fichier a moins de temps de jeu que la version stockée ({SaveIdentity.FormatPlayTime(save.PlayTimeSeconds)} → {SaveIdentity.FormatPlayTime(identity.PlayTimeSeconds)}) : c'est peut-être une ancienne copie.",
@@ -289,17 +267,40 @@ public sealed class StoredSaveService(
         return null;
     }
 
-    private static StoreResult? CheckServerModification(SaveModification? modification, SaveIdentity identity, byte[] data, byte[]? current)
+    /// <summary>
+    /// Refus de la nouvelle version d'une partie (jeu ou monde) modifiée par le serveur : pas téléchargée depuis, ou pas
+    /// assez avancée (<see cref="CheckServerModification"/>). Null : acceptée.
+    /// </summary>
+    private static StoreResult? ModifiedRefusal(SaveModification modification, StoredSave save, int playTime,
+        Func<SaveModification, bool> isServerVersion)
     {
-        if (modification is null || identity.PlayTimeSeconds > modification.PlayTimeSeconds)
+        if (!save.DownloadedSinceModification)
+            return new(StoreStatus.ModifiedOnServer,
+                $"{Capitalize(DescribeServerChanges(modification))} a modifié cette sauvegarde sur le serveur : télécharge-la et remplace celle de ton jeu avant de la mettre à jour.");
+        return CheckServerModification(modification, playTime, isServerVersion);
+    }
+
+    /// <summary>
+    /// Refuse le fichier d'une partie modifiée par le serveur s'il n'est pas plus avancé que la version modifiée :
+    /// c'est alors l'ancienne sauvegarde du jeu, qui n'a pas ces changements (argent ou objets retirés encore là, objets
+    /// déposés absents, Pokémon déposé encore là). Seule exception, la version modifiée elle-même, rendue au joueur par
+    /// « Télécharger » ou la suppression : même temps de jeu et <paramref name="isServerVersion"/> (même fichier pour un
+    /// jeu, mêmes Pokémon pour un monde).
+    /// </summary>
+    private static StoreResult? CheckServerModification(SaveModification? modification, int playTime, Func<SaveModification, bool> isServerVersion)
+    {
+        if (modification is null || playTime > modification.PlayTimeSeconds)
             return null;
-        if (identity.PlayTimeSeconds == modification.PlayTimeSeconds && IsServerVersion(modification, data, current))
+        if (playTime == modification.PlayTimeSeconds && isServerVersion(modification))
             return null;
         return new(StoreStatus.ModifiedOnServer,
             $"{Capitalize(DescribeServerChanges(modification))} a modifié cette partie sur le serveur, et ce fichier n'est pas plus avancé " +
-            $"({SaveIdentity.FormatPlayTime(modification.PlayTimeSeconds)} → {SaveIdentity.FormatPlayTime(identity.PlayTimeSeconds)}) : c'est sans doute l'ancienne " +
+            $"({SaveIdentity.FormatPlayTime(modification.PlayTimeSeconds)} → {SaveIdentity.FormatPlayTime(playTime)}) : c'est sans doute l'ancienne " +
             "sauvegarde de ton jeu, qui n'a pas ces changements. Utilise la version rendue par Monsuta Potaru (« Télécharger » ou suppression), joue un peu, puis réessaie.");
     }
+
+    /// <summary>Le fichier d'un jeu envoyé est la version modifiée par le serveur.</summary>
+    /// <param name="current">Fichier stocké, qui reste la version modifiée tant que la trace existe (null après une suppression).</param>
 
     private static bool IsServerVersion(SaveModification modification, byte[] data, byte[]? current) =>
         current is not null && SameGameBoyMemory(current, data) // la version du site, passée par la Console virtuelle (ou l'inverse)
@@ -321,12 +322,13 @@ public sealed class StoredSaveService(
 
     /// <summary>
     /// Ce que le serveur a changé dans la partie : « un retrait de 5 000 ₽ », « un transfert d'objets », « un échange de
-    /// Pokémon », « un passage par la GTS », ou plusieurs (« un retrait de 5 000 ₽, un transfert d'objets et un échange de
-    /// Pokémon »).
+    /// Pokémon », « un passage par la GTS », « un dépôt ou retrait de Pokémon », ou plusieurs (« un retrait de 5 000 ₽, un
+    /// transfert d'objets et un échange de Pokémon »).
     /// </summary>
-    public static string DescribeServerChanges(long withdrawn, bool ballsChanged, bool pokemonTraded = false, bool gtsChanged = false)
+    public static string DescribeServerChanges(long withdrawn, bool ballsChanged, bool pokemonTraded = false, bool gtsChanged = false,
+        bool pokemonMoved = false)
     {
-        var parts = new List<string>(4);
+        var parts = new List<string>(5);
         if (withdrawn > 0)
             parts.Add($"un retrait de {InventoryService.FormatMoney(withdrawn)}");
         if (ballsChanged)
@@ -335,6 +337,8 @@ public sealed class StoredSaveService(
             parts.Add("un échange de Pokémon");
         if (gtsChanged)
             parts.Add("un passage par la GTS");
+        if (pokemonMoved)
+            parts.Add("un dépôt ou retrait de Pokémon");
         return parts.Count switch
         {
             0 => "une modification",
@@ -343,15 +347,16 @@ public sealed class StoredSaveService(
         };
     }
 
-    private static string DescribeServerChanges(SaveModification modification) =>
-        DescribeServerChanges(modification.Withdrawn, modification.ItemsChanged, modification.PokemonTraded, modification.GtsChanged);
+    public static string DescribeServerChanges(SaveModification modification) =>
+        DescribeServerChanges(modification.Withdrawn, modification.ItemsChanged, modification.PokemonTraded, modification.GtsChanged,
+            modification.PokemonMoved);
 
     private static string Capitalize(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
     /// <summary>Le joueur a envoyé une partie plus avancée que la version modifiée : la trace est levée, tout redevient normal.</summary>
-    private static void ClearIfMoreAdvanced(ApplicationDbContext db, SaveModification? modification, SaveIdentity identity, StoredSave save)
+    private static void ClearIfMoreAdvanced(ApplicationDbContext db, SaveModification? modification, int playTime, StoredSave save)
     {
-        if (modification is null || identity.PlayTimeSeconds <= modification.PlayTimeSeconds)
+        if (modification is null || playTime <= modification.PlayTimeSeconds)
             return;
         db.SaveModifications.Remove(modification);
         save.DownloadedSinceModification = false;
@@ -639,20 +644,51 @@ public sealed class StoredSaveService(
         save.DownloadedSinceModification = false; // la version que le joueur a pu télécharger n'est plus la bonne
         save.Version++;
         AddPokemon(db, save, ReadAllPokemon(sav).ToList(), save.OwnerId, now);
+        await MarkModifiedAsync(db, save, sav.Money, SaveModification.Hash(data), describe, now);
+    }
 
-        // Trace rattachée à la partie (et non à la sauvegarde stockée) : elle survit à une suppression.
+    /// <summary>
+    /// Nouvelle version d'un monde Minecraft stocké écrite par le serveur (dépôt ou retrait), comme
+    /// <see cref="ApplyServerVersionAsync"/> pour un jeu : <paramref name="bundle"/> est ce que stocke « Mes sauvegardes »
+    /// (<see cref="CobblemonSave.Bundle"/>). L'empreinte de la trace est celle de ses Pokémon (<see cref="WorldHash"/>) : le
+    /// joueur ne récupère que le dossier pokemon, le fichier qu'il renverra ne sera jamais identique octet pour octet.
+    /// </summary>
+    internal async Task ApplyServerWorldVersionAsync(ApplicationDbContext db, StoredSave save, CobblemonSave world, byte[] bundle,
+        Action<SaveModification> describe, DateTime now)
+    {
+        await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
+        save.Data = bundle;
+        save.DownloadedSinceModification = false;
+        save.Version++;
+        await AddWorldPokemonAsync(db, save, world, world.AllWithLocation().ToList(), save.OwnerId, now);
+        await MarkModifiedAsync(db, save, 0, WorldHash(world), describe, now);
+    }
+
+    /// <summary>Pose ou complète la trace « modifiée sur le serveur », rattachée à la partie : elle survit à une suppression.</summary>
+    private static async Task MarkModifiedAsync(ApplicationDbContext db, StoredSave save, long money, string hash,
+        Action<SaveModification> describe, DateTime now)
+    {
         var modification = await db.SaveModifications.FindAsync(save.IdentityKey);
         if (modification is null)
         {
             modification = new SaveModification { IdentityKey = save.IdentityKey };
             db.SaveModifications.Add(modification);
         }
-        modification.PlayTimeSeconds = save.PlayTimeSeconds;
-        modification.MoneyAfter = sav.Money;
-        modification.DataHash = SaveModification.Hash(data);
+        modification.PlayTimeSeconds = save.PlayTimeSeconds; // une modification du serveur ne change pas le temps de jeu
+        modification.MoneyAfter = money;
+        modification.DataHash = hash;
         modification.ModifiedAt = now;
         describe(modification);
     }
+
+    /// <summary>
+    /// Empreinte des Pokémon d'un monde (équipe et PC, quel que soit leur emplacement) : à temps de jeu égal, un monde
+    /// modifié par le serveur n'est accepté de nouveau qu'avec exactement ces Pokémon (le dossier pokemon rendu par le
+    /// site a bien été décompressé dans le monde).
+    /// </summary>
+    internal static string WorldHash(CobblemonSave world) =>
+        SaveModification.Hash(System.Text.Encoding.UTF8.GetBytes(string.Join('\n',
+            world.AllWithLocation().Select(p => p.Pokemon.Fingerprint).Order(StringComparer.Ordinal))));
 
     // ---------- Mondes Minecraft (All the Mons) ----------
 
@@ -700,6 +736,11 @@ public sealed class StoredSaveService(
         var pokemon = world.AllWithLocation().ToList();
         if (await WorldDuplicateRefusalAsync(db, ownerId, pokemon, exceptSaveId: null) is { } duplicate)
             return duplicate;
+        // Monde modifié par le serveur (dépôt, retrait) puis supprimé : seulement dans la version rendue ou plus avancé.
+        var playTime = world.PlayTimeSeconds!.Value;
+        var modification = await db.SaveModifications.FindAsync(key);
+        if (CheckServerModification(modification, playTime, m => m.DataHash == WorldHash(world)) is { } refused)
+            return refused;
         var usage = await CollectionCapacity.GetUsageAsync(db, ownerId);
         if (CollectionCapacity.Exceeds(usage, usage.Used + pokemon.Count))
             return new(StoreStatus.CollectionFull, CollectionCapacity.SaveFullMessage(usage, pokemon.Count));
@@ -707,6 +748,8 @@ public sealed class StoredSaveService(
         var now = DateTime.UtcNow;
         var save = new StoredSave { OwnerId = ownerId, IdentityKey = key, UploadedAt = now };
         FillWorld(save, world, fileName, now);
+        save.DownloadedSinceModification = modification is not null; // c'est la version rendue par le serveur
+        ClearIfMoreAdvanced(db, modification, playTime, save);
         db.StoredSaves.Add(save);
         await AddWorldPokemonAsync(db, save, world, pokemon, ownerId, now);
 
@@ -746,10 +789,9 @@ public sealed class StoredSaveService(
         if (await WorldDuplicateRefusalAsync(db, ownerId, pokemon, exceptSaveId: save.Id) is { } duplicate)
             return duplicate;
         var playTime = world.PlayTimeSeconds!.Value;
-        if (playTime < save.PlayTimeSeconds && !acceptOlder)
-            return new(StoreStatus.OlderPlayTime,
-                $"Ce monde a moins de temps de jeu que la version stockée ({SaveIdentity.FormatPlayTime(save.PlayTimeSeconds)} → {SaveIdentity.FormatPlayTime(playTime)}) : c'est peut-être une ancienne copie.",
-                save.PlayTimeSeconds, playTime);
+        var modification = await db.SaveModifications.FindAsync(save.IdentityKey);
+        if (WorldVersionRefusal(modification, save, world, acceptOlder) is { } versionRefusal)
+            return versionRefusal;
 
         await WriteBackupAsync(ownerId, save, "remplacee"); // avant la transaction, comme pour un jeu
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -760,6 +802,7 @@ public sealed class StoredSaveService(
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
         var now = DateTime.UtcNow;
         FillWorld(save, world, fileName, now);
+        ClearIfMoreAdvanced(db, modification, playTime, save);
         await AddWorldPokemonAsync(db, save, world, pokemon, ownerId, now);
         try
         {
@@ -774,6 +817,23 @@ public sealed class StoredSaveService(
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Utilisateur {User} : monde {Id} mis à jour ({Count} Pokémon).", ownerId, save.Id, save.PokemonCount);
         return new(StoreStatus.Ok, $"Monde mis à jour : {save.PokemonCount} Pokémon.");
+    }
+
+    /// <summary>
+    /// Refus de la nouvelle version d'un monde, comme <see cref="VersionRefusal"/> pour un jeu : modifié par le serveur
+    /// (dépôt, retrait) et pas téléchargé depuis, ou pas plus avancé sans les Pokémon rendus ; sinon moins de temps de jeu
+    /// (sans <paramref name="acceptOlder"/>). Null : accepté.
+    /// </summary>
+    private static StoreResult? WorldVersionRefusal(SaveModification? modification, StoredSave save, CobblemonSave world, bool acceptOlder)
+    {
+        var playTime = world.PlayTimeSeconds!.Value;
+        if (modification is not null)
+            return ModifiedRefusal(modification, save, playTime, m => m.DataHash == WorldHash(world));
+        if (playTime < save.PlayTimeSeconds && !acceptOlder)
+            return new(StoreStatus.OlderPlayTime,
+                $"Ce monde a moins de temps de jeu que la version stockée ({SaveIdentity.FormatPlayTime(save.PlayTimeSeconds)} → {SaveIdentity.FormatPlayTime(playTime)}) : c'est peut-être une ancienne copie.",
+                save.PlayTimeSeconds, playTime);
+        return null;
     }
 
     private async Task<StoreResult?> WorldDuplicateRefusalAsync(ApplicationDbContext db, string ownerId,

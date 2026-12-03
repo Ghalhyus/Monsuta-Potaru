@@ -37,7 +37,34 @@ public sealed class TestDatabase : IDisposable
         .Build();
 
     public BankService Bank() =>
-        new(Factory, new PokemonInfo(), Config, new FakeEnvironment(), NullLogger<BankService>.Instance);
+        new(Factory, new PokemonInfo(), NullLogger<BankService>.Instance, StoredSaves());
+
+    /// <summary>
+    /// Stocke ce fichier (sauvegarde de jeu ou zip d'un monde) dans « Mes sauvegardes » de <paramref name="owner"/>, puis
+    /// l'ouvre comme dans « Dépôt / Retrait ».
+    /// </summary>
+    public async Task<SaveSession> OpenStoredAsync(string owner, string fileName, byte[] data)
+    {
+        var stored = await StoredSaves().AddAsync(owner, fileName, data);
+        Assert.True(stored.Ok, stored.Message);
+        var session = new SaveSession();
+        Assert.Null(await Bank().OpenAsync(owner, StoredSaveId(owner, fileName), session));
+        return session;
+    }
+
+    /// <summary>Identifiant de la sauvegarde stockée de ce nom.</summary>
+    public int StoredSaveId(string owner, string fileName)
+    {
+        using var db = NewContext();
+        return db.StoredSaves.Single(s => s.OwnerId == owner && s.FileName == fileName).Id;
+    }
+
+    /// <summary>Fichier actuel d'une sauvegarde stockée (pour un monde : tous ses fichiers gardés).</summary>
+    public byte[] StoredData(int saveId)
+    {
+        using var db = NewContext();
+        return db.StoredSaves.Single(s => s.Id == saveId).Data;
+    }
 
     public StoredSaveService StoredSaves(ILogger<StoredSaveService>? logger = null) =>
         new(Factory, new PokemonInfo(), Config, new FakeEnvironment(), logger ?? NullLogger<StoredSaveService>.Instance);
@@ -47,8 +74,11 @@ public sealed class TestDatabase : IDisposable
     /// milieu d'une opération (voir <c>InventoryServiceTests</c>).
     /// </summary>
     public InventoryService Inventory(params IInterceptor[] interceptors) =>
-        new(interceptors.Length == 0 ? Factory : new DbFactory(new DbContextOptionsBuilder<ApplicationDbContext>(Options).AddInterceptors(interceptors).Options),
-            StoredSaves(), new PokemonInfo(), NullLogger<InventoryService>.Instance);
+        new(FactoryWith(interceptors), StoredSaves(), new PokemonInfo(), NullLogger<InventoryService>.Instance);
+
+    /// <summary>La même base, avec ces intercepteurs d'EF (sans : <see cref="Factory"/>).</summary>
+    public IDbContextFactory<ApplicationDbContext> FactoryWith(params IInterceptor[] interceptors) =>
+        interceptors.Length == 0 ? Factory : new DbFactory(new DbContextOptionsBuilder<ApplicationDbContext>(Options).AddInterceptors(interceptors).Options);
 
     public ParkService Parks() => new(Factory, Inventory(), NullLogger<ParkService>.Instance);
 

@@ -106,33 +106,25 @@ public sealed class PokemonFingerprintTests : IDisposable
     }
 
     [Fact]
-    public async Task Transfer_RefusesAnOldCopy_AndItsSecondDeposit()
+    public async Task Transfer_RefusesASecondDeposit_MadeFromAnotherTab()
     {
-        Deposit("sacha", Pk5(25, PikachuPid));
         var bank = _db.Bank();
-        var oldCopy = Save("Ludo", 10, Pk5(25, PikachuPid), Pk5(133, EeveePid));
-
-        // Au chargement dans « Transfert » : refusée (la page ferme la sauvegarde et affiche ce message).
-        Assert.True(SaveUtil.TryGetSaveFile(oldCopy.ToArray(), out var sav));
-        var duplicates = await bank.FindDuplicatesAsync("sacha", StoredSaveService.ReadAllPokemon(sav!).Select(p => p.Pokemon));
-        Assert.Equal("Pikachu N.5 (stockage interne)", Assert.Single(duplicates).Describe());
-        Assert.EndsWith("C'est sans doute une vieille copie : charge la sauvegarde actuelle de ton jeu.",
-            PokemonFingerprint.RefusalMessage(duplicates, PokemonFingerprint.TransferAdvice));
-        Assert.Empty(await bank.FindDuplicatesAsync("ondine", StoredSaveService.ReadAllPokemon(sav!).Select(p => p.Pokemon)));
-
-        // Validation : refusée si la copie est dans les dépôts (déposée entre-temps depuis un autre onglet).
-        var session = new SaveSession();
-        Assert.True(session.TryLoad(oldCopy, "b2.sav", out var error), error);
-        Assert.True(session.TryDeposit(0, 0, out error), error);
+        var session = await _db.OpenStoredAsync("sacha", "b2.sav", Save("Ludo", 10, Pk5(25, PikachuPid), Pk5(133, EeveePid)));
+        Assert.True(session.TryDeposit(0, 0, out var error), error);
         Assert.True(session.TryDeposit(0, 1, out error), error);
+
+        // Le Pikachu arrive au stockage interne entre-temps (autre onglet) : la validation le refuse, rien ne change.
+        Deposit("sacha", Pk5(25, PikachuPid));
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => bank.CommitAsync("sacha", session));
         Assert.Equal(BankService.AlreadyInStorageMessage("Pikachu") + " Annule son dépôt, puis valide de nouveau.", ex.Message);
-        Assert.Equal(1, (await bank.GetUsageAsync("sacha")).Used);
+        Assert.Equal(1, await bank.CountAsync("sacha", filter: CollectionFilter.Bank));
+        Assert.Equal(2, Assert.Single(await _db.StoredSaves().ListAsync("sacha")).PokemonCount);
 
-        // Sans la copie, l'Évoli passe.
+        // Sans lui, l'Évoli passe.
         Assert.True(session.UndoDeposit(session.Deposits.Single(d => d.Pokemon!.Species == 25)));
         await bank.CommitAsync("sacha", session);
-        Assert.Equal(2, (await bank.GetUsageAsync("sacha")).Used);
+        Assert.Equal(2, await bank.CountAsync("sacha", filter: CollectionFilter.Bank));
+        Assert.Equal(1, Assert.Single(await _db.StoredSaves().ListAsync("sacha")).PokemonCount);
     }
 
     [Fact]

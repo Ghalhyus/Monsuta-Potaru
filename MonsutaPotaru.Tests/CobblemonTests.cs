@@ -669,17 +669,17 @@ public sealed class CobblemonTests : IDisposable
     // ---------- Validation et collection ----------
 
     [Fact]
-    public async Task Commit_StoresTheNbt_AndRefusesAnOldCopy()
+    public async Task Commit_StoresTheNbt_AndRewritesTheStoredWorld()
     {
         var bank = _db.Bank();
         var zip = World(Mon("eevee", 1, n => n["PokemonOriginalTrainer"] = Text("someone-else")),
             Mon("pikachu", 2, n => n["PokemonOriginalTrainerName"] = Text("Pierre")));
-        var session = new SaveSession();
-        Assert.True(session.TryLoad(zip, "pokemon.zip", out _));
+        var session = await _db.OpenStoredAsync("sacha", "Kantalia.zip", zip);
+        var saveId = session.StoredSaveId!.Value;
         Assert.True(session.TryDeposit(0, 0, out _));
         Assert.True(session.TryDeposit(1, 0, out _));
         Assert.True(session.TryDeposit(1, 1, out _));
-        var written = await bank.CommitAsync("sacha", session);
+        await bank.CommitAsync("sacha", session);
         Assert.Empty(session.Deposits);
 
         var entries = await bank.ListAsync("sacha");
@@ -700,32 +700,35 @@ public sealed class CobblemonTests : IDisposable
         Assert.False(view.HasLegality);
         Assert.True((await bank.GetRangeAsync("sacha", null, 0, 10)).All(i => i.IsMinecraft));
 
-        // Le zip d'avant (vieille copie) : ses Pokémon sont déjà au stockage interne
-        var duplicates = await bank.FindDuplicatesAsync("sacha", new SaveSession().Also(s => s.TryLoad(zip, "pokemon.zip", out _)).Fingerprints());
-        Assert.Equal(3, duplicates.Count);
+        // Le monde stocké, réécrit sur le serveur : plus ces Pokémon, mais toujours level.dat et stats ; la collection
+        // garde sa taille (les Pokémon sont passés du monde au stockage interne) ; à télécharger avant toute mise à jour.
+        var stored = CobblemonSave.TryRead(_db.StoredData(saveId), out _)!;
+        Assert.Empty(stored.All);
+        Assert.Equal(RealWorld().IdentityKey, stored.IdentityKey);
+        Assert.Equal(RealWorld().PlayTimeSeconds, stored.PlayTimeSeconds);
+        Assert.Equal(3, (await bank.GetUsageAsync("sacha")).Used);
+        var info = Assert.Single(await _db.StoredSaves().ListAsync("sacha"));
+        Assert.Equal((0, true, "un dépôt ou retrait de Pokémon"), (info.PokemonCount, info.MustDownloadBeforeUpdate, info.ServerChanges));
 
-        // Retour dans Minecraft
-        var back = new SaveSession();
-        Assert.True(back.TryLoad(InWorld(written), "pokemon.zip", out _));
-        Assert.Empty(back.Minecraft!.All);
-        Assert.True(back.TryWithdraw(fennekin, -1, -1, out var error), error);
-        var final = await bank.CommitAsync("sacha", back);
+        // Retour dans Minecraft, sans rouvrir le monde : la session suit la nouvelle version
+        Assert.True(session.TryWithdraw(fennekin, -1, -1, out var error), error);
+        await bank.CommitAsync("sacha", session);
         Assert.Equal(2, (await bank.ListAsync("sacha")).Count);
-        var world = CobblemonSave.TryRead(final, out _)!;
+        var world = CobblemonSave.TryRead(_db.StoredData(saveId), out _)!;
         Assert.Equal(RealWorld().Get(0, 0)!.ToBytes(), world.Get(1, 0)!.ToBytes());
+        Assert.Equal(1, Assert.Single(await _db.StoredSaves().ListAsync("sacha")).PokemonCount);
 
-        // Copies de sécurité avant / après, au nom du zip
+        // Copies de sécurité avant / après, au nom du monde stocké
         var backups = Directory.GetFiles(Path.Combine(_db.BackupRoot, "sacha"));
-        Assert.Contains(backups, f => f.EndsWith("_pokemon_avant.zip"));
-        Assert.Contains(backups, f => f.EndsWith("_pokemon_apres.zip"));
+        Assert.Contains(backups, f => f.EndsWith("_Kantalia_stockee-depot-avant.zip"));
+        Assert.Contains(backups, f => f.EndsWith("_Kantalia_stockee-depot-apres.zip"));
     }
 
     [Fact]
     public async Task MinecraftPokemon_StayOutOfGameFeatures()
     {
         var bank = _db.Bank();
-        var session = new SaveSession();
-        Assert.True(session.TryLoad(RealZip(), "pokemon.zip", out _));
+        var session = await _db.OpenStoredAsync("sacha", "Kantalia.zip", World());
         Assert.True(session.TryDeposit(0, 0, out _));
         await bank.CommitAsync("sacha", session);
         var entry = Assert.Single(await bank.ListAsync("sacha"));

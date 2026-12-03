@@ -13,10 +13,11 @@ public sealed record PendingDeposit(PKM? Pokemon, int Box, int Slot, CobblemonPo
 public sealed record PendingWithdrawal(int BankId, int Box, int Slot);
 
 /// <summary>
-/// Sauvegarde chargée par l'utilisateur pendant sa session (un circuit Blazor) : une sauvegarde de jeu (<see cref="Save"/>,
-/// PKHeX) ou le dossier <c>pokemon</c> d'un monde Minecraft All the Mons (<see cref="Minecraft"/>, Cobblemon).
-/// Les dépôts/retraits restent "en attente" tant que l'utilisateur n'a pas validé
-/// et téléchargé la sauvegarde modifiée : rien n'est perdu ni dupliqué s'il abandonne.
+/// Sauvegarde ouverte dans « Dépôt / Retrait » pendant la session de l'utilisateur (un circuit Blazor) : une sauvegarde
+/// stockée (<see cref="StoredSaveId"/>), de jeu (<see cref="Save"/>, PKHeX) ou monde Minecraft All the Mons
+/// (<see cref="Minecraft"/>, Cobblemon). Les dépôts/retraits restent « en attente » tant que l'utilisateur n'a pas validé
+/// (<see cref="BankService.CommitAsync"/>, qui écrit la sauvegarde sur le serveur) : rien n'est perdu ni dupliqué s'il
+/// abandonne.
 /// <para>
 /// Les deux mondes restent séparés : un Pokémon de Minecraft ne retourne que dans Minecraft, un Pokémon des jeux ne va
 /// jamais dans Minecraft (<see cref="WithdrawalProblem(BankPokemon)"/>).
@@ -28,6 +29,15 @@ public sealed class SaveSession
     public CobblemonSave? Minecraft { get; private set; }
     public string FileName { get; private set; } = "";
     public byte[]? OriginalData { get; private set; }
+
+    /// <summary>Sauvegarde stockée ouverte (<see cref="Open"/>) ; null pour un fichier lu par <see cref="TryLoad"/> seul.</summary>
+    public int? StoredSaveId { get; private set; }
+
+    /// <summary>
+    /// Version de la sauvegarde stockée à son ouverture (<see cref="Data.StoredSave.Version"/>) : la validation est refusée
+    /// si elle a changé entre-temps (autre onglet, échange, GTS, mise à jour).
+    /// </summary>
+    public int StoredVersion { get; private set; }
 
     public List<PendingDeposit> Deposits { get; } = [];
     public List<PendingWithdrawal> Withdrawals { get; } = [];
@@ -41,7 +51,14 @@ public sealed class SaveSession
     /// <summary>Refus d'un Pokémon de Minecraft dans une sauvegarde de jeu.</summary>
     public const string MinecraftToGameRefusal = "Un Pokémon de Minecraft ne peut retourner que dans un monde All the Mons.";
 
+    /// <summary>Lit un fichier de sauvegarde (ou le zip d'un monde) qui ne vient pas de « Mes sauvegardes » (tests).</summary>
     public bool TryLoad(byte[] data, string fileName, out string error)
+    {
+        StoredSaveId = null;
+        return Load(data, fileName, out error);
+    }
+
+    private bool Load(byte[] data, string fileName, out string error)
     {
         if (CobblemonSave.IsZip(data))
         {
@@ -75,6 +92,16 @@ public sealed class SaveSession
         return true;
     }
 
+    /// <summary>Ouvre une sauvegarde stockée (son fichier, tel que le garde « Mes sauvegardes »).</summary>
+    public bool Open(int storedSaveId, int version, byte[] data, string fileName, out string error)
+    {
+        if (!Load(data, fileName, out error))
+            return false;
+        StoredSaveId = storedSaveId;
+        StoredVersion = version;
+        return true;
+    }
+
     private void Opened(SaveFile? sav, CobblemonSave? world, byte[] data, string fileName)
     {
         Save = sav;
@@ -89,7 +116,7 @@ public sealed class SaveSession
     public void Reset()
     {
         if (OriginalData is not null)
-            TryLoad(OriginalData, FileName, out _);
+            Load(OriginalData, FileName, out _);
     }
 
     public void Close()
@@ -98,6 +125,7 @@ public sealed class SaveSession
         Minecraft = null;
         OriginalData = null;
         FileName = "";
+        StoredSaveId = null;
         Deposits.Clear();
         Withdrawals.Clear();
     }
@@ -346,10 +374,22 @@ public sealed class SaveSession
         Minecraft is { } world ? world.Write()
         : Save?.Write().ToArray() ?? throw new InvalidOperationException("Aucune sauvegarde chargée.");
 
-    /// <summary>Appelé après validation en base : la sauvegarde modifiée devient la nouvelle référence.</summary>
-    public void MarkCommitted(byte[] newData)
+    /// <summary>
+    /// Le fichier à stocker : la sauvegarde du jeu, ou pour un monde tous ses fichiers gardés (level.dat, stats...) avec
+    /// l'équipe et le PC à jour (<see cref="CobblemonSave.Bundle"/>).
+    /// </summary>
+    public byte[] WriteStored() =>
+        Minecraft is { } world ? world.Bundle()
+        : Save?.Write().ToArray() ?? throw new InvalidOperationException("Aucune sauvegarde chargée.");
+
+    /// <summary>
+    /// Appelé après validation en base : la sauvegarde modifiée (<see cref="WriteStored"/>) devient la nouvelle référence,
+    /// à la nouvelle <paramref name="version"/> de la sauvegarde stockée.
+    /// </summary>
+    public void MarkCommitted(byte[] newData, int version)
     {
         OriginalData = newData;
+        StoredVersion = version;
         Deposits.Clear();
         Withdrawals.Clear();
     }

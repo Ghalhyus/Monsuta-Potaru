@@ -180,17 +180,18 @@ public sealed class RealSavesTests : IDisposable
     {
         if (Read(file) is not { } data)
             return;
+        var saveId = await Store(file, data.ToArray());
         var session = new SaveSession();
-        Assert.True(session.TryLoad(data.ToArray(), file, out var error), $"{file} : {error}");
+        Assert.Null(await _db.Bank().OpenAsync(Owner, saveId, session));
         var before = Boxed(session.Save!);
         var (box, slot) = Enumerable.Range(0, session.Save!.BoxCount)
             .SelectMany(b => Enumerable.Range(0, session.Save.BoxSlotCount).Select(s => (b, s)))
             .First(p => session.GetSlot(p.b, p.s) is not null && !session.IsLocked(p.b, p.s));
         var original = Key(session.GetSlot(box, slot)!);
-        Assert.True(session.TryDeposit(box, slot, out error), $"{file} : {error}");
-        var afterDeposit = await _db.Bank().CommitAsync(Owner, session);
+        Assert.True(session.TryDeposit(box, slot, out var error), $"{file} : {error}");
+        await _db.Bank().CommitAsync(Owner, session);
 
-        var deposited = Boxed(Open(afterDeposit, file));
+        var deposited = Boxed(await Stored(saveId, file));
         Assert.Equal(before.Count - 1, deposited.Count);
         Assert.Equal(before.Count(k => k == original) - 1, deposited.Count(k => k == original));
         var entry = (await _db.Bank().ListAsync(Owner)).Single();
@@ -199,10 +200,11 @@ public sealed class RealSavesTests : IDisposable
         // Retour à la même case. En 1re et 2e génération, une boîte est une liste sans trou, tassée à l'écriture (comme
         // le fait le jeu) : la case s'est remplie avec le Pokémon suivant, il revient donc à la première case libre.
         session = new SaveSession();
-        Assert.True(session.TryLoad(afterDeposit, file, out error), $"{file} : {error}");
+        Assert.Null(await _db.Bank().OpenAsync(Owner, saveId, session));
         var target = session.GetSlot(box, slot) is null ? (box, slot) : session.FindEmptySlot(box, 0);
         Assert.True(session.TryWithdraw(entry.Id, BankService.ToPkm(entry)!, target.Item1, target.Item2, out error), $"{file} : {error}");
-        var back = Open(await _db.Bank().CommitAsync(Owner, session), file);
+        await _db.Bank().CommitAsync(Owner, session);
+        var back = await Stored(saveId, file);
         Assert.Equal(before.Order(), Boxed(back).Order());
         if (back.Generation >= 3)
             Assert.Equal(original, Key(back.GetBoxSlotAtIndex(box, slot)));

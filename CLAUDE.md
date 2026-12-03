@@ -31,7 +31,7 @@ dans la session, demander à l'utilisateur de le brancher.
 | Inventaire : sacs, numéros d'objets, CT, nouvelle catégorie | `docs/claude/inventaire.md` |
 | Synchronisation 3DS (homebrew PokeBank Sync) : liaison, envoi, récupération, tests | `docs/claude/synchronisation-3ds.md` |
 | Pièges de PKHeX (octets, sauvegardes vides) | `docs/claude/pkhex.md` |
-| Ma collection : colonnes remplies au démarrage, doublons, PID des Pokémon de test ; « Dépôt / Retrait » : Pokémon incompatibles grisés | `docs/claude/collection.md` |
+| Ma collection : colonnes remplies au démarrage, doublons, PID des Pokémon de test ; « Dépôt / Retrait » : sauvegardes stockées seulement (liste où l'on écrit, écriture sur le serveur), Pokémon incompatibles grisés | `docs/claude/collection.md` |
 | Tester dans le navigateur : instance de test, compte, envoi d'un `.sav`, deux comptes, anti-copie | `docs/claude/navigateur.md` |
 | Minecraft (All the Mons, Cobblemon) : format NBT, zip ou dossier du monde (envoi filtré), mondes stockés, mondes séparés | `docs/claude/minecraft.md` |
 | CI/CD : workflows, SonarCloud, déploiement | `docs/claude/ci-cd.md` |

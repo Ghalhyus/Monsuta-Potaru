@@ -52,10 +52,6 @@ public static class CollectionCapacity
         var free => $"{FormatCount(free)} emplacements libres",
     };
 
-    /// <summary>Dépôt en banque : <paramref name="adding"/> Pokémon de plus que l'état actuel (dépôts en attente compris).</summary>
-    public static string BankFullMessage(CollectionUsage usage, int adding) =>
-        $"Pas assez de place dans ta collection : {FormatCount(adding)} Pokémon à déposer, {FreeText(usage)} ({FormatUsage(usage)}). {Advice}";
-
     public static string SaveFullMessage(CollectionUsage usage, int saveCount, int previousCount = 0)
     {
         var missing = usage.Used - previousCount + saveCount - usage.Limit;

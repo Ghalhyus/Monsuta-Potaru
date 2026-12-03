@@ -7,8 +7,8 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Mondes Minecraft (All the Mons) dans « Mes sauvegardes » : identité (joueur + graine), temps de jeu, mise à jour du
-/// même monde seulement, fichier rendu (dossier pokemon seul), refus dans « Dépôt / Retrait », et aucune fonction des jeux
-/// (3DS, inventaire, living dex, complétion, échanges, GTS).
+/// même monde seulement, fichier rendu (dossier pokemon seul), dépôt et retrait sur le serveur (règle anti-copie), et aucune
+/// fonction des jeux (3DS, inventaire, living dex, complétion, échanges, GTS).
 /// </summary>
 public sealed class StoredWorldTests : IDisposable
 {
@@ -90,10 +90,10 @@ public sealed class StoredWorldTests : IDisposable
     public async Task Add_RefusesAnOldCopy()
     {
         // Le Feunnec est déposé dans le stockage interne : le monde d'avant le dépôt est une vieille copie
-        var session = new SaveSession();
-        Assert.True(session.TryLoad(CobblemonTests.World(), "w.zip", out _));
+        var session = await _db.OpenStoredAsync("sacha", "w.zip", CobblemonTests.World());
         Assert.True(session.TryDeposit(0, 0, out _));
         await _db.Bank().CommitAsync("sacha", session);
+        await _saves.DeleteAsync("sacha", session.StoredSaveId!.Value);
         var refused = await _saves.AddAsync("sacha", "w.zip", CobblemonTests.World());
         Assert.Equal(StoreStatus.Duplicate, refused.Status);
         Assert.Contains("Feunnec", refused.Message);
@@ -136,15 +136,41 @@ public sealed class StoredWorldTests : IDisposable
     }
 
     [Fact]
-    public async Task StoredWorld_IsRefusedInTransfer()
+    public async Task DepositOnTheServer_ThenOnlyTheReturnedPokemonFolderIsAccepted()
     {
-        await StoreWorld();
-        var session = new SaveSession();
-        Assert.True(session.TryLoad(CobblemonTests.World(), "w.zip", out _));
-        Assert.NotNull(await _saves.FindHolderAsync(session.IdentityKey!)); // la page refuse le chargement
-        Assert.True(session.TryDeposit(0, 0, out _));
-        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => _db.Bank().CommitAsync("sacha", session));
-        Assert.Contains("stockée sur le serveur", refused.Message);
+        var session = await _db.OpenStoredAsync("sacha", "Kantalia.zip", CobblemonTests.World(CobblemonTests.Mon("eevee", 1)));
+        var id = session.StoredSaveId!.Value;
+        Assert.True(session.TryDeposit(0, 0, out _)); // le Feunnec
+        await _db.Bank().CommitAsync("sacha", session);
+        var returned = CobblemonTests.InWorld(session.Write()); // le joueur décompresse le dossier pokemon dans son monde
+
+        // Pas encore téléchargé : refusé, même le bon monde
+        var notDownloaded = await _saves.UpdateAsync("sacha", id, "Kantalia.zip", returned);
+        Assert.Equal(StoreStatus.ModifiedOnServer, notDownloaded.Status);
+        Assert.StartsWith("Un dépôt ou retrait de Pokémon a modifié cette sauvegarde", notDownloaded.Message);
+        var download = (await _saves.DownloadAsync("sacha", id))!.Value.Data;
+
+        // Même temps de jeu : seulement avec les Pokémon rendus (l'Évoli seul), pas avec un autre Pokémon en plus
+        var world = CobblemonSave.TryRead(CobblemonTests.InWorld(download), out _)!;
+        world.Set(1, 5, CobblemonTests.Mon("pikachu", 2));
+        var otherPokemon = world.Bundle();
+        Assert.Equal(StoreStatus.ModifiedOnServer, (await _saves.UpdateAsync("sacha", id, "Kantalia.zip", otherPokemon)).Status);
+        Assert.Equal(StoreStatus.Duplicate, (await _saves.UpdateAsync("sacha", id, "Kantalia.zip", CobblemonTests.World())).Status);
+        Assert.True((await _saves.UpdateAsync("sacha", id, "Kantalia.zip", CobblemonTests.InWorld(download))).Ok);
+
+        // Supprimé puis renvoyé : même règle
+        Assert.NotNull(await _saves.DeleteAsync("sacha", id));
+        Assert.Equal(StoreStatus.ModifiedOnServer, (await _saves.AddAsync("sacha", "Kantalia.zip", otherPokemon)).Status);
+        Assert.True((await _saves.AddAsync("sacha", "Kantalia.zip", CobblemonTests.InWorld(download))).Ok);
+        var info = Assert.Single(await _saves.ListAsync("sacha"));
+        Assert.False(info.MustDownloadBeforeUpdate); // c'est la version rendue par le serveur
+
+        // Plus de temps de jeu : accepté, et la trace « modifiée sur le serveur » est levée
+        var played = CobblemonTests.Unzip(CobblemonTests.InWorld(download));
+        played[$"stats/{CobblemonTests.Player}.json"] = System.Text.Encoding.UTF8.GetBytes(
+            "{\"stats\":{\"minecraft:custom\":{\"minecraft:play_time\":200000}},\"DataVersion\":3955}");
+        Assert.True((await _saves.UpdateAsync("sacha", info.Id, "Kantalia.zip", CobblemonTests.Zip([.. played.Select(f => (f.Key, f.Value))]))).Ok);
+        Assert.False(Assert.Single(await _saves.ListAsync("sacha")).ModifiedOnServer);
     }
 
     [Fact]

@@ -886,6 +886,9 @@ namespace MonsutaPotaru.Migrations
                     b.Property<int>("PlayTimeSeconds")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("PokemonMoved")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("PokemonTraded")
                         .HasColumnType("INTEGER");
 

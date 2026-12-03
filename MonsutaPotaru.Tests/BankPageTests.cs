@@ -1,5 +1,8 @@
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MonsutaPotaru.Components.Pages;
@@ -7,19 +10,35 @@ using MonsutaPotaru.Services;
 
 namespace MonsutaPotaru.Tests;
 
-/// <summary>Page « Transfert » : chargement d'une sauvegarde, dépôts et retraits (clics, sélections, glisser-déposer), validation.</summary>
+/// <summary>
+/// Page « Dépôt / Retrait » : choix d'une sauvegarde stockée (liste où l'on écrit), dépôts et retraits (clics, sélections,
+/// glisser-déposer), validation écrite sur le serveur.
+/// </summary>
 public sealed class BankPageTests : PageTestContext
 {
+    /// <summary>Stocke la sauvegarde de test (Noir 2 : Pikachu et Évoli), puis l'ouvre dans la page en la choisissant.</summary>
     private async Task<IRenderedComponent<Bank>> RenderWithSave(byte[]? save = null)
     {
+        var stored = await StoredSaves.AddAsync("sacha", "noir2.sav", save ?? SaveSessionTests.CreateBw2Save());
+        Assert.True(stored.Ok, stored.Message);
         var cut = Render<Bank>();
-        cut.WaitForText("Charge ta sauvegarde");
-        await Upload(cut, new FakeBrowserFile("noir2.sav", save ?? SaveSessionTests.CreateBw2Save()));
-        cut.WaitForText("Sauvegarde chargée");
+        await Choose(cut, "noir2");
+        cut.WaitForText("Sauvegarde ouverte");
         return cut;
     }
 
-    /// <summary>Fichier choisi dans le champ d'envoi de la page.</summary>
+    /// <summary>Écrit <paramref name="text"/> dans la liste des sauvegardes, puis choisit la première qui correspond.</summary>
+    private static async Task Choose(IRenderedComponent<Bank> cut, string text)
+    {
+        await cut.Find("#bank-save").FocusInAsync(new());
+        await cut.Find("#bank-save").InputAsync(new() { Value = text });
+        await cut.Find(".save-combobox-list [role=option]").MouseDownAsync(new());
+    }
+
+    private static IReadOnlyList<AngleSharp.Dom.IElement> Options(IRenderedComponent<Bank> cut) =>
+        cut.FindAll(".save-combobox-list [role=option]");
+
+    /// <summary>Fichier choisi dans le champ d'envoi d'une page (« Mes sauvegardes »).</summary>
     internal static Task Upload<T>(IRenderedComponent<T> cut, IBrowserFile file) where T : class, Microsoft.AspNetCore.Components.IComponent
     {
         var input = cut.FindComponent<InputFile>();
@@ -33,31 +52,73 @@ public sealed class BankPageTests : PageTestContext
         cut.FindAll(".bank-zone .box-grid .slot");
 
     [Fact]
-    public async Task UnreadableFile_IsRefused()
+    public async Task WithoutStoredSave_PointsToMySaves_AndNoFileCanBeChosen()
     {
         var cut = Render<Bank>();
-        await Upload(cut, new FakeBrowserFile("texte.sav", [1, 2, 3]));
-        cut.WaitForText("Fichier non reconnu");
-        await cut.Find(".alert .btn-close").ClickAsync(new());
-        Assert.Empty(cut.FindAll(".alert"));
-        await Upload(cut, new FakeBrowserFile("gros.sav", [], fail: true));
-        cut.WaitForText("Impossible de lire le fichier");
+        cut.WaitForText("Tu n'as aucune sauvegarde stockée");
+        Assert.Equal("Mes sauvegardes", cut.Find("a[href='sauvegardes']").TextContent);
+        Assert.Empty(cut.FindAll("input[type=file]"));
+        Assert.Empty(cut.FindAll("#bank-save"));
     }
 
     [Fact]
-    public async Task StoredSave_IsReadOnlyHere()
+    public async Task SaveList_FiltersAsYouType_AndChoosesWithTheKeyboard()
     {
-        var data = SaveSessionTests.CreateBw2Save();
-        Assert.True((await StoredSaves.AddAsync("ondine", "noir2.sav", data)).Ok);
+        var ludo = await StoreBw2("sacha", "Ludo");
+        var pierre = await StoreBw2("sacha", "Pierre");
+        Assert.True((await StoredSaves.AddAsync("sacha", "Kantalia.zip", CobblemonTests.World())).Ok);
         var cut = Render<Bank>();
-        await Upload(cut, new FakeBrowserFile("noir2.sav", data));
-        cut.WaitForAssertion(() => Assert.Contains("alert-danger", cut.Markup));
+        cut.WaitForText("Choisis une de tes sauvegardes stockées");
+        Assert.Empty(cut.FindAll("input[type=file]"));
+        var field = cut.Find("#bank-save");
+
+        // Toutes à l'ouverture, puis seulement celles qui contiennent chaque mot (sans majuscules ni accents)
+        await field.FocusInAsync(new());
+        Assert.Equal(3, Options(cut).Count);
+        Assert.Equal("true", cut.Find("#bank-save").GetAttribute("aria-expanded"));
+        await cut.Find("#bank-save").InputAsync(new() { Value = "PIÉRRE" });
+        Assert.Contains("Pierre", Assert.Single(Options(cut)).TextContent);
+        await cut.Find("#bank-save").InputAsync(new() { Value = "all mons" });
+        Assert.Contains("Kantalia.zip", Assert.Single(Options(cut)).TextContent);
+        await cut.Find("#bank-save").InputAsync(new() { Value = "zzz" });
+        Assert.Contains("Aucune sauvegarde ne correspond à « zzz ».", cut.Find(".save-combobox-list").TextContent);
+        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+        Assert.Empty(cut.FindAll(".save-combobox-list"));
+
+        // Au clavier : la flèche ouvre la liste, puis descend jusqu'à la deuxième, Entrée la choisit
+        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+        Assert.Contains("active", Options(cut)[0].ClassName);
+        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
+        Assert.Contains("active", Options(cut)[1].ClassName);
+        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+        cut.WaitForText("Sauvegarde ouverte : ");
+        Assert.Matches(@"Sauvegarde ouverte : .+ — Pierre\.", cut.Find(".alert").TextContent);
+        Assert.EndsWith($"sauvegarde={pierre}", Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.EndsWith(" — Pierre · Pierre.sav", cut.Find("#bank-save").GetAttribute("value"));
+
+        // Rouverte, la liste met en avant la sauvegarde choisie ; un clic ailleurs la referme
+        await cut.Find("#bank-save").FocusInAsync(new());
+        Assert.Equal("true", Options(cut)[1].GetAttribute("aria-selected"));
+        await cut.Find(".save-combobox").FocusOutAsync(new());
+        Assert.Empty(cut.FindAll(".save-combobox-list"));
+
+        // Une nouvelle adresse ouvre sa sauvegarde ; celle d'un autre compte (identifiant trafiqué) est refusée
+        var other = await StoreBw2("ondine", "Ondine");
+        var nav = Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo($"transfert?sauvegarde={ludo}");
+        cut.WaitForAssertion(() => Assert.Matches(@"Sauvegarde ouverte : .+ — Ludo\.", cut.Find(".alert").TextContent));
+        nav.NavigateTo($"transfert?sauvegarde={other}");
+        cut.WaitForText(BankService.MissingSaveMessage);
+        Assert.EndsWith(" — Ludo · Ludo.sav", cut.Find("#bank-save").GetAttribute("value"));
     }
 
     [Fact]
     public async Task Deposit_ThenCommit_ThenWithdraw()
     {
         var cut = await RenderWithSave();
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
 
         // Un Pokémon : sa fiche, son dépôt, l'annulation
         await SaveSlots(cut)[0].ClickAsync(new());
@@ -67,7 +128,7 @@ public sealed class BankPageTests : PageTestContext
         await cut.Click("annuler");
         Assert.DoesNotContain("Modifications en attente", cut.Text());
 
-        // Deux Pokémon (Ctrl+clic), déposés puis validés
+        // Deux Pokémon (Ctrl+clic), déposés puis validés ; pas d'autre sauvegarde tant que c'est en attente
         await SaveSlots(cut)[0].ClickAsync(new());
         await SaveSlots(cut)[1].ClickAsync(new MouseEventArgs { CtrlKey = true });
         cut.WaitForText("2 Pokémon sélectionnés");
@@ -76,12 +137,23 @@ public sealed class BankPageTests : PageTestContext
         await SaveSlots(cut)[1].ClickAsync(new MouseEventArgs { ShiftKey = true });
         await cut.Click("Déposer les 2");
         cut.WaitForText("2 dépôts ajoutés");
-        Assert.Contains("+2 en attente", cut.Text());
-        await cut.Click("Changer de fichier");
-        cut.WaitForText("Valide ou annule d'abord");
-        await cut.Click("Valider et télécharger la sauvegarde");
-        cut.WaitForText("Stockage interne mis à jour");
+        Assert.DoesNotContain("en attente)", cut.Find(".capacity").TextContent); // la collection garde sa taille
+        Assert.True(cut.Find("#bank-save").HasAttribute("disabled"));
+        Assert.Contains("Valide ou annule les modifications en attente pour changer de sauvegarde.", cut.Text());
+        Assert.Contains("La validation modifie ta sauvegarde sur le serveur : télécharge-la ensuite et remplace celle de ton jeu avant de rejouer", cut.Text());
+        await cut.Click("Valider");
+        cut.WaitForText("Sauvegarde mise à jour sur le serveur. Télécharge-la et remplace celle de ton jeu avant de rejouer.");
         Assert.Equal(2, (await Services.GetRequiredService<BankService>().ListAsync("sacha")).Count);
+        var stored = Assert.Single(await StoredSaves.ListAsync("sacha"));
+        Assert.Equal((0, true), (stored.PokemonCount, stored.MustDownloadBeforeUpdate));
+        Assert.False(cut.Find("#bank-save").HasAttribute("disabled"));
+
+        // « Télécharger » : la sauvegarde modifiée, et la mise à jour n'est plus bloquée
+        await cut.Click("Télécharger");
+        var download = Assert.Single(JSInterop.Invocations, i => i.Identifier == "downloadFileFromStream");
+        Assert.Equal("noir2.sav", download.Arguments[0]);
+        Assert.False(Assert.Single(await StoredSaves.ListAsync("sacha")).MustDownloadBeforeUpdate);
+        Assert.Equal(saveId, Session().StoredSaveId);
 
         // Retrait d'un Pokémon de la banque : sa fiche, son fichier, puis tout annuler
         await BankSlots(cut)[0].ClickAsync(new());
@@ -110,22 +182,46 @@ public sealed class BankPageTests : PageTestContext
         cut.WaitForText("Le stockage interne est vide");
         await cut.Find(".bank-zone input").InputAsync(new() { Value = "" });
         cut.WaitForAssertion(() => Assert.Equal(2, BankSlots(cut).Count));
-
-        await cut.Click("Changer de fichier");
-        cut.WaitForText("Charge ta sauvegarde");
     }
+
+    [Fact]
+    public async Task OpenSave_IsReadAgain_WhenComingBack()
+    {
+        var cut = await RenderWithSave();
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
+        Assert.Equal(2, SaveSlots(cut).Count(s => s.GetAttribute("title") is { Length: > 0 }));
+
+        // La sauvegarde change ailleurs (GTS, échange, mise à jour) : revenir sur la page la relit
+        var newer = new PKHeX.Core.SAV5B2W2 { OT = "Ludo", PlayedHours = 1 };
+        newer.SetBoxSlotAtIndex(SaveSessionTests.CreatePk5(25, 20), 0, 0);
+        Assert.True((await StoredSaves.UpdateAsync("sacha", saveId, "noir2.sav", newer.Write().ToArray())).Ok);
+        Services.GetRequiredService<NavigationManager>().NavigateTo("transfert");
+        var back = Render<Bank>();
+        back.WaitForAssertion(() => Assert.Single(SaveSlots(back), s => s.GetAttribute("title") is { Length: > 0 }));
+        Assert.EndsWith($"sauvegarde={saveId}", Services.GetRequiredService<NavigationManager>().Uri);
+
+        // Supprimée entre-temps : refermée, avec la raison
+        await StoredSaves.DeleteAsync("sacha", saveId);
+        var gone = Render<Bank>();
+        gone.WaitForText(BankService.MissingSaveMessage);
+        Assert.False(Session().IsLoaded);
+        gone.WaitForText("Tu n'as aucune sauvegarde stockée");
+    }
+
+    private SaveSession Session() => Services.GetRequiredService<SaveSession>();
 
     [Fact]
     public async Task IncompatibleBankPokemon_AreGreyed_AndCannotBeChosen()
     {
         // Pikachu va dans Noir 2 ; Marisson (n° 650, 6e génération) n'y existe pas.
         AddToBank("sacha", 25, 650);
+        Assert.True((await StoredSaves.AddAsync("sacha", "noir2.sav", SaveSessionTests.CreateBw2Save())).Ok);
         var cut = Render<Bank>();
-        cut.WaitForText("Charge ta sauvegarde");
+        cut.WaitForText("Choisis une de tes sauvegardes stockées");
         Assert.Empty(cut.FindAll(".bank-zone .slot.locked")); // sans sauvegarde, rien n'est grisé
 
-        await Upload(cut, new FakeBrowserFile("noir2.sav", SaveSessionTests.CreateBw2Save()));
-        cut.WaitForText("Sauvegarde chargée");
+        await Choose(cut, "noir2");
+        cut.WaitForText("Sauvegarde ouverte");
         var locked = Assert.Single(cut.FindAll(".bank-zone .slot.locked"));
         Assert.Contains("Marisson", locked.GetAttribute("title"));
         Assert.Contains("ne peut pas aller dans cette sauvegarde", locked.GetAttribute("title"));
@@ -148,24 +244,45 @@ public sealed class BankPageTests : PageTestContext
     [Fact]
     public async Task Commit_SecondClickWhileCommitting_IsIgnored()
     {
-        // Téléchargement jamais terminé : la première validation reste en cours.
-        JSInterop.SetupVoid("downloadFileFromStream", _ => true);
-        int Downloads() => JSInterop.Invocations.Count(i => i.Identifier == "downloadFileFromStream");
+        // La première validation reste bloquée à son enregistrement, tant que le test ne la libère pas.
+        var gate = new GateBeforeSave();
+        Services.AddSingleton(Db.FactoryWith(gate));
         var cut = await RenderWithSave();
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("Déposer dans le stockage interne");
         cut.WaitForText("Modifications en attente");
 
-        _ = cut.Buttons("Valider et télécharger la sauvegarde")[0].ClickAsync(new());
-        // Le téléchargement est demandé sans nouveau rendu de la page : attendre l'appel lui-même.
-        for (var wait = 0; Downloads() == 0 && wait < 150; wait++)
-            await Task.Delay(100);
-        Assert.Equal(1, Downloads());
+        gate.Armed = true;
+        var first = cut.Buttons("Valider")[0].ClickAsync(new());
+        await gate.Reached.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-        // Second clic envoyé au serveur malgré le bouton grisé : il ne relance rien.
-        var second = cut.Buttons("Valider et télécharger la sauvegarde")[0].ClickAsync(new());
-        await second.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.Equal(1, Downloads());
+        // Second clic envoyé au serveur malgré le bouton grisé : il ne relance rien (sinon il attendrait, ou validerait deux fois).
+        await cut.Buttons("Valider")[0].ClickAsync(new()).WaitAsync(TimeSpan.FromSeconds(5));
+        gate.Release.SetResult();
+        await first;
+        cut.WaitForText("Sauvegarde mise à jour sur le serveur");
+        Assert.Empty(cut.FindAll(".alert-danger"));
+        Assert.Single(await Services.GetRequiredService<BankService>().ListAsync("sacha"));
+    }
+
+    /// <summary>Bloque le premier enregistrement qui suit <see cref="Armed"/> jusqu'à <see cref="Release"/>.</summary>
+    private sealed class GateBeforeSave : SaveChangesInterceptor
+    {
+        public volatile bool Armed;
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Armed)
+            {
+                Armed = false;
+                Reached.SetResult();
+                await Release.Task;
+            }
+            return result;
+        }
     }
 
     [Fact]
@@ -184,8 +301,8 @@ public sealed class BankPageTests : PageTestContext
         Assert.Contains("Lâche ici", cut.Text());
         await cut.Find(".bank-zone").DropAsync(new());
         cut.WaitForText("2 dépôts ajoutés");
-        await cut.Click("Valider et télécharger la sauvegarde");
-        cut.WaitForText("Stockage interne mis à jour");
+        await cut.Click("Valider");
+        cut.WaitForText("Sauvegarde mise à jour sur le serveur");
 
         // Un Pokémon de la banque glissé sur une case vide (la flèche change de boîte pendant le glissement)
         await BankSlots(cut)[0].DragStartAsync(new());
@@ -206,16 +323,21 @@ public sealed class BankPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task FullCollection_RefusesDeposits_UntilSlotsAreBought()
+    public async Task FullCollection_StillAllowsDeposits_AndSlotsCanBeBought()
     {
         var stored = await StoreBw2("sacha", "Ludo", money: 900_000);
         UpdateUser("sacha", u => u.CollectionLimit = 2);
-        var cut = await RenderWithSave();
+        var cut = Render<Bank>();
         cut.WaitForText("collection pleine");
+        await Choose(cut, "ludo");
+        cut.WaitForText("Sauvegarde ouverte");
 
+        // Déposer ne fait que déplacer un Pokémon dans la collection : permis même pleine
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("Déposer dans le stockage interne");
-        cut.WaitForAssertion(() => Assert.Contains("alert-danger", cut.Markup));
+        cut.WaitForText("1 dépôt ajouté");
+        await cut.Click("Valider");
+        cut.WaitForText("Sauvegarde mise à jour sur le serveur");
 
         await cut.Click("Agrandir");
         cut.WaitForText("1/2");
@@ -243,16 +365,24 @@ public sealed class BankPageTests : PageTestContext
         Assert.Equal(900_000 - CollectionCapacity.LotPrice, left);
         await cut.Click("Agrandir");
         await cut.Find(".dialog-backdrop").ClickAsync(new());
+
+        // Payé par la sauvegarde ouverte, modifiée sur le serveur : relue, le retrait suivant se valide
+        await BankSlots(cut)[0].ClickAsync(new());
+        await cut.Click("Retirer vers la sauvegarde");
+        cut.WaitForText("Retrait ajouté");
+        await cut.Click("Valider");
+        cut.WaitForText("Sauvegarde mise à jour sur le serveur");
+        Assert.Empty(await Services.GetRequiredService<BankService>().ListAsync("sacha"));
     }
 
     [Fact]
     public async Task MinecraftWorld_TeamAndPc_DepositThenWithdraw()
     {
         AddToBank("sacha", 25); // Pikachu d'un jeu : grisé dans un monde Minecraft
+        Assert.True((await StoredSaves.AddAsync("sacha", "Kantalia.zip", CobblemonTests.World(CobblemonTests.Mon("eevee", 1)))).Ok);
         var cut = Render<Bank>();
-        cut.WaitForText("Choisir le dossier du monde");
-        await Upload(cut, new FakeBrowserFile("pokemon.zip", CobblemonTests.World(CobblemonTests.Mon("eevee", 1))));
-        cut.WaitForText("Sauvegarde chargée : monde Minecraft All the Mons.");
+        await Choose(cut, "kantalia");
+        cut.WaitForText("Sauvegarde ouverte : All the Mons — Kantalia.");
         Assert.Contains("Monde Minecraft", cut.Text());
         Assert.Equal(6, cut.Find(".box-grid").QuerySelectorAll(".slot").Length); // l'équipe
         Assert.Contains("Équipe", cut.Find(".box-nav select").TextContent);
@@ -277,10 +407,13 @@ public sealed class BankPageTests : PageTestContext
         await cut.Click("Déposer les 2");
         cut.WaitForText("2 dépôts ajoutés");
         Assert.Contains("Dépôt : Feunnec N.10", cut.Text());
-        Assert.Contains("décompresse le zip téléchargé dans le dossier de ton monde", cut.Text());
-        await cut.Click("Valider et télécharger la sauvegarde");
-        cut.WaitForText("décompresse maintenant le zip");
+        Assert.Contains("La validation modifie ton monde sur le serveur : télécharge-le ensuite et, Minecraft fermé, décompresse le zip dans le dossier de ton monde avant de rejouer", cut.Text());
+        await cut.Click("Valider");
+        cut.WaitForText("Monde mis à jour sur le serveur. Télécharge-le puis, Minecraft fermé, décompresse le zip");
         Assert.Equal(3, (await Services.GetRequiredService<BankService>().ListAsync("sacha")).Count);
+        await cut.Click("Télécharger");
+        var download = Assert.Single(JSInterop.Invocations, i => i.Identifier == "downloadFileFromStream");
+        Assert.Equal("Kantalia.zip", download.Arguments[0]);
 
         // Retour du Feunnec : dans le PC, sans fichier à télécharger
         var feunnec = BankSlots(cut).First(s => s.GetAttribute("title")!.Contains("Feunnec"));

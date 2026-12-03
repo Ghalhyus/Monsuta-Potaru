@@ -66,23 +66,4 @@ public sealed class StoredWorldPageTests : PageTestContext
         Assert.Single(cut.FindComponents<Microsoft.AspNetCore.Components.Forms.InputFile>());
         Assert.DoesNotContain("(zip)", cut.Find(".list-group-item").TextContent);
     }
-
-    [Fact]
-    public async Task Transfer_WorldFolder_AndStoredWorldRefused()
-    {
-        var cut = Render<Bank>();
-        cut.WaitForText("Choisir le dossier du monde");
-        await Refuse(cut, "pas-un-monde");
-        cut.WaitForText(WorldFolderPicker.NotAWorldMessage);
-
-        await Receive(cut, 0, CobblemonTests.RealFolderPayload());
-        cut.WaitForText("Sauvegarde chargée : monde Minecraft All the Mons.");
-        Assert.Contains("Kantalia.zip", cut.Text());
-        await cut.Click("Changer de fichier");
-
-        // Stocké dans « Mes sauvegardes » : refusé ici
-        Assert.True((await StoredSaves.AddAsync("sacha", "Kantalia.zip", CobblemonTests.World())).Ok);
-        await Receive(cut, 0, CobblemonTests.RealFolderPayload());
-        cut.WaitForText("déjà stockée dans ta collection");
-    }
 }

@@ -75,7 +75,7 @@ Pour simuler « j'ai rejoué un peu » et passer la règle anti-copie de « Mes 
 `MONSUTA_POTARU_ADD_PLAYTIME=chemin/fichier.sav dotnet test` ajoute une heure de jeu au fichier, modifié sur place (n'importe quel jeu). Pour la régénérer : `MONSUTA_POTARU_SAMPLE_PT_OUT=chemin/fichier.sav dotnet test`.
 
 **Vraies sauvegardes de test** : les fichiers déposés dans `MonsutaPotaru.Tests/Sauvegardes/` (versionnés, malgré la règle `*.sav`) passent tout le parcours du site dans `RealSavesTests` : lecture et réécriture à l'identique,
-dépôt d'un Pokémon puis retour au même emplacement, stockage (tous ses Pokémon dans la collection), argent et PCo lus
+dépôt d'un Pokémon de la sauvegarde stockée puis retour au même emplacement, stockage (tous ses Pokémon dans la collection), argent et PCo lus
 puis paiement d'un achat, retrait de tous les objets du sac et du PC puis dépôt de retour (objets rares, CS et Cristaux Z intacts). Il suffit d'y ajouter un
 fichier pour qu'il soit testé ; sans le dossier, ces tests ne vérifient rien. Actuellement : Rouge, Bleu, Argent (partie
 randomisée : ses Pokémon sont signalés illégaux), Rouge Feu, Vert Feuille (2 parties de 3e génération, pour les combats ; PKHeX les reconnaît toutes deux comme Rouge Feu, `SaveVersion` reconnaît Vert Feuille d'après ses Pokémon), Perle (`perle.sav`, partie à 3 badges ; PKHeX la lit comme
@@ -92,12 +92,17 @@ Le mode d'emploi du site, pour les joueurs, est dans le **[guide du joueur](http
 (Google Doc, un chapitre par rubrique du menu). Ici, seulement les règles que le code doit respecter et où elles sont ; le détail de
 chaque sujet est dans sa fiche `docs/claude/` (voir `CLAUDE.md`).
 
-1. L'utilisateur charge sa sauvegarde (`.sav`, `.dsv`…) dans « Dépôt / Retrait » (`/transfert`).
-2. Il dépose / retire des Pokémon : les changements restent **en attente** (en mémoire, `SaveSession`) et sont annulables.
-3. « Valider et télécharger » : la base est mise à jour dans une transaction, une copie *avant/après* de la
-   sauvegarde est écrite dans `Data/backups/<id utilisateur>/` (hors de la transaction : la base n'attend jamais le disque),
-   et la sauvegarde modifiée est téléchargée. Un second clic arrivé pendant la validation est ignoré par le serveur.
-4. L'utilisateur **remplace** sa sauvegarde par ce fichier.
+1. L'utilisateur choisit une de ses **sauvegardes stockées** (jeu ou monde Minecraft) dans « Dépôt / Retrait »
+   (`/transfert?sauvegarde=<id>`), dans une liste où l'on écrit pour filtrer (`Shared/StoredSaveCombobox.razor`). Aucun
+   fichier ne s'envoie depuis cette page. `BankService.OpenAsync` revérifie que la sauvegarde est au joueur.
+2. Il dépose / retire des Pokémon : les changements restent **en attente** (en mémoire, `SaveSession`) et sont annulables ;
+   pas d'autre sauvegarde tant que c'est en attente.
+3. « Valider » (`BankService.CommitAsync`) : dans une transaction, le stockage interne est mis à jour et la sauvegarde
+   stockée réécrite sur le serveur (règle anti-copie : « modifiée sur le serveur », `SaveModification.PokemonMoved`).
+   Refusé si elle a changé depuis son ouverture (`SaveSession.StoredVersion`, jeton de concurrence). Copies *avant/après*
+   (`stockee-depot-avant/apres`) hors de la transaction. Un second clic arrivé pendant la validation est ignoré par le
+   serveur. Tout se passe dans la collection : sa taille ne change pas.
+4. Le message propose « Télécharger » ; l'utilisateur **remplace** sa sauvegarde par ce fichier (ou la récupère avec la 3DS).
 
 Un retrait convertit le Pokémon au format du jeu si PKHeX le peut (PK4 → PK5) et refuse ce qui est incompatible (espèce,
 attaques ou objets absents du jeu, génération antérieure). La page grise d'avance les Pokémon du stockage interne
@@ -106,7 +111,7 @@ ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionne
 
 ### Minecraft (All the Mons, Cobblemon)
 
-`Services/Cobblemon/`, fiche `docs/claude/minecraft.md`. « Dépôt / Retrait » et « Mes sauvegardes » acceptent un monde
+`Services/Cobblemon/`, fiche `docs/claude/minecraft.md`. « Mes sauvegardes » (puis « Dépôt / Retrait ») accepte un monde
 Minecraft solo du modpack All the Mons (Cobblemon, format NBT, réglage par défaut) : l'équipe (« Équipe », 6 cases) puis
 les boîtes du PC (100 dans All the Mons, 30 cases).
 
@@ -122,8 +127,10 @@ les boîtes du PC (100 dans All the Mons, 30 cases).
   le serveur revérifie tout (`CobblemonSave.ZipFromFolder` : chemins exacts, 32 fichiers et 4 Mo par fichier au plus,
   tailles annoncées) ; le nom du dossier, qui sert de nom de fichier, est réduit aux caractères sûrs
   (`CobblemonSave.FolderFileName`). Les messages de refus du navigateur sont des codes fixes.
-- **Identité** : `cobblemon:<UUID du joueur>:<graine>` (`CobblemonSave.IdentityKey`), une fois sur tout le serveur. Un
-  monde stocké est refusé dans « Dépôt / Retrait » (chargement et validation), comme une sauvegarde de jeu.
+- **Identité** : `cobblemon:<UUID du joueur>:<graine>` (`CobblemonSave.IdentityKey`), une fois sur tout le serveur.
+- **Modifié sur le serveur** (dépôt, retrait) : même règle anti-copie qu'un jeu, mais à temps de jeu égal, c'est
+  l'empreinte de ses **Pokémon** qui doit être celle de la version rendue (`StoredSaveService.WorldHash` : le joueur ne
+  récupère que le dossier `pokemon`, le monde renvoyé n'est jamais identique octet pour octet).
 - **Mes sauvegardes** : « All the Mons — Kantalia » (nom du monde à la place du dresseur, génération 0, sans numéro de
   dresseur) ; mise à jour par le même monde seulement, confirmation si moins de temps de jeu ; ses Pokémon comptent dans
   la taille de la collection. « Télécharger » et la suppression rendent le dossier `pokemon` seul.
@@ -481,8 +488,7 @@ Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : 
   écouteur d'`app.js` s'en charge. Pas d'`<ImportMap />` (script écrit dans la page) : `parc.js` est chargé par son
   chemin, et charge Phaser par le sien (`wwwroot/lib/phaser`, servi par le site). Test
   `SecurityHeadersTests.Pages_HaveNoInlineScript`.
-- **Fichiers envoyés** : 8 Mo au plus depuis le navigateur (« Mes sauvegardes », « Dépôt / Retrait » :
-  `StoredSaveService.ReadUploadAsync`), 4 Mo depuis la 3DS (`SyncEndpoints.MaxSaveBytes`).
+- **Fichiers envoyés** : 8 Mo au plus depuis le navigateur (« Mes sauvegardes » : `StoredSaveService.ReadUploadAsync`), 4 Mo depuis la 3DS (`SyncEndpoints.MaxSaveBytes`).
 - **Ce que le navigateur envoie peut être trafiqué** (valeurs d'événements, arguments des méthodes appelées par
   JavaScript) : les services revérifient le compte, l'amitié (`TradeService.SavePairsAsync`) et la visibilité
   (`ParkService.GetMemberAsync`, `PlayerService.FindAsync`).
@@ -542,18 +548,20 @@ ce qui suit, sauf les trois derniers points), « Échecs » (`?onglet=echecs`), 
 ### Sauvegardes stockées (consultation)
 
 `Pages/Saves.razor`, `Services/StoredSaveService.cs`. Les Pokémon d'une sauvegarde stockée (équipe, boîtes, pension...)
-sont dans la collection en **lecture seule** (ni retrait vers un jeu, ni téléchargement `.pkX`).
+sont dans la collection en **lecture seule** (ni retrait vers un jeu, ni téléchargement `.pkX`) : seul « Dépôt / Retrait »
+les déplace, en réécrivant la sauvegarde sur le serveur.
 
 - **Une partie stockée une seule fois sur tout le serveur**, tous comptes confondus : génération + jeu + ID dresseur / ID
   secret + nom du dresseur (`SaveIdentity`) ; dissuasif, pas infaillible. Pas d'ID secret en 1re et 2e génération.
-- Tant qu'elle est stockée, la sauvegarde est **refusée dans « Dépôt / Retrait »** (au chargement et à la validation).
+- « Dépôt / Retrait » ne travaille que sur les sauvegardes stockées : il les réécrit sur le serveur (voir plus haut).
 - Mise à jour avec moins de temps de jeu : confirmation demandée.
 - **Suppression** : « télécharger et supprimer » ou « supprimer sans télécharger », ce second choix refusé par le serveur
   (`StoredSaveService.DeleteWithoutDownloadAsync`) tant qu'une version modifiée sur le serveur n'a pas été téléchargée.
   Une copie est gardée dans `Data/backups/` à chaque fois (non mentionnée au joueur).
 - **Copies de sécurité** : 20 au plus par sauvegarde (`BankService.KeptBackups`), les plus anciennes supprimées à chaque
-  nouvelle. Nom préfixé par la sauvegarde : `s<id>_` (sauvegarde stockée), `t<empreinte de la partie>_` (« Dépôt /
-  Retrait », regroupées par partie et non par nom de fichier). Les copies d'avant ce préfixe ne sont jamais purgées.
+  nouvelle. Nom préfixé par la sauvegarde : `s<id>_` (sauvegarde stockée, « Dépôt / Retrait » compris) ; les anciennes
+  `t<empreinte de la partie>_` (fichiers envoyés dans « Dépôt / Retrait » avant qu'il ne prenne que des sauvegardes
+  stockées) et les copies d'avant ce préfixe ne sont jamais purgées.
 - **Nombre** : 100 sauvegardes et mondes stockés par compte au plus (`StoredSaveService.MaxSavesPerAccount`) ; la taille
   de la collection ne compte que les Pokémon, une partie vide passerait sinon toujours.
 - **Nom de fichier** : il accompagne « Jeu — Dresseur » partout (en dessous, ou « Noire — Ghal · noir.sav » sur une
@@ -563,7 +571,8 @@ sont dans la collection en **lecture seule** (ni retrait vers un jeu, ni téléc
   viennent en majorité ; son Deoxys prend alors la forme Défense en combat. `SaveIdentity` garde Rouge Feu pour les deux,
   pour que l'empreinte ne change pas. Les anciennes sont renommées au démarrage (`StoredSaveService.FillGameNamesAsync`).
 - **Modifiée sur le serveur** (règle anti-copie, `SaveModification`, écrite par `InventoryService.SaveServerChangeAsync`) :
-  après un paiement (ou un ancien retrait d'argent), un transfert d'objets, un échange ou la GTS, la mise à jour est bloquée tant que la version
+  après un paiement (ou un ancien retrait d'argent), un transfert d'objets, un échange, la GTS ou un dépôt / retrait de Pokémon
+  (migration `PokemonMoved`), la mise à jour est bloquée tant que la version
   modifiée n'a pas été téléchargée, puis n'accepte qu'un fichier avec **plus** de temps de jeu, ou à temps égal le fichier
   exact rendu par le serveur (empreinte SHA-256 ; en Game Boy, la même mémoire du jeu, les 32 premiers Ko :
   `StoredSaveService.SameGameBoyMemory`). L'ancienne sauvegarde du jeu est refusée. Dissuasif, pas infaillible.
@@ -580,8 +589,8 @@ Un Pokémon déposé peut réapparaître dans une **vieille copie** de sa sauveg
 Une sauvegarde dont un Pokémon est déjà **ailleurs dans le compte** (stockage interne ou autre sauvegarde stockée ;
 **jamais entre comptes**) est **refusée**, avec 5 noms au plus dans le message : « Mes sauvegardes » (ajout et mise à
 jour ; une mise à jour ne se compare pas à sa version précédente, et le contrôle passe avant la question du temps de jeu),
-la 3DS (`raison` : `Duplicate`) et « Dépôt / Retrait » (au chargement ; la validation refuse aussi le dépôt d'un Pokémon déjà
-au stockage interne, avant les retraits). Revers acceptés : Pokémon d'événement à PID fixe ou d'échange en jeu, et un
+la 3DS (`raison` : `Duplicate`). « Dépôt / Retrait » refuse à la validation le dépôt d'un Pokémon déjà au stockage interne
+(déposé entre-temps depuis un autre onglet), avant les retraits. Revers acceptés : Pokémon d'événement à PID fixe ou d'échange en jeu, et un
 Pokémon échangé en jeu entre deux parties du même compte (l'« Échange interne » le fait sans ce souci : le Pokémon passe
 d'une sauvegarde à l'autre sur le serveur). Empreinte calculée à l'enregistrement, et au démarrage pour les plus
 anciens (migration `PokemonFingerprints`). Détails : `docs/claude/collection.md`.
@@ -987,7 +996,7 @@ jaune de 80 à 95 %, rouge au-delà.
 
 | Fichier | Rôle |
 |---|---|
-| `MonsutaPotaru/Services/SaveSession.cs` | Sauvegarde chargée + dépôts/retraits en attente (PKHeX, ou monde Minecraft) |
+| `MonsutaPotaru/Services/SaveSession.cs` | Sauvegarde stockée ouverte dans « Dépôt / Retrait » (sa version) + dépôts/retraits en attente (PKHeX, ou monde Minecraft) |
 | `MonsutaPotaru/Services/Cobblemon/Nbt.cs` | Lecture et écriture des fichiers NBT de Minecraft (gzip, UTF-8 « modifié » de Java), à l'octet près |
 | `MonsutaPotaru/Services/Cobblemon/CobblemonPokemon.cs` | Pokémon de Cobblemon : NBT gardé intact, lu pour l'affichage (identifiants de Showdown → numéros de PKHeX) |
 | `MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs` | Monde All the Mons (zip ou dossier choisi) : équipe et PC du joueur, level.dat (identité), stats (temps de jeu), succès et quêtes de l'équipe FTB (complétion), zip rendu (dossier `pokemon` seul), fichiers gardés, envoi du navigateur revérifié |
@@ -995,7 +1004,7 @@ jaune de 80 à 95 %, rouge au-delà.
 | `MonsutaPotaru/Services/Cobblemon/AllTheMonsCompletion.cs` | Complétion All the Mons : quêtes faites (progression FTB de l'équipe) et succès obtenus, lus dans un monde stocké |
 | `MonsutaPotaru/Services/Cobblemon/AllTheMonsCompletionData.cs` | Généré par `outils/completion_allthemons.py` : chapitres, quêtes, onglets et succès du modpack (identifiants et titres) |
 | `outils/completion_allthemons.py` | Génère `AllTheMonsCompletionData.cs` d'après une instance All the Mons installée (quêtes de `config/ftbquests`, succès des jars des mods, de Minecraft et du script kubejs, exécuté par Node.js avec des fonctions simulées ; traductions fr_fr puis en_us) |
-| `MonsutaPotaru/Components/Shared/WorldFolderPicker.razor` | Bouton « choisir le dossier du monde » (« Dépôt / Retrait », « Mes sauvegardes ») : reçoit du navigateur les seuls fichiers utiles, les fait revérifier |
+| `MonsutaPotaru/Components/Shared/WorldFolderPicker.razor` | Bouton « choisir le dossier du monde » (« Mes sauvegardes ») : reçoit du navigateur les seuls fichiers utiles, les fait revérifier |
 | `MonsutaPotaru/Services/AdminService.cs` | Administration : rôles (donner, retirer, garde-fous), liste des comptes, code d'invitation (lecture, régénération), initialisation au démarrage (code, premier administrateur) |
 | `MonsutaPotaru/Services/DebugService.cs` | Mode debug d'un administrateur : comptes actifs en mémoire (`DebugMode`, coupé à la déconnexion), argent ajouté (montants fixes, journal), parc agrandi ou réduit gratuitement |
 | `MonsutaPotaru/Components/Pages/Admin.razor` | Page « Administration » : onglet « Général » (code d'invitation, mode debug, comptes et rôles), onglet « Échecs » (équilibrage, avec ou sans les brouillons) et onglet « Brouillons d'échecs » |
@@ -1083,7 +1092,7 @@ jaune de 80 à 95 %, rouge au-delà.
 | `MonsutaPotaru/Services/CollectionFolders.cs` | Mode compact de « Ma collection » : dossiers par espèce (clé, nombre, place dans le tri) et cases de la grille quand des dossiers sont ouverts |
 | `MonsutaPotaru/Services/PokemonFingerprint.cs` | Empreinte d'un Pokémon et recherche de ses doublons dans le compte (vieille copie d'une sauvegarde) |
 | `MonsutaPotaru/Services/PokemonInfo.cs` | Noms français (dont « Rouge / Bleu », « Or / Argent », « Diamant / Perle », « Or HeartGold / Argent SoulSilver » pour les groupes de jeux : une sauvegarde de ces jeux ne dit pas lequel des deux ; migrations `GameNames` et `GameGroupNames` pour les noms déjà enregistrés), sprites, légalité |
-| `MonsutaPotaru/Components/Pages/Bank.razor` | Page « Dépôt / Retrait » (`/transfert`, rubrique « Mes Pokémon ») : boîtes, glisser-déposer, sélection multiple |
+| `MonsutaPotaru/Components/Pages/Bank.razor` | Page « Dépôt / Retrait » (`/transfert?sauvegarde=<id>`, rubrique « Mes Pokémon ») : choix d'une sauvegarde stockée, boîtes, glisser-déposer, sélection multiple, « Télécharger » après validation |
 | `MonsutaPotaru/Components/Pages/Park.razor` | Page « Parc » : carte où vivent de 20 à 80 Pokémon, liste déroulante des parcs, « Agrandir le parc » et « Acheter un parc » (confirmation, prix et solde), fenêtre de choix (« Seulement ceux du parc », « Tout retirer », Pokémon d'un autre parc), « Vider le parc », fiche au clic |
 | `MonsutaPotaru/SecurityHeaders.cs` | En-têtes de sécurité de toutes les réponses : nosniff, Referrer-Policy, CSP stricte (plus aucun script écrit dans la page) |
 | `MonsutaPotaru/wwwroot/js/app.js` | Scripts du site (chargés dans le `<head>`) : images de remplacement (`data-remplacement`), téléchargement, dossier d'un monde Minecraft (tri des fichiers envoyés), largeur d'écran, glisser-déposer, menu sur téléphone, cadre du thème Ardoise (repli du menu, rubriques, menu du compte) |
@@ -1152,6 +1161,7 @@ jaune de 80 à 95 %, rouge au-delà.
 | `MonsutaPotaru/Components/Pages/InventoryTransfer.razor` | Page « Transfert d'inventaire » (`/inventaire/transfert`) : deux sauvegardes côte à côte, objets glissés de l'une à l'autre (compteurs, flèches, objets grisés, interrupteur qui les cache), récapitulatif, « Valider » / « Annuler » |
 | `MonsutaPotaru/wwwroot/js/echange.js` | Déroulé de l'animation d'échange (envoi, voyage, arrivée, évolutions ; textes tapés lettre à lettre) et ses musiques (fondus, fanfare attendue) ; son coupé retenu (`localStorage`) |
 | `MonsutaPotaru/wwwroot/js/transfert-objets.js` | Glisser-déposer de cette page (événements pointeur : souris, appui long au doigt ; image qui suit, défilement près des bords) |
+| `MonsutaPotaru/Components/Shared/StoredSaveCombobox.razor` | Liste déroulante des sauvegardes stockées où l'on écrit pour filtrer (sans majuscules ni accents ; flèches, Entrée, Échap) : « Dépôt / Retrait » |
 | `MonsutaPotaru/Components/Shared/SavePaymentPicker.razor` | Choix de la sauvegarde qui paie (emplacements, parcs, agrandissements, crédit du mode debug) : recherche, tri par argent ou par nom, sauvegardes trop pauvres grisées |
 | `MonsutaPotaru/Components/Shared/ItemSprite.razor` | Image d'un objet ; celle de l'objet inconnu quand le site n'en a pas |
 | `MonsutaPotaru/Services/PokemonCriteria.cs` | Filtres de « Ma collection » : valeurs choisies, requête en base, lecture et écriture dans l'adresse |

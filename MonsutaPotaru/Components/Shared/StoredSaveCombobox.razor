@@ -1,0 +1,125 @@
+@using MonsutaPotaru.Services
+@* Choix d'une sauvegarde stockée (jeu ou monde Minecraft) dans une liste déroulante où l'on peut écrire : le texte tapé ne
+   garde que les sauvegardes dont le jeu, le dresseur (ou le monde) et le nom du fichier contiennent chacun de ses mots,
+   sans tenir compte des majuscules ni des accents. Choix au clic, ou au clavier (flèches, Entrée ; Échap ferme la liste).
+   Rien n'est vérifié ici : la page qui reçoit SelectedId revérifie que la sauvegarde est bien au joueur. *@
+
+<div class="dropdown save-combobox" @onfocusout="Close">
+    <input id="@Id" type="text" class="form-control" role="combobox" autocomplete="off"
+           aria-expanded="@(open ? "true" : "false")" aria-controls="@ListId" aria-autocomplete="list"
+           aria-activedescendant="@(open && active >= 0 && active < shown.Count ? OptionId(active) : null)"
+           placeholder="@(open && SelectedLabel.Length > 0 ? SelectedLabel : Placeholder)" disabled="@Disabled"
+           value="@(open ? query : SelectedLabel)"
+           @onfocusin="OpenList" @onclick="OpenList" @oninput="Typed" @onkeydown="KeyDown" />
+    @if (open)
+    {
+        <ul id="@ListId" class="dropdown-menu show w-100 save-combobox-list" role="listbox">
+            @if (shown.Count == 0)
+            {
+                <li class="dropdown-item-text text-muted small">Aucune sauvegarde ne correspond à « @query.Trim() ».</li>
+            }
+            @for (int i = 0; i < shown.Count; i++)
+            {
+                var index = i;
+                var save = shown[i];
+                <li id="@OptionId(index)" role="option" aria-selected="@(save.Id == SelectedId ? "true" : "false")"
+                    class="dropdown-item @(index == active ? "active" : "") @(save.Id == SelectedId ? "fw-semibold" : "")"
+                    @onmousedown="() => Choose(save)" @onmousedown:preventDefault>
+                    <span>@save.Label</span>
+                    <span class="save-combobox-file">@save.FileName</span>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>Sauvegardes stockées du joueur (<see cref="StoredSaveService.ListAsync"/>).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<StoredSaveInfo> Saves { get; set; } = [];
+
+    [Parameter] public int? SelectedId { get; set; }
+    [Parameter] public EventCallback<int?> SelectedIdChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Identifiant du champ, pour son étiquette (<c>&lt;label for&gt;</c>).</summary>
+    [Parameter] public string Id { get; set; } = "save-combobox";
+
+    [Parameter] public string Placeholder { get; set; } = "Choisis une sauvegarde, ou écris pour la chercher…";
+
+    private static readonly System.Globalization.CompareInfo French = System.Globalization.CultureInfo.GetCultureInfo("fr-FR").CompareInfo;
+    private const System.Globalization.CompareOptions IgnoreCaseAndAccents =
+        System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace;
+
+    private bool open;
+    private string query = "";
+    private int active = -1; // option mise en avant par les flèches
+    private List<StoredSaveInfo> shown = [];
+
+    private string ListId => $"{Id}-liste";
+    private string OptionId(int index) => $"{Id}-option-{index}";
+
+    /// <summary>Texte du champ fermé : la sauvegarde choisie (« Noire — Ghal · noir.sav »), ou rien.</summary>
+    private string SelectedLabel => Saves.FirstOrDefault(s => s.Id == SelectedId)?.LabelAndFile ?? "";
+
+    /// <summary>Les sauvegardes dont le nom contient chacun des mots tapés.</summary>
+    internal static List<StoredSaveInfo> Filter(IEnumerable<StoredSaveInfo> saves, string text)
+    {
+        var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return saves.Where(s => words.All(w => French.IndexOf(s.LabelAndFile, w, IgnoreCaseAndAccents) >= 0)).ToList();
+    }
+
+    private void OpenList()
+    {
+        if (open || Disabled)
+            return;
+        open = true;
+        query = "";
+        Refresh();
+    }
+
+    private void Close() => open = false;
+
+    private void Typed(ChangeEventArgs e)
+    {
+        open = true;
+        query = e.Value?.ToString() ?? "";
+        Refresh();
+    }
+
+    /// <summary>Liste filtrée, l'option mise en avant sur la sauvegarde choisie (sinon la première).</summary>
+    private void Refresh()
+    {
+        shown = Filter(Saves, query);
+        var selected = shown.FindIndex(s => s.Id == SelectedId);
+        active = selected >= 0 ? selected : Math.Min(0, shown.Count - 1);
+    }
+
+    private async Task KeyDown(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown" when open && shown.Count > 0:
+                active = (active + 1) % shown.Count;
+                break;
+            case "ArrowUp" when open && shown.Count > 0:
+                active = (active - 1 + shown.Count) % shown.Count;
+                break;
+            case "ArrowDown" or "ArrowUp":
+                OpenList();
+                break;
+            case "Enter" when open && active >= 0 && active < shown.Count:
+                await Choose(shown[active]);
+                break;
+            case "Escape":
+                Close();
+                break;
+        }
+    }
+
+    private async Task Choose(StoredSaveInfo save)
+    {
+        open = false;
+        if (save.Id != SelectedId)
+            await SelectedIdChanged.InvokeAsync(save.Id);
+    }
+}

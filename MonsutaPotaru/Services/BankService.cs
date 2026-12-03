@@ -38,9 +38,8 @@ public readonly record struct CollectionSort(CollectionSortBy By = CollectionSor
 public sealed class BankService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
     PokemonInfo info,
-    IConfiguration config,
-    IWebHostEnvironment env,
-    ILogger<BankService> logger)
+    ILogger<BankService> logger,
+    StoredSaveService storedSaves)
 {
     /// <summary>Pokémon de la banque (hors sauvegardes stockées) : ceux que « Transfert » peut retirer.</summary>
     public async Task<List<BankPokemon>> ListAsync(string ownerId, string? search = null)
@@ -246,20 +245,6 @@ public sealed class BankService(
         return query.OrderByDescending(p => p.DepositedAt).ThenBy(p => p.Position).ThenByDescending(p => p.Id);
     }
 
-    /// <summary>
-    /// Pokémon de cette sauvegarde déjà ailleurs dans le compte (stockage interne, sauvegardes stockées) : son chargement
-    /// dans « Transfert » est refusé.
-    /// </summary>
-    public Task<List<DuplicateCopy>> FindDuplicatesAsync(string ownerId, IEnumerable<PKM> pokemon) =>
-        FindDuplicatesAsync(ownerId, pokemon.Select(PokemonFingerprint.Of));
-
-    /// <summary>Même chose par empreintes (<see cref="SaveSession.Fingerprints"/> : jeux et Minecraft).</summary>
-    public async Task<List<DuplicateCopy>> FindDuplicatesAsync(string ownerId, IEnumerable<string> fingerprints)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync();
-        return await PokemonFingerprint.FindAsync(db, ownerId, fingerprints);
-    }
-
     /// <summary>Refus d'un dépôt : ce Pokémon est déjà dans le stockage interne (vieille copie de la sauvegarde ?).</summary>
     public static string AlreadyInStorageMessage(string name) =>
         $"{name} est déjà dans ton stockage interne (le même Pokémon, d'une vieille copie de la sauvegarde ?) : dépôt refusé.";
@@ -413,37 +398,53 @@ public sealed class BankService(
     }
 
     /// <summary>
-    /// Enregistre en base les dépôts et retraits en attente, garde une copie de la sauvegarde
-    /// avant/après, puis renvoie le fichier modifié à télécharger.
+    /// Ouvre une sauvegarde stockée (jeu ou monde Minecraft) de ce compte dans « Dépôt / Retrait ». Renvoie le refus à
+    /// afficher, ou null si elle est ouverte.
     /// </summary>
-    public async Task<byte[]> CommitAsync(string ownerId, SaveSession session)
+    public async Task<string?> OpenAsync(string ownerId, int saveId, SaveSession session)
     {
-        if (!session.IsLoaded)
-            throw new InvalidOperationException("Aucune sauvegarde chargée.");
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var save = await db.StoredSaves.AsNoTracking()
+            .Where(s => s.Id == saveId && s.OwnerId == ownerId)
+            .Select(s => new { s.Version, s.Data, s.FileName })
+            .FirstOrDefaultAsync();
+        if (save is null)
+            return MissingSaveMessage;
+        return session.Open(saveId, save.Version, save.Data, save.FileName, out var error) ? null : error;
+    }
+
+    public const string MissingSaveMessage = "Cette sauvegarde n'est plus dans « Mes sauvegardes ».";
+
+    public const string ChangedSaveMessage =
+        "Cette sauvegarde vient d'être modifiée ailleurs (autre onglet, échange, GTS, mise à jour) : rouvre-la et recommence.";
+
+    /// <summary>
+    /// Enregistre les dépôts et retraits en attente : les Pokémon déposés entrent au stockage interne, les retirés en
+    /// sortent, et la sauvegarde stockée ouverte (<see cref="SaveSession.StoredSaveId"/>) est réécrite sur le serveur, avec
+    /// la trace « modifiée sur le serveur » (règle anti-copie : à télécharger avant toute mise à jour). Tout se passe dans
+    /// la collection : sa taille ne change pas. Copies de sécurité avant et après. Lève une
+    /// <see cref="InvalidOperationException"/> au message prêt à afficher si rien n'a pu être enregistré.
+    /// </summary>
+    public async Task CommitAsync(string ownerId, SaveSession session)
+    {
+        if (session.StoredSaveId is not { } saveId)
+            throw new InvalidOperationException("Choisis d'abord une de tes sauvegardes stockées.");
+
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == ownerId)
+            ?? throw new InvalidOperationException(MissingSaveMessage);
+        if (save.Version != session.StoredVersion)
+            throw new InvalidOperationException(ChangedSaveMessage);
 
         // Copie « avant » écrite avant la transaction : aucune écriture de fichier attendue pendant que la base est verrouillée.
-        if (session.OriginalData is { } original)
-            await WriteBackupAsync(ownerId, session, "avant", original);
-        await using var db = await dbFactory.CreateDbContextAsync();
+        await storedSaves.WriteBackupAsync(ownerId, save, "depot-avant");
         await using var tx = await db.Database.BeginTransactionAsync();
 
-        // La sauvegarde a pu être stockée (depuis un autre onglet) après son chargement dans « Dépôt / Retrait » (jeu ou
-        // monde Minecraft).
-        var key = session.IdentityKey;
-        if (key is not null && await db.StoredSaves.AnyAsync(s => s.IdentityKey == key))
-            throw new InvalidOperationException("Cette sauvegarde est maintenant stockée sur le serveur : elle ne peut plus être utilisée dans « Dépôt / Retrait ».");
-
-        // Un Pokémon déjà au stockage interne ne peut pas y entrer une seconde fois (vieille copie de la sauvegarde) : la
-        // page refuse déjà une telle sauvegarde au chargement, ceci couvre un dépôt fait entre-temps depuis un autre onglet.
-        // Vérifié avant les retraits, sinon retirer l'original et déposer sa copie le dupliquerait.
+        // Un Pokémon déjà au stockage interne ne peut pas y entrer une seconde fois : une sauvegarde stockée n'en contient
+        // pas (refusée à l'envoi), ceci couvre un dépôt fait entre-temps depuis un autre onglet. Vérifié avant les retraits,
+        // sinon retirer l'original et déposer sa copie le dupliquerait.
         await EnsureNotStoredAsync(db, ownerId, session);
         await DeleteWithdrawalsAsync(db, ownerId, session);
-
-        // Taille de la collection, vérifiée dans la transaction : les retraits viennent de libérer leur place.
-        var afterWithdrawals = await CollectionCapacity.GetUsageAsync(db, ownerId);
-        var before = afterWithdrawals with { Used = afterWithdrawals.Used + session.Withdrawals.Count };
-        if (CollectionCapacity.Exceeds(before, afterWithdrawals.Used + session.Deposits.Count))
-            throw new InvalidOperationException(CollectionCapacity.BankFullMessage(before, session.Deposits.Count - session.Withdrawals.Count));
 
         var now = DateTime.UtcNow;
         var accountName = session.Minecraft is null ? ""
@@ -453,17 +454,27 @@ public sealed class BankService(
                 ? CreateEntry(info, mon, TrainerName(mon, session.Minecraft!, accountName), ownerId, now)
                 : CreateEntry(info, d.Pokemon!, ownerId, now));
 
-        await db.SaveChangesAsync();
-        var newData = session.Write();
+        var newData = session.WriteStored();
+        if (session.Minecraft is { } world)
+            await storedSaves.ApplyServerWorldVersionAsync(db, save, world, newData, m => m.PokemonMoved = true, now);
+        else
+            await storedSaves.ApplyServerVersionAsync(db, save, session.Save!, newData, m => m.PokemonMoved = true, now);
+        try
+        {
+            await db.SaveChangesAsync(); // jeton de concurrence : échoue si la sauvegarde a changé depuis sa lecture
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException(ChangedSaveMessage);
+        }
         await tx.CommitAsync();
-        await WriteBackupAsync(ownerId, session, "apres", newData); // après la transaction : la base n'attend pas le disque
+        await storedSaves.WriteBackupAsync(ownerId, save, "depot-apres"); // après la transaction : la base n'attend pas le disque
 
         if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Utilisateur {User} : {Deposits} dépôt(s), {Withdrawals} retrait(s).",
-                ownerId, session.Deposits.Count, session.Withdrawals.Count);
+            logger.LogInformation("Utilisateur {User} : {Deposits} dépôt(s), {Withdrawals} retrait(s), sauvegarde {Save}.",
+                ownerId, session.Deposits.Count, session.Withdrawals.Count, saveId);
 
-        session.MarkCommitted(newData);
-        return newData;
+        session.MarkCommitted(newData, save.Version);
     }
 
     /// <summary>Dossier des copies de sécurité d'un utilisateur (créé au besoin).</summary>
@@ -477,22 +488,6 @@ public sealed class BankService(
 
     /// <summary>Copies de sécurité gardées par sauvegarde (les plus anciennes sont supprimées).</summary>
     public const int KeptBackups = 20;
-
-    /// <summary>
-    /// Copie de sécurité de la sauvegarde avant (<paramref name="when"/> « avant ») ou après une validation. Regroupées par
-    /// partie (identité du jeu ou du monde, pas le nom du fichier envoyé, que le joueur choisit) : <see cref="KeptBackups"/>
-    /// au plus par partie.
-    /// </summary>
-    private async Task WriteBackupAsync(string ownerId, SaveSession session, string when, byte[] data)
-    {
-        var dir = BackupDirectory(config, env, ownerId);
-        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        var name = Path.GetFileNameWithoutExtension(session.FileName);
-        var ext = Path.GetExtension(session.FileName);
-        var game = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
-            System.Text.Encoding.UTF8.GetBytes(session.IdentityKey ?? session.FileName)))[..12];
-        await WriteBackupAsync(dir, $"t{game}", $"{stamp}_{name}_{when}{ext}", data);
-    }
 
     /// <summary>
     /// Écrit une copie de sécurité nommée « &lt;groupe&gt;_&lt;nom&gt; », puis ne garde que les <see cref="KeptBackups"/> plus

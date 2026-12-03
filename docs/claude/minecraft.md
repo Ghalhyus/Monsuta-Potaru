@@ -84,8 +84,13 @@ README : « Minecraft (All the Mons, Cobblemon) ». Code : `MonsutaPotaru/Servic
 - `StoredSaveService.AddAsync` / `UpdateAsync` aiguillent un zip vers `AddWorldAsync` / `UpdateWorldAsync`. Identité
   `cobblemon:<joueur>:<graine>` (`CobblemonSave.IdentityPrefix`, `StoredSaveService.IsWorld`), `Generation` 0
   (`StoredSaveInfo.IsMinecraft`), `TrainerName` = nom du monde, `TrainerId` vide (la page n'affiche pas « () »).
-- Jamais de trace `SaveModification` (le serveur ne modifie pas un monde) : l'anti-copie repose sur les UUID des Pokémon
-  (doublons) et le temps de jeu (confirmation).
+- Seul « Dépôt / Retrait » modifie un monde sur le serveur (`StoredSaveService.ApplyServerWorldVersionAsync` : `Bundle()`
+  de la session, Pokémon relus, trace `SaveModification` avec `PokemonMoved`). L'empreinte de la trace n'est pas celle du
+  fichier mais celle de ses Pokémon (`WorldHash` : UUID triés de l'équipe et du PC) : le joueur ne récupère que le
+  dossier pokemon et renvoie tout son monde, jamais identique octet pour octet. `WorldVersionRefusal` (mise à jour) et
+  `AddWorldAsync` (après suppression) appliquent alors la règle des jeux : téléchargé d'abord, puis plus de temps de jeu,
+  ou autant avec exactement ces Pokémon. Sans trace, l'anti-copie repose sur les UUID (doublons) et le temps de jeu
+  (confirmation).
 - PKHeX ne lit jamais un zip (`StoredSaveService.TryRead`). Listes qui l'écartent explicitement : inventaire
   (`ListMoneySourcesAsync`, `ListItemSourcesAsync`), échange interne (`InternalSavesAsync`, génération 0), 3DS
   (`ListForDeviceAsync`). Un nouveau service qui parcourt `StoredSaves` doit en faire autant.

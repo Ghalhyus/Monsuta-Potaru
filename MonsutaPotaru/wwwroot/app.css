@@ -526,6 +526,12 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .payment-sort { width: auto; }
 .payment-saves { max-height: 40vh; overflow-y: auto; }
 
+/* Choix d'une sauvegarde stockée en écrivant (StoredSaveCombobox) : la liste filtrée défile sous le champ, le nom du
+   fichier sous celui de la partie. */
+.save-combobox-list { max-height: 40vh; overflow-y: auto; }
+.save-combobox-list .dropdown-item { cursor: pointer; white-space: normal; }
+.save-combobox-file { display: block; font-size: .8em; opacity: .7; }
+
 /* Objets de l'inventaire en grille (vignettes) */
 .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem; }
 /* Nombre de colonnes choisi au curseur (--item-columns) : les vignettes s'élargissent ou rétrécissent pour tenir. */

@@ -13,12 +13,14 @@
 @inject StoredSaveService StoredSaves
 @inject PokemonInfo Info
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 
 <PageTitle>Dépôt / Retrait</PageTitle>
 
 <PageHeader Title="Dépôt / Retrait" Icon="bi-list-nested-nav-menu" />
 
-<CollectionGauge Usage="usage" Pending="@(Session.Deposits.Count - Session.Withdrawals.Count)" OnPurchase="OnPurchase" />
+@* Déposer ou retirer déplace un Pokémon à l'intérieur de la collection : sa taille ne change pas. *@
+<CollectionGauge Usage="usage" OnPurchase="OnPurchase" />
 
 @if (message is not null)
 {
@@ -29,6 +31,12 @@
             <ul class="mb-0 mt-1 small">
                 @foreach (var detail in messageDetails) { <li>@detail</li> }
             </ul>
+        }
+        @if (downloadSaveId is { } downloadId)
+        {
+            <div class="mt-2">
+                <button type="button" class="btn btn-sm btn-primary" @onclick="() => DownloadSave(downloadId)" disabled="@busy">Télécharger</button>
+            </div>
         }
         <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => message = null"></button>
     </div>
@@ -47,37 +55,10 @@
     <section class="col-xl-5 col-lg-6">
         <Block Title="Ma sauvegarde">
 
-            @if (!Session.IsLoaded)
+            @SaveChoice()
+            @if (Session.IsLoaded)
             {
-                <p class="text-muted">
-                    Charge ta sauvegarde de jeu (par ex. un fichier <code>.sav</code> ou <code>.dsv</code> de Noir 2 / Blanc 2)
-                    pour déposer ou retirer des Pokémon.
-                </p>
-                <InputFile OnChange="LoadSave" class="form-control" disabled="@busy" />
-                <p class="text-muted small mt-3 mb-2">
-                    Minecraft (All the Mons, monde solo) : ferme le monde, puis choisis son dossier (dans <code>saves</code>).
-                    Seuls ses fichiers Pokémon, <code>level.dat</code> et son temps de jeu sont envoyés. Un zip de ces fichiers
-                    marche aussi, dans le champ ci-dessus.
-                </p>
-                <WorldFolderPicker Label="Choisir le dossier du monde" CssClass="btn btn-outline-primary btn-sm mb-0" Disabled="@busy"
-                                   OnChosen="LoadWorld" OnError="e => Show(e, isError: true)" />
-            }
-            else
-            {
-                <div class="d-flex flex-wrap align-items-center gap-2 mb-2 small">
-                    @if (Session.Save is { } sav)
-                    {
-                        <span class="badge bg-secondary">@Info.GameName(sav)</span>
-                        <span>Dresseur : <strong>@sav.OT</strong> (@sav.DisplayTID.ToString("00000"))</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-secondary">@CobblemonSave.GameName</span>
-                        <span>Monde Minecraft</span>
-                    }
-                    <span class="text-muted">@Session.FileName</span>
-                    <button class="btn btn-sm btn-outline-secondary ms-auto" @onclick="CloseSave" disabled="@busy">Changer de fichier</button>
-                </div>
+                @OpenedSave()
 
                 @* Pendant un glissement depuis le stockage interne, survoler les flèches change de boîte (comme dans les jeux). *@
                 <div class="box-nav">
@@ -142,23 +123,16 @@
                                     </li>
                                 }
                             </ul>
-                            @if (Session.Minecraft is not null)
-                            {
-                                <p class="small text-muted mb-2">
-                                    Rien n'est enregistré tant que tu n'as pas validé. Après validation, <strong>Minecraft fermé,
-                                    décompresse le zip téléchargé dans le dossier de ton monde en remplaçant les fichiers</strong>,
-                                    sinon tu te retrouves avec des Pokémon en double ou perdus.
-                                </p>
-                            }
-                            else
-                            {
-                                <p class="small text-muted mb-2">
-                                    Rien n'est enregistré tant que tu n'as pas validé. Après validation, <strong>remplace ta sauvegarde
-                                    par le fichier téléchargé</strong>, sinon tu te retrouves avec des Pokémon en double ou perdus.
-                                </p>
-                            }
+                            <p class="small text-muted mb-2">
+                                Rien n'est enregistré tant que tu n'as pas validé. La validation modifie
+                                @(Session.Minecraft is null ? "ta sauvegarde" : "ton monde") sur le serveur :
+                                <strong>@(Session.Minecraft is null
+                                    ? "télécharge-la ensuite et remplace celle de ton jeu"
+                                    : "télécharge-le ensuite et, Minecraft fermé, décompresse le zip dans le dossier de ton monde")</strong>
+                                avant de rejouer, sinon tu te retrouves avec des Pokémon en double ou perdus.
+                            </p>
                             <div class="d-flex gap-2">
-                                <button class="btn btn-primary" @onclick="Commit" disabled="@busy">Valider et télécharger la sauvegarde</button>
+                                <button class="btn btn-primary" @onclick="Commit" disabled="@busy">Valider</button>
                                 <button class="btn btn-outline-secondary" @onclick="ResetAll" disabled="@busy">Tout annuler</button>
                             </div>
                         </div>
@@ -275,7 +249,7 @@
                             </button>
                             @if (!Session.IsLoaded)
                             {
-                                <small class="text-muted">Charge une sauvegarde pour retirer ces Pokémon.</small>
+                                <small class="text-muted">Choisis une sauvegarde pour retirer ces Pokémon.</small>
                             }
                             <button class="btn btn-outline-secondary btn-sm" @onclick="ClearSelection">Désélectionner</button>
                         </div>
@@ -292,7 +266,7 @@
                         </button>
                         @if (!Session.IsLoaded)
                         {
-                            <small class="text-muted">Charge une sauvegarde pour retirer ce Pokémon.</small>
+                            <small class="text-muted">Choisis une sauvegarde pour retirer ce Pokémon.</small>
                         }
                         @if (!BankService.IsCobblemon(entry))
                         {
@@ -317,9 +291,13 @@
 
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
+    /// <summary>Sauvegarde stockée à ouvrir (« ?sauvegarde=12 ») : une actualisation de la page la garde ouverte.</summary>
+    [SupplyParameterFromQuery(Name = "sauvegarde")] public int? SaveParam { get; set; }
+
     private string userId = "";
     private string userName = ""; // pseudo : dresseur affiché des Pokémon du joueur Minecraft
     private List<BankPokemon> bankEntries = [];
+    private List<StoredSaveInfo> saves = []; // sauvegardes stockées, proposées dans la liste
     private readonly Dictionary<int, PokemonView?> bankViews = [];
     private string search = "";
     private int bankPage;
@@ -337,8 +315,9 @@
     private string? message;
     private string messageClass = "alert-success";
     private List<string> messageDetails = [];
+    private int? downloadSaveId; // sauvegarde qui vient d'être modifiée : bouton « Télécharger » dans le message
 
-    /// <summary>Occupation de la collection en base (hors dépôts / retraits en attente), relue après chaque validation.</summary>
+    /// <summary>Occupation de la collection, que déposer ou retirer ne change pas (achat d'emplacements seulement).</summary>
     private CollectionUsage usage = new(0, CollectionCapacity.DefaultLimit);
 
     protected override async Task OnInitializedAsync()
@@ -348,12 +327,73 @@
         userName = user.Identity?.Name ?? "";
         await LoadBank();
         usage = await BankStore.GetUsageAsync(userId);
+        saves = await StoredSaves.ListAsync(userId);
+        // Sauvegarde restée ouverte (la session dure autant que l'onglet) : relue, elle a pu changer depuis (échange, GTS...).
+        if (Session.StoredSaveId is not { } open || (SaveParam ?? open) != open)
+            return;
+        if (!Session.HasChanges)
+            await OpenSave(open, announce: false);
+        if (SaveParam is null && Session.StoredSaveId == open)
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("sauvegarde", open), replace: true);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (SaveParam is not { } wanted || wanted == Session.StoredSaveId)
+            return;
+        if (Session.HasChanges)
+        {
+            Show("Valide ou annule d'abord les modifications en attente.", isError: true);
+            return;
+        }
+        await OpenSave(wanted, announce: true);
     }
 
     private async Task LoadBank()
     {
         bankEntries = await BankStore.ListAsync(userId, search);
     }
+
+    /// <summary>Choix de la sauvegarde stockée (bloqué tant que des modifications sont en attente), ou le lien vers « Mes sauvegardes ».</summary>
+    private RenderFragment SaveChoice() => __builder =>
+    {
+        if (saves.Count == 0)
+        {
+            <p class="text-muted">
+                Tu n'as aucune sauvegarde stockée. Ajoute ta sauvegarde de jeu (ou ton monde Minecraft) dans
+                <a href="sauvegardes">Mes sauvegardes</a> pour y déposer ou retirer des Pokémon.
+            </p>
+            return;
+        }
+        <label class="form-label small mb-1" for="bank-save">Sauvegarde</label>
+        <StoredSaveCombobox Id="bank-save" Saves="saves" SelectedId="Session.StoredSaveId" SelectedIdChanged="ChooseSave"
+                            Disabled="@(busy || Session.HasChanges)" />
+        if (Session.HasChanges)
+        {
+            <p class="small text-muted mt-1 mb-0">Valide ou annule les modifications en attente pour changer de sauvegarde.</p>
+        }
+        else if (!Session.IsLoaded)
+        {
+            <p class="text-muted mt-2">Choisis une de tes sauvegardes stockées pour y déposer ou retirer des Pokémon.</p>
+        }
+    };
+
+    /// <summary>La partie ouverte : jeu et dresseur, ou monde Minecraft.</summary>
+    private RenderFragment OpenedSave() => __builder =>
+    {
+        <div class="d-flex flex-wrap align-items-center gap-2 my-2 small">
+            @if (Session.Save is { } sav)
+            {
+                <span class="badge bg-secondary">@Info.GameName(sav)</span>
+                <span>Dresseur : <strong>@sav.OT</strong> (@sav.DisplayTID.ToString("00000"))</span>
+            }
+            else
+            {
+                <span class="badge bg-secondary">@CobblemonSave.GameName</span>
+                <span>Monde Minecraft</span>
+            }
+        </div>
+    };
 
     private string BoxName(int box) => Session.BoxName(box);
 
@@ -530,92 +570,51 @@
         bankAnchor = null;
     }
 
-    private async Task LoadSave(InputFileChangeEventArgs e)
+    /// <summary>Sauvegarde choisie dans la liste : ouverte, et notée dans l'adresse de la page.</summary>
+    private async Task ChooseSave(int? saveId)
     {
-        if (busy)
+        if (saveId is not { } id || busy)
             return;
-        busy = true;
-        try
-        {
-            await LoadData(await StoredSaveService.ReadUploadAsync(e.File), e.File.Name);
-        }
-        catch (Exception ex)
-        {
-            Show($"Impossible de lire le fichier : {ex.Message}", isError: true);
-        }
-        finally { busy = false; }
-    }
-
-    /// <summary>Dossier d'un monde Minecraft choisi dans le navigateur (seuls ses fichiers utiles, déjà vérifiés).</summary>
-    private async Task LoadWorld(WorldFolderPicker.WorldFolder world)
-    {
-        if (busy)
-            return;
-        busy = true;
-        try { await LoadData(world.Zip, world.FileName); }
-        finally { busy = false; }
-    }
-
-    private async Task LoadData(byte[] data, string fileName)
-    {
-        if (Session.TryLoad(data, fileName, out var error))
-        {
-            // Une sauvegarde stockée sur le serveur (par n'importe quel compte, jeu ou monde Minecraft) est en lecture seule.
-            if (Session.IdentityKey is { } key && await StoredSaves.FindHolderAsync(key) is { } holder)
-            {
-                Session.Close();
-                Show(StoredSaveService.AlreadyStoredMessage(holder, userId,
-                    "Supprime-la depuis « Ma collection » (elle te sera rendue) pour pouvoir l'utiliser ici."), isError: true);
-                return;
-            }
-            // Un de ses Pokémon est déjà ailleurs dans le compte : vieille copie de la sauvegarde (clonage possible).
-            var duplicates = await BankStore.FindDuplicatesAsync(userId, Session.Fingerprints());
-            if (PokemonFingerprint.RefusalMessage(duplicates, PokemonFingerprint.TransferAdvice) is { } refusal)
-            {
-                Session.Close();
-                Show(refusal, isError: true);
-                return;
-            }
-            currentBox = 0;
-            ClearSelection();
-            Show($"Sauvegarde chargée : {(Session.Save is { } game ? Info.GameName(game) : $"monde Minecraft {CobblemonSave.GameName}")}.");
-        }
-        else
-        {
-            Show(error, isError: true);
-        }
-    }
-
-    private void CloseSave()
-    {
         if (Session.HasChanges)
         {
             Show("Valide ou annule d'abord les modifications en attente.", isError: true);
             return;
         }
-        Session.Close();
-        ClearSelection();
+        if (await OpenSave(id, announce: true))
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("sauvegarde", id), replace: true);
     }
 
-    /// <summary>Dépose les Pokémon de ces cases dans la banque (en attente de validation).</summary>
+    /// <summary>Ouvre une sauvegarde stockée (le service vérifie qu'elle est au joueur) ; false avec le refus affiché.</summary>
+    private async Task<bool> OpenSave(int saveId, bool announce)
+    {
+        if (await BankStore.OpenAsync(userId, saveId, Session) is { } error)
+        {
+            if (Session.StoredSaveId == saveId)
+                Session.Close(); // supprimée entre-temps
+            saves = await StoredSaves.ListAsync(userId);
+            Show(error, isError: true);
+            return false;
+        }
+        currentBox = 0;
+        ClearSelection();
+        if (announce)
+            Show($"Sauvegarde ouverte : {saves.FirstOrDefault(s => s.Id == saveId)?.Label ?? Session.FileName}.");
+        return true;
+    }
+
     /// <summary>Fin d'un achat d'emplacements (fenêtre de la jauge).</summary>
     private async Task OnPurchase(PurchaseResult result)
     {
+        // Payé peut-être par la sauvegarde ouverte, alors modifiée sur le serveur : relue (sans rien en attente à perdre).
+        if (result.Ok && Session.StoredSaveId is { } open && !Session.HasChanges)
+            await OpenSave(open, announce: false);
         Show(result.Message, !result.Ok);
         usage = await BankStore.GetUsageAsync(userId);
     }
 
+    /// <summary>Dépose les Pokémon de ces cases dans la banque (en attente de validation).</summary>
     private void DepositMany(IReadOnlyList<(int Box, int Slot)> slots)
     {
-        // Taille de la collection, en tenant compte de ce qui est déjà en attente : le groupe entier passe ou rien.
-        // Remettre en banque un Pokémon tout juste retiré compte aussi (il réoccupe sa place).
-        var current = usage with { Used = usage.Used + Session.Deposits.Count - Session.Withdrawals.Count };
-        if (CollectionCapacity.Exceeds(current, current.Used + slots.Count))
-        {
-            Show(CollectionCapacity.BankFullMessage(current, slots.Count), isError: true);
-            return;
-        }
-
         var errors = new List<string>();
         int deposited = 0, cancelled = 0;
         foreach (var (box, slot) in slots)
@@ -754,21 +753,33 @@
         busy = true;
         try
         {
-            var data = await BankStore.CommitAsync(userId, Session);
-            await Download(Session.FileName, data);
+            await BankStore.CommitAsync(userId, Session);
             bankViews.Clear();
             ClearSelection();
             await LoadBank();
-            usage = await BankStore.GetUsageAsync(userId);
+            saves = await StoredSaves.ListAsync(userId);
             Show(Session.Minecraft is not null
-                ? "Stockage interne mis à jour. Minecraft fermé, décompresse maintenant le zip téléchargé dans le dossier de ton monde en remplaçant les fichiers."
-                : "Stockage interne mis à jour. Remplace maintenant ta sauvegarde par le fichier téléchargé.");
+                ? "Monde mis à jour sur le serveur. Télécharge-le puis, Minecraft fermé, décompresse le zip dans le dossier de ton monde en remplaçant les fichiers."
+                : "Sauvegarde mise à jour sur le serveur. Télécharge-la et remplace celle de ton jeu avant de rejouer.");
+            downloadSaveId = Session.StoredSaveId;
         }
         catch (Exception ex)
         {
             Show(ex.Message, isError: true);
         }
         finally { busy = false; }
+    }
+
+    /// <summary>« Télécharger » après une validation : la sauvegarde modifiée (le dossier pokemon pour un monde).</summary>
+    private async Task DownloadSave(int saveId)
+    {
+        if (await StoredSaves.DownloadAsync(userId, saveId) is not { } file)
+        {
+            Show(BankService.MissingSaveMessage, isError: true);
+            return;
+        }
+        await Download(file.FileName, file.Data);
+        saves = await StoredSaves.ListAsync(userId);
     }
 
     private async Task DownloadPkm(BankPokemon entry)
@@ -788,6 +799,7 @@
         message = text;
         messageClass = isError ? "alert-danger" : "alert-success";
         messageDetails = details ?? [];
+        downloadSaveId = null;
     }
 
     /// <summary>Bilan d'une opération groupée : succès, échec, ou réussite partielle avec la liste des refus.</summary>

@@ -202,6 +202,14 @@ html[data-theme="pokedex"] .sidebar a.nav-link.active .bi { filter: invert(1); }
 }
 [data-theme="pokedex"] main .list-group-item-action:not(:disabled):hover { box-shadow: inset 4px 0 0 var(--dex-red); }
 
+/* Menus déroulants (liste des sauvegardes, filtres) : l'élément mis en avant comme une ligne choisie des listes */
+[data-theme="pokedex"] main .dropdown-menu {
+    --bs-dropdown-border-color: var(--dex-screen-line);
+    --bs-dropdown-link-hover-bg: #f4f7f9;
+    --bs-dropdown-link-active-bg: var(--dex-frame);
+}
+[data-theme="pokedex"] main .dropdown-item.active { box-shadow: inset 4px 0 0 var(--dex-red); }
+
 /* Liste des objets : un écran, en-tête ardoise, objet choisi marqué de rouge */
 [data-theme="pokedex"] main .table,
 [data-theme="pokedex"] main .dialog-panel .table {
