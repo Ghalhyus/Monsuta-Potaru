@@ -50,6 +50,40 @@ public sealed class TestDatabase : IDisposable
         new(interceptors.Length == 0 ? Factory : new DbFactory(new DbContextOptionsBuilder<ApplicationDbContext>(Options).AddInterceptors(interceptors).Options),
             StoredSaves(), new PokemonInfo(), NullLogger<InventoryService>.Instance);
 
+    public ParkService Parks() => new(Factory, Inventory(), NullLogger<ParkService>.Instance);
+
+    /// <summary>Nom du dresseur de la sauvegarde « porte-monnaie » de <see cref="SetMoneyAsync"/>.</summary>
+    public const string PurseTrainer = "Bourse";
+
+    /// <summary>
+    /// Donne au compte une sauvegarde stockée de Noir 2 (sans Pokémon, dresseur « Bourse ») qui contient
+    /// <paramref name="money"/> Pokédollars, pour payer ses achats ; la même à chaque appel (son argent est remplacé, fichier
+    /// et colonne). Rend son identifiant.
+    /// </summary>
+    public async Task<int> SetMoneyAsync(string owner, long money)
+    {
+        await using var db = NewContext();
+        if (await db.StoredSaves.FirstOrDefaultAsync(s => s.OwnerId == owner && s.TrainerName == PurseTrainer) is not { } save)
+        {
+            var sav = new PKHeX.Core.SAV5B2W2 { OT = PurseTrainer, TID16 = (ushort)owner.Sum(c => c), SID16 = 4321, PlayedHours = 1, Money = (uint)money };
+            var added = await StoredSaves().AddAsync(owner, $"bourse-{owner}.sav", sav.Write().ToArray());
+            if (!added.Ok)
+                throw new InvalidOperationException(added.Message);
+            return await db.StoredSaves.Where(s => s.OwnerId == owner && s.TrainerName == PurseTrainer).Select(s => s.Id).SingleAsync();
+        }
+        if (!StoredSaveService.TryRead(save.Data, save.FileName, out var stored))
+            throw new InvalidOperationException("Bourse illisible.");
+        stored.Money = (uint)money;
+        save.Data = stored.Write().ToArray();
+        save.Money = money;
+        await db.SaveChangesAsync();
+        return save.Id;
+    }
+
+    /// <summary>Paie <paramref name="amount"/> avec cette sauvegarde (un achat sans effet), comme un vrai achat du site.</summary>
+    public Task<Payment> PayAsync(string owner, int saveId, long amount) =>
+        Inventory().PayAsync(owner, saveId, amount, WalletOperationKind.BuyPark, _ => Task.FromResult(new Purchase(null, "Test")));
+
     public SyncService Sync(ILogger<SyncService>? logger = null) =>
         new(Factory, StoredSaves(), logger ?? NullLogger<SyncService>.Instance);
 

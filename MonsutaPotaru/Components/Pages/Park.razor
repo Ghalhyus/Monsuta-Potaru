@@ -249,10 +249,9 @@ else
 }
 
 @* ---------- Agrandissement du parc ---------- *@
-@if (expandBalance is { } balance && !Visitor)
+@if (expandSaves is { } expandPayers && !Visitor)
 {
-    var enough = balance >= ParkService.ExpansionPrice;
-    <div class="dialog-backdrop" @onclick="() => expandBalance = null"></div>
+    <div class="dialog-backdrop" @onclick="() => expandSaves = null"></div>
     <div class="dialog-panel card" role="dialog" aria-modal="true" aria-label="Agrandir le parc">
         <div class="card-body">
             <h5>Agrandir le parc ?</h5>
@@ -261,20 +260,13 @@ else
                 <strong>@ParkService.CapacityOf(expansions + 1) Pokémon</strong> au lieu de @Capacity
                 (agrandissement @(expansions + 1) sur @ParkService.MaxExpansions).
             </p>
-            <p class="mb-0">
-                Prix : <strong>@InventoryService.FormatMoney(ParkService.ExpansionPrice)</strong>, payé avec ton porte-monnaie
-                (@InventoryService.FormatMoney(balance)).
-                @if (!enough)
-                {
-                    <span class="text-danger">
-                        Il manque @InventoryService.FormatMoney(ParkService.ExpansionPrice - balance) : retire de l'argent d'une
-                        sauvegarde depuis <a href="inventaire">« Banque d'objets »</a>.
-                    </span>
-                }
+            <p>
+                Prix : <strong>@InventoryService.FormatMoney(ParkService.ExpansionPrice)</strong>. Choisis la sauvegarde qui paie :
             </p>
+            <SavePaymentPicker Saves="expandPayers" Price="ParkService.ExpansionPrice" @bind-SelectedId="payer" />
             <div class="d-flex justify-content-end gap-2 mt-3">
-                <button type="button" class="btn btn-outline-secondary" @onclick="() => expandBalance = null">Annuler</button>
-                <button type="button" class="btn btn-success" @onclick="Expand" disabled="@(busy || !enough)">
+                <button type="button" class="btn btn-outline-secondary" @onclick="() => expandSaves = null">Annuler</button>
+                <button type="button" class="btn btn-success" @onclick="Expand" disabled="@(busy || !CanPay(expandPayers, ParkService.ExpansionPrice))">
                     Payer @InventoryService.FormatMoney(ParkService.ExpansionPrice)
                 </button>
             </div>
@@ -283,10 +275,9 @@ else
 }
 
 @* ---------- Achat d'un nouveau parc (un paysage pas encore acheté) ---------- *@
-@if (buyBalance is { } wallet && !Visitor)
+@if (buySaves is { } buyPayers && !Visitor)
 {
-    var canPay = wallet >= ParkService.ParkPrice;
-    <div class="dialog-backdrop" @onclick="() => buyBalance = null"></div>
+    <div class="dialog-backdrop" @onclick="() => buySaves = null"></div>
     <div class="dialog-panel card" role="dialog" aria-modal="true" aria-label="Acheter un parc">
         <div class="card-body">
             <h5>Acheter un parc ?</h5>
@@ -309,20 +300,13 @@ else
                     </div>
                 }
             </fieldset>
-            <p class="mb-0">
-                Prix : <strong>@InventoryService.FormatMoney(ParkService.ParkPrice)</strong>, payé avec ton porte-monnaie
-                (@InventoryService.FormatMoney(wallet)).
-                @if (!canPay)
-                {
-                    <span class="text-danger">
-                        Il manque @InventoryService.FormatMoney(ParkService.ParkPrice - wallet) : retire de l'argent d'une
-                        sauvegarde depuis <a href="inventaire">« Banque d'objets »</a>.
-                    </span>
-                }
+            <p>
+                Prix : <strong>@InventoryService.FormatMoney(ParkService.ParkPrice)</strong>. Choisis la sauvegarde qui paie :
             </p>
+            <SavePaymentPicker Saves="buyPayers" Price="ParkService.ParkPrice" @bind-SelectedId="payer" />
             <div class="d-flex justify-content-end gap-2 mt-3">
-                <button type="button" class="btn btn-outline-secondary" @onclick="() => buyBalance = null">Annuler</button>
-                <button type="button" class="btn btn-success" @onclick="Buy" disabled="@(busy || !canPay || buyChoice is null)">
+                <button type="button" class="btn btn-outline-secondary" @onclick="() => buySaves = null">Annuler</button>
+                <button type="button" class="btn btn-success" @onclick="Buy" disabled="@(busy || !CanPay(buyPayers, ParkService.ParkPrice) || buyChoice is null)">
                     Payer @InventoryService.FormatMoney(ParkService.ParkPrice)
                 </button>
             </div>
@@ -387,8 +371,9 @@ else
     private int expansions => current?.Expansions ?? 0; // agrandissements achetés : la taille du parc (sa carte) et sa capacité
     private int Capacity => ParkService.CapacityOf(expansions);
     private List<ParkLandscape> Purchasable => [.. ParkLandscapes.All.Except(parks.Select(p => p.Landscape))];
-    private long? expandBalance; // fenêtre « Agrandir le parc » ouverte : le solde du porte-monnaie
-    private long? buyBalance; // fenêtre « Acheter un parc » ouverte : le solde du porte-monnaie
+    private IReadOnlyList<SaveMoneyInfo>? expandSaves; // fenêtre « Agrandir le parc » ouverte : les sauvegardes qui peuvent payer
+    private IReadOnlyList<SaveMoneyInfo>? buySaves; // fenêtre « Acheter un parc » ouverte : les sauvegardes qui peuvent payer
+    private int? payer; // sauvegarde choisie pour payer (l'une ou l'autre fenêtre)
     private ParkLandscape? buyChoice; // paysage choisi dans cette fenêtre
     private bool debug; // mode debug du compte (page « Administration ») : boutons « + taille », « − taille », « Habitats »
     private bool showHabitats; // mode debug : types de cases colorés sur la carte
@@ -521,21 +506,26 @@ else
     {
         if (Visitor)
             return;
-        expandBalance = await InventoryStore.GetBalanceAsync(userId);
+        payer = null;
+        expandSaves = (await InventoryStore.MoneyAsync(userId)).Saves;
     }
+
+    /// <summary>La sauvegarde choisie a de quoi payer <paramref name="price"/> (le service revérifie).</summary>
+    private bool CanPay(IReadOnlyList<SaveMoneyInfo> saves, long price) =>
+        saves.FirstOrDefault(s => s.SaveId == payer) is { } save && save.Money >= price;
 
     private async Task Expand()
     {
-        if (Visitor)
+        if (Visitor || payer is not { } saveId)
             return;
         busy = true;
-        var result = await Parks.ExpandAsync(userId, ParkId);
-        expandBalance = null;
+        var result = await Parks.ExpandAsync(userId, saveId, ParkId);
+        expandSaves = null;
         Show(result.Message, !result.Ok);
         await LoadParks(null); // nouvelle taille (ou celle d'un achat fait dans un autre onglet)
         if (result.Ok)
         {
-            await Wallet.RefreshAsync(userId); // solde du menu
+            await Wallet.RefreshAsync(userId); // Pokédollars de la barre du haut
             if (module is not null)
                 await StartEngine();
         }
@@ -547,21 +537,22 @@ else
         if (Visitor)
             return;
         buyChoice = Purchasable.Count == 1 ? Purchasable[0] : null;
-        buyBalance = await InventoryStore.GetBalanceAsync(userId);
+        payer = null;
+        buySaves = (await InventoryStore.MoneyAsync(userId)).Saves;
     }
 
     /// <summary>Achète le paysage choisi (revérifié par le service) et l'affiche : vide, prêt pour « Choisir les Pokémon ».</summary>
     private async Task Buy()
     {
-        if (Visitor || buyChoice is not { } landscape)
+        if (Visitor || buyChoice is not { } landscape || payer is not { } saveId)
             return;
         busy = true;
-        var result = await Parks.BuyAsync(userId, landscape);
-        buyBalance = null;
+        var result = await Parks.BuyAsync(userId, saveId, landscape);
+        buySaves = null;
         Show(result.Message, !result.Ok);
         if (result.Ok)
         {
-            await Wallet.RefreshAsync(userId); // solde du menu
+            await Wallet.RefreshAsync(userId); // Pokédollars de la barre du haut
             CloseDetail();
             await LoadParks(result.ParkId);
             members = await Parks.ListAsync(userId, ParkId);

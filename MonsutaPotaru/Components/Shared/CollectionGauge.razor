@@ -35,7 +35,7 @@
     </div>
 </div>
 
-@* ---------- Achat d'emplacements : nombre de lots → confirmation ---------- *@
+@* ---------- Achat d'emplacements : nombre de lots → sauvegarde qui paie ---------- *@
 @if (step != PurchaseStep.Closed)
 {
     <div class="dialog-backdrop" @onclick="ClosePurchase"></div>
@@ -45,8 +45,8 @@
             {
                 <h5>Agrandir la collection <small class="text-muted">· 1/2</small></h5>
                 <p class="small">
-                    Un lot = <strong>@CollectionCapacity.SlotsPerLot emplacements</strong> pour <strong>@InventoryService.FormatMoney(CollectionCapacity.LotPrice)</strong>.
-                    Ton porte-monnaie contient <strong>@InventoryService.FormatMoney(balance)</strong>.
+                    Un lot = <strong>@CollectionCapacity.SlotsPerLot emplacements</strong> pour <strong>@InventoryService.FormatMoney(CollectionCapacity.LotPrice)</strong>,
+                    payés avec l'argent d'une de tes sauvegardes stockées.
                 </p>
                 <label class="form-label" for="purchase-lots">Nombre de lots</label>
                 <input id="purchase-lots" type="number" class="form-control mb-1" min="1" step="1" @bind="lots" @bind:event="oninput" />
@@ -71,14 +71,15 @@
                 var cost = count * CollectionCapacity.LotPrice;
                 var newLimit = current.Limit + count * CollectionCapacity.SlotsPerLot;
                 <h5>Agrandir la collection <small class="text-muted">· 2/2</small></h5>
-                <p>Acheter <strong>@count lot@(count > 1 ? "s" : "")</strong> pour <strong>@InventoryService.FormatMoney(cost)</strong> ?</p>
-                <ul class="small">
-                    <li>Emplacements : @CollectionCapacity.FormatCount(current.Limit) → @CollectionCapacity.FormatCount(newLimit)</li>
-                    <li>Porte-monnaie : @InventoryService.FormatMoney(balance) → @InventoryService.FormatMoney(balance - cost)</li>
-                </ul>
-                <div class="d-flex justify-content-end gap-2">
+                <p>
+                    Acheter <strong>@count lot@(count > 1 ? "s" : "")</strong> pour <strong>@InventoryService.FormatMoney(cost)</strong>
+                    (emplacements : @CollectionCapacity.FormatCount(current.Limit) → @CollectionCapacity.FormatCount(newLimit)).
+                    Choisis la sauvegarde qui paie :
+                </p>
+                <SavePaymentPicker Saves="saves" Price="cost" @bind-SelectedId="payer" />
+                <div class="d-flex justify-content-end gap-2 mt-3">
                     <button class="btn btn-outline-secondary" @onclick="() => step = PurchaseStep.Lots" disabled="@busy">Retour</button>
-                    <button class="btn btn-primary" @onclick="ConfirmPurchase" disabled="@busy">Confirmer l'achat</button>
+                    <button class="btn btn-primary" @onclick="ConfirmPurchase" disabled="@(busy || !CanPay(cost))">Payer @InventoryService.FormatMoney(cost)</button>
                 </div>
             }
         </div>
@@ -99,7 +100,8 @@
     private PurchaseStep step;
     private int? lots;
     private bool busy;
-    private long balance;
+    private IReadOnlyList<SaveMoneyInfo>? saves; // sauvegardes qui peuvent payer, relues à l'ouverture de la fenêtre
+    private int? payer; // sauvegarde choisie pour payer
     private CollectionUsage current; // relue à l'ouverture de la fenêtre
     private string userId = "";
 
@@ -109,14 +111,12 @@
         {
             if (lots is not { } n || n < 1)
                 return "Indique un nombre de lots (au moins 1).";
-            if (n > 100_000)
-                return "Trop de lots en une seule fois.";
-            var cost = n * CollectionCapacity.LotPrice;
-            if (cost <= balance)
-                return null;
-            return $"Il te faut {InventoryService.FormatMoney(cost)}, ton porte-monnaie contient {InventoryService.FormatMoney(balance)} : il manque {InventoryService.FormatMoney(cost - balance)}. Retire de l'argent d'une sauvegarde depuis « Banque d'objets ».";
+            return n > 100_000 ? "Trop de lots en une seule fois." : null;
         }
     }
+
+    /// <summary>La sauvegarde choisie a de quoi payer <paramref name="cost"/> (le service revérifie).</summary>
+    private bool CanPay(long cost) => saves?.FirstOrDefault(s => s.SaveId == payer) is { } save && save.Money >= cost;
 
     /// <summary>Couleur de la jauge : rouge pleine, orange à partir de 90 %.</summary>
     private static string BarClass(int percent) => percent switch { >= 100 => "bg-danger", >= 90 => "bg-warning", _ => "" };
@@ -125,7 +125,8 @@
     {
         userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
         lots = null; // rien de prérempli : pas d'achat par accident
-        balance = await InventoryStore.GetBalanceAsync(userId);
+        payer = null;
+        saves = (await InventoryStore.MoneyAsync(userId)).Saves;
         current = await BankStore.GetUsageAsync(userId);
         step = PurchaseStep.Lots;
     }
@@ -137,13 +138,13 @@
 
     private async Task ConfirmPurchase()
     {
-        if (lots is not { } count) return;
+        if (lots is not { } count || payer is not { } saveId) return;
         busy = true;
         PurchaseResult result;
         try
         {
-            result = await InventoryStore.BuyCollectionSlotsAsync(userId, count);
-            await Wallet.RefreshAsync(userId); // solde du menu
+            result = await InventoryStore.BuyCollectionSlotsAsync(userId, saveId, count);
+            await Wallet.RefreshAsync(userId); // Pokédollars de la barre du haut
         }
         catch (Exception ex)
         {

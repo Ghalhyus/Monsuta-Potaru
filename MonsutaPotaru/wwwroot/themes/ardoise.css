@@ -1,6 +1,6 @@
 /*
  * Thème « Ardoise » (Services/SiteThemes.cs) : sobre, comme un outil de gestion. Menu latéral ardoise repliable en colonne
- * d'icônes, barre du haut blanche (fil d'Ariane, porte-monnaie, menu du compte), fond gris clair, contenus en blocs blancs
+ * d'icônes, barre du haut blanche (fil d'Ariane, Pokédollars, menu du compte), fond gris clair, contenus en blocs blancs
  * à bordure fine, l'orange pour les accents (bouton principal, lien du menu choisi, onglet choisi).
  * Son cadre est un composant à lui (Components/Layout/ArdoiseLayout.razor, choisi par MainLayout) : ses classes
  * commencent par « ardoise- » ; le reste (contenu des pages, dialogues compris) est rangé sous [data-theme="ardoise"].
@@ -234,7 +234,7 @@ a.ardoise-link.active {
 .ardoise-breadcrumb [aria-current="page"] { color: var(--ard-ink); font-weight: 600; }
 .ardoise-breadcrumb .bi { filter: invert(.55); opacity: 1; vertical-align: -2px; }
 
-/* Porte-monnaie et menu du compte */
+/* Pokédollars et menu du compte */
 .ardoise-topbar-end { flex: none; display: flex; align-items: center; gap: .75rem; }
 .ardoise-wallet {
     display: inline-flex;

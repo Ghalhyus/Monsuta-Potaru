@@ -6,8 +6,8 @@ using MonsutaPotaru.Services;
 namespace MonsutaPotaru.Tests;
 
 /// <summary>
-/// Mode debug : réservé aux administrateurs (revérifié à chaque action), argent ajouté en montants fixes avec une ligne du
-/// journal, parc agrandi ou réduit gratuitement (réduit : les derniers arrivés repartent).
+/// Mode debug : réservé aux administrateurs (revérifié à chaque action), argent ajouté à une sauvegarde en montants fixes
+/// avec une ligne du journal, parc agrandi ou réduit gratuitement (réduit : les derniers arrivés repartent).
 /// </summary>
 public sealed class DebugServiceTests : IDisposable
 {
@@ -17,7 +17,7 @@ public sealed class DebugServiceTests : IDisposable
 
     public DebugServiceTests()
     {
-        _debug = new DebugService(_db.Factory, _mode, NullLogger<DebugService>.Instance);
+        _debug = new DebugService(_db.Factory, _mode, _db.Inventory(), NullLogger<DebugService>.Instance);
         using var db = _db.NewContext();
         db.UserRoles.Add(new() { UserId = "sacha", RoleId = SiteRoles.AdminId });
         db.SaveChanges();
@@ -27,7 +27,7 @@ public sealed class DebugServiceTests : IDisposable
 
     /// <summary>La Forêt du joueur (créée à sa première visite de la page « Parc »).</summary>
     private async Task<int> Forest(string owner = "sacha") =>
-        (await new ParkService(_db.Factory, NullLogger<ParkService>.Instance).ListParksAsync(owner)).Single().Id;
+        (await _db.Parks().ListParksAsync(owner)).Single().Id;
 
     [Fact]
     public async Task OnlyAnAdmin_CanActivate()
@@ -45,23 +45,27 @@ public sealed class DebugServiceTests : IDisposable
     public async Task RoleRemoved_StopsDebugMode()
     {
         await _debug.SetActiveAsync("sacha", true);
+        var purse = await _db.SetMoneyAsync("sacha", 0);
         await using (var db = _db.NewContext())
             await db.UserRoles.Where(r => r.UserId == "sacha").ExecuteDeleteAsync();
 
-        Assert.False((await _debug.AddMoneyAsync("sacha", 10_000)).Ok);
+        Assert.False((await _debug.AddMoneyAsync("sacha", purse, 10_000)).Ok);
         Assert.False(_mode.IsActive("sacha")); // coupé, même si le rôle revient
     }
 
     [Fact]
     public async Task Inactive_RefusesEverything()
     {
-        Assert.False((await _debug.AddMoneyAsync("sacha", 10_000)).Ok);
+        var purse = await _db.SetMoneyAsync("sacha", 0);
+        var hers = await _db.SetMoneyAsync("ondine", 0);
+        Assert.Equal(new DebugResult(false, DebugService.NotActiveMessage), await _debug.AddMoneyAsync("sacha", purse, 10_000));
         Assert.False((await _debug.ResizeParkAsync("sacha", await Forest(), grow: true)).Ok);
         _mode.Set("ondine", true); // mode resté actif pour un compte qui n'est pas administrateur
-        Assert.False((await _debug.AddMoneyAsync("ondine", 10_000)).Ok);
+        Assert.False((await _debug.AddMoneyAsync("ondine", hers, 10_000)).Ok);
 
         await using var db = _db.NewContext();
-        Assert.False(await db.Wallets.AnyAsync());
+        Assert.Equal(0, await db.StoredSaves.SumAsync(s => s.Money!.Value));
+        Assert.False(await db.WalletOperations.AnyAsync());
         Assert.Equal(0, await db.Parks.Where(p => p.OwnerId == "sacha").Select(p => p.Expansions).FirstAsync());
     }
 
@@ -69,15 +73,20 @@ public sealed class DebugServiceTests : IDisposable
     public async Task AddMoney_FixedAmounts_WrittenInTheJournal()
     {
         await _debug.SetActiveAsync("sacha", true);
-        Assert.True((await _debug.AddMoneyAsync("sacha", 10_000)).Ok); // porte-monnaie créé
-        Assert.True((await _debug.AddMoneyAsync("sacha", 1_000_000)).Ok);
-        Assert.False((await _debug.AddMoneyAsync("sacha", 5_000_000)).Ok); // montant envoyé par un navigateur modifié
+        var purse = await _db.SetMoneyAsync("sacha", 0);
+        var hers = await _db.SetMoneyAsync("ondine", 0);
+        Assert.Equal(new DebugResult(true, $"Mode debug : {InventoryService.FormatMoney(10_000)} ajoutés à « Jeu de génération 5 — Bourse » : " +
+            $"{InventoryService.FormatMoney(10_000)}."), await _debug.AddMoneyAsync("sacha", purse, 10_000));
+        Assert.True((await _debug.AddMoneyAsync("sacha", purse, 1_000_000)).Ok);
+        Assert.Equal(new DebugResult(false, "Ce montant n'est pas proposé."), await _debug.AddMoneyAsync("sacha", purse, 5_000_000)); // navigateur modifié
+        Assert.Equal(new DebugResult(false, "Cette sauvegarde n'existe plus."), await _debug.AddMoneyAsync("sacha", hers, 10_000)); // pas la sienne
 
         await using var db = _db.NewContext();
-        Assert.Equal(1_010_000, await db.Wallets.Where(w => w.OwnerId == "sacha").Select(w => w.Money).FirstAsync());
+        Assert.Equal(1_010_000, (await db.StoredSaves.SingleAsync(s => s.Id == purse)).Money);
+        Assert.Equal(0, (await db.StoredSaves.SingleAsync(s => s.Id == hers)).Money);
         var operations = await db.WalletOperations.OrderBy(o => o.Id).ToListAsync();
-        Assert.Equal([(WalletOperationKind.DebugCredit, 10_000L, 10_000L), (WalletOperationKind.DebugCredit, 1_000_000L, 1_010_000L)],
-            operations.Select(o => (o.Kind, o.Amount, o.BalanceAfter)));
+        Assert.Equal([(WalletOperationKind.DebugCredit, 10_000L, 10_000L, "Mode debug"), (WalletOperationKind.DebugCredit, 1_000_000L, 1_010_000L, "Mode debug")],
+            operations.Select(o => (o.Kind, o.Amount, o.BalanceAfter, o.Details)));
     }
 
     [Fact]

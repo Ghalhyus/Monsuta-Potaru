@@ -1,8 +1,8 @@
 namespace MonsutaPotaru.Services;
 
 /// <summary>
-/// Solde du porte-monnaie affiché dans le menu, partagé dans le circuit Blazor de l'utilisateur :
-/// la page « Inventaire » le rafraîchit après un retrait et le menu se met à jour aussitôt.
+/// Pokédollars de toutes les sauvegardes stockées, affichés dans la barre du haut, partagés dans le circuit Blazor de
+/// l'utilisateur : un achat (collection, parc) ou le mode debug le rafraîchit et la barre se met à jour aussitôt.
 /// </summary>
 public sealed class WalletState(InventoryService inventory)
 {
@@ -11,7 +11,7 @@ public sealed class WalletState(InventoryService inventory)
 
     public async Task RefreshAsync(string userId)
     {
-        Balance = await inventory.GetBalanceAsync(userId);
+        Balance = await inventory.TotalMoneyAsync(userId);
         Changed?.Invoke();
     }
 }

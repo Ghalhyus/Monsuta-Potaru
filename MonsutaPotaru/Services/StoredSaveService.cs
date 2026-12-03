@@ -581,6 +581,19 @@ public sealed class StoredSaveService(
         await db.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// Remplit l'argent et les PCo (<see cref="StoredSave.Money"/>) des sauvegardes enregistrées avant ces colonnes ; appelé
+    /// au démarrage. Repère : argent null (hors mondes Minecraft, qui n'en ont pas ; un fichier illisible reste null et sera
+    /// relu au prochain démarrage).
+    /// </summary>
+    public static async Task FillMoneyAsync(ApplicationDbContext db)
+    {
+        var saves = await db.StoredSaves.Where(s => s.Money == null && !s.IdentityKey.StartsWith(CobblemonSave.IdentityPrefix)).ToListAsync();
+        foreach (var save in saves)
+            SaveMoney.Fill(save, TryRead(save.Data, save.FileName, out var sav) ? sav : null);
+        await db.SaveChangesAsync();
+    }
+
     private static StoreResult Invalid() => new(StoreStatus.Invalid, "Fichier non reconnu comme une sauvegarde Pokémon.");
 
     private void Fill(StoredSave save, SaveFile sav, SaveIdentity identity, string fileName, byte[] data, DateTime now)
@@ -592,6 +605,7 @@ public sealed class StoredSaveService(
         save.TrainerName = identity.TrainerName;
         save.TrainerId = identity.TrainerId;
         save.PlayTimeSeconds = identity.PlayTimeSeconds;
+        SaveMoney.Fill(save, sav);
         save.UpdatedAt = now;
         save.Version++;
     }
@@ -621,6 +635,7 @@ public sealed class StoredSaveService(
     {
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
         save.Data = data;
+        SaveMoney.Fill(save, sav);
         save.DownloadedSinceModification = false; // la version que le joueur a pu télécharger n'est plus la bonne
         save.Version++;
         AddPokemon(db, save, ReadAllPokemon(sav).ToList(), save.OwnerId, now);

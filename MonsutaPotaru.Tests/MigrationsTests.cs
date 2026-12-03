@@ -58,6 +58,20 @@ public sealed class MigrationsTests : IDisposable
         Assert.Equal(1, await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM ChessRecords").SingleAsync());
     }
 
+    /// <summary>
+    /// Sauvegarde stockée de sacha écrite en SQL : le modèle d'EF a des colonnes (Money, BattlePoints) que la base, migrée
+    /// jusqu'à une migration plus ancienne, n'a pas encore. Rend son identifiant.
+    /// </summary>
+    private static async Task<int> AddSaveAsync(ApplicationDbContext db, string identity, string file, string game, string trainer)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO StoredSaves (OwnerId, IdentityKey, FileName, Data, GameName, Generation, TrainerName, TrainerId, PlayTimeSeconds,
+                PokemonCount, UploadedAt, UpdatedAt, DownloadedSinceModification, Version)
+            VALUES ('sacha', {identity}, {file}, X'', {game}, 0, {trainer}, '', 0, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 0, 0)
+            """);
+        return await db.StoredSaves.Where(s => s.IdentityKey == identity).Select(s => s.Id).SingleAsync();
+    }
+
     [Fact]
     public async Task JournalFileNames_AddsTheFileName_OfSavesThatStillExist()
     {
@@ -65,14 +79,12 @@ public sealed class MigrationsTests : IDisposable
         {
             await db.GetService<IMigrator>().MigrateAsync("20261016182506_SpriteDetails"); // juste avant JournalFileNames
             await AddUserAsync(db, "sacha", "sacha");
-            var save = new StoredSave { OwnerId = "sacha", IdentityKey = "cle", FileName = "rouge.sav", GameName = "Rouge / Bleu", TrainerName = "Red" };
-            db.StoredSaves.Add(save);
-            await db.SaveChangesAsync();
+            var saveId = await AddSaveAsync(db, "cle", "rouge.sav", "Rouge / Bleu", "Red");
             db.WalletOperations.AddRange(
-                new WalletOperation { OwnerId = "sacha", StoredSaveId = save.Id, SaveLabel = "Rouge / Bleu — Red" },
+                new WalletOperation { OwnerId = "sacha", StoredSaveId = saveId, SaveLabel = "Rouge / Bleu — Red" },
                 new WalletOperation { OwnerId = "sacha", SaveLabel = "Noire — Ghal" }, // sauvegarde supprimée depuis
                 new WalletOperation { OwnerId = "sacha" }, // achat d'emplacements : pas de sauvegarde
-                new WalletOperation { OwnerId = "sacha", StoredSaveId = save.Id, SaveLabel = "Rouge / Bleu — Red\nancien.sav" });
+                new WalletOperation { OwnerId = "sacha", StoredSaveId = saveId, SaveLabel = "Rouge / Bleu — Red\nancien.sav" });
             await db.SaveChangesAsync();
         }
 
@@ -96,10 +108,9 @@ public sealed class MigrationsTests : IDisposable
         {
             await db.GetService<IMigrator>().MigrateAsync(before);
             await AddUserAsync(db, "sacha", "sacha");
-            db.StoredSaves.AddRange(
-                new StoredSave { OwnerId = "sacha", IdentityKey = "a", FileName = "soulsilver.sav", GameName = "HGSS", TrainerName = "Ghal" },
-                new StoredSave { OwnerId = "sacha", IdentityKey = "b", FileName = "rubis.sav", GameName = "RS", TrainerName = "Ghal" },
-                new StoredSave { OwnerId = "sacha", IdentityKey = "c", FileName = "platine.sav", GameName = "Platine", TrainerName = "Lucas" });
+            await AddSaveAsync(db, "a", "soulsilver.sav", "HGSS", "Ghal");
+            await AddSaveAsync(db, "b", "rubis.sav", "RS", "Ghal");
+            await AddSaveAsync(db, "c", "platine.sav", "Platine", "Lucas");
             db.WalletOperations.AddRange(
                 new WalletOperation { OwnerId = "sacha", SaveLabel = "HGSS — Ghal\nsoulsilver.sav" },
                 new WalletOperation { OwnerId = "sacha", SaveLabel = "RSE — Ghal" }, // « RS — » ne doit pas le prendre

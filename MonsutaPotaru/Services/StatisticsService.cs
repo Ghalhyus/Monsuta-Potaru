@@ -5,11 +5,15 @@ using MonsutaPotaru.Data;
 namespace MonsutaPotaru.Services;
 
 /// <summary>
-/// Argent du joueur (onglet « Générale » des statistiques). <paramref name="Spent"/> : tout ce qui est sorti du
-/// porte-monnaie (emplacements, agrandissements du parc, achats de parcs) ; <paramref name="Deposited"/> : le solde plus ce
-/// qui a été dépensé, pour que retirer de l'argent d'une sauvegarde puis l'y remettre ne compte pas deux fois.
+/// Argent du joueur (onglet « Générale » des statistiques). <paramref name="Owned"/> : les Pokédollars de toutes ses
+/// sauvegardes stockées ; <paramref name="Spent"/> : tout ce qui a été payé sur le site (emplacements, agrandissements du
+/// parc, achats de parcs, et avant la refonte de l'inventaire ce qui sortait du porte-monnaie) ;
+/// <see cref="Cumulated"/> : les deux ensemble.
 /// </summary>
-public sealed record MoneyStats(long Deposited, long Spent, long Balance);
+public sealed record MoneyStats(long Owned, long Spent)
+{
+    public long Cumulated => Owned + Spent;
+}
 
 /// <summary>
 /// Moyenne d'un mode sur plusieurs living dex : combien l'ont (<paramref name="Count"/>), combien y sont complets, et la
@@ -65,13 +69,13 @@ public sealed record CompletionStats(LivingDexAverage General, IReadOnlyList<(Co
 public sealed class StatisticsService(IDbContextFactory<ApplicationDbContext> dbFactory, LivingDexService livingDexes,
     RibbonService ribbons, CompletionService completions)
 {
-    /// <summary>Solde, argent dépensé (chaque sortie du porte-monnaie) et argent déposé (solde + dépensé).</summary>
+    /// <summary>Pokédollars possédés (toutes ses sauvegardes stockées), dépensés (chaque achat du journal) et cumulés.</summary>
     public async Task<MoneyStats> MoneyAsync(string userId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var balance = await db.Wallets.AsNoTracking().Where(w => w.OwnerId == userId).Select(w => w.Money).FirstOrDefaultAsync();
+        var owned = await db.StoredSaves.AsNoTracking().Where(s => s.OwnerId == userId && s.Money != null).SumAsync(s => s.Money!.Value);
         var spent = -await db.WalletOperations.AsNoTracking().Where(o => o.OwnerId == userId && o.Amount < 0).SumAsync(o => o.Amount);
-        return new(balance + spent, spent, balance);
+        return new(owned, spent);
     }
 
     /// <summary>Living dex normaux (globaux compris) et chromatiques (des jeux et global), à part.</summary>

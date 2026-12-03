@@ -35,7 +35,7 @@ public sealed class StatisticsPageTests : PageTestContext
     }
 
     [Fact]
-    public void General_ShowsMoneyDepositedAndSpent()
+    public void General_ShowsMoneyCumulatedOwnedAndSpent()
     {
         GiveMoney("sacha", 2_000);
         using (var db = Db.NewContext())
@@ -46,10 +46,12 @@ public sealed class StatisticsPageTests : PageTestContext
 
         var cut = Open();
 
-        cut.WaitForText("Argent déposé");
-        var values = cut.FindAll(".stat-value").Select(v => v.TextContent).ToList();
-        Assert.Equal([InventoryService.FormatMoney(2_500), InventoryService.FormatMoney(500)], values);
-        Assert.Contains("ton porte-monnaie", cut.Text());
+        cut.WaitForText("Pokédollars cumulés");
+        var tiles = cut.FindAll(".stat-tiles")[0].QuerySelectorAll(".card")
+            .Select(c => (c.QuerySelector(".text-muted")!.TextContent, c.QuerySelector(".stat-value")!.TextContent)).ToList();
+        Assert.Equal([("Pokédollars cumulés", InventoryService.FormatMoney(2_500)), ("Pokédollars possédés", InventoryService.FormatMoney(2_000)),
+            ("Pokédollars dépensés", InventoryService.FormatMoney(500))], tiles);
+        Assert.Contains("ceux de tes sauvegardes stockées", cut.Text());
         // Onglets : Générale actif, les autres par l'adresse.
         var tabs = cut.FindAll(".stats-tabs a");
         Assert.Equal(["Générale", "Défis", "Multijoueurs", "Mini-jeux"], tabs.Select(t => t.TextContent));
@@ -218,7 +220,7 @@ public sealed class StatisticsPageTests : PageTestContext
         Assert.True((await Dexes.CreateGlobalAsync("ondine")).Ok);
 
         var general = Open(pseudo: "ondine");
-        general.WaitForText("son porte-monnaie");
+        general.WaitForText("ceux de ses sauvegardes stockées");
         Assert.Contains(InventoryService.FormatMoney(300), general.Text());
         Assert.Contains("Lecture seule", general.Text()); // en-tête du joueur
         Assert.Contains("Statistiques", general.Find(".nav-tabs .nav-link.active").TextContent);

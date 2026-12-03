@@ -4,9 +4,38 @@ using MonsutaPotaru.Data;
 
 namespace MonsutaPotaru.Services;
 
-/// <summary>Sauvegarde stockée telle que proposée pour un retrait de Pokédollars.</summary>
-/// <param name="Money">Argent dans le fichier stocké ; null si PKHeX ne sait pas le lire pour ce jeu.</param>
-public sealed record MoneySource(int SaveId, string Label, string TrainerId, string FileName, long? Money);
+/// <summary>
+/// Sauvegarde stockée avec son argent et ses PCo (colonnes recopiées du fichier, voir <see cref="SaveMoney"/>) : choix de la
+/// sauvegarde qui paie un achat, détail des totaux de l'inventaire.
+/// </summary>
+/// <param name="BattlePoints">PCo ; null si son jeu n'en a pas.</param>
+public sealed record SaveMoneyInfo(int SaveId, string Label, string FileName, long Money, int? BattlePoints, DateTime UploadedAt)
+{
+    /// <summary>« Noire — Ghal · noir.sav » : ce qu'on cherche dans le choix d'une sauvegarde.</summary>
+    public string LabelAndFile => $"{Label} · {FileName}";
+}
+
+/// <summary>Argent et PCo de toutes les sauvegardes stockées du joueur, avec le détail par sauvegarde.</summary>
+public sealed record MoneyTotals(IReadOnlyList<SaveMoneyInfo> Saves)
+{
+    public long Money => Saves.Sum(s => s.Money);
+    public long BattlePoints => Saves.Sum(s => (long)(s.BattlePoints ?? 0));
+}
+
+/// <summary>
+/// Un paiement fait (<see cref="InventoryService.PayAsync"/>) : <paramref name="Error"/> null, et <paramref name="Receipt"/> à
+/// ajouter au message de l'achat (« Payé par « Noire — Ghal » (reste 12 000 ₽)… »). Sinon le refus, rien n'est payé.
+/// </summary>
+public sealed record Payment(string? Error, string Receipt = "")
+{
+    public bool Ok => Error is null;
+}
+
+/// <summary>
+/// L'achat lui-même, fait dans la transaction du paiement (<see cref="InventoryService.PayAsync"/>) : son refus (tout est
+/// annulé, paiement compris), ou null avec la précision du journal (<paramref name="Details"/>).
+/// </summary>
+public sealed record Purchase(string? Error, string Details = "");
 
 public sealed record WalletOperationView(DateTime At, WalletOperationKind Kind, long Amount, long BalanceAfter, string SaveLabel, string Details)
 {
@@ -17,9 +46,7 @@ public sealed record WalletOperationView(DateTime At, WalletOperationKind Kind, 
     public string? SaveFileName => SaveLabel.Split(WalletOperation.FileSeparator) is [_, var file, ..] && file != "" ? file : null;
 }
 
-public sealed record WithdrawResult(bool Ok, string Message, long Balance = 0);
-
-public sealed record PurchaseResult(bool Ok, string Message, int Limit = 0, long Balance = 0);
+public sealed record PurchaseResult(bool Ok, string Message, int Limit = 0);
 
 /// <summary>Objet de l'inventaire ou du sac d'une sauvegarde (objet ordinaire, Pokéball, médicament, baie, CT ou DT), prêt à afficher.</summary>
 /// <param name="ItemId">Clé de l'objet (voir <see cref="SaveBag"/>) : pour une CT ou une DT, la capacité qu'elle apprend.</param>
@@ -78,19 +105,21 @@ public sealed record ItemCategories(ItemCategory Category, string Title, string 
 {
     public static readonly IReadOnlyList<ItemCategories> All =
     [
-        new(ItemCategory.Items, "Objets", "Aucun objet pour l'instant : retires-en du sac d'une de tes sauvegardes stockées."),
-        new(ItemCategory.Balls, "Pokéballs", "Aucune Pokéball pour l'instant : retires-en du sac d'une de tes sauvegardes stockées."),
-        new(ItemCategory.Medicine, "Médicaments", "Aucun médicament pour l'instant : retires-en du sac d'une de tes sauvegardes stockées."),
-        new(ItemCategory.Berries, "Baies", "Aucune baie pour l'instant : retires-en du sac d'une de tes sauvegardes stockées."),
-        new(ItemCategory.Machines, "CT / DT", "Aucune CT ni DT pour l'instant : retires-en du sac d'une de tes sauvegardes stockées."),
+        new(ItemCategory.Items, "Objets", "Aucun objet dans tes sauvegardes stockées."),
+        new(ItemCategory.Balls, "Pokéballs", "Aucune Pokéball dans tes sauvegardes stockées."),
+        new(ItemCategory.Medicine, "Médicaments", "Aucun médicament dans tes sauvegardes stockées."),
+        new(ItemCategory.Berries, "Baies", "Aucune baie dans tes sauvegardes stockées."),
+        new(ItemCategory.Machines, "CT / DT", "Aucune CT ni DT dans tes sauvegardes stockées."),
     ];
 }
 
 /// <summary>
-/// Inventaire du site : un porte-monnaie de Pokédollars, alimenté en retirant de l'argent des sauvegardes stockées, et des
-/// objets (objets ordinaires, Pokéballs, médicaments, baies, CT et DT rangées par capacité), retirés du sac des sauvegardes stockées ou déposés dedans. Seule la copie du serveur est
-/// modifiée ; la partie est alors marquée « modifiée sur le serveur » (voir <see cref="SaveModification"/>). Chaque mouvement
-/// est inscrit dans un journal.
+/// Inventaire du joueur : l'argent, les PCo et les objets (objets ordinaires, Pokéballs, médicaments, baies, CT et DT
+/// rangées par capacité) de ses sauvegardes stockées. Le site ne garde rien lui-même (plus de porte-monnaie ni d'objets
+/// depuis la refonte du 2026-12-03) : un achat se paie avec l'argent d'une sauvegarde (<see cref="PayAsync"/>), et les
+/// objets passent d'une sauvegarde à une autre (<see cref="TransferBetweenSavesAsync"/>). Seule la copie du serveur est
+/// modifiée ; la partie est alors marquée « modifiée sur le serveur » (voir <see cref="SaveModification"/>). Chaque
+/// opération est inscrite dans un journal.
 /// </summary>
 public sealed class InventoryService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
@@ -100,12 +129,30 @@ public sealed class InventoryService(
 {
     private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
 
+    private const string MissingSave = "Cette sauvegarde n'existe plus.";
+
     public static string FormatMoney(long amount) => $"{amount.ToString("N0", French)} ₽";
 
-    public async Task<long> GetBalanceAsync(string ownerId)
+    /// <summary>Pokédollars de toutes les sauvegardes stockées du joueur (colonnes, sans relire les fichiers) : barre du haut.</summary>
+    public async Task<long> TotalMoneyAsync(string ownerId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await db.Wallets.Where(w => w.OwnerId == ownerId).Select(w => w.Money).FirstOrDefaultAsync();
+        return await db.StoredSaves.Where(s => s.OwnerId == ownerId && s.Money != null).SumAsync(s => s.Money!.Value);
+    }
+
+    /// <summary>
+    /// Argent et PCo de chaque sauvegarde stockée du joueur (les mondes Minecraft et les fichiers illisibles n'en ont pas),
+    /// dans l'ordre de leur arrivée : totaux de l'inventaire et choix de la sauvegarde qui paie.
+    /// </summary>
+    public async Task<MoneyTotals> MoneyAsync(string ownerId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var saves = await db.StoredSaves.AsNoTracking()
+            .Where(s => s.OwnerId == ownerId && s.Money != null)
+            .OrderBy(s => s.UploadedAt).ThenBy(s => s.Id)
+            .Select(s => new SaveMoneyInfo(s.Id, s.GameName + " — " + s.TrainerName, s.FileName, s.Money!.Value, s.BattlePoints, s.UploadedAt))
+            .ToListAsync();
+        return new(saves);
     }
 
     /// <summary>Journal des opérations, du plus récent au plus ancien.</summary>
@@ -122,9 +169,10 @@ public sealed class InventoryService(
 
     /// <summary>
     /// Achète <paramref name="lots"/> lots d'emplacements de collection (<see cref="CollectionCapacity.SlotsPerLot"/> chacun,
-    /// <see cref="CollectionCapacity.LotPrice"/> l'un) : débit, nouvelle limite et ligne de journal en une seule opération.
+    /// <see cref="CollectionCapacity.LotPrice"/> l'un), payés par la sauvegarde <paramref name="saveId"/> : paiement, nouvelle
+    /// limite et ligne de journal en une seule opération.
     /// </summary>
-    public async Task<PurchaseResult> BuyCollectionSlotsAsync(string ownerId, int lots)
+    public async Task<PurchaseResult> BuyCollectionSlotsAsync(string ownerId, int saveId, int lots)
     {
         if (lots <= 0)
             return new(false, "Choisis au moins un lot.");
@@ -133,120 +181,105 @@ public sealed class InventoryService(
 
         long cost = lots * CollectionCapacity.LotPrice;
         int slots = lots * CollectionCapacity.SlotsPerLot;
-
-        await using var db = await dbFactory.CreateDbContextAsync();
-        await using var tx = await db.Database.BeginTransactionAsync();
-
-        // Débit conditionnel et atomique : deux achats simultanés ne peuvent pas rendre le solde négatif.
-        var debited = await db.Wallets.Where(w => w.OwnerId == ownerId && w.Money >= cost)
-            .ExecuteUpdateAsync(w => w.SetProperty(x => x.Money, x => x.Money - cost));
-        if (debited == 0)
+        int limit = 0;
+        var payment = await PayAsync(ownerId, saveId, cost, WalletOperationKind.BuyCollectionSlots, async db =>
         {
-            var available = await db.Wallets.Where(w => w.OwnerId == ownerId).Select(w => w.Money).FirstOrDefaultAsync();
-            return new(false, $"{lots} lot{(lots > 1 ? "s" : "")} coûte{(lots > 1 ? "nt" : "")} {FormatMoney(cost)}, ton porte-monnaie contient {FormatMoney(available)} : " +
-                              $"il manque {FormatMoney(cost - available)}. Retire de l'argent d'une sauvegarde depuis « Banque d'objets ».");
-        }
-
-        var limitBefore = await db.Users.Where(u => u.Id == ownerId).Select(u => u.CollectionLimit).FirstAsync();
-        await db.Users.Where(u => u.Id == ownerId)
-            .ExecuteUpdateAsync(u => u.SetProperty(x => x.CollectionLimit, x => x.CollectionLimit + slots));
-        var limit = limitBefore + slots;
-        var balance = await db.Wallets.Where(w => w.OwnerId == ownerId).Select(w => w.Money).FirstAsync();
-
-        db.WalletOperations.Add(new WalletOperation
-        {
-            OwnerId = ownerId,
-            At = DateTime.UtcNow,
-            Kind = WalletOperationKind.BuyCollectionSlots,
-            Amount = -cost,
-            BalanceAfter = balance,
-            Details = $"+{CollectionCapacity.FormatCount(slots)} emplacements ({CollectionCapacity.FormatCount(limitBefore)} → {CollectionCapacity.FormatCount(limit)})",
+            var limitBefore = await db.Users.Where(u => u.Id == ownerId).Select(u => u.CollectionLimit).FirstAsync();
+            await db.Users.Where(u => u.Id == ownerId)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.CollectionLimit, x => x.CollectionLimit + slots));
+            limit = limitBefore + slots;
+            return new Purchase(null, $"+{CollectionCapacity.FormatCount(slots)} emplacements ({CollectionCapacity.FormatCount(limitBefore)} → {CollectionCapacity.FormatCount(limit)})");
         });
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
+        if (!payment.Ok)
+            return new(false, payment.Error!);
 
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Utilisateur {User} : {Slots} emplacements achetés pour {Cost} ₽ (limite {Limit}).", ownerId, slots, cost, limit);
-        return new(true, $"Collection agrandie : {CollectionCapacity.FormatCount(limit)} emplacements. Solde : {FormatMoney(balance)}.", limit, balance);
-    }
-
-    /// <summary>Sauvegardes stockées de l'utilisateur, avec l'argent que contient chacune (lu dans le fichier).</summary>
-    public async Task<List<MoneySource>> ListMoneySourcesAsync(string ownerId)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync();
-        var saves = await db.StoredSaves.AsNoTracking()
-            .Where(s => s.OwnerId == ownerId && !s.IdentityKey.StartsWith(CobblemonSave.IdentityPrefix)) // pas les mondes Minecraft
-            .OrderBy(s => s.UploadedAt)
-            .Select(s => new { s.Id, s.GameName, s.TrainerName, s.TrainerId, s.FileName, s.Data })
-            .ToListAsync();
-        return saves.Select(s => new MoneySource(s.Id, $"{s.GameName} — {s.TrainerName}", s.TrainerId, s.FileName,
-                StoredSaveService.TryRead(s.Data, s.FileName, out var sav) ? sav.Money : null))
-            .ToList();
+        return new(true, $"Collection agrandie : {CollectionCapacity.FormatCount(limit)} emplacements. {payment.Receipt}", limit);
     }
 
     /// <summary>
-    /// Retire <paramref name="amount"/> Pokédollars de la sauvegarde stockée et les crédite sur le porte-monnaie,
-    /// en une seule opération. La partie est marquée « modifiée sur le serveur » (voir <see cref="SaveModification"/>).
+    /// Paie <paramref name="price"/> avec l'argent de la sauvegarde stockée <paramref name="saveId"/> (choisie dans le
+    /// navigateur : revérifiée, elle doit être à ce joueur) et fait l'achat (<paramref name="purchase"/>), le tout dans une
+    /// seule transaction : un achat refusé annule le paiement, un paiement refusé (pas assez d'argent, fichier changé
+    /// entre-temps) annule l'achat. La partie est marquée « modifiée sur le serveur » (<see cref="SaveModification"/>) :
+    /// son jeu a toujours cet argent tant que le joueur n'y a pas remis la sauvegarde téléchargée.
     /// </summary>
-    public async Task<WithdrawResult> WithdrawFromSaveAsync(string ownerId, int saveId, long amount)
+    public async Task<Payment> PayAsync(string ownerId, int saveId, long price, WalletOperationKind kind,
+        Func<ApplicationDbContext, Task<Purchase>> purchase)
     {
-        if (amount <= 0)
-            return new(false, "Le montant doit être supérieur à 0.");
-
         await using var db = await dbFactory.CreateDbContextAsync();
         var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == ownerId);
         if (save is null)
-            return new(false, "Cette sauvegarde n'existe plus.");
+            return new(MissingSave);
         if (!StoredSaveService.TryRead(save.Data, save.FileName, out var sav))
-            return new(false, "Impossible de lire cette sauvegarde.");
+            return new("Impossible de lire cette sauvegarde.");
 
         var label = $"{save.GameName} — {save.TrainerName}";
         long before = sav.Money;
-        if (amount > before)
-            return new(false, $"« {label} » ne contient que {FormatMoney(before)}.");
+        if (price > before)
+            return new($"Il te faut {FormatMoney(price)}, « {label} » ne contient que {FormatMoney(before)} : il manque {FormatMoney(price - before)}.");
+        if (ChangedMoney(save, sav, before - price) is not { } written)
+            return new($"La modification de l'argent n'est pas prise en charge pour ce jeu ({save.GameName}).");
 
-        // Modifie le fichier, puis vérifie en le relisant que le jeu a bien pris la nouvelle valeur.
-        sav.Money = (uint)(before - amount);
-        var newData = sav.Write().ToArray();
-        if (!StoredSaveService.TryRead(newData, save.FileName, out var check) || check.Money != before - amount)
-            return new(false, $"La modification de l'argent n'est pas prise en charge pour ce jeu ({save.GameName}).");
-
-        long balance = 0;
-        var error = await SaveServerChangeAsync(db, ownerId, [new ServerChange(save, newData, check.Money, "retrait", m => m.Withdrawn += amount)],
+        var error = await SaveServerChangeAsync(db, ownerId, [new ServerChange(save, written.Data, written.Check, "paiement", m => m.Withdrawn += price)],
             async now =>
             {
-                // Crédit atomique (deux retraits simultanés depuis deux sauvegardes ne s'écrasent pas).
-                var credited = await db.Wallets.Where(w => w.OwnerId == ownerId)
-                    .ExecuteUpdateAsync(w => w.SetProperty(x => x.Money, x => x.Money + amount));
-                if (credited == 0)
-                {
-                    db.Wallets.Add(new Wallet { OwnerId = ownerId, Money = amount });
-                    await db.SaveChangesAsync();
-                }
-                balance = await db.Wallets.Where(w => w.OwnerId == ownerId).Select(w => w.Money).FirstAsync();
-                AddOperation(db, ownerId, now, save, new WalletEntry(WalletOperationKind.WithdrawFromSave, amount, balance));
-                return null;
+                var done = await purchase(db);
+                if (done.Error is null)
+                    AddOperation(db, ownerId, now, save, new WalletEntry(kind, -price, before - price, done.Details));
+                return done.Error;
             });
         if (error is not null)
-            return new(false, error);
+            return new(error);
+        return new(null, $"Payé par « {label} », il lui reste {FormatMoney(before - price)}. Télécharge-la depuis « Mes sauvegardes » " +
+                         "et remets-la dans ton jeu : il a toujours cet argent.");
+    }
 
-        if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Utilisateur {User} : {Amount} ₽ retirés de la sauvegarde {Id}.", ownerId, amount, save.Id);
-        return new(true, $"{FormatMoney(amount)} retirés de « {label} ». Solde : {FormatMoney(balance)}.", balance);
+    /// <summary>
+    /// Ajoute <paramref name="amount"/> Pokédollars à la sauvegarde stockée (mode debug), sans dépasser le maximum de son jeu.
+    /// La partie est marquée « modifiée sur le serveur », comme pour un paiement. Un message dans les deux cas.
+    /// </summary>
+    public async Task<Payment> CreditAsync(string ownerId, int saveId, long amount, string details)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == ownerId);
+        if (save is null)
+            return new(MissingSave);
+        if (!StoredSaveService.TryRead(save.Data, save.FileName, out var sav))
+            return new("Impossible de lire cette sauvegarde.");
+
+        var label = $"{save.GameName} — {save.TrainerName}";
+        long before = sav.Money;
+        long after = Math.Min(before + amount, sav.MaxMoney);
+        if (after == before)
+            return new($"« {label} » a déjà le maximum de son jeu ({FormatMoney(before)}).");
+        if (ChangedMoney(save, sav, after) is not { } written)
+            return new($"La modification de l'argent n'est pas prise en charge pour ce jeu ({save.GameName}).");
+
+        var error = await SaveServerChangeAsync(db, ownerId, [new ServerChange(save, written.Data, written.Check, "credit", _ => { })],
+            now =>
+            {
+                AddOperation(db, ownerId, now, save, new WalletEntry(WalletOperationKind.DebugCredit, after - before, after, details));
+                return Task.FromResult<string?>(null);
+            });
+        if (error is not null)
+            return new(error);
+        return new(null, $"{FormatMoney(after - before)} ajoutés à « {label} » : {FormatMoney(after)}.");
+    }
+
+    /// <summary>
+    /// Fichier de la sauvegarde avec <paramref name="money"/> Pokédollars, relu pour vérifier que le jeu a bien pris la
+    /// nouvelle valeur (le fichier relu à côté) ; null sinon.
+    /// </summary>
+    private static (byte[] Data, PKHeX.Core.SaveFile Check)? ChangedMoney(StoredSave save, PKHeX.Core.SaveFile sav, long money)
+    {
+        sav.Money = (uint)money;
+        var data = sav.Write().ToArray();
+        return StoredSaveService.TryRead(data, save.FileName, out var check) && check.Money == money ? (data, check) : null;
     }
 
     // ---------- Objets (objets ordinaires, Pokéballs, médicaments, baies, CT et DT) ----------
-
-    /// <summary>Objets de l'inventaire : les objets ordinaires, les Pokéballs, les médicaments, les baies puis les CT et DT (voir <see cref="Ordered"/>).</summary>
-    public async Task<List<ItemStack>> GetItemsAsync(string ownerId)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync();
-        var items = await db.OwnedItems.AsNoTracking()
-            .Where(i => i.OwnerId == ownerId && i.Count > 0)
-            .Select(i => new { i.ItemId, i.Count })
-            .ToListAsync();
-        return Ordered(items.ToDictionary(i => i.ItemId, i => i.Count)).Select(i => Stack(i.Key, i.Value)).ToList();
-    }
 
     /// <summary>
     /// Sauvegardes stockées de l'utilisateur, avec les objets, Pokéballs, médicaments, baies, CT et DT de leur sac et de leur PC
@@ -274,111 +307,6 @@ public sealed class InventoryService(
         }).ToList();
     }
 
-    /// <summary>
-    /// Retire des objets (objets, Pokéballs, médicaments, baies, CT et DT, mélangés si besoin) du sac de la sauvegarde stockée,
-    /// et de son PC d'objets (<paramref name="fromPc"/>, 1re à 3e génération), et les ajoute à l'inventaire, en une seule opération.
-    /// La partie est marquée « modifiée sur le serveur » : le jeu du joueur a toujours ces objets.
-    /// </summary>
-    public Task<ItemTransferResult> WithdrawItemsAsync(string ownerId, int saveId, IReadOnlyDictionary<int, int> quantities,
-        IReadOnlyDictionary<int, int>? fromPc = null) =>
-        TransferItemsAsync(ownerId, saveId, quantities, fromPc, deposit: false);
-
-    /// <summary>
-    /// Dépose des objets de l'inventaire dans le sac de la sauvegarde stockée, et dans son PC d'objets (<paramref name="toPc"/>),
-    /// en une seule opération. La partie est marquée « modifiée sur le serveur » : le joueur doit la télécharger pour avoir ces
-    /// objets dans son jeu.
-    /// </summary>
-    public Task<ItemTransferResult> DepositItemsAsync(string ownerId, int saveId, IReadOnlyDictionary<int, int> quantities,
-        IReadOnlyDictionary<int, int>? toPc = null) =>
-        TransferItemsAsync(ownerId, saveId, quantities, toPc, deposit: true);
-
-    private async Task<ItemTransferResult> TransferItemsAsync(string ownerId, int saveId, IReadOnlyDictionary<int, int> bagQuantities,
-        IReadOnlyDictionary<int, int>? pcQuantities, bool deposit)
-    {
-        pcQuantities ??= new Dictionary<int, int>();
-        if (bagQuantities.Values.Concat(pcQuantities.Values).Any(q => q < 0))
-            return new(false, "Les quantités ne peuvent pas être négatives.");
-        var (moves, wanted) = Moves(bagQuantities, pcQuantities);
-        if (wanted.Count == 0)
-            return new(false, "Choisis au moins un objet.");
-
-        await using var db = await dbFactory.CreateDbContextAsync();
-        var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == ownerId);
-        if (save is null)
-            return new(false, "Cette sauvegarde n'existe plus.");
-        if (!StoredSaveService.TryRead(save.Data, save.FileName, out var sav))
-            return new(false, "Impossible de lire cette sauvegarde.");
-        var label = $"{save.GameName} — {save.TrainerName}";
-        var hasPc = SaveBag.HasPc(sav);
-        if (moves[BagPlace.Pc].Count > 0 && !hasPc)
-            return new(false, "Cette sauvegarde n'a pas de PC d'objets.");
-
-        if (deposit && await MissingItemAsync(db, ownerId, wanted) is { } missing)
-            return new(false, missing);
-
-        // Modifie le sac et le PC, puis vérifie en relisant le fichier que le jeu a bien pris les nouvelles quantités.
-        if (ChangeBag(sav, moves, deposit, save.GameName) is { } refused)
-            return new(false, refused);
-        if (Written(save, sav) is not { } written)
-            return new(false, $"La modification du sac n'est pas prise en charge pour ce jeu ({save.GameName}).");
-
-        var details = hasPc ? Describe(moves) : Describe(wanted);
-        var change = new ServerChange(save, written.Data, written.Money, deposit ? "depot-objets" : "retrait-objets", m => m.ItemsChanged = true);
-        var error = await SaveServerChangeAsync(db, ownerId, [change], now => RecordItemsMoveAsync(db, ownerId, save, wanted, deposit, details, now));
-        if (error is not null)
-            return new(false, error);
-        return ItemsMoved(ownerId, save, label, deposit, details);
-    }
-
-    /// <summary>
-    /// Dans la transaction de la sauvegarde : l'inventaire du compte gagne ou perd les objets, et le portefeuille note le
-    /// mouvement. Un message si l'inventaire n'a plus assez d'un objet.
-    /// </summary>
-    private async Task<string?> RecordItemsMoveAsync(ApplicationDbContext db, string ownerId, StoredSave save, Dictionary<int, int> wanted,
-        bool deposit, string details, DateTime now)
-    {
-        if (await MoveOwnedItemsAsync(db, ownerId, wanted, deposit) is { } failure)
-            return failure;
-        var balance = await db.Wallets.Where(w => w.OwnerId == ownerId).Select(w => w.Money).FirstOrDefaultAsync();
-        var kind = deposit ? WalletOperationKind.DepositItemsToSave : WalletOperationKind.WithdrawItemsFromSave;
-        AddOperation(db, ownerId, now, save, new WalletEntry(kind, 0, balance, details));
-        return null;
-    }
-
-    /// <summary>Journal et message d'un dépôt ou d'un retrait d'objets réussi.</summary>
-    private ItemTransferResult ItemsMoved(string ownerId, StoredSave save, string label, bool deposit, string details)
-    {
-        if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Utilisateur {User} : objets {Direction} la sauvegarde {Id} ({Details}).",
-                ownerId, deposit ? "déposés dans" : "retirés de", save.Id, details);
-        return deposit
-            ? new(true, $"Déposé dans « {label} » : {details}. Télécharge la sauvegarde depuis « Mes sauvegardes » pour les avoir dans ton jeu.")
-            : new(true, $"Retiré de « {label} » : {details}.");
-    }
-
-    /// <summary>Ce qui bouge à chaque endroit (sac, PC), puis le total par objet (ce qui entre dans l'inventaire ou en sort).</summary>
-    private (Dictionary<BagPlace, Dictionary<int, int>> Moves, Dictionary<int, int> Wanted) Moves(
-        IReadOnlyDictionary<int, int> bagQuantities, IReadOnlyDictionary<int, int> pcQuantities)
-    {
-        var moves = new Dictionary<BagPlace, Dictionary<int, int>>
-        {
-            [BagPlace.Bag] = Ordered(bagQuantities.Where(q => q.Value > 0).ToDictionary()).ToDictionary(),
-            [BagPlace.Pc] = Ordered(pcQuantities.Where(q => q.Value > 0).ToDictionary()).ToDictionary(),
-        };
-        var wanted = Ordered(moves.Values.SelectMany(m => m).GroupBy(m => m.Key).ToDictionary(g => g.Key, g => g.Sum(m => m.Value)))
-            .ToDictionary();
-        return (moves, wanted);
-    }
-
-    /// <summary>Premier objet que l'inventaire n'a pas en assez grand nombre pour ce dépôt (message), ou null.</summary>
-    private async Task<string?> MissingItemAsync(ApplicationDbContext db, string ownerId, Dictionary<int, int> wanted)
-    {
-        var owned = await db.OwnedItems.Where(i => i.OwnerId == ownerId).ToDictionaryAsync(i => i.ItemId, i => i.Count);
-        return wanted.Where(w => w.Value > owned.GetValueOrDefault(w.Key))
-            .Select(w => $"Ton inventaire ne contient que {owned.GetValueOrDefault(w.Key)} × {info.ItemName(w.Key)}.")
-            .FirstOrDefault();
-    }
-
     /// <summary>Dépose ou retire les objets à chaque endroit du sac. Refus du sac (message), ou null.</summary>
     private string? ChangeBag(PKHeX.Core.SaveFile sav, Dictionary<BagPlace, Dictionary<int, int>> moves, bool deposit, string gameName)
     {
@@ -390,33 +318,6 @@ public sealed class InventoryService(
             if (refused is not null)
                 return refused;
         }
-        return null;
-    }
-
-    /// <summary>
-    /// Débite (dépôt) ou crédite (retrait) l'inventaire des objets transférés. Message si un objet manque (utilisé depuis un
-    /// autre onglet), ou null.
-    /// </summary>
-    private async Task<string?> MoveOwnedItemsAsync(ApplicationDbContext db, string ownerId, Dictionary<int, int> wanted, bool deposit)
-    {
-        foreach (var (item, quantity) in wanted)
-        {
-            if (!deposit)
-            {
-                var credited = await db.OwnedItems.Where(i => i.OwnerId == ownerId && i.ItemId == item)
-                    .ExecuteUpdateAsync(i => i.SetProperty(x => x.Count, x => x.Count + quantity));
-                if (credited == 0)
-                    db.OwnedItems.Add(new OwnedItem { OwnerId = ownerId, ItemId = item, Count = quantity });
-                continue;
-            }
-            // Débit conditionnel et atomique : un autre onglet a pu utiliser ces objets entre-temps.
-            var debited = await db.OwnedItems.Where(i => i.OwnerId == ownerId && i.ItemId == item && i.Count >= quantity)
-                .ExecuteUpdateAsync(i => i.SetProperty(x => x.Count, x => x.Count - quantity));
-            if (debited == 0)
-                return $"Ton inventaire ne contient plus assez de {info.ItemName(item)} (utilisé depuis un autre onglet ?).";
-        }
-        if (deposit)
-            await db.OwnedItems.Where(i => i.OwnerId == ownerId && i.Count == 0).ExecuteDeleteAsync();
         return null;
     }
 
@@ -433,15 +334,6 @@ public sealed class InventoryService(
         items.OrderBy(i => SaveBag.CategoryOf(i.Key))
             .ThenBy(i => SaveBag.MoveOf(i.Key) is { } move ? info.MoveName(move) : "", StringComparer.Create(French, ignoreCase: true))
             .ThenBy(i => i.Key);
-
-    /// <summary>« 10 × Poké Ball, 5 × Potion, 1 × CT/DT Séisme » (dans l'ordre de <see cref="Ordered"/>).</summary>
-    private string Describe(IReadOnlyDictionary<int, int> quantities) =>
-        string.Join(", ", Ordered(quantities).Select(q => $"{q.Value} × {info.ItemName(q.Key)}"));
-
-    /// <summary>Pour une sauvegarde qui a un PC : « Sac : 3 × Potion ; PC : 1 × Pierre Lune ».</summary>
-    private string Describe(Dictionary<BagPlace, Dictionary<int, int>> moves) =>
-        string.Join(" ; ", moves.Where(m => m.Value.Count > 0).Select(m => $"{(m.Key == BagPlace.Pc ? "PC" : "Sac")} : {Describe(m.Value)}"));
-
 
     // ---------- Transfert direct entre deux sauvegardes ----------
 
@@ -534,20 +426,19 @@ public sealed class InventoryService(
         {
             if (Written(side.Save, side.Sav) is not { } written)
                 return $"La modification du sac n'est pas prise en charge pour ce jeu ({side.Save.GameName}).";
-            changes.Add(new ServerChange(side.Save, written.Data, written.Money, "transfert-objets", m => m.ItemsChanged = true));
+            changes.Add(new ServerChange(side.Save, written.Data, written.Check, "transfert-objets", m => m.ItemsChanged = true));
         }
         return null;
     }
 
-    /// <summary>Une ligne de journal pour chacune des deux sauvegardes d'un transfert direct.</summary>
-    private async Task<string?> RecordTransferAsync(ApplicationDbContext db, string ownerId, TransferSide first, TransferSide second,
+    /// <summary>Une ligne de journal pour chacune des deux sauvegardes d'un transfert direct (argent inchangé).</summary>
+    private Task<string?> RecordTransferAsync(ApplicationDbContext db, string ownerId, TransferSide first, TransferSide second,
         DateTime now)
     {
-        var balance = await db.Wallets.Where(w => w.OwnerId == ownerId).Select(w => w.Money).FirstOrDefaultAsync();
         foreach (var (side, other) in new[] { (first, second), (second, first) })
             AddOperation(db, ownerId, now, side.Save,
-                new WalletEntry(WalletOperationKind.TransferItemsBetweenSaves, 0, balance, TransferDetails(side, other)));
-        return null;
+                new WalletEntry(WalletOperationKind.TransferItemsBetweenSaves, 0, side.Sav.Money, TransferDetails(side, other)));
+        return Task.FromResult<string?>(null);
     }
 
     /// <summary>Une des deux sauvegardes d'un transfert direct : ce qu'elle envoie et ce qu'elle reçoit, à chaque endroit.</summary>
@@ -570,9 +461,9 @@ public sealed class InventoryService(
 
     /// <summary>
     /// Fichier de la sauvegarde modifiée en mémoire, relu pour vérifier que le jeu a bien pris les quantités du sac et du PC
-    /// (et l'argent qu'elle contient) ; null si ce n'est pas le cas.
+    /// (le fichier relu à côté) ; null si ce n'est pas le cas.
     /// </summary>
-    private static (byte[] Data, long Money)? Written(StoredSave save, PKHeX.Core.SaveFile sav)
+    private static (byte[] Data, PKHeX.Core.SaveFile Check)? Written(StoredSave save, PKHeX.Core.SaveFile sav)
     {
         var expectedBag = SaveBag.ReadItems(sav, BagPlace.Bag);
         var expectedPc = SaveBag.ReadItems(sav, BagPlace.Pc);
@@ -580,7 +471,7 @@ public sealed class InventoryService(
         if (!StoredSaveService.TryRead(data, save.FileName, out var check)
             || !SameCounts(SaveBag.ReadItems(check, BagPlace.Bag), expectedBag) || !SameCounts(SaveBag.ReadItems(check, BagPlace.Pc), expectedPc))
             return null;
-        return (data, check.Money);
+        return (data, check);
     }
 
     /// <summary>
@@ -617,16 +508,17 @@ public sealed class InventoryService(
     // ---------- Modification d'une sauvegarde stockée ----------
 
     /// <summary>
-    /// Changement d'une sauvegarde stockée par le site : <paramref name="NewData"/> (déjà vérifié), l'argent qu'elle contient
-    /// ensuite, le nom de ses copies de sécurité (« retrait » : retrait-avant, retrait-apres), et la nature du changement
-    /// ajoutée à la trace « modifiée sur le serveur » (<paramref name="Describe"/>).
+    /// Changement d'une sauvegarde stockée par le site : <paramref name="NewData"/> (déjà vérifié), ce fichier relu
+    /// (<paramref name="Written"/> : argent et PCo recopiés en colonnes), le nom de ses copies de sécurité (« paiement » :
+    /// paiement-avant, paiement-apres), et la nature du changement ajoutée à la trace « modifiée sur le serveur »
+    /// (<paramref name="Describe"/>).
     /// </summary>
-    private sealed record ServerChange(StoredSave Save, byte[] NewData, long MoneyAfter, string Backup, Action<SaveModification> Describe);
+    private sealed record ServerChange(StoredSave Save, byte[] NewData, PKHeX.Core.SaveFile Written, string Backup, Action<SaveModification> Describe);
 
     /// <summary>
     /// Enregistre le fichier de chaque changement comme nouvelle version de sa sauvegarde stockée (deux pour un transfert entre
     /// sauvegardes), pose ou complète la trace « modifiée sur le serveur » de chacune, puis applique le changement au compte
-    /// (<paramref name="applyToAccount"/> : porte-monnaie, objets, journal), le tout dans une seule transaction. Copies de
+    /// (<paramref name="applyToAccount"/> : achat, journal), le tout dans une seule transaction. Copies de
     /// sécurité avant et après. Renvoie un message d'erreur (rien n'est enregistré), ou null si c'est fait.
     /// </summary>
     private async Task<string?> SaveServerChangeAsync(ApplicationDbContext db, string ownerId, IReadOnlyList<ServerChange> changes,
@@ -638,9 +530,10 @@ public sealed class InventoryService(
         var now = DateTime.UtcNow;
         await using var tx = await db.Database.BeginTransactionAsync();
 
-        foreach (var (save, newData, moneyAfter, _, describe) in changes)
+        foreach (var (save, newData, written, _, describe) in changes)
         {
             save.Data = newData;
+            SaveMoney.Fill(save, written);
             save.DownloadedSinceModification = false; // la version que le joueur a pu télécharger n'est plus la bonne
             save.Version++;
 
@@ -652,7 +545,7 @@ public sealed class InventoryService(
                 db.SaveModifications.Add(modification);
             }
             modification.PlayTimeSeconds = save.PlayTimeSeconds; // une modification du serveur ne change pas le temps de jeu
-            modification.MoneyAfter = moneyAfter;
+            modification.MoneyAfter = written.Money;
             modification.DataHash = SaveModification.Hash(newData);
             modification.ModifiedAt = now;
             describe(modification);
@@ -676,7 +569,7 @@ public sealed class InventoryService(
         return null;
     }
 
-    /// <summary>Ligne du journal du porte-monnaie : opération, montant, solde après, détails.</summary>
+    /// <summary>Ligne du journal : opération, argent entré ou sorti de la sauvegarde, son argent après, détails.</summary>
     private sealed record WalletEntry(WalletOperationKind Kind, long Amount, long BalanceAfter, string Details = "");
 
     private static void AddOperation(ApplicationDbContext db, string ownerId, DateTime at, StoredSave save, WalletEntry entry) =>

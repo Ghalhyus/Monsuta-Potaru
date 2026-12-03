@@ -1,4 +1,3 @@
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using PKHeX.Core;
@@ -8,8 +7,9 @@ using MonsutaPotaru.Services;
 namespace MonsutaPotaru.Tests;
 
 /// <summary>
-/// Inventaire : porte-monnaie (retrait de Pokédollars, journal, encadrement de la mise à jour), objets (retrait, dépôt,
-/// transfert entre deux sauvegardes, autre onglet au milieu d'une opération) et sac des jeux (<see cref="SaveBag"/>).
+/// Inventaire : argent et PCo des sauvegardes (totaux, paiement d'un achat par une sauvegarde, crédit du mode debug, journal,
+/// encadrement de la mise à jour), objets (transfert entre deux sauvegardes, autre onglet au milieu d'une opération) et sac
+/// des jeux (<see cref="SaveBag"/>).
 /// </summary>
 public sealed class InventoryServiceTests : IDisposable
 {
@@ -26,18 +26,20 @@ public sealed class InventoryServiceTests : IDisposable
     private const int MasterBall = 1, HyperBall = 2, SuperBall = 3, PokeBall = 4, BeastBall = 851; // Ultra Ball des Ultra-Chimères : 7e génération
     private const int Potion = 17, SuperPotion = 26, RareCandy = 50, HealthFeather = 565; // Super Bonbon ; Plume Santé : 5e génération
 
-    private static byte[] Save(uint money = 100_000, int hours = 10, string ot = "Ludo", params (int Item, int Count)[] items)
+    private static byte[] Save(uint money = 100_000, int hours = 10, string ot = "Ludo", int battlePoints = 0, params (int Item, int Count)[] items)
     {
         var sav = new SAV5B2W2 { OT = ot, TID16 = 12345, SID16 = 54321, PlayedHours = hours, Money = money };
+        sav.BattleSubway.BP = battlePoints;
         sav.SetBoxSlotAtIndex(SaveSessionTests.CreatePk5(25, 5, ot), 0, 0);
         if (items.Length > 0)
             SaveSessionTests.GiveItems(sav, items);
         return sav.Write().ToArray();
     }
 
-    private async Task<int> Store(string owner = "sacha", uint money = 100_000, string ot = "Ludo", params (int Item, int Count)[] items)
+    private async Task<int> Store(string owner = "sacha", uint money = 100_000, string ot = "Ludo", int battlePoints = 0,
+        params (int Item, int Count)[] items)
     {
-        Assert.True((await _saves.AddAsync(owner, $"{ot}.sav", Save(money, ot: ot, items: items))).Ok);
+        Assert.True((await _saves.AddAsync(owner, $"{ot}.sav", Save(money, ot: ot, battlePoints: battlePoints, items: items))).Ok);
         return (await _saves.ListAsync(owner)).Single(s => s.TrainerName == ot).Id;
     }
 
@@ -49,9 +51,6 @@ public sealed class InventoryServiceTests : IDisposable
         return SaveBag.ReadItems(sav!);
     }
 
-    private async Task<Dictionary<int, int>> InventoryItems(string owner = "sacha") =>
-        (await _inventory.GetItemsAsync(owner)).ToDictionary(b => b.ItemId, b => b.Count);
-
     private async Task<uint> StoredMoney(int saveId)
     {
         using var db = _db.NewContext();
@@ -60,33 +59,46 @@ public sealed class InventoryServiceTests : IDisposable
         return sav!.Money;
     }
 
+    /// <summary>Envoie ces objets du sac de <paramref name="from"/> à celui de <paramref name="to"/> (transfert direct).</summary>
+    private Task<ItemTransferResult> Send(int from, int to, Dictionary<int, int> items, string owner = "sacha") =>
+        _inventory.TransferBetweenSavesAsync(owner, from, to, [.. items.Select(i => new SaveItemMove(from, BagPlace.Bag, BagPlace.Bag, i.Key, i.Value))]);
+
+    /// <summary>Un achat de <paramref name="price"/> payé par la sauvegarde (un parc, pour le journal), qui réussit ou non.</summary>
+    private Task<Payment> Pay(int saveId, long price, string owner = "sacha", string? refusal = null) =>
+        _inventory.PayAsync(owner, saveId, price, WalletOperationKind.BuyPark, _ => Task.FromResult(new Purchase(refusal, "Nouveau parc : Plage")));
+
+    private static string Receipt(string label, long left) =>
+        $"Payé par « {label} », il lui reste {InventoryService.FormatMoney(left)}. Télécharge-la depuis « Mes sauvegardes » " +
+        "et remets-la dans ton jeu : il a toujours cet argent.";
+
+    // ---------- Argent et PCo ----------
+
     [Fact]
-    public async Task Withdraw_MovesMoneyFromTheStoredSaveToTheWallet()
+    public async Task Pay_TakesTheMoneyFromTheChosenSave()
     {
         var id = await Store();
-        Assert.Equal(100_000, (await _inventory.ListMoneySourcesAsync("sacha")).Single().Money);
-        Assert.Equal("Ludo.sav", (await _inventory.ListMoneySourcesAsync("sacha")).Single().FileName);
-        Assert.Equal("Jeu de génération 5 — Ludo · Ludo.sav", (await _inventory.ListItemSourcesAsync("sacha")).Single().LabelAndFile);
+        var totals = await _inventory.MoneyAsync("sacha");
+        var save = Assert.Single(totals.Saves);
+        Assert.Equal((100_000L, "Ludo.sav", "Jeu de génération 5 — Ludo · Ludo.sav"), (totals.Money, save.FileName, save.LabelAndFile));
 
-        var result = await _inventory.WithdrawFromSaveAsync("sacha", id, 30_000);
-        Assert.Equal(new WithdrawResult(true, $"{InventoryService.FormatMoney(30_000)} retirés de « Jeu de génération 5 — Ludo ». " +
-            $"Solde : {InventoryService.FormatMoney(30_000)}.", 30_000), result);
+        Assert.Equal(new Payment(null, Receipt("Jeu de génération 5 — Ludo", 70_000)), await Pay(id, 30_000));
 
         Assert.Equal(70_000u, await StoredMoney(id));
-        Assert.Equal(30_000, await _inventory.GetBalanceAsync("sacha"));
-        Assert.Equal(0, await _inventory.GetBalanceAsync("ondine"));
+        Assert.Equal(70_000, await _inventory.TotalMoneyAsync("sacha")); // colonne recopiée du fichier
+        Assert.Equal(0, await _inventory.TotalMoneyAsync("ondine"));
 
         var op = Assert.Single(await _inventory.ListOperationsAsync("sacha"));
-        Assert.Equal((WalletOperationKind.WithdrawFromSave, 30_000L, 30_000L), (op.Kind, op.Amount, op.BalanceAfter));
+        Assert.Equal((WalletOperationKind.BuyPark, -30_000L, 70_000L, "Nouveau parc : Plage"), (op.Kind, op.Amount, op.BalanceAfter, op.Details));
+        Assert.Equal(("Jeu de génération 5 — Ludo", "Ludo.sav"), (op.SaveName, op.SaveFileName));
 
         var info = Assert.Single(await _saves.ListAsync("sacha"));
         Assert.True(info.ModifiedOnServer);
         Assert.True(info.MustDownloadBeforeUpdate);
         Assert.Equal(30_000, info.WithdrawnOnServer);
-        Assert.Single(Directory.GetFiles(_db.BackupRoot, "*retrait-avant*", SearchOption.AllDirectories));
-        Assert.Single(Directory.GetFiles(_db.BackupRoot, "*retrait-apres*", SearchOption.AllDirectories));
+        Assert.Single(Directory.GetFiles(_db.BackupRoot, "*paiement-avant*", SearchOption.AllDirectories));
+        Assert.Single(Directory.GetFiles(_db.BackupRoot, "*paiement-apres*", SearchOption.AllDirectories));
 
-        // Supprimer sans télécharger perdrait le retrait (absent du jeu) : refusé tant que la version modifiée n'est pas rendue.
+        // Supprimer sans télécharger perdrait le paiement (absent du jeu) : refusé tant que la version modifiée n'est pas rendue.
         var refused = await _saves.DeleteWithoutDownloadAsync("sacha", id);
         Assert.Equal(StoreStatus.ModifiedOnServer, refused.Status);
         Assert.StartsWith($"Un retrait de {InventoryService.FormatMoney(30_000)} a modifié cette sauvegarde sur le serveur", refused.Message);
@@ -95,46 +107,58 @@ public sealed class InventoryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Withdrawals_Accumulate_AcrossSaves()
+    public async Task Totals_AddUpTheMoneyAndBattlePoints_OfThePlayersOwnSaves()
     {
-        var first = await Store(money: 50_000);
-        var second = await Store(money: 80_000, ot: "Pierre");
+        var first = await Store(money: 50_000, battlePoints: 120);
+        var second = await Store(money: 80_000, ot: "Pierre", battlePoints: 30);
+        Assert.True((await _saves.AddAsync("sacha", "rouge.sav", RedFile(bag: [], pc: []))).Ok); // pas de PCo en 1re génération
+        await Store(owner: "ondine", money: 999_999, ot: "Ondine", battlePoints: 500);
 
-        Assert.True((await _inventory.WithdrawFromSaveAsync("sacha", first, 10_000)).Ok);
-        Assert.True((await _inventory.WithdrawFromSaveAsync("sacha", second, 80_000)).Ok);
-        Assert.True((await _inventory.WithdrawFromSaveAsync("sacha", first, 5_000)).Ok);
+        var totals = await _inventory.MoneyAsync("sacha");
+        var redMoney = totals.Saves.Single(s => s.FileName == "rouge.sav").Money;
+        Assert.Equal(130_000 + redMoney, totals.Money);
+        Assert.Equal(150, totals.BattlePoints);
+        Assert.Equal([first, second], totals.Saves.Where(s => s.BattlePoints is not null).Select(s => s.SaveId)); // ordre d'arrivée
+        Assert.Null(totals.Saves.Single(s => s.FileName == "rouge.sav").BattlePoints);
+        Assert.Equal(totals.Money, await _inventory.TotalMoneyAsync("sacha"));
 
-        Assert.Equal(95_000, await _inventory.GetBalanceAsync("sacha"));
-        Assert.Equal((35_000u, 0u), (await StoredMoney(first), await StoredMoney(second)));
-        Assert.Equal([95_000L, 90_000L, 10_000L], (await _inventory.ListOperationsAsync("sacha")).Select(o => o.BalanceAfter)); // plus récent d'abord
-        Assert.Equal(15_000, (await _saves.ListAsync("sacha")).Single(s => s.Id == first).WithdrawnOnServer);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-5)]
-    [InlineData(100_001)]
-    public async Task Withdraw_RefusesInvalidAmounts(long amount)
-    {
-        var id = await Store();
-        var result = await _inventory.WithdrawFromSaveAsync("sacha", id, amount);
-        var expected = amount > 0
-            ? $"« Jeu de génération 5 — Ludo » ne contient que {InventoryService.FormatMoney(100_000)}."
-            : "Le montant doit être supérieur à 0.";
-        Assert.Equal(new WithdrawResult(false, expected), result);
-        Assert.Equal(100_000u, await StoredMoney(id));
-        Assert.Equal(0, await _inventory.GetBalanceAsync("sacha"));
-        Assert.Empty(await _inventory.ListOperationsAsync("sacha"));
-        Assert.False(Assert.Single(await _saves.ListAsync("sacha")).ModifiedOnServer);
+        // Après deux paiements, les colonnes suivent les fichiers.
+        Assert.True((await Pay(first, 10_000)).Ok);
+        Assert.True((await Pay(second, 80_000)).Ok);
+        Assert.Equal([40_000L, 0L], (await _inventory.MoneyAsync("sacha")).Saves.Where(s => s.BattlePoints is not null).Select(s => s.Money));
+        Assert.Equal([0L, 40_000L], (await _inventory.ListOperationsAsync("sacha")).Select(o => o.BalanceAfter)); // plus récent d'abord
     }
 
     [Fact]
-    public async Task Withdraw_RefusesSomeoneElsesSave()
+    public async Task Pay_RefusesMoreThanTheSaveHolds_AndAPurchaseRefused_CancelsThePayment()
+    {
+        var id = await Store();
+        var bought = false;
+        var tooMuch = await _inventory.PayAsync("sacha", id, 100_001, WalletOperationKind.BuyPark, _ =>
+        {
+            bought = true;
+            return Task.FromResult(new Purchase(null));
+        });
+        Assert.Equal(new Payment($"Il te faut {InventoryService.FormatMoney(100_001)}, « Jeu de génération 5 — Ludo » ne contient que " +
+                                 $"{InventoryService.FormatMoney(100_000)} : il manque {InventoryService.FormatMoney(1)}."), tooMuch);
+        Assert.False(bought);
+
+        Assert.Equal(new Payment("Tu as déjà un parc « Plage »."), await Pay(id, 1_000, refusal: "Tu as déjà un parc « Plage »."));
+
+        Assert.Equal(100_000u, await StoredMoney(id));
+        Assert.Equal(100_000, await _inventory.TotalMoneyAsync("sacha"));
+        Assert.Empty(await _inventory.ListOperationsAsync("sacha"));
+        Assert.False(Assert.Single(await _saves.ListAsync("sacha")).ModifiedOnServer);
+        Assert.Equal(new Payment(null, Receipt("Jeu de génération 5 — Ludo", 0)), await Pay(id, 100_000)); // tout payer est permis
+    }
+
+    [Fact]
+    public async Task Pay_RefusesSomeoneElsesSave()
     {
         var id = await Store(owner: "ondine");
-        Assert.Equal(new WithdrawResult(false, "Cette sauvegarde n'existe plus."), await _inventory.WithdrawFromSaveAsync("sacha", id, 1_000));
+        Assert.Equal(new Payment("Cette sauvegarde n'existe plus."), await Pay(id, 1_000));
         Assert.Equal(100_000u, await StoredMoney(id));
-        Assert.Equal(0, await _inventory.GetBalanceAsync("sacha"));
+        Assert.Empty(await _inventory.ListOperationsAsync("ondine"));
     }
 
     [Fact]
@@ -143,15 +167,35 @@ public sealed class InventoryServiceTests : IDisposable
         var mine = await Store(items: [(PokeBall, 3)]);
         await Store(owner: "ondine", ot: "Ondine", items: [(PokeBall, 5)]);
 
-        Assert.Equal(mine, Assert.Single(await _inventory.ListMoneySourcesAsync("sacha")).SaveId);
+        Assert.Equal(mine, Assert.Single((await _inventory.MoneyAsync("sacha")).Saves).SaveId);
         Assert.Equal(mine, Assert.Single(await _inventory.ListItemSourcesAsync("sacha")).SaveId);
     }
 
     [Fact]
-    public async Task AfterAWithdrawal_UpdateNeedsADownload_ThenMorePlayTime()
+    public async Task Credit_AddsMoney_UpToTheMaximumOfTheGame()
+    {
+        var id = await Store(money: 9_990_000);
+
+        Assert.Equal(new Payment(null, $"{InventoryService.FormatMoney(9_999)} ajoutés à « Jeu de génération 5 — Ludo » : {InventoryService.FormatMoney(9_999_999)}."),
+            await _inventory.CreditAsync("sacha", id, 100_000, "Mode debug"));
+        Assert.Equal(9_999_999u, await StoredMoney(id));
+        var op = Assert.Single(await _inventory.ListOperationsAsync("sacha"));
+        Assert.Equal((WalletOperationKind.DebugCredit, 9_999L, 9_999_999L, "Mode debug"), (op.Kind, op.Amount, op.BalanceAfter, op.Details));
+        var info = Assert.Single(await _saves.ListAsync("sacha"));
+        Assert.True(info.MustDownloadBeforeUpdate);
+        Assert.Equal("une modification", info.ServerChanges);
+
+        Assert.Equal(new Payment($"« Jeu de génération 5 — Ludo » a déjà le maximum de son jeu ({InventoryService.FormatMoney(9_999_999)})."),
+            await _inventory.CreditAsync("sacha", id, 100_000, "Mode debug"));
+        Assert.Equal(new Payment("Cette sauvegarde n'existe plus."), await _inventory.CreditAsync("ondine", id, 10_000, "Mode debug"));
+        Assert.Single(await _inventory.ListOperationsAsync("sacha"));
+    }
+
+    [Fact]
+    public async Task AfterAPayment_UpdateNeedsADownload_ThenMorePlayTime()
     {
         var id = await Store();
-        await _inventory.WithdrawFromSaveAsync("sacha", id, 40_000);
+        await Pay(id, 40_000);
 
         // 1. Pas encore téléchargée : bloqué, même avec une partie plus avancée.
         var blocked = await _saves.UpdateAsync("sacha", id, "b2.sav", Save(money: 100_000, hours: 12));
@@ -169,12 +213,13 @@ public sealed class InventoryServiceTests : IDisposable
         Assert.Equal(StoreStatus.ModifiedOnServer, (await _saves.UpdateAsync("sacha", id, "b2.sav", Save(money: 100_000, hours: 3), acceptOlder: true)).Status);
         Assert.Equal(60_000u, await StoredMoney(id));
 
-        // 4. Une partie plus avancée passe, et tout redevient normal.
-        Assert.True((await _saves.UpdateAsync("sacha", id, "b2.sav", Save(money: 65_000, hours: 11))).Ok);
+        // 4. Une partie plus avancée passe, et tout redevient normal (l'argent du fichier envoyé compte).
+        Assert.True((await _saves.UpdateAsync("sacha", id, "b2.sav", Save(money: 65_000, hours: 11, battlePoints: 7))).Ok);
         var info = Assert.Single(await _saves.ListAsync("sacha"));
         Assert.False(info.ModifiedOnServer);
         Assert.Equal(0, info.WithdrawnOnServer);
         Assert.Equal(65_000u, await StoredMoney(id));
+        Assert.Equal((65_000L, 7L), ((await _inventory.MoneyAsync("sacha")).Money, (await _inventory.MoneyAsync("sacha")).BattlePoints));
     }
 
     [Fact]
@@ -183,7 +228,7 @@ public sealed class InventoryServiceTests : IDisposable
         var original = Save(money: 100_000, hours: 10);
         Assert.True((await _saves.AddAsync("sacha", "b2.sav", original)).Ok);
         var id = Assert.Single(await _saves.ListAsync("sacha")).Id;
-        await _inventory.WithdrawFromSaveAsync("sacha", id, 40_000);
+        await Pay(id, 40_000);
         var returned = (await _saves.DeleteAsync("sacha", id))!.Value.Data; // version modifiée, rendue au joueur
 
         // L'original (même temps de jeu, argent intact) est refusé, pour ce compte comme pour un autre ; une copie plus ancienne aussi.
@@ -208,12 +253,12 @@ public sealed class InventoryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ANewWithdrawal_AfterDownload_BlocksTheUpdateAgain()
+    public async Task ANewPayment_AfterDownload_BlocksTheUpdateAgain()
     {
         var id = await Store();
-        await _inventory.WithdrawFromSaveAsync("sacha", id, 10_000);
+        await Pay(id, 10_000);
         await _saves.DownloadAsync("sacha", id);
-        await _inventory.WithdrawFromSaveAsync("sacha", id, 10_000);
+        await Pay(id, 10_000);
 
         var info = Assert.Single(await _saves.ListAsync("sacha"));
         Assert.True(info.MustDownloadBeforeUpdate); // la version téléchargée n'est plus la bonne
@@ -221,13 +266,13 @@ public sealed class InventoryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeletingTheSave_KeepsTheJournalAndTheWallet()
+    public async Task DeletingTheSave_KeepsTheJournal()
     {
         var id = await Store();
-        await _inventory.WithdrawFromSaveAsync("sacha", id, 25_000);
+        await Pay(id, 25_000);
         Assert.NotNull(await _saves.DeleteAsync("sacha", id));
 
-        Assert.Equal(25_000, await _inventory.GetBalanceAsync("sacha"));
+        Assert.Equal(0, await _inventory.TotalMoneyAsync("sacha"));
         var op = Assert.Single(await _inventory.ListOperationsAsync("sacha"));
         Assert.Equal(("Jeu de génération 5 — Ludo", "Ludo.sav"), (op.SaveName, op.SaveFileName)); // le fichier reste aussi
         using var db = _db.NewContext();
@@ -238,11 +283,11 @@ public sealed class InventoryServiceTests : IDisposable
     public async Task ConcurrentChange_IsDetected()
     {
         var id = await Store();
-        // Simule un autre onglet : la sauvegarde change entre la lecture et l'écriture du retrait.
+        // Simule un autre onglet : la sauvegarde change entre la lecture et l'écriture.
         using (var db = _db.NewContext())
         {
             var save = await db.StoredSaves.SingleAsync();
-            await _inventory.WithdrawFromSaveAsync("sacha", id, 1_000); // « l'autre onglet » passe en premier
+            await Pay(id, 1_000); // « l'autre onglet » passe en premier
             save.FileName = "autre.sav";
             save.Version++;
             await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db.SaveChangesAsync());
@@ -250,125 +295,22 @@ public sealed class InventoryServiceTests : IDisposable
         Assert.Equal(99_000u, await StoredMoney(id));
     }
 
-    // ---------- Pokéballs (et objets en général) ----------
-
     [Fact]
-    public async Task WithdrawBalls_MovesThemFromTheBagToTheInventory()
+    public async Task Pay_FromASaveChangedInAnotherTabMeanwhile_IsRefused_AndChangesNothing()
     {
-        var id = await Store(items: [(PokeBall, 20), (HyperBall, 5)]);
-        var source = Assert.Single(await _inventory.ListItemSourcesAsync("sacha"));
-        Assert.Null(source.Unsupported);
-        Assert.Equal((25, 999), (source.Total(ItemCategory.Balls), source.Capacity[PokeBall]));
-        Assert.False(source.Capacity.ContainsKey(BeastBall));
+        var id = await Store();
+        var bought = false;
 
-        var result = await _inventory.WithdrawItemsAsync("sacha", id, new Dictionary<int, int> { [PokeBall] = 15, [HyperBall] = 5, [SuperBall] = 0 });
-        Assert.True(result.Ok, result.Message);
-
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 5 }, await StoredItems(id)); // plus de Hyper Ball dans le sac
-        Assert.Equal(new Dictionary<int, int> { [HyperBall] = 5, [PokeBall] = 15 }, await InventoryItems());
-        Assert.Empty(await InventoryItems("ondine"));
-        Assert.Equal(["Hyper Ball", "Poké Ball"], (await _inventory.GetItemsAsync("sacha")).Select(b => b.Name));
-
-        var op = Assert.Single(await _inventory.ListOperationsAsync("sacha"));
-        Assert.Equal((WalletOperationKind.WithdrawItemsFromSave, 0L, "5 × Hyper Ball, 15 × Poké Ball"), (op.Kind, op.Amount, op.Details));
-
-        var info = Assert.Single(await _saves.ListAsync("sacha"));
-        Assert.True(info.MustDownloadBeforeUpdate);
-        Assert.True(info.ItemsChangedOnServer);
-        Assert.Equal("un transfert d'objets", info.ServerChanges);
-        Assert.Single(Directory.GetFiles(_db.BackupRoot, "*retrait-objets-avant*", SearchOption.AllDirectories));
-        Assert.Single(Directory.GetFiles(_db.BackupRoot, "*retrait-objets-apres*", SearchOption.AllDirectories));
-    }
-
-    [Fact]
-    public async Task WithdrawBalls_RefusesMoreThanTheBagHolds_AndChangesNothing()
-    {
-        var id = await Store(items: [(PokeBall, 10)]);
-        async Task Refused(string expected, Dictionary<int, int> quantities, string owner = "sacha") =>
-            Assert.Equal(new ItemTransferResult(false, expected), await _inventory.WithdrawItemsAsync(owner, id, quantities));
-        await Refused("Le sac ne contient que 10 × Poké Ball.", new() { [PokeBall] = 11 });
-        await Refused("Le sac ne contient que 0 × Master Ball.", new() { [PokeBall] = 5, [MasterBall] = 1 });
-        await Refused("Les quantités ne peuvent pas être négatives.", new() { [PokeBall] = -1 });
-        await Refused("Choisis au moins un objet.", []);
-        await Refused("Cette sauvegarde n'existe plus.", new() { [PokeBall] = 1 }, owner: "ondine"); // pas sa sauvegarde
-
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 10 }, await StoredItems(id));
-        Assert.Empty(await InventoryItems());
-        Assert.Empty(await _inventory.ListOperationsAsync("sacha"));
-        Assert.False(Assert.Single(await _saves.ListAsync("sacha")).ModifiedOnServer);
-    }
-
-    [Fact]
-    public async Task WithdrawingAnItemAlreadyInTheInventory_AddsToIt_ForThatPlayerOnly()
-    {
-        using (var db = _db.NewContext())
+        var result = await _db.Inventory(new BumpSaveVersionBeforeWrite()).PayAsync("sacha", id, 1_000, WalletOperationKind.BuyPark, _ =>
         {
-            db.OwnedItems.Add(new OwnedItem { OwnerId = "ondine", ItemId = PokeBall, Count = 7 });
-            await db.SaveChangesAsync();
-        }
-        var id = await Store(items: [(PokeBall, 20)]);
+            bought = true;
+            return Task.FromResult(new Purchase(null));
+        });
 
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", id, new Dictionary<int, int> { [PokeBall] = 5 })).Ok);
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", id, new Dictionary<int, int> { [PokeBall] = 3 })).Ok);
-
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 8 }, await InventoryItems());
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 7 }, await InventoryItems("ondine"));
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 12 }, await StoredItems(id));
-    }
-
-    [Fact]
-    public async Task Deposit_OfItemsUsedFromAnotherTabMeanwhile_IsRefused_AndChangesNothing()
-    {
-        var source = await Store(items: [(PokeBall, 10)], ot: "Pierre");
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", source, new Dictionary<int, int> { [PokeBall] = 10 })).Ok);
-        var b2 = await Store(items: [(PokeBall, 1)]);
-
-        // L'autre onglet dépose les Poké Ball entre la vérification de l'inventaire et son débit.
-        var result = await _db.Inventory(new DrainOwnedItemsBeforeDebit()).DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [PokeBall] = 4 });
-
-        Assert.False(result.Ok);
-        Assert.Equal("Ton inventaire ne contient plus assez de Poké Ball (utilisé depuis un autre onglet ?).", result.Message);
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 1 }, await StoredItems(b2)); // transaction annulée : sac inchangé
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 10 }, await InventoryItems());
-        Assert.Equal([WalletOperationKind.WithdrawItemsFromSave], (await _inventory.ListOperationsAsync("sacha")).Select(o => o.Kind));
-        Assert.False((await _saves.ListAsync("sacha")).Single(s => s.Id == b2).ModifiedOnServer);
-    }
-
-    [Fact]
-    public async Task Withdraw_FromASaveChangedInAnotherTabMeanwhile_IsRefused_AndChangesNothing()
-    {
-        var id = await Store(items: [(PokeBall, 10)]);
-
-        // L'autre onglet enregistre une nouvelle version de la sauvegarde entre sa lecture et son écriture.
-        var result = await _db.Inventory(new BumpSaveVersionBeforeWrite()).WithdrawItemsAsync("sacha", id, new Dictionary<int, int> { [PokeBall] = 4 });
-
-        Assert.False(result.Ok);
-        Assert.Equal(StoredSaveService.ConflictResult().Message, result.Message);
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 10 }, await StoredItems(id));
-        Assert.Empty(await InventoryItems());
+        Assert.Equal(new Payment(StoredSaveService.ConflictResult().Message), result);
+        Assert.False(bought);
+        Assert.Equal(100_000u, await StoredMoney(id));
         Assert.Empty(await _inventory.ListOperationsAsync("sacha"));
-        Assert.False(Assert.Single(await _saves.ListAsync("sacha")).ModifiedOnServer);
-    }
-
-    /// <summary>Vide l'inventaire juste avant son débit conditionnel (« un autre onglet a utilisé ces objets »), une seule fois.</summary>
-    private sealed class DrainOwnedItemsBeforeDebit : DbCommandInterceptor
-    {
-        private bool _done;
-
-        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
-            InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            var isDebit = command.CommandText.StartsWith("UPDATE \"OwnedItems\"", StringComparison.Ordinal) && command.CommandText.Contains(">=");
-            if (!_done && isDebit)
-            {
-                _done = true;
-                await using var drain = command.Connection!.CreateCommand();
-                drain.Transaction = command.Transaction;
-                drain.CommandText = "UPDATE \"OwnedItems\" SET \"Count\" = 0";
-                await drain.ExecuteNonQueryAsync(cancellationToken);
-            }
-            return result;
-        }
     }
 
     /// <summary>
@@ -392,31 +334,18 @@ public sealed class InventoryServiceTests : IDisposable
         }
     }
 
+    // ---------- Pokéballs (et objets en général) ----------
+
     [Fact]
-    public async Task DepositBalls_MovesThemFromTheInventoryToAnotherGame()
+    public async Task ItemSource_ReadsTheBagOfTheSave()
     {
-        // Retirées de Platine, déposées dans Noir 2 : une Super Ball est le même objet d'un jeu à l'autre.
-        Assert.True((await _saves.AddAsync("sacha", "platine.sav", SaveSessionTests.CreatePlatinumSave())).Ok);
-        var platine = (await _saves.ListAsync("sacha")).Single().Id;
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", platine, new Dictionary<int, int> { [SuperBall] = 15, [PokeBall] = 10 })).Ok);
-        var b2 = await Store(items: [(PokeBall, 3)]);
-
-        var result = await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [SuperBall] = 15, [PokeBall] = 4 });
-        Assert.True(result.Ok, result.Message);
-
-        Assert.Equal(new Dictionary<int, int> { [SuperBall] = 15, [PokeBall] = 7 }, await StoredItems(b2));
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 6 }, await InventoryItems()); // la ligne des Super Ball a disparu
-        using (var db = _db.NewContext())
-            Assert.Equal(1, await db.OwnedItems.CountAsync());
-
-        Assert.Equal([WalletOperationKind.DepositItemsToSave, WalletOperationKind.WithdrawItemsFromSave],
-            (await _inventory.ListOperationsAsync("sacha")).Select(o => o.Kind));
-        var info = (await _saves.ListAsync("sacha")).Single(s => s.Id == b2);
-        Assert.True(info.MustDownloadBeforeUpdate); // le joueur doit la télécharger pour avoir ses Balls
-
-        // Copies de sécurité du dépôt : Noir 2 avant (3 Poké Ball) et après.
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 3 }, SaveBag.ReadItems(Backup("depot-objets-avant")));
-        Assert.Equal(new Dictionary<int, int> { [SuperBall] = 15, [PokeBall] = 7 }, SaveBag.ReadItems(Backup("depot-objets-apres")));
+        await Store(items: [(PokeBall, 20), (HyperBall, 5)]);
+        var source = Assert.Single(await _inventory.ListItemSourcesAsync("sacha"));
+        Assert.Null(source.Unsupported);
+        Assert.Equal((25, 999), (source.Total(ItemCategory.Balls), source.Capacity[PokeBall]));
+        Assert.False(source.Capacity.ContainsKey(BeastBall));
+        Assert.Equal(["Hyper Ball", "Poké Ball"], source.Items.Select(b => b.Name));
+        Assert.Equal("Jeu de génération 5 — Ludo · Ludo.sav", source.LabelAndFile);
     }
 
     /// <summary>La copie de sécurité d'une sauvegarde de Sacha (une seule par suffixe dans le test), relue.</summary>
@@ -428,43 +357,51 @@ public sealed class InventoryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DepositBalls_RefusesWhatTheGameCannotTake()
+    public async Task SuperBalls_GoFromPlatinumToBlack2()
+    {
+        // Une Super Ball est le même objet d'un jeu à l'autre.
+        var platine = await StorePlatinum();
+        var b2 = await Store(items: [(PokeBall, 3)]);
+
+        var result = await Send(platine, b2, new() { [SuperBall] = 15, [PokeBall] = 4 });
+        Assert.True(result.Ok, result.Message);
+
+        Assert.Equal(new Dictionary<int, int> { [SuperBall] = 15, [PokeBall] = 7 }, await StoredItems(b2));
+        Assert.True((await _saves.ListAsync("sacha")).Single(s => s.Id == b2).MustDownloadBeforeUpdate); // pour avoir ses Balls
+
+        // Copies de sécurité du transfert : Noir 2 avant (3 Poké Ball) et après.
+        SaveFile Black2(string suffix) => Directory.GetFiles(Path.Combine(_db.BackupRoot, "sacha"), $"*_stockee-{suffix}.*")
+            .Select(f => SaveUtil.TryGetSaveFile(File.ReadAllBytes(f), out var sav, f) ? sav! : throw new InvalidDataException(f))
+            .Single(s => s.Generation == 5);
+        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 3 }, SaveBag.ReadItems(Black2("transfert-objets-avant")));
+        Assert.Equal(new Dictionary<int, int> { [SuperBall] = 15, [PokeBall] = 7 }, SaveBag.ReadItems(Black2("transfert-objets-apres")));
+    }
+
+    [Fact]
+    public async Task Balls_RefusesWhatTheGameCannotTake()
     {
         var source = await Store(items: [(PokeBall, 50)], ot: "Pierre");
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", source, new Dictionary<int, int> { [PokeBall] = 50 })).Ok);
-        using (var db = _db.NewContext())
-        {
-            db.OwnedItems.Add(new OwnedItem { OwnerId = "sacha", ItemId = BeastBall, Count = 3 }); // venue de Soleil / Lune
-            await db.SaveChangesAsync();
-        }
         var b2 = await Store(items: [(PokeBall, 990)]);
 
-        var unknown = await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [BeastBall] = 1 });
-        Assert.False(unknown.Ok);
-        Assert.Contains("n'existe pas", unknown.Message);
-        Assert.Equal(new ItemTransferResult(false, "Poké Ball : le sac en contient déjà 990 et en accepte 999 au plus (9 de plus)."),
-            await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [PokeBall] = 10 }));
-        Assert.Equal(new ItemTransferResult(false, "Ton inventaire ne contient que 0 × Hyper Ball."),
-            await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [HyperBall] = 1 })); // pas dans l'inventaire
-        Assert.Equal(new ItemTransferResult(false, "Ton inventaire ne contient que 50 × Poké Ball."),
-            await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [PokeBall] = 51 })); // plus que l'inventaire
-
+        Assert.Contains("n'existe pas", SaveBag.Deposit(new SAV5B2W2(), new Dictionary<int, int> { [BeastBall] = 1 }, i => $"{i}", "Noir 2"));
+        Assert.Equal(new ItemTransferResult(false, "« Jeu de génération 5 — Ludo » : Poké Ball : le sac en contient déjà 990 et en accepte 999 au plus (9 de plus)."),
+            await Send(source, b2, new() { [PokeBall] = 10 }));
         Assert.Equal(new Dictionary<int, int> { [PokeBall] = 990 }, await StoredItems(b2));
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 50, [BeastBall] = 3 }, await InventoryItems());
         Assert.False((await _saves.ListAsync("sacha")).Single(s => s.Id == b2).ModifiedOnServer);
 
-        Assert.True((await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [PokeBall] = 9 })).Ok); // 999 tout juste
+        Assert.True((await Send(source, b2, new() { [PokeBall] = 9 })).Ok); // 999 tout juste
         Assert.Equal(new Dictionary<int, int> { [PokeBall] = 999 }, await StoredItems(b2));
     }
 
     [Fact]
-    public async Task AfterABallWithdrawal_TheOriginalFileIsRefused_EvenWithTheSameMoney()
+    public async Task AfterABallTransfer_TheOriginalFileIsRefused_EvenWithTheSameMoney()
     {
         // L'ancienne règle (temps de jeu égal et pas plus d'argent) aurait laissé passer l'original : seule l'empreinte le distingue.
         var original = Save(items: [(PokeBall, 20)]);
         Assert.True((await _saves.AddAsync("sacha", "b2.sav", original)).Ok);
         var id = Assert.Single(await _saves.ListAsync("sacha")).Id;
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", id, new Dictionary<int, int> { [PokeBall] = 20 })).Ok);
+        var platine = await StorePlatinum();
+        Assert.True((await Send(id, platine, new() { [PokeBall] = 20 })).Ok);
 
         var downloaded = (await _saves.DownloadAsync("sacha", id))!.Value.Data;
         var refused = await _saves.UpdateAsync("sacha", id, "b2.sav", original, acceptOlder: true);
@@ -476,17 +413,18 @@ public sealed class InventoryServiceTests : IDisposable
         Assert.NotNull(await _saves.DeleteAsync("sacha", id));
         Assert.Equal(StoreStatus.ModifiedOnServer, (await _saves.AddAsync("sacha", "b2.sav", original)).Status);
         Assert.True((await _saves.AddAsync("sacha", "b2.sav", Save(hours: 11))).Ok);
-        Assert.False(Assert.Single(await _saves.ListAsync("sacha")).ModifiedOnServer);
+        Assert.False((await _saves.ListAsync("sacha")).Single(s => s.FileName == "b2.sav").ModifiedOnServer);
     }
 
     [Fact]
     public async Task MoneyAndBalls_AreBothDescribed()
     {
         var id = await Store(items: [(PokeBall, 5)]);
-        await _inventory.WithdrawFromSaveAsync("sacha", id, 1_000);
-        await _inventory.WithdrawItemsAsync("sacha", id, new Dictionary<int, int> { [PokeBall] = 5 });
+        var other = await Store(ot: "Pierre");
+        await Pay(id, 1_000);
+        await Send(id, other, new() { [PokeBall] = 5 });
 
-        var info = Assert.Single(await _saves.ListAsync("sacha"));
+        var info = (await _saves.ListAsync("sacha")).Single(s => s.Id == id);
         Assert.Equal("un retrait de 1 000 ₽ et un transfert d'objets", new string(info.ServerChanges.Select(c => char.IsWhiteSpace(c) ? ' ' : c).ToArray()));
         Assert.Empty(await StoredItems(id));
         Assert.Equal(99_000u, await StoredMoney(id));
@@ -526,37 +464,35 @@ public sealed class InventoryServiceTests : IDisposable
         var id = await Store(items: [(PokeBall, 10), (Potion, 5), (RareCandy, 2)]);
         var source = Assert.Single(await _inventory.ListItemSourcesAsync("sacha"));
         Assert.Equal((10, 7), (source.Total(ItemCategory.Balls), source.Total(ItemCategory.Medicine)));
+        Assert.Equal([(PokeBall, ItemCategory.Balls), (Potion, ItemCategory.Medicine), (RareCandy, ItemCategory.Medicine)],
+            source.Items.Select(i => (i.ItemId, i.Category))); // Pokéballs d'abord, puis médicaments
+        var platine = await StorePlatinum();
 
-        var result = await _inventory.WithdrawItemsAsync("sacha", id, new Dictionary<int, int> { [RareCandy] = 1, [Potion] = 5, [PokeBall] = 4 });
+        var result = await Send(id, platine, new() { [RareCandy] = 1, [Potion] = 5, [PokeBall] = 4 });
         Assert.True(result.Ok, result.Message);
 
         Assert.Equal(new Dictionary<int, int> { [PokeBall] = 6, [RareCandy] = 1 }, await StoredItems(id));
-        var items = await _inventory.GetItemsAsync("sacha");
-        Assert.Equal([(PokeBall, ItemCategory.Balls), (Potion, ItemCategory.Medicine), (RareCandy, ItemCategory.Medicine)],
-            items.Select(i => (i.ItemId, i.Category))); // Pokéballs d'abord, puis médicaments
-        var op = Assert.Single(await _inventory.ListOperationsAsync("sacha"));
-        Assert.Equal((WalletOperationKind.WithdrawItemsFromSave, "4 × Poké Ball, 5 × Potion, 1 × Super Bonbon"), (op.Kind, op.Details));
-        Assert.Equal("un transfert d'objets", Assert.Single(await _saves.ListAsync("sacha")).ServerChanges);
+        var op = (await _inventory.ListOperationsAsync("sacha")).Single(o => o.SaveFileName == "Ludo.sav");
+        Assert.EndsWith(" : 4 × Poké Ball, 5 × Potion, 1 × Super Bonbon", op.Details);
+        Assert.Equal("un transfert d'objets", (await _saves.ListAsync("sacha")).Single(s => s.Id == id).ServerChanges);
     }
 
     [Fact]
     public async Task Medicine_GoesFromPlatinumToBlack2_ButNotTheOtherWayForUnknownItems()
     {
-        Assert.True((await _saves.AddAsync("sacha", "platine.sav", SaveSessionTests.CreatePlatinumSave())).Ok);
-        var platine = (await _saves.ListAsync("sacha")).Single().Id;
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", platine, new Dictionary<int, int> { [Potion] = 10, [SuperPotion] = 5 })).Ok);
-
+        var platine = await StorePlatinum();
         var b2 = await Store(items: [(Potion, 1), (HealthFeather, 4)]);
-        Assert.True((await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [Potion] = 7, [SuperPotion] = 5 })).Ok);
+        Assert.True((await Send(platine, b2, new() { [Potion] = 7, [SuperPotion] = 5 })).Ok);
         Assert.Equal(new Dictionary<int, int> { [Potion] = 8, [SuperPotion] = 5, [HealthFeather] = 4 }, await StoredItems(b2));
 
         // La Plume Santé n'existe qu'à partir de la 5e génération : Platine la refuse.
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", b2, new Dictionary<int, int> { [HealthFeather] = 4 })).Ok);
+        var platineBefore = await StoredItems(platine);
         Assert.False((await _inventory.ListItemSourcesAsync("sacha")).Single(s => s.SaveId == platine).Capacity.ContainsKey(HealthFeather));
-        var refused = await _inventory.DepositItemsAsync("sacha", platine, new Dictionary<int, int> { [HealthFeather] = 1, [Potion] = 1 });
+        var refused = await Send(b2, platine, new() { [HealthFeather] = 1, [Potion] = 1 });
         Assert.False(refused.Ok);
         Assert.Contains("n'existe pas", refused.Message);
-        Assert.Equal(new Dictionary<int, int> { [Potion] = 3, [HealthFeather] = 4 }, await InventoryItems()); // rien n'a bougé
+        Assert.Equal(platineBefore, await StoredItems(platine)); // rien n'a bougé
+        Assert.Equal(new Dictionary<int, int> { [Potion] = 8, [SuperPotion] = 5, [HealthFeather] = 4 }, await StoredItems(b2));
     }
 
     [Fact]
@@ -598,30 +534,25 @@ public sealed class InventoryServiceTests : IDisposable
     [Fact]
     public async Task Machines_AreStoredByMove_AndGoBackAsTheMachineOfTheTargetGame()
     {
-        Assert.True((await _saves.AddAsync("sacha", "platine.sav", SaveSessionTests.CreatePlatinumSave())).Ok);
-        var platine = (await _saves.ListAsync("sacha")).Single().Id;
+        var platine = await StorePlatinum();
         var source = (await _inventory.ListItemSourcesAsync("sacha")).Single();
         Assert.Equal(7, source.Total(ItemCategory.Machines)); // les CS n'apparaissent pas
         Assert.Equal(("CT26", "CT01"), (source.MachineLabels[EarthquakeTM], source.MachineLabels[FocusPunchTM]));
-
-        var result = await _inventory.WithdrawItemsAsync("sacha", platine,
-            new Dictionary<int, int> { [EarthquakeTM] = 1, [FocusPunchTM] = 2, [ToxicTM] = 3, [PokeBall] = 1 });
-        Assert.True(result.Ok, result.Message);
-        var items = await _inventory.GetItemsAsync("sacha");
-        Assert.Equal([(PokeBall, "Poké Ball"), (FocusPunchTM, "Mitra-Poing"), (EarthquakeTM, "Séisme"), (ToxicTM, "Toxik")],
-            items.Select(i => (i.ItemId, i.Name))); // Pokéballs, puis CT dans l'ordre alphabétique des capacités
-        Assert.All(items.Skip(1), i => Assert.Equal(ItemCategory.Machines, i.Category));
-        Assert.Equal("images/objets/ct-ground.png", items.Single(i => i.ItemId == EarthquakeTM).SpriteUrl);
-        Assert.Equal("1 × Poké Ball, 2 × CT/DT Mitra-Poing, 1 × CT/DT Séisme, 3 × CT/DT Toxik",
-            (await _inventory.ListOperationsAsync("sacha")).Single().Details);
+        var order = source.Items.Select(i => i.ItemId).ToList();
+        Assert.True(order.IndexOf(PokeBall) < order.IndexOf(FocusPunchTM)); // Pokéballs, puis CT dans l'ordre alphabétique des capacités
+        Assert.True(order.IndexOf(FocusPunchTM) < order.IndexOf(EarthquakeTM) && order.IndexOf(EarthquakeTM) < order.IndexOf(ToxicTM));
+        Assert.Equal(("Séisme", "images/objets/ct-ground.png"), source.Items.Single(i => i.ItemId == EarthquakeTM) is var e ? (e.Name, e.SpriteUrl) : default);
+        Assert.All(source.Items.Where(i => i.ItemId is var id && (id == FocusPunchTM || id == ToxicTM)), i => Assert.Equal(ItemCategory.Machines, i.Category));
 
         // Noir 2 : Séisme y est aussi la CT26 ; Mitra-Poing n'y est apprise par aucune CT.
         var b2 = await Store(items: [(TM01, 1)]); // CT01 de Noir 2 : Aiguisage
         Assert.Equal(new Dictionary<int, int> { [SaveBag.MachineKey(HoneClaws)] = 1 }, await StoredItems(b2));
-        Assert.True((await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [EarthquakeTM] = 1 })).Ok);
+        Assert.True((await Send(platine, b2, new() { [EarthquakeTM] = 1 })).Ok);
         Assert.Equal(new Dictionary<int, int> { [SaveBag.MachineKey(HoneClaws)] = 1, [EarthquakeTM] = 1 }, await StoredItems(b2));
+        Assert.Equal("Envoyé à Jeu de génération 5 — Ludo : 1 × CT/DT Séisme",
+            (await _inventory.ListOperationsAsync("sacha")).Single(o => o.SaveFileName == "platine.sav").Details);
 
-        var refused = await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [FocusPunchTM] = 1 });
+        var refused = await Send(platine, b2, new() { [FocusPunchTM] = 1 });
         Assert.False(refused.Ok);
         Assert.Contains("aucune CT ni DT", refused.Message);
         Assert.False((await _inventory.ListItemSourcesAsync("sacha")).Single(s => s.SaveId == b2).Capacity.ContainsKey(FocusPunchTM));
@@ -630,20 +561,18 @@ public sealed class InventoryServiceTests : IDisposable
     [Fact]
     public async Task ReusableMachines_AreLimitedToOnePerBag()
     {
-        Assert.True((await _saves.AddAsync("sacha", "platine.sav", SaveSessionTests.CreatePlatinumSave())).Ok);
-        var platine = (await _saves.ListAsync("sacha")).Single().Id;
+        var platine = await StorePlatinum();
         Assert.Equal(79, (await _inventory.ListItemSourcesAsync("sacha")).Single().Capacity[ToxicTM]); // CT à usage unique en 4e génération : sous le seuil de 80
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", platine, new Dictionary<int, int> { [ToxicTM] = 3 })).Ok);
 
         var b2 = await Store();
         Assert.Equal(1, (await _inventory.ListItemSourcesAsync("sacha")).Single(s => s.SaveId == b2).Capacity[ToxicTM]); // réutilisable en 5e
-        var refused = await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [ToxicTM] = 2 });
+        var refused = await Send(platine, b2, new() { [ToxicTM] = 2 });
         Assert.False(refused.Ok);
         Assert.Contains("1 au plus", refused.Message);
-        Assert.True((await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [ToxicTM] = 1 })).Ok);
-        Assert.Equal(new ItemTransferResult(false, "CT/DT Toxik : le sac en contient déjà 1 et en accepte 1 au plus (0 de plus)."),
-            await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [ToxicTM] = 1 })); // déjà dans le sac
-        Assert.Equal(new Dictionary<int, int> { [ToxicTM] = 2 }, await InventoryItems());
+        Assert.True((await Send(platine, b2, new() { [ToxicTM] = 1 })).Ok);
+        Assert.Equal(new ItemTransferResult(false, "« Jeu de génération 5 — Ludo » : CT/DT Toxik : le sac en contient déjà 1 et en accepte 1 au plus (0 de plus)."),
+            await Send(platine, b2, new() { [ToxicTM] = 1 })); // déjà dans le sac
+        Assert.Equal(2, (await StoredItems(platine))[ToxicTM]);
     }
 
     [Fact]
@@ -782,15 +711,14 @@ public sealed class InventoryServiceTests : IDisposable
         Assert.Equal(3, lucasSource.CountOf(ToxicTM)); // les autres CT de la sauvegarde restent
         Assert.Equal(10, sources.Single(s => s.SaveId == aurore).CountOf(EarthquakeTM));
 
-        Assert.Equal(new ItemTransferResult(false, "Le sac ne contient que 0 × CT/DT Séisme."), // cachée : comme absente
-            await _inventory.WithdrawItemsAsync("sacha", lucas, new Dictionary<int, int> { [EarthquakeTM] = 1 }));
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", lucas, new Dictionary<int, int> { [ToxicTM] = 3 })).Ok);
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", aurore, new Dictionary<int, int> { [EarthquakeTM] = 10 })).Ok);
-
-        var refused = await _inventory.DepositItemsAsync("sacha", lucas, new Dictionary<int, int> { [EarthquakeTM] = 1 });
+        var lucasLabel = (await _saves.ListAsync("sacha")).Single(s => s.Id == lucas).Label;
+        Assert.Equal(new ItemTransferResult(false, $"« {lucasLabel} » : Le sac ne contient que 0 × CT/DT Séisme."), // cachée : comme absente
+            await Send(lucas, aurore, new() { [EarthquakeTM] = 1 }));
+        var refused = await Send(aurore, lucas, new() { [EarthquakeTM] = 1 });
         Assert.False(refused.Ok);
         Assert.Contains("au moins 80", refused.Message);
-        Assert.Equal(new Dictionary<int, int> { [EarthquakeTM] = 10, [ToxicTM] = 3 }, await InventoryItems());
+        Assert.True((await Send(lucas, aurore, new() { [ToxicTM] = 3 })).Ok); // les autres CT passent
+        Assert.Equal(6, (await StoredItems(aurore))[ToxicTM]); // 3 + 3
         using var db = _db.NewContext();
         Assert.True(SaveUtil.TryGetSaveFile((await db.StoredSaves.SingleAsync(s => s.Id == lucas)).Data, out var stored, "lucas.sav"));
         Assert.Contains(stored!.Inventory.Pouches.SelectMany(p => p.Items), s => s.Index == TM26 && s.Count == 85); // jamais touchée
@@ -803,24 +731,21 @@ public sealed class InventoryServiceTests : IDisposable
     [Fact]
     public async Task Berries_GoFromPlatinumToBlack2_WithTheOtherCategories()
     {
-        Assert.True((await _saves.AddAsync("sacha", "platine.sav", SaveSessionTests.CreatePlatinumSave())).Ok);
-        var platine = (await _saves.ListAsync("sacha")).Single().Id;
-        Assert.Equal(23, (await _inventory.ListItemSourcesAsync("sacha")).Single().Total(ItemCategory.Berries));
-
-        var result = await _inventory.WithdrawItemsAsync("sacha", platine,
-            new Dictionary<int, int> { [OranBerry] = 10, [EnigmaBerry] = 1, [EarthquakeTM] = 1, [PokeBall] = 1 });
-        Assert.True(result.Ok, result.Message);
-        Assert.Equal([(PokeBall, ItemCategory.Balls), (OranBerry, ItemCategory.Berries), (EnigmaBerry, ItemCategory.Berries), (EarthquakeTM, ItemCategory.Machines)],
-            (await _inventory.GetItemsAsync("sacha")).Select(i => (i.ItemId, i.Category)));
-        Assert.Equal("1 × Poké Ball, 10 × Baie Oran, 1 × Baie Enigma, 1 × CT/DT Séisme", (await _inventory.ListOperationsAsync("sacha")).Single().Details);
-        Assert.DoesNotContain(OranBerry, (await StoredItems(platine)).Keys);
+        var platine = await StorePlatinum();
+        var source = (await _inventory.ListItemSourcesAsync("sacha")).Single();
+        Assert.Equal(23, source.Total(ItemCategory.Berries));
+        var order = source.Items.Select(i => i.ItemId).ToList();
+        Assert.True(order.IndexOf(PokeBall) < order.IndexOf(OranBerry) && order.IndexOf(OranBerry) < order.IndexOf(EnigmaBerry)
+            && order.IndexOf(EnigmaBerry) < order.IndexOf(EarthquakeTM)); // Pokéballs, baies, puis CT
 
         // La Baie Enigma est une baie normale à partir de la 4e génération : Noir 2 l'accepte.
         var b2 = await Store(items: [(OranBerry, 2)]);
         Assert.Equal(999, (await _inventory.ListItemSourcesAsync("sacha")).Single(s => s.SaveId == b2).Capacity[OranBerry]);
-        Assert.True((await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [OranBerry] = 4, [EnigmaBerry] = 1 })).Ok);
-        Assert.Equal(new Dictionary<int, int> { [OranBerry] = 6, [EnigmaBerry] = 1 }, await StoredItems(b2));
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 1, [OranBerry] = 6, [EarthquakeTM] = 1 }, await InventoryItems());
+        var result = await Send(platine, b2, new() { [OranBerry] = 4, [EnigmaBerry] = 1, [PokeBall] = 1 });
+        Assert.True(result.Ok, result.Message);
+        Assert.Equal(new Dictionary<int, int> { [OranBerry] = 6, [EnigmaBerry] = 1, [PokeBall] = 1 }, await StoredItems(b2));
+        Assert.Equal("Envoyé à Jeu de génération 5 — Ludo : 1 × Poké Ball, 4 × Baie Oran, 1 × Baie Enigma",
+            (await _inventory.ListOperationsAsync("sacha")).Single(o => o.SaveFileName == "platine.sav").Details);
     }
 
     [Fact]
@@ -868,24 +793,19 @@ public sealed class InventoryServiceTests : IDisposable
     [Fact]
     public async Task Items_GoFromPlatinumToBlack2_FirstInTheInventory()
     {
-        Assert.True((await _saves.AddAsync("sacha", "platine.sav", SaveSessionTests.CreatePlatinumSave())).Ok);
-        var platine = (await _saves.ListAsync("sacha")).Single().Id;
+        var platine = await StorePlatinum();
         var source = (await _inventory.ListItemSourcesAsync("sacha")).Single();
         Assert.Equal(11, source.Total(ItemCategory.Items)); // ni le Vélo ni la Lettre
         Assert.Equal(4, source.CountOf(XAttack)); // poche Objets de combat
-
-        var result = await _inventory.WithdrawItemsAsync("sacha", platine,
-            new Dictionary<int, int> { [Nugget] = 3, [MoonStone] = 2, [XAttack] = 4, [PokeBall] = 1 });
-        Assert.True(result.Ok, result.Message);
-        Assert.Equal([(XAttack, ItemCategory.Items), (MoonStone, ItemCategory.Items), (Nugget, ItemCategory.Items), (PokeBall, ItemCategory.Balls)],
-            (await _inventory.GetItemsAsync("sacha")).Select(i => (i.ItemId, i.Category))); // les objets ordinaires d'abord
-        Assert.Equal("4 × Attaque +, 2 × Pierre Lune, 3 × Pépite, 1 × Poké Ball",
-            new string((await _inventory.ListOperationsAsync("sacha")).Single().Details.Select(c => char.IsWhiteSpace(c) ? ' ' : c).ToArray()));
+        Assert.Equal(ItemCategory.Items, source.Items[0].Category); // les objets ordinaires d'abord
 
         // Noir 2 n'a pas de poche Objets de combat : Attaque + va avec les objets.
         var b2 = await Store(items: [(Leftovers, 1)]);
-        Assert.True((await _inventory.DepositItemsAsync("sacha", b2, new Dictionary<int, int> { [XAttack] = 4, [MoonStone] = 1 })).Ok);
-        Assert.Equal(new Dictionary<int, int> { [Leftovers] = 1, [XAttack] = 4, [MoonStone] = 1 }, await StoredItems(b2));
+        Assert.True((await Send(platine, b2, new() { [XAttack] = 4, [MoonStone] = 1, [PokeBall] = 1 })).Ok);
+        Assert.Equal(new Dictionary<int, int> { [Leftovers] = 1, [XAttack] = 4, [MoonStone] = 1, [PokeBall] = 1 }, await StoredItems(b2));
+        Assert.Equal("Envoyé à Jeu de génération 5 — Ludo : 4 × Attaque +, 1 × Pierre Lune, 1 × Poké Ball",
+            new string((await _inventory.ListOperationsAsync("sacha")).Single(o => o.SaveFileName == "platine.sav").Details
+                .Select(c => char.IsWhiteSpace(c) ? ' ' : c).ToArray()));
     }
 
     [Fact]
@@ -1130,25 +1050,22 @@ public sealed class InventoryServiceTests : IDisposable
         Assert.Equal((3, 2), (source.CountIn(Potion, BagPlace.Bag), source.CountIn(Potion, BagPlace.Pc)));
         Assert.Equal(4, source.CountIn(RareCandy, BagPlace.Pc));
 
-        var result = await _inventory.WithdrawItemsAsync("sacha", id,
-            new Dictionary<int, int> { [Potion] = 3, [EarthquakeTM] = 1 }, new Dictionary<int, int> { [Potion] = 2, [RareCandy] = 1 });
+        var b2 = await Store();
+        var result = await _inventory.TransferBetweenSavesAsync("sacha", id, b2,
+        [
+            new(id, BagPlace.Bag, BagPlace.Bag, Potion, 3), new(id, BagPlace.Bag, BagPlace.Bag, EarthquakeTM, 1),
+            new(id, BagPlace.Pc, BagPlace.Bag, Potion, 2), new(id, BagPlace.Pc, BagPlace.Bag, RareCandy, 1),
+        ]);
         Assert.True(result.Ok, result.Message);
-        Assert.Equal(new Dictionary<int, int> { [Potion] = 5, [RareCandy] = 1, [EarthquakeTM] = 1 }, await InventoryItems());
-        Assert.Equal("Sac : 3 × Potion, 1 × CT/DT Séisme ; PC : 2 × Potion, 1 × Super Bonbon",
-            (await _inventory.ListOperationsAsync("sacha")).Single().Details);
+        Assert.Equal(new Dictionary<int, int> { [Potion] = 5, [RareCandy] = 1, [EarthquakeTM] = 1 }, await StoredItems(b2));
+        Assert.Equal("Envoyé à Jeu de génération 5 — Ludo : 3 × Potion (sac), 1 × CT/DT Séisme (sac), 2 × Potion (PC), 1 × Super Bonbon (PC)",
+            (await _inventory.ListOperationsAsync("sacha")).Single(o => o.SaveFileName == "rouge.sav").Details);
 
-        var deposited = await _inventory.DepositItemsAsync("sacha", id, new Dictionary<int, int>(), new Dictionary<int, int> { [Potion] = 5 });
-        Assert.True(deposited.Ok, deposited.Message);
+        Assert.True((await _inventory.TransferBetweenSavesAsync("sacha", id, b2, [new(b2, BagPlace.Bag, BagPlace.Pc, Potion, 5)])).Ok);
         using var db = _db.NewContext();
         Assert.True(SaveUtil.TryGetSaveFile((await db.StoredSaves.SingleAsync(s => s.Id == id)).Data, out var stored));
         Assert.Equal(new Dictionary<int, int> { [Potion] = 5, [RareCandy] = 3 }, SaveBag.ReadItems(stored!, BagPlace.Pc));
         Assert.Empty(SaveBag.ReadItems(stored!, BagPlace.Bag));
-
-        // Une sauvegarde sans PC refuse les quantités pour le PC.
-        Assert.True((await _saves.AddAsync("sacha", "platine.sav", SaveSessionTests.CreatePlatinumSave())).Ok);
-        var platine = (await _saves.ListAsync("sacha")).Single(s => s.Id != id).Id;
-        var refused = await _inventory.DepositItemsAsync("sacha", platine, new Dictionary<int, int>(), new Dictionary<int, int> { [RareCandy] = 1 });
-        Assert.Equal(new ItemTransferResult(false, "Cette sauvegarde n'a pas de PC d'objets."), refused);
     }
 
     [Fact]
@@ -1156,26 +1073,12 @@ public sealed class InventoryServiceTests : IDisposable
     {
         Assert.True((await _saves.AddAsync("sacha", "rouge.sav", RedFile(bag: [(20, 3)], pc: [(40, 4)]))).Ok); // Potion ; Super Bonbon
         var id = (await _saves.ListAsync("sacha")).Single().Id;
+        var b2 = await Store();
 
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", id, new Dictionary<int, int> { [Potion] = 3 })).Ok);
+        Assert.True((await Send(id, b2, new() { [Potion] = 3 })).Ok);
 
-        Assert.Equal("Sac : 3 × Potion", (await _inventory.ListOperationsAsync("sacha")).Single().Details); // pas de « PC : » vide
-    }
-
-    [Fact]
-    public async Task PcQuantities_NegativeAreRefused_ZeroAreIgnored()
-    {
-        var id = await Store(items: [(PokeBall, 10)]); // Noir 2 : pas de PC d'objets
-
-        // Navigateur modifié : une quantité négative pour le PC seulement.
-        Assert.Equal(new ItemTransferResult(false, "Les quantités ne peuvent pas être négatives."),
-            await _inventory.WithdrawItemsAsync("sacha", id, new Dictionary<int, int> { [PokeBall] = 1 }, new Dictionary<int, int> { [PokeBall] = -1 }));
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 10 }, await StoredItems(id));
-
-        // Un 0 pour le PC ne demande rien au PC : le retrait du sac se fait.
-        var result = await _inventory.WithdrawItemsAsync("sacha", id, new Dictionary<int, int> { [PokeBall] = 1 }, new Dictionary<int, int> { [PokeBall] = 0 });
-        Assert.True(result.Ok, result.Message);
-        Assert.Equal(new Dictionary<int, int> { [PokeBall] = 9 }, await StoredItems(id));
+        Assert.Equal("Envoyé à Jeu de génération 5 — Ludo : 3 × Potion (sac)", // pas de PC : il n'a rien envoyé
+            (await _inventory.ListOperationsAsync("sacha")).Single(o => o.SaveFileName == "rouge.sav").Details);
     }
 
     [Fact]
@@ -1207,7 +1110,7 @@ public sealed class InventoryServiceTests : IDisposable
     {
         var first = await Store(ot: "Ludo", items: [(PokeBall, 3)]);
         var second = await Store(ot: "Regis", items: [(PokeBall, 3)]);
-        Assert.Equal(["Jeu de génération 5 — Ludo", "Jeu de génération 5 — Regis"], (await _inventory.ListMoneySourcesAsync("sacha")).Select(s => s.Label));
+        Assert.Equal(["Jeu de génération 5 — Ludo", "Jeu de génération 5 — Regis"], (await _inventory.MoneyAsync("sacha")).Saves.Select(s => s.Label));
         Assert.Equal([first, second], (await _inventory.ListItemSourcesAsync("sacha")).Select(s => s.SaveId));
 
         await using (var db = _db.NewContext())
@@ -1216,27 +1119,12 @@ public sealed class InventoryServiceTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        Assert.Null((await _inventory.ListMoneySourcesAsync("sacha")).Single(s => s.SaveId == second).Money);
         Assert.Equal("Sauvegarde illisible.", (await _inventory.ListItemSourcesAsync("sacha")).Single(s => s.SaveId == second).Unsupported);
-        Assert.Equal(new WithdrawResult(false, "Impossible de lire cette sauvegarde."), await _inventory.WithdrawFromSaveAsync("sacha", second, 10));
-        Assert.Equal(new ItemTransferResult(false, "Impossible de lire cette sauvegarde."),
-            await _inventory.WithdrawItemsAsync("sacha", second, new Dictionary<int, int> { [PokeBall] = 1 }));
+        Assert.Equal(new Payment("Impossible de lire cette sauvegarde."), await Pay(second, 10));
+        Assert.Equal(new Payment("Impossible de lire cette sauvegarde."), await _inventory.CreditAsync("sacha", second, 10, "Mode debug"));
         Assert.Equal(new ItemTransferResult(false, "Impossible de lire « Jeu de génération 5 — Regis »."),
             await _inventory.TransferBetweenSavesAsync("sacha", first, second, [new(first, BagPlace.Bag, BagPlace.Bag, PokeBall, 1)]));
         Assert.Equal(new Dictionary<int, int> { [PokeBall] = 3 }, await StoredItems(first));
-        Assert.Empty(await _inventory.ListOperationsAsync("sacha"));
-    }
-
-    [Fact]
-    public async Task WithdrawMoney_FromASaveChangedInAnotherTabMeanwhile_IsRefused_AndChangesNothing()
-    {
-        var id = await Store();
-
-        var result = await _db.Inventory(new BumpSaveVersionBeforeWrite()).WithdrawFromSaveAsync("sacha", id, 1_000);
-
-        Assert.Equal(new WithdrawResult(false, StoredSaveService.ConflictResult().Message), result);
-        Assert.Equal(100_000u, await StoredMoney(id));
-        Assert.Equal(0, await _inventory.GetBalanceAsync("sacha"));
         Assert.Empty(await _inventory.ListOperationsAsync("sacha"));
     }
 
@@ -1257,24 +1145,23 @@ public sealed class InventoryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ItemOperations_NoteTheBalanceOfThisPlayer_NewestFirst()
+    public async Task TransferLines_NoteTheMoneyOfEachSave_NewestFirst()
     {
-        await using (var db = _db.NewContext())
-        {
-            db.Wallets.AddRange(new Wallet { OwnerId = "sacha", Money = 1_234 }, new Wallet { OwnerId = "ondine", Money = 500_000 });
-            await db.SaveChangesAsync();
-        }
         var platine = await StorePlatinum();
-        var b2 = await Store(items: [(PokeBall, 3)]);
+        var b2 = await Store(money: 1_234, items: [(PokeBall, 3)]);
+        await Store(owner: "ondine", money: 500_000, ot: "Ondine");
 
-        Assert.True((await _inventory.WithdrawItemsAsync("sacha", b2, new Dictionary<int, int> { [PokeBall] = 1 })).Ok);
-        Assert.True((await _inventory.TransferBetweenSavesAsync("sacha", platine, b2, [new(platine, BagPlace.Bag, BagPlace.Bag, Potion, 2)])).Ok);
+        Assert.True((await Send(b2, platine, new() { [PokeBall] = 1 })).Ok);
+        Assert.True((await Send(platine, b2, new() { [Potion] = 2 })).Ok);
 
-        // Les deux lignes du transfert ont la même heure : la dernière écrite (Noir 2) d'abord.
+        // Les deux lignes d'un transfert ont la même heure : la sauvegarde choisie en premier est écrite d'abord, donc listée
+        // en second (la plus récente d'abord).
         var journal = await _inventory.ListOperationsAsync("sacha");
-        Assert.Equal([("Ludo.sav", WalletOperationKind.TransferItemsBetweenSaves), ("platine.sav", WalletOperationKind.TransferItemsBetweenSaves),
-            ("Ludo.sav", WalletOperationKind.WithdrawItemsFromSave)], journal.Select(o => (o.SaveFileName, o.Kind)));
-        Assert.All(journal, o => Assert.Equal(1_234, o.BalanceAfter));
+        Assert.Equal(["Ludo.sav", "platine.sav", "platine.sav", "Ludo.sav"], journal.Select(o => o.SaveFileName));
+        Assert.All(journal, o => Assert.Equal(WalletOperationKind.TransferItemsBetweenSaves, o.Kind));
+        Assert.All(journal.Where(o => o.SaveFileName == "Ludo.sav"), o => Assert.Equal(1_234, o.BalanceAfter));
+        Assert.All(journal.Where(o => o.SaveFileName == "platine.sav"), o => Assert.Equal(50_000, o.BalanceAfter));
+        Assert.Empty(await _inventory.ListOperationsAsync("ondine"));
     }
 
     [Fact]
@@ -1339,7 +1226,6 @@ public sealed class InventoryServiceTests : IDisposable
         Assert.Equal(platineBefore[ToxicTM] - 1, platineAfter[ToxicTM]);
         Assert.Equal(new Dictionary<int, int> { [PokeBall] = 1, [HealthFeather] = 2, [Potion] = 5, [EarthquakeTM] = 1, [ToxicTM] = 1 },
             await StoredItems(b2));
-        Assert.Empty(await InventoryItems()); // l'inventaire interne n'est pas touché
 
         // Une ligne de journal par sauvegarde ; les deux parties sont « modifiées sur le serveur ».
         var journal = await _inventory.ListOperationsAsync("sacha");
@@ -1350,7 +1236,7 @@ public sealed class InventoryServiceTests : IDisposable
         Assert.Contains(" · Reçu : 2 × ", platineLine.Details);
         Assert.StartsWith("Envoyé à Platine", journal.Single(o => o.SaveFileName == "Ludo.sav").Details);
         Assert.All(await _saves.ListAsync("sacha"), s => Assert.True(s.MustDownloadBeforeUpdate));
-        Assert.All(await _saves.ListAsync("sacha"), s => Assert.True(s.ItemsChangedOnServer));
+        Assert.All(await _saves.ListAsync("sacha"), s => Assert.Equal("un transfert d'objets", s.ServerChanges));
     }
 
     [Fact]

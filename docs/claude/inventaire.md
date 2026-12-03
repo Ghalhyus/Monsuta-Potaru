@@ -1,6 +1,31 @@
-# Inventaire : sacs, objets, CT
+# Inventaire : argent des sauvegardes, paiements, sacs, objets, CT
 
-README : « Inventaire ». Code : `SaveBag`, `InventoryService`.
+README : « Inventaire ». Code : `SaveBag`, `InventoryService`, `SaveMoney`, `Shared/SavePaymentPicker.razor`.
+
+## Argent et paiements (refonte du 2026-12-03)
+- Demande de l'utilisateur : plus de dépôt ni de retrait d'argent ou d'objets (peu utilisés). Il a vérifié qu'il ne
+  restait rien dans le porte-monnaie ni dans les objets du site : la migration `PayWithSaves` supprime `Wallets` et
+  `OwnedItems` sans rien reprendre. Gardés : le transfert entre sauvegardes, le journal (anciennes lignes lisibles :
+  `WithdrawFromSave` s'affiche « Retrait d'une sauvegarde (ancien porte-monnaie) », son solde est celui du porte-monnaie).
+- `StoredSave.Money` / `BattlePoints` : recopiés par `SaveMoney.Fill` dans `StoredSaveService.Fill` (envoi, mise à jour),
+  `ApplyServerVersionAsync` et `InventoryService.SaveServerChangeAsync` (paiement, crédit, transfert, échange, GTS : tout
+  ce qui réécrit le fichier). Remplis au démarrage par `FillMoneyAsync` (sauvegardes à `Money` null, hors mondes
+  Minecraft) : un fichier illisible reste à null et sera relu au démarrage suivant (sans gravité).
+- PCo lus dans PKHeX : `SAV3E.SmallBlock.BP`, `SAV4.BP`, `SAV5.BattleSubway.BP`, `SAV6.BP`, `SAV7.Misc.BP` (uint),
+  `SAV8SWSH.Misc.BP`, `SAV8BS.BattleTower.BP` (uint) ; tous les autres jeux : null (pas de case PCo pour eux dans le
+  détail). Testé jeu par jeu dans `SaveMoneyTests` et sur les vraies sauvegardes (`RealSavesTests`).
+- `PayAsync(owner, saveId, prix, kind, achat)` : sauvegarde revérifiée (au joueur, lisible, assez d'argent), fichier
+  réécrit (`ChangedMoney` : relu pour vérifier l'argent), puis `SaveServerChangeAsync` avec l'achat **dans** la
+  transaction (`Func<ApplicationDbContext, Task<Purchase>>`) : un achat refusé (parc déjà acheté dans un autre onglet,
+  taille maximale atteinte) annule le paiement. Trace `SaveModification.Withdrawn` (« un retrait de X ₽ » dans les
+  messages de la règle anti-copie : le joueur doit remettre la sauvegarde téléchargée dans son jeu).
+- `CreditAsync` (mode debug) : même chemin, plafonné à `sav.MaxMoney` ; refus si la sauvegarde a déjà le maximum. Pas de
+  `Withdrawn` (rien n'est retiré), mais la sauvegarde est quand même modifiée sur le serveur.
+- Choix de la sauvegarde : `SavePaymentPicker` (`@bind-SelectedId`), la fenêtre qui l'affiche garde le bouton « Payer »
+  désactivé tant que la sauvegarde choisie n'a pas assez (`CanPay`). Sauvegardes chargées à l'ouverture de la fenêtre
+  (`InventoryService.MoneyAsync`, colonnes : aucun fichier relu).
+- Barre du haut : `WalletState.Balance` = `TotalMoneyAsync` (somme des colonnes) ; rafraîchie par la page qui paie ou
+  crédite (`Wallet.RefreshAsync`). Une sauvegarde envoyée ou supprimée ailleurs ne la rafraîchit qu'au prochain chargement.
 
 ## Sac (PKHeX 26)
 - `var bag = sav.Inventory` (un `PlayerBag`, copie du sac), modifier `bag.Pouches` (ou `bag.GetPouch(type)`,
@@ -40,12 +65,12 @@ README : « Inventaire ». Code : `SaveBag`, `InventoryService`.
 ## Ajouter une catégorie d'objets
 Même modèle que les Pokéballs, médicaments, baies et CT :
 - `ItemCategory` et la liste d'objets dans `SaveBag` (`CategoryOf`, `KeyOf`, `Capacity`) ;
-- `ItemCategories.All` (carte et onglet), `BagSummary` du dialogue de transfert ;
+- `ItemCategories.All` (onglet et texte de l'onglet vide) ;
 - des tests dans `InventoryServiceTests`, des objets dans la sauvegarde d'exemple Platine, le README.
 - « Objets » est la catégorie fourre-tout (tout ce qui n'est dans aucune autre, limité aux poches `SaveBag.ItemPouches`) :
   une nouvelle catégorie (les bonbons, envisagée) se teste avant elle dans `CategoryOf`.
 - Objets rares, Lettres, Cristaux Z et CS : jamais touchés.
-- Pas de migration : la table `OwnedItems` stocke une clé par objet.
+- Pas de migration : les objets ne sont lus que dans les sauvegardes.
 
 ## Transfert entre deux sauvegardes (`Pages/InventoryTransfer.razor`)
 - Service : `InventoryService.TransferBetweenSavesAsync(owner, gauche, droite, SaveItemMove[])`, un déplacement par
@@ -72,6 +97,9 @@ Même modèle que les Pokéballs, médicaments, baies et CT :
 - Le glisser au doigt n'a pas pu être essayé sur un vrai téléphone (l'émulation du navigateur envoie des clics de souris).
 
 ## Tester
+- Payer dans un test : `TestDatabase.SetMoneyAsync(owner, argent)` (sauvegarde « Bourse » de Noir 2 créée ou réécrite,
+  rend son identifiant ; `GiveMoney` dans les tests de pages) et `TestDatabase.PayAsync` (achat sans effet).
+- Les passes de mutation ci-dessous sont **d'avant la refonte** (porte-monnaie, retraits, dépôts) : à refaire.
 - Test de mutation du 2026-11-26 (Stryker, voir `ci-cd.md`) sur `InventoryService.cs` et `SaveBag.cs`, avec les seuls tests
   de l'inventaire (`test-case-filter` `FullyQualifiedName~MonsutaPotaru.Tests.Inventory`, 17 min) : 68,9 % (service
   63,5 %, `SaveBag` 76 %). Les mutants non couverts de `BuyCollectionSlotsAsync` viennent du filtre (testé dans

@@ -8,9 +8,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<BankPokemon> BankPokemon => Set<BankPokemon>();
     public DbSet<StoredSave> StoredSaves => Set<StoredSave>();
     public DbSet<SaveModification> SaveModifications => Set<SaveModification>();
-    public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<WalletOperation> WalletOperations => Set<WalletOperation>();
-    public DbSet<OwnedItem> OwnedItems => Set<OwnedItem>();
     public DbSet<Park> Parks => Set<Park>();
     public DbSet<ParkMember> ParkMembers => Set<ParkMember>();
     public DbSet<SyncDevice> SyncDevices => Set<SyncDevice>();
@@ -105,24 +103,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         // Pas de lien vers StoredSave : la trace doit survivre à la suppression de la sauvegarde stockée.
         builder.Entity<SaveModification>(e => e.HasKey(m => m.IdentityKey));
 
-        builder.Entity<Wallet>(e =>
-        {
-            e.HasKey(w => w.OwnerId);
-            e.HasOne(w => w.Owner).WithOne().HasForeignKey<Wallet>(w => w.OwnerId).OnDelete(DeleteBehavior.Cascade);
-        });
-
         builder.Entity<WalletOperation>(e =>
         {
             e.HasIndex(o => new { o.OwnerId, o.At });
             e.HasOne(o => o.Owner).WithMany().HasForeignKey(o => o.OwnerId).OnDelete(DeleteBehavior.Cascade);
             // Supprimer une sauvegarde garde l'historique : le libellé reste dans SaveLabel.
             e.HasOne(o => o.StoredSave).WithMany().HasForeignKey(o => o.StoredSaveId).OnDelete(DeleteBehavior.SetNull);
-        });
-
-        builder.Entity<OwnedItem>(e =>
-        {
-            e.HasKey(i => new { i.OwnerId, i.ItemId });
-            e.HasOne(i => i.Owner).WithMany().HasForeignKey(i => i.OwnerId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Park>(e =>

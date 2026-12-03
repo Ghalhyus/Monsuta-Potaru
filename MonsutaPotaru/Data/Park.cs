@@ -23,7 +23,7 @@ public enum ParkLandscape
 }
 
 /// <summary>
-/// Parc d'un joueur : un par paysage au plus (index unique), la Forêt d'abord, les autres achetés avec le porte-monnaie
+/// Parc d'un joueur : un par paysage au plus (index unique), la Forêt d'abord, les autres payés par une sauvegarde stockée
 /// (voir <see cref="Services.ParkService"/>). Chacun a sa taille et ses Pokémon (<see cref="ParkMember"/>).
 /// </summary>
 public class Park

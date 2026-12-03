@@ -35,12 +35,13 @@ Projet à venir (refuge, IA par espèce) : `docs/projet-parc.md`.
 
 ## Agrandissements (`ParkService`)
 - Capacité `CapacityOf(Park.Expansions)` = 20 + 20 par agrandissement, `MaxExpansions` = 3, par parc. `ExpandAsync` :
-  dans une transaction, `ExecuteUpdate` conditionnel sur la taille (`< MaxExpansions`) puis débit conditionnel du
-  porte-monnaie ; débit refusé : `RollbackAsync` (la taille revient). Ligne de journal `WalletOperationKind.ExpandPark`
+  dans une transaction, `ExecuteUpdate` conditionnel sur la taille (`< MaxExpansions`) dans la transaction du paiement
+  (`InventoryService.PayAsync`, payé par la sauvegarde choisie) ; taille déjà au maximum : l'achat renvoie une erreur et
+  le paiement est annulé. Ligne de journal `WalletOperationKind.ExpandPark`
   (« Forêt : 20 → 40 Pokémon ») ; achat d'un parc : `BuyPark` (libellés dans `Inventory.razor`).
 - `SetAsync` au-dessus de la capacité : accepté seulement si les Pokémon voulus sont tous déjà au parc (anciens parcs de
   30 ou de 25). La fenêtre de choix suit la même règle (`!c.InPark`).
-- Après l'achat, `Park.razor` rafraîchit `WalletState` (porte-monnaie de la barre du haut) et redémarre le parc (`StartEngine` : `dispose`
+- Après l'achat, `Park.razor` rafraîchit `WalletState` (Pokédollars de la barre du haut) et redémarre le parc (`StartEngine` : `dispose`
   puis `create` avec `map` = `ParkLandscapes.MapName` et `size = Expansions + 1`) ; de même après un achat ou un
   changement de parc dans la liste.
 - **Planches gardées par le module** (`sheets`) d'un jeu de Phaser à l'autre : une texture doit être recréée dans chaque
@@ -753,10 +754,11 @@ Peut recouper les sections ci-dessus : en cas de désaccord, le code fait foi, c
 Le menu « Parc » (`/parc`) est une carte en pixel art (forêt tout autour, chemins, étangs, prairie fleurie) qui prend
 toute la largeur de la page, où vivent jusqu'à **20 Pokémon** de la
 collection, stockage interne ou sauvegardes stockées, de **toutes les générations** (hors œufs ; `ParkService.BaseCapacity`).
-**Agrandir le parc** (bouton sous le titre, propriétaire seulement) : **25 000 ₽** du porte-monnaie (40 000 ₽ jusqu'au 2026-11-07 ; `ParkService.ExpansionPrice`) pour **20 Pokémon de
-plus**, trois fois au plus pour l'instant (**80 Pokémon**, `ParkService.ExpandAsync`). Une fenêtre confirme le prix et le
-solde (bouton grisé s'il manque de l'argent, avec un lien vers « Banque d'objets ») ; la taille et le débit sont vérifiés dans
-les mises à jour elles-mêmes (deux achats simultanés ne dépassent ni la plus grande taille ni le solde), l'achat entre au
+**Agrandir le parc** (bouton sous le titre, propriétaire seulement) : **25 000 ₽** payés par une sauvegarde stockée choisie (40 000 ₽ jusqu'au 2026-11-07 ; `ParkService.ExpansionPrice`) pour **20 Pokémon de
+plus**, trois fois au plus pour l'instant (**80 Pokémon**, `ParkService.ExpandAsync`). Une fenêtre donne le prix et fait
+choisir la sauvegarde qui paie (`SavePaymentPicker` : celles qui n'ont pas assez sont grisées ; « Payer » grisé tant
+qu'aucune n'est choisie) ; la taille est vérifiée dans la mise à jour elle-même, dans la transaction du paiement (deux
+achats simultanés ne dépassent pas la plus grande taille), l'achat entre au
 journal de l'inventaire (« Agrandissement du parc », « Forêt : 20 → 40 Pokémon »), et le parc se recharge avec sa nouvelle
 carte. Un parc qui avait déjà plus de Pokémon que sa capacité (30 avant les agrandissements, 25 ensuite) les garde : on peut en
 retirer, pas en ajouter tant qu'il dépasse.
@@ -764,9 +766,9 @@ retirer, pas en ajouter tant qu'il dépasse.
 **Forêt** d'abord (créée à la première visite de la page ; la migration `ParkLandscapes` a fait du parc de chaque compte sa
 Forêt, avec ses agrandissements et ses Pokémon), puis **« Acheter un parc »** (sous le titre, tant qu'il reste un paysage
 à acheter) : une fenêtre propose les paysages pas encore achetés (la **Plage**, le **Volcan**, le **Désert**, l'**Océan**, la **Grotte**, la **Montagne** et le **Donjon**), au prix d'un agrandissement
-(**25 000 ₽**, `ParkService.ParkPrice`), même confirmation du solde. `ParkService.BuyAsync` revérifie le paysage (valeur
+(**25 000 ₽**, `ParkService.ParkPrice`), même choix de la sauvegarde qui paie. `ParkService.BuyAsync` revérifie le paysage (valeur
 venue du navigateur), insère le parc (`INSERT OR IGNORE` : un paysage déjà acheté est refusé, même pour deux achats
-simultanés) et débite dans la même transaction ; journal : « Achat d'un parc », « Nouveau parc : Plage ». Le nouveau parc
+simultanés) dans la transaction du paiement ; journal : « Achat d'un parc », « Nouveau parc : Plage ». Le nouveau parc
 s'affiche, vide, avec 20 places ; **chaque parc a sa taille** et s'agrandit à part (3 fois). Une **liste déroulante**
 (« Forêt (8 / 20) », « Plage (2 / 20) ») apparaît sous le titre dès le deuxième parc, pour le propriétaire comme pour les
 visiteurs (sans adresse propre à chaque parc : on arrive sur la Forêt). « Agrandir », « Choisir », « Vider » et les

@@ -751,22 +751,6 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("LivingDexes");
                 });
 
-            modelBuilder.Entity("MonsutaPotaru.Data.OwnedItem", b =>
-                {
-                    b.Property<string>("OwnerId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("ItemId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("Count")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("OwnerId", "ItemId");
-
-                    b.ToTable("OwnedItems");
-                });
-
             modelBuilder.Entity("MonsutaPotaru.Data.Park", b =>
                 {
                     b.Property<int>("Id")
@@ -936,6 +920,9 @@ namespace MonsutaPotaru.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("BattlePoints")
+                        .HasColumnType("INTEGER");
+
                     b.Property<byte[]>("Data")
                         .IsRequired()
                         .HasColumnType("BLOB");
@@ -957,6 +944,9 @@ namespace MonsutaPotaru.Migrations
                     b.Property<string>("IdentityKey")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<long?>("Money")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("OwnerId")
                         .IsRequired()
@@ -1114,19 +1104,6 @@ namespace MonsutaPotaru.Migrations
                     b.HasIndex("SecondId");
 
                     b.ToTable("TradeRecords");
-                });
-
-            modelBuilder.Entity("MonsutaPotaru.Data.Wallet", b =>
-                {
-                    b.Property<string>("OwnerId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("Money")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("OwnerId");
-
-                    b.ToTable("Wallets");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.WalletOperation", b =>
@@ -1333,17 +1310,6 @@ namespace MonsutaPotaru.Migrations
                     b.Navigation("StoredSave");
                 });
 
-            modelBuilder.Entity("MonsutaPotaru.Data.OwnedItem", b =>
-                {
-                    b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Owner")
-                        .WithMany()
-                        .HasForeignKey("OwnerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Owner");
-                });
-
             modelBuilder.Entity("MonsutaPotaru.Data.Park", b =>
                 {
                     b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Owner")
@@ -1435,17 +1401,6 @@ namespace MonsutaPotaru.Migrations
                     b.Navigation("Device");
 
                     b.Navigation("StoredSave");
-                });
-
-            modelBuilder.Entity("MonsutaPotaru.Data.Wallet", b =>
-                {
-                    b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Owner")
-                        .WithOne()
-                        .HasForeignKey("MonsutaPotaru.Data.Wallet", "OwnerId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.WalletOperation", b =>

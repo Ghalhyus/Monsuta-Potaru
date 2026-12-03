@@ -1,12 +1,12 @@
-@* Porte-monnaie dans la barre du haut (tous les thèmes) : solde lu dans WalletState, rafraîchi par les menus
-   (SiteMenuBase) et par la page « Banque d'objets » après un retrait ; rien sans compte. *@
+@* Pokédollars de toutes les sauvegardes stockées, dans la barre du haut (tous les thèmes) : lus dans WalletState,
+   rafraîchis par les menus (SiteMenuBase) et après chaque achat ; rien sans compte. *@
 @implements IDisposable
 @using MonsutaPotaru.Services
 @inject WalletState Wallet
 
 @if (Wallet.Balance is { } balance)
 {
-    <a class="@Class" href="inventaire" title="Ton porte-monnaie (Banque d'objets)">
+    <a class="@Class" href="inventaire" title="Tes Pokédollars, toutes sauvegardes stockées (Banque d'objets)">
         <span class="bi bi-bag-nav-menu" aria-hidden="true"></span>@InventoryService.FormatMoney(balance)
     </a>
 }

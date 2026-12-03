@@ -515,6 +515,16 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 
 /* ---------- Inventaire ---------- */
 .wallet-balance { font-size: 2rem; font-weight: 600; line-height: 1.2; }
+/* Totaux de l'inventaire : Pokédollars et PCo côte à côte (l'un sous l'autre si la place manque), chacun cliquable pour
+   ouvrir son détail par sauvegarde (panneau latéral). */
+.inventory-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; max-width: 40rem; }
+.inventory-total { width: 100%; padding: 0; color: inherit; }
+.inventory-total:hover, .inventory-total[aria-expanded="true"] { border-color: var(--bs-primary); }
+
+/* Choix de la sauvegarde qui paie (SavePaymentPicker) : recherche et tri sur une ligne, liste qui défile. */
+.payment-search { flex: 1 1 12rem; }
+.payment-sort { width: auto; }
+.payment-saves { max-height: 40vh; overflow-y: auto; }
 
 /* Objets de l'inventaire en grille (vignettes) */
 .item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .5rem; }
@@ -1245,7 +1255,7 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .battle .type-rock { --type: #a89038; } .battle .type-ghost { --type: #685090; } .battle .type-dragon { --type: #6838e8; }
 .battle .type-dark { --type: #685040; } .battle .type-steel { --type: #a0a0c0; }
 
-/* ---------- Porte-monnaie de la barre du haut (Classique, Pokédex ; Ardoise : .ardoise-wallet) ---------- */
+/* ---------- Pokédollars de la barre du haut (Classique, Pokédex ; Ardoise : .ardoise-wallet) ---------- */
 
 .top-wallet {
     display: inline-flex;

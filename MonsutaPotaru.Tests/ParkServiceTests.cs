@@ -7,7 +7,7 @@ using MonsutaPotaru.Services;
 namespace MonsutaPotaru.Tests;
 
 /// <summary>
-/// « Parc » : choix des Pokémon (20 au plus, avec des sprites), parcs et agrandissements payés avec le porte-monnaie, un
+/// « Parc » : choix des Pokémon (20 au plus, avec des sprites), parcs et agrandissements payés par une sauvegarde, un
 /// parc à la fois par Pokémon, départ avec le Pokémon, sprites Donjon Mystère.
 /// </summary>
 public sealed class ParkServiceTests : IDisposable
@@ -21,7 +21,7 @@ public sealed class ParkServiceTests : IDisposable
         // Sprites Donjon Mystère (qui peut aller au parc) et types de cases des cartes : chargés une fois pour tous par
         // TestAssemblySetup ; ici, seulement un message clair si les images n'ont pas été récupérées.
         RealSavesTests.WebRootWithImages();
-        _park = new ParkService(_db.Factory, NullLogger<ParkService>.Instance);
+        _park = _db.Parks();
         _inventory = _db.Inventory();
     }
 
@@ -156,7 +156,7 @@ public sealed class ParkServiceTests : IDisposable
         Assert.Null(await _park.GetMalusAsync("sacha", forest, mew)); // dans la collection, pas au parc
 
         // Parti dans un autre parc : son malus reste derrière lui
-        var beach = await _park.BuyAsync("sacha", ParkLandscape.Beach);
+        var beach = await _park.BuyAsync("sacha", await Purse("sacha"), ParkLandscape.Beach);
         Assert.True((await _park.SetAsync("sacha", beach.ParkId, [pikachu])).Ok);
         Assert.Null((await _park.ListAsync("sacha", beach.ParkId)).Single().Malus);
         Assert.Null(await _park.GetMalusAsync("sacha", beach.ParkId, pikachu));
@@ -194,14 +194,25 @@ public sealed class ParkServiceTests : IDisposable
     private static void AssertClose(DateTime expected, DateTime actual) =>
         Assert.InRange((actual - expected).Duration().TotalSeconds, 0, 1);
 
+    private readonly Dictionary<string, int> _purses = [];
+
     private void GiveMoney(string owner, long money) => SetWallet(owner, money).GetAwaiter().GetResult();
 
-    private async Task SetWallet(string owner, long money)
-    {
-        using var db = _db.NewContext();
-        db.Wallets.Add(new Wallet { OwnerId = owner, Money = money });
-        await db.SaveChangesAsync();
-    }
+    /// <summary>Sauvegarde « Bourse » du joueur, avec cet argent : celle qui paie les achats du test.</summary>
+    private async Task SetWallet(string owner, long money) => _purses[owner] = await _db.SetMoneyAsync(owner, money);
+
+    /// <summary>Sauvegarde qui paie (créée vide si le test ne lui a pas donné d'argent).</summary>
+    private async Task<int> Purse(string owner) => _purses.TryGetValue(owner, out var id) ? id : _purses[owner] = await _db.SetMoneyAsync(owner, 0);
+
+    /// <summary>« Payé par … » à la fin du message d'un achat réussi.</summary>
+    private static string Receipt(long left) =>
+        $"Payé par « Jeu de génération 5 — {TestDatabase.PurseTrainer} », il lui reste {InventoryService.FormatMoney(left)}. " +
+        "Télécharge-la depuis « Mes sauvegardes » et remets-la dans ton jeu : il a toujours cet argent.";
+
+    /// <summary>Refus d'un achat de 25 000 ₽ payé par la bourse qui contient <paramref name="money"/>.</summary>
+    private static string NotEnough(long money) =>
+        $"Il te faut {InventoryService.FormatMoney(25_000)}, « Jeu de génération 5 — {TestDatabase.PurseTrainer} » ne contient que " +
+        $"{InventoryService.FormatMoney(money)} : il manque {InventoryService.FormatMoney(25_000 - money)}.";
 
     [Fact]
     public async Task Choice_IsLimitedToTwentyPokemonWithSprites_OfTheTrainer()
@@ -249,48 +260,56 @@ public sealed class ParkServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Buying_AnotherLandscape_DebitsTheWallet_OnceOnly()
+    public async Task Buying_AnotherLandscape_IsPaidByTheChosenSave_OnceOnly()
     {
         await SetWallet("sacha", 115_000);
         var forest = await Forest();
 
-        var beach = await _park.BuyAsync("sacha", ParkLandscape.Beach);
+        var beach = await _park.BuyAsync("sacha", await Purse("sacha"), ParkLandscape.Beach);
         Assert.True(beach.Ok, beach.Message);
-        Assert.Equal($"Nouveau parc : Plage. Il accueille 20 Pokémon, choisis ceux qui s'y installent. Solde : {InventoryService.FormatMoney(90_000)}.", beach.Message);
-        Assert.Equal(90_000, beach.Balance);
+        Assert.Equal($"Nouveau parc : Plage. Il accueille 20 Pokémon, choisis ceux qui s'y installent. {Receipt(90_000)}", beach.Message);
         Assert.Equal([(forest, ParkLandscape.Forest), (beach.ParkId, ParkLandscape.Beach)],
             (await _park.ListParksAsync("sacha")).Select(p => (p.Id, p.Landscape)));
 
         // Paysage déjà acheté, la Forêt, paysage inconnu (valeurs envoyées par un navigateur modifié)
-        Assert.Equal((false, "Tu as déjà un parc « Plage »."), Outcome(await _park.BuyAsync("sacha", ParkLandscape.Beach)));
-        Assert.Equal((false, "Tu as déjà un parc « Forêt »."), Outcome(await _park.BuyAsync("sacha", ParkLandscape.Forest)));
-        Assert.Equal((false, "Ce paysage n'existe pas."), Outcome(await _park.BuyAsync("sacha", (ParkLandscape)99)));
-        Assert.Equal(90_000, await _inventory.GetBalanceAsync("sacha"));
+        Assert.Equal((false, "Tu as déjà un parc « Plage »."), Outcome(await _park.BuyAsync("sacha", await Purse("sacha"), ParkLandscape.Beach)));
+        Assert.Equal((false, "Tu as déjà un parc « Forêt »."), Outcome(await _park.BuyAsync("sacha", await Purse("sacha"), ParkLandscape.Forest)));
+        Assert.Equal((false, "Ce paysage n'existe pas."), Outcome(await _park.BuyAsync("sacha", await Purse("sacha"), (ParkLandscape)99)));
+        Assert.Equal(90_000, await _inventory.TotalMoneyAsync("sacha"));
         var operation = Assert.Single(await _inventory.ListOperationsAsync("sacha"));
-        Assert.Equal((WalletOperationKind.BuyPark, -25_000L, 90_000L, "Nouveau parc : Plage"),
-            (operation.Kind, operation.Amount, operation.BalanceAfter, operation.Details));
+        Assert.Equal((WalletOperationKind.BuyPark, -25_000L, 90_000L, "Nouveau parc : Plage", "Jeu de génération 5 — Bourse"),
+            (operation.Kind, operation.Amount, operation.BalanceAfter, operation.Details, operation.SaveName));
 
         // Chaque parc a sa taille
-        Assert.True((await _park.ExpandAsync("sacha", beach.ParkId)).Ok);
+        Assert.True((await _park.ExpandAsync("sacha", await Purse("sacha"), beach.ParkId)).Ok);
         Assert.Equal((0, 1), (await Expansions(forest), await Expansions(beach.ParkId)));
         Assert.Equal("Plage : 20 → 40 Pokémon", (await _inventory.ListOperationsAsync("sacha"))[0].Details);
         Assert.Equal([ParkLandscape.Forest], (await _park.ListParksAsync("ondine")).Select(p => p.Landscape)); // Ondine : rien de changé
     }
 
     [Theory]
-    [InlineData(0L)]      // pas de porte-monnaie
+    [InlineData(0L)]
     [InlineData(24_999L)]
     public async Task Buying_IsRefused_WithoutEnoughMoney(long money)
     {
-        if (money > 0) await SetWallet("sacha", money);
+        await SetWallet("sacha", money);
 
-        var result = await _park.BuyAsync("sacha", ParkLandscape.Beach);
-        Assert.Equal((false, $"Un nouveau parc coûte {InventoryService.FormatMoney(25_000)}, ton porte-monnaie contient " +
-                             $"{InventoryService.FormatMoney(money)} : il manque {InventoryService.FormatMoney(25_000 - money)}. " +
-                             "Retire de l'argent d'une sauvegarde depuis « Banque d'objets »."), Outcome(result));
+        var result = await _park.BuyAsync("sacha", await Purse("sacha"), ParkLandscape.Beach);
+        Assert.Equal((false, NotEnough(money)), Outcome(result));
         Assert.Equal([ParkLandscape.Forest], (await _park.ListParksAsync("sacha")).Select(p => p.Landscape)); // transaction annulée
-        Assert.Equal(money, await _inventory.GetBalanceAsync("sacha"));
+        Assert.Equal(money, await _inventory.TotalMoneyAsync("sacha"));
         Assert.Empty(await _inventory.ListOperationsAsync("sacha"));
+    }
+
+    [Fact]
+    public async Task Buying_WithTheSaveOfAnotherPlayer_IsRefused()
+    {
+        await SetWallet("ondine", 1_000_000); // numéro de sauvegarde envoyé par un navigateur modifié
+        Assert.Equal((false, "Cette sauvegarde n'existe plus."), Outcome(await _park.BuyAsync("sacha", _purses["ondine"], ParkLandscape.Beach)));
+        Assert.Equal((false, "Cette sauvegarde n'existe plus."), Outcome(await _park.ExpandAsync("sacha", _purses["ondine"], await Forest())));
+        Assert.Equal(1_000_000, await _inventory.TotalMoneyAsync("ondine"));
+        Assert.Equal([ParkLandscape.Forest], (await _park.ListParksAsync("sacha")).Select(p => p.Landscape));
+        Assert.Equal(0, await Expansions(await Forest()));
     }
 
     [Fact]
@@ -300,7 +319,7 @@ public sealed class ParkServiceTests : IDisposable
         var squirtle = Add(7, type: MoveType.Water); // Eau : n'aime que l'eau
         var eevee = Add(133);
         var forest = await Forest();
-        var beach = (await _park.BuyAsync("sacha", ParkLandscape.Beach)).ParkId;
+        var beach = (await _park.BuyAsync("sacha", await Purse("sacha"), ParkLandscape.Beach)).ParkId;
         Assert.True((await _park.SetAsync("sacha", forest, [squirtle, eevee])).Ok);
         Assert.Equal("sad", (await _park.ListAsync("sacha", forest)).Single(p => p.Id == squirtle).Mood); // la végétation
         Assert.Equal([2, 0], (await _park.ListParksAsync("sacha")).Select(p => p.Count)); // chaque parc compte les siens
@@ -334,7 +353,7 @@ public sealed class ParkServiceTests : IDisposable
         var wartortle = Add(8, type: MoveType.Fire, type2: MoveType.Water); // Feu/Eau : nage aussi
         var pikachu = Add(25, type: MoveType.Electric);
         var pidgey = Add(16, type: MoveType.Normal, type2: MoveType.Flying); // vole, mais ne nage pas
-        var ocean = (await _park.BuyAsync("sacha", ParkLandscape.Ocean)).ParkId;
+        var ocean = (await _park.BuyAsync("sacha", await Purse("sacha"), ParkLandscape.Ocean)).ParkId;
 
         var refusals = (await _park.ListCandidatesAsync("sacha", ocean)).ToDictionary(c => c.Id, c => c.Refusal);
         Assert.Equal([null, null, "Ne nage pas", "Ne nage pas"], new[] { squirtle, wartortle, pikachu, pidgey }.Select(id => refusals[id]));
@@ -361,7 +380,7 @@ public sealed class ParkServiceTests : IDisposable
         var gyarados = Add(130, type: MoveType.Water, type2: MoveType.Flying);
         var squirtle = Add(7, type: MoveType.Water);
         var pikachu = Add(25, type: MoveType.Electric);
-        var mountain = (await _park.BuyAsync("sacha", ParkLandscape.Mountain)).ParkId;
+        var mountain = (await _park.BuyAsync("sacha", await Purse("sacha"), ParkLandscape.Mountain)).ParkId;
 
         Assert.All(await _park.ListCandidatesAsync("sacha", mountain), c => Assert.Null(c.Refusal));
         Assert.True((await _park.SetAsync("sacha", mountain, [pidgey, charizard, gyarados, squirtle, pikachu])).Ok);
@@ -385,62 +404,60 @@ public sealed class ParkServiceTests : IDisposable
 
         // Numéro de parc envoyé par un navigateur modifié
         Assert.Equal((false, "Ce parc n'existe pas."), Outcome(await _park.SetAsync("sacha", ondine, [pikachu])));
-        Assert.Equal((false, "Ce parc n'existe pas."), Outcome(await _park.ExpandAsync("sacha", ondine)));
+        Assert.Equal((false, "Ce parc n'existe pas."), Outcome(await _park.ExpandAsync("sacha", await Purse("sacha"), ondine)));
         Assert.False((await _park.ClearAsync("sacha", ondine)).Ok);
         Assert.Empty(await _park.ListAsync("sacha", ondine));
         Assert.DoesNotContain(await _park.ListCandidatesAsync("sacha", ondine), c => c.InPark);
 
         Assert.Equal([misty], (await _park.ListAsync("ondine", ondine)).Select(p => p.Id));
         Assert.Equal(0, await Expansions(ondine, "ondine"));
-        Assert.Equal(1_000_000, await _inventory.GetBalanceAsync("sacha"));
+        Assert.Equal(1_000_000, await _inventory.TotalMoneyAsync("sacha"));
     }
 
     [Fact]
-    public async Task Expanding_DebitsTheWallet_AndAddsTwentyPokemon_ThreeTimesAtMost()
+    public async Task Expanding_IsPaidByTheChosenSave_AndAddsTwentyPokemon_ThreeTimesAtMost()
     {
         await SetWallet("sacha", 75_000); // le troisième se paie avec la somme exacte
         await SetWallet("ondine", 1_000_000);
         var many = Enumerable.Range(0, 41).Select(_ => Add(19)).ToList();
         var forest = await Forest();
 
-        var first = await _park.ExpandAsync("sacha", forest);
-        Assert.Equal((true, $"Parc agrandi : il accueille maintenant 40 Pokémon. Solde : {InventoryService.FormatMoney(50_000)}."),
-            Outcome(first));
-        Assert.Equal((1, 50_000L), (first.Expansions, first.Balance));
+        var first = await _park.ExpandAsync("sacha", await Purse("sacha"), forest);
+        Assert.Equal((true, $"Parc agrandi : il accueille maintenant 40 Pokémon. {Receipt(50_000)}"), Outcome(first));
+        Assert.Equal(1, first.Expansions);
         Assert.True((await _park.SetAsync("sacha", forest, many[..40])).Ok);
         Assert.Equal("Le parc accueille 40 Pokémon au plus : retires-en 1.", (await _park.SetAsync("sacha", forest, many)).Message);
 
-        Assert.True((await _park.ExpandAsync("sacha", forest)).Ok);
-        var third = await _park.ExpandAsync("sacha", forest);
-        Assert.Equal((true, 3, 0L), (third.Ok, third.Expansions, third.Balance));
+        Assert.True((await _park.ExpandAsync("sacha", await Purse("sacha"), forest)).Ok);
+        var third = await _park.ExpandAsync("sacha", await Purse("sacha"), forest);
+        Assert.Equal((true, 3), (third.Ok, third.Expansions));
+        Assert.EndsWith(Receipt(0), third.Message, StringComparison.Ordinal);
         Assert.Equal(80, ParkService.CapacityOf(await Expansions(forest)));
 
-        var fourth = await _park.ExpandAsync("sacha", forest); // la plus grande taille pour l'instant
+        var fourth = await _park.ExpandAsync("sacha", await Purse("sacha"), forest); // la plus grande taille pour l'instant
         Assert.Equal((false, "Ce parc a déjà sa plus grande taille (80 Pokémon)."), Outcome(fourth));
         Assert.Equal(3, await Expansions(forest));
-        Assert.Equal(0, await _inventory.GetBalanceAsync("sacha"));
+        Assert.Equal(0, await _inventory.TotalMoneyAsync("sacha"));
 
         var operations = await _inventory.ListOperationsAsync("sacha"); // les plus récentes d'abord
         Assert.All(operations, op => Assert.Equal((WalletOperationKind.ExpandPark, -25_000L), (op.Kind, op.Amount)));
         Assert.Equal(["Forêt : 60 → 80 Pokémon", "Forêt : 40 → 60 Pokémon", "Forêt : 20 → 40 Pokémon"], operations.Select(o => o.Details));
         Assert.Equal(0, await Expansions(await Forest("ondine"), "ondine")); // l'achat de Sacha ne touche pas Ondine
-        Assert.Equal(1_000_000, await _inventory.GetBalanceAsync("ondine"));
+        Assert.Equal(1_000_000, await _inventory.TotalMoneyAsync("ondine"));
     }
 
     [Theory]
-    [InlineData(0L)]      // pas de porte-monnaie
+    [InlineData(0L)]
     [InlineData(24_999L)]
     public async Task Expanding_IsRefused_WithoutEnoughMoney(long money)
     {
-        if (money > 0) await SetWallet("sacha", money);
+        await SetWallet("sacha", money);
         var forest = await Forest();
 
-        var result = await _park.ExpandAsync("sacha", forest);
-        Assert.Equal((false, $"L'agrandissement coûte {InventoryService.FormatMoney(25_000)}, ton porte-monnaie contient " +
-                             $"{InventoryService.FormatMoney(money)} : il manque {InventoryService.FormatMoney(25_000 - money)}. " +
-                             "Retire de l'argent d'une sauvegarde depuis « Banque d'objets »."), Outcome(result));
+        var result = await _park.ExpandAsync("sacha", await Purse("sacha"), forest);
+        Assert.Equal((false, NotEnough(money)), Outcome(result));
         Assert.Equal(0, await Expansions(forest)); // taille remise comme avant (transaction annulée)
-        Assert.Equal(money, await _inventory.GetBalanceAsync("sacha"));
+        Assert.Equal(money, await _inventory.TotalMoneyAsync("sacha"));
         Assert.Empty(await _inventory.ListOperationsAsync("sacha"));
     }
 

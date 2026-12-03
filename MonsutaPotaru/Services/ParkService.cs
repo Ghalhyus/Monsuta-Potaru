@@ -82,21 +82,21 @@ public sealed record ParkInfo(int Id, ParkLandscape Landscape, int Expansions, i
 public sealed record ParkResult(bool Ok, string Message);
 
 /// <param name="Expansions">Agrandissements achetés, après l'achat (0 à <see cref="ParkService.MaxExpansions"/>).</param>
-public sealed record ParkExpansionResult(bool Ok, string Message, int Expansions = 0, long Balance = 0);
+public sealed record ParkExpansionResult(bool Ok, string Message, int Expansions = 0);
 
 /// <param name="ParkId">Le parc acheté (0 si l'achat est refusé).</param>
-public sealed record ParkPurchaseResult(bool Ok, string Message, int ParkId = 0, long Balance = 0);
+public sealed record ParkPurchaseResult(bool Ok, string Message, int ParkId = 0);
 
 /// <summary>
 /// « Parc » : des Pokémon de la collection (stockage interne ou sauvegardes stockées), de toutes les générations, qui s'y
 /// promènent avec les sprites Donjon Mystère de leur forme (animation dans le navigateur : wwwroot/js/parc.js). Les espèces
 /// dont SpriteCollab n'a pas encore les sprites ne peuvent pas y aller. Chaque joueur a la Forêt (créée à sa première
 /// visite) et achète les autres paysages (<see cref="BuyAsync"/>, un parc par paysage) ; un Pokémon vit dans un seul parc.
-/// Chaque parc accueille jusqu'à <see cref="CapacityOf"/> Pokémon et s'agrandit en payant avec le porte-monnaie
-/// (<see cref="ExpandAsync"/>) : chaque taille a sa carte (wwwroot/parc/{carte}-{taille}.json, <see cref="ParkLandscapes.MapName"/>).
+/// Chaque parc accueille jusqu'à <see cref="CapacityOf"/> Pokémon et s'agrandit en payant avec une sauvegarde
+/// stockée (<see cref="ExpandAsync"/>) : chaque taille a sa carte (wwwroot/parc/{carte}-{taille}.json, <see cref="ParkLandscapes.MapName"/>).
 /// Le numéro d'un parc vient du navigateur (liste déroulante) : chaque méthode revérifie qu'il est à ce joueur.
 /// </summary>
-public sealed class ParkService(IDbContextFactory<ApplicationDbContext> dbFactory, ILogger<ParkService> logger)
+public sealed class ParkService(IDbContextFactory<ApplicationDbContext> dbFactory, InventoryService inventory, ILogger<ParkService> logger)
 {
     /// <summary>Pokémon accueillis sans agrandissement.</summary>
     public const int BaseCapacity = 20;
@@ -146,103 +146,80 @@ public sealed class ParkService(IDbContextFactory<ApplicationDbContext> dbFactor
         db.Parks.AsNoTracking().FirstOrDefaultAsync(p => p.Id == parkId && p.OwnerId == ownerId);
 
     /// <summary>
-    /// Achète un parc de ce paysage pour <see cref="ParkPrice"/> : parc, débit et ligne du journal de l'inventaire en une
-    /// seule opération. Le paysage vient du navigateur : refusé s'il n'existe pas ou si le joueur l'a déjà (l'index unique
-    /// le vérifie aussi pour deux achats simultanés).
+    /// Achète un parc de ce paysage pour <see cref="ParkPrice"/>, payé par la sauvegarde <paramref name="saveId"/> : parc,
+    /// paiement et ligne du journal de l'inventaire en une seule opération. Le paysage vient du navigateur : refusé s'il
+    /// n'existe pas ou si le joueur l'a déjà (l'index unique le vérifie aussi pour deux achats simultanés).
     /// </summary>
-    public async Task<ParkPurchaseResult> BuyAsync(string ownerId, ParkLandscape landscape)
+    public async Task<ParkPurchaseResult> BuyAsync(string ownerId, int saveId, ParkLandscape landscape)
     {
         if (!Enum.IsDefined(landscape))
             return new(false, "Ce paysage n'existe pas.");
-        await using var db = await dbFactory.CreateDbContextAsync();
-        await EnsureForestAsync(db, ownerId);
-        await using var tx = await db.Database.BeginTransactionAsync();
-
-        var added = await db.Database.ExecuteSqlInterpolatedAsync(
-            $"INSERT OR IGNORE INTO Parks (OwnerId, Landscape, Expansions) VALUES ({ownerId}, {(int)landscape}, 0)");
-        if (added == 0)
-            return new(false, $"Tu as déjà un parc « {ParkLandscapes.Name(landscape)} ».");
-
-        // Débit conditionnel et atomique ; sans assez d'argent, la transaction (parc compris) est annulée
-        var debited = await db.Wallets.Where(w => w.OwnerId == ownerId && w.Money >= ParkPrice)
-            .ExecuteUpdateAsync(w => w.SetProperty(x => x.Money, x => x.Money - ParkPrice));
-        if (debited == 0)
+        await using (var db = await dbFactory.CreateDbContextAsync())
         {
-            await tx.RollbackAsync();
-            var available = await db.Wallets.Where(w => w.OwnerId == ownerId).Select(w => w.Money).FirstOrDefaultAsync();
-            return new(false, $"Un nouveau parc coûte {InventoryService.FormatMoney(ParkPrice)}, ton porte-monnaie contient " +
-                              $"{InventoryService.FormatMoney(available)} : il manque {InventoryService.FormatMoney(ParkPrice - available)}. " +
-                              "Retire de l'argent d'une sauvegarde depuis « Banque d'objets ».", Balance: available);
+            await EnsureForestAsync(db, ownerId);
+            if (await db.Parks.AnyAsync(p => p.OwnerId == ownerId && p.Landscape == landscape))
+                return new(false, AlreadyOwned(landscape));
         }
 
-        var parkId = await db.Parks.Where(p => p.OwnerId == ownerId && p.Landscape == landscape).Select(p => p.Id).FirstAsync();
-        var balance = await db.Wallets.Where(w => w.OwnerId == ownerId).Select(w => w.Money).FirstAsync();
-        db.WalletOperations.Add(new WalletOperation
+        int parkId = 0;
+        var payment = await inventory.PayAsync(ownerId, saveId, ParkPrice, WalletOperationKind.BuyPark, async db =>
         {
-            OwnerId = ownerId,
-            At = DateTime.UtcNow,
-            Kind = WalletOperationKind.BuyPark,
-            Amount = -ParkPrice,
-            BalanceAfter = balance,
-            Details = $"Nouveau parc : {ParkLandscapes.Name(landscape)}",
+            // Revérifié dans la transaction : un autre onglet a pu l'acheter entre-temps (paiement annulé).
+            var added = await db.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT OR IGNORE INTO Parks (OwnerId, Landscape, Expansions) VALUES ({ownerId}, {(int)landscape}, 0)");
+            if (added == 0)
+                return new Purchase(AlreadyOwned(landscape));
+            parkId = await db.Parks.Where(p => p.OwnerId == ownerId && p.Landscape == landscape).Select(p => p.Id).FirstAsync();
+            return new Purchase(null, $"Nouveau parc : {ParkLandscapes.Name(landscape)}");
         });
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
+        if (!payment.Ok)
+            return new(false, payment.Error!);
 
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Utilisateur {User} : parc {Landscape} acheté.", ownerId, landscape);
         return new(true, $"Nouveau parc : {ParkLandscapes.Name(landscape)}. Il accueille {CapacityOf(0)} Pokémon, choisis ceux " +
-                         $"qui s'y installent. Solde : {InventoryService.FormatMoney(balance)}.", parkId, balance);
+                         $"qui s'y installent. {payment.Receipt}", parkId);
     }
+
+    private static string AlreadyOwned(ParkLandscape landscape) => $"Tu as déjà un parc « {ParkLandscapes.Name(landscape)} ».";
 
     /// <summary>
-    /// Agrandit le parc de <see cref="ExpansionCapacity"/> Pokémon pour <see cref="ExpansionPrice"/> : taille, débit et ligne
-    /// du journal de l'inventaire en une seule opération. La taille et le solde sont vérifiés par les mises à jour
-    /// elles-mêmes : deux achats simultanés ne dépassent ni la plus grande taille ni le solde.
+    /// Agrandit le parc de <see cref="ExpansionCapacity"/> Pokémon pour <see cref="ExpansionPrice"/>, payé par la sauvegarde
+    /// <paramref name="saveId"/> : taille, paiement et ligne du journal de l'inventaire en une seule opération. La taille est
+    /// vérifiée par la mise à jour elle-même : deux achats simultanés ne dépassent pas la plus grande taille.
     /// </summary>
-    public async Task<ParkExpansionResult> ExpandAsync(string ownerId, int parkId)
+    public async Task<ParkExpansionResult> ExpandAsync(string ownerId, int saveId, int parkId)
     {
-        await using var db = await dbFactory.CreateDbContextAsync();
-        await using var tx = await db.Database.BeginTransactionAsync();
-
-        var expanded = await db.Parks.Where(p => p.Id == parkId && p.OwnerId == ownerId && p.Expansions < MaxExpansions)
-            .ExecuteUpdateAsync(p => p.SetProperty(x => x.Expansions, x => x.Expansions + 1));
-        if (expanded == 0)
-            return await FindAsync(db, ownerId, parkId) is null
-                ? new(false, UnknownPark)
-                : new(false, $"Ce parc a déjà sa plus grande taille ({CapacityOf(MaxExpansions)} Pokémon).", MaxExpansions);
-
-        // Débit conditionnel et atomique ; sans assez d'argent, la transaction (taille comprise) est annulée
-        var debited = await db.Wallets.Where(w => w.OwnerId == ownerId && w.Money >= ExpansionPrice)
-            .ExecuteUpdateAsync(w => w.SetProperty(x => x.Money, x => x.Money - ExpansionPrice));
-        if (debited == 0)
+        await using (var db = await dbFactory.CreateDbContextAsync())
         {
-            await tx.RollbackAsync();
-            var available = await db.Wallets.Where(w => w.OwnerId == ownerId).Select(w => w.Money).FirstOrDefaultAsync();
-            return new(false, $"L'agrandissement coûte {InventoryService.FormatMoney(ExpansionPrice)}, ton porte-monnaie contient " +
-                              $"{InventoryService.FormatMoney(available)} : il manque {InventoryService.FormatMoney(ExpansionPrice - available)}. " +
-                              "Retire de l'argent d'une sauvegarde depuis « Banque d'objets ».", Balance: available);
+            if (await FindAsync(db, ownerId, parkId) is not { } current)
+                return new(false, UnknownPark);
+            if (current.Expansions >= MaxExpansions)
+                return new(false, LargestSize, MaxExpansions);
         }
 
-        var park = await db.Parks.Where(p => p.Id == parkId).Select(p => new { p.Expansions, p.Landscape }).FirstAsync();
-        var balance = await db.Wallets.Where(w => w.OwnerId == ownerId).Select(w => w.Money).FirstAsync();
-        db.WalletOperations.Add(new WalletOperation
+        int expansions = 0;
+        ParkLandscape landscape = default;
+        var payment = await inventory.PayAsync(ownerId, saveId, ExpansionPrice, WalletOperationKind.ExpandPark, async db =>
         {
-            OwnerId = ownerId,
-            At = DateTime.UtcNow,
-            Kind = WalletOperationKind.ExpandPark,
-            Amount = -ExpansionPrice,
-            BalanceAfter = balance,
-            Details = $"{ParkLandscapes.Name(park.Landscape)} : {CapacityOf(park.Expansions - 1)} → {CapacityOf(park.Expansions)} Pokémon",
+            // Revérifié dans la transaction : un autre onglet a pu l'agrandir entre-temps (paiement annulé).
+            var expanded = await db.Parks.Where(p => p.Id == parkId && p.OwnerId == ownerId && p.Expansions < MaxExpansions)
+                .ExecuteUpdateAsync(p => p.SetProperty(x => x.Expansions, x => x.Expansions + 1));
+            if (expanded == 0)
+                return new Purchase(LargestSize);
+            var park = await db.Parks.Where(p => p.Id == parkId).Select(p => new { p.Expansions, p.Landscape }).FirstAsync();
+            (expansions, landscape) = (park.Expansions, park.Landscape);
+            return new Purchase(null, $"{ParkLandscapes.Name(landscape)} : {CapacityOf(expansions - 1)} → {CapacityOf(expansions)} Pokémon");
         });
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
+        if (!payment.Ok)
+            return new(false, payment.Error!);
 
         if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Utilisateur {User} : parc {Landscape} agrandi ({Expansions} agrandissements).", ownerId, park.Landscape, park.Expansions);
-        return new(true, $"Parc agrandi : il accueille maintenant {CapacityOf(park.Expansions)} Pokémon. " +
-                         $"Solde : {InventoryService.FormatMoney(balance)}.", park.Expansions, balance);
+            logger.LogInformation("Utilisateur {User} : parc {Landscape} agrandi ({Expansions} agrandissements).", ownerId, landscape, expansions);
+        return new(true, $"Parc agrandi : il accueille maintenant {CapacityOf(expansions)} Pokémon. {payment.Receipt}", expansions);
     }
+
+    private static string LargestSize => $"Ce parc a déjà sa plus grande taille ({CapacityOf(MaxExpansions)} Pokémon).";
 
     /// <summary>Pokémon du parc, dans l'ordre de leur arrivée (aucun si le parc n'est pas à ce joueur).</summary>
     public async Task<List<ParkPokemon>> ListAsync(string ownerId, int parkId)

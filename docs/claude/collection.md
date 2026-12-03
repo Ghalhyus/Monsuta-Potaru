@@ -8,6 +8,8 @@ README : « Filtres de « Ma collection » », « Mode compact de « Ma collecti
   demande une nouvelle colonne suit le même chemin.
 - `BankPokemon.Fingerprint` (doublons, `PokemonFingerprint`) : même chemin (repère : null ; vide si illisible).
 - `BankPokemon.Gender` et `HeldItem` : voir `images.md`.
+- `StoredSave.Money` et `BattlePoints` (argent et PCo des sauvegardes stockées) : même chemin (`FillMoneyAsync`, repère :
+  `Money` null), voir `inventaire.md`.
 
 ## Tri
 - `?tri=` / `?ordre=` (sens réel, `asc` / `desc`), sinon le tri par défaut du compte (« Préférences », voir `comptes.md`).

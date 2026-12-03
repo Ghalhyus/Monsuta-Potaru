@@ -78,7 +78,8 @@ README : « Comptes », « Administration », « Thèmes ».
   collection »). Les adresses n'ont pas suivi les noms (choix de l'utilisateur) ; un texte qui cite une page reprend son nom.
 - Deux pages sous une même adresse de base (`inventaire`, `inventaire/transfert`) : `NavLinkMatch.All` sur la première,
   sinon les deux s'allument (en .NET 10, `All` ignore la chaîne de requête).
-- Porte-monnaie : `WalletLink.razor` dans la barre du haut, dans tous les thèmes (Ardoise : `ardoise-wallet` ; Classique et
+- Pokédollars (total de toutes les sauvegardes stockées, depuis la refonte du 2026-12-03 ; avant : le porte-monnaie du
+  site) : `WalletLink.razor` dans la barre du haut, dans tous les thèmes (Ardoise : `ardoise-wallet` ; Classique et
   Pokédex : `top-wallet`, seul dans la `top-row` de `MainLayout`, à droite même sur téléphone). Le menu ne l'affiche
   plus. Pokédex : la règle des liens de `main` doit l'exclure (`:not(.top-wallet)`), sinon il passe en bleu sur le rouge.
 - Icônes des rubriques : `bi-pokeball-nav-menu` (dessin du site, traits blancs), `bi-bag-nav-menu`, `bi-trophy-nav-menu`.

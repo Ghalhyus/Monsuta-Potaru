@@ -34,7 +34,7 @@ html[data-theme="pokedex"] main > .top-row {
     background: linear-gradient(rgba(0, 0, 0, .18), rgba(0, 0, 0, .18)), var(--dex-red);
     border-bottom: 2px solid var(--dex-hinge);
 }
-/* Porte-monnaie sur le rouge de la barre du haut */
+/* Pokédollars sur le rouge de la barre du haut */
 html[data-theme="pokedex"] main > .top-row .top-wallet {
     color: #fff;
     border-color: rgba(255, 255, 255, .45);
@@ -171,7 +171,7 @@ html[data-theme="pokedex"] .sidebar a.nav-link.active .bi { filter: invert(1); }
 [data-theme="pokedex"] main .form-range::-webkit-slider-thumb { background-color: var(--dex-red); }
 [data-theme="pokedex"] main .form-range::-moz-range-thumb { background-color: var(--dex-red); }
 
-/* Écrans : porte-monnaie, journal, détail, dialogues */
+/* Écrans : totaux de l'inventaire, journal, détail, dialogues */
 [data-theme="pokedex"] main .card {
     --bs-card-bg: var(--dex-screen);
     --bs-card-border-color: var(--dex-frame);

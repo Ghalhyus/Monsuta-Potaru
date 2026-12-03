@@ -5,7 +5,7 @@ using PKHeX.Core;
 
 namespace MonsutaPotaru.Tests;
 
-/// <summary>Statistiques d'un joueur : argent déposé et dépensé, moyennes des living dex, rubans et complétions.</summary>
+/// <summary>Statistiques d'un joueur : argent possédé, dépensé et cumulé, moyennes des living dex, rubans et complétions.</summary>
 public sealed class StatisticsServiceTests : IDisposable
 {
     private readonly TestDatabase _db = new("sacha", "ondine");
@@ -24,26 +24,31 @@ public sealed class StatisticsServiceTests : IDisposable
     private static LivingDexModeProgress P(int owned, int total, LivingDexMode mode = LivingDexMode.National) => new(mode, owned, total);
 
     [Fact]
-    public async Task Money_SpentIsEveryDebit_DepositedIsTheBalancePlusWhatWasSpent()
+    public async Task Money_OwnedIsInTheStoredSaves_SpentIsEveryDebit_CumulatedIsBoth()
     {
-        Assert.Equal(new MoneyStats(0, 0, 0), await _stats.MoneyAsync("sacha")); // ni porte-monnaie ni journal
+        Assert.Equal(new MoneyStats(0, 0), await _stats.MoneyAsync("sacha")); // ni sauvegarde ni journal
 
+        await _db.SetMoneyAsync("sacha", 1_500);
+        await _db.SetMoneyAsync("ondine", 99);
         using (var db = _db.NewContext())
         {
-            db.Wallets.Add(new Wallet { OwnerId = "sacha", Money = 1_500 });
-            db.Wallets.Add(new Wallet { OwnerId = "ondine", Money = 99 });
+            // Un monde Minecraft (Money null) ne compte pas
+            db.StoredSaves.Add(new StoredSave { OwnerId = "sacha", IdentityKey = "monde", FileName = "monde.zip", GameName = "All the Mons" });
             db.WalletOperations.AddRange(
-                new WalletOperation { OwnerId = "sacha", Kind = WalletOperationKind.WithdrawFromSave, Amount = 3_000 },
+                new WalletOperation { OwnerId = "sacha", Kind = WalletOperationKind.WithdrawFromSave, Amount = 3_000 }, // ancien porte-monnaie
                 new WalletOperation { OwnerId = "sacha", Kind = WalletOperationKind.BuyCollectionSlots, Amount = -1_000 },
                 new WalletOperation { OwnerId = "sacha", Kind = WalletOperationKind.ExpandPark, Amount = -400 },
                 new WalletOperation { OwnerId = "sacha", Kind = WalletOperationKind.BuyPark, Amount = -100 },
-                new WalletOperation { OwnerId = "sacha", Kind = WalletOperationKind.WithdrawItemsFromSave, Amount = 0 },
+                new WalletOperation { OwnerId = "sacha", Kind = WalletOperationKind.DebugCredit, Amount = 10_000 },
                 new WalletOperation { OwnerId = "ondine", Kind = WalletOperationKind.BuyPark, Amount = -5_000 }); // un autre joueur
             await db.SaveChangesAsync();
         }
 
-        // Dépensé : 1 000 + 400 + 100 ; déposé : le solde (1 500) et ce qui a été dépensé, pas les retraits eux-mêmes.
-        Assert.Equal(new MoneyStats(3_000, 1_500, 1_500), await _stats.MoneyAsync("sacha"));
+        // Possédé : l'argent des sauvegardes ; dépensé : 1 000 + 400 + 100 ; cumulé : les deux, pas les entrées d'argent.
+        var stats = await _stats.MoneyAsync("sacha");
+        Assert.Equal(new MoneyStats(1_500, 1_500), stats);
+        Assert.Equal(3_000, stats.Cumulated);
+        Assert.Equal(new MoneyStats(99, 5_000), await _stats.MoneyAsync("ondine"));
     }
 
     [Fact]

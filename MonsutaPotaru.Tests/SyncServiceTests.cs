@@ -221,7 +221,7 @@ public sealed class SyncServiceTests : IDisposable
         var caller = await Linked();
         Assert.Equal(SyncUploadStatus.Added, (await _sync.UploadAsync(caller, "b2.sav", Save(box: [25]))).Status);
         var id = Assert.Single(await _saves.ListAsync("sacha")).Id;
-        Assert.True((await _db.Inventory().WithdrawFromSaveAsync("sacha", id, 500)).Ok);
+        Assert.True((await _db.PayAsync("sacha", id, 500)).Ok);
 
         var blocked = await _sync.UploadAsync(caller, "b2.sav", Save(hours: 12, box: [25]));
         Assert.Equal((SyncUploadStatus.Refused, StoreStatus.ModifiedOnServer), (blocked.Status, blocked.Refusal));
@@ -304,7 +304,7 @@ public sealed class SyncServiceTests : IDisposable
         var old = Save(hours: 10, money: 1000, box: [25]);
         Assert.Equal(SyncUploadStatus.Added, (await _sync.UploadAsync(console, "b2.sav", old, Cle)).Status);
         var id = Assert.Single(await _saves.ListAsync("sacha")).Id;
-        Assert.True((await _db.Inventory().WithdrawFromSaveAsync("sacha", id, 500)).Ok);
+        Assert.True((await _db.PayAsync("sacha", id, 500)).Ok);
 
         var entry = Assert.Single(await _sync.ListForDeviceAsync(console));
         Assert.True(entry.ModifiedOnServer);
@@ -365,7 +365,7 @@ public sealed class SyncServiceTests : IDisposable
         var emulator = RedEmulatorSave();
         Assert.True((await _saves.AddAsync("sacha", "rouge.sav", emulator)).Ok);
         var id = Assert.Single(await _saves.ListAsync("sacha")).Id;
-        Assert.True((await _db.Inventory().WithdrawFromSaveAsync("sacha", id, 1)).Ok);
+        Assert.True((await _db.PayAsync("sacha", id, 1)).Ok);
 
         var site = (await _sync.DownloadAsync(console, id, Cle))!.Value.Data;
         var virtualConsole = site[..0x8000]; // la console n'écrit que la mémoire du jeu
@@ -661,7 +661,7 @@ public sealed class SyncServiceTests : IDisposable
         var console = await Linked();
         Assert.True((await _saves.AddAsync("sacha", "b2.sav", Save(hours: 10, box: [25]))).Ok);
         var id = Assert.Single(await _saves.ListAsync("sacha")).Id;
-        Assert.True((await _db.Inventory().WithdrawFromSaveAsync("sacha", id, 500)).Ok);
+        Assert.True((await _db.PayAsync("sacha", id, 500)).Ok);
 
         Assert.Equal(new SyncCompareResult(SyncCompareVerdict.Refused,
                 "Ta partie sur la console est plus avancée (12 h 00 contre 10 h 00 sur le site) : la récupérer effacerait cette progression. "

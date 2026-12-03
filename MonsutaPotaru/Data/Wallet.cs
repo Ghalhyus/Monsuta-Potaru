@@ -1,29 +1,24 @@
 namespace MonsutaPotaru.Data;
 
-/// <summary>Porte-monnaie d'un utilisateur sur le site (Pokédollars retirés de ses sauvegardes stockées).</summary>
-public class Wallet
-{
-    public string OwnerId { get; set; } = "";
-    public ApplicationUser? Owner { get; set; }
-
-    public long Money { get; set; }
-}
-
+/// <summary>
+/// Nature d'une ligne du journal de l'inventaire. Les retraits et dépôts (1, 3, 4) n'existent plus depuis la refonte de
+/// l'inventaire (2026-12-03 : on paie directement avec l'argent d'une sauvegarde) ; leurs lignes restent dans le journal.
+/// </summary>
 public enum WalletOperationKind
 {
-    /// <summary>Pokédollars retirés d'une sauvegarde stockée et crédités sur le porte-monnaie.</summary>
+    /// <summary>Ancien : Pokédollars retirés d'une sauvegarde stockée et crédités sur le porte-monnaie du site.</summary>
     WithdrawFromSave = 1,
-    /// <summary>Achat d'emplacements de collection, payé avec le porte-monnaie.</summary>
+    /// <summary>Achat d'emplacements de collection, payé par une sauvegarde (avant la refonte : par le porte-monnaie).</summary>
     BuyCollectionSlots = 2,
-    /// <summary>Objets (Pokéballs, médicaments) retirés du sac d'une sauvegarde stockée vers l'inventaire (montant nul, liste dans les détails).</summary>
+    /// <summary>Ancien : objets retirés du sac d'une sauvegarde stockée vers l'inventaire du site.</summary>
     WithdrawItemsFromSave = 3,
-    /// <summary>Objets de l'inventaire déposés dans le sac d'une sauvegarde stockée (montant nul, liste dans les détails).</summary>
+    /// <summary>Ancien : objets de l'inventaire du site déposés dans le sac d'une sauvegarde stockée.</summary>
     DepositItemsToSave = 4,
-    /// <summary>Agrandissement du « Parc », payé avec le porte-monnaie.</summary>
+    /// <summary>Agrandissement du « Parc », payé par une sauvegarde.</summary>
     ExpandPark = 5,
-    /// <summary>Pokédollars ajoutés par un administrateur en mode debug (Services.DebugService).</summary>
+    /// <summary>Pokédollars ajoutés à une sauvegarde par un administrateur en mode debug (Services.DebugService).</summary>
     DebugCredit = 6,
-    /// <summary>Achat d'un nouveau parc (un autre paysage), payé avec le porte-monnaie.</summary>
+    /// <summary>Achat d'un nouveau parc (un autre paysage), payé par une sauvegarde.</summary>
     BuyPark = 7,
     /// <summary>
     /// Objets passés directement d'une sauvegarde stockée à une autre (page « Transfert d'inventaire ») : une ligne par
@@ -42,8 +37,9 @@ public class WalletOperation
 
     public DateTime At { get; set; }
     public WalletOperationKind Kind { get; set; }
-    /// <summary>Variation du solde : positive pour un crédit.</summary>
+    /// <summary>Pokédollars entrés (positif) ou sortis (négatif, un achat) de la sauvegarde.</summary>
     public long Amount { get; set; }
+    /// <summary>Argent de la sauvegarde après l'opération (avant la refonte : solde du porte-monnaie du site).</summary>
     public long BalanceAfter { get; set; }
 
     /// <summary>Sauvegarde concernée ; vidé si elle est supprimée depuis (le libellé reste).</summary>

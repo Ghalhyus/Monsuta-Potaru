@@ -14,7 +14,7 @@ public readonly record struct CollectionUsage(int Used, int Limit)
 /// <summary>
 /// Taille maximale de la collection. Une opération qui la fait grossir (dépôt en banque, ajout ou mise à jour d'une
 /// sauvegarde stockée) est refusée en entier si elle dépasse la limite ; ce qui la réduit n'est jamais bloqué, même
-/// pour un compte déjà au-dessus. La limite s'agrandit par lots achetés avec le porte-monnaie.
+/// pour un compte déjà au-dessus. La limite s'agrandit par lots payés par une sauvegarde stockée.
 /// </summary>
 public static class CollectionCapacity
 {
