@@ -25,7 +25,9 @@ Write-Host "== Mise à jour sur le serveur"
 # Après la reconstruction : Caddy redémarré si le Caddyfile a changé (monté seul, le conteneur ne voit pas le fichier
 # réécrit par tar), anciennes images et cache de construction de plus de 3 jours retirés (comme cd.yml).
 # Dossier des images créé avant Docker : sinon Docker le crée au nom de root et le script des images ne peut plus y écrire.
-$commande = "mkdir -p $Dossier ~/monsuta-potaru-images && rm -rf $Dossier/MonsutaPotaru/wwwroot/images && tar -xzf monsuta-potaru.tgz -C $Dossier && cd $Dossier && " +
+# Dossiers de code vidés avant d'extraire : tar écrit par-dessus sans retirer les fichiers supprimés du dépôt, que Docker
+# compilerait encore (comme cd.yml). Les données sont dans le volume Docker, les images à part, le .env à la racine.
+$commande = "mkdir -p $Dossier ~/monsuta-potaru-images && (cd $Dossier && rm -rf MonsutaPotaru deploy outils showdown) && tar -xzf monsuta-potaru.tgz -C $Dossier && cd $Dossier && " +
     "if [ -f .env ]; then docker compose up -d --build && " +
     "{ docker compose exec -T caddy cat /etc/caddy/Caddyfile | cmp -s - Caddyfile || docker compose restart caddy; } && " +
     "docker image prune -f > /dev/null && docker builder prune -f --filter until=72h > /dev/null && echo 'Monsuta Potaru est à jour.'; " +

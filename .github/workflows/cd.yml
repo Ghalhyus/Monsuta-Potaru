@@ -107,7 +107,10 @@ jobs:
           echo "== Mise à jour"
           # Dossier des images créé avant Docker : sinon Docker le crée au nom de root (voir publier.ps1).
           mkdir -p ~/monsuta-potaru-images
-          rm -rf "$DOSSIER/MonsutaPotaru/wwwroot/images"
+          # Dossiers de code vidés avant d'extraire : tar écrit par-dessus sans retirer les fichiers supprimés du dépôt,
+          # que Docker compilerait encore (3 décembre 2026 : ItemTransferDialog.razor, retiré, cassait la construction).
+          # Rien d'autre n'y vit : données dans le volume Docker, images dans ~/monsuta-potaru-images, .env à la racine.
+          (cd "$DOSSIER" && rm -rf MonsutaPotaru deploy outils showdown)
           tar -xzf monsuta-potaru.tgz -C "$DOSSIER"
           cd "$DOSSIER"
 

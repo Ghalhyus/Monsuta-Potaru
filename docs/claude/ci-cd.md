@@ -183,6 +183,11 @@ compilation). Les migrations de la base s'appliquent au démarrage.
 | `.github/workflows/cd.yml` | GitHub Actions, CD : déploiement par un bouton, après lecture du résultat de la CI (voir plus bas) |
 
 - **Un nouveau fichier nécessaire au déploiement** s'ajoute à l'archive des deux côtés : `publier.ps1` et `cd.yml`.
+- **Dossiers de code vidés avant l'extraction** sur le VPS (`MonsutaPotaru`, `deploy`, `outils`, `showdown`), des deux
+  côtés : `tar -x` écrit par-dessus sans retirer les fichiers supprimés du dépôt, et Docker les compilait encore
+  (3 décembre 2026 : `ItemTransferDialog.razor`, retiré par la refonte de l'inventaire, cassait le déploiement). Rien
+  d'autre n'y vit : données dans le volume Docker, images dans `~/monsuta-potaru-images`, `.env` à la racine. Un dossier
+  ajouté à l'archive s'ajoute aussi à cette liste.
 - **CI** (`ci.yml`) : tests à chaque push sur une machine Ubuntu propre (un fichier oublié dans un commit s'y voit), images
   copiées du VPS. Linux distingue majuscules et minuscules dans les noms de fichiers, Windows non.
 - **SonarCloud** (organisation `ghalhyus`, clé `ghalhyus_monsuta-potaru`), dans le même job : analyse pendant la
