@@ -16,7 +16,8 @@ rem un echec de SSH passerait inapercu). La redirection de cmd garde les donnees
 set "ARCHIVE=%TEMP%\monsuta-potaru-images.tgz"
 ssh %1 "tar -czf - -C monsuta-potaru-images ." > "%ARCHIVE%"
 if errorlevel 1 goto echec
-tar -xzf "%ARCHIVE%" -C "%IMAGES%"
+rem Le tar de Windows, pas celui de Git (souvent premier dans le PATH) : celui de Git lit « C: » comme un serveur distant.
+"%SystemRoot%\System32\tar.exe" -xzf "%ARCHIVE%" -C "%IMAGES%"
 if errorlevel 1 goto echec
 del "%ARCHIVE%"
 echo Images recuperees dans MonsutaPotaru\wwwroot\images.

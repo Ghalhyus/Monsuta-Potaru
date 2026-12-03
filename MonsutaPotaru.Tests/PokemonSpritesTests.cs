@@ -66,7 +66,6 @@ public sealed class PokemonSpritesTests
             "Jungle", "Marine", "Meadow", "Modern", "Monsoon", "Ocean", "Poké Ball", "Polar", "River", "Sandstorm", "Savanna",
             "Sun", "Tundra" }.Select(f => $"{s} {f}")), // Lépidonille et Pérégrain : les motifs ne se voient qu'en Prismillon
         "666 Meadow", // Prismillon Bocage : c'est l'image de l'espèce chez PokéAPI
-        "718 Mega", // Méga-Zygarde (Légendes Z-A) : pas encore chez PokéAPI
         "900 Lord", // Hachécateur Baron : pas chez PokéAPI
         "925 Family of Four", // Famignol famille de quatre : pas chez PokéAPI
         "1007 Gliding", "1007 Limited", "1007 Sprinting", "1007 Swimming", // Koraidon : pas chez PokéAPI
