@@ -107,7 +107,8 @@ chaque sujet est dans sa fiche `docs/claude/` (voir `CLAUDE.md`).
 4. Le message propose « Télécharger » ; l'utilisateur **remplace** sa sauvegarde par ce fichier (ou la récupère avec la 3DS).
 
 Un retrait convertit le Pokémon au format du jeu si PKHeX le peut (PK4 → PK5) et refuse ce qui est incompatible (espèce,
-attaques ou objets absents du jeu, génération antérieure). La page grise d'avance les Pokémon du stockage interne
+même si son numéro existe dans le jeu, forme, attaques, talent ou objets absents du jeu, génération antérieure), avec un
+message en français (`SaveSession.Incompatibilities`, pièges : `docs/claude/pkhex.md`). La page grise d'avance les Pokémon du stockage interne
 incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les mêmes vérifications que `TryWithdraw`) :
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
 

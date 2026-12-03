@@ -352,13 +352,55 @@ public sealed class SaveSession
             }
         }
 
-        var problems = sav.EvaluateCompatibility(converted);
+        var problems = Incompatibilities(sav, converted);
         if (problems.Count > 0)
         {
-            error = "Incompatible avec cette sauvegarde : " + string.Join(" ; ", problems);
+            error = string.Join(" ", problems);
             return null;
         }
         return converted;
+    }
+
+    /// <summary>Noms français des objets, capacités et talents cités dans les refus.</summary>
+    private static readonly PokemonInfo Names = new();
+
+    /// <summary>
+    /// Ce qui empêche <paramref name="pk"/> (déjà au format de <paramref name="sav"/>) d'aller dans ce jeu, en phrases
+    /// françaises. Les contrôles de <c>SaveFile.EvaluateCompatibility</c> (PKHeX, messages en anglais : objet, forme,
+    /// capacités, talent), plus la présence de l'espèce dans le jeu : un numéro d'espèce du jeu ne suffit pas (Plumeline et
+    /// Flabébé dans Épée / Bouclier).
+    /// </summary>
+    private static List<string> Incompatibilities(SaveFile sav, PKM pk)
+    {
+        if (!sav.Personal.IsPresentInGame(pk.Species, 0))
+            return ["Cette espèce n'existe pas dans ce jeu."];
+
+        var problems = new List<string>();
+        if (!IsFormInGame(sav, pk))
+            problems.Add("Cette forme n'existe pas dans ce jeu.");
+        var held = (ushort)pk.HeldItem;
+        if (sav.Generation > 1 && held != 0 && (held > sav.MaxItemID || !sav.HeldItems.Contains(held)))
+            problems.Add($"Objet tenu absent de ce jeu : {Names.ItemName(held)}.");
+        foreach (var move in new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 }.Where(m => m > sav.MaxMoveID))
+            problems.Add($"Capacité absente de ce jeu : {Names.MoveName(move)}.");
+        if (pk.Ability > sav.MaxAbilityID)
+            problems.Add($"Talent absent de ce jeu : {Names.AbilityName(pk.Ability)}.");
+
+        // Un contrôle de PKHeX que la liste ci-dessus n'a pas encore : refusé quand même, sans son message anglais.
+        if (problems.Count == 0 && sav.EvaluateCompatibility(pk).Count > 0)
+            problems.Add("Ce Pokémon ne peut pas aller dans ce jeu.");
+        return problems;
+    }
+
+    /// <summary>
+    /// La forme existe pour l'espèce (les formes seulement cosmétiques de Zarbi... sont hors de la table des espèces) ; dès
+    /// la 8e génération, elle est aussi dans le jeu (Pikachu Partenaire pas dans Épée). Avant, la table de PKHeX marque
+    /// absents des motifs d'événement de Prismillon : seul le numéro de forme compte.
+    /// </summary>
+    private static bool IsFormInGame(SaveFile sav, PKM pk)
+    {
+        var exists = sav.Personal[pk.Species].IsFormWithinRange(pk.Form) || FormInfo.IsValidOutOfBoundsForm(pk.Species, pk.Form, pk.Generation);
+        return exists && (sav.Generation < 8 || sav.Personal.IsPresentInGame(pk.Species, pk.Form));
     }
 
     public void UndoWithdrawal(PendingWithdrawal withdrawal)

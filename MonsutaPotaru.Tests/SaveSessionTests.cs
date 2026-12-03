@@ -169,6 +169,58 @@ public class SaveSessionTests
         Assert.Empty(session.Withdrawals);
     }
 
+    /// <summary>
+    /// Plumeline et Flabébé ont un numéro d'espèce dans Épée / Bouclier, mais n'y existent pas : même à sa forme de base,
+    /// le Pokémon était écrit dans la sauvegarde ; aux autres formes, PKHeX ne disait que « Form Count is out of range ».
+    /// </summary>
+    [Theory]
+    [InlineData(741, 0)] // Plumeline, Style Flamenco
+    [InlineData(741, 1)] // Plumeline, Style Pom-Pom
+    [InlineData(669, 0)] // Flabébé, Fleur Rouge
+    [InlineData(669, 1)] // Flabébé, Fleur Jaune
+    public void PrepareFor_RefusesSpeciesAbsentFromTheGame_InFrench(ushort species, byte form)
+    {
+        var pk = new PK7 { Species = species, Form = form, CurrentLevel = 20, Move1 = 33 };
+        Assert.Null(SaveSession.PrepareFor(new SAV8SWSH(), pk, out var error));
+        Assert.Equal("Cette espèce n'existe pas dans ce jeu.", error);
+    }
+
+    [Fact]
+    public void PrepareFor_RefusesFormsAbsentFromTheGame_InFrench()
+    {
+        // Pikachu Partenaire (Let's Go) : pas dans Épée / Bouclier
+        Assert.Null(SaveSession.PrepareFor(new SAV8SWSH(), new PK8 { Species = 25, Form = 8, CurrentLevel = 20, Move1 = 33 }, out var error));
+        Assert.Equal("Cette forme n'existe pas dans ce jeu.", error);
+        // Une forme de Motisma au-delà des six de Platine
+        Assert.Null(SaveSession.PrepareFor(new SAV4Pt(), new PK4 { Species = 479, Form = 6, CurrentLevel = 20, Move1 = 33 }, out error));
+        Assert.Equal("Cette forme n'existe pas dans ce jeu.", error);
+    }
+
+    [Fact]
+    public void PrepareFor_KeepsFormsOfTheGame()
+    {
+        // Prismillon motif Poké Ball : un motif d'événement de X / Y (PKHeX ne le dit pas « présent dans le jeu »)
+        Assert.NotNull(SaveSession.PrepareFor(new SAV6XY(), new PK6 { Species = 666, Form = 19, CurrentLevel = 20, Move1 = 33 }, out var error));
+        Assert.Equal("", error);
+        // Zarbi : ses formes ne sont pas dans la table des espèces de la 4e génération
+        Assert.NotNull(SaveSession.PrepareFor(new SAV4HGSS(), new PK4 { Species = 201, Form = 5, CurrentLevel = 20, Move1 = 237 }, out error));
+        Assert.NotNull(SaveSession.PrepareFor(new SAV8SWSH(), new PK7 { Species = 25, Form = 0, CurrentLevel = 20, Move1 = 33 }, out error));
+    }
+
+    [Fact]
+    public void PrepareFor_NamesItemsMovesAndAbilitiesAbsentFromTheGame_InFrench()
+    {
+        var names = new PokemonInfo();
+        // Un cristal Z (Normazélite) ne se tient pas dans Épée / Bouclier (la conversion d'un PK7 l'enlève déjà)
+        Assert.Null(SaveSession.PrepareFor(new SAV8SWSH(), new PK8 { Species = 25, CurrentLevel = 20, Move1 = 33, HeldItem = 776 }, out var error));
+        Assert.Equal($"Objet tenu absent de ce jeu : {names.ItemName(776)}.", error);
+        // Une capacité et un talent de Écarlate / Violet, au-delà de ceux d'Épée / Bouclier
+        var pk8 = new PK8 { Species = 25, CurrentLevel = 20, Move1 = 33, Move2 = 900, Ability = 300 };
+        Assert.Null(SaveSession.PrepareFor(new SAV8SWSH(), pk8, out error));
+        Assert.Equal($"Capacité absente de ce jeu : {names.MoveName(900)}. Talent absent de ce jeu : {names.AbilityName(300)}.", error);
+        Assert.DoesNotContain("n°", error); // de vrais noms
+    }
+
     [Fact]
     public void WithdrawalProblem_SaysWhy_WithoutWriting()
     {

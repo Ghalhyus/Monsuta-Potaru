@@ -14,3 +14,11 @@ Pour les sacs, objets et CT : `inventaire.md`.
     `InventoryServiceTests.RedFile`) ;
   - Let's Go, Légendes Arceus, Écarlate / Violet : voir `living-dex.md`.
 - Après une mise à jour de PKHeX.Core : relancer `outils/images.py` (nouvelles espèces, voir `images.md`).
+- **Compatibilité d'un Pokémon avec un jeu** (`SaveSession.PrepareFor`, retraits et GTS) : `SaveFile.EvaluateCompatibility`
+  répond en anglais et ne voit pas une espèce **absente du jeu** dont le numéro existe (dès la 8e génération : Plumeline,
+  Flabébé dans Épée / Bouclier) ; sa forme de base passait, les autres donnaient « Form Count is out of range ».
+  `SaveSession.Incompatibilities` refait ses contrôles en français et ajoute `Personal.IsPresentInGame(espèce, 0)`. La
+  présence d'une **forme** (`IsPresentInGame(espèce, forme)`) n'est vérifiée que dès la 8e génération : avant, la table
+  marque absents à tort les motifs d'événement de Prismillon (18, 19) et l'Arceus « ??? » de la 4e. Une espèce absente
+  de Let's Go ou de Légendes Arceus est déjà refusée à la conversion (`IncompatibleSpecies`) ; la conversion PK7 → PK8
+  retire l'objet tenu que le jeu ne connaît pas. Garde-fou : `RealSavesTests.EveryPokemonOfTheGame_CanGoBackIntoIt`.

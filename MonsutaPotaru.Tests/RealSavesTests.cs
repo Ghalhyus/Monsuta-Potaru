@@ -211,6 +211,24 @@ public sealed class RealSavesTests : IDisposable
         Assert.Empty(await _db.Bank().ListAsync(Owner));
     }
 
+    /// <summary>
+    /// Tout Pokémon d'une vraie partie peut y retourner : les refus (espèce ou forme absente du jeu, objet, capacité,
+    /// talent) ne grisent pas à tort ce que le jeu contient vraiment.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Files))]
+    public void EveryPokemonOfTheGame_CanGoBackIntoIt(string file)
+    {
+        if (Read(file) is not { } data)
+            return;
+        var sav = Open(data, file);
+        var refused = sav.PartyData.Concat(Enumerable.Range(0, sav.BoxCount).SelectMany(sav.GetBoxData))
+            .Where(pk => pk.Species != 0 && !pk.IsEgg)
+            .Select(pk => SaveSession.PrepareFor(sav, pk.Clone(), out var error) is null ? $"{pk.Species}-{pk.Form} : {error}" : null)
+            .OfType<string>().ToList();
+        Assert.True(refused.Count == 0, $"{file} : {string.Join(" / ", refused)}");
+    }
+
     /// <summary>Ce qui distingue un Pokémon (espèce, PID, constante de chiffrement, expérience, IV, dresseur d'origine).</summary>
     private static string Key(PKM pk) =>
         $"{pk.Species}|{pk.PID}|{pk.EncryptionConstant}|{pk.EXP}|{pk.IVTotal}|{pk.OriginalTrainerName}";
