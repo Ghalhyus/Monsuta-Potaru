@@ -1,6 +1,6 @@
 # CI/CD
 
-`.github/workflows/ci.yml` et `cd.yml` (README, « Mise en ligne et CI/CD » ; procédures : manuel d'installation), séparés :
+`.github/workflows/ci.yml` et `cd.yml` (règles en bref en fin de fiche ; procédures : manuel d'installation), séparés :
 - CI : tests sur Ubuntu à chaque push, avec l'analyse SonarCloud (organisation `ghalhyus`, clé `ghalhyus_monsuta-potaru`,
   secret `SONAR_TOKEN` ; pour information, jamais bloquante : `continue-on-error`). Réglages passés à
   `dotnet sonarscanner begin` (pas de `sonar-project.properties`) ; règles écartées pour `outils/**` par
@@ -153,3 +153,45 @@
   ignore (`_daemon` élargi dans `filter.d/sshd.local`) ; le script vérifie avec `fail2ban-regex` sur la dernière
   demi-heure du journal. Contrôle des connexions par Claude : clé de l'utilisateur à phrase de passe,
   donc lancé dans son terminal (`run_in_terminal`, avec `powershell -ExecutionPolicy Bypass -File` pour un `.ps1`).
+
+## Mise en ligne et CI/CD : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+Les procédures (première installation du VPS, mises à jour, mise en place de GitHub Actions et de SonarCloud, images
+du serveur, sauvegardes et restauration, changement de nom du serveur, dépannage) sont dans le
+[manuel d'installation](https://docs.google.com/document/d/1vrvXbFxRnPeTgk321qsX3Q9WquFrj9aPoHCldwHL4wI/edit). Ici, seulement ce que le code doit respecter.
+
+Sur un VPS Ubuntu / Debian, avec Docker : l'application tourne derrière **Caddy** (HTTPS par Let's Encrypt). Les
+données (base, copies de sécurité, clés de connexion `Data/keys`) sont dans le volume `monsuta-potaru_monsuta-potaru-data` ;
+les images, hors du dépôt et de la publication, dans `~/monsuta-potaru-images` sur le VPS, monté en lecture seule sur
+`wwwroot/images` et servi depuis le disque (`Program.cs` : `MapStaticAssets` ne connaît que les fichiers présents à la
+compilation). Les migrations de la base s'appliquent au démarrage.
+
+| Fichier | Rôle |
+|---|---|
+| `Dockerfile` | Image de l'application |
+| `docker-compose.yml` | Application + Caddy, volume de données `monsuta-potaru_monsuta-potaru-data` |
+| `Caddyfile` | Réglages de Caddy (le domaine vient de `.env`) : compression des réponses, journal des accès (`docker compose logs caddy`, 3 × 10 Mo au plus par conteneur) ; Caddy redémarre au déploiement s'il a changé |
+| `.env.example` | Modèle des réglages : `DOMAIN`, `INVITE_CODE` (code de départ) et `ADMIN_PSEUDO` (premier administrateur) ; le vrai `.env` est créé sur le serveur |
+| `deploy/publier.cmd` (`publier.ps1`) | Depuis Windows : envoie le code sur le VPS et le met à jour |
+| `deploy/installer-serveur.sh` | Sur le VPS, une seule fois : pare-feu, sécurisation de SSH, Docker, `.env`, sauvegarde nocturne, démarrage |
+| `deploy/securiser-serveur.sh` | Sur le VPS (lancé par `installer-serveur.sh`, relançable) : fail2ban pour SSH (5 échecs en 10 min : banni 1 h, plus à chaque récidive, une semaine au plus), SSH réservé à l'utilisateur courant (3 essais, 1 min pour s'identifier, sans X11), clé de GitHub bridée (`restrict`) ; adresse bannie par erreur : manuel d'installation, « En cas de problème » |
+| `deploy/sauvegarder.sh` | Sauvegarde du volume de données (lancée chaque nuit par cron, gardée 14 jours) |
+| `deploy/renommer-serveur.cmd` (`.ps1`, `.sh`) | Une seule fois : passage du serveur de « PokeBank » à « Monsuta Potaru » (voir « Migrations » du manuel d'installation) |
+| `.github/workflows/ci.yml` | GitHub Actions, CI : tests à chaque push, et analyse SonarCloud (voir plus bas) |
+| `.github/workflows/cd.yml` | GitHub Actions, CD : déploiement par un bouton, après lecture du résultat de la CI (voir plus bas) |
+
+- **Un nouveau fichier nécessaire au déploiement** s'ajoute à l'archive des deux côtés : `publier.ps1` et `cd.yml`.
+- **CI** (`ci.yml`) : tests à chaque push sur une machine Ubuntu propre (un fichier oublié dans un commit s'y voit), images
+  copiées du VPS. Linux distingue majuscules et minuscules dans les noms de fichiers, Windows non.
+- **SonarCloud** (organisation `ghalhyus`, clé `ghalhyus_monsuta-potaru`), dans le même job : analyse pendant la
+  compilation des tests (`dotnet-sonarscanner`), couverture coverlet (OpenCover) et celle de `parc-modele.js` en LCOV
+  (écrite par `ParcJsTests`). Exclus : `Data/Migrations`, `wwwroot/lib`, `wwwroot/images` ; pas de couverture comptée pour
+  `outils`, `deploy` et les scripts de `wwwroot/js` sans tests (liste `SCRIPTS_SANS_TESTS` de `ci.yml`). Pour information
+  seulement : un échec de l'analyse laisse la CI verte et ne bloque pas le déploiement. Détails : `docs/claude/ci-cd.md`.
+- **CD** (`cd.yml`) : ne relance pas les tests, lit le résultat de la CI du commit ; vérifie à la fin que
+  `_framework/blazor.web.js` répond. Le dépôt et ses journaux d'Actions sont publics : jamais de secret ni de journal du
+  site dans ce qu'ils affichent.
+- Réglages : variables d'environnement (`Bank__InviteCode`, `Bank__AdminPseudo`, `ConnectionStrings__DefaultConnection`,
+  `Bank__BackupPath`, `Bank__KeysPath`), jamais de secret dans `appsettings.json`.

@@ -5,8 +5,10 @@ Identity, PKHeX.Core, xUnit). « Monsuta Potaru » affiché, `MonsutaPotaru` dan
 (dossiers, service, volumes Docker). Restent « PokeBank » exprès : le homebrew 3DS **PokeBank Sync** (autre dépôt, à
 renommer plus tard) et `SetApplicationName("PokeBank")` (le changer déconnecte tout le monde).
 
-Le `README.md` (pour les développeurs) donne les règles métier en bref, l'organisation du code et ce que la mise en
-ligne impose au code : n'en lire que la section utile à la tâche. Ce fichier ne garde que ce que le README ne dit pas.
+Le `README.md` ne garde que l'essentiel (présentation, liens vers les trois manuels, stack, jeux testés, démarrage
+rapide, licence, crédits). Les règles que le code doit respecter sont dans les **fiches par sujet** (`docs/claude/`,
+tableau plus bas : chacune finit par ses « règles en bref »), l'organisation des fichiers dans
+`docs/claude/organisation.md`. Ce fichier ne garde que ce que les fiches ne disent pas.
 
 Le mode d'emploi pour les joueurs est le **guide du joueur**, un Google Doc
 (`1cCz7BaDp5PWYgcoyKmB7m63tj9R6L9jGBg1o5HDLijM`, un chapitre par menu du site, tutoiement, aucun détail technique).
@@ -15,7 +17,11 @@ Les procédures d'installation sont dans le **manuel d'installation**, un autre 
 mise en place de GitHub Actions et SonarCloud, images du serveur, sauvegardes et restauration, migrations du serveur,
 dépannage. Même mise en forme que le guide (titres H1 sombres, H2 orange, Lato, encadrés orange pour les mises en
 garde), commandes dans des blocs gris en Roboto Mono.
-Les deux s'écrivent avec le connecteur Google Docs (`update_doc`) : lire d'abord la skill `google-workspace`. Sans le
+Le fonctionnement du code, pour un humain, est dans le **manuel du développeur**, un troisième Google Doc
+(`1n5xNza_Fi3ro0ZiME_kAl4SRnpCJ-AP8s6Qk4X8ToCI`, même mise en forme, tutoiement) : vue d'ensemble, règles communes,
+tests, un chapitre par sujet (règles en bref et « Où est le code »), mise en ligne et CI/CD. Il reprend les règles des
+fiches en phrases courtes ; ne pas le lire pour travailler (les fiches suffisent), seulement pour le mettre à jour.
+Les trois s'écrivent avec le connecteur Google Docs (`update_doc`) : lire d'abord la skill `google-workspace`. Sans le
 connecteur dans la session, demander à l'utilisateur de le brancher.
 
 ## Fiches par sujet : lire celle du sujet avant d'y toucher
@@ -41,7 +47,9 @@ connecteur dans la session, demander à l'utilisateur de le brancher.
 | Minecraft (All the Mons, Cobblemon) : format NBT, zip ou dossier du monde (envoi filtré), mondes stockés, mondes séparés | `docs/claude/minecraft.md` |
 | CI/CD : workflows, SonarCloud, déploiement | `docs/claude/ci-cd.md` |
 | Qualité des tests : score CRAP, test de mutation (Stryker), file d'attente des fichiers à passer | `docs/qualite-tests.md` (le suivi) ; outils et pièges : `docs/claude/ci-cd.md`, « Qualité des tests » ; déroulé d'une séance : skill `qualite-tests` (`.claude/skills/`) |
-| Sécurité : règles CA de sécurité, NuGet Audit, `npm audit`, ZAP, audit du code par un plugin | `docs/claude/securite.md` |
+| Sécurité : règles CA de sécurité, NuGet Audit, `npm audit`, ZAP, audit du code par un plugin ; en-têtes et CSP du site | `docs/claude/securite.md` |
+| Tests : trois sortes (services, pages, site entier), tests Node du parc, sauvegardes d'exemple et leurs variables, vraies sauvegardes | `docs/claude/tests.md` |
+| Organisation du code : rôle de chaque fichier (un par ligne) | `docs/claude/organisation.md` |
 
 Une fiche fausse ou incomplète : la corriger dans la même tâche. Un nouveau sujet : nouvelle fiche, et une ligne ici.
 
@@ -68,15 +76,16 @@ Une fiche fausse ou incomplète : la corriger dans la même tâche. Un nouveau s
   méthode (dans un `.razor`, chaque `RenderFragment` compte à part et ajoute un niveau : découper en petits fragments),
   pas de ternaire imbriqué, ni variable, paramètre ou test de `null` inutile. Après un push de l'utilisateur, vérifier
   sur l'analyse de ce commit qu'aucun nouveau problème ne vient du code écrit.
-- **Guide du joueur, économe en jetons** : `read_doc` renvoie tout le guide en JSON (lourd, pas de lecture par chapitre)
+- **Guide du joueur et manuels, économes en jetons** : `read_doc` renvoie tout le document en JSON (lourd, pas de lecture par chapitre)
   et ce JSON resterait relu à chaque tour suivant. Donc : mise à jour en **dernière étape** de la tâche, une fois le code
   vérifié, confiée à un **sous-agent** (lui donner le chapitre et ce que le joueur voit de nouveau ; il lit la skill
   `google-workspace`, écrit et ne renvoie qu'un bilan d'une ligne). Pour corriger une phrase existante, `replaceAllText`
   suffit, sans lire le document.
 - À chaque fonctionnalité, tenir à jour **le guide du joueur** (ce que le joueur voit et peut faire, dans le chapitre de
-  son menu) et **le README** (règles que le code doit respecter, en bref ; sauvegardes d'exemple ; tableau « Organisation
-  du code »). Le détail technique va dans la fiche du sujet, pas dans le README. Un changement de l'installation, du
-  déploiement ou des scripts de `deploy/` met à jour **le manuel d'installation** (même méthode économe que le guide).
+  son menu), **la fiche du sujet** (ses « règles en bref » et le détail technique ; un nouveau fichier dans
+  `docs/claude/organisation.md`) et **le manuel du développeur** (règles en bref et « Où est le code » du chapitre du
+  sujet, en phrases courtes ; même méthode économe que le guide). Un changement de l'installation, du déploiement ou des
+  scripts de `deploy/` met à jour **le manuel d'installation** (même méthode).
 - **Toute ressource venant d'un autre projet** (bibliothèque, paquet, images, données, table reprise d'un site) : citée
   dans la section « Crédits » du README, avec son usage et sa licence, dès qu'elle entre dans le projet.
 
@@ -92,7 +101,7 @@ Une fiche fausse ou incomplète : la corriger dans la même tâche. Un nouveau s
 - Écritures en transaction ; jeton de concurrence `Version` sur `StoredSave` ; débits et crédits atomiques avec
   `ExecuteUpdateAsync` conditionnel. Copie de sécurité avant/après dans `Data/backups/<id utilisateur>/`.
 - Toute modification d'une sauvegarde stockée passe par `InventoryService.SaveServerChangeAsync` (trace
-  `SaveModification` : règle anti-copie, voir le README).
+  `SaveModification` : règle anti-copie, voir `docs/claude/collection.md`, « Sauvegardes stockées »).
 - Une valeur venue du navigateur (`<select>`, champ, `[JSInvokable]`) peut être trafiquée : le service revérifie
   (compte, amitié, visibilité). Détails et méthode de test : `docs/claude/multijoueurs.md`.
 - Tests : xUnit, base SQLite temporaire via `TestDatabase` ; sauvegardes fabriquées en mémoire
@@ -103,8 +112,9 @@ Une fiche fausse ou incomplète : la corriger dans la même tâche. Un nouveau s
 - Vraies sauvegardes de l'utilisateur dans `MonsutaPotaru.Tests/Sauvegardes/` (versionnées, exception à `*.sav` dans
   `.gitignore`) : `RealSavesTests` les passe toutes. Quand il en ajoute (fichiers bruts d'un émulateur, souvent sans
   extension) : les ranger sous un nom clair en `.sav` (`rubis-omega.sav`), les inspecter, lancer les tests, s'en servir
-  pour les essais dans le navigateur, mettre à jour la liste du README (ligne « Jeux testés » comprise) et le chapitre « Jeux pris en
-  charge » du guide du joueur.
+  pour les essais dans le navigateur, mettre à jour la ligne « Jeux testés » du README, la liste de
+  `docs/claude/tests.md` et du chapitre « Les tests » du manuel du développeur, et le chapitre « Jeux pris en charge » du
+  guide du joueur.
   **`git status` ne montre pas les `.sav`** (ignorés) : chercher les fichiers déposés avec `ls`.
 
 ## Compiler et tester

@@ -1,6 +1,6 @@
 # Combats
 
-README : « Combats ».
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03).
 
 ## Musiques (pas encore jouées)
 - L'utilisateur a déposé le 2026-11-15 cinq pistes « Battle! » de la bande originale de HeartGold / SoulSilver, rangées
@@ -165,3 +165,48 @@ README : « Combats ».
   regarde au combat suivant. Pour voir les détails, agrandir les écrans le temps d'une capture
   (`.battle` : `style.setProperty('--ecran', '520px')`) ; chaque joueur n'a que 60 secondes par choix.
 - Pas de champ pour demander en ami sur « Amis » sans code : passer par `/joueurs/<pseudo>`, « Demander en ami ».
+
+## Combats : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`/combats`, `Pages/Battles.razor` ; détails : `docs/claude/combats.md`.
+
+- 3e génération pour l'instant (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille) : combat simple, 6 Pokémon, niveaux
+  réels, sans clause ; illégaux acceptés mais signalés ; égalité = match nul. Les sauvegardes ne sont jamais modifiées.
+- **Moteur** : [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (`@pkmn/sim`, dossier `showdown/`), un
+  processus Node.js par combat (`showdown/combat.js`, lancé par `Services/Battle/ShowdownBattle.cs`). Le pont ne
+  transmet que les choix (« p1 move 2 ») et la fin forcée, **jamais `eval`** ; la graine est tirée par le serveur. PP Plus
+  réels transmis. Deoxys a la forme du jeu de sa sauvegarde. Au plus 100 combats en cours sur le site
+  (`BattleHub.MaxBattles`, « Trop de combats en cours ») ; égalité forcée au tour 300 (`BattleHub.MaxTurns`).
+- **Déroulé** : avec un ami, en direct ; paire de sauvegardes de même génération (`BattleService.SavePairsAsync`, amitié
+  revérifiée), demande valable 10 minutes, un combat à la fois. Équipe de 6 (équipe et boîtes, sans œufs), place et
+  empreinte revérifiées au départ (`BattleService.TeamAsync`). Recherche et pastilles de « Ma collection » au-dessus
+  des Pokémon (sans la pastille « Œuf ») ; un Pokémon déjà dans l'équipe y reste quand un filtre le cache.
+- **Combat** (`Services/Battle/BattleHub.cs`, singleton en mémoire) : chaque choix est vérifié par le serveur sur la
+  dernière requête de Showdown ; 60 secondes par choix (`BattleHub.Tick`), sinon défaite ; abandon (bouton
+  « ABANDONNER », confirmé), départ de la page ou onglet fermé : défaite ; simulateur arrêté par erreur : combat annulé.
+- **Affichage** sur deux écrans, façon 4e génération, dessinés en CSS (`app.css`, « Combats » ; aucune image reprise
+  d'un jeu) : terrain en haut ; en bas, Pokéballs des deux équipes, menu principal (ATTAQUE, ABANDONNER, POKéMON ; pas
+  de bouton SAC : pas de sac en combat de câble), capacités, équipe. Sprites du jeu de chaque joueur
+  (`Services/Battle/BattleSprites.cs`), rythme dans `BattleTiming`, traduction française du protocole
+  (`Services/Battle/BattleView.cs`, `BattleNames` ; test `BattleTests.RandomBattles_EndAndAreFullyTranslated`).
+- **Disposition** des écrans : empilés, côte à côte ou **hybride** (par défaut ; les comptes créés avant le 2026-11-14
+  gardent « Empilés », migration `HybridBattleDefault`). Bouton **Agrandir / Réduire** juste à côté du titre du combat : écrans
+  sans taille maximale, sur toute la largeur du contenu sans dépasser la hauteur de la fenêtre, ligne des sauvegardes et
+  boutons de disposition cachés, menu du site gardé. Les deux sont retenus dans le compte (« Préférences »).
+- **Fiche d'un Pokémon de son équipe** (`Services/Battle/BattleSheet.cs`), pendant son propre choix seulement : un clic
+  sur un Pokémon du menu POKéMON ouvre son écran de sélection (CHANGER, RÉSUMÉ, CAPACITÉS), y compris pour celui qui
+  est au combat et pour un K.O. (CHANGER grisé) ; résumé (types, niveau, talent décrit, objet, PV, statistiques hors
+  modificateurs), capacités (type, PP) et détail d'une capacité (catégorie, puissance, précision, description). Tout
+  est lu dans la dernière requête de Showdown, complétée par le pont (PP de toute l'équipe, PV maximum, types). Le
+  minuteur continue de courir ; le changement de Pokémon reste vérifié par le serveur (`BattleHub.Choose`).
+  Descriptions françaises, puissances et précisions : table générée `BattleDexData.cs` (`outils/combats_textes.py`).
+- **Disposition des écrans** : empilés (d'origine), côte à côte ou **hybride** (le terrain en grand, l'écran du bas
+  réduit à un panneau à sa droite : Pokéballs, puis menu, capacités ou équipe en colonne), au choix du joueur, par les
+  boutons de la page ou dans « Préférences » ; retenue dans le compte (`SortPreferences.Battle`, `PreferencesService.SetBattleLayoutAsync`).
+  Sur un écran étroit, toujours empilés.
+- **Recommencer** (`BattleHub.Rematch`, comme les échanges) : même ami, mêmes sauvegardes, même format ; les équipes
+  se choisissent de nouveau.
+- **Résultats** : table `BattleRecords` (`Services/Battle/BattleRecorder.cs`, événement `BattleHub.Finished`), sans clé
+  étrangère.

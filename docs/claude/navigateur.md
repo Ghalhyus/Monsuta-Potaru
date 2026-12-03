@@ -24,7 +24,7 @@
 - Deux comptes à la fois : un sur `localhost:5299`, l'autre sur `127.0.0.1:5299` (cookies propres au nom d'hôte).
 - **Règle anti-copie** : une sauvegarde modifiée sur le serveur n'accepte une mise à jour qu'après téléchargement, et avec
   plus de temps de jeu. En test : passer `DownloadedSinceModification` à 1 dans la base de test, et ajouter du temps de
-  jeu au fichier (`MONSUTA_POTARU_ADD_PLAYTIME`, voir le README).
+  jeu au fichier (`MONSUTA_POTARU_ADD_PLAYTIME`, voir `tests.md`).
 - Sauvegardes d'exemple (ignorées par Git) : `MONSUTA_POTARU_SAMPLE_OUT` (Noir 2), `MONSUTA_POTARU_SAMPLE_PT_OUT`
   (Platine). Après une régénération de `exemple-platine.sav`, lui ajouter des heures de jeu pour qu'elle dépasse la
   version déjà stockée chez l'utilisateur.

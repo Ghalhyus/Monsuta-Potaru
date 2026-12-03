@@ -1,6 +1,6 @@
 # Comptes, connexion, rôles, thèmes
 
-README : « Comptes », « Administration », « Thèmes ».
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, tris par défaut, thèmes et administration.
 
 ## Pseudo et adresse
 - Pseudo = `UserName` d'Identity ; connexion par l'adresse (`AccountService.FindForLoginAsync`).
@@ -28,7 +28,7 @@ README : « Comptes », « Administration », « Thèmes ».
 - Rôles exclusifs Standard / Administrateur (`SiteRoles`). `AdminService` revérifie le rôle en base à chaque action (le
   cookie peut le garder 30 minutes).
 - Code d'invitation en base (`SiteSettings`) : `Bank:InviteCode` ne sert qu'au premier démarrage.
-- Mode debug (`DebugService`, README « Administration ») : choix de l'utilisateur, **session seulement** (en mémoire,
+- Mode debug (`DebugService`, « Administration » en fin de fiche) : choix de l'utilisateur, **session seulement** (en mémoire,
   `DebugMode` singleton ; `Account/Logout` le coupe). Toute nouvelle action debug passe par `DebugService.IsActiveAsync`
   (revérifie le rôle) et prend des valeurs fixes côté serveur (`MoneyAmounts`), jamais un montant libre venu du navigateur.
   En test : `--Bank:AdminPseudo=<pseudo>` sur une base neuve, puis « Activer » dans « Administration ».
@@ -155,3 +155,141 @@ README : « Comptes », « Administration », « Thèmes ».
 - Les comptes de `TestDatabase` sont créés sans Identity (pas d'adresse) : n'y appeler aucune méthode qui les revalide.
 - Tests de migration : comptes ajoutés en SQL (`MigrationsTests.AddUserAsync`), pas par `db.Users` : le modèle actuel a
   des colonnes (`Theme`) qu'une base migrée à une étape plus ancienne n'a pas.
+
+## Comptes : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`Services/AccountService.cs`, pages dans `Components/Account` (ASP.NET Identity, messages en français :
+`FrenchIdentityErrorDescriber`). Détails : `docs/claude/comptes.md`.
+
+- **Inscription** : pseudo, adresse, mot de passe, **code d'invitation** (en base, voir « Administration » ; majuscules,
+  tirets et espaces ignorés). Rôle Standard. Mot de passe de 12 caractères au moins (`AccountService.PasswordMinLength`),
+  majuscule, minuscule, chiffre, caractère spécial (un ancien compte garde le sien jusqu'au changement).
+- **Pseudo** : 3 à 20 caractères (lettres, accents, chiffres, espaces, tirets, points, tirets bas), lettres d'un seul
+  alphabet (latin, cyrillique, grec, japonais… : un « а » cyrillique imiterait le pseudo d'un autre), unique sans la casse,
+  **définitif** ; c'est le `UserName` d'Identity. L'adresse n'est montrée à personne. Compte d'avant le pseudo (`UserName`
+  = adresse, « @ » interdit dans un pseudo : `AccountService.HasPseudo`) : `Shared/PseudoGuard.razor` le renvoie sur
+  `/Account/Pseudo` ; la 3DS continue de marcher.
+- **Connexion** par l'adresse (`RequireUniqueEmail`), pas par le pseudo, sans double authentification. Contre les essais :
+  5 échecs d'affilée bloquent le compte 5 minutes (`AccountService.FindForLoginAsync` ; échecs et blocage écrits en SQL
+  et relus dans la base, pour que des connexions envoyées en même temps comptent toutes) ; 10 envois par minute et par IP
+  pour la connexion, 10 par heure pour l'inscription (`AccountLimiter`, IP transmise par Caddy) ; les mauvais mots de
+  passe de « Mon compte » (`CheckPasswordAsync`) comptent avec ceux de la connexion ; un seul message pour tout échec, et
+  toute connexion ratée répond au bout d'une seconde au moins (`Bank:FailedLoginMinimumMs`), adresse connue ou non.
+  Après la connexion, seule une adresse du site est suivie (`IdentityRedirectManager` : pas de `ReturnUrl=//autre.site`).
+- **Mon compte** : Profil, Adresse mail (changée directement, aucun mail envoyé ; 5 essais par heure et par compte, car
+  une adresse prise est refusée en le disant), Mot de passe, Thèmes, Préférences (tris par défaut, voir ci-dessous),
+  Visibilité, Données personnelles (JSON ; suppression du compte et de tout ce qu'il contient, refusée au dernier
+  administrateur). Un changement de mot de passe ou d'adresse **délie les 3DS** du compte (`AccountService.UnlinkConsolesAsync`).
+- **Retirés** : téléphone, double authentification, connexions externes, mot de passe oublié, confirmation par mail
+  (migration `RemovePhoneAndTwoFactor`). Un mot de passe oublié passe par l'administrateur.
+
+## Tris par défaut (« Mon compte » → « Préférences ») : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`Account/Pages/Manage/Preferences.razor`, `Services/SortPreferences.cs` (`SiteSorts`, `SortPreferences`,
+`PreferencesService`) ; détails : `docs/claude/comptes.md`.
+
+- Un tri par défaut par onglet de l'inventaire, celui de « Ma collection » et ceux des vues générales des living dex, des
+  complétions et des rubans, gardés dans le compte (colonne JSON `SortPreferences`, migration `SortPreferences` ; null ou illisible = tris d'origine ;
+  seuls les tris différents de l'origine y sont écrits).
+- **Priorité** : l'adresse (`?tri=`, `?ordre=`), sinon le compte. Un tri choisi sur la page s'écrit dans l'adresse, sauf
+  s'il est celui du compte ; sinon en entier (`?tri=arrivee` quand le compte trie par nom). L'inventaire ne retient plus
+  ses tris dans le navigateur ; un tri changé dans un onglet est gardé pendant la visite.
+- Chez un autre joueur, ce sont les tris **du visiteur** ; ceux du propriétaire ne sont jamais lus.
+- Formulaire et adresse lus par les mêmes fonctions (`SiteSorts.*FromQuery`) : une valeur inconnue donne le tri d'origine.
+- La même page et la même colonne gardent la **disposition des écrans d'un combat** (`"combat":"empile"` ou `"cote"` ;
+  absente : hybride) et leur **mode agrandi** (`"combatAgrandi":true`), voir « Combats », dans leur propre formulaire :
+  enregistrer ou rétablir les tris ne les change pas, et inversement. De même pour l'**affichage des étapes d'une
+  complétion** (`"completionVue":"grille"` ; absent : liste), aussi choisi par le bouton « Liste / Grille » de la page,
+  qui l'enregistre dans le compte qui regarde (voir « Complétion (100 %) »). Et des **Pokémon des échecs au repos**
+  (`"echecsRepos":false` ; absent : animés) et de leur **contraste élevé** (`"echecsContraste":true` ; absent : teintes et
+  boucliers), aussi choisis par les cases de la page d'une partie (voir « Échecs »).
+
+## Thèmes : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`Account/Pages/Manage/Themes.razor`, liste et défaut dans `Services/SiteThemes.cs` ; détails : `docs/claude/comptes.md`.
+
+- Choix gardé dans le compte (colonne `Theme`, null = défaut, jamais enregistré : un compte qui n'a rien choisi suit un
+  changement de défaut). Le serveur pose la clé sur la page dès le premier rendu (`<html data-theme="...">`, `App.razor`).
+- **Ardoise** (défaut, `wwwroot/themes/ardoise.css`) : le seul thème à cadre propre (`Components/Layout/ArdoiseLayout.razor`,
+  choisi par `MainLayout` d'après la valeur en cascade `SiteTheme`) : menu repliable (cookie `menu=replie`, relu par
+  `App.razor`), fil d'Ariane (`Components/Layout/Breadcrumbs.cs`), menu du compte en `details` dans la barre du haut
+  **et** en bas du menu latéral (rubrique au pseudo ; sans compte : Inscription, Connexion) ; tout marche sans
+  interactivité (clics gérés par `wwwroot/js/app.js`). **Pokédex** (`wwwroot/themes/pokedex.css`, tout sous
+  `[data-theme="pokedex"]`) ; **Classique** (aucun style à lui).
+- Les styles du menu sont isolés par composant (`NavMenu.razor.css`) : les sélecteurs d'un thème commencent par `html`
+  pour passer devant. `app.css` fixe certaines couleurs en dur (`.btn-primary`, `.btn-link`, anneau du focus) : un thème
+  doit les écraser explicitement.
+- **Menu en rubriques**, le même dans les deux menus (`NavMenu`, `ArdoiseLayout`) : Accueil ; Mes Pokémon (Ma collection,
+  Parc, Dépôt / Retrait, Échange interne) ; Inventaire (Banque d'objets, Transfert d'inventaire) ; Défis (Living dex) ;
+  Multijoueurs (Rechercher un joueur, Amis, Échange, Combat) ; Sauvegardes (Mes sauvegardes, Synchronisation 3DS) ;
+  Administration (administrateurs seulement). Chaque rubrique est fermée et s'ouvre d'elle-même sur l'une de ses pages
+  (`SiteMenuBase`, `pokemonOpen`…), puis d'un clic. Le nom d'une page est le même dans le menu, son titre et le fil
+  d'Ariane ; les adresses n'ont pas changé (`/transfert`, `/inventaire`, `/livingdex`, `/echanges`, `/combats`).
+- Compteurs du menu (demandes reçues) : `Components/Layout/SiteMenuBase.cs`, communs aux deux menus. Le total des
+  Pokédollars est dans la barre du haut, dans tous les thèmes (`Components/Layout/WalletLink.razor`).
+- **Une nouvelle page** : un `Shared/PageHeader.razor` en tête (titre h1, nombre, aide, actions, icône), des
+  `Shared/Block.razor` pour ses parties (titre h2 ; `Flush` : liste collée aux bords).
+- **L'aide d'une page ou d'un bloc** va dans une infobulle (paramètre `Help` : icône « ? » à côté du titre, la bulle
+  s'ouvre d'un clic et se referme d'un clic à côté ou avec Échap), pas en texte sous le titre, en courts paragraphes
+  (`<p>`) et listes (`<ul>`, `<ol>` pour des étapes) plutôt qu'en un bloc ; une consigne courte
+  peut rester affichée, avec son détail dans un `Shared/HelpTip.razor` à côté.
+
+## Administration : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+Rôles Identity **exclusifs** (`Data/SiteSetting.cs`, `SiteRoles`, créés avec la base, identifiants fixes) : **Standard**
+pour tous, **Administrateur** en plus pour ceux qui gèrent le site. Page `/administration` (`Components/Pages/Admin.razor`,
+lien du menu pour les seuls administrateurs ; les autres lisent « Accès refusé »), en quatre onglets : « Général » (tout
+ce qui suit, sauf les trois derniers points), « Échecs » (`?onglet=echecs`), « Brouillons d'échecs »
+(`?onglet=brouillons-echecs`) et « Sauvegardes » (`?onglet=sauvegardes`) :
+
+- **Code d'invitation** (`ABCD-EFGH`, sans caractères ambigus) : régénéré après confirmation, l'ancien ne marche plus.
+  Table `SiteSettings` : au premier démarrage, il reprend `Bank:InviteCode` (`INVITE_CODE` du `.env`) ou est tiré au
+  hasard ; ensuite la configuration n'est plus lue.
+- **Comptes** : pseudo et rôle (jamais l'adresse), rôle administrateur donné ou retiré. Pas sur soi-même, et il en reste
+  toujours un (vérifié dans la requête même du retrait). Un changement de rôle renouvelle le tampon de sécurité
+  (déconnexion sous 30 minutes) ; chaque action revérifie le rôle en base (`AdminService`).
+- **Premier administrateur** : le pseudo `Bank:AdminPseudo` (`ADMIN_PSEUDO` du `.env` ; « Test » seulement dans
+  `appsettings.Development.json`), **tant que le site n'en a aucun** (au démarrage, à l'inscription ou au choix du
+  pseudo) ; ignoré ensuite. Le dernier administrateur ne peut pas supprimer son compte (`AccountService.LastAdminMessage`).
+- **Mode debug** (`Services/DebugService.cs`) : **en mémoire** (`DebugMode`), pour le compte, jusqu'à sa déconnexion ou au
+  redémarrage ; chaque action revérifie en base que le compte est administrateur. Inventaire : +10 000, +100 000 et
+  +1 000 000 ₽ ajoutés à une sauvegarde choisie (montants fixes, tout autre refusé, sans dépasser le maximum du jeu,
+  écrits au journal) ; Parc : « + taille » / « − taille » (gratuits, hors
+  journal ; réduit, le parc rend ses derniers arrivés à la collection), « Habitats (debug) », « Attaquer (debug) ».
+- **Équilibrage des échecs** (onglet « Échecs », `Shared/ChessBalanceTables.razor`, calculs `Services/Chess/ChessBalance.cs`) :
+  lecture seule, recalculé d'après `ChessTeams.All` et la table des types (rien en base). Parts **pondérées par le
+  nombre de pièces** (8 pions, 4 de chaque type, 2 tours, 2 fous, 2 cavaliers, une reine, un roi : 16 × 16 paires) : part mangeable d'une
+  équipe contre chaque autre et part super efficace, moyenne contre toutes les équipes, elle comprise (une case l'exclut) ; rois menacés (pièces sur 16 qui
+  peuvent manger chaque roi) ; solde (part de A contre B moins celle de B contre A, en points) ; **types** (les 18 types,
+  du plus fréquent au moins fréquent, au total et par pièce : une fois par pièce et **une fois par type de pion**, pas
+  une par pion ; les équipes au survol). Puis, par équipe, deux
+  tables contre les lignes (pièce et type, 7 par équipe) de toutes les équipes (ce qu'elle mange, qui la mange), même règle que les parties
+  (`ChessGame.CanEat`) ; ✗₀ distingue « sans effet », le multiplicateur au survol. Case **« Avec les brouillons »**
+  (`&brouillons=oui`) : chaque brouillon compté et complet remplace l'équipe qu'il modifie (à sa place) ou s'ajoute (nouvelle
+  équipe, ajoutée à la moyenne) ; chaque chiffre montre son écart avec les équipes du jeu (« (+6) », vert s'il est favorable
+  à l'équipe de la ligne ; sans couleur pour les types). Une case par brouillon pour le compter. Chaque section se
+  replie (clic sur son titre, « Tout replier », « Tout déplier ») : repliée, elle n'est pas calculée ; l'état est gardé
+  dans le navigateur (`localStorage`), un lien du menu déplie la section visée.
+- **Brouillons d'échecs** (`Shared/ChessTeamDrafts.razor`, `Services/Chess/ChessDraftService.cs`, table
+  `ChessTeamDrafts`) : équipes proposées par les administrateurs (communes à tous), **jamais jouées** : les parties ne lisent
+  que `ChessTeams.All`, un brouillon équilibré est recopié dans le code (bouton « Copier pour Claude » : le texte de
+  l'équipe ; affiché aussi, si la copie est refusée). Nouvelle équipe, ou copie d'une équipe du jeu qu'elle remplacera dans
+  l'équilibrage. Cases : deux types de pion (a, c, e, g puis b, d, f, h), chacun à une ou deux espèces **du même type**
+  (la 2e se joue à tour de rôle, comme Nidoran♂ et Nidoran♀), puis une pièce par case. Pokémon cherché par nom (sans
+  accents) ou numéro parmi les 1 025 espèces et leurs formes (`ChessDex` : types de Écarlate/Violet, Méga-Évolutions de
+  Légendes Z-A) ; il garde **un de ses vrais types**. Enregistré à chaque changement ; chaque action revérifie le rôle et
+  chaque valeur (case, espèce, forme, type, équipe de départ). **Un seul brouillon compté par équipe du jeu** (en compter un
+  décompte les autres). Remarques (sans bloquer) : cases vides (pas compté), pas d'image fixe, pas de sprites animés de la
+  forme (le plateau ne pourrait pas le montrer), pas de sprites chromatiques, même espèce deux fois, deux pions du même type.
+- **Sauvegardes** (onglet, `Shared/AdminStoredSaves.razor`) : une partie stockée par un autre compte (un fichier
+  modifié peut prendre le nom et l'ID de dresseur d'un autre) se cherche par nom de dresseur, ID ou pseudo, puis se
+  **libère** : retirée de ce compte avec ses Pokémon (copie de sécurité), trace de modification du site effacée
+  (`StoredSaveService.ReleaseForAdminAsync`).

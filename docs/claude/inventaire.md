@@ -1,6 +1,6 @@
 # Inventaire : argent des sauvegardes, paiements, sacs, objets, CT
 
-README : « Inventaire ». Code : `SaveBag`, `InventoryService`, `SaveMoney`, `Shared/SavePaymentPicker.razor`.
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Code : `SaveBag`, `InventoryService`, `SaveMoney`, `Shared/SavePaymentPicker.razor`.
 
 ## Argent et paiements (refonte du 2026-12-03)
 - Demande de l'utilisateur : plus de dépôt ni de retrait d'argent ou d'objets (peu utilisés). Il a vérifié qu'il ne
@@ -66,7 +66,7 @@ README : « Inventaire ». Code : `SaveBag`, `InventoryService`, `SaveMoney`, `S
 Même modèle que les Pokéballs, médicaments, baies et CT :
 - `ItemCategory` et la liste d'objets dans `SaveBag` (`CategoryOf`, `KeyOf`, `Capacity`) ;
 - `ItemCategories.All` (onglet et texte de l'onglet vide) ;
-- des tests dans `InventoryServiceTests`, des objets dans la sauvegarde d'exemple Platine, le README.
+- des tests dans `InventoryServiceTests`, des objets dans la sauvegarde d'exemple Platine, le manuel du développeur.
 - « Objets » est la catégorie fourre-tout (tout ce qui n'est dans aucune autre, limité aux poches `SaveBag.ItemPouches`) :
   une nouvelle catégorie (les bonbons, envisagée) se teste avant elle dans `CategoryOf`.
 - Objets rares, Lettres, Cristaux Z et CS : jamais touchés.
@@ -138,3 +138,59 @@ Même modèle que les Pokéballs, médicaments, baies et CT :
 - Mutants sans doute équivalents : `reusable` des CT de la 5e à la 7e génération (Noir 2 et Soleil / Lune sont vérifiés à
   1 par sac et le mutant survit : la poche de PKHeX doit déjà s'arrêter à 1, non vérifié), `Version--` au lieu de `++`
   (le jeton change quand même), journalisation. Celui de Légendes Z-A n'est pas équivalent : aucun test ne lit ses CT.
+
+## Inventaire (Pokédollars et objets) : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`Pages/Inventory.razor`, `Services/InventoryService.cs`, règles des sacs dans `Services/SaveBag.cs` ; détails :
+`docs/claude/inventaire.md`.
+
+- **Le site ne garde ni argent ni objet** (refonte du 2026-12-03 : plus de porte-monnaie, de retrait ni de dépôt ; tables
+  `Wallets` et `OwnedItems` supprimées par la migration `PayWithSaves`). Tout reste dans les sauvegardes stockées.
+- Page en **lecture seule** : deux cases, **Pokédollars** et **PCo** (Points Combat), totaux de toutes les sauvegardes
+  stockées ; un clic ouvre le détail par sauvegarde (de la plus riche à la moins riche ; PCo : seulement les jeux qui en
+  ont). Puis les objets des sauvegardes, un onglet par catégorie (`?onglet=baies`), source `?source=sauvegarde-3` (« Tout »
+  par défaut, additionne les sauvegardes ; une source inconnue, comme l'ancienne `interne`, revient à « Tout »). Grille : colonnes automatiques mesurées par le navigateur (`.item-grid-probe`, `watchGridColumns` dans
+  `wwwroot/js/app.js`) ou fixées au curseur ; vue et colonnes retenues par le navigateur ; tri de l'onglet dans l'adresse (`?tri=nom&ordre=desc`),
+  sinon celui du compte (« Tris par défaut »).
+- **Argent et PCo en colonnes** (`StoredSave.Money`, `StoredSave.BattlePoints`, `Services/SaveMoney.cs`) : recopiés à
+  chaque écriture du fichier, remplis au démarrage pour les sauvegardes d'avant (`StoredSaveService.FillMoneyAsync`) ; null
+  pour un monde Minecraft. PCo : Émeraude, 4e à 7e génération, Épée / Bouclier, DEPS ; ailleurs, pas de PCo. Barre du
+  haut : le total des Pokédollars (`WalletState`, `WalletLink`).
+- **Payer** (emplacements de la collection, parc, agrandissement) : le joueur choisit **une** sauvegarde
+  (`Shared/SavePaymentPicker.razor` : recherche sans accents sur le jeu, le dresseur ou le fichier ; tri par argent ou par
+  nom ; une sauvegarde qui n'a pas assez est grisée avec ce qui manque). `InventoryService.PayAsync` revérifie que la
+  sauvegarde est à lui et son argent, puis paie et fait l'achat dans **une seule transaction** (un achat refusé annule le
+  paiement), copie avant/après, sauvegarde **modifiée sur le serveur** (trace « un retrait de X ₽ ») et ligne de journal
+  (solde : l'argent laissé dans la sauvegarde). Le message rappelle de la télécharger et de la remettre dans le jeu.
+- **Mode debug** : les montants fixes vont dans une sauvegarde choisie de la même façon, sans dépasser le maximum de son
+  jeu (`InventoryService.CreditAsync`).
+- **Journal** : paiements, crédits du mode debug, transferts entre sauvegardes ; les anciennes lignes (retraits, dépôts)
+  restent lisibles.
+- **Objet tenu** par un Pokémon : nommé par son numéro de 4e génération et suivantes, comme dans l'inventaire
+  (`SaveBag.HeldItem`), jamais par le numéro du jeu du Pokémon (la 2e et la 3e génération ont les leurs).
+- Catégories : `SaveBag.ItemPouches` (objets ordinaires), `BallItems`, `MedicineItems`, `BerryItems`, CT et DT.
+- **Jamais montrés ni touchés** (ne pas bloquer la progression) : CS (même quand toutes les CT sont retirées), objets
+  rares, Lettres (`SaveBag.MailItems`), Cristaux Z, Baie Enigma de 3e génération, baies plantées, objets d'Or / Argent
+  sans équivalent. Chaque jeu décide de la poche : un objet rare chez lui est refusé au dépôt. Rouge / Bleu (pas de poche
+  « Objets rares ») : seuls les objets de la table de conversion passent.
+- Un objet est repéré par son **numéro PKHeX de 4e génération et suivantes** ; la 2e et la 3e sont converties par PKHeX,
+  Rouge / Bleu par une table du site ; baies d'Or / Argent / Cristal vers leur équivalent, Appât Ball ajoutée à la main,
+  Noigrumes Bleue et Jaune remises dans l'ordre. Objet cherché dans toutes les poches.
+- **CT et DT par capacité**, pas par numéro : au dépôt, celle qui apprend la capacité dans le jeu choisi ; aucune (ou une
+  CS seulement) : refusé. Correspondances : listes PKHeX dans `SaveBag`.
+- Pas de limite sur le site ; le jeu limite au dépôt (objet inconnu du jeu, maximum du sac : 999 en 4e et 5e, 99 de la 1re
+  à la 3e et pour les CT de la 4e, 20 objets différents dans le sac de Rouge / Bleu, 50 dans le PC). CT réutilisable : 1
+  par sac. **CT à usage unique** : à 80 exemplaires ou plus dans une sauvegarde (sac et PC), cette CT y est cachée et
+  bloquée, un dépôt ne peut pas l'y amener (`SaveBag.LimitedMachineThreshold`).
+- Après un transfert ou un paiement, la sauvegarde est **modifiée sur le serveur** (voir « Sauvegardes stockées »).
+- **Transfert entre deux sauvegardes** (`/inventaire/transfert?gauche=3&droite=5`, `Pages/InventoryTransfer.razor`,
+  `InventoryService.TransferBetweenSavesAsync`) : la seule façon de déplacer des objets, dans les deux sens, glisser-déposer
+  (souris, ou appui long au doigt : `wwwroot/js/transfert-objets.js`) ou bouton flèche, compteur par objet (1 au départ,
+  borné à ce que l'objet a et à la place dans l'autre). Mêmes règles qu'un retrait puis un dépôt : un objet refusé par
+  l'autre jeu est grisé (raison au survol) ; un interrupteur cache les grisés des deux colonnes (`?invalides=caches`),
+  sauf un objet qui bouge déjà, et les pastilles des onglets ne comptent alors que les visibles ; CT par capacité ; onglets Sac / PC de la 1re à la 3e génération. Rien n'est
+  écrit avant « Valider » : dans chaque sauvegarde, retraits puis dépôts ; les deux écrites en **une seule transaction**
+  (refus de l'une : aucune ne change), copies avant/après, **les deux modifiées sur le serveur**, une ligne de journal
+  par sauvegarde (`TransferItemsBetweenSaves` : envoyé, reçu).

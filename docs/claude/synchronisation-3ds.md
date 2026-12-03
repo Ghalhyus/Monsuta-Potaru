@@ -2,7 +2,7 @@
 
 Homebrew **PokeBank Sync** (autre dépôt) : liaison de la console par un code à usage unique, puis envoi, liste,
 comparaison et récupération des sauvegardes. Service `SyncService`, page `Pages/Sync3ds.razor`, API `Api/SyncEndpoints.cs`.
-Les routes de l'API et le format des réponses sont dans le README (« Synchronisation 3DS »).
+Les routes de l'API et le format des réponses sont en fin de fiche (« Synchronisation depuis une 3DS : règles en bref »).
 
 ## Limites et journaux
 - Emplacements notés (`SyncSaveLocations`) : `SyncService.MaxLocationsPerDevice` (300) par console, le plus ancien
@@ -37,3 +37,36 @@ Les routes de l'API et le format des réponses sont dans le README (« Synchroni
   - `||` du filtre de l'emplacement (l. 251) : SQLite renvoie d'abord la ligne de l'empreinte, et le propriétaire est
     déjà vérifié plus haut ;
   - sauvegarde stockée illisible dans `ListForDeviceAsync` (toutes le sont), journalisation.
+
+## Synchronisation depuis une 3DS : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+Le homebrew **PokeBank Sync** (dépôt à part, `3DS_Saves_Synchronization`) envoie les sauvegardes d'une 3DS vers les
+sauvegardes stockées et les récupère. Page `/sauvegardes/3ds` (`Pages/Sync3ds.razor`), service `SyncService`.
+
+- **Liaison** : code de 8 caractères (`ABCD-EFGH`, sans 0/O ni 1/I/L), 10 minutes, une seule fois, échangé contre un
+  **jeton longue durée** gardé sur la carte SD ; le site n'en garde que l'empreinte SHA-256. La page relit toutes les 3
+  secondes tant que le code est affiché. **Retirer** une console rend son jeton inutilisable.
+- **Envoi** : ajoute une partie, ou met à jour celle **de ce compte**, avec toutes les règles des sauvegardes stockées.
+  Fichier identique ignoré (`inchangee` ; en Game Boy, même mémoire du jeu) ; sous un autre nom, seul le nom change. Rien
+  n'est jamais forcé. Nom de fichier nettoyé (sans dossier ni caractère de contrôle, 100 caractères et 150 octets au
+  plus : `SyncService.CleanFileName`, aussi pour les fichiers envoyés depuis le site). Emplacement sur la console (`cle`)
+  noté à chaque envoi réussi (table `SyncSaveLocations`, 300 par console au plus, le plus ancien oublié).
+- **Récupération** : la console fait **comparer** sa sauvegarde par le site avant de la remplacer : refusé si autre
+  partie ou plus de temps de jeu sur la console ; identique : « à jour » ; sinon récupérable. Le téléchargement par la
+  console vaut « Télécharger » (lève le blocage de « Mettre à jour »). Cas sans issue : la console a joué après une
+  modification du site sans la récupérer.
+
+API (JSON, messages en français prêts à afficher ; `MonsutaPotaru/Api/SyncEndpoints.cs`) :
+
+| Requête | Réponse |
+|---|---|
+| `POST /api/sync/liaison` `{"code", "nom"}` | `{"jeton", "compte", "message"}` ; 400 si le code est faux ou expiré, 429 au-delà de 10 essais par minute depuis la même adresse IP (celle transmise par Caddy) |
+| `GET /api/sync/compte` | 429 sur toutes les requêtes ci-dessous au-delà de 60 par minute pour un même jeton (`SyncEndpoints.ApiCallsPerMinute`). `{"compte", "console"}` : vérifie le jeton (`compte` : le pseudo, ou l'adresse d'un compte qui ne l'a pas encore choisi) |
+| `POST /api/sync/sauvegardes?fichier=nom.sav&cle=...`, corps = fichier brut (4 Mo au plus) | `{"statut", "raison", "message"}` ; `statut` : `ajoutee`, `mise-a-jour`, `inchangee` ou `refusee` (`raison` : `StoreStatus`) |
+| `GET /api/sync/sauvegardes` | `{"sauvegardes": [{"id", "jeu", "dresseur", "idDresseur", "fichier", "empreinte", "tempsDeJeu", "modifieeSurSite", "console", "famille", "cles"}]}` ; `console` : `3ds`, `ds`, `gba`, `gb` ou `autre` ; `famille` en DS : `DP`, `Pt`, `HGSS`, `B`, `W`, `BW`, `B2`, `W2`, `B2W2` ; en Game Boy : `RB` (Rouge, Bleu, Vert), `YW` (Jaune), `GS` (Or, Argent), `C` (Cristal), suivis de `-JP` ou `-KO` (versions japonaise et coréenne, de disposition différente) (`SyncService.DescribeForConsole`) |
+| `POST /api/sync/sauvegardes/{id}/comparer`, corps = sauvegarde de la console | `{"verdict", "raison", "modifieeSurSite", "message"}` ; `verdict` : `recuperable`, `a-jour` ou `refusee` ; `raison` d'un refus : `autre-partie` (la console cherche alors une autre place), `plus-avancee`, `illisible`, `absente` |
+| `GET /api/sync/sauvegardes/{id}?cle=...` | Fichier brut de la version du site (404 si elle n'existe plus) |
+
+Toutes sauf la liaison demandent `Authorization: Bearer <jeton>` (401 sinon, jeton inconnu ou console retirée).

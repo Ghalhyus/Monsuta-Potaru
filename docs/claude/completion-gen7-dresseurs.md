@@ -177,5 +177,5 @@ Méthode qui marche (scripts d'exploration perdus avec le dossier temporaire : �
 Régénérer la table, mettre à jour les comptes de `CompletionGen7Tests` (et la sortie attendue ci-dessus), lancer
 `dotnet test … --filter "FullyQualifiedName~Completion"`, vérifier dans le navigateur avec `ultra-soleil.sav`
 (`navigateur.md` ; section « Dresseurs » de la complétion : 40 / 379 au 2026-11-20), puis mettre à jour cette fiche, le
-texte d'aide de `CompletionList.razor`, le README (« Complétion (100 %) ») et le chapitre « Complétion » du guide du
+texte d'aide de `CompletionList.razor`, la fiche `completion.md`, le manuel du développeur (« Complétion ») et le chapitre « Complétion » du guide du
 joueur.

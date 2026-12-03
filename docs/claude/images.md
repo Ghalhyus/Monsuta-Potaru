@@ -1,6 +1,6 @@
 # Images des Pokémon et des objets
 
-README : « Images des Pokémon », « Mise en ligne et CI/CD » ; envoi, récupération et mise à jour des images : manuel d'installation (chapitre « Images, planches du parc et musiques »).
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Mise en ligne : `ci-cd.md` ; envoi, récupération et mise à jour des images : manuel d'installation (chapitre « Images, planches du parc et musiques »).
 
 ## Où elles sont
 - **Hors du dépôt Git et de la publication** : sur le VPS (`~/monsuta-potaru-images`, monté sur `wwwroot/images`, rempli
@@ -51,3 +51,22 @@ README : « Images des Pokémon », « Mise en ligne et CI/CD » ; envoi, récup
   chaque objet des vraies sauvegardes) : exigent les images (`WebRootWithImages`, échec clair sinon).
 - Une nouvelle image : tester son chemin, pas sa présence (la CI copie les images depuis le VPS, qui ne les reçoit qu'au
   déploiement, lancé après la CI du commit).
+
+## Images des Pokémon : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+Partout, l'image suit la **forme**, la **femelle** quand elle diffère, le chromatique ; un Pokémon qui tient sa
+**Méga-Gemme** (ou Kyogre / Groudon leur orbe) est montré méga-évolué (jamais Méga-Rayquaza, sans gemme). Une forme sans
+image à elle prend celle de l'espèce (liste dans `PokemonSpritesTests`). Images Gigamax rassemblées mais pas encore
+utilisées. Détails : `docs/claude/images.md`.
+
+## Images des objets : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+- Les images des Pokémon et des objets sont servies par le site (`wwwroot/images`, stockées sur le serveur, voir « Mise en ligne et CI/CD ») : le navigateur ne charge plus rien depuis GitHub. Les formes, femelles et Méga-Évolutions sont décrites plus haut (« Images des Pokémon »). Pour
+  les objets, PokéAPI les nomme d'après le nom anglais, qui ne correspond pas toujours (pokesprite et PKHeX complètent, par numéro).
+  Depuis le 17/10/2026, PokéAPI a aussi les objets d'Épée/Bouclier et suivants (bonbons de Let's Go, ingrédients...) : il
+  ne reste sans image (~330) que des objets rares, Cristaux Z en double, objets de Légendes Arceus et accessoires de
+  pique-nique, qui affichent l'objet inconnu en attendant qu'on dépose leur image sous leur numéro d'objet.

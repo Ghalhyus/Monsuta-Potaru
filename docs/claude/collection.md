@@ -1,6 +1,6 @@
 # Ma collection : colonnes calculées, doublons, mode compact
 
-README : « Filtres de « Ma collection » », « Mode compact de « Ma collection » », « Doublons ».
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Dépôt / Retrait, sauvegardes stockées, doublons, filtres, mode compact et taille de la collection.
 
 ## Colonnes remplies à l'enregistrement et au démarrage
 - Filtres (`Type1`, `Nature`, `IvHp`... : `PokemonTraits.Fill`) : remplis à l'enregistrement (`BankService.CreateEntry`)
@@ -73,3 +73,130 @@ README : « Filtres de « Ma collection » », « Mode compact de « Ma collecti
   faire d'irréversible au clic (d'où le « × » plutôt qu'un clic pour annuler) ; `.slot` en `user-select: none` (sinon
   surlignée). Pas de téléchargement du `.pkX` sur cette page (« Ma collection » le propose). bUnit : `DoubleClickAsync`
   ne déclenche que `dblclick`, sans les deux clics.
+
+## Dépôt / Retrait : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+1. L'utilisateur choisit une de ses **sauvegardes stockées** (jeu ou monde Minecraft) dans « Dépôt / Retrait »
+   (`/transfert?sauvegarde=<id>`), dans une liste où l'on écrit pour filtrer (`Shared/StoredSaveCombobox.razor`). Aucun
+   fichier ne s'envoie depuis cette page. `BankService.OpenAsync` revérifie que la sauvegarde est au joueur.
+2. Il dépose / retire des Pokémon (glisser-déposer, ou « Déposer (N) » / « Retirer (N) » dans la barre de chaque boîte) :
+   les changements restent **en attente** (en mémoire, `SaveSession`), montrés dans la colonne de droite (une case par
+   Pokémon, « × » l'annule) ; pas d'autre sauvegarde tant que c'est en attente. Un double clic sur une case (sauvegarde,
+   stockage interne, attente) ouvre la fiche du Pokémon dans une fenêtre, sans action.
+3. « Valider » (`BankService.CommitAsync`) : dans une transaction, le stockage interne est mis à jour et la sauvegarde
+   stockée réécrite sur le serveur (règle anti-copie : « modifiée sur le serveur », `SaveModification.PokemonMoved`).
+   Refusé si elle a changé depuis son ouverture (`SaveSession.StoredVersion`, jeton de concurrence). Copies *avant/après*
+   (`stockee-depot-avant/apres`) hors de la transaction. Un second clic arrivé pendant la validation est ignoré par le
+   serveur. Tout se passe dans la collection : sa taille ne change pas.
+4. Le message propose « Télécharger » ; l'utilisateur **remplace** sa sauvegarde par ce fichier (ou la récupère avec la 3DS).
+
+Un retrait convertit le Pokémon au format du jeu si PKHeX le peut (PK4 → PK5) et refuse ce qui est incompatible (espèce,
+même si son numéro existe dans le jeu, forme, attaques, talent ou objets absents du jeu, génération antérieure), avec un
+message en français (`SaveSession.Incompatibilities`, pièges : `docs/claude/pkhex.md`). La page grise d'avance les Pokémon du stockage interne
+incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les mêmes vérifications que `TryWithdraw`) :
+ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
+
+## Sauvegardes stockées (consultation) : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`Pages/Saves.razor`, `Services/StoredSaveService.cs`. Les Pokémon d'une sauvegarde stockée (équipe, boîtes, pension...)
+sont dans la collection en **lecture seule** (ni retrait vers un jeu, ni téléchargement `.pkX`) : seul « Dépôt / Retrait »
+les déplace, en réécrivant la sauvegarde sur le serveur.
+
+- **Une partie stockée une seule fois sur tout le serveur**, tous comptes confondus : génération + jeu + ID dresseur / ID
+  secret + nom du dresseur (`SaveIdentity`) ; dissuasif, pas infaillible. Pas d'ID secret en 1re et 2e génération.
+- « Dépôt / Retrait » ne travaille que sur les sauvegardes stockées : il les réécrit sur le serveur (voir plus haut).
+- Mise à jour avec moins de temps de jeu : confirmation demandée.
+- **Suppression** : « télécharger et supprimer » ou « supprimer sans télécharger », ce second choix refusé par le serveur
+  (`StoredSaveService.DeleteWithoutDownloadAsync`) tant qu'une version modifiée sur le serveur n'a pas été téléchargée.
+  Une copie est gardée dans `Data/backups/` à chaque fois (non mentionnée au joueur).
+- **Copies de sécurité** : 20 au plus par sauvegarde (`BankService.KeptBackups`), les plus anciennes supprimées à chaque
+  nouvelle. Nom préfixé par la sauvegarde : `s<id>_` (sauvegarde stockée, « Dépôt / Retrait » compris) ; les anciennes
+  `t<empreinte de la partie>_` (fichiers envoyés dans « Dépôt / Retrait » avant qu'il ne prenne que des sauvegardes
+  stockées) et les copies d'avant ce préfixe ne sont jamais purgées.
+- **Nombre** : 100 sauvegardes et mondes stockés par compte au plus (`StoredSaveService.MaxSavesPerAccount`) ; la taille
+  de la collection ne compte que les Pokémon, une partie vide passerait sinon toujours.
+- **Nom de fichier** : il accompagne « Jeu — Dresseur » partout (en dessous, ou « Noire — Ghal · noir.sav » sur une
+  ligne). Le journal garde le nom du moment de l'opération (`WalletOperation.SaveLabelOf` ; migration `JournalFileNames`).
+- **Rouge Feu ou Vert Feuille** : même format, PKHeX répond toujours Rouge Feu. `SaveVersion` (à chaque lecture, rien
+  d'écrit dans le fichier) nomme la sauvegarde Vert Feuille si les Pokémon du dresseur (même nom, ID et ID secret) en
+  viennent en majorité ; son Deoxys prend alors la forme Défense en combat. `SaveIdentity` garde Rouge Feu pour les deux,
+  pour que l'empreinte ne change pas. Les anciennes sont renommées au démarrage (`StoredSaveService.FillGameNamesAsync`).
+- **Modifiée sur le serveur** (règle anti-copie, `SaveModification`, écrite par `InventoryService.SaveServerChangeAsync`) :
+  après un paiement (ou un ancien retrait d'argent), un transfert d'objets, un échange, la GTS ou un dépôt / retrait de Pokémon
+  (migration `PokemonMoved`), la mise à jour est bloquée tant que la version
+  modifiée n'a pas été téléchargée, puis n'accepte qu'un fichier avec **plus** de temps de jeu, ou à temps égal le fichier
+  exact rendu par le serveur (empreinte SHA-256 ; en Game Boy, la même mémoire du jeu, les 32 premiers Ko :
+  `StoredSaveService.SameGameBoyMemory`). L'ancienne sauvegarde du jeu est refusée. Dissuasif, pas infaillible.
+
+## Doublons (vieille copie d'une sauvegarde) : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+Un Pokémon déposé peut réapparaître dans une **vieille copie** de sa sauvegarde. Chaque Pokémon a une **empreinte**
+(`BankPokemon.Fingerprint`, `Services/PokemonFingerprint.cs`), sans l'espèce, qui ne change pas à l'évolution :
+
+- 3e génération et suivantes : PID + ID dresseur complet (ID + ID secret) ;
+- 1re et 2e génération (sans PID) : IV + ID dresseur + nom du dresseur + famille d'évolution (environ 1 risque sur 65 000
+  de confondre deux Pokémon du même dresseur et de la même famille).
+
+Une sauvegarde dont un Pokémon est déjà **ailleurs dans le compte** (stockage interne ou autre sauvegarde stockée ;
+**jamais entre comptes**) est **refusée**, avec 5 noms au plus dans le message : « Mes sauvegardes » (ajout et mise à
+jour ; une mise à jour ne se compare pas à sa version précédente, et le contrôle passe avant la question du temps de jeu),
+la 3DS (`raison` : `Duplicate`). « Dépôt / Retrait » refuse à la validation le dépôt d'un Pokémon déjà au stockage interne
+(déposé entre-temps depuis un autre onglet), avant les retraits. Revers acceptés : Pokémon d'événement à PID fixe ou d'échange en jeu, et un
+Pokémon échangé en jeu entre deux parties du même compte (l'« Échange interne » le fait sans ce souci : le Pokémon passe
+d'une sauvegarde à l'autre sur le serveur). Empreinte calculée à l'enregistrement, et au démarrage pour les plus
+anciens (migration `PokemonFingerprints`). Détails : `docs/claude/collection.md`.
+
+## Filtres de « Ma collection » : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+Pastilles de filtres (`Pages/Collection.razor`), aussi dans la fenêtre de choix du « Parc » : génération (d'après le
+numéro de Pokédex), type (types récents de l'espèce et de la forme), sexe, nature, talent (ceux de la collection),
+IV (minimum par statistique), niveau (« de » / « à », bornes comprises, inversées si besoin), forme, Méga-Évolution
+(gemme ou orbe tenus), chromatique, surnom (différent du nom de l'espèce) et œuf. Valeurs d'un filtre en « ou », filtres
+en « et » ; les œufs sont exclus dès qu'un autre filtre qu'« Œuf » est actif (leur espèce reste cachée). Tout est gardé
+dans l'adresse avec la recherche, l'origine et le tri
+(`?generation=1,2&type=feu,eau&sexe=f&iv=pv31,vit25&niveau=20-40&surnom=oui&mega=oui`, `niveau=-29`, `niveau=51-`).
+
+Les mêmes pastilles et la même recherche (espèce ou surnom, casse et accents ignorés) sont au-dessus des Pokémon à
+choisir de l'échange entre amis, de l'échange interne et de l'équipe de combat (`Shared/PokemonPickerSearch.razor`) :
+ces Pokémon sont lus dans une sauvegarde, filtrés en mémoire avec les mêmes règles (`PokemonFilterTraits`,
+`PokemonSearch.Filter`), dans l'ordre des boîtes, sans tri ; rien dans l'adresse (gardés le temps de la page). La
+recherche ne trouve pas un œuf par son espèce, même chez l'ami. Sur les Pokémon d'un ami, nature et IV ne sont pas
+affichés mais se devinent avec les filtres (voulu : choisir « le Pokémon aux bons IV »).
+
+1re et 2e génération : IV ramenés à l'échelle actuelle (× 2 + 1 ; Atq. Spé. et Déf. Spé. = « Spécial »), nature de leur
+transfert vers les jeux suivants (expérience modulo 25), pas de talent. Ces caractéristiques sont enregistrées avec
+chaque Pokémon (`Services/PokemonTraits.cs`) : la collection filtre en base, sans relire les fichiers.
+
+## Mode compact de « Ma collection » : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+Interrupteur « Mode compact » (`?compact=1`, désactivé par défaut) : un dossier par **espèce**, toutes formes réunies,
+image de la forme de base non chromatique, nombre de Pokémon en bas à droite ; une espèce à un seul Pokémon garde une
+case normale ; tous les œufs dans un dossier « Œufs », toujours à la fin. Recherche, origine et pastilles s'appliquent
+d'abord ; dossiers et contenu suivent le tri (placés comme leur premier Pokémon). Tri en plus, en mode compact seulement :
+**Quantité** (`?tri=quantite`), les dossiers les plus nombreux d'abord (inversable), à égalité par numéro de Pokédex
+croissant, leur contenu par arrivée ; pas proposé dans les préférences ; en quittant le mode compact (ou par un lien sans
+lui), le tri du compte reprend. Un dossier ouvert déroule ses Pokémon
+dans les cases suivantes ; plusieurs à la fois, pas gardés dans l'adresse. Marche aussi chez un autre joueur. La liste
+reste chargée au défilement : une requête regroupe par espèce (`BankService.GetGroupsAsync`), puis seules les cases
+visibles sont lues (`CollectionFolderLayout`).
+
+## Taille de la collection : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+Chaque compte a une limite (stockage interne + sauvegardes stockées + Pokémon de la GTS, œufs compris) : 1 000 au départ. Toute opération qui
+la dépasserait est refusée **en entier** avec un message qui chiffre le manque : dépôt dans le stockage interne (dès le
+glisser-déposer, puis à la validation), ajout ou mise à jour d'une sauvegarde stockée. Ce qui réduit la collection n'est
+jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 ₽, payés par une sauvegarde choisie (journal de l'inventaire). Valeurs dans
+`Services/CollectionCapacity.cs`. La jauge (`CollectionGauge`) a la même couleur dans tous les thèmes : verte sous 80 %,
+jaune de 80 à 95 %, rouge au-delà.

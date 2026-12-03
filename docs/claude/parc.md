@@ -1,6 +1,6 @@
 # Parc
 
-README : « Parc ». Page `Park.razor`, service `ParkService`, affichage et animation `wwwroot/js/parc.js` (Phaser), modèle
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Page `Park.razor`, service `ParkService`, affichage et animation `wwwroot/js/parc.js` (Phaser), modèle
 sans affichage `wwwroot/js/parc-modele.js` (voir « Modèle sans affichage »).
 
 Projet à venir (refuge, IA par espèce) : `docs/projet-parc.md`.
@@ -748,7 +748,7 @@ Projet à venir (refuge, IA par espèce) : `docs/projet-parc.md`.
 
 ## Description complète (ancienne section « Parc » du README, déplacée le 2026-11-08)
 
-Le README n'en garde que les règles ; le mode d'emploi pour les joueurs est dans le guide du joueur (Google Doc).
+Les règles en bref sont en fin de fiche ; le mode d'emploi pour les joueurs est dans le guide du joueur (Google Doc).
 Peut recouper les sections ci-dessus : en cas de désaccord, le code fait foi, corriger la fiche.
 
 Le menu « Parc » (`/parc`) est une carte en pixel art (forêt tout autour, chemins, étangs, prairie fleurie) qui prend
@@ -999,3 +999,40 @@ sauf pour un type Feu ; arbre, rocher, banc, hors de la zone « Parc »). Lâch�
 immobile puis reprend sa vie (un dormeur soulevé se réveille). Près du bord de la vue, la vue défile. Deux doigts pendant
 le transport : pincement, le Pokémon revient à sa place. Rien n'est enregistré : comme les positions, le déplacement ne
 vaut que dans ce navigateur.
+
+## Parc : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`/parc`, `Pages/Park.razor`, `Services/ParkService.cs`, affichage et animation `wwwroot/js/parc.js` (Phaser), cartes
+faites dans [Tiled](https://www.mapeditor.org) avec le pack Cute Fantasy (voir « Crédits »). Tout le reste (cartes de
+chaque paysage, générateurs, types de cases, comportement, tests) : `docs/claude/parc.md`.
+
+- Pokémon de la collection, toutes générations, hors œufs. **20 places** (`ParkService.BaseCapacity`), **Agrandir** :
+  25 000 ₽ pour 20 de plus, 3 fois (`ParkService.ExpansionPrice`, `ExpandAsync`), payés par une sauvegarde choisie
+  (`InventoryService.PayAsync`, voir « Inventaire »). Taille vérifiée dans la mise à jour elle-même, dans la transaction
+  du paiement (deux achats simultanés ne la dépassent pas ; refus : paiement annulé) ; achat au journal. Un parc déjà
+  au-dessus de sa capacité garde ses Pokémon, sans pouvoir en ajouter.
+- **Un parc par paysage** (`ParkLandscape`, table `Parks`, index unique compte + paysage) : Forêt créée à la première
+  visite, puis Plage, Volcan, Désert, Océan, Grotte, Montagne et Donjon à **25 000 ₽** (`ParkService.ParkPrice`,
+  `BuyAsync` : `INSERT OR IGNORE` dans la transaction du paiement). Chaque parc a sa taille. Chaque méthode revérifie que
+  le parc (numéro venu du navigateur) est à ce joueur. **Un Pokémon dans un seul parc** (table `ParkMembers`, suppression
+  en cascade quand il quitte la collection). Nom, cartes et textes de chaque paysage : `ParkLandscapes`.
+- Océan : seuls les nageurs (`ParkLandscapes.Refusal`, revérifié par `ParkService.SetAsync`). Espèces sans sprites
+  SpriteCollab : refusées. Dans la fenêtre de choix, un Pokémon qui ne peut pas venir (`ParkCandidate.Locked`) est
+  grisé (sprite en noir et blanc, pâle) et rangé à la fin ; un clic donne la raison sans le cocher.
+- **Bonheur** (`ParkHabitats.MoodOf`, d'après la feuille « Habitat » de l'utilisateur) : malheureux si un habitat qu'il
+  n'aime pas couvre 50 % ou plus de la zone « Parc », sinon heureux si un habitat qu'il aime en couvre plus de 50 %, sinon
+  normal ; un double type aime un habitat si l'un de ses types l'aime.
+- **Malus « attaqué »** (`ParkService.RecordAttackAsync`, colonnes `MalusUntil` et `MalusLevels` de `ParkMembers`,
+  migration `ParkAttackMalus`) : attaqué, un Pokémon perd un niveau de bonheur (heureux → neutre → malheureux) pendant
+  15 min ; attaqué de nouveau pendant son malus, un niveau de plus (jamais sous malheureux) et 15 min de plus sur le même
+  compteur ; fini, tout est oublié et l'habitat décide de nouveau. Enregistré seulement depuis la page du propriétaire
+  (numéro revérifié : ce Pokémon, dans ce parc du joueur) ; changer de parc l'efface. Un malheureux (habitat ou malus)
+  attaque et boude, avec un nuage d'orage au-dessus de lui.
+- Fenêtre « Choisir les Pokémon » : liste « Tous les Pokémon » (par défaut) / « Ceux de ce parc » / « Dans aucun parc »,
+  d'après le parc enregistré (rien ne bouge avant « Valider ») ; un filtre d'affichage seulement, `SetAsync` revérifie.
+- La fiche n'est donnée que pour un Pokémon de ce parc (`ParkService.GetMemberAsync`). Positions et déplacements à la
+  souris ne sont pas enregistrés (navigateur seulement). Visiteurs : rien qui modifie.
+- Déplacer un Pokémon : **appui d'une demi-seconde sans bouger** (souris ou doigt), un cercle se remplit à côté de lui ;
+  bouger avant fait défiler la vue (on ne prend pas un Pokémon en voulant seulement bouger la vue).

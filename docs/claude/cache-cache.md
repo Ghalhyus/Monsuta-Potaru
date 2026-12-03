@@ -1,6 +1,6 @@
 # Cache-cache (Mini-jeux)
 
-README : « Cache-cache (Mini-jeux) ». Page `Components/Pages/HideSeek.razor` (`/mini-jeux/cache-cache`), réglages et
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Page `Components/Pages/HideSeek.razor` (`/mini-jeux/cache-cache`), réglages et
 tirage `Services/HideSeek/HideSeekDraw.cs`, parties en direct `HideSeekHub.cs`, résultats `HideSeekRecorder.cs`
 (+ `HideSeekService` : Pokémon des collections, statistiques), parc `wwwroot/js/parc.js` (celui du Parc, options en
 plus). Tests : `HideSeekDrawTests` (réglages, tirage, collections), `HideSeekHubTests` (salle d'attente, clics, tours,
@@ -127,3 +127,41 @@ Réponses à mes questions :
 - Dans le navigateur : l'hôte avec un compte sur `localhost:5299`, un invité sans compte sur `127.0.0.1:5299` (code), ou
   deux comptes (`navigateur.md`). Le clic sur un Pokémon : `OnPokemonClicked` par le composant ; pour trouver la cible,
   lire son nom dans la colonne et la chercher dans le parc (ou la console : rien ne la donne, c'est voulu).
+
+## Cache-cache (Mini-jeux) : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`/mini-jeux/cache-cache`, `Pages/HideSeek.razor`, rubrique « Mini-jeux » ; détails : `docs/claude/cache-cache.md`.
+
+- « Où est Charlie ? » avec des Pokémon, **de 2 à 8 joueurs** en direct (`Services/HideSeek/HideSeekHub.cs`, singleton en
+  mémoire). L'hôte crée une **salle d'attente** (15 minutes), y choisit les réglages, invite des amis ou donne le **code**
+  (8 caractères, lien `?code=`, comme les parties publiques des échecs : invités sans compte compris, essais limités par
+  adresse IP), puis lance la partie. Une partie à la fois par joueur.
+- **Réglages** (revérifiés par le serveur, `HideSeekSettings`) : 1 à 30 tours (5), 15 s à 5 min par tour (1 min), 20 à 80
+  Pokémon (40 ; la carte suit : 20 par taille de parc), décompte de 3 à 10 s (5), Pokémon de la collection de l'hôte, de **tous les joueurs** qui
+  ont un compte, ou **aléatoires** (hors collection) ; surnommés seulement (pas avec les aléatoires) ; un paysage de parc,
+  ou un **au hasard à chaque tour** (les 8, sans les avoir achetés) ; **humeur des Pokémon** (tous, neutres et heureux,
+  heureux seulement : calculée comme au Parc, sur la carte de la partie, pour tous les Pokémon du parc) ; compléter ou
+  non par des aléatoires.
+- **Tirage** (`HideSeekDraw`) : « Ma collection » entière (banque, sauvegardes, mondes Minecraft ; pas les œufs), telle
+  quelle (chromatiques, formes), seulement les espèces qui ont des sprites Donjon (celles qui peuvent aller au parc) et
+  qui peuvent vivre dans le paysage du tour (océan : type Eau). Dans un parc, **jamais deux Pokémon de même espèce et
+  forme** ; une cible ne revient pas d'un tour à l'autre et vient toujours du choix de l'hôte ; s'il n'a pas assez de
+  Pokémon différents pour remplir le parc, des Pokémon aléatoires complètent (sauf si l'hôte l'a refusé : le parc en a
+  moins, sur la même carte). Il faut au moins une cible par tour :
+  sinon « Lancer la partie » est grisé, avec le message.
+- **Un tour** : un décompte réglable (3 à 10 s, 5 par défaut) où la cible est annoncée dans un pop-up, par son image et
+  son nom (« Bob (Pikachu) » et son dresseur avec les surnoms), le parc caché derrière (chacun le charge) ; puis la
+  recherche, le parc **sur toute la fenêtre** (au départ, toute la carte se voit sans la faire glisser ; on
+  peut zoomer), le rappel de la
+  cible, le temps et les scores dans un panneau par-dessus. Le premier qui clique dessus marque un point ; un
+  **mauvais clic bloque 3 s** ; le temps écoulé, personne ne marque. La cible est ensuite montrée 5 s (vue centrée, cercle
+  jaune). Les Pokémon se promènent comme au parc (`parc.js`, sans nom au survol ni humeurs), **de la même façon chez
+  tous les joueurs** (hasard à graine tirée par le serveur pour le tour, pas de temps fixe compté depuis le début du
+  tour ; la nuit d'après l'heure de Paris au début du tour, la même pour tous ; pas de curiosité pour la souris).
+- **Fin** : le plus de Pokémon trouvés gagne ; plusieurs en tête : nulle. Un joueur qui part perd (les autres
+  continuent ; seul restant, il gagne) ; l'hôte qui part arrête la partie, sans résultat. **« Recommencer »** (l'hôte) :
+  nouvelle salle d'attente, mêmes réglages, les autres joueurs invités (proposition sur leur écran de fin).
+- **Résultats** : table `HideSeekRecords` (une ligne par joueur, `GameId` commun ; `HideSeekRecorder`, événement
+  `HideSeekHub.Finished`), sans clé étrangère ; bloc « Cache-cache » de l'onglet Mini-jeux des statistiques.

@@ -1,6 +1,6 @@
 # Living dex
 
-README : « Living dex ». Jeux et modes : `LivingDexGames` (`Services/LivingDexService.cs`) ; global : `GlobalLivingDex`.
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Jeux et modes : `LivingDexGames` (`Services/LivingDexService.cs`) ; global : `GlobalLivingDex`.
 
 ## Ajouter un jeu
 - Son entrée dans `All` : jaquette, dossier de sprites, Pokédex régional, dernier numéro national.
@@ -160,7 +160,7 @@ README : « Living dex ». Jeux et modes : `LivingDexGames` (`Services/LivingDex
 
 ## Description complète (ancienne section « Living dex » du README, déplacée le 2026-11-08)
 
-Le README n'en garde que les règles ; le mode d'emploi pour les joueurs est dans le guide du joueur (Google Doc).
+Les règles en bref sont en fin de fiche ; le mode d'emploi pour les joueurs est dans le guide du joueur (Google Doc).
 Peut recouper les sections ci-dessus : en cas de désaccord, le code fait foi, corriger la fiche.
 
 - **Vue générale** (`/livingdex`) : une carte par living dex (jaquette, sauvegarde, barre de progression, « x / y »).
@@ -351,3 +351,52 @@ françaises), téléchargées sur le VPS à chaque déploiement (ou `deploy\imag
 d'après ses Pokémon 10001 à 10024). Sans
 elles, la grille affiche l'image de la même
 forme sur le site (`LivingDexGames.Fallback`).
+
+## Living dex : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`/livingdex`, `Pages/LivingDexes.razor` et `Pages/LivingDexPage.razor`, table `LivingDexes` (`Data/LivingDex.cs`), jeux
+et modes dans `LivingDexGames` (`Services/LivingDexService.cs`), global dans `Services/GlobalLivingDex.cs`. Modes et cases
+jeu par jeu, préférences de l'utilisateur, images : `docs/claude/living-dex.md`.
+
+- Jeux de la 1re à la 9e génération (pas Colosseum, XD, ni Légendes Z-A). **Un living dex normal et un chromatique par
+  jeu et par compte** (index unique compte + jeu + `Shiny`), une sauvegarde pour un seul living dex, même entre normal
+  et chromatique (index unique) ; supprimer la sauvegarde supprime son living dex (cascade).
+- PKHeX ne distingue pas Rouge de Bleu, Or d'Argent, Rubis de Saphir, Rouge Feu de Vert Feuille, ni Diamant de Perle :
+  la sauvegarde est proposée pour les deux jeux. À partir de la 5e génération, chaque sauvegarde dit son jeu.
+- **Comptage** : équipe et boîtes de la sauvegarde liée (pas les œufs), donc à jour à chaque mise à jour de la sauvegarde.
+- **Modes** : Régional, National, Complet (chaque forme qu'une sauvegarde du jeu peut contenir, pas le sexe) ; en
+  Régional et National n'importe quelle forme compte, en Complet la forme exacte. Un mode identique à un autre, ordre
+  compris, est caché ; la 1re génération, où les trois sont identiques, garde le **Régional** (Kanto) : sa carte n'apparaît
+  qu'en Régional dans la vue générale, et elle ne compte qu'en régional dans les statistiques (`LivingDexGames.RegionalOnly`).
+  Cases qui demandent un exemplaire de plus (Méga, Primo, Gigamax), un objet dans le sac (Shaymin
+  Céleste, Hoopa Déchaîné jusqu'à la 6e, Méga de Let's Go) ou une forme fixée par le jeu (Deoxys de 3e génération).
+- **Chromatique d'un jeu** (`LivingDex.Shiny`, `LivingDexGames.Get(jeu, shiny: true)`) : pas en 1re génération
+  (`HasShiny`) ; seulement les chromatiques de sa sauvegarde ; un seul mode, le Régional (Let's Go : son Pokédex, en
+  National) ; sans les espèces de `GlobalLivingDex.ShinyLockedSpecies`, les autres cases gardent leur numéro régional ;
+  sprites dans `chromatique/` (jusqu'à la 5e génération), sinon images chromatiques de la collection ; jaquette avec le
+  Charme Chroma.
+- Vue générale : `?mode=regional|complet|ultime`, `?filtre=chromatiques|normaux` (global chromatique compris dans
+  « chromatiques », `LivingDexGames.Matches`), `?tri=generation|completion`, `?ordre=desc` (`LivingDexGames.Sort` : le chromatique
+  d'un jeu suit son normal ; sans tri dans l'adresse, celui du compte, voir « Tris par défaut ») ; une carte sans le
+  mode demandé compte en National, ou dans son seul mode (« Régional seul »), sauf la 1re génération, cachée hors du
+  Régional ; pourcentage arrondi vers le bas (`LivingDexGames.Percent`). Page : `?filtre=manquants|possedes`, colonnes `?colonnes=12`
+  (`Shared/GridColumns.cs`, commun avec « Ma collection »).
+- **Global** (`LivingDexGame.Global`, `StoredSaveId` null) : stockage interne seulement, sans œufs ni chromatiques,
+  chaque exemplaire pour une seule case ; formes reconnues par leur nom anglais chez PKHeX ; National 1 025, Complet
+  1 284, Ultime 1 579. **Global chromatique** (`LivingDexGame.GlobalShiny`) : les chromatiques seulement, sans
+  `GlobalLivingDex.ShinyLocked` (National 1 000, Complet 1 244, Ultime 1 508).
+- Images : `outils/images.py livingdex` (sprites PokéAPI, jaquettes Bulbagarden Archives) ; sans elles, l'image de la
+  collection (`LivingDexGames.Fallback`).
+- **All the Mons** (`LivingDexGame.AllTheMons`, `Services/Cobblemon/AllTheMonsLivingDex.cs`) : un par compte, sur un
+  monde Minecraft stocké (génération 0), qui ne sert à aucun autre living dex ; compte l'équipe et le PC du monde,
+  **chromatiques compris** (pas encore de living dex chromatique) ; modes et règles du global (National, Complet, Ultime,
+  exemplaire de plus pour les Méga et Gigamax), cases adaptées au modpack : sans ce que Cobblemon n'a pas (Pichu Troizépi,
+  Dominants, Partenaires de Let's Go, capes de Papilord, motifs de Lépidonille et Pérégrain, Arceus Légende, Fragilady
+  Reine) ; avec, en Complet et Ultime, toutes les Méga de Légendes Z-A (celles de PKHeX), Stari Patrickyu, Floette
+  Éternelle, Piglich et Creepyon (espèces du modpack, n° 9901 et 9902, aussi en National) ; en Ultime, les coupes de
+  Couafarel et trois motifs de Prismillon de Cobblemon. National 1 027, Complet 1 336, Ultime 1 594. Forme d'un Pokémon :
+  `CobblemonPokemon.FormKey` (nom anglais de PKHeX, ou identifiant de Cobblemon). Jaquette et images propres au modpack
+  versionnées dans `wwwroot/minecraft/` (rendus des modèles du mod : `outils/rendu-cobblemon.py`). Tables relevées dans
+  les fichiers du modpack : à revoir à sa mise à jour (`docs/claude/living-dex.md`).

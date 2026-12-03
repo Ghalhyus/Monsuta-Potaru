@@ -1,6 +1,6 @@
 # Multijoueurs : pages des joueurs, amis, échanges
 
-README : « Multijoueurs », « Échanges ».
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueurs, échanges et GTS.
 
 ## Pages vues par un visiteur
 - Collection, Parc, Inventaire, Living dex et Complétion (liste et page de chacun) ont une seconde route `/joueurs/{Pseudo}/...` :
@@ -209,3 +209,102 @@ README : « Multijoueurs », « Échanges ».
 ## Essai à deux dans le navigateur
 Cookies partagés entre onglets : un joueur sur `localhost:5299`, l'autre sur `127.0.0.1:5299` (un cookie est propre au
 nom d'hôte).
+
+## Multijoueurs : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : `docs/claude/multijoueurs.md`.
+
+- **Rechercher un joueur** (`/joueurs`, `Pages/PlayerSearch.razor`) : 2 caractères du pseudo au moins, casse et accents
+  ignorés, parmi les profils trouvables. Profil : `/joueurs/{pseudo}` (`Pages/PlayerProfilePage.razor`,
+  `Shared/PlayerHeader.razor`). Collection, Parc, Inventaire, Living dex, Complétion et Statistiques ont une seconde adresse
+  (`/joueurs/{pseudo}/collection`...) en **lecture seule** : aucun bouton qui modifie, copie ou télécharge (et les actions
+  refusent un visiteur), ni journal, ni noms de fichiers, ni ID de dresseur (`PokemonCard.HideTrainerId`).
+- **Visibilité** (colonnes `Audience` et `PublicPages`) : Tout le monde (défaut), Amis seulement (trouvable, pages pour
+  les amis), Personne (introuvable, rien de visible, même des amis ; ami par code seulement). Un profil introuvable ou une
+  page non visible répond comme un joueur inexistant, administrateurs compris (`Services/PlayerService.cs`). Revérifiée
+  avant chaque lecture d'une page déjà ouverte (collection, parc) : cacher sa page ou retirer un ami coupe aussitôt.
+- **Amis** (`/amis`, `Pages/Friends.razor`, `Services/FriendService.cs`) : code ami `ABCD-EFGH` permanent et
+  régénérable (`FriendCode`), demandes reçues et envoyées, compteur rouge dans le menu. Deux demandes croisées sont
+  acceptées d'emblée. Tables `FriendRequests` (une par sens et par paire) et `Friendships` (deux lignes par amitié),
+  supprimées avec le compte.
+
+## Échanges : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`/echanges`, `Pages/Trades.razor` ; mécanique `Services/TradeService.cs`, déroulé en direct `Services/TradeHub.cs`
+(singleton : un redémarrage annule les échanges en cours).
+
+- Entre deux sauvegardes stockées **qui échangent sur console** (`TradeFamily`, même règle pour l'échange interne) : même
+  contexte de jeu de PKHeX (Noire ↔ Noire 2, Platine ↔ HeartGold ; pas Let's Go ↔ Soleil, ni Épée ↔ Diamant Étincelant),
+  plus le Time Capsule (Rouge / Bleu / Jaune ↔ Or / Argent / Cristal : espèces et attaques de la 1re génération, sans
+  œuf) ; en 1re et 2e génération, pas de japonais ↔ non japonais (Or / Argent coréens : avec les non japonais de 2e
+  génération seulement). Les conditions de progression du jeu ne sont pas vérifiées. Avec un ami, en direct. Le serveur revérifie l'amitié avant de montrer les
+  sauvegardes de l'autre (`TradeService.SavePairsAsync`), et de nouveau à l'envoi de la demande (de même pour les
+  combats et les échecs). Demande valable 10 minutes, un échange à la fois.
+- Chacun choisit le Pokémon qu'il **reçoit** (équipe et boîtes, hors cases verrouillées, œufs compris), parmi ceux que sa
+  sauvegarde accepte (`SaveFile.IsCompatiblePKM` après conversion) ; un œuf de l'ami s'affiche sans l'image de son espèce.
+  Validation par les deux, chacun de l'offre que sa page affiche (ignorée si l'autre vient d'en changer). Recherche et pastilles de
+  « Ma collection » au-dessus des Pokémon de l'ami (voir « Filtres de « Ma collection » »).
+- **Échange** : chaque Pokémon prend la place de l'autre, au format de l'autre jeu, avec le joueur comme dresseur actuel
+  (`EntityImportSettings.All`) ; évolution par échange selon PKHeX (simple, objet tenu consommé, Carabing ↔ Escargaume ;
+  ni œuf, ni Pierre Stase). Refusé si un Pokémon a changé depuis le choix (`TradeService.FingerprintOf` : identité et
+  hachage de toutes ses données, pas seulement PID et ID de dresseur) ou si une équipe ne garderait que
+  des œufs. Les deux sauvegardes sont écrites dans une même transaction (copies `echange-avant` / `echange-apres`) et
+  marquées modifiées sur le serveur (`SaveModification.PokemonTraded`).
+- Quitter la page pendant un échange demande confirmation (`NavigationLock`) puis l'annule. Le pré-rendu d'une page de
+  jeu en direct (échange, combat, échecs, cache-cache : un simple lien ouvert) ne quitte jamais la partie.
+- **Recommencer** (`TradeHub.Rematch`, même règle pour les combats et les échecs ; détails :
+  `docs/claude/multijoueurs.md`) : sur l'écran de fin d'un échange **accepté** puis fini ou annulé en cours de route
+  (pas après une demande refusée ou expirée), « Recommencer avec … » envoie une nouvelle demande au même ami, entre les
+  mêmes sauvegardes (amitié et paire revérifiées). L'ami la voit sur son propre écran de fin (Accepter / Refuser), ou
+  dans ses demandes reçues s'il est parti ; si les deux proposent en même temps, c'est accepté.
+- **Animation d'échange**, façon 4e génération (`Shared/TradeAnimation.razor`, `wwwroot/js/echange.js`), à chaque échange :
+  le Pokémon envoyé part dans sa Poké Ball, l'autre arrive, puis chaque évolution par échange. Entre amis, chacun voit le
+  Pokémon qu'il envoie et celui qu'il reçoit (et son évolution) ; échange interne : les deux évolutions ; GTS : celui qui
+  accepte, tout de suite, le déposant en récupérant le Pokémon reçu. **Musiques de HeartGold / SoulSilver** (échange,
+  évolution, fanfare : `wwwroot/images/sons/`, **hors Git**, `Services/TradeSounds.cs`) ; un fichier absent ne joue rien,
+  sans aucun l'animation est muette. « Passer » et son coupé (retenu par le navigateur). L'échange est déjà
+  écrit : l'animation ne fait que le montrer, l'évolution ne s'annule pas (seule la Pierre Stase l'empêche). Un œuf est
+  dessiné, sans son image (elle révélerait l'espèce).
+- Comptés dans les **statistiques** (voir « Statistiques ») : table `TradeRecords`.
+- **Échange interne** (`/echange-interne?de=3&vers=5`, rubrique « Mes Pokémon », `Pages/InternalTrade.razor`) : entre deux
+  sauvegardes stockées du même compte (deux parties du même jeu comprises, jamais une avec elle-même), en 4 étapes (les
+  sauvegardes, le Pokémon envoyé par la première, celui qu'elle reçoit de la seconde, la confirmation avec les évolutions
+  annoncées), « Retour » à chaque étape. Même mécanique et mêmes refus que l'échange entre amis
+  (`TradeService.ExecuteInternalAsync`, sauvegardes revérifiées : au compte, différentes, compatibles) ; un œuf qui
+  laisserait une équipe sans Pokémon est grisé (`InternalReceivableAsync`). Sauvegarde pas encore téléchargée acceptée
+  (avertissement). Étapes 2 et 3 : recherche et pastilles de « Ma collection », propres à chaque étape et gardées au
+  « Retour ». **Pas compté** dans `TradeRecords` ni dans les statistiques.
+
+## GTS : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`/gts`, `Pages/Gts.razor` ; mécanique `Services/GtsService.cs` (table `GtsPokemon`). Détails : `docs/claude/multijoueurs.md`.
+
+- **Dépôt** : un Pokémon de toute « Ma collection » (stockage interne, ou équipe et boîtes d'une sauvegarde stockée ; ni œuf,
+  ni pension, ni case verrouillée, ni dernier Pokémon hors œufs de l'équipe), choisi avec la recherche, l'origine, le tri et
+  les pastilles de « Ma collection » (sans mode compact ; colonnes au curseur, sinon selon la largeur de la fenêtre, gardées le
+  temps de la page ; `Shared/CollectionPicker.razor`, grisés : `GtsService.PickProblem`).
+  Il quitte aussitôt sa place : sauvegarde modifiée sur le serveur (`SaveModification.GtsChanged`, « un passage par la
+  GTS »), à télécharger. 5 offres en ligne par compte, 30 jours chacune.
+- **Demande** : une espèce que le jeu du Pokémon connaît (`IsPresentInGame`), niveaux « de » / « à », sexe (refusé si
+  l'espèce ne l'a pas), chromatique ou non, refus des illégaux (légalité PKHeX). Les mêmes critères pour **chercher** parmi
+  les offres des autres (les 100 plus récentes), plus « Uniquement si je possède le Pokémon demandé ».
+- **Échange** : comme sur console (`TradeFamily` de la sauvegarde d'où vient le Pokémon, ou de son format au stockage
+  interne). Celui qui accepte donne un Pokémon de sa collection qui répond à la demande (revérifiée sur le Pokémon,
+  légalité recalculée) et reçoit l'offre à sa place (même case, ou stockage interne) ; évolution par échange des deux côtés.
+  L'offre est prise par une mise à jour conditionnelle : deux joueurs en même temps, un seul l'obtient. Compté dans
+  `TradeRecords` (statistiques). Animation d'échange (voir « Échanges ») pour celui qui accepte, et pour le déposant en
+  récupérant le Pokémon (gardée en JSON dans `GtsPokemon.TradeShow`).
+- **Boîte de réception** : le Pokémon reçu par le déposant, et celui d'une offre expirée (`GtsExpiry`, toutes les heures,
+  et à l'ouverture de la page), annulée ou retirée avec sa sauvegarde (suppression : la confirmation l'annonce). **Aucune
+  sauvegarde n'est écrite sans son joueur** : il récupère le Pokémon dans le stockage interne ou dans une sauvegarde (première
+  case libre des boîtes, règles d'un retrait du stockage interne : `SaveSession.PrepareFor`). Pastille du menu en direct
+  (`GtsEvents`).
+- Un Pokémon de la GTS (offre ou boîte) **reste au compte** : il compte dans la taille de la collection et dans les doublons
+  (une vieille copie de sa sauvegarde est refusée, « (GTS) »).
+- Pseudo du déposant et de celui qui accepte affichés, sauf profil « Personne » (« un dresseur »).

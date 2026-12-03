@@ -7,7 +7,7 @@ Carte du « Parc » : prend une carte faite dans Tiled avec le pack Cute Fantasy
   autres images : la licence du pack interdit de le redistribuer, même modifié. deploy\\fond-parc.cmd les envoie sur le
   serveur.
 
-Ce que la carte doit avoir (README, « Parc ») : vue de dessus (orthogonale), tuiles de 16 px, taille fixe (pas
+Ce que la carte doit avoir (docs/claude/parc.md) : vue de dessus (orthogonale), tuiles de 16 px, taille fixe (pas
 « infinie »), jeux de tuiles incorporés à la carte, calques de tuiles « Sol », « Décors », « Devant » (feuillages,
 au-dessus de leur tronc) et « Collisions » (une tuile quelconque = case où l'on ne passe pas), et un calque d'objets « Zones » avec un
 rectangle « Départ » (vue de départ : sa hauteur remplit l'écran) et un rectangle « Parc » qui le contient : la partie de la

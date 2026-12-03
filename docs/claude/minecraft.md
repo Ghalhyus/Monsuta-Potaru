@@ -1,6 +1,6 @@
 # Minecraft : All the Mons (Cobblemon)
 
-README : « Minecraft (All the Mons, Cobblemon) ». Code : `MonsutaPotaru/Services/Cobblemon/`,
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Code : `MonsutaPotaru/Services/Cobblemon/`,
 `Components/Shared/WorldFolderPicker.razor`, `wwwroot/js/app.js` (`watchWorldFolder`).
 
 ## Format des fichiers (Cobblemon 1.8.4, NeoForge 1.21.1)
@@ -108,3 +108,48 @@ README : « Minecraft (All the Mons, Cobblemon) ». Code : `MonsutaPotaru/Servic
 - Aller-retour NBT à l'octet près sur les vrais fichiers (`Nbt_RoundTrip_IsByteExact`).
 - `StoredWorldTests` (service, exclusions), `StoredWorldPageTests` (pages ; le JavaScript est simulé en appelant
   `WorldFolderPicker.ReceiveAsync` et `OnWorldRefused`). Le vrai script : voir `navigateur.md`.
+
+## Minecraft (All the Mons, Cobblemon) : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`Services/Cobblemon/`, fiche `docs/claude/minecraft.md`. « Mes sauvegardes » (puis « Dépôt / Retrait ») accepte un monde
+Minecraft solo du modpack All the Mons (Cobblemon, format NBT, réglage par défaut) : l'équipe (« Équipe », 6 cases) puis
+les boîtes du PC (100 dans All the Mons, 30 cases).
+
+- **Fichiers lus** : le dossier `pokemon` (équipe, PC), `level.dat` (nom et graine du monde),
+  `stats/<UUID du joueur>.json` (temps de jeu), et pour la complétion `advancements/<UUID du joueur>.json` (succès) et
+  `ftbquests/<UUID de l'équipe>.snbt` (livre de quêtes : l'équipe FTB du joueur, ou le groupe dont il est membre d'après
+  `ftbteams/party/<UUID>.snbt`). Le joueur **choisit le dossier du monde** (`WorldFolderPicker`, script
+  `watchWorldFolder` d'`app.js`) ou envoie un zip de ces fichiers. `level.dat` est exigé partout, `stats` dans
+  « Mes sauvegardes » seulement ; succès et quêtes sont facultatifs (un monde sans eux a sa complétion à 0 %, avec un
+  conseil). Seuls ces fichiers sont gardés (`CobblemonSave.Bundle`), ceux des autres équipes FTB sont écartés.
+- **Sécurité du choix de dossier** : le navigateur n'ouvre et n'envoie que ces fichiers (pas `InputFile`, qui enverrait
+  au serveur le nom de tous les fichiers du dossier) ; un dossier sans `level.dat` à sa racine est refusé sans rien lire ;
+  le serveur revérifie tout (`CobblemonSave.ZipFromFolder` : chemins exacts, 32 fichiers et 4 Mo par fichier au plus,
+  tailles annoncées) ; le nom du dossier, qui sert de nom de fichier, est réduit aux caractères sûrs
+  (`CobblemonSave.FolderFileName`). Les messages de refus du navigateur sont des codes fixes.
+- **Identité** : `cobblemon:<UUID du joueur>:<graine>` (`CobblemonSave.IdentityKey`), une fois sur tout le serveur.
+- **Modifié sur le serveur** (dépôt, retrait) : même règle anti-copie qu'un jeu, mais à temps de jeu égal, c'est
+  l'empreinte de ses **Pokémon** qui doit être celle de la version rendue (`StoredSaveService.WorldHash` : le joueur ne
+  récupère que le dossier `pokemon`, le monde renvoyé n'est jamais identique octet pour octet).
+- **Mes sauvegardes** : « All the Mons — Kantalia » (nom du monde à la place du dresseur, génération 0, sans numéro de
+  dresseur) ; mise à jour par le même monde seulement, confirmation si moins de temps de jeu ; ses Pokémon comptent dans
+  la taille de la collection. « Télécharger » et la suppression rendent le dossier `pokemon` seul.
+- **Jamais lu par PKHeX** : `StoredSaveService.TryRead` refuse un zip ; échanges, GTS et combats l'ignorent donc ;
+  l'inventaire, l'échange interne et la 3DS l'écartent de leurs listes. Le living dex et la complétion n'en ont qu'un :
+  All the Mons (voir « Living dex » et « Complétion (100 %) »).
+
+- **Mondes séparés** : un Pokémon de Minecraft ne retourne que dans un monde Minecraft, un Pokémon des jeux ne va jamais
+  dans Minecraft (grisés dans un sens comme dans l'autre, `SaveSession.WithdrawalProblem`). Les Pokémon de Minecraft sont
+  dans « Ma collection » (origine « All the Mons », filtres et tris), mais ni sur la GTS, ni dans les rubans, le parc ou
+  le living dex global, et sans fichier à télécharger.
+- **Gardés intacts** : le Pokémon est enregistré en NBT tel que Cobblemon l'a écrit (`BankPokemon.Extension` =
+  `cobblemon`, `BankService.IsCobblemon`) et repart tel quel. Le zip rendu ne contient que le dossier `pokemon` (jamais
+  `level.dat` ni `stats`) ; les copies `.dat.old` de Cobblemon sont réécrites comme le `.dat` (sinon le jeu pourrait
+  relire l'ancienne version).
+- **Doublons** : empreinte `cobblemon:<UUID du Pokémon>` ; un zip dont un Pokémon est déjà dans le compte est refusé,
+  comme une sauvegarde de jeu.
+- **Refusés** : monde à plusieurs joueurs, format JSON, zip sans équipe, sans PC ou sans `level.dat`, plusieurs mondes
+  dans un zip. Un Pokémon dans un enclos (Pasture) est verrouillé (à reprendre dans le jeu).
+- Le joueur décompresse le zip rendu dans le dossier du monde, **Minecraft fermé** (sinon le jeu réécrit ses fichiers).

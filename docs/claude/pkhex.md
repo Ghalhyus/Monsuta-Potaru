@@ -22,3 +22,10 @@ Pour les sacs, objets et CT : `inventaire.md`.
   marque absents à tort les motifs d'événement de Prismillon (18, 19) et l'Arceus « ??? » de la 4e. Une espèce absente
   de Let's Go ou de Légendes Arceus est déjà refusée à la conversion (`IncompatibleSpecies`) ; la conversion PK7 → PK8
   retire l'objet tenu que le jeu ne connaît pas. Garde-fou : `RealSavesTests.EveryPokemonOfTheGame_CanGoBackIntoIt`.
+
+## Noire 2 / Blanche 2 : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+- Sur Noir 2 / Blanc 2, PKHeX accepte les Pokémon de génération 5 ou antérieure ; un Pokémon de génération 6+
+  déposé depuis un autre jeu restera dans le stockage interne.

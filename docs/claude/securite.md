@@ -43,7 +43,7 @@
   avec les reprises) : un scan arrêté reprend par `/claude-security continue the scan`, dans la même session, sans
   changer de commit.
 - **Corrigées** (14 moyennes, une par test qui les reproduit) : fichiers NBT piégés (`minecraft.md`), 100 sauvegardes par
-  compte et 20 copies de sécurité par sauvegarde (README, « Mes sauvegardes »), 60 appels par minute et par jeton sur
+  compte et 20 copies de sécurité par sauvegarde (`collection.md`, « Sauvegardes stockées »), 60 appels par minute et par jeton sur
   l'API 3DS, copies écrites hors des transactions et second clic ignoré (`Bank.razor`, `Saves.razor`), blocage de
   connexion en SQL (`AccountService.CheckPasswordAsync`), combats : annulation pendant le lancement du simulateur,
   100 combats au plus, égalité au tour 300 (`combats.md`), colonnes bornées par le serveur (`Collection.razor`,
@@ -55,6 +55,30 @@
   d'adresse (`comptes.md`) ; visibilité et amitié revérifiées (collection, parc, combats, échanges, échecs) ; pré-rendu
   qui faisait quitter une partie (`multijoueurs.md`) ; annulation des échecs sous les deux verrous (`echecs.md`) ;
   emplacements 3DS plafonnés, noms et clés nettoyés avant les journaux (`synchronisation-3ds.md`) ; partie accaparée
-  par un autre compte : onglet « Sauvegardes » de l'administration (README « Administration »).
+  par un autre compte : onglet « Sauvegardes » de l'administration (`comptes.md`, « Administration »).
 - Piège des tests : les échecs de connexion s'écrivent en SQL, l'utilisateur chargé par `UserManager` dans le même
   contexte reste ancien ; un test les relit avec un nouveau contexte (`AccountServiceTests`).
+
+## Sécurité du site : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+- **Connexion et inscription** : voir « Comptes » (blocage après 5 échecs, limites par adresse IP).
+- **En-têtes de toutes les réponses** (`SecurityHeaders.cs`, branché au début de `Program.cs`, fichiers statiques et API
+  compris) : `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, et une **politique de contenu (CSP)
+  stricte** qui n'accepte que le site : scripts, images (plus les icônes `data:` du CSS), connexions (dont le WebSocket de
+  Blazor), formulaires ; ni plugin, ni page du site dans le cadre d'un autre site. Les styles écrits dans la page restent
+  permis (Blazor en écrit). La CSP que Blazor ajoute de lui-même est retirée (`ContentSecurityFrameAncestorsPolicy`) : la
+  nôtre la contient. En `Development` seulement, les scripts de rechargement de Visual Studio (`localhost:*`) sont permis.
+- **Aucun script écrit dans la page** : la CSP ne l'exécuterait pas. Les scripts du site sont dans `wwwroot/js` :
+  `app.js` (chargé dans le `<head>` d'`App.razor` : images de remplacement, téléchargement, largeur d'écran, grille de
+  l'inventaire, glisser-déposer, fermeture du menu sur téléphone), `parc.js` (qui importe `parc-modele.js`) et
+  `transfert-objets.js` (modules chargés par leur page). Pas de `onerror` / `onclick` dans le
+  HTML : une image absente prend `data-remplacement="images/…/inconnu.png"` (ou `data-cacher-si-absente`), un seul
+  écouteur d'`app.js` s'en charge. Pas d'`<ImportMap />` (script écrit dans la page) : `parc.js` est chargé par son
+  chemin, et charge Phaser par le sien (`wwwroot/lib/phaser`, servi par le site). Test
+  `SecurityHeadersTests.Pages_HaveNoInlineScript`.
+- **Fichiers envoyés** : 8 Mo au plus depuis le navigateur (« Mes sauvegardes » : `StoredSaveService.ReadUploadAsync`), 4 Mo depuis la 3DS (`SyncEndpoints.MaxSaveBytes`).
+- **Ce que le navigateur envoie peut être trafiqué** (valeurs d'événements, arguments des méthodes appelées par
+  JavaScript) : les services revérifient le compte, l'amitié (`TradeService.SavePairsAsync`) et la visibilité
+  (`ParkService.GetMemberAsync`, `PlayerService.FindAsync`).

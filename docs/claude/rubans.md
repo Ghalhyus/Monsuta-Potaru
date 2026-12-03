@@ -1,6 +1,6 @@
 # Rubans (« Défis » → « Rubans », 2026-11-11)
 
-README : « Rubans ». Rubans comptés : `Services/Ribbons.cs` ; suivi : `Services/RibbonService.cs`, table `RibbonTrackers`.
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Rubans comptés : `Services/Ribbons.cs` ; suivi : `Services/RibbonService.cs`, table `RibbonTrackers`.
 
 ## Choix de l'utilisateur
 - Liste de référence : Pokébip, « Tous les rubans ». Comptent les rubans que **n'importe quel Pokémon** peut obtenir en
@@ -71,3 +71,35 @@ README : « Rubans ». Rubans comptés : `Services/Ribbons.cs` ; suivi : `Servic
   3e génération, `Holds` (un PK9 n'a ni `IRibbonSetUnique3` / `4` ni `IRibbonSetOnly3` : c'est lui qui distingue un ruban
   simple d'un ruban de souvenir). Restent des équivalents (voir `docs/qualite-tests.md`). Pokémon avec rubans pour le navigateur :
   `rubis-omega.sav` (Pyrane, 4 rubans) ; les autres vraies sauvegardes n'en ont aucun.
+
+## Rubans : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`/rubans`, `Pages/RibbonList.razor` et `Pages/RibbonPage.razor`, table `RibbonTrackers` (`Data/RibbonTracker.cs`,
+migration `RibbonTrackers`), `Services/RibbonService.cs`, rubans comptés dans `Services/Ribbons.cs`. Détails :
+`docs/claude/rubans.md`.
+
+- **Suivi** d'un Pokémon de la collection (stockage interne ou sauvegarde stockée ; pas les œufs, pas un Pokémon sans
+  empreinte), **retrouvé par son empreinte** (`BankPokemon.Fingerprint`) : les lignes d'une sauvegarde stockée sont
+  recréées à chaque mise à jour. Un suivi par Pokémon et par compte (index unique compte + empreinte). L'identifiant
+  envoyé par le navigateur est revérifié (Pokémon du compte).
+- **Ajout** : choix dans toute la collection avec `Shared/CollectionPicker.razor` (comme le dépôt GTS : recherche, origine,
+  tri, colonnes, pastilles de « Ma collection », rien dans l'adresse) ; œufs, Pokémon sans empreinte et déjà suivis grisés
+  avec leur raison (`RibbonService.UnavailableAsync`, mêmes messages que `AddAsync`, qui revérifie).
+- Chaque lecture reprend l'état du Pokémon dans le compte (le plus récent s'il y en a plusieurs) ; **parti** du compte, le
+  suivi garde son dernier état connu (octets et affichage) et se remet à jour s'il revient. Arrêter le suivi ne touche pas
+  au Pokémon.
+- **Rubans comptés** (42, `Ribbons.All`, la même liste pour tous) : ceux que n'importe quel Pokémon peut obtenir en jouant,
+  Colosseum / XD compris (National, Terre) ; pas les distributions, les anciens tournois, les Marques ni Exceptionnel. Les rubans de
+  concours et de combat de 3e et 4e génération deviennent **Souvenir Concours** (sur 40) et **Souvenir Combat** (sur 8),
+  un ruban chacun, obtenu dès le premier, doré au complet ; un Pokémon encore en 3e ou 4e génération est compté pareil
+  (`Ribbons.MemoryCounts`). Un ruban que le Pokémon ne peut plus obtenir compte quand même (voulu).
+- **Complétion sur 88** (`Ribbons.Total`) : les 40 rubans simples, et ceux des souvenirs un par un (40 + 8), d'après leur
+  compteur (`RibbonState.Earned` / `Worth`). Un souvenir entamé est à la fois dans « Manquants » et « Possédés ».
+- **Détail d'un souvenir** (fenêtre au clic, `Ribbons.ContestParts` / `BattleParts`) : chacun de ses rubans, obtenu ou
+  manquant jusqu'à la 5e génération ; à partir de la 6e, le jeu ne garde que le compteur : « Inconnu », sauf à 0 ou au
+  complet.
+- Vue générale : recherche par surnom ou espèce (sans accents), `?tri=ajout|nom|completion`, `?ordre=desc` (sans tri
+  dans l'adresse, celui du compte, voir « Tris par défaut »). Page : `?filtre=manquants|possedes`.
+- Images : `outils/images.py rubans` (PKHeX), listes `RIBBONS` et `RIBBON_PARTS` à garder en accord avec `Ribbons` (testé).

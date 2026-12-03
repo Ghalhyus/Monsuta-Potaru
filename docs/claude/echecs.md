@@ -1,6 +1,6 @@
 # Échecs Pokémon (Mini-jeux)
 
-README : « Échecs (Mini-jeux) ». Page `Components/Pages/Chess.razor` (`/mini-jeux/echecs`), règles
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Page `Components/Pages/Chess.razor` (`/mini-jeux/echecs`), règles
 `Services/Chess/ChessGame.cs`, types `ChessTypes.cs`, équipes `ChessTeams.cs`, parties en direct `ChessHub.cs`, résultats
 `ChessRecorder.cs` (+ `ChessService`, statistiques), plateau `wwwroot/js/echecs.js` (Phaser). Tests : `ChessGameTests`
 (règles), `ChessHubTests` (hub, enregistrement, pièces prises), statistiques dans l'onglet Mini-jeux
@@ -472,3 +472,74 @@ pièces », bouton « Types », place d'« Abandonner », cases « Désactiver l
   montre pas le canvas WebGL : le copier (`drawImage` sur un canvas 2D, `toDataURL`) dans une `<img>` posée sur la page.
   Clics : `MouseEvent` `mousemove`/`mousedown`/`mouseup` sur le canvas aux coordonnées de la case. Le navigateur garde
   l'ancien `echecs.js` en cache : `fetch('/js/echecs.js', { cache: 'reload' })` puis recharger la page.
+
+## Échecs (Mini-jeux) : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`/mini-jeux/echecs`, `Pages/Chess.razor`, rubrique « Mini-jeux » à la racine du menu ; détails : `docs/claude/echecs.md`.
+
+- **Règles** (`Services/Chess/ChessGame.cs`, sans réseau ni affichage) : les pièces et les déplacements des échecs,
+  roque et prise en passant compris ; chaque pièce est un Pokémon à **un seul type** (table des types depuis la 6e
+  génération, `ChessTypes.cs`). Une pièce ne mange une autre que si son type est au moins **neutre** contre elle ;
+  **super efficace** : la même pièce rejoue aussitôt (elle peut passer), **une fois seulement** (une prise super
+  efficace pendant ce tour bonus n'en donne pas d'autre) ; un tour bonus qui **mange le roi** gagne. Sinon échec et mat : un roi n'est en échec que si une pièce adverse peut le manger
+  (types compris), on ne peut pas laisser son roi mangeable, sauf par une prise super efficace dont le tour bonus le met
+  à l'abri (ce tour bonus ne peut alors pas être passé) ; pat ou deux rois seuls : nulle. Un **pion au bout** du
+  plateau prend la place d'un Pokémon K.O. de son camp (pas d'un pion), qui revient sur sa case ; sans K.O., il attend et
+  l'échange se fera plus tard, à la place d'un coup.
+- **Équipes** par défaut (`ChessTeams.cs`), nommées d'après leur roi (« Équipe Nidoking » ; identifiants gardés en
+  base : `psy`, `feu`, `electrique`, `poison`, `eau`, `plante`, `sol`, `acier`, `dragon`, `fee`, `tenebres`, `normal`,
+  `combat`, `vol`, `roche`, `glace`, `insecte`, `spectre` ; les onze dernières faites par l'utilisateur dans les brouillons de l'administration), un Pokémon par pièce, sauf les pions :
+  **deux types** une colonne sur deux (Tarsal Psy en a, c, e, g, Lippouti Glace en b, d, f, h ; équipe Nidoking : Nidoran♂
+  et Nidoran♀, Poison, à tour de rôle en a, c, e, g, Nosferapti Vol en b, d, f, h ; équipe Diancie : Flabébé Rouge et
+  Flabébé Jaune). Une espèce peut revenir sous plusieurs formes (trois Motisma dans l'équipe Tokorico). Listes et tables de type : une ligne par
+  pièce et par type (`ChessLine`), deux pour les pions. Choisies **à l'aveugle** : on sait seulement si
+  l'autre a choisi (`ChessSession.TeamChoice`). La **même** prise par les deux : chacun la garde (`ChessHub.KeepTeam`) ou
+  en change (`ClearTeam`) **en secret** : la décision de l'autre ne se dévoile qu'une fois la sienne prise
+  (`ChessSameDecision`) ; puis celui qui change rechoisit (les deux, s'ils changent tous les deux), et reprendre l'équipe
+  que l'autre a gardée lance la partie ; gardée par les deux, la partie se joue avec la même
+  équipe, **les noirs en chromatique** (`ChessUnit.Shiny` ; Roserade, Minidraco, Dedenne, Météno N-Vert et Stalgamin n'ont pas de sprite
+  Donjon chromatique : ordinaires sur le plateau). Pas encore d'équipe faite par les joueurs.
+- **Déroulé** (`Services/Chess/ChessHub.cs`, singleton en mémoire, comme les combats) : l'hôte invite un ami (choisi dans
+  sa liste lue sur le serveur) et choisit le **temps par coup** (30 s à 10 min, `ChessTiming.MoveSeconds`, revérifié) ;
+  invitation valable 10 minutes ; l'ami accepte. Ou **partie publique** (`ChessHub.CreatePublic`) : un code de 8
+  caractères (sans 0, O, 1, I ni L ; `RandomNumberGenerator`), valable 10 minutes et une seule fois, donné à l'adversaire
+  (code ou lien `?code=`), qui le saisit dans la page (`JoinPublic`), **avec ou sans compte** : la page n'exige plus de
+  connexion, mais sans compte elle ne montre que « Rejoindre une partie » (code et prénom de 2 à 20 caractères, affiché
+  « Léo (invité) », identifiant d'invité tiré par le serveur pour la durée de la page). Essais de codes : 10 par minute
+  et par adresse IP (`AccountLimiter.TryChessCode`, IP lue par App.razor et transmise en paramètre protégé). Partie
+  contre un invité : comptée pour l'hôte seulement. Puis chacun choisit son équipe (il peut en changer tant que l'autre n'a pas choisi la sienne, voir « Équipes ») ; l'hôte joue les blancs. Une
+  partie à la fois par joueur. Temps dépassé (`ChessHub.Tick`, il ne court qu'après les animations : `ChessTiming.Playback`),
+  abandon, page quittée : défaite. Chaque coup venu du navigateur est revérifié par les règles.
+- **Recommencer** (`ChessHub.Rematch`, comme les échanges) : même adversaire, invité sans compte compris (tant qu'il
+  reste sur la page : en la quittant, il refuse la proposition), même temps par coup ; **les couleurs s'inversent**
+  (les anciens noirs jouent les blancs, quel que soit celui qui propose : celui qui invite n'est alors plus l'hôte,
+  `ChessSession.Inviter`) ; les équipes se choisissent de nouveau.
+- **Plateau** (`wwwroot/js/echecs.js`, Phaser) en pixel art dessiné par le code (aucune image), sprites Donjon Mystère à
+  la même échelle ; chaque joueur voit son camp en bas, les K.O. endormis sur les côtés. Un coup s'anime : marche (le
+  cavalier en L), attaque et blessure pour une prise, puis le Pokémon mangé **marche jusqu'à sa place chez les K.O.**
+  (entre les cases, pendant que le mangeur prend la case ; ce trajet compte dans `ChessTiming.Playback`, calculé côté
+  serveur avec la même géométrie), échange de places pour un pion au bout (par le même chemin). **Pièce choisie** : ses
+  cases ; les pièces adverses de tout le plateau auxquelles elle est super efficace ou qui lui résistent (elle ne peut
+  pas les manger : `ChessGame.Matchups`) : par défaut **teintées** (rouge et bouclier gris cassé ; bleu et bouclier
+  bleu ; ni animation ni demi-tour) ;
+  case **« Contraste élevé »** : **cadre vert** et **cadre rouge** à la place (`SortPreferences.ChessContrast`, aussi
+  dans « Préférences » ; sans compte, pour la partie en cours), avec une **croix rouge** sur celles qu'elle atteint
+  mais ne peut pas manger (`Blocked` ; pas de croix par défaut : elles sont déjà bleues). Pendant le tour adverse, on peut choisir ses pièces pour cet **aperçu** (mêmes marques,
+  sans cases : on ne peut pas jouer). **Pièce adverse choisie** (`ChessSession.Threats`, à tout moment sauf pendant son
+  propre tour bonus) : les mêmes marques sur ses propres pièces, vues depuis elle (en danger : elle leur est super
+  efficace ; bleues : elle ne peut pas les manger), d'après les types seulement, sans cases. Boutons **Pièces** et **Table de type des pièces** dans la couleur principale du
+  thème. « Pièces » : les deux équipes (pièce, Pokémon, type, combien sur le plateau et K.O.). Table de type : qui mange
+  qui, deux tableaux croisés (ses Pokémon contre ceux de l'adversaire, puis l'inverse ; ×2 / ✓ / ✗), d'après
+  `ChessGame.CanEat` et la table des types (`ChessBalance.Mark`, comme l'onglet « Échecs » de l'administration, voir
+  « Administration »). Case **« Désactiver les animations »** : cochée, les pièces du plateau restent
+  sur la première image d'Idle, sauf la pièce sélectionnée, et les K.O. sur celle de Sleep (marche, attaque et blessure
+  restent animées). Gardée dans le compte (`SortPreferences.ChessIdle`, aussi dans « Préférences ») ; sans compte, pour
+  la partie en cours seulement. Bouton bascule **« Types »** (en contour éteint, plein allumé) : une étiquette de la
+  couleur du type et trois lettres (FEU, PSY…) en bas à gauche de **toutes les pièces du plateau** (pas des K.O.) ; éteint
+  à l'ouverture de la page, **jamais enregistré**. **« Abandonner »** seul en bas de la colonne, loin des autres boutons
+  (confirmé).
+- **Résultats** : table `ChessRecords` (`ChessRecorder`, événement `ChessHub.Finished`), sans clé étrangère ; comptés dans
+  « Statistiques » (onglet Mini-jeux, bloc « Échecs »). Pièces mangées par chaque camp (`WhiteCaptures`,
+  `BlackCaptures`, migration `ChessCaptures` : 0 pour les parties d'avant).

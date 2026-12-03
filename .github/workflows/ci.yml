@@ -1,4 +1,4 @@
-# Intégration continue de Monsuta Potaru (README, section « CI/CD ») : les tests, à chaque push, sur une machine Ubuntu
+# Intégration continue de Monsuta Potaru (manuel d'installation, Google Doc) : les tests, à chaque push, sur une machine Ubuntu
 # propre. Les images (hors du dépôt) sont copiées depuis le VPS. Le déploiement est à part (cd.yml) : il lit le
 # résultat de ce workflow sur son commit, sans relancer les tests.
 # Revue de la qualité du code par SonarCloud (organisation ghalhyus, projet de clé ghalhyus_monsuta-potaru), avec la couverture des
@@ -36,7 +36,7 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           if [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_KNOWN_HOSTS" ] || [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ]; then
-            echo "::error::Secrets VPS_HOST, VPS_USER, VPS_SSH_KEY ou VPS_KNOWN_HOSTS manquants : voir la section « CI/CD » du README."
+            echo "::error::Secrets VPS_HOST, VPS_USER, VPS_SSH_KEY ou VPS_KNOWN_HOSTS manquants : voir le manuel d'installation."
             exit 1
           fi
           install -m 700 -d ~/.ssh
@@ -69,7 +69,7 @@ jobs:
           SCRIPTS_SANS_TESTS: "MonsutaPotaru.Tests/js/**,**/wwwroot/js/app.js,**/wwwroot/js/echange.js,**/wwwroot/js/echecs.js,**/wwwroot/js/parc.js,**/wwwroot/js/transfert-objets.js"
         run: |
           if [ -z "$SONAR_TOKEN" ]; then
-            echo "::warning::Secret SONAR_TOKEN manquant : pas d'analyse SonarCloud (voir la section « CI/CD » du README)."
+            echo "::warning::Secret SONAR_TOKEN manquant : pas d'analyse SonarCloud (voir le manuel d'installation)."
             exit 1
           fi
           dotnet tool install --global dotnet-sonarscanner

@@ -1,4 +1,4 @@
-# Déploiement continu de Monsuta Potaru (README, section « CI/CD ») : bouton « Run workflow » de l'onglet Actions, sur
+# Déploiement continu de Monsuta Potaru (manuel d'installation, Google Doc) : bouton « Run workflow » de l'onglet Actions, sur
 # main seulement. Il ne relance pas les tests : il lit le résultat de la CI (ci.yml) déjà passée sur ce commit, et
 # refuse de déployer si elle a échoué, n'a pas fini ou n'a pas tourné (case « Forcer » pour passer outre). Puis
 # sauvegarde des données, envoi du code (même archive que deploy\publier.ps1), images manquantes (outils/images.py,
@@ -68,7 +68,7 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           if [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_KNOWN_HOSTS" ] || [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ]; then
-            echo "::error::Secrets VPS_HOST, VPS_USER, VPS_SSH_KEY ou VPS_KNOWN_HOSTS manquants : voir la section « CI/CD » du README."
+            echo "::error::Secrets VPS_HOST, VPS_USER, VPS_SSH_KEY ou VPS_KNOWN_HOSTS manquants : voir le manuel d'installation."
             exit 1
           fi
           install -m 700 -d ~/.ssh
@@ -91,7 +91,7 @@ jobs:
           ssh -o BatchMode=yes "$CIBLE" "DOSSIER=$DOSSIER bash -s" <<'SCRIPT'
           set -euo pipefail
           if [ ! -f "$DOSSIER/.env" ]; then
-            echo "Site pas encore installé sur ce VPS : première installation avec deploy\publier.cmd (voir le README)."
+            echo "Site pas encore installé sur ce VPS : première installation avec deploy\publier.cmd (voir le manuel d'installation)."
             exit 1
           fi
 

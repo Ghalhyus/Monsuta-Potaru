@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Sécurisation du VPS contre les attaques sur SSH (des centaines de milliers de tentatives par mois, toutes de robots).
-# Lancé par installer-serveur.sh ; relançable sans risque, à refaire après l'ajout de la clé de GitHub (README, « CI/CD ») :
+# Lancé par installer-serveur.sh ; relançable sans risque, à refaire après l'ajout de la clé de GitHub (manuel d'installation) :
 #   bash ~/monsuta-potaru/deploy/securiser-serveur.sh
 # 1. fail2ban : une adresse qui rate 5 fois en 10 minutes est bannie 1 h, puis plus longtemps à chaque récidive.
 # 2. SSH resserré : seul l'utilisateur courant se connecte, 3 essais, 1 min pour s'identifier (phrase de passe de la clé
@@ -93,7 +93,7 @@ done
 echo "== 3/3 Clé de GitHub Actions"
 cles="$HOME/.ssh/authorized_keys"
 if ! grep -qE ' github-actions-[^ ]*$' "$cles" 2> /dev/null; then
-    echo "  Pas de clé « github-actions-... » dans $cles : à relancer après l'avoir ajoutée (README, « CI/CD »)."
+    echo "  Pas de clé « github-actions-... » dans $cles : à relancer après l'avoir ajoutée (manuel d'installation)."
 elif grep -E ' github-actions-[^ ]*$' "$cles" | grep -qvE '^(ssh-|ecdsa-|sk-)'; then
     echo "  Déjà bridée (options présentes) : rien à faire."
 else

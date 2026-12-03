@@ -1,6 +1,6 @@
 # Complétion (100 %)
 
-README : « Complétion (100 %) ». Code : `Services/Completion/` (`Completion.cs` commun aux générations) ; pages `CompletionList.razor` (le nom `Completions`
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Code : `Services/Completion/` (`Completion.cs` commun aux générations) ; pages `CompletionList.razor` (le nom `Completions`
 entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
 
 ## Check-lists de l'utilisateur
@@ -765,3 +765,117 @@ sauvegardes** : l'une juste avant l'action, l'autre juste après, puis comparer 
   selon la sauvegarde. Garder les sections au même poids ; `CompletionProgress.Of` ne montre que celles du jeu.
 - PKHeX a des noms de drapeaux à partir de la 2e génération (`Resources/text/script/gen2/flags_*`), mais incomplets
   (152 pour Or / Argent) : les désassemblages restent la source.
+
+## Complétion (100 %) : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+`/completion`, `Pages/CompletionList.razor` et `Pages/CompletionPage.razor`, table `Completions` (`Data/Completion.cs`,
+migration `CompletionChallenge`), `Services/Completion/` : service (`CompletionService.cs`), sections, conditions et
+textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `Gen9Completion.cs`), tables générées
+(`Gen1CompletionData.cs` par `outils/completion_gen1.py`, et ainsi de suite jusqu'à `Gen9CompletionData.cs` par
+`outils/completion_gen9.py`). Détails : `docs/claude/completion.md`.
+
+- Pour l'instant **de la 1re à la 9e génération** (sans Légendes Z-A) : Rouge, Bleu, Jaune, Or, Argent, Cristal (versions internationales :
+  une sauvegarde japonaise ou coréenne a d'autres adresses, pas proposée), Rubis, Saphir, Émeraude, Rouge Feu, Vert
+  Feuille, Diamant, Perle, Platine, HeartGold, SoulSilver, Noire, Blanche, Noire 2, Blanche 2, X, Y, Rubis Oméga, Saphir
+  Alpha, Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go, Pikachu / Évoli, Épée, Bouclier, Diamant Étincelant, Perle
+  Scintillante, Légendes Arceus, Écarlate et Violet (toutes les langues : les drapeaux sont lus par PKHeX). 7e génération :
+  section Dresseurs lue dans les ROM : dresseurs des routes et **combats lancés par un script** (hors histoire : Doyens,
+  Capitaines, Conseil 4, dernier combat de la Ligue, Guzma au Manoir Chelou, Elsa-Mina au Paradis Æther), au premier de
+  leurs lieux, « Lieu inconnu » sans lieu, variantes d'un combat (Pokémon de départ, version) en une ligne ; pas Let's Go ; 8e génération : pas de section Dresseurs (FlagsEditorEX ne donne pas leur lieu). Let's Go : une sauvegarde
+  proposée pour les deux jeux (PKHeX ne les distingue pas).
+  **Une complétion par jeu et par compte** (index unique compte + jeu), une
+  sauvegarde pour une seule (index unique) ; la même sauvegarde peut avoir aussi son living dex ; supprimer la sauvegarde
+  supprime sa complétion (cascade). Rouge / Bleu, Or / Argent, Rubis / Saphir, Rouge Feu / Vert Feuille et Diamant /
+  Perle : la sauvegarde est proposée pour les deux jeux.
+- **Lue dans la sauvegarde liée** à chaque affichage (drapeaux d'événements, objets ramassés, objets cachés, échanges,
+  badges, Pokédex « capturé » du jeu, Panthéon, amitié de Pikachu) : à jour à chaque mise à jour de la sauvegarde. Rien
+  à cocher à la main.
+- **Sections** au même poids (pourcentage global = moyenne des sections, fractions exactes, arrondi vers le bas : 100 %
+  seulement quand tout est fait) : Histoire (badges, étapes clés, Ligue ; Jaune : amitié de Pikachu au maximum ; 2e
+  génération : les 16 badges, Red ; 7e génération : les épreuves par leur cristal Z, les Poké Montures), Pokédex (les
+  151, les 251, ou le national de 386 en 3e génération, de 493 en 4e, de 649 en 5e, de 721 en 6e, de 802 en Soleil /
+  Lune et de 807 en Ultra-Soleil / Ultra-Lune, Mew, Celebi, Jirachi, Deoxys, Arceus, Genesect et Marshadow compris ;
+  Let's Go : les 151 de Kanto, Meltan et Melmetal ; Épée / Bouclier : les 584 des Pokédex de Galar, de l'Isolarmure et de
+  Couronneige, les DLC comptent toujours ; Diamant Étincelant / Perle Scintillante : le national de 493 ; Légendes Arceus :
+  les 242 de Hisui, chacun en trois étapes, capturé, recherche au niveau 10 et Parfait ; Écarlate / Violet : les 692
+  présents dans le jeu, Paldea, Septentria, Myrtille et légendaires des Friandises, les DLC comptent toujours), Dresseurs (chacun, rival
+  compris ; 1re génération : pas le Conseil 4, remis à zéro après le Panthéon ; 4e génération : seulement les dresseurs
+  qui gardent une trace, pas les combats lancés par un script comme ceux du rival ; 6e génération : les dresseurs des
+  cartes et ceux dont le script lève le drapeau (dresseurs d'arène, familles de la Route 111…), pas le rival, Lysandre
+  ni les Teams ; en Rubis Oméga, les sbires Magma, en Saphir Alpha, les sbires Aqua ; 9e génération : les dresseurs
+  des routes, de Septentria et du Terra-Dôme, et ceux des Arènes, faits d'office par le badge ; lieu d'après leur zone,
+  classe traduite à la main, au genre épicène quand le jeu ne le dit pas), Objets (au sol, cachés, jetons cachés,
+  cadeaux, CT, cannes ; 6e génération : chaque CT et CS, boutiques et Maison de Combat comprises, et chaque Méga-Gemme,
+  comptées dès qu'elles sont dans le sac ou tenues par un Pokémon ; 7e génération : chaque CT et chaque cristal Z hors
+  épreuves, Méga-Gemmes de Let's Go, dès qu'ils sont dans le sac ; 8e génération : chaque CT, et en Épée / Bouclier
+  chaque DT, dès qu'elles sont dans le sac (une DT apprise en sort : l'étape redevient à faire, choix de l'utilisateur) ;
+  pas de section Objets en Légendes Arceus, ses objets reviennent ; 9e génération : chaque objet au sol, les cadeaux des
+  représentants de la Ligue et du Clan des Monstres, et les 229 CT, chacune faite dès que sa recette est débloquée, même
+  utilisée ou jamais fabriquée), Rencontres uniques (légendaires, Ronflex, Pokémon offerts, échanges du jeu…). En 2e génération,
+  une sixième : **Quêtes annexes** (4 puzzles et 26 Zarbi des Ruines d'Alpha, Fratrie des sept jours, Noigrumes de
+  Fargas, Ranch Meumeu, pont Pépite, poupée de Copieuse… ; en 3e génération : tableaux des concours de rang Master,
+  symboles de la Zone de Combat, Maîtres des capacités à usage unique, baies du Maître des Baies, et à Hoenn les
+  **rubans** des 20 concours, Gagnant, Victoire et Effort ; en 4e génération :
+  concours de rang Master, 28 Zarbi, formes de Motisma, Giratina et Shaymin en Platine, puzzles et salles des Ruines
+  d'Alpha en HeartGold / SoulSilver, et les **rubans** des Super Concours Normal à Ultra (Diamant, Perle, Platine), les
+  six Aptitude de la Tour de Combat et Effort ; un ruban compte s'il est sur un Pokémon **de la sauvegarde** (équipe ou
+  boîtes : parti à la banque, l'étape redevient à faire, choix de l'utilisateur), et le **PokéAthlon** d'HG / SS (77 étapes :
+  5 parcours gagnés, trophées et objets exposés des quatre salles du musée, recalculés d'après le bloc PokéAthlon de la
+  sauvegarde, 27 Cartes Mémo ; pas les parcours en connexion ni la Coupe des Cracks) ; en 5e génération : Chefs du Métro de Combat, les 100 parures du Music-Hall, et en
+  Noire 2 / Blanche 2 chaque tournoi du PWT et chacune des 254 médailles, dont celles du Gratte-Ciel Noir / de l'Arbre
+  Creux Blanc et des films de Pokéwood ; en 6e génération : Maison de Combat (Châtelaines en normal et en Super), les 30
+  épreuves du Super Training, en X / Y chaque noble du Château de Combat (son drapeau de dresseur), et en Rubis Oméga / Saphir Alpha la progression des Concours Live ; en 7e génération :
+  Arbre de Combat (Red / Blue au 20e combat, puis 50 victoires en Super), Boîte, Cœurs et Cellules Zygarde (95 ou 100,
+  chacune à son lieu), les 28 Pokémon du Scanner des Îles (par le Pokédex : rien d'autre ne les garde), et en Let's Go
+  les 153 Experts, Grand Maître, Red, Green ; pas les Coachs, sans trace connue ; en 8e génération : les 149 Taupiqueur
+  d'Alola d'Épée / Bouclier, chacun à son lieu ; en Diamant Étincelant / Perle Scintillante, la Tour de Combat (Magnat,
+  rang 10 de la classe Expert), les concours de rang Master, les 28 Zarbi et les statues des Grands Souterrains ; en
+  Légendes Arceus, les 107 Flammes Étranges (comptées par région), les 28 Zarbi et les rangs du Groupe Galaxie ; pas le
+  rang de la Tour de Combat d'Épée / Bouclier, ni les missions ni les revanches des Monarques d'Arceus, sans trace
+  connue ; en 9e génération : pieux des Fléaux, revanches d'Arène et de la Team Star, raids 3★ à 6★, glisse du Mont
+  Nappé, Chasse aux Monstres, quête de Billy et O'Nare, diplômes du Pokédex, coachs spéciaux du Club de la Ligue,
+  Gromago ; pas le Grand Tournoi ni les contrôles de l'Académie, sans trace connue). Les étapes des
+  distributions comptent (choix de l'utilisateur) : GS Ball de Cristal et son Celebi, Ticket Éon, Mystique, Aurora et
+  Vieille Carte en 3e génération ; en 4e, seulement celles qui ont été distribuées (Carte Membre et Lettre en Platine,
+  GS Ball et Arceus en HeartGold / SoulSilver ; pas la Flûte Azur ; le Pass Liberté de Victini en Noire / Blanche ;
+  en 6e, la Braségalite de X / Y et la Diancite ; pas la Latiasite ni la Latiosite de X / Y,
+  qui ne viennent que d'un échange ; en 7e, les cristaux Z distribués ; en Let's Go, Meltan et Melmetal (Pokémon GO) ;
+  en 6e et 7e génération, **pas les Pokémon reçus par cadeau mystère** (Diancie, Hoopa, Volcanion, ceux de Rubis Oméga /
+  Saphir Alpha, Magearna, Marshadow, Zeraora, Pikachu Casquette Partenaire, et en Diamant Étincelant / Perle
+  Scintillante Darkrai, Shaymin et Arceus), ni Mew de la Poké Ball Plus (Let's Go, DÉ/PS), qui restent dans le Pokédex ;
+  les Pokémon débloqués par la sauvegarde d'un autre jeu comptent : Pikachu et Évoli Gigamax d'Épée / Bouclier, Jirachi
+  de DÉ/PS, Darkrai et Shaymin d'Arceus).
+  Rien à cocher à la main : une étape sans trace dans la sauvegarde (achats au Casino, Concours de
+  Capture, rangs des concours en dessous de Master…) n'est pas comptée, ni un objet qui revient (objets cachés
+  renouvelables de Rouge Feu / Vert Feuille, cadeaux quotidiens, nectars des jardins d'Alola).
+- **Choix exclusifs** (fossile Dôme ou Nautile, Kicklee ou Tygnon) : une seule étape, faite dès que l'un est choisi.
+  **Étapes ratées** (plus faisables dans la partie : les Rockets de la Sylphe SARL après Giovanni, le premier combat
+  contre le rival sur la Route 22 après le badge de Pierre ; en 2e génération, les Rockets du Puits Ramoloss, du
+  repaire d'Acajou et de la Tour Radio, les passagers du premier voyage de L'Aquaria ; en 3e et 4e génération, chaque
+  dresseur visible au départ puis parti sans avoir été battu ; en 5e, sauf ceux d'une seule version, que le jeu
+  cache dans l'autre) : comptées dans le total,
+  marquées « raté » (choix de l'utilisateur : le 100 % reste strict).
+- **Vue générale** : tri « Génération » (ordre des jeux, ou son exact inverse) ou « Complétion » (moyenne exacte des
+  sections, en fractions : deux cartes affichées au même pourcentage restent départagées ; à égalité, l'ordre des jeux),
+  ↑ / ↓ ; gardé dans l'adresse (`?tri=generation|completion`, `?ordre=desc`), sinon celui du compte (« Tris par
+  défaut »). Création : jaquettes groupées par génération, repliées au départ, comme pour les living dex
+  (`Shared/GamePicker.razor`).
+- Page : `?section=pokedex|dresseurs|objets|rencontres|quetes` (Histoire sans rien), `?filtre=manquants|faits` ; étapes
+  groupées par lieu dans l'ordre de l'aventure ; Pokédex et Zarbi en sprites du jeu, comme le living dex.
+- **All the Mons** (`LivingDexGame.AllTheMons`, `Services/Cobblemon/AllTheMonsCompletion.cs`, tables
+  `AllTheMonsCompletionData.cs` générées par `outils/completion_allthemons.py` sur une instance du modpack) : sur un monde
+  Minecraft stocké, une par compte. Deux sections : **Quêtes** (`?section=` vide ; tout le livre de quêtes de FTB Quests,
+  optionnelles et chapitres « WIP » compris, 4 656 quêtes ; sans les 60 notes « Tous droits réservés » d'All the Mods,
+  invisibles hors du mode édition) et **Succès** (`?section=succes` ; les 1 735 succès affichés dans l'écran des progrès,
+  cachés compris : Minecraft, mods, et ceux du script kubejs du modpack ; pas les recettes). **Chaque étape pèse autant**
+  (choix de l'utilisateur : `CompletionProgress.ByStep`, le global est le total des étapes faites sur le total, pas la
+  moyenne des sections ; idem pour le tri et les statistiques). Étapes rangées par chapitre (« Cobblemon — Evolution ») et
+  par onglet ; quête ou succès caché pas encore fait : « Quête cachée » / « Succès caché ». **Titres seulement**, jamais
+  les descriptions (licence du modpack), en français quand le modpack ou le mod les traduit, sinon en anglais. Tables
+  relevées sur All the Mons 2.1.0 : une quête ou un succès ajouté par une mise à jour est ignoré jusqu'au prochain relevé.
+  **Lisibilité** (essai sur All the Mons avant les autres complétions) : chaque chapitre (onglet) est une ligne repliée
+  au départ, avec son avancement et sa barre ; un clic la déplie (`?ouverts=0,5`, rangs des chapitres de la section,
+  vidé au changement de section) ; un chapitre sans étape à montrer avec le filtre disparaît. Étapes en **liste** ou en
+  **grille** de cases (vertes si faites), réglage du compte qui regarde (« Préférences »), chez soi comme chez les autres.

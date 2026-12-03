@@ -1,6 +1,6 @@
 # Statistiques
 
-README : « Statistiques ». Page `Components/Pages/Statistics.razor` (deux adresses : `/statistiques` et
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Page `Components/Pages/Statistics.razor` (deux adresses : `/statistiques` et
 `/joueurs/{pseudo}/statistiques`), service `Services/StatisticsService.cs`, blocs `Shared/LivingDexStatsBlock.razor`,
 `Shared/RibbonStatsBlock.razor`, `Shared/CompletionStatsBlock.razor`.
 
@@ -82,3 +82,43 @@ README : « Statistiques ». Page `Components/Pages/Statistics.razor` (deux adre
 - Tests : `MiniGameStatsTests` (égalités, invités), `ChessHubTests.FinishedGames_AreRecordedAndCounted` (une prise
   réelle), `StatisticsPageTests.MiniGames_GeneralChessAndHideSeek` (vingt tuiles, groupes, six Pokémon de l'équipe, notes,
   invité, égalité d'équipes, cache-cache).
+
+## Statistiques : règles en bref
+
+Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
+
+Détails : `docs/claude/statistiques.md`.
+
+- `/statistiques` (menu du pseudo) et `/joueurs/{pseudo}/statistiques` (case « Statistiques » de « Visibilité », cochée
+  pour tous les comptes à son arrivée : migration `StatisticsVisibility`). Onglets à gauche, en ligne au-dessus sur un
+  écran étroit : **Générale**, **Défis**, **Multijoueurs**, **Mini-jeux** (`?onglet=defis`, `?onglet=multijoueurs`,
+  `?onglet=mini-jeux`). Chaque onglet est
+  calculé à son ouverture, sans cache (`Services/StatisticsService.cs`).
+- **Pokédollars possédés** : l'argent des sauvegardes stockées (colonne `Money`). **Pokédollars dépensés** : montants
+  négatifs du journal (emplacements, agrandissements, parcs). **Pokédollars cumulés** : les deux additionnés (les entrées
+  d'argent du journal, crédits du mode debug ou anciens retraits, ne comptent pas).
+- **Living dex** : les normaux (globaux compris) et les chromatiques **à part**. Pourcentage = **moyenne** des
+  pourcentages des living dex (chacun pèse autant ; fractions exactes, arrondi vers le bas comme les barres : 100 %
+  seulement quand tous sont complets). Un living dex ne compte que dans les modes qu'il a (`LivingDexGames.Modes` : un
+  Rouge, Régional seulement, n'entre ni dans le national ni dans le complet) ; le **général** prend chacun dans son plus
+  grand mode (Complet, Ultime pour les globaux, Régional pour la 1re génération, son seul mode pour un chromatique d'un jeu). **Complété** : 100 % dans le
+  mode. Même comptage que la vue générale (`LivingDexService.ProgressAsync`).
+- **Rubans** (onglet Défis) : sur les **Pokémon suivis** seulement (« Rubans », les partis avec leurs derniers rubans
+  connus) : rubans gagnés en tout, **chaque ruban réuni dans un souvenir compte** (comme la complétion sur 88), rubans
+  par Pokémon (dixièmes, arrondi vers le bas), complétion moyenne (moyenne exacte, même règle que les living dex),
+  Pokémon complets.
+- **Complétion (100 %)** (onglet Défis) : moyenne des pourcentages globaux des complétions (un 0 % pour une sauvegarde
+  illisible), puis de chaque section **sur les seules complétions qui l'ont** (pas de quêtes annexes en 1re génération) ;
+  complétions à 100 %. Même comptage que la vue générale (`CompletionService.ListAsync`).
+- Un visiteur voit les rubans et les complétions dès que la case « Statistiques » est cochée, même si ses pages Rubans
+  (jamais publiques) ou Complétion sont cachées : les moyennes seulement, sans lien.
+- **Échange**, **Combat** (onglet Multijoueurs), **Échecs** et **Cache-cache** (onglet Mini-jeux) : tables `TradeRecords`,
+  `BattleRecords`, `ChessRecords` et `HideSeekRecords`, sans clé étrangère (elles survivent à la suppression du compte du partenaire) ;
+  l'échange interne n'y est pas.
+- **Mini-jeux** (`Services/MiniGames.cs`, `MiniGameService`) : bloc **Générale** (tous les mini-jeux : parties jouées,
+  victoires, défaites, nulles, joueurs différents, mini-jeu favori), puis un bloc par mini-jeu ; **Échecs**, en groupes
+  Parties, Pièces (prises et perdues : roi et prise en passant compris, pas l'échange d'un pion au bout) et Équipe
+  favorite (avec ses six Pokémon, `Shared/ChessTeamList.razor`) ; **Cache-cache**, Parties (adversaires : tous les
+  joueurs de la partie qui ont un compte) et Pokémon trouvés.
+  Favori = le plus joué, à égalité le plus récemment joué. Les **invités sans compte** comptent dans les parties, pas dans
+  les joueurs différents (on ne sait pas les reconnaître d'une partie à l'autre).
