@@ -164,13 +164,6 @@ public sealed class SortPreferencesTests : IDisposable
         Assert.False((await service.SortsAsync("sacha")).CompletionCompact);
         Assert.Equal("Ce compte n'existe plus.", (await service.SetLivingDexCompactAsync("disparu", true)).Message);
         Assert.Equal("Ce compte n'existe plus.", (await service.SetCompletionCompactAsync("disparu", true)).Message);
-
-        // Le formulaire de « Préférences » enregistre les deux cases ensemble
-        var both = await service.SetCompactModesAsync("sacha", true, false);
-        Assert.Equal((true, "Mode compact enregistré."), (both.Ok, both.Message));
-        read = await service.SortsAsync("sacha");
-        Assert.Equal((true, false, true), (read.LivingDexCompact, read.CompletionCompact, read.ChessContrast));
-        Assert.False((await service.SetCompactModesAsync("disparu", true, true)).Ok);
     }
 
     [Fact]
@@ -186,13 +179,6 @@ public sealed class SortPreferencesTests : IDisposable
         Assert.Equal("Échecs sans contraste élevé.", (await service.SetChessContrastAsync("sacha", false)).Message);
         Assert.False((await service.SortsAsync("sacha")).ChessContrast);
         Assert.Equal("Ce compte n'existe plus.", (await service.SetChessContrastAsync("disparu", true)).Message);
-
-        // Le formulaire de « Préférences » enregistre les deux cases ensemble
-        var both = await service.SetChessDisplayAsync("sacha", true, true);
-        Assert.Equal((true, "Réglages des échecs enregistrés."), (both.Ok, both.Message));
-        Assert.Equal((true, true), ((await service.SortsAsync("sacha")).ChessIdle, (await service.SortsAsync("sacha")).ChessContrast));
-        Assert.Equal(new CollectionSort(CollectionSortBy.Dex, true), (await service.SortsAsync("sacha")).Collection);
-        Assert.False((await service.SetChessDisplayAsync("disparu", true, false)).Ok);
     }
 
     [Fact]
@@ -237,14 +223,7 @@ public sealed class SortPreferencesTests : IDisposable
         Assert.Equal("Écrans de combat à leur taille normale.", (await service.SetBattleEnlargedAsync("sacha", false)).Message);
         Assert.False((await service.SortsAsync("sacha")).BattleEnlarged);
 
-        var both = await service.SetBattleScreensAsync("sacha", BattleLayout.Stacked, true);
-        Assert.Equal((true, "Écrans de combat enregistrés."), (both.Ok, both.Message));
-        read = await service.SortsAsync("sacha");
-        Assert.Equal((BattleLayout.Stacked, true), (read.Battle, read.BattleEnlarged));
-        Assert.Equal(new CollectionSort(CollectionSortBy.Dex, true), read.Collection);
-
-        Assert.False((await service.SetBattleEnlargedAsync("disparu", true)).Ok);
-        Assert.Equal("Ce compte n'existe plus.", (await service.SetBattleScreensAsync("disparu", BattleLayout.Stacked, true)).Message);
+        Assert.Equal("Ce compte n'existe plus.", (await service.SetBattleEnlargedAsync("disparu", true)).Message);
     }
 
     [Fact]
@@ -322,7 +301,7 @@ public sealed class SortPreferencesTests : IDisposable
 
         var saved = await service.SetSortsAsync("sacha", Sample());
         Assert.True(saved.Ok);
-        Assert.Equal("Tris par défaut enregistrés.", saved.Message);
+        Assert.Equal("Préférences enregistrées.", saved.Message);
         Assert.Equal(new CollectionSort(CollectionSortBy.Dex, true), (await service.SortsAsync("sacha")).Collection);
 
         Assert.True((await service.SetSortsAsync("sacha", SortPreferences.Default)).Ok);

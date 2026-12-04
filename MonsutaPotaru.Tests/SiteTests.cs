@@ -238,8 +238,26 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         });
         Assert.Contains("alert-success", visibility);
 
-        // Préférences : tris par défaut enregistrés (une valeur trafiquée donne le tri d'origine), affichés, puis rétablis
-        var (_, sorts) = await Submit(browser, "/Account/Manage/Preferences", "sorts", new Dictionary<string, string>
+        // Préférences : un seul formulaire, regroupé par page du site. Réglages d'origine d'abord : collection par
+        // arrivée décroissante, combat hybride en taille normale, étapes en liste, cases décochées
+        var (_, before) = await Submit(browser, "/Account/Manage/Preferences", "preferences", new Dictionary<string, string> { ["Action"] = "reset" });
+        var start = Parser.ParseDocument(before);
+        Assert.Equal(["Préférences", "Ma collection", "Inventaire", "Living dex", "Rubans", "Complétion", "Combat", "Échecs"],
+            start.QuerySelectorAll("h2.block-title").Select(h => h.TextContent.Trim()));
+        Assert.Equal(["Tri par défaut", "Tri par défaut", "Tri par défaut", "Affichage", "Tri par défaut", "Tris par défaut", "Affichage", "Écrans", "Affichage"],
+            start.QuerySelectorAll("legend").Select(l => l.TextContent.Trim()));
+        Assert.Single(start.QuerySelectorAll("form[method=post] button[value=save]"));
+        Assert.Equal("arrivee", start.QuerySelector("select[name=tri-collection] option[selected]")?.GetAttribute("value"));
+        Assert.Equal("desc", start.QuerySelector("select[name=ordre-collection] option[selected]")?.GetAttribute("value")); // les plus récents d'abord
+        Assert.Equal("hybride", start.QuerySelector("select[name=combat] option[selected]")?.GetAttribute("value"));
+        Assert.Equal("liste", start.QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
+        Assert.Equal("Désactiver les animations", start.QuerySelector("label[for=echecs-repos]")?.TextContent);
+        Assert.Equal("Contraste élevé", start.QuerySelector("label[for=echecs-contraste]")?.TextContent);
+        foreach (var box in new[] { "agrandi", "compact-livingdex", "compact-completion", "figes", "contraste" })
+            Assert.False(start.QuerySelector($"input[name={box}]")?.HasAttribute("checked") ?? true, box);
+
+        // Tout enregistré d'un coup (une valeur trafiquée donne le réglage d'origine), puis affiché
+        var (_, all) = await Submit(browser, "/Account/Manage/Preferences", "preferences", new Dictionary<string, string>
         {
             ["Action"] = "save",
             ["tri-ct"] = "nom",
@@ -254,9 +272,16 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             ["tri-completion-lieux"] = "completion",
             ["ordre-completion-lieux"] = "desc",
             ["tri-rubans"] = "completion",
+            ["combat"] = "cote",
+            ["agrandi"] = "oui",
+            ["completionVue"] = "grille",
+            ["compact-livingdex"] = "oui",
+            ["compact-completion"] = "oui",
+            ["figes"] = "oui",
+            ["contraste"] = "oui",
         });
-        var saved = Parser.ParseDocument(sorts);
-        Assert.Contains("Tris par défaut enregistrés.", saved.QuerySelector(".alert")?.TextContent ?? sorts);
+        var saved = Parser.ParseDocument(all);
+        Assert.Contains("Préférences enregistrées.", saved.QuerySelector(".alert")?.TextContent ?? all);
         Assert.Equal("nom", saved.QuerySelector("select[name=tri-ct] option[selected]")?.GetAttribute("value"));
         Assert.Equal("desc", saved.QuerySelector("select[name=ordre-ct] option[selected]")?.GetAttribute("value"));
         Assert.Equal("defaut", saved.QuerySelector("select[name=tri-baies] option[selected]")?.GetAttribute("value"));
@@ -267,86 +292,49 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal("completion", saved.QuerySelector("select[name=tri-completion-lieux] option[selected]")?.GetAttribute("value"));
         Assert.Equal("desc", saved.QuerySelector("select[name=ordre-completion-lieux] option[selected]")?.GetAttribute("value"));
         Assert.Equal("completion", saved.QuerySelector("select[name=tri-rubans] option[selected]")?.GetAttribute("value"));
-        var (_, reset) = await Submit(browser, "/Account/Manage/Preferences", "sorts", new Dictionary<string, string> { ["Action"] = "reset" });
+        Assert.Equal("cote", saved.QuerySelector("select[name=combat] option[selected]")?.GetAttribute("value"));
+        Assert.Equal("grille", saved.QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
+        foreach (var box in new[] { "agrandi", "compact-livingdex", "compact-completion", "figes", "contraste" })
+            Assert.True(saved.QuerySelector($"input[name={box}]")?.HasAttribute("checked"), box);
+
+        // Cases décochées (valeur vide, comme rien d'envoyé) et listes trafiquées : réglages d'origine ; les autres gardent
+        // leur valeur envoyée
+        var (_, cleared) = await Submit(browser, "/Account/Manage/Preferences", "preferences", new Dictionary<string, string>
+        {
+            ["Action"] = "save",
+            ["tri-collection"] = "nom",
+            ["combat"] = "pirate",
+            ["completionVue"] = "pirate",
+            ["compact-livingdex"] = "oui",
+            ["agrandi"] = "",
+            ["compact-completion"] = "",
+            ["figes"] = "",
+            ["contraste"] = "",
+        });
+        var partly = Parser.ParseDocument(cleared);
+        Assert.Equal("nom", partly.QuerySelector("select[name=tri-collection] option[selected]")?.GetAttribute("value"));
+        Assert.Equal("hybride", partly.QuerySelector("select[name=combat] option[selected]")?.GetAttribute("value"));
+        Assert.Equal("liste", partly.QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
+        Assert.True(partly.QuerySelector("input[name=compact-livingdex]")?.HasAttribute("checked"));
+        foreach (var box in new[] { "agrandi", "compact-completion", "figes", "contraste" })
+            Assert.False(partly.QuerySelector($"input[name={box}]")?.HasAttribute("checked") ?? true, box);
+
+        // « Revenir aux réglages d'origine » remet tout, cases comprises
+        await Submit(browser, "/Account/Manage/Preferences", "preferences", new Dictionary<string, string>
+        {
+            ["Action"] = "save", ["combat"] = "empile", ["completionVue"] = "grille", ["figes"] = "oui", ["contraste"] = "oui",
+        });
+        var (_, reset) = await Submit(browser, "/Account/Manage/Preferences", "preferences", new Dictionary<string, string> { ["Action"] = "reset" });
         var original = Parser.ParseDocument(reset);
-        Assert.Contains("Tris d'origine rétablis.", original.QuerySelector(".alert")?.TextContent ?? reset);
+        Assert.Contains("Réglages d'origine rétablis.", original.QuerySelector(".alert")?.TextContent ?? reset);
         Assert.Equal("arrivee", original.QuerySelector("select[name=tri-collection] option[selected]")?.GetAttribute("value"));
-        Assert.Equal("desc", original.QuerySelector("select[name=ordre-collection] option[selected]")?.GetAttribute("value")); // les plus récents d'abord
+        Assert.Equal("desc", original.QuerySelector("select[name=ordre-collection] option[selected]")?.GetAttribute("value"));
         Assert.Equal("defaut", original.QuerySelector("select[name=tri-completion-lieux] option[selected]")?.GetAttribute("value"));
         Assert.Equal("asc", original.QuerySelector("select[name=ordre-completion-lieux] option[selected]")?.GetAttribute("value"));
-
-        // Préférences : disposition et mode agrandi des écrans d'un combat, dans leur propre formulaire (les tris n'y
-        // touchent pas ; une disposition trafiquée donne celle d'origine, l'hybride ; case décochée : taille normale)
         Assert.Equal("hybride", original.QuerySelector("select[name=combat] option[selected]")?.GetAttribute("value"));
-        Assert.False(original.QuerySelector("input[name=agrandi]")?.HasAttribute("checked") ?? true);
-        var (_, battle) = await Submit(browser, "/Account/Manage/Preferences", "battle",
-            new Dictionary<string, string> { ["combat"] = "cote", ["agrandi"] = "oui" });
-        var sideBySide = Parser.ParseDocument(battle);
-        Assert.Contains("Écrans de combat enregistrés.", sideBySide.QuerySelector(".alert")?.TextContent ?? battle);
-        Assert.Equal("cote", sideBySide.QuerySelector("select[name=combat] option[selected]")?.GetAttribute("value"));
-        Assert.True(sideBySide.QuerySelector("input[name=agrandi]")?.HasAttribute("checked"));
-        var (_, sortsAgain) = await Submit(browser, "/Account/Manage/Preferences", "sorts", new Dictionary<string, string> { ["Action"] = "reset" });
-        var kept = Parser.ParseDocument(sortsAgain);
-        Assert.Equal("cote", kept.QuerySelector("select[name=combat] option[selected]")?.GetAttribute("value"));
-        Assert.True(kept.QuerySelector("input[name=agrandi]")?.HasAttribute("checked"));
-        var (_, stacked) = await Submit(browser, "/Account/Manage/Preferences", "battle", new Dictionary<string, string> { ["combat"] = "empile", ["agrandi"] = "" }); // case décochée
-        var normal = Parser.ParseDocument(stacked);
-        Assert.Equal("empile", normal.QuerySelector("select[name=combat] option[selected]")?.GetAttribute("value"));
-        Assert.False(normal.QuerySelector("input[name=agrandi]")?.HasAttribute("checked") ?? true);
-        var (_, tampered) = await Submit(browser, "/Account/Manage/Preferences", "battle", new Dictionary<string, string> { ["combat"] = "pirate" });
-        Assert.Equal("hybride", Parser.ParseDocument(tampered).QuerySelector("select[name=combat] option[selected]")?.GetAttribute("value"));
-
-        // Préférences : étapes d'une complétion en liste ou en grille, leur propre formulaire (« Revenir aux tris d'origine »
-        // n'y touche pas ; une valeur trafiquée donne la liste)
-        Assert.Equal("liste", Parser.ParseDocument(tampered).QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
-        var (_, grid) = await Submit(browser, "/Account/Manage/Preferences", "completion-view", new Dictionary<string, string> { ["completionVue"] = "grille" });
-        var gridPage = Parser.ParseDocument(grid);
-        Assert.Contains("Affichage des étapes de complétion enregistré.", gridPage.QuerySelector(".alert")?.TextContent ?? grid);
-        Assert.Equal("grille", gridPage.QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
-        var (_, gridKept) = await Submit(browser, "/Account/Manage/Preferences", "sorts", new Dictionary<string, string> { ["Action"] = "reset" });
-        Assert.Equal("grille", Parser.ParseDocument(gridKept).QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
-        var (_, gridTampered) = await Submit(browser, "/Account/Manage/Preferences", "completion-view", new Dictionary<string, string> { ["completionVue"] = "pirate" });
-        Assert.Equal("liste", Parser.ParseDocument(gridTampered).QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
-
-        // Préférences : « Désactiver les animations » des échecs, décochée par défaut (Pokémon animés au repos) ; leur
-        // propre formulaire (case décochée : rien d'envoyé ; « Revenir aux tris d'origine » n'y touche pas)
-        Assert.False(Parser.ParseDocument(gridTampered).QuerySelector("input[name=figes]")?.HasAttribute("checked") ?? true);
-        Assert.Equal("Désactiver les animations", Parser.ParseDocument(gridTampered).QuerySelector("label[for=echecs-repos]")?.TextContent);
-        // « Contraste élevé » dans le même formulaire, décochée par défaut
-        Assert.False(Parser.ParseDocument(gridTampered).QuerySelector("input[name=contraste]")?.HasAttribute("checked") ?? true);
-        Assert.Equal("Contraste élevé", Parser.ParseDocument(gridTampered).QuerySelector("label[for=echecs-contraste]")?.TextContent);
-        var (_, still) = await Submit(browser, "/Account/Manage/Preferences", "chess", new Dictionary<string, string> { ["figes"] = "oui", ["contraste"] = "oui" });
-        var stillPage = Parser.ParseDocument(still);
-        Assert.Contains("Réglages des échecs enregistrés.", stillPage.QuerySelector(".alert")?.TextContent ?? still);
-        Assert.True(stillPage.QuerySelector("input[name=figes]")?.HasAttribute("checked"));
-        Assert.True(stillPage.QuerySelector("input[name=contraste]")?.HasAttribute("checked"));
-        var (_, stillKept) = await Submit(browser, "/Account/Manage/Preferences", "sorts", new Dictionary<string, string> { ["Action"] = "reset" });
-        Assert.True(Parser.ParseDocument(stillKept).QuerySelector("input[name=figes]")?.HasAttribute("checked"));
-        Assert.True(Parser.ParseDocument(stillKept).QuerySelector("input[name=contraste]")?.HasAttribute("checked"));
-        var (_, animated) = await Submit(browser, "/Account/Manage/Preferences", "chess", new Dictionary<string, string> { ["figes"] = "", ["contraste"] = "" }); // cases décochées
-        Assert.Contains("Réglages des échecs enregistrés.", Parser.ParseDocument(animated).QuerySelector(".alert")?.TextContent ?? animated);
-        Assert.False(Parser.ParseDocument(animated).QuerySelector("input[name=figes]")?.HasAttribute("checked") ?? true);
-        Assert.False(Parser.ParseDocument(animated).QuerySelector("input[name=contraste]")?.HasAttribute("checked") ?? true);
-
-        // Préférences : mode compact des living dex et des complétions, décochés par défaut ; leur propre formulaire (case
-        // décochée : rien d'envoyé ; ni « Enregistrer » ni « Revenir aux tris d'origine » des tris n'y touchent)
-        Assert.False(Parser.ParseDocument(animated).QuerySelector("input[name=compact-livingdex]")?.HasAttribute("checked") ?? true);
-        Assert.False(Parser.ParseDocument(animated).QuerySelector("input[name=compact-completion]")?.HasAttribute("checked") ?? true);
-        var (_, compact) = await Submit(browser, "/Account/Manage/Preferences", "compact",
-            new Dictionary<string, string> { ["compact-livingdex"] = "oui", ["compact-completion"] = "oui" });
-        var compactPage = Parser.ParseDocument(compact);
-        Assert.Contains("Mode compact enregistré.", compactPage.QuerySelector(".alert")?.TextContent ?? compact);
-        Assert.True(compactPage.QuerySelector("input[name=compact-livingdex]")?.HasAttribute("checked"));
-        Assert.True(compactPage.QuerySelector("input[name=compact-completion]")?.HasAttribute("checked"));
-        var (_, compactSorted) = await Submit(browser, "/Account/Manage/Preferences", "sorts", new Dictionary<string, string> { ["Action"] = "save", ["tri-collection"] = "nom" });
-        Assert.True(Parser.ParseDocument(compactSorted).QuerySelector("input[name=compact-livingdex]")?.HasAttribute("checked"));
-        Assert.Equal("nom", Parser.ParseDocument(compactSorted).QuerySelector("select[name=tri-collection] option[selected]")?.GetAttribute("value"));
-        var (_, compactKept) = await Submit(browser, "/Account/Manage/Preferences", "sorts", new Dictionary<string, string> { ["Action"] = "reset" });
-        Assert.True(Parser.ParseDocument(compactKept).QuerySelector("input[name=compact-completion]")?.HasAttribute("checked"));
-        Assert.True(Parser.ParseDocument(compactKept).QuerySelector("input[name=figes]") is { } figes && !figes.HasAttribute("checked")); // échecs intacts
-        var (_, onlyDex) = await Submit(browser, "/Account/Manage/Preferences", "compact", new Dictionary<string, string> { ["compact-livingdex"] = "oui", ["compact-completion"] = "" });
-        Assert.True(Parser.ParseDocument(onlyDex).QuerySelector("input[name=compact-livingdex]")?.HasAttribute("checked"));
-        Assert.False(Parser.ParseDocument(onlyDex).QuerySelector("input[name=compact-completion]")?.HasAttribute("checked") ?? true);
+        Assert.Equal("liste", original.QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
+        foreach (var box in new[] { "agrandi", "compact-livingdex", "compact-completion", "figes", "contraste" })
+            Assert.False(original.QuerySelector($"input[name={box}]")?.HasAttribute("checked") ?? true, box);
 
         // Adresse mail : mauvais mot de passe, puis la bonne
         var (_, wrongEmail) = await Submit(browser, "/Account/Manage/Email", "change-email", new Dictionary<string, string>

@@ -142,10 +142,29 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   `SetClaims` (sinon l'identifiant du compte disparaissait) ; se connecter **avant** de lire un service (bUnit refuse
   ensuite d'en enregistrer).
 
+## Préférences : la page, regroupée par page du site (2026-12-04)
+- Page `Manage/Preferences.razor` (« Préférences », après Thèmes) : un bloc « Préférences » (aide, message), puis **un
+  bloc par page du site**, **un par ligne** dans l'ordre du menu : Ma collection, Inventaire, Living dex, Rubans,
+  Complétion, Combat, Échecs. Pas de colonnes (choix de l'utilisateur : deux colonnes empilées « en briques » coupaient
+  le texte des listes). Dans chaque bloc, une partie par sorte de réglages (`fieldset.preferences-part`, `legend.h6` :
+  « Tri par défaut », « Tris par défaut », « Affichage », « Écrans »). Une ligne de réglage (`.preferences-row`,
+  `app.css`) : libellé de largeur fixe (13rem), listes à la largeur de leur texte (`width: auto`, jamais coupé) ; sur un
+  écran étroit, les listes passent sous le libellé.
+  Choix de l'utilisateur : les pages d'abord, leurs sortes de réglages dessous (avant, un bloc par sorte : tris, combat,
+  étapes, mode compact, échecs).
+- **Un seul formulaire statique** (`@formname="preferences"`), deux boutons d'envoi (`Action` = `save` / `reset`) :
+  « Enregistrer » écrit tous les réglages d'un coup (`FromForm`, parti de `saved with { … }` pour qu'un réglage futur
+  absent de la page reste tel quel ; message « Préférences enregistrées. ») ; « Revenir aux réglages d'origine » écrit
+  `SortPreferences.Default` (tout, cases comprises ; « Réglages d'origine rétablis. »). Une case décochée n'envoie rien :
+  elle vaut « décochée » (dans un test `SiteFactory`, `Submit` renvoie les cases déjà cochées comme un navigateur :
+  passer `""` pour décocher).
+- Un nouveau réglage : une propriété de `SortPreferences`, sa ligne dans la partie de sa page (`SortRow`, `ChoiceRow`,
+  `Check`), sa lecture dans `FromForm`.
+
 ## Préférences : tris par défaut (2026-11-08)
-- Page `Manage/Preferences.razor` (« Préférences », après Thèmes), formulaire statique : des `<select>` HTML simples
-  (`tri-<clé>`, `ordre-<clé>`, clés `objets`… `ct`, `collection`, `livingdex`, `completion`, `completion-lieux`, `rubans`) relus dans `HttpContext.Request.Form`, deux
-  boutons d'envoi (`Action` = `save` / `reset`). Le sens s'y écrit toujours en clair (`asc` / `desc`).
+- Des `<select>` HTML simples (`tri-<clé>`, `ordre-<clé>`, clés `objets`… `ct`, `collection`, `livingdex`,
+  `completion`, `completion-lieux`, `rubans`) relus dans `HttpContext.Request.Form`. Le sens s'y écrit toujours en clair
+  (`asc` / `desc`).
 - Tout passe par `SiteSorts` (`Services/SortPreferences.cs`) : noms dans l'adresse, lecture d'une adresse ou du formulaire
   (`ItemFromQuery`, `CollectionFromQuery`, `LivingDexFromQuery`, `CompletionFromQuery`, `CompletionPlaceFromQuery`, `RibbonFromQuery` ; null = l'adresse n'en dit rien), écriture (`AddressFor` :
   rien quand c'est le tri du compte, sinon critère et sens en entier). Un nouveau tri par défaut : ses noms et sa lecture
@@ -163,49 +182,44 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
 
 ## Préférences : écrans d'un combat (2026-11-14)
 - Même page, même colonne JSON (`"combat":"cote"`, `"combatAgrandi":true` ; `SortPreferences.Battle`, `BattleLayout`,
-  `SortPreferences.BattleEnlarged`), mais **son propre bloc et son propre formulaire** (`@formname="battle"`, liste
-  `combat` : `empile` / `cote` / `hybride`, case `agrandi` de valeur `oui`) : le formulaire des tris recopie les valeurs
-  enregistrées, « Revenir aux tris d'origine » ne les change pas.
+  `SortPreferences.BattleEnlarged`), bloc « Combat », partie « Écrans » (liste `combat` : `empile` / `cote` /
+  `hybride`, case `agrandi` de valeur `oui`).
 - **Défaut : hybride** (`SiteSorts.DefaultBattleLayout`, jamais écrit ; une valeur inconnue donne l'hybride). Avant le
   2026-11-14, le défaut (non écrit) était « Empilés » : la migration `HybridBattleDefault` (SQL avec `json_set`) a écrit
   `"combat":"empile"` dans les comptes qui n'avaient pas de disposition, pour qu'ils ne changent pas (choix de
   l'utilisateur : seuls les nouveaux comptes passent en hybride). Un défaut qui change encore : même méthode.
-- Écriture : `PreferencesService.SetBattleScreensAsync` (formulaire : les deux), `SetBattleLayoutAsync` et
-  `SetBattleEnlargedAsync` (boutons de la page « Combat ») ; chacune relit les tris et ne change que ce qu'elle reçoit.
+- Écriture depuis la page « Combat » : `SetBattleLayoutAsync` et `SetBattleEnlargedAsync` ; chacune relit les
+  préférences et ne change que ce qu'elle reçoit.
   Interface du combat : `docs/claude/combats.md`.
 
 ## Préférences : affichage des étapes d'une complétion (2026-11-17)
 - Même colonne JSON (`"completionVue":"grille"` ; absent ou inconnu : liste), `SortPreferences.CompletionView`
-  (`CompletionStepsView`), noms `SiteSorts.CompletionViewChoices` / `CompletionViewFrom`. Son propre bloc et son propre
-  formulaire (`@formname="completion-view"`, liste `completionVue`) ; « Revenir aux tris d'origine » le garde.
-- Écriture : `PreferencesService.SetCompletionViewAsync`, appelée aussi par le bouton « Liste / Grille » de la page d'une
+  (`CompletionStepsView`), noms `SiteSorts.CompletionViewChoices` / `CompletionViewFrom`. Bloc « Complétion », partie
+  « Affichage » (liste `completionVue`).
+- Écriture depuis la page : `PreferencesService.SetCompletionViewAsync`, par le bouton « Liste / Grille » de la page d'une
   complétion (réglage du joueur connecté, même chez un autre joueur ; rien pour un compte absent). Toutes les complétions
   s'en servent depuis le 2026-12-04 (essai sur All the Mons d'abord), dans toutes les sections sauf le Pokédex.
 
 ## Préférences : Pokémon des échecs au repos (2026-11-22)
 - Même colonne JSON (`"echecsRepos":false` ; absent ou autre : animés), `SortPreferences.ChessIdle` (vrai par défaut :
-  seul le refus est écrit). Son propre bloc « Échecs » et son propre formulaire (`@formname="chess"`, case
-  « Désactiver les animations » `figes` de valeur `oui` = figés ; décochée, rien n'est envoyé = animés ; d'abord une case
-  `repos` « Animer les Pokémon au repos » de sens inverse) ; « Revenir aux tris d'origine » le garde.
-- Écriture : `PreferencesService.SetChessIdleAsync`, appelée aussi par la case de la page d'une partie (rien pour un
+  seul le refus est écrit). Bloc « Échecs », partie « Affichage » (case « Désactiver les animations » `figes` de valeur
+  `oui` = figés ; décochée, rien n'est envoyé = animés ; d'abord une case `repos` « Animer les Pokémon au repos » de sens
+  inverse).
+- Écriture depuis une partie : `PreferencesService.SetChessIdleAsync`, par la case de la page d'une partie (rien pour un
   invité sans compte). Interface : `docs/claude/echecs.md`.
 - **Contraste élevé** (2026-11-23) : `"echecsContraste":true` (absent ou autre : teintes et boucliers),
-  `SortPreferences.ChessContrast` (faux par défaut : seul le choix est écrit). Case `contraste` (valeur `oui`) dans le
-  même formulaire « Échecs » : `SetChessDisplayAsync` enregistre les deux cases ensemble (message « Réglages des échecs
-  enregistrés. ») ; la case de la page d'une partie appelle `SetChessContrastAsync`. « Revenir aux tris d'origine » le
-  garde.
+  `SortPreferences.ChessContrast` (faux par défaut : seul le choix est écrit). Case `contraste` (valeur `oui`) dans la
+  même partie ; la case de la page d'une partie appelle `SetChessContrastAsync`.
 
 ## Préférences : mode compact des living dex et des complétions (2026-12-03)
 - Même colonne JSON (`"livingdexCompact":true`, `"completionCompact":true` ; absents ou autre : cartes complètes),
   `SortPreferences.LivingDexCompact` / `CompletionCompact` (faux par défaut : seul le choix est écrit). Un réglage par page
-  (choix de l'utilisateur). Bloc « Mode compact », son propre formulaire (`@formname="compact"`, cases
-  `compact-livingdex` et `compact-completion` de valeur `oui`) : `SetCompactModesAsync` enregistre les deux ensemble.
+  (choix de l'utilisateur). Case `compact-livingdex` dans la partie « Affichage » du bloc « Living dex »,
+  `compact-completion` dans celle du bloc « Complétion » (valeur `oui`).
 - Interrupteur « Mode compact » (`#livingdex-compact`, `#completion-compact`) sur les **vues générales** seulement
   (`LivingDexes.razor`, `CompletionList.razor`, pas la page d'un living dex ou d'une complétion) : appliqué tout de
   suite, enregistré dans le compte **qui regarde** (`SetLivingDexCompactAsync`, `SetCompletionCompactAsync`), même chez
   un autre joueur. Pas dans l'adresse (contrairement à celui de « Ma collection »).
-- Le formulaire des tris part de `saved with { … }` : il ne change que les tris, tout autre réglage (présent ou futur)
-  reste tel quel, pour « Enregistrer » comme pour « Revenir aux tris d'origine ».
 
 ## Tests
 - `AccountServiceTests` monte Identity comme `Program.cs` (`AccountService.ConfigureIdentity`) sur la base de test.
@@ -257,9 +271,11 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   ses tris dans le navigateur ; un tri changé dans un onglet est gardé pendant la visite.
 - Chez un autre joueur, ce sont les tris **du visiteur** ; ceux du propriétaire ne sont jamais lus.
 - Formulaire et adresse lus par les mêmes fonctions (`SiteSorts.*FromQuery`) : une valeur inconnue donne le tri d'origine.
+- **La page est regroupée par page du site** (Ma collection, Inventaire, Living dex, Rubans, Complétion, Combat,
+  Échecs), chacune avec ses sortes de réglages dessous (« Tri par défaut », « Affichage »…). **Un seul formulaire** :
+  « Enregistrer » écrit tout, « Revenir aux réglages d'origine » remet tout (cases comprises).
 - La même page et la même colonne gardent la **disposition des écrans d'un combat** (`"combat":"empile"` ou `"cote"` ;
-  absente : hybride) et leur **mode agrandi** (`"combatAgrandi":true`), voir « Combats », dans leur propre formulaire :
-  enregistrer ou rétablir les tris ne les change pas, et inversement. De même pour l'**affichage des étapes d'une
+  absente : hybride) et leur **mode agrandi** (`"combatAgrandi":true`), voir « Combats ». De même pour l'**affichage des étapes d'une
   complétion** (`"completionVue":"grille"` ; absent : liste), aussi choisi par le bouton « Liste / Grille » de la page,
   qui l'enregistre dans le compte qui regarde (voir « Complétion (100 %) »). Et des **Pokémon des échecs au repos**
   (`"echecsRepos":false` ; absent : animés) et de leur **contraste élevé** (`"echecsContraste":true` ; absent : teintes et

@@ -394,13 +394,17 @@ public sealed class PreferencesService(IDbContextFactory<ApplicationDbContext> d
         return SortPreferences.FromJson(await db.Users.Where(u => u.Id == userId).Select(u => u.SortPreferences).FirstOrDefaultAsync());
     }
 
+    /// <summary>
+    /// Toutes les préférences d'un coup : le formulaire de « Préférences » (Enregistrer, Revenir aux réglages d'origine)
+    /// et les méthodes ci-dessous, qui relisent les préférences et n'en changent qu'une.
+    /// </summary>
     public async Task<AccountResult> SetSortsAsync(string userId, SortPreferences sorts)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var json = sorts.ToJson();
         if (await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u.SetProperty(x => x.SortPreferences, json)) == 0)
             return new(false, "Ce compte n'existe plus.");
-        return new(true, "Tris par défaut enregistrés.");
+        return new(true, "Préférences enregistrées.");
     }
 
     /// <summary>Disposition des écrans d'un combat, choisie dans les préférences ou sur la page du combat ; les tris ne changent pas.</summary>
@@ -408,13 +412,6 @@ public sealed class PreferencesService(IDbContextFactory<ApplicationDbContext> d
     {
         var result = await SetSortsAsync(userId, await SortsAsync(userId) with { Battle = layout });
         return result.Ok ? new(true, "Disposition des écrans de combat enregistrée.") : result;
-    }
-
-    /// <summary>Disposition et mode agrandi des écrans d'un combat, choisis dans les préférences ; les tris ne changent pas.</summary>
-    public async Task<AccountResult> SetBattleScreensAsync(string userId, BattleLayout layout, bool enlarged)
-    {
-        var result = await SetSortsAsync(userId, await SortsAsync(userId) with { Battle = layout, BattleEnlarged = enlarged });
-        return result.Ok ? new(true, "Écrans de combat enregistrés.") : result;
     }
 
     /// <summary>Étapes d'une complétion en liste ou en grille, choisi sur la page ou dans les préférences ; le reste ne change pas.</summary>
@@ -442,13 +439,6 @@ public sealed class PreferencesService(IDbContextFactory<ApplicationDbContext> d
         return new(true, contrast ? "Échecs en contraste élevé." : "Échecs sans contraste élevé.");
     }
 
-    /// <summary>Les deux cases des échecs, enregistrées ensemble par le formulaire de « Préférences » ; le reste ne change pas.</summary>
-    public async Task<AccountResult> SetChessDisplayAsync(string userId, bool animated, bool contrast)
-    {
-        var result = await SetSortsAsync(userId, await SortsAsync(userId) with { ChessIdle = animated, ChessContrast = contrast });
-        return result.Ok ? new(true, "Réglages des échecs enregistrés.") : result;
-    }
-
     /// <summary>Mode compact de la vue générale des living dex, choisi sur la page (même chez un autre joueur) ; le reste ne change pas.</summary>
     public async Task<AccountResult> SetLivingDexCompactAsync(string userId, bool compact)
     {
@@ -465,13 +455,6 @@ public sealed class PreferencesService(IDbContextFactory<ApplicationDbContext> d
         if (!result.Ok)
             return result;
         return new(true, compact ? "Complétions en mode compact." : "Complétions en affichage complet.");
-    }
-
-    /// <summary>Les deux cases du mode compact, enregistrées ensemble par le formulaire de « Préférences » ; le reste ne change pas.</summary>
-    public async Task<AccountResult> SetCompactModesAsync(string userId, bool livingDex, bool completion)
-    {
-        var result = await SetSortsAsync(userId, await SortsAsync(userId) with { LivingDexCompact = livingDex, CompletionCompact = completion });
-        return result.Ok ? new(true, "Mode compact enregistré.") : result;
     }
 
     /// <summary>Mode agrandi des écrans d'un combat, choisi sur la page du combat ; le reste ne change pas.</summary>

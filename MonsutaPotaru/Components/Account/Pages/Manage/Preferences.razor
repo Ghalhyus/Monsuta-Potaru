@@ -9,170 +9,32 @@
 
 <PageTitle>Préférences</PageTitle>
 
-@* Cinq réglages, chacun son bloc et son formulaire : les tris par défaut, la disposition des écrans d'un combat,
-   l'affichage des étapes d'une complétion, le mode compact des living dex et des complétions, puis les échecs.
-   Tris par défaut de l'inventaire (un par onglet), de « Ma collection » et des vues générales des living dex, des complétions et des rubans : appliqués
-   quand l'adresse ne précise pas de tri, chez soi comme chez les autres joueurs. Rendu statique : un formulaire envoyé au
-   serveur, des listes HTML simples (name="tri-…" / "ordre-…"), relues avec les règles de l'adresse (SiteSorts). *@
-<Block Title="Tris par défaut">
+@* Un bloc par page du site, un par ligne dans l'ordre du menu : Ma collection, Inventaire, Living dex, Rubans,
+   Complétion, Combat, Échecs (un Block dans le Block : un panneau à en-tête dans Ardoise, un sous-titre ailleurs ; pas de
+   colonnes, choix de l'utilisateur : les listes y étaient coupées). Dans chaque bloc, ses réglages par sorte (« Tri par défaut », « Affichage »…). Rendu statique : un seul
+   formulaire envoyé au serveur, un bouton « Enregistrer » qui écrit tout et un « Revenir aux réglages d'origine ». Les
+   tris sont des listes HTML simples (name="tri-…" / "ordre-…") relues avec les règles de l'adresse (SiteSorts) ; une
+   case décochée n'envoie rien. *@
+<Block Title="Préférences">
     <StatusMessage Message="@message" />
     <p>
-        Choisis comment chaque liste est triée quand tu l'ouvres.<br/>
-        Tu peux toujours changer le tri sur la page : il vaut pour ta visite.<br/> 
-        Ton choix est gardé dans ton compte et s'applique aussi aux pages des autres joueurs que tu consultes.
+        Choisis tes réglages, page par page. Les tris par défaut s'appliquent quand tu ouvres une liste : tu peux toujours
+        changer le tri sur la page, il vaut pour ta visite.<br/>
+        Tes choix sont gardés dans ton compte et s'appliquent aussi aux pages des autres joueurs que tu consultes.
     </p>
 
-    @* Une partie titrée par page triée (un Block dans le Block : un panneau à en-tête dans Ardoise, un sous-titre
-       ailleurs) ; l'inventaire à gauche, la collection, les living dex, les complétions et les rubans à droite sur un écran large. *@
-    <form method="post" @formname="sorts" @onsubmit="OnSubmitAsync">
+    <form method="post" @formname="preferences" @onsubmit="OnSubmitAsync">
         <AntiforgeryToken />
-        <div class="row g-3">
-            <div class="col-xl-6">
-                <Block Title="Inventaire" Class="h-100 mb-0">
-                    <p class="form-text mt-0">Un tri pour chaque onglet.</p>
-                    @foreach (var category in ItemCategories.All)
-                    {
-                        var key = SiteSorts.InventoryTabs[category.Category];
-                        var current = SiteSorts.ItemQuery(saved.InventoryFor(category.Category));
-                        @SortRow(key, category.Title, ItemOptions, current)
-                    }
-                </Block>
-            </div>
-            <div class="col-xl-6">
-                <Block Title="Ma collection">
-                    @SortRow(CollectionKey, "Pokémon", CollectionOptions, CollectionDisplay(saved.Collection))
-                    <p class="form-text">Arrivée décroissante : les plus récents d'abord. Les œufs restent toujours à la fin.</p>
-                </Block>
-                <Block Title="Living dex">
-                    @SortRow(LivingDexKey, "Vue générale", LivingDexOptions, SiteSorts.LivingDexQuery(saved.LivingDex))
-                    <p class="form-text">Le living dex global reste toujours en tête.</p>
-                </Block>
-                <Block Title="Complétion">
-                    @SortRow(CompletionKey, "Sauvegardes suivies", CompletionOptions, SiteSorts.CompletionQuery(saved.Completion))
-                    <p class="form-text">Par complétion : la moyenne des sections, comme le pourcentage de chaque carte.</p>
-                    @SortRow(CompletionPlaceKey, "Lieux d'une section", CompletionPlaceOptions, SiteSorts.CompletionPlaceQuery(saved.CompletionPlaces))
-                    <p class="form-text">Par défaut : l'ordre de l'aventure. Par complétion : la part d'étapes faites de chaque lieu.</p>
-                </Block>
-                <Block Title="Rubans" Class="mb-0">
-                    @SortRow(RibbonKey, "Pokémon suivis", RibbonOptions, SiteSorts.RibbonQuery(saved.Ribbons))
-                    <p class="form-text">Ajout croissant : le premier Pokémon suivi d'abord.</p>
-                </Block>
-            </div>
-        </div>
+        @CollectionBlock
+        @InventoryBlock
+        @LivingDexBlock
+        @RibbonBlock
+        @CompletionBlock
+        @BattleBlock
+        @ChessBlock
         <div class="d-flex flex-wrap gap-2 mt-3">
             <button type="submit" name="Action" value="save" class="btn btn-primary">Enregistrer</button>
-            <button type="submit" name="Action" value="reset" class="btn btn-outline-secondary">Revenir aux tris d'origine</button>
-        </div>
-    </form>
-</Block>
-
-@* Disposition des deux écrans d'un combat et mode agrandi : leur propre formulaire (les tris n'y touchent pas, et
-   inversement). Les mêmes choix se font pendant un combat, par les boutons de la page « Combat ». *@
-<Block Title="Combat">
-    <p>
-        Choisis comment les deux écrans d'un combat sont placés : l'un au-dessus de l'autre, comme sur la console, côte à côte,
-        ou en mode hybride (le terrain en grand, le menu dans un panneau à sa droite). Agrandis, ils prennent toute la largeur
-        de la page, tant qu'ils tiennent dans la hauteur de ta fenêtre.<br/>
-        Tu peux aussi changer ces réglages pendant un combat. Sur un écran étroit, les écrans restent empilés.
-    </p>
-    <form method="post" @formname="battle" @onsubmit="OnBattleSubmitAsync">
-        <AntiforgeryToken />
-        <div class="row g-2 align-items-center mb-2">
-            <label class="col-sm-4 col-xl-2 col-form-label col-form-label-sm" for="combat">Écrans du combat</label>
-            <div class="col-sm-4 col-xl-2">
-                <select id="combat" name="combat" class="form-select form-select-sm">
-                    @foreach (var (layout, slug, text) in SiteSorts.BattleLayoutChoices)
-                    {
-                        <option value="@slug" selected="@(layout == saved.Battle)">@text</option>
-                    }
-                </select>
-            </div>
-        </div>
-        <div class="form-check mb-2">
-            <input class="form-check-input" type="checkbox" id="combat-agrandi" name="agrandi" value="oui" checked="@saved.BattleEnlarged" />
-            <label class="form-check-label small" for="combat-agrandi">Écrans agrandis</label>
-        </div>
-        <div class="d-flex flex-wrap gap-2 mt-3">
-            <button type="submit" class="btn btn-primary">Enregistrer</button>
-        </div>
-    </form>
-</Block>
-
-@* Étapes d'une complétion en liste ou en grille : leur propre formulaire. Le même choix se fait sur la page d'une
-   complétion (bouton « Liste / Grille »), pour toutes les sections sauf le Pokédex. *@
-<Block Title="Complétion : affichage des étapes">
-    <p>
-        Choisis comment s'affichent les étapes d'une complétion : une par ligne, ou en grille de cases (plus d'étapes à
-        l'écran).<br/>
-        Tu peux aussi changer d'affichage sur la page d'une complétion. Le Pokédex garde sa grille d'images.
-    </p>
-    <form method="post" @formname="completion-view" @onsubmit="OnCompletionViewSubmitAsync">
-        <AntiforgeryToken />
-        <div class="row g-2 align-items-center mb-2">
-            <label class="col-sm-4 col-xl-2 col-form-label col-form-label-sm" for="completion-vue">Étapes</label>
-            <div class="col-sm-4 col-xl-2">
-                <select id="completion-vue" name="completionVue" class="form-select form-select-sm">
-                    @foreach (var (view, slug, text) in SiteSorts.CompletionViewChoices)
-                    {
-                        <option value="@slug" selected="@(view == saved.CompletionView)">@text</option>
-                    }
-                </select>
-            </div>
-        </div>
-        <div class="d-flex flex-wrap gap-2 mt-3">
-            <button type="submit" class="btn btn-primary">Enregistrer</button>
-        </div>
-    </form>
-</Block>
-
-@* Mode compact des vues générales des living dex et des complétions : leur propre formulaire. Le même choix se fait sur
-   chacune de ces pages (interrupteur « Mode compact »). *@
-<Block Title="Mode compact">
-    <p>
-        Choisis d'afficher des cartes plus courtes sur les pages « Living dex » et « Complétion ».<br/>
-        En mode compact, le nom du fichier de sauvegarde disparaît ; sur « Complétion », le détail des sections aussi : il ne
-        reste que la progression totale.<br/>
-        Tu peux aussi changer ce réglage sur chacune de ces pages.
-    </p>
-    <form method="post" @formname="compact" @onsubmit="OnCompactSubmitAsync">
-        <AntiforgeryToken />
-        <div class="form-check mb-2">
-            <input class="form-check-input" type="checkbox" id="compact-livingdex" name="compact-livingdex" value="oui" checked="@saved.LivingDexCompact" />
-            <label class="form-check-label small" for="compact-livingdex">Living dex</label>
-        </div>
-        <div class="form-check mb-2">
-            <input class="form-check-input" type="checkbox" id="compact-completion" name="compact-completion" value="oui" checked="@saved.CompletionCompact" />
-            <label class="form-check-label small" for="compact-completion">Complétion</label>
-        </div>
-        <div class="d-flex flex-wrap gap-2 mt-3">
-            <button type="submit" class="btn btn-primary">Enregistrer</button>
-        </div>
-    </form>
-</Block>
-
-@* Pokémon des échecs animés au repos ou figés, contraste élevé : leur propre formulaire. Les mêmes choix se font pendant
-   une partie (cases « Désactiver les animations », cochée : ils sont figés, et « Contraste élevé » de la page « Échecs »). *@
-<Block Title="Échecs">
-    <p>
-        Choisis si les Pokémon des échecs bougent au repos, sur le plateau et chez les K.O. Figés, ils ne s'animent que pour
-        marcher, attaquer ou encaisser un coup, et celui que tu sélectionnes s'anime pour te montrer ton choix.<br/>
-        En contraste élevé, quand tu choisis un Pokémon, ceux de l'adversaire sont entourés d'un cadre vert (il leur est
-        super efficace) ou rouge (il ne peut pas les manger), au lieu d'être teintés en rouge ou en bleu avec un petit
-        bouclier.<br/>
-        Tu peux aussi changer ces réglages pendant une partie.
-    </p>
-    <form method="post" @formname="chess" @onsubmit="OnChessSubmitAsync">
-        <AntiforgeryToken />
-        <div class="form-check mb-2">
-            <input class="form-check-input" type="checkbox" id="echecs-repos" name="figes" value="oui" checked="@(!saved.ChessIdle)" />
-            <label class="form-check-label small" for="echecs-repos">Désactiver les animations</label>
-        </div>
-        <div class="form-check mb-2">
-            <input class="form-check-input" type="checkbox" id="echecs-contraste" name="contraste" value="oui" checked="@saved.ChessContrast" />
-            <label class="form-check-label small" for="echecs-contraste">Contraste élevé</label>
-        </div>
-        <div class="d-flex flex-wrap gap-2 mt-3">
-            <button type="submit" class="btn btn-primary">Enregistrer</button>
+            <button type="submit" name="Action" value="reset" class="btn btn-outline-secondary">Revenir aux réglages d'origine</button>
         </div>
     </form>
 </Block>
@@ -187,6 +49,8 @@
     private static readonly IReadOnlyList<(string Slug, string Label)> CompletionOptions = [.. SiteSorts.CompletionChoices.Select(c => (c.Slug, c.Label))];
     private static readonly IReadOnlyList<(string Slug, string Label)> CompletionPlaceOptions = [.. SiteSorts.CompletionPlaceChoices.Select(c => (c.Slug, c.Label))];
     private static readonly IReadOnlyList<(string Slug, string Label)> RibbonOptions = [.. SiteSorts.RibbonChoices.Select(c => (c.Slug, c.Label))];
+    private static readonly IReadOnlyList<(string Slug, string Label)> BattleOptions = [.. SiteSorts.BattleLayoutChoices.Select(c => (c.Slug, c.Label))];
+    private static readonly IReadOnlyList<(string Slug, string Label)> CompletionViewOptions = [.. SiteSorts.CompletionViewChoices.Select(c => (c.Slug, c.Label))];
 
     private string? message;
     private ApplicationUser? user;
@@ -195,7 +59,7 @@
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
-    [SupplyParameterFromForm(FormName = "sorts")]
+    [SupplyParameterFromForm(FormName = "preferences")]
     private string? Action { get; set; }
 
     protected override async Task OnInitializedAsync()
@@ -206,29 +70,167 @@
         saved = await PreferenceStore.SortsAsync(user.Id);
     }
 
+    private RenderFragment CollectionBlock => __builder =>
+    {
+        <Block Title="Ma collection">
+            @Part("Tri par défaut", @<text>
+                @SortRow(CollectionKey, "Pokémon", CollectionOptions, CollectionDisplay(saved.Collection))
+                <p class="form-text">Arrivée décroissante : les plus récents d'abord. Les œufs restent toujours à la fin.</p>
+            </text>)
+        </Block>
+    };
+
+    private RenderFragment InventoryBlock => __builder =>
+    {
+        <Block Title="Inventaire">
+            @Part("Tri par défaut", @<text>
+                <p class="form-text mt-0">Un tri pour chaque onglet.</p>
+                @foreach (var category in ItemCategories.All)
+                {
+                    @SortRow(SiteSorts.InventoryTabs[category.Category], category.Title, ItemOptions,
+                        SiteSorts.ItemQuery(saved.InventoryFor(category.Category)))
+                }
+            </text>)
+        </Block>
+    };
+
+    private RenderFragment LivingDexBlock => __builder =>
+    {
+        <Block Title="Living dex">
+            @Part("Tri par défaut", @<text>
+                @SortRow(LivingDexKey, "Vue générale", LivingDexOptions, SiteSorts.LivingDexQuery(saved.LivingDex))
+                <p class="form-text">Le living dex global reste toujours en tête.</p>
+            </text>)
+            @Part("Affichage", @<text>
+                @Check("compact-livingdex", "compact-livingdex", "Mode compact", saved.LivingDexCompact)
+                <p class="form-text">
+                    Des cartes plus courtes sur la vue générale, sans le nom du fichier de sauvegarde. Tu peux aussi changer
+                    ce réglage sur la page.
+                </p>
+            </text>)
+        </Block>
+    };
+
+    private RenderFragment RibbonBlock => __builder =>
+    {
+        <Block Title="Rubans">
+            @Part("Tri par défaut", @<text>
+                @SortRow(RibbonKey, "Pokémon suivis", RibbonOptions, SiteSorts.RibbonQuery(saved.Ribbons))
+                <p class="form-text">Ajout croissant : le premier Pokémon suivi d'abord.</p>
+            </text>)
+        </Block>
+    };
+
+    private RenderFragment CompletionBlock => __builder =>
+    {
+        <Block Title="Complétion">
+            @Part("Tris par défaut", @<text>
+                @SortRow(CompletionKey, "Sauvegardes suivies", CompletionOptions, SiteSorts.CompletionQuery(saved.Completion))
+                <p class="form-text">Par complétion : la moyenne des sections, comme le pourcentage de chaque carte.</p>
+                @SortRow(CompletionPlaceKey, "Lieux d'une section", CompletionPlaceOptions, SiteSorts.CompletionPlaceQuery(saved.CompletionPlaces))
+                <p class="form-text">Par défaut : l'ordre de l'aventure. Par complétion : la part d'étapes faites de chaque lieu.</p>
+            </text>)
+            @Part("Affichage", @<text>
+                @ChoiceRow("completion-vue", "completionVue", "Étapes", CompletionViewOptions, SiteSorts.Slug(saved.CompletionView))
+                <p class="form-text">
+                    Une étape par ligne, ou en grille de cases (plus d'étapes à l'écran). Le Pokédex garde sa grille d'images.
+                </p>
+                @Check("compact-completion", "compact-completion", "Mode compact", saved.CompletionCompact)
+                <p class="form-text">
+                    Des cartes plus courtes sur la vue générale : sans le nom du fichier de sauvegarde ni le détail des
+                    sections, il ne reste que la progression totale.
+                </p>
+                <p class="form-text">Tu peux aussi changer ces réglages sur les pages « Complétion ».</p>
+            </text>)
+        </Block>
+    };
+
+    private RenderFragment BattleBlock => __builder =>
+    {
+        <Block Title="Combat">
+            @Part("Écrans", @<text>
+                @ChoiceRow("combat", "combat", "Disposition", BattleOptions, SiteSorts.Slug(saved.Battle))
+                @Check("combat-agrandi", "agrandi", "Écrans agrandis", saved.BattleEnlarged)
+                <p class="form-text">
+                    L'un au-dessus de l'autre comme sur la console, côte à côte, ou en mode hybride (le terrain en grand, le
+                    menu dans un panneau à sa droite). Agrandis, ils prennent toute la largeur de la page, tant qu'ils tiennent
+                    dans la hauteur de ta fenêtre. Sur un écran étroit, ils restent empilés. Tu peux aussi changer ces
+                    réglages pendant un combat.
+                </p>
+            </text>)
+        </Block>
+    };
+
+    private RenderFragment ChessBlock => __builder =>
+    {
+        <Block Title="Échecs" Class="mb-0">
+            @Part("Affichage", @<text>
+                @Check("echecs-repos", "figes", "Désactiver les animations", !saved.ChessIdle)
+                <p class="form-text">
+                    Les Pokémon ne bougent plus au repos, sur le plateau et chez les K.O. : ils ne s'animent que pour
+                    marcher, attaquer ou encaisser un coup, et celui que tu sélectionnes s'anime pour te montrer ton choix.
+                </p>
+                @Check("echecs-contraste", "contraste", "Contraste élevé", saved.ChessContrast)
+                <p class="form-text">
+                    Quand tu choisis un Pokémon, ceux de l'adversaire sont entourés d'un cadre vert (il leur est super
+                    efficace) ou rouge (il ne peut pas les manger), au lieu d'être teintés en rouge ou en bleu avec un petit
+                    bouclier. Tu peux aussi changer ces réglages pendant une partie.
+                </p>
+            </text>)
+        </Block>
+    };
+
+    /// <summary>Une sorte de réglages d'une page (« Tri par défaut », « Affichage ») : un sous-titre et ses lignes.</summary>
+    private static RenderFragment Part(string title, RenderFragment content) => __builder =>
+    {
+        <fieldset class="preferences-part">
+            <legend class="h6">@title</legend>
+            @content
+        </fieldset>
+    };
+
+    /// <summary>Une case à cocher : cochée, elle envoie « oui », décochée rien du tout.</summary>
+    private static RenderFragment Check(string id, string name, string label, bool isChecked) => __builder =>
+    {
+        <div class="form-check mb-1">
+            <input class="form-check-input" type="checkbox" id="@id" name="@name" value="oui" checked="@isChecked" />
+            <label class="form-check-label small" for="@id">@label</label>
+        </div>
+    };
+
+    /// <summary>Une liste à un seul choix (disposition des écrans du combat, étapes d'une complétion).</summary>
+    private static RenderFragment ChoiceRow(string id, string name, string label, IReadOnlyList<(string Slug, string Label)> options, string current) => __builder =>
+    {
+        <div class="preferences-row">
+            <label class="col-form-label col-form-label-sm" for="@id">@label</label>
+            <select id="@id" name="@name" class="form-select form-select-sm">
+                @foreach (var (slug, text) in options)
+                {
+                    <option value="@slug" selected="@(slug == current)">@text</option>
+                }
+            </select>
+        </div>
+    };
+
     /// <summary>
-    /// Une ligne : le critère et le sens. Le sens est toujours écrit en clair (« asc » / « desc »), y compris pour la
+    /// Une ligne de tri : le critère et le sens. Le sens est toujours écrit en clair (« asc » / « desc »), y compris pour la
     /// collection, où l'arrivée est décroissante par défaut.
     /// </summary>
     private static RenderFragment SortRow(string key, string label, IReadOnlyList<(string Slug, string Label)> options, SortQuery current) => __builder =>
     {
         var descending = current.Ordre == "desc";
-        <div class="row g-2 align-items-center mb-2">
-            <label class="col-sm-4 col-form-label col-form-label-sm" for="tri-@key">@label</label>
-            <div class="col-sm-4">
-                <select id="tri-@key" name="tri-@key" class="form-select form-select-sm">
-                    @foreach (var (slug, text) in options)
-                    {
-                        <option value="@slug" selected="@(slug == current.Tri)">@text</option>
-                    }
-                </select>
-            </div>
-            <div class="col-sm-4">
-                <select name="ordre-@key" class="form-select form-select-sm" aria-label="Sens du tri : @label">
-                    <option value="asc" selected="@(!descending)">↑ Croissant</option>
-                    <option value="desc" selected="@descending">↓ Décroissant</option>
-                </select>
-            </div>
+        <div class="preferences-row">
+            <label class="col-form-label col-form-label-sm" for="tri-@key">@label</label>
+            <select id="tri-@key" name="tri-@key" class="form-select form-select-sm">
+                @foreach (var (slug, text) in options)
+                {
+                    <option value="@slug" selected="@(slug == current.Tri)">@text</option>
+                }
+            </select>
+            <select name="ordre-@key" class="form-select form-select-sm" aria-label="Sens du tri : @label">
+                <option value="asc" selected="@(!descending)">↑ Croissant</option>
+                <option value="desc" selected="@descending">↓ Décroissant</option>
+            </select>
         </div>
     };
 
@@ -236,20 +238,32 @@
     private static SortQuery CollectionDisplay(CollectionSort sort) =>
         new(SiteSorts.Slug(sort.By), SiteSorts.IsDescending(sort) ? "desc" : "asc");
 
+    /// <summary>
+    /// « Enregistrer » écrit tous les réglages de la page d'un coup ; « Revenir aux réglages d'origine » les remet tous.
+    /// </summary>
     private async Task OnSubmitAsync()
     {
         if (user is null)
             return; // compte supprimé : page redirigée
-        // Valeurs du formulaire relues comme une adresse : une valeur inconnue (trafiquée) donne le tri d'origine.
-        // Seuls les tris changent : les autres réglages (combat, complétion, échecs, mode compact) ont leur propre
-        // formulaire et restent tels quels.
-        var sorts = Action == "reset"
-            ? saved with
-            {
-                Inventory = SortPreferences.Default.Inventory, Collection = default, LivingDex = default, Completion = default,
-                CompletionPlaces = default, Ribbons = default,
-            }
-            : saved with
+        var reset = Action == "reset";
+        var result = await PreferenceStore.SetSortsAsync(user.Id, reset ? SortPreferences.Default : FromForm());
+        if (!result.Ok)
+        {
+            message = AccountService.AsError(result.Message);
+            return;
+        }
+        RedirectManager.RedirectToCurrentPageWithStatus(reset ? "Réglages d'origine rétablis." : result.Message, HttpContext);
+    }
+
+    /// <summary>
+    /// Réglages envoyés, relus comme une adresse : une valeur inconnue (trafiquée) donne le réglage d'origine, une case
+    /// absente vaut « décochée ».
+    /// </summary>
+    private SortPreferences FromForm()
+    {
+        var form = HttpContext.Request.Form;
+        bool Checked(string name) => form[name].FirstOrDefault() == "oui";
+        return saved with
         {
             Inventory = SiteSorts.InventoryTabs.ToDictionary(t => t.Key, t => SiteSorts.ItemFromQuery(Posted(t.Value)) ?? default),
             Collection = SiteSorts.CollectionFromQuery(Posted(CollectionKey)) ?? default,
@@ -257,80 +271,14 @@
             Completion = SiteSorts.CompletionFromQuery(Posted(CompletionKey)) ?? default,
             CompletionPlaces = SiteSorts.CompletionPlaceFromQuery(Posted(CompletionPlaceKey)) ?? default,
             Ribbons = SiteSorts.RibbonFromQuery(Posted(RibbonKey)) ?? default,
+            Battle = SiteSorts.BattleLayoutFrom(form["combat"].FirstOrDefault()),
+            BattleEnlarged = Checked("agrandi"),
+            CompletionView = SiteSorts.CompletionViewFrom(form["completionVue"].FirstOrDefault()),
+            LivingDexCompact = Checked("compact-livingdex"),
+            CompletionCompact = Checked("compact-completion"),
+            ChessIdle = !Checked("figes"),
+            ChessContrast = Checked("contraste"),
         };
-        var result = await PreferenceStore.SetSortsAsync(user.Id, sorts);
-        if (!result.Ok)
-        {
-            message = AccountService.AsError(result.Message);
-            return;
-        }
-        RedirectManager.RedirectToCurrentPageWithStatus(Action == "reset" ? "Tris d'origine rétablis." : result.Message, HttpContext);
-    }
-
-    /// <summary>Disposition et mode agrandi des écrans d'un combat ; une disposition inconnue (trafiquée) donne celle d'origine.</summary>
-    private async Task OnBattleSubmitAsync()
-    {
-        if (user is null)
-            return; // compte supprimé : page redirigée
-        var form = HttpContext.Request.Form;
-        var result = await PreferenceStore.SetBattleScreensAsync(user.Id, SiteSorts.BattleLayoutFrom(form["combat"].FirstOrDefault()),
-            form["agrandi"].FirstOrDefault() == "oui");
-        if (!result.Ok)
-        {
-            message = AccountService.AsError(result.Message);
-            return;
-        }
-        RedirectManager.RedirectToCurrentPageWithStatus(result.Message, HttpContext);
-    }
-
-    /// <summary>Étapes d'une complétion en liste ou en grille ; une valeur inconnue (trafiquée) donne la liste.</summary>
-    private async Task OnCompletionViewSubmitAsync()
-    {
-        if (user is null)
-            return; // compte supprimé : page redirigée
-        var result = await PreferenceStore.SetCompletionViewAsync(user.Id,
-            SiteSorts.CompletionViewFrom(HttpContext.Request.Form["completionVue"].FirstOrDefault()));
-        if (!result.Ok)
-        {
-            message = AccountService.AsError(result.Message);
-            return;
-        }
-        RedirectManager.RedirectToCurrentPageWithStatus(result.Message, HttpContext);
-    }
-
-    /// <summary>
-    /// Cases des échecs, « Désactiver les animations » (Pokémon figés au repos) et « Contraste élevé » : cochée, une case
-    /// envoie « oui », décochée rien du tout.
-    /// </summary>
-    private async Task OnChessSubmitAsync()
-    {
-        if (user is null)
-            return; // compte supprimé : page redirigée
-        var form = HttpContext.Request.Form;
-        var result = await PreferenceStore.SetChessDisplayAsync(user.Id, form["figes"].FirstOrDefault() != "oui",
-            form["contraste"].FirstOrDefault() == "oui");
-        if (!result.Ok)
-        {
-            message = AccountService.AsError(result.Message);
-            return;
-        }
-        RedirectManager.RedirectToCurrentPageWithStatus(result.Message, HttpContext);
-    }
-
-    /// <summary>Cases du mode compact des living dex et des complétions : cochée, une case envoie « oui », décochée rien du tout.</summary>
-    private async Task OnCompactSubmitAsync()
-    {
-        if (user is null)
-            return; // compte supprimé : page redirigée
-        var form = HttpContext.Request.Form;
-        var result = await PreferenceStore.SetCompactModesAsync(user.Id, form["compact-livingdex"].FirstOrDefault() == "oui",
-            form["compact-completion"].FirstOrDefault() == "oui");
-        if (!result.Ok)
-        {
-            message = AccountService.AsError(result.Message);
-            return;
-        }
-        RedirectManager.RedirectToCurrentPageWithStatus(result.Message, HttpContext);
     }
 
     /// <summary>Critère et sens envoyés pour une ligne (« tri-ct », « ordre-ct ») ; absents : chaîne vide (tri d'origine).</summary>
