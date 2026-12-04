@@ -868,6 +868,10 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   (`Shared/GamePicker.razor`).
 - Page : `?section=pokedex|dresseurs|objets|rencontres|quetes` (Histoire sans rien), `?filtre=manquants|faits` ; étapes
   groupées par lieu dans l'ordre de l'aventure ; Pokédex et Zarbi en sprites du jeu, comme le living dex.
+  **Survol** (`app.css`, sous `.completion-step`) : l'étape sous la souris ressort, pour ne pas s'y perdre dans les
+  longues listes ; ligne de liste et ligne de chapitre sur fond teinté avec une barre à gauche, case de grille et case du
+  Pokédex avec un contour. Couleur du thème (`--bs-primary` / `--bs-primary-rgb`, redéfinies par Ardoise et Pokédex),
+  jamais un bleu fixe ni `--bs-primary-bg-subtle` (que les thèmes ne redéfinissent pas).
 - **All the Mons** (`LivingDexGame.AllTheMons`, `Services/Cobblemon/AllTheMonsCompletion.cs`, tables
   `AllTheMonsCompletionData.cs` générées par `outils/completion_allthemons.py` sur une instance du modpack) : sur un monde
   Minecraft stocké, une par compte. Deux sections : **Quêtes** (`?section=` vide ; tout le livre de quêtes de FTB Quests,

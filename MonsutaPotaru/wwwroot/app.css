@@ -395,7 +395,10 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .completion-section.selected { border-color: var(--bs-primary); box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .25); }
 .completion-zone { margin: 1rem 0 .25rem; font-size: 1.05rem; }
 .completion-steps { list-style: none; padding: 0; margin: 0; }
-.completion-step { display: flex; align-items: center; gap: .5rem; padding: .2rem 0; border-bottom: 1px solid var(--bs-border-color-translucent); }
+.completion-step { display: flex; align-items: center; gap: .5rem; padding: .2rem .4rem; border-bottom: 1px solid var(--bs-border-color-translucent); }
+/* Survol des étapes (liste, grille, Pokédex, chapitres) : la ligne sous la souris ressort, pour ne pas s'y perdre dans les longues listes. */
+.completion-step:hover, .completion-chapter-head:hover { background: rgba(var(--bs-primary-rgb), .1); box-shadow: inset 3px 0 0 var(--bs-primary); }
+.completion-tile:hover, .completion-dex .livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0 .15rem rgba(var(--bs-primary-rgb), .25); }
 .completion-step .completion-mark { flex: none; width: 1.25rem; text-align: center; font-weight: 700; }
 .completion-step.done .completion-mark { color: var(--bs-success); }
 .completion-step.missing .completion-mark { color: var(--bs-secondary-color); }
@@ -407,7 +410,7 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 
 /* Complétion All the Mons : chapitres repliables (titre, avancement, barre), étapes en liste ou en grille de cases. */
 .completion-chapter-head {
-    display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; padding: .35rem 0;
+    display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; padding: .35rem .4rem;
     border-bottom: 1px solid var(--bs-border-color-translucent);
 }
 .completion-chapter-toggle {
