@@ -249,10 +249,17 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   passe de « Mon compte » (`CheckPasswordAsync`) comptent avec ceux de la connexion ; un seul message pour tout échec, et
   toute connexion ratée répond au bout d'une seconde au moins (`Bank:FailedLoginMinimumMs`), adresse connue ou non.
   Après la connexion, seule une adresse du site est suivie (`IdentityRedirectManager` : pas de `ReturnUrl=//autre.site`).
-- **Mon compte** : Profil, Adresse mail (changée directement, aucun mail envoyé ; 5 essais par heure et par compte, car
-  une adresse prise est refusée en le disant), Mot de passe, Thèmes, Préférences (tris par défaut, voir ci-dessous),
+- **Mon compte** : Profil (une seule page, `Manage/Index.razor`, depuis le 2026-12-04 : pseudo en lecture seule,
+  adresse mail et mot de passe ; avant, trois entrées du menu ; les adresses `/Account/Manage/Email` et
+  `/Account/Manage/ChangePassword` n'existent plus), Thèmes, Préférences (tris par défaut, voir ci-dessous),
   Visibilité, Données personnelles (JSON ; suppression du compte et de tout ce qu'il contient, refusée au dernier
   administrateur). Un changement de mot de passe ou d'adresse **délie les 3DS** du compte (`AccountService.UnlinkConsolesAsync`).
+- **Profil** : adresse mail changée directement (aucun mail envoyé ; 5 essais par heure et par compte, car une adresse
+  prise est refusée en le disant). Deux formulaires statiques dans la page (`change-email`, `change-password`), un seul
+  message en tête (cookie après réussite ou erreur du formulaire envoyé : deux `StatusMessage` liraient deux fois le
+  cookie). **Piège** : les champs d'un `EditForm` portent le nom de la propriété liée (`EmailInput.NewEmail`) ; c'est ce
+  nom que lit `[SupplyParameterFromForm]`. Lui donner un autre `Name` (« Input ») vide tout ce qu'envoie un navigateur,
+  et un test qui poste lui-même `Input.…` passe quand même : `SiteTests` vérifie donc les noms écrits dans la page.
 - Cadre commun des pages du compte (`Account/Shared/ManageLayout.razor`, styles `.manage-layout` dans `app.css`) : le
   menu (`ManageNavMenu.razor`) à la largeur de ses libellés, la page collée à sa droite et prenant tout le reste (choix
   de l'utilisateur, 2026-12-04 : une colonne d'un quart de la largeur laissait trop de vide). Sous 992 px, le menu passe

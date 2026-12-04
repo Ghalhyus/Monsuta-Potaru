@@ -216,7 +216,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             "/", "/transfert", "/collection", "/inventaire", "/inventaire/transfert", "/parc", "/livingdex", "/livingdex/9999", "/rubans", "/rubans/9999", "/completion", "/completion/9999", "/sauvegardes",
             "/sauvegardes/3ds", "/amis", "/joueurs", "/joueurs/Sacha", "/joueurs/Sacha/collection", "/joueurs/Sacha/parc",
             "/joueurs/Sacha/inventaire", "/joueurs/Sacha/livingdex", "/joueurs/Sacha/completion", "/joueurs/Inconnu", "/echanges", "/combats",
-            "/statistiques", "/administration", "/Account/Manage", "/Account/Manage/Email", "/Account/Manage/ChangePassword",
+            "/statistiques", "/administration", "/Account/Manage",
             "/Account/Manage/Themes", "/Account/Manage/Preferences", "/Account/Manage/Visibility", "/Account/Manage/PersonalData",
             "/Account/Manage/DeletePersonalData", "/Account/Pseudo",
         ];
@@ -336,33 +336,46 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         foreach (var box in new[] { "agrandi", "compact-livingdex", "compact-completion", "figes", "contraste" })
             Assert.False(original.QuerySelector($"input[name={box}]")?.HasAttribute("checked") ?? true, box);
 
-        // Adresse mail : mauvais mot de passe, puis la bonne
-        var (_, wrongEmail) = await Submit(browser, "/Account/Manage/Email", "change-email", new Dictionary<string, string>
+        // Profil : pseudo, adresse mail et mot de passe sur une seule page (les anciennes pages n'existent plus)
+        var profile = Parser.ParseDocument(await browser.GetStringAsync("/Account/Manage"));
+        Assert.Equal(["Profil", "Adresse mail", "Mot de passe"], profile.QuerySelectorAll("h2.block-title").Select(h => h.TextContent.Trim()));
+        Assert.Equal(["Profil", "Thèmes", "Préférences", "Visibilité", "Données personnelles"],
+            profile.QuerySelectorAll(".manage-nav .nav-link").Select(a => a.TextContent.Trim()));
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await browser.GetAsync("/Account/Manage/Email")).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await browser.GetAsync("/Account/Manage/ChangePassword")).StatusCode);
+        // Noms des champs tels que la page les écrit (un navigateur n'envoie qu'eux) : ceux que lit le serveur
+        Assert.Equal(["EmailInput.NewEmail", "EmailInput.Password", "PasswordInput.OldPassword", "PasswordInput.NewPassword", "PasswordInput.ConfirmPassword"],
+            profile.QuerySelectorAll("form input[name*='Input.']").Select(i => i.GetAttribute("name")));
+
+        // Adresse mail : mauvais mot de passe (erreur en tête, l'adresse ne change pas), puis la bonne
+        var (_, wrongEmail) = await Submit(browser, "/Account/Manage", "change-email", new Dictionary<string, string>
         {
-            ["Input.NewEmail"] = "sacha2@exemple.fr",
-            ["Input.Password"] = "Faux-mot-de-passe-1",
+            ["EmailInput.NewEmail"] = "sacha2@exemple.fr",
+            ["EmailInput.Password"] = "Faux-mot-de-passe-1",
         });
         Assert.Contains("alert-danger", wrongEmail);
-        var (_, email) = await Submit(browser, "/Account/Manage/Email", "change-email", new Dictionary<string, string>
+        Assert.NotEqual("sacha2@exemple.fr", Parser.ParseDocument(wrongEmail).QuerySelector("#email")?.GetAttribute("value"));
+        var (_, email) = await Submit(browser, "/Account/Manage", "change-email", new Dictionary<string, string>
         {
-            ["Input.NewEmail"] = "sacha2@exemple.fr",
-            ["Input.Password"] = SiteFactory.Password,
+            ["EmailInput.NewEmail"] = "sacha2@exemple.fr",
+            ["EmailInput.Password"] = SiteFactory.Password,
         });
         Assert.Contains("alert-success", email);
+        Assert.Equal("sacha2@exemple.fr", Parser.ParseDocument(email).QuerySelector("#email")?.GetAttribute("value"));
 
         // Mot de passe : l'ancien faux, puis changé (et remis)
-        var (_, wrongPassword) = await Submit(browser, "/Account/Manage/ChangePassword", "change-password", new Dictionary<string, string>
+        var (_, wrongPassword) = await Submit(browser, "/Account/Manage", "change-password", new Dictionary<string, string>
         {
-            ["Input.OldPassword"] = "Faux-mot-de-passe-1",
-            ["Input.NewPassword"] = "Nouveau-mot-2",
-            ["Input.ConfirmPassword"] = "Nouveau-mot-2",
+            ["PasswordInput.OldPassword"] = "Faux-mot-de-passe-1",
+            ["PasswordInput.NewPassword"] = "Nouveau-mot-2",
+            ["PasswordInput.ConfirmPassword"] = "Nouveau-mot-2",
         });
         Assert.Contains("alert-danger", wrongPassword);
-        var (_, changed) = await Submit(browser, "/Account/Manage/ChangePassword", "change-password", new Dictionary<string, string>
+        var (_, changed) = await Submit(browser, "/Account/Manage", "change-password", new Dictionary<string, string>
         {
-            ["Input.OldPassword"] = SiteFactory.Password,
-            ["Input.NewPassword"] = "Nouveau-mot-2",
-            ["Input.ConfirmPassword"] = "Nouveau-mot-2",
+            ["PasswordInput.OldPassword"] = SiteFactory.Password,
+            ["PasswordInput.NewPassword"] = "Nouveau-mot-2",
+            ["PasswordInput.ConfirmPassword"] = "Nouveau-mot-2",
         });
         Assert.Contains("alert-success", changed);
 

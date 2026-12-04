@@ -58,8 +58,7 @@ public class BreadcrumbsTests
     [InlineData("Account/Register", "Inscription")]
     [InlineData("Account/Pseudo", "Choix du pseudo")]
     [InlineData("Account/AccessDenied", "Accès refusé")]
-    [InlineData("Account/Manage/Email", "Mon compte › Adresse mail")]
-    [InlineData("Account/Manage/ChangePassword", "Mon compte › Mot de passe")]
+    [InlineData("Account/Manage/Email", "Mon compte")] // fusionnée dans « Profil » : page inconnue
     [InlineData("Account/Manage/Visibility", "Mon compte › Visibilité")]
     [InlineData("Account/Manage/PersonalData", "Mon compte › Données personnelles")]
     public void For_FollowsTheMenu(string? url, string expected) => Assert.Equal(expected, Labels(url));

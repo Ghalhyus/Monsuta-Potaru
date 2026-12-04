@@ -1,16 +1,25 @@
 ﻿@page "/Account/Manage"
 
+@using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Identity
 @using MonsutaPotaru.Data
+@using MonsutaPotaru.Services
 
 @inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject AccountService Accounts
 @inject IdentityUserAccessor UserAccessor
+@inject IdentityRedirectManager RedirectManager
 
 <PageTitle>Profil</PageTitle>
 
+@* Profil, adresse mail et mot de passe réunis (avant : trois pages du menu du compte) : trois blocs, deux formulaires
+   statiques (« change-email », « change-password ») ; leurs champs portent le nom de la propriété liée
+   (« EmailInput.NewEmail », « PasswordInput.OldPassword ») : c'est celui que lit SupplyParameterFromForm (lui donner un
+   autre Name et il ne reçoit plus rien). Un seul message, en tête : celui du cookie après un changement réussi, ou l'erreur du formulaire
+   envoyé (deux StatusMessage liraient deux fois le même cookie). *@
 <Block Title="Profil">
-    <StatusMessage />
-
+    <StatusMessage Message="@message" />
     <div class="row">
         <div class="col-xl-6">
             <div class="form-floating mb-3">
@@ -18,28 +27,144 @@
                 <label for="username" class="form-label">Pseudo</label>
                 <div class="form-text">Affiché sur le site et sur ta 3DS. Il ne change plus.</div>
             </div>
-            <div class="form-floating mb-3">
-                <input type="text" value="@email" id="email" class="form-control" placeholder="adresse mail" disabled />
-                <label for="email" class="form-label">Adresse mail</label>
-                <div class="form-text">Pour te connecter ; jamais affichée aux autres. <a href="Account/Manage/Email">La changer</a></div>
-            </div>
+        </div>
+    </div>
+</Block>
+
+<Block Title="Adresse mail">
+    <div class="row">
+        <div class="col-xl-6">
+            <p>C'est avec elle que tu te connectes. Le site n'y envoie jamais rien et ne la montre à personne.</p>
+            <EditForm Model="EmailInput" FormName="change-email" OnValidSubmit="OnEmailSubmitAsync" method="post">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" role="alert" />
+                <div class="form-floating mb-3">
+                    <input type="text" value="@email" id="email" class="form-control" placeholder="adresse mail" disabled />
+                    <label for="email" class="form-label">Adresse actuelle</label>
+                </div>
+                <div class="form-floating mb-3">
+                    <InputText @bind-Value="EmailInput.NewEmail" id="EmailInput.NewEmail" class="form-control" autocomplete="email" aria-required="true" placeholder="nom@exemple.fr" />
+                    <label for="EmailInput.NewEmail" class="form-label">Nouvelle adresse</label>
+                    <ValidationMessage For="() => EmailInput.NewEmail" class="text-danger" />
+                </div>
+                <div class="form-floating mb-3">
+                    <InputText type="password" @bind-Value="EmailInput.Password" id="EmailInput.Password" class="form-control" autocomplete="current-password" aria-required="true" placeholder="mot de passe" />
+                    <label for="EmailInput.Password" class="form-label">Mot de passe</label>
+                    <ValidationMessage For="() => EmailInput.Password" class="text-danger" />
+                </div>
+                <button type="submit" class="btn btn-primary">Changer d'adresse</button>
+            </EditForm>
+        </div>
+    </div>
+</Block>
+
+<Block Title="Mot de passe">
+    <div class="row">
+        <div class="col-xl-6">
+            <EditForm Model="PasswordInput" FormName="change-password" OnValidSubmit="OnPasswordSubmitAsync" method="post">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" role="alert" />
+                <div class="form-floating mb-3">
+                    <InputText type="password" @bind-Value="PasswordInput.OldPassword" id="PasswordInput.OldPassword" class="form-control" autocomplete="current-password" aria-required="true" placeholder="mot de passe actuel" />
+                    <label for="PasswordInput.OldPassword" class="form-label">Mot de passe actuel</label>
+                    <ValidationMessage For="() => PasswordInput.OldPassword" class="text-danger" />
+                </div>
+                <div class="form-floating mb-3">
+                    <InputText type="password" @bind-Value="PasswordInput.NewPassword" id="PasswordInput.NewPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="nouveau mot de passe" />
+                    <label for="PasswordInput.NewPassword" class="form-label">Nouveau mot de passe</label>
+                    <div class="form-text">Au moins @AccountService.PasswordMinLength caractères, avec une majuscule, une minuscule, un chiffre et un caractère spécial.</div>
+                    <ValidationMessage For="() => PasswordInput.NewPassword" class="text-danger" />
+                </div>
+                <div class="form-floating mb-3">
+                    <InputText type="password" @bind-Value="PasswordInput.ConfirmPassword" id="PasswordInput.ConfirmPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="nouveau mot de passe" />
+                    <label for="PasswordInput.ConfirmPassword" class="form-label">Confirmer le nouveau mot de passe</label>
+                    <ValidationMessage For="() => PasswordInput.ConfirmPassword" class="text-danger" />
+                </div>
+                <button type="submit" class="btn btn-primary">Changer de mot de passe</button>
+            </EditForm>
         </div>
     </div>
 </Block>
 
 @code {
+    private string? message;
+    private ApplicationUser? user;
     private string? username;
     private string? email;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
+    // Null pendant l'envoi de l'autre formulaire (ou de celui-ci) : créés dans OnInitializedAsync.
+    [SupplyParameterFromForm(FormName = "change-email")]
+    private EmailModel EmailInput { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "change-password")]
+    private PasswordModel PasswordInput { get; set; } = default!;
+
     protected override async Task OnInitializedAsync()
     {
-        var user = await UserAccessor.GetRequiredUserAsync(HttpContext);
+        EmailInput ??= new();
+        PasswordInput ??= new();
+        user = await UserAccessor.GetRequiredUserAsync(HttpContext);
         if (user is null)
             return; // redirigé : compte supprimé
         username = await UserManager.GetUserNameAsync(user);
         email = await UserManager.GetEmailAsync(user);
+    }
+
+    private async Task OnEmailSubmitAsync()
+    {
+        if (user is null)
+            return; // compte supprimé : page redirigée
+        await ShowResultAsync(await Accounts.ChangeEmailAsync(user, EmailInput.NewEmail, EmailInput.Password), user);
+    }
+
+    private async Task OnPasswordSubmitAsync()
+    {
+        if (user is null)
+            return; // compte supprimé : page redirigée
+        // Mot de passe actuel vérifié en comptant les échecs (blocage partagé avec la connexion) ; 3DS déliées.
+        await ShowResultAsync(await Accounts.ChangePasswordAsync(user, PasswordInput.OldPassword, PasswordInput.NewPassword), user);
+    }
+
+    /// <summary>Erreur affichée en tête de page ; réussite : connexion rafraîchie, page rechargée avec le message.</summary>
+    private async Task ShowResultAsync(AccountResult result, ApplicationUser account)
+    {
+        if (!result.Ok)
+        {
+            message = AccountService.AsError(result.Message);
+            return;
+        }
+
+        await SignInManager.RefreshSignInAsync(account);
+        RedirectManager.RedirectToCurrentPageWithStatus(result.Message, HttpContext);
+    }
+
+    private sealed class EmailModel
+    {
+        [Required(ErrorMessage = "La nouvelle adresse est obligatoire.")]
+        [EmailAddress(ErrorMessage = "Adresse mail invalide.")]
+        public string NewEmail { get; set; } = "";
+
+        [Required(ErrorMessage = "Le mot de passe est obligatoire.")]
+        [DataType(DataType.Password)]
+        public string Password { get; set; } = "";
+    }
+
+    private sealed class PasswordModel
+    {
+        [Required(ErrorMessage = "Le mot de passe actuel est obligatoire.")]
+        [DataType(DataType.Password)]
+        public string OldPassword { get; set; } = "";
+
+        [Required(ErrorMessage = "Le nouveau mot de passe est obligatoire.")]
+        [StringLength(100, ErrorMessage = "Le mot de passe doit faire de {2} à {1} caractères.", MinimumLength = AccountService.PasswordMinLength)]
+        [DataType(DataType.Password)]
+        public string NewPassword { get; set; } = "";
+
+        [DataType(DataType.Password)]
+        [Compare("NewPassword", ErrorMessage = "Les deux mots de passe ne correspondent pas.")]
+        public string ConfirmPassword { get; set; } = "";
     }
 }

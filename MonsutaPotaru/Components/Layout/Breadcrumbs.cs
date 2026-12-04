@@ -122,8 +122,6 @@ public static class Breadcrumbs
         crumbs.AddRange(section switch
         {
             "" => [new Crumb("Profil", null)],
-            "email" => [new Crumb("Adresse mail", null)],
-            "changepassword" => [new Crumb("Mot de passe", null)],
             "themes" => [new Crumb("Thèmes", null)],
             "preferences" => [new Crumb("Préférences", null)],
             "visibility" => [new Crumb("Visibilité", null)],
