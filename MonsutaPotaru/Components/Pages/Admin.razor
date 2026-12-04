@@ -1,4 +1,4 @@
-@page "/administration"
+﻿@page "/administration"
 @attribute [Authorize(Roles = SiteRoles.Admin)]
 @using System.Security.Claims
 @using Microsoft.AspNetCore.Authorization
@@ -8,16 +8,17 @@
 @inject DebugService Debug
 @inject NavigationManager Navigation
 
-<PageTitle>Administration</PageTitle>
+<PageTitle>Général</PageTitle>
 
-@* Réservée aux administrateurs (SiteRoles). Onglet « Général » : code d'invitation, mode debug, rôles des comptes ; chaque
+@* Administration → Général, réservée aux administrateurs (SiteRoles ; la rubrique a aussi « Gestion des droits »,
+   AccessRights.razor). Onglet « Général » : code d'invitation, mode debug, rôles des comptes ; chaque
    action revérifie le rôle en base (AdminService) : le cookie de connexion peut garder un rôle retiré pendant quelques
    minutes. Onglet « Échecs » (?onglet=echecs) : équilibrage des équipes d'échecs (ChessBalanceTables), avec ou sans
    les brouillons (&brouillons=oui). Onglet « Brouillons d'échecs » (?onglet=brouillons-echecs) : équipes proposées,
    jamais jouées (ChessTeamDrafts). Onglet « Sauvegardes » (?onglet=sauvegardes) : libérer une partie stockée par un
    autre compte (AdminStoredSaves). *@
 
-<PageHeader Title="Administration" Icon="bi-lock-nav-menu" />
+<PageHeader Title="Général" Icon="bi-lock-nav-menu" />
 
 @if (message is not null)
 {

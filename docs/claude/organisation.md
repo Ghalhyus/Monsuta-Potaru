@@ -15,7 +15,11 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Shared/WorldFolderPicker.razor` | Bouton « choisir le dossier du monde » (« Mes sauvegardes ») : reçoit du navigateur les seuls fichiers utiles, les fait revérifier |
 | `MonsutaPotaru/Services/AdminService.cs` | Administration : rôles (donner, retirer, garde-fous), liste des comptes, code d'invitation (lecture, régénération), initialisation au démarrage (code, premier administrateur) |
 | `MonsutaPotaru/Services/DebugService.cs` | Mode debug d'un administrateur : comptes actifs en mémoire (`DebugMode`, coupé à la déconnexion), argent ajouté (montants fixes, journal), parc agrandi ou réduit gratuitement |
-| `MonsutaPotaru/Components/Pages/Admin.razor` | Page « Administration » : onglet « Général » (code d'invitation, mode debug, comptes et rôles), onglet « Échecs » (équilibrage, avec ou sans les brouillons) et onglet « Brouillons d'échecs » |
+| `MonsutaPotaru/Services/SiteMenus.cs` | Les menus principaux et leurs pages (clé, nom, adresse, icône, onglet d'un autre joueur, pastille) : dessinés par les deux menus, réglés dans « Gestion des droits » ; page du menu dont relève une adresse (`PagesFor`) |
+| `MonsutaPotaru/Services/MenuRightsService.cs` | Droits des menus (`MenuRights` : fermés aux joueurs, cachés aux visiteurs ; `MenuAudience`), gardés en base (`SiteSettings`, JSON) et en mémoire, enregistrés par un administrateur, événement `Changed` |
+| `MonsutaPotaru/Components/Pages/AccessRights.razor` | Page « Gestion des droits » (Administration) : une section par menu principal, une case par menu pour les joueurs et pour les visiteurs, « Enregistrer » / « Annuler » (`MenuRightsTests`) |
+| `MonsutaPotaru/Components/Layout/MenuGate.razor` | Ferme la page affichée si son menu est interdit (« Page fermée » ; visiteur : connexion), en direct quand les droits changent (`MenuRightsTests`) |
+| `MonsutaPotaru/Components/Pages/Admin.razor` | Page « Général » (Administration) : onglet « Général » (code d'invitation, mode debug, comptes et rôles), onglet « Échecs » (équilibrage, avec ou sans les brouillons) et onglet « Brouillons d'échecs » |
 | `MonsutaPotaru/Services/PlayerService.cs` | Multijoueurs : recherche par pseudo, joueur consultable selon sa visibilité et le lien avec le visiteur, visibilité du profil |
 | `MonsutaPotaru/Services/FriendService.cs` | Amis : code ami, demandes (par pseudo ou par code), acceptation, refus, annulation, retrait, listes, compteur du menu |
 | `MonsutaPotaru/Components/Pages/Friends.razor` | « Multijoueurs » → « Amis » : onglets Amis (recherche, retrait) et Demandes (code ami, reçues, envoyées) |
@@ -88,8 +92,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Shared/Block.razor` | Partie titrée d'une page, avec son aide en infobulle et ses actions (panneau blanc dans le thème Ardoise) ; repliable (`Collapsible`, `Collapsed`) |
 | `MonsutaPotaru/Components/Shared/HelpTip.razor` | Infobulle d'aide : icône « ? », bulle ouverte d'un clic (élément `details`, refermé par `wwwroot/js/app.js`) |
 | `MonsutaPotaru/Components/Layout/ArdoiseLayout.razor` | Cadre du thème Ardoise (choisi par `MainLayout`) : menu repliable (le compte en bas, `ArdoiseLayoutTests`), barre du haut (fil d'Ariane, Pokédollars, menu du compte) |
-| `MonsutaPotaru/Components/Layout/SiteMenuBase.cs` | Commun aux menus (`NavMenu`, `ArdoiseLayout`) : adresse de la page, solde, demandes reçues en direct, rubriques ouvertes (`SiteMenusTests`) |
-| `MonsutaPotaru/Components/Layout/WalletLink.razor` | Porte-monnaie de la barre du haut (tous les thèmes), tenu à jour en direct |
+| `MonsutaPotaru/Components/Layout/SiteMenuBase.cs` | Commun aux menus (`NavMenu`, `ArdoiseLayout`) : adresse de la page, solde, demandes reçues en direct, rubriques ouvertes, menus et pages affichés selon les droits (`SiteMenusTests`) |
+| `MonsutaPotaru/Components/Layout/WalletLink.razor` | Porte-monnaie de la barre du haut (tous les thèmes), tenu à jour en direct ; sans lien si « Banque d'objets » est fermée |
 | `MonsutaPotaru/Components/Layout/Breadcrumbs.cs` | Fil d'Ariane du thème Ardoise, déduit de l'adresse de la page (`BreadcrumbsTests`) |
 | `MonsutaPotaru/Data/SiteSetting.cs` | Table des réglages du site (code d'invitation) et rôles des comptes (`SiteRoles`) |
 | `MonsutaPotaru/Services/AccountService.cs` | Comptes : règles du pseudo, inscription, connexion par l'adresse (blocage après 5 échecs), choix du pseudo des anciens comptes, changement d'adresse ; réglages d'Identity, messages d'Identity en français |
@@ -194,6 +198,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `deploy/sons-serveur.cmd` (`sons-serveur.ps1`) | Envoie les musiques (`images/sons/*.mp3` : animation d'échange, combats) dans les images du serveur, par SSH |
 | `MonsutaPotaru.Tests/AllTheMonsLivingDexTests.cs` | Living dex All the Mons : cases de chaque mode (Méga de Légendes Z-A, formes et espèces du modpack, ce que Cobblemon n'a pas), images versionnées, formes de Cobblemon lues comme celles de PKHeX, création sur un monde seulement, comptage de l'équipe et du PC |
 | `MonsutaPotaru.Tests/AllTheMonsCompletionTests.cs` | Complétion All the Mons : tables du modpack, lecteur SNBT, succès et quêtes gardés (équipe ou groupe FTB), étapes lues dans le vrai monde, poids par étape, service ; pages dans `CompletionPagesTests` |
+| `MonsutaPotaru.Tests/MenuRightsTests.cs` | « Gestion des droits » : catalogue des menus (`PagesFor`), droits gardés en base, pages fermées (`MenuGate`), page de réglage, onglets d'un joueur, bouton de l'accueil, Pokédollars ; menus dans `SiteMenusTests`, API 3DS et pages du site entier dans `SiteTests` |
 | `MonsutaPotaru.Tests/ParkMapTests.cs` | Carte du parc : ce que `parc.js` lit, zone « Départ » dans la carte, chaque case libre accessible |
 | `MonsutaPotaru.Tests/js/parc-modele.test.mjs` | Tests Node de `parc-modele.js` sur les vraies cartes (cases libres, eau et lave libres, écume, sommets, chemins de chaque façon de se déplacer, endroits au hasard), tirage à graine, caractère, humeur, nuit |
 | `MonsutaPotaru.Tests/ParcJsTests.cs` | Lance les tests Node du parc (`node --test`) et écrit leur couverture en LCOV (`TestResults/parc-js.lcov`, lue par SonarCloud) |

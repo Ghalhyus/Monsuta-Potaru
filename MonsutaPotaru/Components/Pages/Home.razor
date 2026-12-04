@@ -1,4 +1,6 @@
-@page "/"
+﻿@page "/"
+@using MonsutaPotaru.Services
+@inject MenuRightsService RightsStore
 
 <PageTitle>Monsuta Potaru</PageTitle>
 
@@ -9,7 +11,11 @@
     <Actions>
         <AuthorizeView>
             <Authorized>
-                <a class="btn btn-primary btn-lg" href="transfert">Déposer ou retirer des Pokémon</a>
+                @* Seulement si « Dépôt / Retrait » est ouvert à ce compte (« Gestion des droits »). *@
+                @if (depositOpen)
+                {
+                    <a class="btn btn-primary btn-lg" href="transfert">Déposer ou retirer des Pokémon</a>
+                }
             </Authorized>
             <NotAuthorized>
                 <a class="btn btn-primary" href="Account/Login">Se connecter</a>
@@ -29,3 +35,15 @@
     <p>Tous les Pokémon de tes sauvegardes stockées apparaissent aussi dans « Ma collection ».</p>
     <p class="text-muted small">Jeux actuellement testés : Pokémon Noir 2 / Blanc 2. Une copie de la sauvegarde avant/après chaque validation est conservée sur le serveur.</p>
 </Block>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool depositOpen;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var audience = MenuRights.AudienceOf(AuthState is null ? null : (await AuthState).User);
+        depositOpen = (await RightsStore.CurrentAsync()).Allows(audience, "depot-retrait");
+    }
+}

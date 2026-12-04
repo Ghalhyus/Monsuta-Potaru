@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Bunit;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +31,7 @@ public abstract class PageTestContext : BunitContext
         Services.AddLogging();
         Services.AddSingleton<PokemonInfo>();
         Services.AddScoped<AdminService>();
+        Services.AddSingleton<MenuRightsService>();
         Services.AddScoped<PreferencesService>();
         Services.AddSingleton<DebugMode>();
         Services.AddScoped<DebugService>();
@@ -89,9 +90,10 @@ public abstract class PageTestContext : BunitContext
     {
         var auth = AddAuthorization();
         auth.SetAuthorized(userId);
-        auth.SetClaims(new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Name, userId));
+        // Rôles avant les autres revendications : SetRoles remplace celles déjà posées (l'identifiant du compte disparaissait).
         if (roles.Length > 0)
             auth.SetRoles(roles);
+        auth.SetClaims(new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Name, userId));
     }
 
     /// <summary>

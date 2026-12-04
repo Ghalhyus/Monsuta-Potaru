@@ -1,0 +1,64 @@
+@implements IDisposable
+@using MonsutaPotaru.Components.Account.Shared
+@using MonsutaPotaru.Services
+@inject MenuRightsService RightsStore
+@inject NavigationManager Navigation
+
+@* Ferme une page dont le menu est interdit (« Gestion des droits », SiteMenus.PagesFor) : la page n'est pas créée du tout,
+   donc aucune de ses actions ne peut être lancée, même avec son adresse tapée à la main. Un joueur lit qu'elle est
+   fermée ; un visiteur sans compte est envoyé à la connexion. Les administrateurs voient tout. Les droits changés
+   pendant qu'une page est affichée s'appliquent tout de suite (MenuRightsService.Changed). *@
+@if (allowed == true)
+{
+    @ChildContent
+}
+else if (allowed == false && audience == MenuAudience.Visitors)
+{
+    <RedirectToLogin />
+}
+else if (allowed == false)
+{
+    <PageTitle>Page fermée</PageTitle>
+    <PageHeader Title="Page fermée" Icon="bi-lock-nav-menu">
+        <Description>@ClosedMessage</Description>
+    </PageHeader>
+}
+
+@code {
+    public const string ClosedMessage = "Cette page n'est pas ouverte aux joueurs pour l'instant.";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private MenuAudience audience = MenuAudience.Visitors;
+    private bool? allowed; // null : droits pas encore relus, rien d'affiché (la page n'est pas créée avant)
+
+    protected override async Task OnInitializedAsync()
+    {
+        audience = MenuRights.AudienceOf(AuthState is null ? null : (await AuthState).User);
+        RightsStore.Changed += OnRightsChanged;
+    }
+
+    // Relu à chaque page (MainLayout rend la nouvelle page à travers ce composant).
+    // Remis à null d'abord : si la lecture des droits devait attendre la base, la nouvelle page ne serait pas créée avant.
+    protected override async Task OnParametersSetAsync()
+    {
+        allowed = null;
+        await CheckAsync();
+    }
+
+    private async Task CheckAsync()
+    {
+        var rights = await RightsStore.CurrentAsync();
+        allowed = rights.AllowsUrl(audience, Navigation.ToBaseRelativePath(Navigation.Uri));
+    }
+
+    private void OnRightsChanged() => InvokeAsync(async () =>
+    {
+        await CheckAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => RightsStore.Changed -= OnRightsChanged;
+}

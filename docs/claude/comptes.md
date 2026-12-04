@@ -63,11 +63,12 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   commentaires, textes, README). Seul thème à cadre propre (`ArdoiseLayout`, choisi par `MainLayout` via la valeur en
   cascade `SiteTheme` de `Routes.razor`) : un lien ou une rubrique ajoutés au menu vont dans `NavMenu` **et**
   `ArdoiseLayout`, une nouvelle page dans `Breadcrumbs.For` (sinon fil d'Ariane vide), un compteur dans `SiteMenuBase`.
-- **Rubriques du menu** (2026-11-09) : Mes Pokémon, Inventaire, Défis, Multijoueurs, Sauvegardes, dans cet ordre, entre
-  Accueil et Administration. Une page ajoutée va dans sa rubrique des deux menus, dans la propriété « ouverte »
-  (`pokemonOpen`, `inventoryOpen`, `challengesOpen`, `playersOpen`, `savesOpen` : `IsOn` compare le premier segment de
-  l'adresse, donc `joueurs/x/inventaire` ouvre Multijoueurs, pas Inventaire), dans `Breadcrumbs.For` (« Rubrique › Page »,
-  la rubrique sans lien) et dans `SiteMenusTests`. Une rubrique sans page à elle n'a pas de lien.
+- **Rubriques du menu** (2026-11-09) : Mes Pokémon, Inventaire, Défis, Multijoueurs, Mini-jeux, Sauvegardes, dans cet
+  ordre, entre Accueil et Administration (rubrique : Général, Gestion des droits). Depuis le 2026-12-04, les deux menus
+  se dessinent d'après `SiteMenus` (« Gestion des droits » ci-dessous) : une page ajoutée va dans le catalogue, dans
+  `Breadcrumbs.For` (« Rubrique › Page », la rubrique sans lien) et dans `SiteMenusTests`. Rubrique ouverte d'elle-même :
+  `IsSectionOn` compare le premier segment de l'adresse aux adresses de ses pages, donc `joueurs/x/inventaire` ouvre
+  Multijoueurs, pas Inventaire. Une rubrique sans page à elle n'a pas de lien.
 - **Tests du fil d'Ariane** (`BreadcrumbsTests`) : une ligne par page dans `For_FollowsTheMenu` (libellés) et, pour une
   page à plusieurs étapes, ses liens dans `For_LinksBackToTheParentPages`. Une rubrique seule (`mini-jeux`) donne un fil
   vide sans planter. Test de mutation du 2026-11-29 : 83,7 % → 100 %. `Split('?', '#')` (signalé S3220 par SonarCloud)
@@ -98,6 +99,44 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   de `SiteMenuBase`). Une entrée ajoutée au compte va dans les deux, et dans `NavMenu`. Menu replié, ses pages s'ouvrent
   vers le haut (`bottom: 0`), pas sous le bord de la fenêtre. Tests : `ArdoiseLayoutTests`.
 - Test du menu replié : cookie `menu=replie` ; le survol d'une rubrique ne se vérifie qu'avec `computer` `hover` + capture.
+
+## Gestion des droits (2026-12-04)
+- Page `/administration/droits` (`Pages/AccessRights.razor`), dans la rubrique « Administration » du menu (devenue
+  rubrique : « Général » = l'ancienne page `/administration`, titre « Général », fil « Administration › Général »).
+- **Catalogue** : `Services/SiteMenus.cs` (`SiteMenus.Sections`, clés uniques, ordre du menu). Les deux menus se dessinent
+  d'après lui (boucles et petits `RenderFragment` dans `NavMenu` et `ArdoiseLayout`) : une page ajoutée au menu va dans le
+  catalogue (clé, nom, adresse, icône, `PlayerTab`, `BadgeTitle`), sa pastille dans `SiteMenuBase.BadgeOf`, son fil dans
+  `Breadcrumbs.For` (`MenuRightsTests.Catalogue_…` vérifie les noms). Accueil, Administration et le menu du compte
+  (paramètres, Statistiques) n'y sont pas : toujours ouverts.
+- **Droits** (`MenuRights`, `MenuRightsService`, singleton) : choix de l'utilisateur, **un réglage pour tous** les comptes
+  Standard (colonne « Joueurs ») et un pour les visiteurs sans compte ; administrateurs : tout (`MenuAudience` lu dans le
+  cookie, `MenuRights.AudienceOf`). Gardés dans `SiteSettings` (clé `MenuRights`, JSON `{"joueurs":[…],"visiteurs":[…]}`,
+  **seuls les refus** : rien écrit = tout ouvert, un menu ajouté au site est ouvert ; pas de migration), lus une fois puis
+  en mémoire. Enregistrement : `SaveAsync` revérifie le rôle en base, ignore les clés inconnues, puis `Changed` : menus,
+  `MenuGate`, onglets et Pokédollars se mettent à jour tout de suite.
+- Un menu principal décoché ferme ses pages **sans changer leur case** (`IsChecked` : la case ; `Allows` : la case et
+  celle du menu principal). Une rubrique sans page ouverte disparaît (`Shows`).
+- **Page fermée** : `Layout/MenuGate.razor`, autour de `PseudoGuard` dans les deux branches de `MainLayout`. La page n'est
+  pas créée (ses actions ne peuvent pas être lancées) ; joueur : « Page fermée » ; visiteur : `RedirectToLogin`. Adresse →
+  pages du menu : `SiteMenus.PagesFor` (plus long début d'adresse ; `joueurs/x/onglet` : « Rechercher un joueur » **et**
+  la page de l'onglet). `allowed` reste null tant que les droits ne sont pas relus : sinon la nouvelle page serait créée
+  un instant avant d'être fermée.
+- Ce qui suit les menus : onglets de `PlayerHeader`, bouton « Déposer ou retirer » de l'accueil, liens « Rejoindre une
+  partie » de la connexion (un jeu caché aux visiteurs renverrait à la connexion, en boucle), lien des Pokédollars
+  (`WalletLink`, sans lien si « Banque d'objets » est fermée), API 3DS (`docs/claude/synchronisation-3ds.md`). Les liens
+  écrits dans le texte des pages (Statistiques → Échecs) mènent à « Page fermée ».
+- Visiteurs : leur colonne ne règle que ce que montre le menu ; une page qui demande un compte envoie toujours à la
+  connexion (choix de l'utilisateur).
+- Page : une section (`Block`) par menu principal, un tableau `table.droits` (ligne du menu principal en gras, puis ses
+  pages), cases `#droit-joueurs-<clé>` / `#droit-visiteurs-<clé>` ; **rien d'appliqué avant « Enregistrer »** (choix de
+  l'utilisateur), « Annuler » revient aux droits enregistrés, « Modifications non enregistrées. » tant qu'ils diffèrent.
+  Noms des menus en `<td>` (pas `<th>`) : Ardoise n'ôte la bordure que sous les `td` de la dernière ligne.
+  Tableau directement dans un `Block Flush` : la règle d'Ardoise retire le cadre par `border-width: 0`, pas `border: 0`
+  (qui remettait la couleur du cadre à celle du texte, héritée par les cellules : lignes noires entre les rangées).
+- Tests : `MenuRightsTests`, `SiteMenusTests` (menus), `SiteTests.ClosedMenus_CloseTheirPages_AndThe3dsApi` (remet tout
+  ouvert et retire ses administrateurs : la classe partage le site). Dans `PageTestContext.SignIn`, `SetRoles` passe avant
+  `SetClaims` (sinon l'identifiant du compte disparaissait) ; se connecter **avant** de lire un service (bUnit refuse
+  ensuite d'en enregistrer).
 
 ## Préférences : tris par défaut (2026-11-08)
 - Page `Manage/Preferences.razor` (« Préférences », après Thèmes), formulaire statique : des `<select>` HTML simples
@@ -241,8 +280,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   doit les écraser explicitement.
 - **Menu en rubriques**, le même dans les deux menus (`NavMenu`, `ArdoiseLayout`) : Accueil ; Mes Pokémon (Ma collection,
   Parc, Dépôt / Retrait, Échange interne) ; Inventaire (Banque d'objets, Transfert d'inventaire) ; Défis (Living dex) ;
-  Multijoueurs (Rechercher un joueur, Amis, Échange, Combat) ; Sauvegardes (Mes sauvegardes, Synchronisation 3DS) ;
-  Administration (administrateurs seulement). Chaque rubrique est fermée et s'ouvre d'elle-même sur l'une de ses pages
+  Multijoueurs (Rechercher un joueur, Amis, Échange, GTS, Combat) ; Mini-jeux (Échecs, Cache-cache) ; Sauvegardes (Mes
+  sauvegardes, Synchronisation 3DS) ; Administration (Général, Gestion des droits ; administrateurs seulement). Menus et
+  pages viennent de `Services/SiteMenus.cs` ; ne s'affichent que ceux ouverts au compte (voir « Administration »). Chaque rubrique est fermée et s'ouvre d'elle-même sur l'une de ses pages
   (`SiteMenuBase`, `pokemonOpen`…), puis d'un clic. Le nom d'une page est le même dans le menu, son titre et le fil
   d'Ariane ; les adresses n'ont pas changé (`/transfert`, `/inventaire`, `/livingdex`, `/echanges`, `/combats`).
 - Compteurs du menu (demandes reçues) : `Components/Layout/SiteMenuBase.cs`, communs aux deux menus. Le total des
@@ -259,8 +299,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
 
 Rôles Identity **exclusifs** (`Data/SiteSetting.cs`, `SiteRoles`, créés avec la base, identifiants fixes) : **Standard**
-pour tous, **Administrateur** en plus pour ceux qui gèrent le site. Page `/administration` (`Components/Pages/Admin.razor`,
-lien du menu pour les seuls administrateurs ; les autres lisent « Accès refusé »), en quatre onglets : « Général » (tout
+pour tous, **Administrateur** en plus pour ceux qui gèrent le site. Rubrique « Administration » du menu (administrateurs
+seulement ; les autres lisent « Accès refusé ») : « Gestion des droits » (dernier point) et « Général », page
+`/administration` (`Components/Pages/Admin.razor`) en quatre onglets : « Général » (tout
 ce qui suit, sauf les trois derniers points), « Échecs » (`?onglet=echecs`), « Brouillons d'échecs »
 (`?onglet=brouillons-echecs`) et « Sauvegardes » (`?onglet=sauvegardes`) :
 
@@ -307,3 +348,15 @@ ce qui suit, sauf les trois derniers points), « Échecs » (`?onglet=echecs`), 
   modifié peut prendre le nom et l'ID de dresseur d'un autre) se cherche par nom de dresseur, ID ou pseudo, puis se
   **libère** : retirée de ce compte avec ses Pokémon (copie de sécurité), trace de modification du site effacée
   (`StoredSaveService.ReleaseForAdminAsync`).
+- **Gestion des droits** (`/administration/droits`, `Components/Pages/AccessRights.razor`, `Services/MenuRightsService.cs`,
+  `Services/SiteMenus.cs`) : une section par menu principal, une case par menu (principal et pages) pour les **joueurs**
+  (tous les comptes Standard) et pour les **visiteurs** sans compte ; les administrateurs voient tout. Appliqué par
+  « Enregistrer » (« Annuler » revient aux droits enregistrés), tout de suite pour les joueurs connectés. Un menu
+  principal décoché ferme ses pages (qui gardent leur case) ; une rubrique sans page ouverte disparaît. Joueurs : une page
+  fermée quitte le menu et se ferme même par son adresse (`Layout/MenuGate.razor` : « Page fermée »), l'onglet du même nom
+  chez les autres joueurs aussi, « Rechercher un joueur » ferme toutes leurs pages, « Synchronisation 3DS » refuse aussi
+  la console (403) ; les pastilles d'une page fermée ne comptent plus. Visiteurs : seulement ce que montre le menu (une
+  page qui demande un compte envoie toujours à la connexion) ; Échecs et Cache-cache cachés se ferment aussi pour eux, et
+  la connexion ne propose plus de les rejoindre. Accueil, Administration et le menu du compte restent ouverts. Gardé en
+  base (`SiteSettings`, clé `MenuRights`, en JSON : seuls les refus ; rien = tout ouvert) ; chaque enregistrement
+  revérifie le rôle.

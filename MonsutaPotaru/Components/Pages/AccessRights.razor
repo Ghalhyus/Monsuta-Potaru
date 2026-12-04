@@ -1,0 +1,175 @@
+@page "/administration/droits"
+@attribute [Authorize(Roles = SiteRoles.Admin)]
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using MonsutaPotaru.Data
+@using MonsutaPotaru.Services
+@inject MenuRightsService RightsStore
+
+<PageTitle>Gestion des droits</PageTitle>
+
+@* Administration → Gestion des droits : menus ouverts aux joueurs (comptes Standard) et affichés aux visiteurs sans compte,
+   une section par menu principal (SiteMenus), une case par menu et par public. Chaque case est indépendante, sauf celle
+   d'un menu principal : décochée, elle grise ses pages (qui gardent leur valeur). Rien n'est appliqué avant
+   « Enregistrer » (MenuRightsService.SaveAsync, qui revérifie le rôle) ; « Annuler » revient aux droits enregistrés. *@
+
+<PageHeader Title="Gestion des droits" Icon="bi-lock-nav-menu">
+    <Help>
+        <p>Choisis les menus que voient les joueurs (comptes Standard) et les visiteurs sans compte. Les administrateurs voient toujours tout.</p>
+        <ul>
+            <li>Un menu principal décoché ferme toutes ses pages ; leurs cases gardent leur valeur pour le jour où tu le recoches.</li>
+            <li>Joueurs : une page décochée disparaît du menu et se ferme, même par son adresse. L'onglet du même nom chez les autres joueurs aussi, et « Synchronisation 3DS » ferme aussi l'envoi depuis la console.</li>
+            <li>Visiteurs : seulement ce que montre le menu ; une page qui demande un compte envoie toujours à la connexion. Échecs et Cache-cache décochés se ferment aussi pour eux.</li>
+            <li>Accueil, Administration et le menu du compte restent toujours ouverts.</li>
+        </ul>
+    </Help>
+    <Actions>
+        @SaveButtons
+    </Actions>
+</PageHeader>
+
+@if (message is not null)
+{
+    <div class="alert @(messageIsError ? "alert-danger" : "alert-success") alert-dismissible" role="alert">
+        @message
+        <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => message = null"></button>
+    </div>
+}
+
+@if (loaded)
+{
+    @foreach (var section in SiteMenus.Sections)
+    {
+        @SectionBlock(section)
+    }
+    <div class="d-flex justify-content-end">
+        @SaveButtons
+    </div>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    /// <summary>Les deux colonnes de chaque section.</summary>
+    private static readonly (MenuAudience Audience, string Label, string Id)[] Columns =
+        [(MenuAudience.Players, "Joueurs", "joueurs"), (MenuAudience.Visitors, "Visiteurs", "visiteurs")];
+
+    private const string UnsavedMessage = "Modifications non enregistrées.";
+
+    private string userId = "";
+    private bool loaded;
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+    private MenuRights saved = MenuRights.AllOpen; // droits enregistrés (« Annuler » y revient)
+    private HashSet<string> closedPlayers = [];
+    private HashSet<string> hiddenVisitors = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+        saved = await RightsStore.CurrentAsync();
+        Reset();
+        loaded = true;
+    }
+
+    /// <summary>Des cases ont changé depuis le dernier enregistrement.</summary>
+    private bool Dirty => !closedPlayers.SetEquals(saved.ClosedToPlayers) || !hiddenVisitors.SetEquals(saved.HiddenFromVisitors);
+
+    private HashSet<string> Closed(MenuAudience audience) => audience == MenuAudience.Players ? closedPlayers : hiddenVisitors;
+
+    private bool IsChecked(MenuAudience audience, string key) => !Closed(audience).Contains(key);
+
+    private void Toggle(MenuAudience audience, string key, bool on)
+    {
+        if (on)
+            Closed(audience).Remove(key);
+        else
+            Closed(audience).Add(key);
+        message = null;
+    }
+
+    private void Reset()
+    {
+        closedPlayers = [.. saved.ClosedToPlayers];
+        hiddenVisitors = [.. saved.HiddenFromVisitors];
+    }
+
+    private void Cancel()
+    {
+        Reset();
+        message = null;
+    }
+
+    private async Task Save()
+    {
+        busy = true;
+        var result = await RightsStore.SaveAsync(userId, new MenuRights(closedPlayers.ToHashSet(), hiddenVisitors.ToHashSet()));
+        message = result.Message;
+        messageIsError = !result.Ok;
+        if (result.Ok)
+            saved = await RightsStore.CurrentAsync();
+        busy = false;
+    }
+
+    /// <summary>« Enregistrer » et « Annuler », actifs seulement après un changement.</summary>
+    private RenderFragment SaveButtons => __builder =>
+    {
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if (Dirty)
+            {
+                <span class="small text-warning-emphasis">@UnsavedMessage</span>
+            }
+            <button type="button" class="btn btn-outline-secondary" disabled="@(!Dirty || busy)" @onclick="Cancel">Annuler</button>
+            <button type="button" class="btn btn-primary" disabled="@(!Dirty || busy)" @onclick="Save">Enregistrer</button>
+        </div>
+    };
+
+    /// <summary>Un menu principal : sa ligne, puis celle de chacune de ses pages.</summary>
+    private RenderFragment SectionBlock(SiteMenuSection section) => __builder =>
+    {
+        <Block Title="@section.Label" Flush="true">
+            <table class="table table-sm align-middle mb-0 droits" data-section="@section.Key">
+                <thead>
+                    <tr>
+                        <th scope="col">Menu</th>
+                        @foreach (var column in Columns)
+                        {
+                            <th scope="col" class="text-center droits-colonne">@column.Label</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @Row(section.Key, section.Label, null)
+                    @foreach (var item in section.Pages)
+                    {
+                        @Row(item.Key, item.Label, section.Key)
+                    }
+                </tbody>
+            </table>
+        </Block>
+    };
+
+    /// <summary>Ligne d'un menu (<paramref name="sectionKey"/> null : le menu principal, en gras).</summary>
+    private RenderFragment Row(string key, string label, string? sectionKey) => __builder =>
+    {
+        <tr data-menu="@key">
+            <td class="@(sectionKey is null ? "fw-bold" : "ps-4")">@label</td>
+            @foreach (var column in Columns)
+            {
+                @Cell(column, key, label, sectionKey)
+            }
+        </tr>
+    };
+
+    /// <summary>Case d'un menu pour un public : grisée quand son menu principal est décoché.</summary>
+    private RenderFragment Cell((MenuAudience Audience, string Label, string Id) column, string key, string label, string? sectionKey) => __builder =>
+    {
+        var off = sectionKey is not null && !IsChecked(column.Audience, sectionKey);
+        <td class="text-center">
+            <input type="checkbox" class="form-check-input" id="droit-@column.Id-@key" aria-label="@label : @column.Label"
+                   checked="@IsChecked(column.Audience, key)" disabled="@(off || busy)"
+                   @onchange="e => Toggle(column.Audience, key, e.Value is true)" />
+        </td>
+    };
+}

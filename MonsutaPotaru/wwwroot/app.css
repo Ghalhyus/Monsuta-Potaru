@@ -1603,3 +1603,8 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
     .hide-seek-panel { top: auto; bottom: .5rem; left: .5rem; width: auto; max-height: 45%; }
     .hide-seek-scores { display: none; }
 }
+
+/* « Gestion des droits » (administration) : colonnes des cases, étroites. */
+.droits .droits-colonne {
+    width: 8rem;
+}

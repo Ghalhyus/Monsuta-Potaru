@@ -1,9 +1,10 @@
-@* Cadre du thème Ardoise (choisi par MainLayout) : menu latéral sombre repliable en colonne d'icônes (le compte en bas),
+﻿@* Cadre du thème Ardoise (choisi par MainLayout) : menu latéral sombre repliable en colonne d'icônes (le compte en bas),
    barre du haut avec le fil d'Ariane, les Pokédollars et le menu du compte. Styles : wwwroot/themes/ardoise.css. Compteurs et adresse de la
    page : SiteMenuBase (communs au menu des autres thèmes).
    Doit marcher sans interactivité (pages du compte, rendu statique) : replier le menu, ouvrir une rubrique ou le menu du
    compte passe par wwwroot/js/app.js, jamais par un @onclick. *@
 @inherits SiteMenuBase
+@using MonsutaPotaru.Services
 
 <div class="ardoise">
     <aside class="ardoise-menu" id="ardoise-menu" aria-label="Menu du site">
@@ -17,146 +18,15 @@
                 <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span><span class="ardoise-label">Accueil</span>
             </NavLink>
             @* Rubriques : ouvertes d'elles-mêmes sur l'une de leurs pages (classe « ouvert », SiteMenuBase), ouvertes et
-               fermées d'un clic (app.js). Menu replié : leur icône seule, leurs pages à côté au survol. *@
-            <div class="ardoise-group @(pokemonOpen ? "ouvert" : "")">
-                <button type="button" class="ardoise-link ardoise-group-title" aria-expanded="@(pokemonOpen ? "true" : "false")" title="Mes Pokémon">
-                    <span class="bi bi-pokeball-nav-menu" aria-hidden="true"></span><span class="ardoise-label">Mes Pokémon</span>
-                </button>
-                <div class="ardoise-subitems">
-                    <span class="ardoise-subitems-title">Mes Pokémon</span>
-                    <NavLink class="ardoise-link" href="collection">
-                        <span class="ardoise-label">Ma collection</span>
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="parc">
-                        <span class="ardoise-label">Parc</span>
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="transfert">
-                        <span class="ardoise-label">Dépôt / Retrait</span>
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="echange-interne">
-                        <span class="ardoise-label">Échange interne</span>
-                    </NavLink>
-                </div>
-            </div>
-            <div class="ardoise-group @(inventoryOpen ? "ouvert" : "")">
-                <button type="button" class="ardoise-link ardoise-group-title" aria-expanded="@(inventoryOpen ? "true" : "false")" title="Inventaire">
-                    <span class="bi bi-bag-nav-menu" aria-hidden="true"></span><span class="ardoise-label">Inventaire</span>
-                </button>
-                <div class="ardoise-subitems">
-                    <span class="ardoise-subitems-title">Inventaire</span>
-                    <NavLink class="ardoise-link" href="inventaire" Match="NavLinkMatch.All">
-                        <span class="ardoise-label">Banque d'objets</span>
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="inventaire/transfert">
-                        <span class="ardoise-label">Transfert d'inventaire</span>
-                    </NavLink>
-                </div>
-            </div>
-            <div class="ardoise-group @(challengesOpen ? "ouvert" : "")">
-                <button type="button" class="ardoise-link ardoise-group-title" aria-expanded="@(challengesOpen ? "true" : "false")" title="Défis">
-                    <span class="bi bi-trophy-nav-menu" aria-hidden="true"></span><span class="ardoise-label">Défis</span>
-                </button>
-                <div class="ardoise-subitems">
-                    <span class="ardoise-subitems-title">Défis</span>
-                    <NavLink class="ardoise-link" href="livingdex">
-                        <span class="ardoise-label">Living dex</span>
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="rubans">
-                        <span class="ardoise-label">Rubans</span>
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="completion">
-                        <span class="ardoise-label">Complétion (100&nbsp;%)</span>
-                    </NavLink>
-                </div>
-            </div>
-            <div class="ardoise-group @(playersOpen ? "ouvert" : "")">
-                <button type="button" class="ardoise-link ardoise-group-title" aria-expanded="@(playersOpen ? "true" : "false")" title="Multijoueurs">
-                    <span class="bi bi-person-badge-nav-menu" aria-hidden="true"></span><span class="ardoise-label">Multijoueurs</span>
-                    @if (PlayerRequests > 0)
-                    {
-                        <span class="ardoise-badge ardoise-group-badge" title="Demandes d'ami, d'échange et de combat reçues, Pokémon de la GTS à récupérer">@PlayerRequests</span>
-                    }
-                </button>
-                <div class="ardoise-subitems">
-                    <span class="ardoise-subitems-title">Multijoueurs</span>
-                    <NavLink class="ardoise-link" href="joueurs">
-                        <span class="ardoise-label">Rechercher un joueur</span>
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="amis">
-                        <span class="ardoise-label">Amis</span>
-                        @if (pendingRequests > 0)
-                        {
-                            <span class="ardoise-badge" title="Demandes d'ami reçues">@pendingRequests</span>
-                        }
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="echanges">
-                        <span class="ardoise-label">Échange</span>
-                        @if (tradeRequests > 0)
-                        {
-                            <span class="ardoise-badge" title="Demandes d'échange reçues">@tradeRequests</span>
-                        }
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="gts">
-                        <span class="ardoise-label">GTS</span>
-                        @if (gtsInbox > 0)
-                        {
-                            <span class="ardoise-badge" title="Pokémon à récupérer dans ta boîte de réception">@gtsInbox</span>
-                        }
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="combats">
-                        <span class="ardoise-label">Combat</span>
-                        @if (battleRequests > 0)
-                        {
-                            <span class="ardoise-badge" title="Demandes de combat reçues">@battleRequests</span>
-                        }
-                    </NavLink>
-                </div>
-            </div>
-            <div class="ardoise-group @(gamesOpen ? "ouvert" : "")">
-                <button type="button" class="ardoise-link ardoise-group-title" aria-expanded="@(gamesOpen ? "true" : "false")" title="Mini-jeux">
-                    <span class="bi bi-dice-nav-menu" aria-hidden="true"></span><span class="ardoise-label">Mini-jeux</span>
-                    @if (GameRequests > 0)
-                    {
-                        <span class="ardoise-badge ardoise-group-badge" title="Invitations aux mini-jeux reçues">@GameRequests</span>
-                    }
-                </button>
-                <div class="ardoise-subitems">
-                    <span class="ardoise-subitems-title">Mini-jeux</span>
-                    <NavLink class="ardoise-link" href="mini-jeux/echecs">
-                        <span class="ardoise-label">Échecs</span>
-                        @if (chessRequests > 0)
-                        {
-                            <span class="ardoise-badge" title="Invitations aux échecs reçues">@chessRequests</span>
-                        }
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="mini-jeux/cache-cache">
-                        <span class="ardoise-label">Cache-cache</span>
-                        @if (hideSeekRequests > 0)
-                        {
-                            <span class="ardoise-badge" title="Invitations au cache-cache reçues">@hideSeekRequests</span>
-                        }
-                    </NavLink>
-                </div>
-            </div>
-            <div class="ardoise-group @(savesOpen ? "ouvert" : "")">
-                <button type="button" class="ardoise-link ardoise-group-title" aria-expanded="@(savesOpen ? "true" : "false")" title="Sauvegardes">
-                    <span class="bi bi-save-nav-menu" aria-hidden="true"></span><span class="ardoise-label">Sauvegardes</span>
-                </button>
-                <div class="ardoise-subitems">
-                    <span class="ardoise-subitems-title">Sauvegardes</span>
-                    <NavLink class="ardoise-link" href="sauvegardes" Match="NavLinkMatch.All">
-                        <span class="ardoise-label">Mes sauvegardes</span>
-                    </NavLink>
-                    <NavLink class="ardoise-link" href="sauvegardes/3ds">
-                        <span class="ardoise-label">Synchronisation 3DS</span>
-                    </NavLink>
-                </div>
-            </div>
+               fermées d'un clic (app.js). Menu replié : leur icône seule, leurs pages à côté au survol. Menus et pages :
+               SiteMenus ; seuls ceux ouverts à ce compte (« Gestion des droits ») sont affichés. *@
+            @foreach (var section in VisibleSections)
+            {
+                @Section(section)
+            }
 
             <AuthorizeView Roles="@MonsutaPotaru.Data.SiteRoles.Admin">
-                <NavLink class="ardoise-link" href="administration" title="Administration">
-                    <span class="bi bi-lock-nav-menu" aria-hidden="true"></span><span class="ardoise-label">Administration</span>
-                </NavLink>
+                @AdminSection
             </AuthorizeView>
         </nav>
 
@@ -276,6 +146,61 @@
 
 @code {
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Un menu principal et ses pages ouvertes ; sa pastille : le total des demandes reçues de ses pages.</summary>
+    private RenderFragment Section(SiteMenuSection section) => __builder =>
+    {
+        var open = IsSectionOn(section);
+        var count = SectionBadge(section);
+        <div class="ardoise-group @(open ? "ouvert" : "")">
+            <button type="button" class="ardoise-link ardoise-group-title" aria-expanded="@(open ? "true" : "false")" title="@section.Label">
+                <span class="bi @section.Icon" aria-hidden="true"></span><span class="ardoise-label">@section.Label</span>
+                @if (count > 0)
+                {
+                    <span class="ardoise-badge ardoise-group-badge" title="@section.BadgeTitle">@count</span>
+                }
+            </button>
+            <div class="ardoise-subitems">
+                <span class="ardoise-subitems-title">@section.Label</span>
+                @foreach (var item in VisiblePages(section))
+                {
+                    @PageLink(item)
+                }
+            </div>
+        </div>
+    };
+
+    /// <summary>Lien d'une page, avec sa pastille de demandes reçues.</summary>
+    private RenderFragment PageLink(SiteMenuPage item) => __builder =>
+    {
+        var count = BadgeOf(item);
+        <NavLink class="ardoise-link" href="@item.Href" Match="@(item.ExactMatch ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+            <span class="ardoise-label">@item.Label</span>
+            @if (count > 0)
+            {
+                <span class="ardoise-badge" title="@item.BadgeTitle">@count</span>
+            }
+        </NavLink>
+    };
+
+    /// <summary>Rubrique « Administration » (administrateurs seulement, hors « Gestion des droits ») : Général, Gestion des droits.</summary>
+    private RenderFragment AdminSection => __builder =>
+    {
+        <div class="ardoise-group @(adminOpen ? "ouvert" : "")">
+            <button type="button" class="ardoise-link ardoise-group-title" aria-expanded="@(adminOpen ? "true" : "false")" title="Administration">
+                <span class="bi bi-lock-nav-menu" aria-hidden="true"></span><span class="ardoise-label">Administration</span>
+            </button>
+            <div class="ardoise-subitems">
+                <span class="ardoise-subitems-title">Administration</span>
+                <NavLink class="ardoise-link" href="administration" Match="NavLinkMatch.All">
+                    <span class="ardoise-label">Général</span>
+                </NavLink>
+                <NavLink class="ardoise-link" href="administration/droits">
+                    <span class="ardoise-label">Gestion des droits</span>
+                </NavLink>
+            </div>
+        </div>
+    };
 
     /// <summary>Première lettre du pseudo, en majuscule : la pastille du compte.</summary>
     private static string Initial(string? pseudo) =>

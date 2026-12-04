@@ -220,7 +220,9 @@ Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : 
   ignorés, parmi les profils trouvables. Profil : `/joueurs/{pseudo}` (`Pages/PlayerProfilePage.razor`,
   `Shared/PlayerHeader.razor`). Collection, Parc, Inventaire, Living dex, Complétion et Statistiques ont une seconde adresse
   (`/joueurs/{pseudo}/collection`...) en **lecture seule** : aucun bouton qui modifie, copie ou télécharge (et les actions
-  refusent un visiteur), ni journal, ni noms de fichiers, ni ID de dresseur (`PokemonCard.HideTrainerId`).
+  refusent un visiteur), ni journal, ni noms de fichiers, ni ID de dresseur (`PokemonCard.HideTrainerId`). Chaque onglet
+  suit aussi le menu du même nom (« Gestion des droits », `SiteMenuPage.PlayerTab` : « Collection » suit « Ma collection »,
+  « Inventaire » suit « Banque d'objets ») et toutes ces pages suivent « Rechercher un joueur » (`docs/claude/comptes.md`).
 - **Visibilité** (colonnes `Audience` et `PublicPages`) : Tout le monde (défaut), Amis seulement (trouvable, pages pour
   les amis), Personne (introuvable, rien de visible, même des amis ; ami par code seulement). Un profil introuvable ou une
   page non visible répond comme un joueur inexistant, administrateurs compris (`Services/PlayerService.cs`). Revérifiée

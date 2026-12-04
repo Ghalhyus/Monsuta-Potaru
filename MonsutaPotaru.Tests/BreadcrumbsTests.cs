@@ -1,4 +1,4 @@
-using MonsutaPotaru.Components.Layout;
+﻿using MonsutaPotaru.Components.Layout;
 
 namespace MonsutaPotaru.Tests;
 
@@ -48,7 +48,9 @@ public class BreadcrumbsTests
     [InlineData("page-inconnue", "")]
     [InlineData(null, "Accueil")]
     [InlineData("statistiques#haut", "Mon compte › Statistiques")] // l'ancre ne fait pas partie de la page
-    [InlineData("administration", "Administration")]
+    [InlineData("administration", "Administration › Général")]
+    [InlineData("administration?onglet=echecs", "Administration › Général")]
+    [InlineData("administration/droits", "Administration › Gestion des droits")]
     [InlineData("mini-jeux", "")] // rubrique sans page à elle
     [InlineData("mini-jeux/autre", "")]
     [InlineData("joueurs/Sacha/collection", "Multijoueurs › Rechercher un joueur › Sacha › Collection")]

@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Routing;
@@ -22,6 +22,7 @@ public abstract class SiteMenuBase : ComponentBase, IDisposable
     [Inject] private HideSeekHub HideSeek { get; set; } = default!;
     [Inject] private GtsService Gts { get; set; } = default!;
     [Inject] private GtsEvents GtsEvents { get; set; } = default!;
+    [Inject] private MenuRightsService RightsStore { get; set; } = default!;
 
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
@@ -39,28 +40,42 @@ public abstract class SiteMenuBase : ComponentBase, IDisposable
     /// <summary>Invitations aux mini-jeux reçues, tous jeux confondus (pastille de la rubrique fermée).</summary>
     protected int GameRequests => chessRequests + hideSeekRequests;
 
-    /// <summary>Toutes les demandes reçues, et la boîte de réception de la GTS : la pastille du menu « Multijoueurs ».</summary>
-    protected int PlayerRequests => pendingRequests + tradeRequests + battleRequests + gtsInbox;
+    /// <summary>Droits des menus en vigueur (« Gestion des droits ») et audience du compte qui regarde.</summary>
+    protected MenuRights rights = MenuRights.AllOpen;
+    protected MenuAudience audience = MenuAudience.Visitors;
+
+    /// <summary>Menus principaux affichés : ouverts, avec au moins une page ouverte.</summary>
+    protected IEnumerable<SiteMenuSection> VisibleSections => SiteMenus.Sections.Where(s => rights.Shows(audience, s));
+
+    /// <summary>Pages affichées d'un menu principal.</summary>
+    protected IEnumerable<SiteMenuPage> VisiblePages(SiteMenuSection section) =>
+        section.Pages.Where(p => rights.Allows(audience, section, p));
+
+    /// <summary>Demandes reçues d'une page (pastille) : amis, échanges, GTS, combats, invitations aux mini-jeux.</summary>
+    protected int BadgeOf(SiteMenuPage page) => page.Key switch
+    {
+        "amis" => pendingRequests,
+        "echanges" => tradeRequests,
+        "gts" => gtsInbox,
+        "combats" => battleRequests,
+        "echecs" => chessRequests,
+        "cache-cache" => hideSeekRequests,
+        _ => 0,
+    };
+
+    /// <summary>Total des demandes reçues des pages affichées d'un menu principal : sa pastille (« Multijoueurs », « Mini-jeux »).</summary>
+    protected int SectionBadge(SiteMenuSection section) => VisiblePages(section).Sum(BadgeOf);
 
     // Rubriques du menu : fermées, chacune ouverte d'elle-même sur l'une de ses pages (puis ouvertes et fermées d'un clic).
 
-    /// <summary>Rubrique « Mes Pokémon » ouverte : sur « Ma collection », « Parc », « Dépôt / Retrait » ou « Échange interne ».</summary>
-    protected bool pokemonOpen => IsOn("collection", "parc", "transfert", "banque", "echange-interne");
+    /// <summary>
+    /// Rubrique ouverte d'elle-même : sur l'une de ses pages (« Défis » sur « livingdex/3 »). Les pages d'un autre joueur
+    /// (« joueurs/sacha/inventaire ») ouvrent « Multijoueurs », pas « Inventaire ».
+    /// </summary>
+    protected bool IsSectionOn(SiteMenuSection section) => IsOn([.. SiteMenus.FirstSegments(section)]);
 
-    /// <summary>Rubrique « Inventaire » ouverte : sur « Banque d'objets » ou « Transfert d'inventaire ».</summary>
-    protected bool inventoryOpen => IsOn("inventaire");
-
-    /// <summary>Rubrique « Défis » ouverte : sur les living dex, les rubans ou les complétions (la liste ou l'un d'eux).</summary>
-    protected bool challengesOpen => IsOn("livingdex", "rubans", "completion");
-
-    /// <summary>Rubrique « Sauvegardes » ouverte : sur « Mes sauvegardes » ou « Synchronisation 3DS ».</summary>
-    protected bool savesOpen => IsOn("sauvegardes");
-
-    /// <summary>Rubrique « Mini-jeux » ouverte : sur « Échecs ».</summary>
-    protected bool gamesOpen => IsOn("mini-jeux");
-
-    /// <summary>Rubrique « Multijoueurs » ouverte : sur la recherche, les pages d'un joueur, « Amis », « Échange », « GTS » ou « Combat ».</summary>
-    protected bool playersOpen => IsOn("joueurs", "amis", "echanges", "gts", "combats");
+    /// <summary>Rubrique « Administration » ouverte : sur « Général » ou « Gestion des droits ».</summary>
+    protected bool adminOpen => IsOn("administration");
 
     /// <summary>
     /// La page affichée est l'une de ces pages ou une page sous elles (« livingdex/3 », « collection?tri=nom ») ; la
@@ -88,9 +103,13 @@ public abstract class SiteMenuBase : ComponentBase, IDisposable
         Chess.RequestsChanged += OnChessRequestsChanged;
         HideSeek.RequestsChanged += OnHideSeekRequestsChanged;
         GtsEvents.InboxChanged += OnGtsInboxChanged;
+        RightsStore.Changed += OnRightsChanged;
+        rights = await RightsStore.CurrentAsync();
 
         // Pokédollars de toutes ses sauvegardes pour l'utilisateur connecté (rafraîchis par la page qui paie ou crédite).
-        userId = AuthState is null ? null : (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var user = AuthState is null ? null : (await AuthState).User;
+        audience = MenuRights.AudienceOf(user);
+        userId = user?.FindFirstValue(ClaimTypes.NameIdentifier);
         if (userId is not null)
         {
             await Wallet.RefreshAsync(userId);
@@ -158,6 +177,12 @@ public abstract class SiteMenuBase : ComponentBase, IDisposable
         });
     }
 
+    private void OnRightsChanged() => InvokeAsync(async () =>
+    {
+        rights = await RightsStore.CurrentAsync();
+        StateHasChanged();
+    });
+
     private void OnWalletChanged() => InvokeAsync(StateHasChanged);
 
     private void OnFriendsChanged() => InvokeAsync(async () =>
@@ -197,5 +222,6 @@ public abstract class SiteMenuBase : ComponentBase, IDisposable
         Chess.RequestsChanged -= OnChessRequestsChanged;
         HideSeek.RequestsChanged -= OnHideSeekRequestsChanged;
         GtsEvents.InboxChanged -= OnGtsInboxChanged;
+        RightsStore.Changed -= OnRightsChanged;
     }
 }

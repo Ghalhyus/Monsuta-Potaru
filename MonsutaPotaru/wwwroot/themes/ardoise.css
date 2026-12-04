@@ -702,8 +702,10 @@ a.ardoise-link.active {
 [data-theme="ardoise"] main .block-flush > .block-body > .list-group > .list-group-item { border-left: 0; border-right: 0; }
 [data-theme="ardoise"] main .block-flush > .block-body > .list-group > .list-group-item:first-child { border-top: 0; }
 [data-theme="ardoise"] main .block-flush > .block-body > .list-group > .list-group-item:last-child { border-bottom: 0; border-radius: 0 0 .5rem .5rem; }
+/* border-width, pas border : « border: 0 » remettrait la couleur du cadre à celle du texte, et les cellules en héritent
+   (lignes noires entre les rangées). */
 [data-theme="ardoise"] main .block-flush > .block-body > .table,
-[data-theme="ardoise"] main .block-flush > .block-body > .table-responsive > .table { margin: 0; border: 0; border-radius: 0 0 .5rem .5rem; }
+[data-theme="ardoise"] main .block-flush > .block-body > .table-responsive > .table { margin: 0; border-width: 0; border-radius: 0 0 .5rem .5rem; }
 [data-theme="ardoise"] main .block-flush > .block-body > p { margin: 0; padding: 1rem; }
 /* Un bloc dans un bloc (cartes d'un panneau) : pas d'ombre en plus */
 [data-theme="ardoise"] main .block .block { box-shadow: none; }

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using AngleSharp.Html.Parser;
@@ -548,6 +548,74 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         var refused = await console.GetAsync("/api/sync/sauvegardes");
         Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
         Assert.Contains("Trop de demandes de cette console", await refused.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task ClosedMenus_CloseTheirPages_AndThe3dsApi()
+    {
+        var code = await PairingCodeAsync("Flora", "flora@exemple.fr");
+        var console = site.CreateClient();
+        var link = await console.PostAsJsonAsync("/api/sync/liaison", new { code, nom = "3DS" });
+        console.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await link.Content.ReadFromJsonAsync<SyncEndpointsLink>())!.jeton);
+        string flora;
+        string admin;
+        using (var scope = site.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var created = new ApplicationUser { UserName = "Droits", Email = "droits@exemple.fr" };
+            Assert.True((await users.CreateAsync(created, SiteFactory.Password)).Succeeded);
+            admin = created.Id;
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.UserRoles.Add(new() { UserId = admin, RoleId = SiteRoles.AdminId });
+            await db.SaveChangesAsync();
+            flora = db.Users.Single(u => u.UserName == "Flora").Id;
+        }
+        var rights = site.Services.GetRequiredService<MenuRightsService>();
+        try
+        {
+            Assert.True((await rights.SaveAsync(admin, new MenuRights(
+                new HashSet<string> { SiteMenus.SyncKey, "parc" }, new HashSet<string> { "echecs" }))).Ok);
+
+            // Console d'un joueur : refusée, avec un message que la console affiche
+            var refused = await console.GetAsync("/api/sync/compte");
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal(MonsutaPotaru.Api.SyncEndpoints.ClosedMessage,
+                System.Text.Json.JsonDocument.Parse(await refused.Content.ReadAsStringAsync()).RootElement.GetProperty("message").GetString());
+            Assert.Equal(HttpStatusCode.Forbidden, (await console.GetAsync("/api/sync/sauvegardes")).StatusCode);
+
+            // Pages : le parc fermé même par son adresse, la collection ouverte
+            var browser = site.Browser();
+            await Login(browser, "flora@exemple.fr");
+            var park = WebUtility.HtmlDecode(await browser.GetStringAsync("/parc"));
+            Assert.Contains(MonsutaPotaru.Components.Layout.MenuGate.ClosedMessage, park);
+            Assert.DoesNotContain("href=\"parc\"", park); // ni dans le menu
+            Assert.DoesNotContain(MonsutaPotaru.Components.Layout.MenuGate.ClosedMessage, WebUtility.HtmlDecode(await browser.GetStringAsync("/collection")));
+
+            // Visiteur : les échecs cachés le renvoient à la connexion, qui ne propose plus de les rejoindre
+            var visitor = site.Browser();
+            Assert.Contains("/Account/Login", (await visitor.GetAsync("/mini-jeux/echecs")).RequestMessage!.RequestUri!.ToString());
+            var login = await visitor.GetStringAsync("/Account/Login");
+            Assert.DoesNotContain("href=\"mini-jeux/echecs\"", login);
+            Assert.Contains("href=\"mini-jeux/cache-cache\"", login);
+
+            // La console d'un administrateur passe
+            using (var scope = site.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                db.UserRoles.Add(new() { UserId = flora, RoleId = SiteRoles.AdminId });
+                await db.SaveChangesAsync();
+            }
+            Assert.Equal(HttpStatusCode.OK, (await console.GetAsync("/api/sync/compte")).StatusCode);
+        }
+        finally
+        {
+            // Les autres tests partagent le site : tout rouvert, plus d'administrateurs ajoutés (« seul administrateur »)
+            Assert.True((await rights.SaveAsync(admin, MenuRights.AllOpen)).Ok);
+            using var scope = site.Services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.UserRoles.RemoveRange(db.UserRoles.Where(r => r.RoleId == SiteRoles.AdminId && (r.UserId == admin || r.UserId == flora)));
+            await db.SaveChangesAsync();
+        }
     }
 
     private const int SyncEndpointsMax = MonsutaPotaru.Api.SyncEndpoints.MaxSaveBytes;

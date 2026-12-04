@@ -1,4 +1,4 @@
-namespace MonsutaPotaru.Components.Layout;
+﻿namespace MonsutaPotaru.Components.Layout;
 
 /// <summary>Étape du fil d'Ariane : son nom et son adresse (null : pas de lien, page affichée ou simple rubrique du menu).</summary>
 public sealed record Crumb(string Label, string? Href);
@@ -16,6 +16,7 @@ public static class Breadcrumbs
     private const string Multiplayer = "Multijoueurs";
     private const string Saves = "Sauvegardes";
     private const string Games = "Mini-jeux";
+    private const string Administration = "Administration";
 
     /// <summary>Fin du chemin d'une adresse : la requête ou l'ancre.</summary>
     private static readonly char[] UrlEnd = ['?', '#'];
@@ -48,7 +49,8 @@ public static class Breadcrumbs
             "mini-jeux" when parts.Length > 1 && Lower(parts[1]) == "cache-cache" => [new(Games, null), new("Cache-cache", null)],
             "sauvegardes" when parts.Length > 1 && Lower(parts[1]) == "3ds" => [new(Saves, null), new("Synchronisation 3DS", null)],
             "sauvegardes" => [new(Saves, null), new("Mes sauvegardes", null)],
-            "administration" => [new("Administration", null)],
+            "administration" when parts.Length > 1 && Lower(parts[1]) == "droits" => [new(Administration, null), new("Gestion des droits", null)],
+            "administration" => [new(Administration, null), new("Général", null)],
             "statistiques" => [new("Mon compte", "Account/Manage"), new("Statistiques", null)],
             "account" => Account(parts.Skip(1).ToArray()),
             _ => [],

@@ -1,12 +1,15 @@
 ﻿@inherits LayoutComponentBase
 
-@* Thème Ardoise : son propre cadre (menu repliable, barre du haut). Les autres thèmes : menu latéral classique. *@
+@* Thème Ardoise : son propre cadre (menu repliable, barre du haut). Les autres thèmes : menu latéral classique. Une page
+   dont le menu est interdit (« Gestion des droits ») est fermée par MenuGate. *@
 @if (Theme == MonsutaPotaru.Services.SiteThemes.Ardoise)
 {
     <ArdoiseLayout>
-        <MonsutaPotaru.Components.Account.Shared.PseudoGuard @key="PageOwner">
-            @Body
-        </MonsutaPotaru.Components.Account.Shared.PseudoGuard>
+        <MenuGate>
+            <MonsutaPotaru.Components.Account.Shared.PseudoGuard @key="PageOwner">
+                @Body
+            </MonsutaPotaru.Components.Account.Shared.PseudoGuard>
+        </MenuGate>
     </ArdoiseLayout>
 }
 else
@@ -23,9 +26,11 @@ else
             </div>
 
             <article class="content">
-                <MonsutaPotaru.Components.Account.Shared.PseudoGuard @key="PageOwner">
-                    @Body
-                </MonsutaPotaru.Components.Account.Shared.PseudoGuard>
+                <MenuGate>
+                    <MonsutaPotaru.Components.Account.Shared.PseudoGuard @key="PageOwner">
+                        @Body
+                    </MonsutaPotaru.Components.Account.Shared.PseudoGuard>
+                </MenuGate>
             </article>
         </main>
     </div>

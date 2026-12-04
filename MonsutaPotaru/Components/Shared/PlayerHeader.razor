@@ -1,7 +1,9 @@
-@using MonsutaPotaru.Data
+﻿@using MonsutaPotaru.Data
 @using MonsutaPotaru.Services
+@inject MenuRightsService RightsStore
 @* En-tête des pages d'un autre joueur (Multijoueurs) : son pseudo, l'onglet « Profil » (son accueil : demande d'ami),
-   un onglet par page visible, et le rappel que tout y est en lecture seule. *@
+   un onglet par page visible (et ouverte à qui regarde : l'onglet « Collection » suit le menu « Ma collection »,
+   « Gestion des droits »), et le rappel que tout y est en lecture seule. *@
 <PageHeader Title="@Player.Pseudo" Icon="bi-person-badge-nav-menu" BackHref="joueurs" BackLabel="Rechercher un joueur">
     @if (Player.Pages == PublicPages.None)
     {
@@ -16,7 +18,7 @@
                 <a class="nav-link @(Current == PublicPages.None ? "active" : "")" aria-current="@(Current == PublicPages.None ? "page" : null)"
                    href="@PlayerService.Link(Player.Pseudo)">Profil</a>
             </li>
-            @foreach (var tab in PlayerService.Pages.Where(p => Player.Pages.HasFlag(p.Page)))
+            @foreach (var tab in PlayerService.Pages.Where(p => Player.Pages.HasFlag(p.Page) && IsOpen(p)))
             {
                 <li class="nav-item">
                     <a class="nav-link @(tab.Page == Current ? "active" : "")" aria-current="@(tab.Page == Current ? "page" : null)"
@@ -33,4 +35,20 @@
 
     /// <summary>Page affichée (onglet actif) ; <see cref="PublicPages.None"/> sur l'accueil du joueur.</summary>
     [Parameter] public PublicPages Current { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private MenuRights rights = MenuRights.AllOpen;
+    private MenuAudience audience = MenuAudience.Players;
+
+    protected override async Task OnInitializedAsync()
+    {
+        audience = MenuRights.AudienceOf(AuthState is null ? null : (await AuthState).User);
+        rights = await RightsStore.CurrentAsync();
+    }
+
+    /// <summary>L'onglet suit la page du menu du même nom (aucune pour « Statistiques » : toujours ouvert).</summary>
+    private bool IsOpen(PlayerPage tab) =>
+        SiteMenus.Sections.SelectMany(s => s.Pages).FirstOrDefault(p => p.PlayerTab == tab.Slug) is not { } page
+        || rights.Allows(audience, page.Key);
 }

@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
@@ -116,6 +116,7 @@ public static class SyncEndpoints
     public static IEndpointRouteBuilder MapSyncEndpoints(this IEndpointRouteBuilder app)
     {
         var api = app.MapGroup("/api/sync");
+        api.AddEndpointFilter(RefuseWhenClosedAsync);
 
         api.MapPost("/liaison", LinkAsync).RequireRateLimiting(PairingRateLimit);
         api.MapGet("/compte", AccountAsync).RequireRateLimiting(ApiRateLimit);
@@ -124,6 +125,26 @@ public static class SyncEndpoints
         api.MapPost("/sauvegardes/{id:int}/comparer", CompareAsync).RequireRateLimiting(ApiRateLimit);
         api.MapGet("/sauvegardes/{id:int}", DownloadAsync).RequireRateLimiting(ApiRateLimit);
         return app;
+    }
+
+    public const string ClosedMessage = "La synchronisation 3DS est fermée pour l'instant : demande à l'administrateur du site.";
+
+    /// <summary>
+    /// « Synchronisation 3DS » fermée aux joueurs (« Gestion des droits », <see cref="SiteMenus.SyncKey"/>) : la console
+    /// d'un joueur est refusée (403, message affiché par la console), celle d'un administrateur passe. La liaison passe
+    /// toujours : son code ne s'obtient que sur la page, fermée elle aussi. Jeton absent ou inconnu : l'appel répond 401.
+    /// </summary>
+    private static async ValueTask<object?> RefuseWhenClosedAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var http = context.HttpContext;
+        var services = http.RequestServices;
+        var rights = await services.GetRequiredService<MenuRightsService>().CurrentAsync();
+        if (rights.Allows(MenuAudience.Players, SiteMenus.SyncKey) || http.Request.Path.StartsWithSegments("/api/sync/liaison"))
+            return await next(context);
+        var caller = await services.GetRequiredService<SyncService>().AuthenticateAsync(BearerToken(http.Request));
+        if (caller is null || await services.GetRequiredService<AdminService>().IsAdminAsync(caller.OwnerId))
+            return await next(context);
+        return Results.Json(new ErrorResponse(ClosedMessage), statusCode: StatusCodes.Status403Forbidden);
     }
 
     /// <summary>Relie la console au compte du code de liaison : elle reçoit son jeton.</summary>
