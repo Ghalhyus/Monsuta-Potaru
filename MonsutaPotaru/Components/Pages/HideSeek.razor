@@ -94,12 +94,14 @@ else
     }
 
     <Block Title="Nouvelle partie">
-        <Help>@Rules</Help>
+        <Help>
+            <p>Crée une salle d'attente.</p>
+            <p>Tu y choisis les réglages, puis tu invites tes amis ou tu donnes le code de la partie.</p>
+            <p>On peut jouer sans compte.</p>
+            <p>Tu lances ensuite la partie.</p>
+            @Rules
+        </Help>
         <ChildContent>
-            <p class="small text-muted">
-                Crée une salle d'attente : tu y choisis les réglages, tu invites tes amis ou tu donnes le code de la partie
-                (on peut jouer sans compte), puis tu la lances. De 2 à @HideSeekHub.MaxPlayers joueurs.
-            </p>
             <button type="button" class="btn btn-primary hide-seek-create" @onclick="Create">Créer une partie</button>
         </ChildContent>
     </Block>
@@ -708,7 +710,7 @@ else
                         @if (host)
                         {
                             @SettingsForm(shown.Settings)
-                            @SettingsNotes(shown.Settings)
+                            @SettingsNotes
                         }
                         else
                         {
@@ -724,8 +726,14 @@ else
     /// <summary>Salle d'attente : le code de la partie, à copier, et l'heure où la salle ferme.</summary>
     private RenderFragment LobbyCode(HideSeekSession s) => __builder =>
     {
-        <h3 class="h6">Code de la partie</h3>
-        <p class="small text-muted mb-1">Donne-le aux autres joueurs, avec ou sans compte : ils le saisissent dans la page du cache-cache.</p>
+        <div class="block-heading help-tip-anchor mb-1">
+            <h3 class="h6 mb-0">Code de la partie</h3>
+            <HelpTip Label="Aide : code de la partie">
+                <p>Donne-le aux autres joueurs, avec ou sans compte.</p>
+                <p>Ils le saisissent dans la page du cache-cache.</p>
+                <p>Avec le lien, le code est déjà rempli.</p>
+            </HelpTip>
+        </div>
         <div class="chess-code hide-seek-code" aria-label="Code de la partie">@ChessHub.FormatCode(s.Code)</div>
         <div class="chess-code-buttons">
             <button type="button" class="btn btn-sm btn-outline-primary hide-seek-copy-code" @onclick="() => Copy(s.Code, false)">Copier le code</button>
@@ -801,7 +809,10 @@ else
                 }
             </select>
 
-            <label class="form-label" for="hs-landscape">Parc</label>
+            <div>
+                <label class="form-label" for="hs-landscape">Parc</label>
+                <HelpTip Label="Aide : parc">Dans l'océan, seuls les Pokémon qui nagent (type Eau) sont tirés.</HelpTip>
+            </div>
             <select id="hs-landscape" class="form-select hide-seek-landscape" value="@(settings.Landscape?.ToString() ?? "")" @onchange="LandscapeChanged">
                 <option value="">Au hasard à chaque tour</option>
                 @foreach (var landscape in ParkLandscapes.All)
@@ -810,7 +821,15 @@ else
                 }
             </select>
 
-            <label class="form-label" for="hs-mood">Humeur des Pokémon dans le parc</label>
+            <div>
+                <label class="form-label" for="hs-mood">Humeur des Pokémon dans le parc</label>
+                <HelpTip Label="Aide : humeur des Pokémon">
+                    <p>Comme au Parc.</p>
+                    <p>Heureux : un habitat qu'il aime couvre plus de la moitié du parc.</p>
+                    <p>Malheureux : un habitat qu'il n'aime pas en couvre la moitié.</p>
+                    <p>Tous les Pokémon du parc, la cible comprise, ont l'humeur choisie.</p>
+                </HelpTip>
+            </div>
             <select id="hs-mood" class="form-select hide-seek-mood" value="@settings.Mood" @onchange="MoodChanged">
                 @foreach (var mood in Enum.GetValues<HideSeekMood>())
                 {
@@ -822,6 +841,7 @@ else
                 <input class="form-check-input hide-seek-nicknamed" type="checkbox" id="hs-nicknamed" checked="@settings.Nicknamed"
                        disabled="@(settings.Pool == HideSeekPool.Random)" @onchange="NicknamedChanged" />
                 <label class="form-check-label" for="hs-nicknamed">Uniquement des Pokémon avec un surnom</label>
+                <HelpTip Label="Aide : surnom">Les Pokémon aléatoires n'ont pas de surnom.</HelpTip>
             </div>
             @if (settings.Pool != HideSeekPool.Random)
             {
@@ -833,21 +853,9 @@ else
         </div>
     };
 
-    /// <summary>Salle d'attente, chez l'hôte : les explications sous les réglages, et combien de Pokémon le choix donne.</summary>
-    private RenderFragment SettingsNotes(HideSeekSettings settings) => __builder =>
+    /// <summary>Salle d'attente, chez l'hôte : combien de Pokémon le choix donne (en rouge s'il n'y en a pas assez).</summary>
+    private RenderFragment SettingsNotes => __builder =>
     {
-        @if (settings.Mood != HideSeekMood.All)
-        {
-            <p class="small text-muted mb-1">Comme au Parc : un Pokémon est heureux quand un habitat qu'il aime couvre plus de la moitié du parc, malheureux quand un habitat qu'il n'aime pas en couvre la moitié. Tous les Pokémon du parc, la cible comprise, ont l'humeur choisie.</p>
-        }
-        @if (settings.Pool == HideSeekPool.Random)
-        {
-            <p class="small text-muted mb-1">Les Pokémon aléatoires n'ont pas de surnom.</p>
-        }
-        @if (settings.Landscape == ParkLandscape.Ocean)
-        {
-            <p class="small text-muted mb-1">Dans l'océan, seuls les Pokémon qui nagent (type Eau) sont tirés.</p>
-        }
         @if (poolInfo is not null)
         {
             <p class="small mb-2 hide-seek-pool-info @(poolTooSmall ? "text-danger" : "text-muted")">@poolInfo</p>
@@ -1074,14 +1082,18 @@ else
     /// <summary>Les règles, dans l'aide des blocs.</summary>
     private static RenderFragment Rules => __builder =>
     {
-        <p>« Où est Charlie ? » avec des Pokémon, de 2 à @HideSeekHub.MaxPlayers joueurs :</p>
+        <p>« Où est Charlie ? » avec des Pokémon, de 2 à @HideSeekHub.MaxPlayers joueurs.</p>
         <ul>
-            <li>À chaque tour, la cible est annoncée (son image et son nom) pendant un décompte, puis le parc apparaît, rempli de Pokémon tous différents.</li>
-            <li>Le premier qui clique dessus marque un point. Un mauvais clic te bloque @HideSeekTiming.Penalty.TotalSeconds.ToString("0") secondes.</li>
-            <li>Le temps écoulé, si personne ne l'a trouvée, personne ne marque : on passe au tour suivant.</li>
-            <li>À la fin, celui qui a trouvé le plus de Pokémon gagne (à égalité en tête : égalité).</li>
-            <li>L'hôte choisit les réglages : nombre de tours, durée d'un tour, décompte, nombre de Pokémon, d'où ils viennent (sa collection, celles de tous les joueurs, ou au hasard), parc.</li>
-            <li>Quitter la partie la fait perdre ; si l'hôte la quitte, elle s'arrête pour tous.</li>
+            <li>À chaque tour, la cible est annoncée (image et nom) pendant un décompte.</li>
+            <li>Puis le parc apparaît, rempli de Pokémon tous différents.</li>
+            <li>Le premier qui clique sur la cible marque un point.</li>
+            <li>Un mauvais clic te bloque @HideSeekTiming.Penalty.TotalSeconds.ToString("0") secondes.</li>
+            <li>Si personne ne la trouve à temps, personne ne marque.</li>
+            <li>À la fin, celui qui a trouvé le plus de Pokémon gagne.</li>
+            <li>À égalité en tête : partie nulle.</li>
+            <li>L'hôte choisit les réglages : tours, durées, nombre de Pokémon, leur origine, parc.</li>
+            <li>Quitter la partie la fait perdre.</li>
+            <li>Si l'hôte la quitte, elle s'arrête pour tous.</li>
         </ul>
     };
 
@@ -1089,11 +1101,12 @@ else
     private RenderFragment JoinBlock => __builder =>
     {
         <Block Title="Rejoindre une partie">
-            <Help>@Rules</Help>
+            <Help>
+                <p>Quelqu'un a créé une partie ?</p>
+                <p>Saisis le code qu'il t'a donné@(signedIn ? "" : ", et ton prénom").</p>
+                @Rules
+            </Help>
             <ChildContent>
-                <p class="small text-muted mb-2">
-                    Quelqu'un a créé une partie ? Saisis le code qu'il t'a donné@(signedIn ? "" : ", et ton prénom").
-                </p>
                 <div class="chess-join">
                     <input type="text" class="form-control chess-code-input hide-seek-code-input" aria-label="Code de la partie" placeholder="Code (8 caractères)"
                            maxlength="16" autocomplete="off" spellcheck="false" @bind="joinCode" />

@@ -46,15 +46,24 @@
     <div class="form-check form-switch mb-0">
         <input class="form-check-input" type="checkbox" role="switch" id="multiSelect" @bind="multiSelect" />
         <label class="form-check-label" for="multiSelect">Sélection multiple</label>
+        <HelpTip Label="Aide : sélection multiple">
+            <p>Chaque clic ajoute ou retire un Pokémon de la sélection.</p>
+            <p>Sans elle : Ctrl+clic (Cmd+clic sur Mac) ajoute un Pokémon.</p>
+            <p>Maj+clic sélectionne une plage.</p>
+        </HelpTip>
     </div>
-    <span class="text-muted">ou Ctrl+clic (Cmd+clic sur Mac) pour ajouter un Pokémon, Maj+clic pour une plage.</span>
 </div>
 
 <div class="row g-4">
     @* ---------- Sauvegarde ---------- *@
     <section class="col-xl-5 col-lg-6">
         <Block Title="Ma sauvegarde">
-
+            <Help>
+                <p>Glisse un Pokémon, ou toute ta sélection, vers le stockage interne pour le déposer.</p>
+                <p>Glisse-le du stockage interne vers une case pour le retirer.</p>
+                <p>Double-clique sur un Pokémon pour voir sa fiche.</p>
+            </Help>
+            <ChildContent>
             @SaveChoice()
             @if (Session.IsLoaded)
             {
@@ -104,11 +113,8 @@
                                      OnDrop="() => DropOnSave(slot)" />
                     }
                 </div>
-                <p class="small text-muted mt-1 mb-0">
-                    Astuce : glisse un Pokémon (ou toute ta sélection) vers le stockage interne pour le déposer, ou du
-                    stockage interne vers une case pour le retirer. Double-clique sur un Pokémon pour voir sa fiche.
-                </p>
             }
+            </ChildContent>
         </Block>
     </section>
 
@@ -177,7 +183,11 @@
     @* ---------- Modifications en attente ---------- *@
     <section class="col-xl-3">
         <Block Title="Modifications en attente" Count="@(Session.HasChanges ? (Session.Deposits.Count + Session.Withdrawals.Count).ToString() : null)">
-            @PendingChanges()
+            <Help>
+                <p>Les Pokémon que tu déposes ou retires apparaissent ici jusqu'à ce que tu valides.</p>
+                <p>Double-clique sur un Pokémon pour voir sa fiche.</p>
+            </Help>
+            <ChildContent>@PendingChanges()</ChildContent>
         </Block>
     </section>
 </div>
@@ -266,9 +276,9 @@
     {
         if (saves.Count == 0)
         {
+            <p class="text-muted">Tu n'as aucune sauvegarde stockée.</p>
             <p class="text-muted">
-                Tu n'as aucune sauvegarde stockée. Ajoute ta sauvegarde de jeu (ou ton monde Minecraft) dans
-                <a href="sauvegardes">Mes sauvegardes</a> pour y déposer ou retirer des Pokémon.
+                Ajoute ta sauvegarde de jeu, ou ton monde Minecraft, dans <a href="sauvegardes">Mes sauvegardes</a>.
             </p>
             return;
         }
@@ -375,10 +385,7 @@
     {
         if (!Session.HasChanges)
         {
-            <p class="text-muted small">
-                Les Pokémon que tu déposes ou retires apparaissent ici jusqu'à ce que tu valides. Double-clique sur un
-                Pokémon pour voir sa fiche.
-            </p>
+            <p class="text-muted small">Aucune modification en attente.</p>
             return;
         }
         @PendingGroup("⬆ Déposés", Session.Deposits.Select(DepositView).ToList())
@@ -413,14 +420,15 @@
     /// <summary>Avertissement, « Valider » et « Tout annuler ».</summary>
     private RenderFragment CommitPanel() => __builder =>
     {
-        <p class="small text-muted mt-3 mb-2">
-            Rien n'est enregistré tant que tu n'as pas validé. La validation modifie
-            @(Session.Minecraft is null ? "ta sauvegarde" : "ton monde") sur le serveur :
-            <strong>@(Session.Minecraft is null
-                ? "télécharge-la ensuite et remplace celle de ton jeu"
-                : "télécharge-le ensuite et, Minecraft fermé, décompresse le zip dans le dossier de ton monde")</strong>
-            avant de rejouer, sinon tu te retrouves avec des Pokémon en double ou perdus.
-        </p>
+        @* Mise en garde : reste affichée (pas dans un « ? »), une phrase courte par ligne *@
+        <div class="small text-muted mt-3 mb-2 bank-commit-warning">
+            <p class="mb-1">Rien n'est enregistré tant que tu n'as pas validé.</p>
+            <p class="mb-1">La validation modifie @(Session.Minecraft is null ? "ta sauvegarde" : "ton monde") sur le serveur.</p>
+            <p class="mb-1"><strong>@(Session.Minecraft is null
+                ? "Télécharge-la ensuite et remplace celle de ton jeu avant de rejouer."
+                : "Télécharge-le ensuite et, Minecraft fermé, décompresse le zip dans le dossier de ton monde avant de rejouer.")</strong></p>
+            <p class="mb-0">Sinon, tu te retrouves avec des Pokémon en double ou perdus.</p>
+        </div>
         <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-primary" @onclick="Commit" disabled="@busy">Valider</button>
             <button class="btn btn-outline-secondary" @onclick="ResetAll" disabled="@busy">Tout annuler</button>

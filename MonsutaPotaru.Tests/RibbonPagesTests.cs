@@ -189,7 +189,7 @@ public sealed class RibbonPagesTests : PageTestContext
         await cut.FindAll("button.ribbon-item-button")[0].ClickAsync(new());
         var dialog = cut.Find(".ribbon-dialog");
         Assert.Contains("23 / 40 rubans", dialog.TextContent);
-        Assert.Contains("le jeu n'a gardé que le nombre de ces rubans, pas lesquels", dialog.TextContent);
+        Assert.Contains("Le jeu n'a gardé que le nombre de ces rubans, pas lesquels.", dialog.QuerySelector(".help-tip-bubble")!.TextContent);
         Assert.Empty(dialog.QuerySelectorAll(".ribbon-item.missing"));
         Assert.Equal(40, dialog.TextContent.Split("Inconnu").Length - 1);
     }

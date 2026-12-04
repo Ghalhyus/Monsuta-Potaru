@@ -114,7 +114,8 @@ public sealed class HideSeekPageTests : PageTestContext
         // Heureux seulement : ceux qui aiment la plage
         await sacha.ChangeOn("select.hide-seek-mood", nameof(HideSeekMood.Happy));
         sacha.WaitForText($"{happy} Pokémon différents dans ce choix peuvent vivre à la plage (heureux dans le parc) : le parc n'en aura que {happy}.");
-        Assert.Contains("un Pokémon est heureux quand un habitat qu'il aime couvre plus de la moitié du parc", sacha.Text());
+        Assert.Contains("Heureux : un habitat qu'il aime couvre plus de la moitié du parc.",
+            sacha.Find("select.hide-seek-mood").PreviousElementSibling!.QuerySelector(".help-tip-bubble")!.TextContent); // « ? » de l'humeur
         // Paysage au hasard : le nombre dépend du paysage du tour
         await sacha.ChangeOn("select.hide-seek-landscape", "");
         sacha.WaitForText("selon le paysage du tour, le parc en aura de");

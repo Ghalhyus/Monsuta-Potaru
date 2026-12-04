@@ -557,7 +557,8 @@ public sealed class CompletionPagesTests : PageTestContext
         await cut.Click("+ Ajouter une sauvegarde");
         await cut.FindAll(".livingdex-generation-toggle")[^1].ClickAsync(new());
         await cut.FindAll(".livingdex-game").Single(l => l.TextContent.Contains("All the Mons")).QuerySelector("input")!.ChangeAsync(new() { Value = true });
-        cut.WaitForText("Aucun monde All the Mons disponible : stocke le dossier de ton monde dans");
+        cut.WaitForText("Aucun monde All the Mons disponible : stocke ton monde dans");
+        Assert.Contains(cut.FindAll(".help-tip-bubble"), b => b.TextContent == "Un monde qui a déjà sa complétion ne compte pas.");
     }
 
     [Fact]

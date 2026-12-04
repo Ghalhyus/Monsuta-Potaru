@@ -10,8 +10,12 @@
 <PageTitle>Thèmes</PageTitle>
 
 <Block Title="Thèmes">
+    <Help>
+        <p>Choisis l'apparence du site.</p>
+        <p>Ton choix est gardé dans ton compte : il te suit sur tous tes appareils.</p>
+    </Help>
+    <ChildContent>
     <StatusMessage Message="@message" />
-    <p>Choisis l'apparence du site. Ton choix est gardé dans ton compte : il te suit sur tous tes appareils.</p>
 
     @* Un bouton d'envoi par thème (name="Key") : le choix est enregistré, puis la page est rechargée avec le nouveau thème. *@
     <form method="post" @formname="theme" @onsubmit="OnSubmitAsync">
@@ -36,6 +40,7 @@
             }
         </div>
     </form>
+    </ChildContent>
 </Block>
 
 @code {

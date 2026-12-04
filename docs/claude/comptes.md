@@ -322,10 +322,27 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   Pokédollars est dans la barre du haut, dans tous les thèmes (`Components/Layout/WalletLink.razor`).
 - **Une nouvelle page** : un `Shared/PageHeader.razor` en tête (titre h1, nombre, aide, actions, icône), des
   `Shared/Block.razor` pour ses parties (titre h2 ; `Flush` : liste collée aux bords).
-- **L'aide d'une page ou d'un bloc** va dans une infobulle (paramètre `Help` : icône « ? » à côté du titre, la bulle
-  s'ouvre d'un clic et se referme d'un clic à côté ou avec Échap), pas en texte sous le titre, en courts paragraphes
-  (`<p>`) et listes (`<ul>`, `<ol>` pour des étapes) plutôt qu'en un bloc ; une consigne courte
-  peut rester affichée, avec son détail dans un `Shared/HelpTip.razor` à côté.
+- **Aide : toujours derrière un « ? »** (demandé le 2026-12-04 : trop de textes d'aide affichés). Aucune explication en
+  clair : ni sous un titre, ni sous un champ (`form-text`), ni en astuce grisée. Elle va dans un `Shared/HelpTip.razor`
+  **à côté de ce qu'elle explique** :
+  - une page ou un bloc : paramètre `Help` de `PageHeader` / `Block` (« ? » à côté du titre ; un `Block` avec `Help`
+    met son contenu dans `<ChildContent>`) ;
+  - un champ, une case, un chiffre : le `HelpTip` juste après son libellé (Préférences : dernier paramètre de `SortRow`,
+    `ChoiceRow`, `Check`, `Part` ; Statistiques : `help` de `Tile`, libellé dans `.stat-label`) ;
+  - un champ à libellé flottant (pages du compte) : `<HelpTip Class="help-tip-field">` dans le `form-floating`, « ? »
+    dans le champ, à droite.
+  Jamais dans un `<p>` (le navigateur fermerait le paragraphe avant le `details`) : un `div`. Une aide sans titre à
+  côté prend un petit libellé (« Ton équipe ? », « Mon code ami ? »).
+- **Texte d'une bulle** : une phrase courte par `<p>` ou par `<li>` (110 caractères au plus, jamais deux phrases sur la
+  même ligne : `HelpTipTests.AssertReadable`, passé sur toutes les bulles des pages du menu), des listes pour les
+  énumérations, `<ol>` pour des étapes.
+- **Restent affichés** : « Chargement… », les listes vides et leur lien (« Aucune partie : essaie les Échecs »), les
+  erreurs et résultats, les états (« En attente de… ») et les **mises en garde** avant une action (validation de
+  « Dépôt / Retrait » `.bank-commit-warning`, paiement par une sauvegarde, suppression du compte), en phrases courtes.
+- **Le « ? »** : 1rem, contour fin, gris un peu transparent, orange au survol (`app.css`, « Infobulle d'aide »). La
+  bulle s'ouvre d'un clic, se referme d'un clic à côté ou avec Échap (une seule ouverte) ; `wwwroot/js/app.js` la décale
+  par `left` si elle dépasse de l'écran (pas par `translate` : la position d'avant compterait dans la largeur à
+  défiler) ; fermée, elle est en `display: none` (sinon Chrome la compte aussi).
 
 ## Administration : règles en bref
 

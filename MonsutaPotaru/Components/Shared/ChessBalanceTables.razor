@@ -78,11 +78,15 @@ else
     </div>
 
     <Block Title="Synthèse" Id="@SummaryId" Collapsible Collapsed="@IsCollapsed(SummaryId)" CollapsedChanged="c => SetCollapsed(SummaryId, c)">
-        <p class="small text-muted">
-            Part des pièces de l'équipe en colonne que celles de la ligne peuvent manger, <strong>selon le nombre de pièces</strong>
-            (8 pions, 4 de chaque type, 2 tours, 2 fous, 2 cavaliers, une reine, un roi : 16 × 16 paires), et la part super efficace. La dernière
-            colonne fait la moyenne contre toutes les équipes, elle comprise (deux joueurs peuvent prendre la même).
-        </p>
+        <Help>
+            <p>Part des pièces de l'équipe en colonne que celles de la ligne peuvent manger.</p>
+            <p>Comptée <strong>selon le nombre de pièces</strong> : 16 × 16 paires.</p>
+            <p>8 pions (4 de chaque type), 2 tours, 2 fous, 2 cavaliers, une reine, un roi.</p>
+            <p>Avec la part super efficace.</p>
+            <p>La dernière colonne fait la moyenne contre toutes les équipes, elle comprise.</p>
+            <p>Deux joueurs peuvent en effet prendre la même.</p>
+        </Help>
+        <ChildContent>
         <div class="form-check small mb-2">
             <input class="form-check-input" type="checkbox" id="chess-balance-without-self" checked="@withoutSelf"
                    @onchange="e => withoutSelf = e.Value is true" />
@@ -121,13 +125,15 @@ else
                 </tbody>
             </table>
         </div>
+        </ChildContent>
     </Block>
 
     <Block Title="Rois menacés" Id="@KingsId" Collapsible Collapsed="@IsCollapsed(KingsId)" CollapsedChanged="c => SetCollapsed(KingsId, c)">
-        <p class="small text-muted">
-            Combien de pièces de l'équipe en colonne (sur 16) peuvent manger le roi de la ligne : seules celles-là peuvent le
-            mettre en échec.
-        </p>
+        <Help>
+            <p>Combien de pièces de l'équipe en colonne (sur 16) peuvent manger le roi de la ligne.</p>
+            <p>Seules celles-là peuvent le mettre en échec.</p>
+        </Help>
+        <ChildContent>
         <div class="chess-help-scroll">
             <table class="chess-balance-summary">
                 <thead>
@@ -154,13 +160,15 @@ else
                 </tbody>
             </table>
         </div>
+        </ChildContent>
     </Block>
 
     <Block Title="Solde" Id="@BalanceId" Collapsible Collapsed="@IsCollapsed(BalanceId)" CollapsedChanged="c => SetCollapsed(BalanceId, c)">
-        <p class="small text-muted">
-            Part mangeable de la ligne contre la colonne, moins celle de la colonne contre la ligne, en points. Positif : l'équipe
-            de la ligne mange plus qu'elle n'est mangée.
-        </p>
+        <Help>
+            <p>Part mangeable de la ligne contre la colonne, moins celle de la colonne contre la ligne, en points.</p>
+            <p>Positif : l'équipe de la ligne mange plus qu'elle n'est mangée.</p>
+        </Help>
+        <ChildContent>
         <div class="chess-help-scroll">
             <table class="chess-balance-summary">
                 <thead>
@@ -194,14 +202,17 @@ else
                 </tbody>
             </table>
         </div>
+        </ChildContent>
     </Block>
 
     <Block Title="Types" Id="@TypesId" Collapsible Collapsed="@IsCollapsed(TypesId)" CollapsedChanged="c => SetCollapsed(TypesId, c)">
-        <p class="small text-muted">
-            Combien de fois chaque type est pris dans les équipes : une fois par pièce, et <strong>une fois par type de
-            pion</strong> (les huit pions d'une équipe comptent pour deux). Du plus fréquent au moins fréquent ; le survol
-            d'un chiffre donne les équipes.
-        </p>
+        <Help>
+            <p>Combien de fois chaque type est pris dans les équipes.</p>
+            <p>Une fois par pièce, et <strong>une fois par type de pion</strong> : les huit pions d'une équipe comptent pour deux.</p>
+            <p>Du plus fréquent au moins fréquent.</p>
+            <p>Le survol d'un chiffre donne les équipes.</p>
+        </Help>
+        <ChildContent>
         <div class="chess-help-scroll">
             <table class="chess-balance-summary chess-balance-types">
                 <thead>
@@ -243,15 +254,16 @@ else
                 </tfoot>
             </table>
         </div>
+        </ChildContent>
     </Block>
 
-    <p class="chess-help-legend small">
+    <div class="chess-help-legend small mb-3">
         <span class="chess-help-mark super">×2</span> super efficace : elle mange et rejoue
         <span class="chess-help-mark eats">✓</span> elle mange
         <span class="chess-help-mark blocked">✗</span> elle ne peut pas manger (pas très efficace)
         <span class="chess-help-mark blocked">✗<sub>0</sub></span> sans effet
-        <span class="text-muted">— le survol d'une case donne le multiplicateur.</span>
-    </p>
+        <HelpTip Label="Aide : tables de type">Le survol d'une case donne le multiplicateur.</HelpTip>
+    </div>
 
     @foreach (var team in Teams)
     {

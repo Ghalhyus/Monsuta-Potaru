@@ -15,16 +15,19 @@
 
 <PageTitle>Choisis ton pseudo</PageTitle>
 
-<PageHeader Title="Choisis ton pseudo" Icon="bi-person-nav-menu" />
+<PageHeader Title="Choisis ton pseudo" Icon="bi-person-nav-menu">
+    <Help>
+        <p>Ton compte n'a pas encore de pseudo.</p>
+        <p>Le site et ta 3DS l'afficheront à la place de ton adresse mail.</p>
+        <p>L'adresse mail reste pour te connecter.</p>
+        <p>Tu ne pourras plus changer de pseudo.</p>
+    </Help>
+</PageHeader>
 
 <div class="row">
     <div class="col-lg-6">
         <Block>
             <StatusMessage Message="@message" />
-            <p>
-                Ton compte n'a pas encore de pseudo. C'est lui que le site et ta 3DS afficheront à la place de ton adresse mail,
-                qui reste pour te connecter. Tu ne pourras plus le changer.
-            </p>
             <EditForm Model="Input" method="post" OnValidSubmit="OnValidSubmitAsync" FormName="choose-pseudo">
                 <DataAnnotationsValidator />
                 <ValidationSummary class="text-danger" role="alert" />
@@ -32,10 +35,11 @@
                     <InputText @bind-Value="Input.Pseudo" id="Input.Pseudo" class="form-control" autocomplete="nickname" aria-required="true"
                                maxlength="@AccountService.PseudoMaxLength" placeholder="pseudo" />
                     <label for="Input.Pseudo">Pseudo</label>
-                    <div class="form-text">
-                        @AccountService.PseudoMinLength à @AccountService.PseudoMaxLength caractères : lettres, chiffres, espaces, tirets, points
-                        et tirets bas.
-                    </div>
+                    <HelpTip Class="help-tip-field" Label="Aide : pseudo">
+                        <p>@AccountService.PseudoMinLength à @AccountService.PseudoMaxLength caractères.</p>
+                        <p>Lettres, chiffres, espaces, tirets, points et tirets bas.</p>
+                        <p>Tu ne pourras plus le changer.</p>
+                    </HelpTip>
                     <ValidationMessage For="() => Input.Pseudo" class="text-danger" />
                 </div>
                 <button type="submit" class="w-100 btn btn-lg btn-primary">Valider</button>

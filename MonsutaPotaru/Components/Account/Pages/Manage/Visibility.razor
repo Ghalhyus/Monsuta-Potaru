@@ -10,12 +10,15 @@
 <PageTitle>Visibilité</PageTitle>
 
 <Block Title="Visibilité">
+    <Help>
+        <p>Les autres joueurs peuvent te trouver par ton pseudo.</p>
+        <p>Ils passent par « Multijoueurs » → « Rechercher un joueur ».</p>
+        <p>Ils consultent, en lecture seule, les pages que tu choisis.</p>
+        <p>Ils ne voient jamais ton journal, les noms de tes fichiers ni les ID de tes dresseurs.</p>
+        <p>Ils ne peuvent rien modifier ni télécharger.</p>
+    </Help>
+    <ChildContent>
     <StatusMessage Message="@message" />
-    <p>
-        Les autres joueurs peuvent te trouver par ton pseudo (« Multijoueurs » → « Rechercher un joueur ») et consulter, en
-        lecture seule, les pages que tu choisis. Ils ne voient jamais ton journal, les noms de tes fichiers de sauvegarde ni
-        les ID de tes dresseurs, et ne peuvent rien modifier ni télécharger.
-    </p>
 
     <div class="row">
         <div class="col-xl-6">
@@ -73,6 +76,7 @@
             }
         </div>
     </div>
+    </ChildContent>
 </Block>
 
 @code {

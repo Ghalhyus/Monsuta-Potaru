@@ -48,10 +48,14 @@ public sealed class StatisticsPageTests : PageTestContext
 
         cut.WaitForText("Pokédollars cumulés");
         var tiles = cut.FindAll(".stat-tiles")[0].QuerySelectorAll(".card")
-            .Select(c => (c.QuerySelector(".text-muted")!.TextContent, c.QuerySelector(".stat-value")!.TextContent)).ToList();
+            .Select(c => (c.QuerySelector(".stat-label")!.TextContent, c.QuerySelector(".stat-value")!.TextContent)).ToList();
         Assert.Equal([("Pokédollars cumulés", InventoryService.FormatMoney(2_500)), ("Pokédollars possédés", InventoryService.FormatMoney(2_000)),
             ("Pokédollars dépensés", InventoryService.FormatMoney(500))], tiles);
-        Assert.Contains("ceux de tes sauvegardes stockées", cut.Text());
+        // Les explications sont dans le « ? » de leur chiffre : cumulés et dépensés, pas possédés
+        var tips = cut.FindAll(".stat-tiles")[0].QuerySelectorAll(".card").Select(c => c.QuerySelector(".help-tip-bubble")?.TextContent).ToList();
+        Assert.Contains("Ceux de tes sauvegardes stockées.", tips[0]);
+        Assert.Null(tips[1]);
+        Assert.Contains("Emplacements de stockage, parcs et agrandissements.", tips[2]);
         // Onglets : Générale actif, les autres par l'adresse.
         var tabs = cut.FindAll(".stats-tabs a");
         Assert.Equal(["Générale", "Défis", "Multijoueurs", "Mini-jeux"], tabs.Select(t => t.TextContent));
@@ -108,7 +112,11 @@ public sealed class StatisticsPageTests : PageTestContext
         cut.WaitForText("Rubans gagnés");
         var ribbons = cut.FindAll(".block")[2];
         Assert.Equal("2", ribbons.QuerySelector(".block-count")?.TextContent);
-        Assert.Contains($"Tes 2 Pokémon suivis : chaque ruban réuni dans un souvenir compte (complétion sur {Ribbons.Total} rubans).", ribbons.TextContent);
+        // L'explication est dans le « ? » du bloc, plus en clair sous son titre
+        var ribbonsHelp = ribbons.QuerySelector(".block-heading .help-tip-bubble")!.TextContent;
+        Assert.Contains("Tes 2 Pokémon suivis.", ribbonsHelp);
+        Assert.Contains($"Complétion sur {Ribbons.Total} rubans.", ribbonsHelp);
+        Assert.DoesNotContain("Chaque ruban réuni", ribbons.QuerySelector(".block-body")!.TextContent);
         // Rubans gagnés, par Pokémon, Pokémon complets.
         Assert.Equal(["0", "0", "0 / 2"], ribbons.QuerySelectorAll(".stat-value").Select(v => v.TextContent));
         Assert.Equal(["Complétion moyenne"], ribbons.QuerySelectorAll(".stat-bar-label").Select(l => l.TextContent));
@@ -204,7 +212,12 @@ public sealed class StatisticsPageTests : PageTestContext
         Assert.Equal(["Parties", "Favori", "Parties", "Pièces", "Équipe favorite", "Parties", "Recherche"],
             cut.FindAll(".stat-group-title").Select(t => t.TextContent));
         Assert.Equal(["Jouées", "Gagnées", "Perdues", "Nulles", "Joueurs différents"],
-            cut.FindAll(".stat-tiles")[0].QuerySelectorAll(".card .small.text-muted").Select(l => l.TextContent));
+            cut.FindAll(".stat-tiles")[0].QuerySelectorAll(".stat-label").Select(l => l.TextContent));
+        // Cache-cache : gagnée, nulle et adversaires s'expliquent dans leur « ? »
+        var hideSeek = cut.Find(".stat-hide-seek");
+        Assert.Equal(["Gagnées", "Nulles", "Adversaires différents"],
+            hideSeek.QuerySelectorAll(".card").Where(c => c.QuerySelector(".help-tip") is not null).Select(c => c.QuerySelector(".stat-label")!.TextContent));
+        Assert.Contains("Le plus de Pokémon trouvés.", hideSeek.TextContent);
         var members = cut.FindAll(".stat-team li"); // la carte de l'équipe : nom, parties, puis ses Pokémon (deux lignes de pions)
         Assert.Equal(7, members.Count);
         Assert.Contains("Dracaufeu", members[0].TextContent);
@@ -220,7 +233,7 @@ public sealed class StatisticsPageTests : PageTestContext
         Assert.True((await Dexes.CreateGlobalAsync("ondine")).Ok);
 
         var general = Open(pseudo: "ondine");
-        general.WaitForText("ceux de ses sauvegardes stockées");
+        general.WaitForText("Ceux de ses sauvegardes stockées.");
         Assert.Contains(InventoryService.FormatMoney(300), general.Text());
         Assert.Contains("Lecture seule", general.Text()); // en-tête du joueur
         Assert.Contains("Statistiques", general.Find(".nav-tabs .nav-link.active").TextContent);
@@ -234,7 +247,7 @@ public sealed class StatisticsPageTests : PageTestContext
 
         Assert.True((await RibbonStore.AddAsync("ondine", AddToBank("ondine", 25)[0])).Ok);
         var ribbons = Open("?onglet=defis", "ondine");
-        ribbons.WaitForText("Son Pokémon suivi :");
+        ribbons.WaitForText("Son Pokémon suivi.");
 
         var multiplayer = Open("?onglet=multijoueurs", "ondine");
         multiplayer.WaitForText("Échanges réussis");

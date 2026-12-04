@@ -70,6 +70,19 @@ document.addEventListener("click", e => {
         if (!tip.contains(e.target)) tip.open = false;
     }
 });
+// Bulle ouverte : décalée vers la gauche (ou la droite) si elle dépasse de l'écran, au bord d'un téléphone par exemple.
+// L'événement toggle ne remonte pas : écouté à la capture.
+document.addEventListener("toggle", e => {
+    const tip = e.target;
+    if (!(tip instanceof HTMLDetailsElement) || !tip.classList.contains("help-tip") || !tip.open) return;
+    const bubble = tip.querySelector(".help-tip-bubble");
+    if (!bubble) return;
+    // Décalage par left (pas par translate : la position d'avant compterait encore dans la largeur à défiler)
+    bubble.style.left = "";
+    const margin = 8, rect = bubble.getBoundingClientRect(), width = document.documentElement.clientWidth;
+    const shift = Math.max(margin - rect.left, Math.min(0, width - margin - rect.right));
+    if (shift !== 0) bubble.style.left = `${Math.round(shift)}px`;
+}, true);
 document.addEventListener("keydown", e => {
     if (e.key !== "Escape") return;
     for (const tip of document.querySelectorAll("details.help-tip[open]")) {

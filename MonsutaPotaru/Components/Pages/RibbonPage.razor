@@ -112,15 +112,18 @@ else if (view is not null)
                 <img class="ribbon-sprite" src="@detail.Image" alt="" width="48" height="48" data-cacher-si-absente />
                 <div>
                     <h2 class="h5 mb-0">@detail.Ribbon.Name</h2>
-                    <div class="small text-muted">@StateText(detail) rubans</div>
+                    <div class="small text-muted">
+                        @StateText(detail) rubans
+                        @if (detail.PartsUnknown)
+                        {
+                            <HelpTip Label="Aide : rubans inconnus">
+                                <p>@view?.Nickname est passé en 6e génération ou après.</p>
+                                <p>Le jeu n'a gardé que le nombre de ces rubans, pas lesquels.</p>
+                            </HelpTip>
+                        }
+                    </div>
                 </div>
             </div>
-            @if (detail.PartsUnknown)
-            {
-                <p class="small text-muted mb-2">
-                    @view?.Nickname est passé en 6e génération ou après : le jeu n'a gardé que le nombre de ces rubans, pas lesquels.
-                </p>
-            }
             @foreach (var group in parts.GroupBy(p => p.Part.Group))
             {
                 <h3 class="h6 mt-3">@group.Key</h3>

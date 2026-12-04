@@ -9,11 +9,14 @@
    dans l'adresse (&brouillon=3). *@
 
 <Block Title="Brouillons d'équipes" Id="chess-drafts">
-    <p class="small text-muted">
-        Propose des équipes sans rien changer pour les joueurs : compare-les dans l'onglet « Échecs » (case « Avec les
-        brouillons »), puis copie le brouillon pour Claude, qui l'entrera dans le jeu. Chaque changement est enregistré
-        tout de suite, et les brouillons sont communs à tous les administrateurs.
-    </p>
+    <Help>
+        <p>Propose des équipes sans rien changer pour les joueurs.</p>
+        <p>Compare-les dans l'onglet « Échecs », case « Avec les brouillons ».</p>
+        <p>Puis copie le brouillon pour Claude, qui l'entrera dans le jeu.</p>
+        <p>Chaque changement est enregistré tout de suite.</p>
+        <p>Les brouillons sont communs à tous les administrateurs.</p>
+    </Help>
+    <ChildContent>
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
         <button type="button" class="btn btn-primary" id="chess-draft-new" disabled="@busy" @onclick="() => Create(null)">Nouvelle équipe</button>
         <span class="text-muted small">ou</span>
@@ -84,16 +87,19 @@
             }
         </div>
     }
+    </ChildContent>
 </Block>
 
 @if (open is { } draft)
 {
     <Block Title="@($"{draft.Title} : {draft.TeamName}")" Id="chess-draft-editor">
-        <p class="small text-muted">
-            @(draft.Base is { } b ? $"Modifie l'{b.InSentence} : compté, il la remplace dans l'équilibrage." : "Nouvelle équipe : comptée, elle s'ajoute aux équipes du jeu dans l'équilibrage.")
-            Le premier pion joue les colonnes a, c, e, g, le second b, d, f, h ; une 2e espèce (du même type) se joue à tour de
-            rôle avec la première, comme Nidoran♂ et Nidoran♀.
-        </p>
+        <Help>
+            <p>@(draft.Base is { } b ? $"Modifie l'{b.InSentence} : compté, il la remplace dans l'équilibrage." : "Nouvelle équipe : comptée, elle s'ajoute aux équipes du jeu dans l'équilibrage.")</p>
+            <p>Le premier pion joue les colonnes a, c, e, g ; le second b, d, f, h.</p>
+            <p>Une 2e espèce du même type se joue à tour de rôle avec la première.</p>
+            <p>Comme Nidoran♂ et Nidoran♀.</p>
+        </Help>
+        <ChildContent>
         <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
             <div>
                 <label class="form-label small mb-1" for="chess-draft-note">Note (pour t'y retrouver)</label>
@@ -175,15 +181,20 @@
             @if (choosing is { } target)
             {
                 <div class="chess-draft-search">
-                    <label class="form-label" for="chess-draft-search">Pokémon pour « @ChessDraft.SlotName(target) » : nom ou numéro</label>
+                    <div class="mb-2">
+                        <label class="form-label mb-0" for="chess-draft-search">Pokémon pour « @ChessDraft.SlotName(target) » : nom ou numéro</label>
+                        @if (FirstOf(draft, target) is { } pawn)
+                        {
+                            <HelpTip Label="Aide : 2e espèce">
+                                <p>2e espèce : elle doit pouvoir être @PokeTypes.Name(pawn.Type).</p>
+                                <p>Comme @pawn.Name.</p>
+                            </HelpTip>
+                        }
+                    </div>
                     <div class="d-flex flex-wrap gap-2 mb-2">
                         <input class="form-control w-auto" id="chess-draft-search" autocomplete="off" @ref="searchInput" @bind="search" @bind:event="oninput" @bind:after="Search" />
                         <button type="button" class="btn btn-outline-secondary" @onclick="() => choosing = null">Annuler</button>
                     </div>
-                    @if (FirstOf(draft, target) is { } pawn)
-                    {
-                        <p class="small text-muted">2e espèce : elle doit pouvoir être @PokeTypes.Name(pawn.Type), comme @pawn.Name.</p>
-                    }
                     @if (results.Count > 0)
                     {
                         <div class="chess-draft-results">
@@ -231,6 +242,7 @@
         {
             <pre class="chess-draft-export small mt-2" id="chess-draft-export">@copied</pre>
         }
+        </ChildContent>
     </Block>
 }
 

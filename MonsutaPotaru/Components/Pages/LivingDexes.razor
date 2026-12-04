@@ -69,46 +69,27 @@ else
                 <button type="button" class="btn @(!shinyKind ? "btn-primary" : "btn-outline-primary")" @onclick="() => KindChosen(false)">Normal</button>
                 <button type="button" class="btn @(shinyKind ? "btn-primary" : "btn-outline-primary")" @onclick="() => KindChosen(true)">Chromatique</button>
             </div>
-            <div class="form-label">Jeu</div>
+            <div class="form-label">
+                Jeu
+                @if (game is { } helpGame && HasGameHelp(helpGame))
+                {
+                    <HelpTip Label="Aide : ce living dex">@GameHelp(helpGame)</HelpTip>
+                }
+            </div>
             <GamePicker Ungrouped="[shinyKind ? GlobalLivingDex.ShinyGame : GlobalLivingDex.Game]"
                         Games="CreatableGames"
                         Selected="game" OnChosen="GameChosen" IsTaken="IsTaken" Name="dexGame"
                         TakenTitle="Tu as déjà ce living dex" TakenSuffix="(déjà créé)" />
-            @if (game is { } globalGame && GlobalLivingDex.IsGlobal(globalGame))
+            @if (game is { } chosenGame && !GlobalLivingDex.IsGlobal(chosenGame))
             {
-                <p class="small text-muted mb-3">
-                    Il compte les Pokémon de ton stockage interne (« Dépôt / Retrait »), pas ceux des sauvegardes : pas de sauvegarde à
-                    choisir. Modes National, Complet et Ultime (toutes les formes, femelles, Méga, Gigamax...).
-                    @(globalGame == LivingDexGame.GlobalShiny
-                        ? "Seuls tes chromatiques comptent ; ce qui n'a jamais existé en chromatique n'est pas demandé."
-                        : "Les chromatiques n'y comptent pas : ils ont leur living dex global chromatique.")
-                </p>
-            }
-            else if (game is { } chosenGame)
-            {
-                @if (AllTheMonsLivingDex.Is(chosenGame))
-                {
-                    <p class="small text-muted mb-3">
-                        Il compte l'équipe et le PC d'un de tes mondes Minecraft stockés, chromatiques compris. Modes National,
-                        Complet et Ultime, comme le living dex global, avec ce que le modpack ajoute (Méga de Légendes Z-A,
-                        Piglich, Creepyon...).
-                    </p>
-                }
-                @if (shinyKind)
-                {
-                    <p class="small text-muted mb-3">
-                        Seuls les chromatiques de la sauvegarde comptent, dans son Pokédex régional (Let's Go : son Pokédex) ; ce qui
-                        n'a jamais existé en chromatique n'est pas demandé. Il lui faut sa propre sauvegarde : pas celle d'un autre
-                        living dex.
-                    </p>
-                }
                 @if (Saves().Count == 0)
                 {
-                    <p class="text-muted mb-3">
+                    <div class="text-muted mb-3">
                         @(AllTheMonsLivingDex.Is(chosenGame) ? $"Aucun monde {LivingDexGames.Get(chosenGame).Name} disponible : stockes-en un dans"
                             : $"Aucune sauvegarde de {LivingDexGames.Get(chosenGame).Name} disponible : stockes-en une dans")
-                        <a href="sauvegardes">« Mes sauvegardes »</a> (une sauvegarde qui a déjà son living dex ne compte pas).
-                    </p>
+                        <a href="sauvegardes">« Mes sauvegardes »</a>.
+                        <HelpTip Label="Aide : sauvegarde disponible">Une sauvegarde qui a déjà son living dex ne compte pas.</HelpTip>
+                    </div>
                 }
                 else
                 {
@@ -222,6 +203,42 @@ else
 }
 
 @code {
+    /// <summary>Un « ? » à côté de « Jeu » : le living dex global, celui d'All the Mons et les chromatiques s'expliquent.</summary>
+    private bool HasGameHelp(LivingDexGame chosen) =>
+        GlobalLivingDex.IsGlobal(chosen) || AllTheMonsLivingDex.Is(chosen) || shinyKind;
+
+    /// <summary>Ce que compte le living dex du jeu choisi, une phrase courte par ligne.</summary>
+    private RenderFragment GameHelp(LivingDexGame chosen) => __builder =>
+    {
+        @if (GlobalLivingDex.IsGlobal(chosen))
+        {
+            <p>Il compte les Pokémon de ton stockage interne (« Dépôt / Retrait »).</p>
+            <p>Pas ceux des sauvegardes : pas de sauvegarde à choisir.</p>
+            <p>Modes National, Complet et Ultime (toutes les formes, femelles, Méga, Gigamax...).</p>
+            <p>@(chosen == LivingDexGame.GlobalShiny
+                ? "Seuls tes chromatiques comptent."
+                : "Les chromatiques n'y comptent pas : ils ont leur living dex global chromatique.")</p>
+            @if (chosen == LivingDexGame.GlobalShiny)
+            {
+                <p>Ce qui n'a jamais existé en chromatique n'est pas demandé.</p>
+            }
+            return;
+        }
+        @if (AllTheMonsLivingDex.Is(chosen))
+        {
+            <p>Il compte l'équipe et le PC d'un de tes mondes Minecraft stockés, chromatiques compris.</p>
+            <p>Modes National, Complet et Ultime, comme le living dex global.</p>
+            <p>Avec ce que le modpack ajoute : Méga de Légendes Z-A, Piglich, Creepyon...</p>
+        }
+        @if (shinyKind)
+        {
+            <p>Seuls les chromatiques de la sauvegarde comptent.</p>
+            <p>Dans son Pokédex régional (Let's Go : son Pokédex).</p>
+            <p>Ce qui n'a jamais existé en chromatique n'est pas demandé.</p>
+            <p>Il lui faut sa propre sauvegarde : pas celle d'un autre living dex.</p>
+        }
+    };
+
     /// <summary>Titre de l'onglet : la page du compte, ou celle d'un autre joueur.</summary>
     private string PageName
     {

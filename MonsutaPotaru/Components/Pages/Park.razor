@@ -39,10 +39,9 @@ else
 }
 <PageHeader Title="Parc" Count="@($"{members.Count} / {Capacity}")" Small="Visitor" Icon="@(Visitor ? null : "bi-tree-nav-menu")">
     <Help>
-        <p>
-            @(Visitor ? $"Les Pokémon de {player!.Pseudo} vivent ici" : "Tes Pokémon vivent ici") : ils se promènent, se reposent,
-            rendent visite à leur famille et dorment quand ils sont fatigués (plus tôt le soir).
-        </p>
+        <p>@(Visitor ? $"Les Pokémon de {player!.Pseudo} vivent ici." : "Tes Pokémon vivent ici.")</p>
+        <p>Ils se promènent, se reposent et rendent visite à leur famille.</p>
+        <p>Ils dorment quand ils sont fatigués, plus tôt le soir.</p>
         <ul>
             <li>Clique sur l'un d'eux pour voir sa fiche.</li>
             <li>Fais glisser la carte pour explorer les alentours.</li>
@@ -164,20 +163,24 @@ else
     <div class="dialog-backdrop" @onclick="CloseChooser"></div>
     <div class="dialog-panel card" role="dialog" aria-modal="true" aria-label="Pokémon du parc">
         <div class="card-body">
-            <h5>Pokémon du parc@(parks.Count > 1 ? $" « {current?.Name} »" : "") <small class="text-muted">· @chosen.Count / @Capacity</small></h5>
-            <p class="small text-muted">
-                Tes Pokémon du stockage interne et de tes sauvegardes stockées (💾) : clique pour en ajouter ou en retirer.
-                Ceux qui ne peuvent pas venir sont grisés, à la fin de la liste : leurs sprites n'existent pas encore, ou ce paysage
-                ne leur convient pas (la raison s'affiche au survol ou au clic).
-                @if (parks.Count > 1)
-                {
-                    @($"Ceux d'un autre parc ({string.Join(", ", parks.Where(p => p.Id != ParkId).Select(p => $"{ParkLandscapes.Icon(p.Landscape)} {ParkLandscapes.Where(p.Landscape)}"))}) le quittent pour venir ici.")
-                }
-                @if (current is not null && ParkLandscapes.ChooserNote(current.Landscape) is { } note)
-                {
-                    @(" " + note)
-                }
-            </p>
+            <div class="block-heading help-tip-anchor mb-2">
+                <h5 class="mb-0">Pokémon du parc@(parks.Count > 1 ? $" « {current?.Name} »" : "") <small class="text-muted">· @chosen.Count / @Capacity</small></h5>
+                <HelpTip Label="Aide : Pokémon du parc">
+                    <p>Tes Pokémon du stockage interne et de tes sauvegardes stockées (💾).</p>
+                    <p>Clique pour en ajouter ou en retirer.</p>
+                    <p>Ceux qui ne peuvent pas venir sont grisés, à la fin de la liste.</p>
+                    <p>Leurs sprites n'existent pas encore, ou ce paysage ne leur convient pas.</p>
+                    <p>La raison s'affiche au survol ou au clic.</p>
+                    @if (parks.Count > 1)
+                    {
+                        <p>@($"Ceux d'un autre parc ({string.Join(", ", parks.Where(p => p.Id != ParkId).Select(p => $"{ParkLandscapes.Icon(p.Landscape)} {ParkLandscapes.Where(p.Landscape)}"))}) le quittent pour venir ici.")</p>
+                    }
+                    @if (current is not null && ParkLandscapes.ChooserNote(current.Landscape) is { } note)
+                    {
+                        <p>@note</p>
+                    }
+                </HelpTip>
+            </div>
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                 <input type="search" class="form-control form-control-sm flex-grow-1 w-auto" placeholder="Rechercher (espèce ou surnom)…"
                        aria-label="Rechercher un Pokémon" @bind="search" @bind:event="oninput" />

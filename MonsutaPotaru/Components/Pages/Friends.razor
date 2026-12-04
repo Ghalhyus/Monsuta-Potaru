@@ -104,9 +104,13 @@ else
                        autocomplete="off" @bind="codeInput" @bind:event="oninput" />
                 <button type="submit" class="btn btn-primary" disabled="@(busy || string.IsNullOrWhiteSpace(codeInput))">Envoyer une demande</button>
             </form>
-            <p class="small text-muted mt-3 mb-1">
-                Mon code ami, à donner à qui je veux : même si mon profil est introuvable, il lui permet de m'envoyer une demande.
-            </p>
+            <div class="small text-muted mt-3 mb-1">
+                Mon code ami
+                <HelpTip Label="Aide : mon code ami">
+                    <p>À donner à qui tu veux.</p>
+                    <p>Il lui permet de t'envoyer une demande, même si ton profil est introuvable.</p>
+                </HelpTip>
+            </div>
             <div class="d-flex flex-wrap align-items-center gap-3">
                 <span class="font-monospace fw-bold fs-4">@myCode</span>
                 @if (confirmRegenerate)

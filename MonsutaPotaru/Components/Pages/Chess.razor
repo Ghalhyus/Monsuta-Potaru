@@ -63,16 +63,21 @@ else
             {
                 case ChessStage.Requested when waitingPublic:
                     @* Partie publique : le code à donner à l'adversaire, ou le lien qui le contient *@
-                    <p class="mb-2">Donne ce code à ton adversaire, avec ou sans compte : il le saisit dans la page des échecs.</p>
+                    <div class="mb-2">
+                        Donne ce code à ton adversaire.
+                        <HelpTip Label="Aide : code de la partie">
+                            <p>Ton adversaire peut jouer avec ou sans compte.</p>
+                            <p>Il saisit le code dans la page des échecs.</p>
+                            <p>Avec le lien, le code est déjà rempli.</p>
+                            <p>Le code vaut jusqu'à @s.ExpiresAt.ToLocalTime().ToString("HH:mm"), tant que tu restes sur cette page.</p>
+                            <p>Il ne sert qu'une fois.</p>
+                        </HelpTip>
+                    </div>
                     <div class="chess-code" aria-label="Code de la partie">@ChessHub.FormatCode(s.Code!)</div>
                     <div class="chess-code-buttons">
                         <button type="button" class="btn btn-sm btn-outline-primary chess-copy-code" @onclick="() => Copy(s.Code!, false)">Copier le code</button>
                         <button type="button" class="btn btn-sm btn-outline-primary chess-copy-link" @onclick="() => Copy(JoinLink(s.Code!), true)">Copier le lien</button>
                     </div>
-                    <p class="small text-muted mb-0">
-                        Le code vaut jusqu'à @s.ExpiresAt.ToLocalTime().ToString("HH:mm"), tant que tu restes sur cette page, et ne
-                        sert qu'une fois. Avec le lien, il est déjà rempli.
-                    </p>
                     break;
 
                 case ChessStage.Requested:
@@ -122,10 +127,14 @@ else
                     }
                     else
                     {
-                        <p class="small text-muted">
-                            Choisis ton équipe : un Pokémon par pièce, chacun avec un seul type. Tu ne verras celle de @other.Pseudo
-                            qu'une fois vos deux équipes choisies, et tu pourras changer la tienne tant que @other.Pseudo n'a pas choisi.
-                        </p>
+                        <div class="small text-muted mb-3 chess-team-hint">
+                            Choisis ton équipe.
+                            <HelpTip Label="Aide : choix de l'équipe">
+                                <p>Un Pokémon par pièce, chacun avec un seul type.</p>
+                                <p>Tu verras l'équipe de @other.Pseudo une fois vos deux équipes choisies.</p>
+                                <p>Tu peux changer la tienne tant que @other.Pseudo n'a pas choisi.</p>
+                            </HelpTip>
+                        </div>
                         @if (choice.OtherKept is { } kept)
                         {
                             <p class="small mb-2 chess-other-kept">
@@ -303,11 +312,13 @@ else
         <div class="dialog-backdrop" @onclick="() => showHelp = false"></div>
         <div class="dialog-panel card chess-help" role="dialog" aria-modal="true" aria-label="Table de type des pièces">
             <div class="card-body">
-                <h5>Table de type des pièces</h5>
-                <p class="small text-muted mb-2">
-                    Un Pokémon ne mange une pièce que si son type est neutre ou super efficace contre le sien. Super efficace,
-                    il mange et rejoue aussitôt, une fois seulement.
-                </p>
+                <div class="block-heading help-tip-anchor mb-2">
+                    <h5 class="mb-0">Table de type des pièces</h5>
+                    <HelpTip Label="Aide : table de type des pièces">
+                        <p>Un Pokémon ne mange une pièce que si son type est neutre ou super efficace contre elle.</p>
+                        <p>Super efficace : il mange et rejoue aussitôt, une fois seulement.</p>
+                    </HelpTip>
+                </div>
                 @* Même équipe des deux côtés : les noirs en chromatique, ici aussi *@
                 @{
                     var shinyMine = s.SameTeams && s.ColorOf(userId) == ChessColor.Black;
@@ -391,14 +402,15 @@ else
                         <button type="button" class="btn btn-primary chess-invite" disabled="@(friendId.Length == 0)" @onclick="Invite">Inviter</button>
                     }
                     <button type="button" class="btn btn-outline-primary chess-public" @onclick="CreatePublic">Créer une partie publique</button>
+                    <HelpTip Label="Aide : partie publique">
+                        <p>Tu obtiens un code à donner à ton adversaire.</p>
+                        <p>Il peut jouer même sans compte.</p>
+                    </HelpTip>
                 </div>
-                <p class="small text-muted mt-2 mb-0">
-                    Partie publique : tu obtiens un code à donner à ton adversaire, qui peut jouer même sans compte.
-                    @if (friends.Count == 0)
-                    {
-                        <span>Pour inviter un ami, ajoute-en dans <a href="amis">Amis</a>.</span>
-                    }
-                </p>
+                @if (friends.Count == 0)
+                {
+                    <p class="small text-muted mt-2 mb-0">Pour inviter un ami, ajoute-en dans <a href="amis">Amis</a>.</p>
+                }
             }
         </ChildContent>
     </Block>
@@ -1322,14 +1334,21 @@ else
     /// <summary>Les règles, dans l'aide des blocs « Nouvelle partie » et « Rejoindre une partie ».</summary>
     private static RenderFragment Rules => __builder =>
     {
-        <p>Des échecs où chaque pièce est un Pokémon avec un seul type :</p>
+        <p>Des échecs où chaque pièce est un Pokémon avec un seul type.</p>
         <ul>
-            <li>Une pièce ne mange une autre que si son type est au moins neutre contre elle (pas très efficace ou sans effet : impossible).</li>
-            <li>Super efficace : le Pokémon qui a mangé rejoue aussitôt (il peut passer), une fois seulement : une prise super efficace pendant ce tour bonus ne le fait pas rejouer encore. S'il mange le roi, la partie est gagnée.</li>
-            <li>Sinon, échec et mat comme aux échecs : un roi n'est en échec que si une pièce adverse peut vraiment le manger.</li>
-            <li>Un pion au bout du plateau prend la place d'un Pokémon K.O. de son équipe (pas d'un pion). Sans K.O., il attend.</li>
-            <li>Celui qui invite (ou qui crée la partie publique) joue les blancs. Passé le temps par coup, ou en quittant la page, on perd.</li>
-            <li>À la fin, « Recommencer » propose une autre partie au même adversaire, au même temps par coup : les couleurs s'inversent.</li>
+            <li>Une pièce ne mange une autre que si son type est au moins neutre contre elle.</li>
+            <li>Pas très efficace ou sans effet : impossible.</li>
+            <li>Super efficace : le Pokémon qui a mangé rejoue aussitôt (il peut passer).</li>
+            <li>Ce tour bonus ne vient qu'une fois : une nouvelle prise super efficace ne le fait pas rejouer.</li>
+            <li>Manger le roi gagne la partie.</li>
+            <li>Sinon, échec et mat comme aux échecs.</li>
+            <li>Un roi n'est en échec que si une pièce adverse peut vraiment le manger.</li>
+            <li>Un pion au bout du plateau prend la place d'un Pokémon K.O. de son équipe (pas d'un pion).</li>
+            <li>Sans K.O., il attend.</li>
+            <li>Celui qui invite, ou qui crée la partie publique, joue les blancs.</li>
+            <li>Passé le temps par coup, ou en quittant la page, on perd.</li>
+            <li>À la fin, « Recommencer » propose une autre partie au même adversaire.</li>
+            <li>Même temps par coup, couleurs inversées.</li>
         </ul>
     };
 
@@ -1340,11 +1359,12 @@ else
     private RenderFragment JoinBlock => __builder =>
     {
         <Block Title="Rejoindre une partie">
-            <Help>@Rules</Help>
+            <Help>
+                <p>Quelqu'un a créé une partie publique ?</p>
+                <p>Saisis le code qu'il t'a donné@(signedIn ? "" : ", et ton prénom").</p>
+                @Rules
+            </Help>
             <ChildContent>
-                <p class="small text-muted mb-2">
-                    Quelqu'un a créé une partie publique ? Saisis le code qu'il t'a donné@(signedIn ? "" : ", et ton prénom").
-                </p>
                 <div class="chess-join">
                     <input type="text" class="form-control chess-code-input" aria-label="Code de la partie" placeholder="Code (8 caractères)"
                            maxlength="16" autocomplete="off" spellcheck="false" @bind="joinCode" />

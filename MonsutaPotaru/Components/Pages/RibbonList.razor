@@ -16,22 +16,16 @@
    (ajout, nom, complétion) au-dessus des cartes. *@
 <PageHeader Title="Rubans" Icon="bi-award-nav-menu">
     <Help>
-        <p>
-            Suis les rubans de tes Pokémon : choisis-en un dans ta collection (stockage interne ou sauvegarde stockée), et sa page
-            montre les rubans qu'il a et ceux qui lui manquent.
-        </p>
-        <p>
-            Il se met à jour avec ta collection, même s'il change de sauvegarde ; s'il la quitte, son suivi garde ses derniers
-            rubans connus.
-        </p>
-        <p>
-            Sont comptés les @Ribbons.Total rubans que n'importe quel Pokémon peut obtenir en jouant, ceux de Pokémon Colosseum et
-            XD compris (pas ceux des distributions, les Marques ni Exceptionnel).
-        </p>
-        <p>
-            Les rubans de concours et de combat de 3e et 4e génération sont réunis comme dans les jeux récents, en Souvenir
-            Concours et Souvenir Combat, mais chacun compte.
-        </p>
+        <p>Suis les rubans de tes Pokémon.</p>
+        <p>Choisis-en un dans ta collection (stockage interne ou sauvegarde stockée).</p>
+        <p>Sa page montre les rubans qu'il a et ceux qui lui manquent.</p>
+        <p>Il se met à jour avec ta collection, même s'il change de sauvegarde.</p>
+        <p>S'il la quitte, son suivi garde ses derniers rubans connus.</p>
+        <p>Sont comptés les @Ribbons.Total rubans que n'importe quel Pokémon peut obtenir en jouant.</p>
+        <p>Ceux de Pokémon Colosseum et XD compris.</p>
+        <p>Pas ceux des distributions, ni les Marques, ni Exceptionnel.</p>
+        <p>Les rubans de concours et de combat de 3e et 4e génération sont réunis comme dans les jeux récents.</p>
+        <p>Ils deviennent Souvenir Concours et Souvenir Combat, mais chacun compte.</p>
     </Help>
 </PageHeader>
 
@@ -49,11 +43,13 @@
        Œufs, Pokémon sans empreinte et déjà suivis grisés (un clic donne la raison). *@
     <div class="card mb-3">
         <div class="card-body">
-            <h2 class="h5">Suivre un Pokémon</h2>
-            <p class="small text-muted">
-                Choisis un Pokémon de ta collection (stockage interne ou sauvegarde stockée 💾). Ceux qui ne peuvent pas être suivis
-                sont grisés : les œufs, et ceux que tu suis déjà.
-            </p>
+            <div class="block-heading help-tip-anchor mb-2">
+                <h2 class="h5 mb-0">Suivre un Pokémon</h2>
+                <HelpTip Label="Aide : suivre un Pokémon">
+                    <p>Choisis un Pokémon de ta collection (stockage interne ou sauvegarde stockée 💾).</p>
+                    <p>Ceux qui ne peuvent pas être suivis sont grisés : les œufs, et ceux que tu suis déjà.</p>
+                </HelpTip>
+            </div>
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <button type="button" class="btn btn-primary" @onclick="Add" disabled="@(busy || picked is null)">
                     @(picked is null ? "Suivre" : $"Suivre {picked.Nickname}")

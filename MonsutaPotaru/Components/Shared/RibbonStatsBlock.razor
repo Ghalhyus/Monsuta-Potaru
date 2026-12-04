@@ -4,6 +4,12 @@
    un), moyenne par Pokémon, puis la moyenne de leurs complétions en barre et combien sont complets. Les Pokémon partis
    comptent avec leurs derniers rubans connus, comme dans « Rubans ». *@
 <Block Title="Rubans" Count="@(Stats.Count > 0 ? Stats.Count.ToString() : null)">
+    <Help>
+        <p>@Tracked.</p>
+        <p>Chaque ruban réuni dans un souvenir compte.</p>
+        <p>Complétion sur @Ribbons.Total rubans.</p>
+    </Help>
+    <ChildContent>
     @if (Stats.Count == 0)
     {
         <p class="text-muted mb-0">
@@ -16,9 +22,6 @@
     }
     else
     {
-        <p class="text-muted small">
-            @Tracked : chaque ruban réuni dans un souvenir compte (complétion sur @Ribbons.Total rubans).
-        </p>
         <div class="stat-tiles">
             <div class="card">
                 <div class="card-body">
@@ -46,6 +49,7 @@
             <div class="stat-bar-count text-muted small">@Pokemon(Stats.Count)</div>
         </div>
     }
+    </ChildContent>
 </Block>
 
 @code {

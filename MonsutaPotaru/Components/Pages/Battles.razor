@@ -75,9 +75,12 @@
                     {
                         var size = BattleService.TeamSize(candidates.Count);
                         <div class="battle-team-hint help-tip-anchor small text-muted mb-2">
-                            <span>Choisis @size Pokémon de ta sauvegarde, dans l'ordre : le premier entre en combat.</span>
+                            <span>Ton équipe</span>
                             <HelpTip Label="Aide : choix de l'équipe">
-                                Combat simple, niveaux réels, sans objet du sac. Ta sauvegarde n'est pas modifiée.
+                                <p>Choisis @size Pokémon de ta sauvegarde, dans l'ordre.</p>
+                                <p>Le premier entre en combat.</p>
+                                <p>Combat simple, niveaux réels, sans objet du sac.</p>
+                                <p>Ta sauvegarde n'est pas modifiée.</p>
                             </HelpTip>
                         </div>
                         <div class="battle-team mb-3">
@@ -522,13 +525,13 @@ else
     @* ---------- Nouveau combat : l'ami, puis la paire de sauvegardes ---------- *@
     <Block Title="Nouveau combat">
         <Help>
-            <p>
-                Le combat se fait en direct, avec un ami connecté, entre deux sauvegardes stockées de la même génération (la 3e pour
-                l'instant : Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille).
-            </p>
+            <p>Le combat se fait en direct, avec un ami connecté.</p>
+            <p>Il oppose deux sauvegardes stockées de la même génération.</p>
+            <p>Pour l'instant, la 3e : Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille.</p>
             <ul>
                 <li>Combat simple, équipes de 6, niveaux réels, comme un combat de câble.</li>
-                <li>Chaque joueur a @((int)BattleTiming.Decision.TotalSeconds) secondes pour choisir son action : passé ce délai, il perd.</li>
+                <li>Chaque joueur a @((int)BattleTiming.Decision.TotalSeconds) secondes pour choisir son action.</li>
+                <li>Passé ce délai, il perd.</li>
                 <li>Les sauvegardes ne sont pas modifiées.</li>
             </ul>
         </Help>

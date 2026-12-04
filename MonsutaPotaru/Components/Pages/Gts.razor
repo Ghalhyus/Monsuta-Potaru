@@ -21,11 +21,11 @@
 <PageHeader Title="GTS" Icon="bi-globe-nav-menu">
     <Help>
         <p>La GTS échange des Pokémon avec tous les joueurs du site, sans rendez-vous.</p>
-        <p>
-            Dépose un Pokémon et dis lequel tu veux en échange : il quitte ta collection pendant @GtsService.Lifetime.Days jours au
-            plus. Un joueur qui a le Pokémon demandé peut accepter : l'échange se fait aussitôt.
-        </p>
-        <p>Le Pokémon que tu reçois, ou le tien si personne n'en veut, t'attend dans ta boîte de réception.</p>
+        <p>Dépose un Pokémon et dis lequel tu veux en échange.</p>
+        <p>Il quitte ta collection pendant @GtsService.Lifetime.Days jours au plus.</p>
+        <p>Un joueur qui a le Pokémon demandé peut accepter : l'échange se fait aussitôt.</p>
+        <p>Le Pokémon que tu reçois t'attend dans ta boîte de réception.</p>
+        <p>Le tien aussi, si personne n'en veut.</p>
     </Help>
 </PageHeader>
 
@@ -44,11 +44,11 @@
         {
             <Block Title="Boîte de réception" Count="@inbox.Count.ToString()" Class="gts-inbox">
                 <Help>
-                    <p>Les Pokémon reçus en échange, et les tiens quand une offre se termine sans échange.</p>
-                    <p>
-                        Récupère-les dans ton stockage interne, ou dans une de tes sauvegardes (première case libre des boîtes) :
-                        télécharge-la ensuite pour avoir le Pokémon dans ton jeu.
-                    </p>
+                    <p>Les Pokémon reçus en échange.</p>
+                    <p>Les tiens aussi, quand une offre se termine sans échange.</p>
+                    <p>Récupère-les dans ton stockage interne, ou dans une de tes sauvegardes.</p>
+                    <p>Ils y prennent la première case libre des boîtes.</p>
+                    <p>Télécharge ensuite la sauvegarde pour avoir le Pokémon dans ton jeu.</p>
                 </Help>
                 <ChildContent>
                     <div class="gts-cards">
@@ -79,7 +79,8 @@
 
         <Block Title="Mes offres" Count="@($"{myOffers.Count} / {GtsService.MaxOffers}")" Class="gts-mine">
             <Help>
-                <p>Tes Pokémon en ligne, @GtsService.MaxOffers au plus en même temps. Une offre dure @GtsService.Lifetime.Days jours.</p>
+                <p>Tes Pokémon en ligne, @GtsService.MaxOffers au plus en même temps.</p>
+                <p>Une offre dure @GtsService.Lifetime.Days jours.</p>
                 <p>Annuler une offre met son Pokémon dans ta boîte de réception.</p>
             </Help>
             <Actions>
@@ -105,11 +106,13 @@
 
         <Block Title="Chercher un Pokémon" Class="gts-search">
             <Help>
-                <p>Les offres des autres joueurs, les plus récentes d'abord : le Pokémon proposé répond à tes critères.</p>
-                <p>
-                    « Échanger » est possible si tu as le Pokémon demandé, dans une sauvegarde qui échange avec les jeux de l'offre
-                    (comme sur console) ou dans ton stockage interne.
-                </p>
+                <p>Les offres des autres joueurs, les plus récentes d'abord.</p>
+                <p>Le Pokémon proposé répond à tes critères.</p>
+                <p>« Échanger » demande d'avoir le Pokémon demandé :</p>
+                <ul>
+                    <li>dans ton stockage interne ;</li>
+                    <li>ou dans une sauvegarde qui échange avec les jeux de l'offre, comme sur console.</li>
+                </ul>
             </Help>
             <ChildContent>
                 <form class="gts-form" @onsubmit="Search" @onsubmit:preventDefault>
@@ -150,8 +153,10 @@
     case Mode.DepositPick:
         <Block Title="1. Choisis le Pokémon à déposer">
             <Help>
-                <p>Un Pokémon de ton stockage interne, ou de l'équipe et des boîtes d'une sauvegarde stockée. Pas d'œuf.</p>
-                <p>Un Pokémon d'une sauvegarde la quitte dès le dépôt : il faudra la télécharger.</p>
+                <p>Un Pokémon de ton stockage interne, ou d'une sauvegarde stockée (équipe et boîtes).</p>
+                <p>Pas d'œuf.</p>
+                <p>Un Pokémon d'une sauvegarde la quitte dès le dépôt.</p>
+                <p>Il faudra ensuite la télécharger.</p>
             </Help>
             <Actions>
                 <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="BackHome">← Retour</button>

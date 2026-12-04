@@ -44,50 +44,63 @@ h1:focus {
 .block-collapsed .block-toggle::before { content: "▸"; }
 .block-toggle:hover { text-decoration: underline; }
 
-/* Infobulle d'aide (Shared/HelpTip.razor) : l'icône « ? » à côté du titre ; la bulle sous la ligne du titre
-   (help-tip-anchor), alignée à gauche, jamais plus large que cette ligne. Refermée par wwwroot/js/app.js. */
+/* Infobulle d'aide (Shared/HelpTip.razor) : un petit « ? » discret (gris, orange au survol). À côté d'un titre, la
+   bulle se place sous la ligne du titre (help-tip-anchor), alignée à gauche, jamais plus large que cette ligne ; ailleurs
+   (après le libellé d'un champ), sous le « ? ». wwwroot/js/app.js la referme et la décale si elle dépasse de l'écran. */
 .page-header-heading, .block-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .5rem; }
 .block-heading { align-self: stretch; }
 .help-tip-anchor { position: relative; }
-.help-tip { display: inline-block; position: static; }
+.help-tip { display: inline-block; position: relative; vertical-align: baseline; margin-left: .2rem; }
+.help-tip-anchor > .help-tip { position: static; margin-left: 0; }
 .help-tip-button {
     display: inline-grid;
     place-items: center;
-    width: 1.35rem;
-    height: 1.35rem;
-    border: 1.5px solid currentColor;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid currentColor;
     border-radius: 50%;
     color: var(--bs-secondary-color);
-    font-size: .85rem;
+    font-size: .65rem;
     font-weight: 700;
     line-height: 1;
     cursor: pointer;
     user-select: none;
     list-style: none;
+    opacity: .75;
 }
 .help-tip-button::-webkit-details-marker { display: none; }
 .help-tip-button::marker { content: ""; }
-.help-tip-button:hover, .help-tip[open] > .help-tip-button { color: var(--bs-primary); }
-.help-tip-button:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+.help-tip-button:hover, .help-tip[open] > .help-tip-button { color: var(--bs-primary); opacity: 1; }
+.help-tip-button:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; opacity: 1; }
 .help-tip-bubble {
     position: absolute;
     top: calc(100% + .4rem);
     left: 0;
     z-index: 30;
     width: max-content;
-    max-width: min(30rem, 100%);
-    padding: .85rem 1rem;
+    max-width: min(24rem, calc(100vw - 2rem));
+    padding: .75rem .9rem;
     background: var(--bs-body-bg);
     color: var(--bs-body-color);
     border: 1px solid var(--bs-border-color);
     border-radius: .5rem;
     box-shadow: 0 .5rem 1.25rem rgba(16, 24, 40, .15);
+    font-size: .875rem;
     font-weight: normal;
-    line-height: 1.55;
+    line-height: 1.5;
     text-align: left;
+    text-transform: none;
+    letter-spacing: normal;
+    white-space: normal;
 }
-/* Texte aéré : de courts paragraphes et des listes, pas un bloc */
-.help-tip-bubble p { margin-bottom: .6rem; }
+.help-tip-anchor > .help-tip > .help-tip-bubble { max-width: min(30rem, 100%); }
+/* Bulle fermée : retirée de la mise en page (sinon, au bord d'un téléphone, Chrome la compte dans la largeur à défiler) */
+.help-tip:not([open]) > .help-tip-bubble { display: none; }
+/* « ? » d'un champ à libellé flottant (pages du compte) : dans le champ, à droite, sans cacher le texte tapé */
+.form-floating > .help-tip-field { position: absolute; top: 1.2rem; right: .75rem; z-index: 5; margin: 0; }
+.form-floating:has(> .help-tip-field) > .form-control { padding-right: 2.25rem; }
+/* Texte aéré : une phrase courte par paragraphe, des listes, pas un bloc */
+.help-tip-bubble p { margin-bottom: .35rem; }
 .help-tip-bubble ul, .help-tip-bubble ol { margin-bottom: .6rem; padding-left: 1.25rem; }
 .help-tip-bubble li + li { margin-top: .25rem; }
 .help-tip-bubble > :last-child { margin-bottom: 0; }
@@ -707,13 +720,15 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
    « Affichage »), séparées d'un espace ; la dernière colle au bas du bloc. */
 .preferences-part + .preferences-part { margin-top: 1rem; }
 .preferences-part > :last-child { margin-bottom: 0; }
-/* Une ligne de réglage : le libellé dans une colonne de largeur fixe (les listes s'alignent d'une ligne à l'autre), puis
-   la ou les listes à la largeur de leur texte, jamais coupé. Sur un écran étroit, les listes passent sous le libellé. */
+/* Une ligne de réglage : le libellé et son « ? » dans une colonne de largeur fixe (les listes s'alignent d'une ligne à
+   l'autre), puis la ou les listes à la largeur de leur texte, jamais coupé. Sur un écran étroit, les listes passent sous
+   le libellé. */
 .preferences-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .5rem; }
-.preferences-row > label { flex: 0 0 13rem; padding: 0; }
+.preferences-label { flex: 0 0 13rem; }
+.preferences-label > label { padding: 0; }
 .preferences-row > .form-select { width: auto; }
 @media (max-width: 575.98px) {
-    .preferences-row > label { flex-basis: 100%; }
+    .preferences-label { flex-basis: 100%; }
 }
 
 /* Page « Thèmes » (Mon compte) : une carte par thème, avec une miniature dessinée en CSS. */

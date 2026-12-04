@@ -70,7 +70,7 @@ public sealed class ChessPageTests : PageTestContext
 
         // Ondine change d'avis tant que Sacha n'a pas choisi, puis la reprend
         await ondine.Click("Changer d'équipe");
-        ondine.WaitForText("tu pourras changer la tienne tant que sacha n'a pas choisi.");
+        ondine.WaitForText("Tu peux changer la tienne tant que sacha n'a pas choisi.");
         sacha.WaitForAssertion(() => Assert.Empty(sacha.FindAll(".chess-other-chose")));
         await ondine.ClickOn(c => c.FindAll(".chess-team")[1].QuerySelector("button")!);
         ondine.WaitForText("Tu as choisi l'équipe Dracaufeu");

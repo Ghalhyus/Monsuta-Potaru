@@ -98,6 +98,17 @@ else
     @* Objets des sauvegardes : un onglet par catégorie (les objets ordinaires d'abord), une recherche dans la source affichée,
        en liste ou en grille. *@
     <Block Title="Objets">
+        <Help>
+            @if (AllShown)
+            {
+                <p>Tous les objets de tes sauvegardes stockées.</p>
+                <p>Clique sur un objet pour voir dans quelles sauvegardes il se trouve.</p>
+            }
+            else
+            {
+                <p>Copie de cette sauvegarde sur le serveur.</p>
+            }
+        </Help>
         <Actions>
             @if (!Visitor)
             {
@@ -190,14 +201,6 @@ else
                         @(ignored.Count == 1 ? "1 sauvegarde ignorée" : $"{ignored.Count} sauvegardes ignorées") :
                         @string.Join(" ; ", ignored.Select(s => $"{s.Label} ({s.Unsupported!.TrimEnd('.')})")).
                     </p>
-                }
-                @if (AllShown)
-                {
-                    <p class="small text-muted mb-2">Clique sur un objet pour voir dans quelles sauvegardes il se trouve.</p>
-                }
-                else
-                {
-                    <p class="small text-muted mb-2">Copie de cette sauvegarde sur le serveur.</p>
                 }
             }
 
@@ -372,7 +375,10 @@ else if (panel == SidePanel.Detail && detail is { } d)
     <div class="dialog-panel card" role="dialog" aria-modal="true" aria-label="Ajouter de l'argent">
         <div class="card-body">
             <h5>Ajouter @InventoryService.FormatMoney(credit) <small class="text-muted">· mode debug</small></h5>
-            <p class="small text-muted">Choisis la sauvegarde qui les reçoit (sans dépasser le maximum de son jeu).</p>
+            <div class="small text-muted mb-2">
+                Choisis la sauvegarde qui les reçoit.
+                <HelpTip Label="Aide : sauvegarde qui reçoit">Sans dépasser le maximum de son jeu.</HelpTip>
+            </div>
             <SavePaymentPicker Saves="totals?.Saves" Price="0" @bind-SelectedId="debugSave" />
             <div class="d-flex justify-content-end gap-2 mt-3">
                 <button class="btn btn-outline-secondary" @onclick="CloseDebugCredit" disabled="@busy">Annuler</button>

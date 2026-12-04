@@ -64,7 +64,11 @@ else
     else
     {
         <Block Title="Code d'invitation">
-            <p class="small text-muted">À donner à qui tu veux voir s'inscrire. Majuscules, tirets et espaces ne comptent pas quand on le tape.</p>
+            <Help>
+                <p>À donner à qui tu veux voir s'inscrire.</p>
+                <p>Majuscules, tirets et espaces ne comptent pas quand on le tape.</p>
+            </Help>
+            <ChildContent>
             <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
                 <span class="font-monospace fw-bold fs-3">@inviteCode</span>
                 <button class="btn btn-outline-primary" @onclick="() => confirmRegenerate = true" disabled="@busy">Régénérer</button>
@@ -79,26 +83,37 @@ else
                     </div>
                 </div>
             }
+            </ChildContent>
         </Block>
 
         <Block Title="Mode debug">
-            <p class="small text-muted">
-                Pour tester le site avec ton compte : des boutons pour ajouter de l'argent à une de tes sauvegardes (page « Banque d'objets ») et pour agrandir
-                ou réduire ton parc gratuitement (page « Parc »). Il reste actif jusqu'à ta déconnexion ou au redémarrage du
-                serveur, et ne change rien pour les autres comptes.
-            </p>
+            <Help>
+                <p>Pour tester le site avec ton compte.</p>
+                <ul>
+                    <li>« Banque d'objets » : un bouton ajoute de l'argent à une de tes sauvegardes.</li>
+                    <li>« Parc » : des boutons agrandissent ou réduisent ton parc gratuitement.</li>
+                </ul>
+                <p>Il reste actif jusqu'à ta déconnexion ou au redémarrage du serveur.</p>
+                <p>Il ne change rien pour les autres comptes.</p>
+            </Help>
+            <ChildContent>
             <div class="d-flex flex-wrap align-items-center gap-3">
                 <span class="badge @(debugActive ? "text-bg-warning" : "text-bg-secondary")">@(debugActive ? "Activé" : "Désactivé")</span>
                 <button class="btn btn-outline-primary" @onclick="ToggleDebug" disabled="@busy">@(debugActive ? "Désactiver" : "Activer")</button>
             </div>
+            </ChildContent>
         </Block>
 
         <Block Title="Comptes">
-            <p class="small text-muted">
-                Rôle Standard pour tous ; un administrateur a aussi accès à cette page. Un changement de rôle prend effet à la
-                prochaine connexion du compte (il est déconnecté dans les 30 minutes). Tu ne peux pas te retirer le rôle
-                toi-même, et il reste toujours au moins un administrateur.
-            </p>
+            <Help>
+                <p>Rôle Standard pour tous.</p>
+                <p>Un administrateur a aussi accès à cette page.</p>
+                <p>Un changement de rôle prend effet à la prochaine connexion du compte.</p>
+                <p>Le compte est déconnecté dans les 30 minutes.</p>
+                <p>Tu ne peux pas te retirer le rôle toi-même.</p>
+                <p>Il reste toujours au moins un administrateur.</p>
+            </Help>
+            <ChildContent>
             <div class="list-group">
                 @foreach (var account in accounts)
                 {
@@ -133,6 +148,7 @@ else
                     </div>
                 }
             </div>
+            </ChildContent>
         </Block>
     }
 }

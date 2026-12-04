@@ -5,11 +5,14 @@
    cherche la sauvegarde stockée et la libère (StoredSaveService, qui revérifie le rôle). *@
 
 <Block Title="Sauvegardes stockées" Id="admin-stored-saves">
-    <p class="small text-muted">
-        Un joueur ne peut pas stocker sa partie parce qu'elle est « déjà enregistrée sur le serveur par un autre compte » ?
-        Cherche-la par nom de dresseur, ID de dresseur ou pseudo du compte, puis libère-la : elle est retirée du compte qui
-        la stocke, avec ses Pokémon (une copie de sécurité est gardée), et le joueur peut alors la stocker.
-    </p>
+    <Help>
+        <p>Un joueur ne peut pas stocker sa partie : « déjà enregistrée sur le serveur par un autre compte » ?</p>
+        <p>Cherche-la par nom de dresseur, ID de dresseur ou pseudo du compte.</p>
+        <p>Puis libère-la : elle est retirée du compte qui la stocke, avec ses Pokémon.</p>
+        <p>Une copie de sécurité est gardée.</p>
+        <p>Le joueur peut alors la stocker.</p>
+    </Help>
+    <ChildContent>
     <form class="d-flex flex-wrap align-items-center gap-2 mb-3" @onsubmit="Search">
         <input class="form-control w-auto" id="admin-save-search" aria-label="Nom de dresseur, ID ou pseudo" placeholder="Nom de dresseur, ID ou pseudo"
                @bind="query" />
@@ -34,6 +37,7 @@
             }
         </div>
     }
+    </ChildContent>
 </Block>
 
 @code {

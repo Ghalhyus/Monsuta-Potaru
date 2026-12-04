@@ -40,10 +40,12 @@ else
     }
     @if (Price > 0)
     {
-        <p class="small text-muted mb-0">
-            Seule la copie du serveur est payée : télécharge ensuite la sauvegarde depuis « Mes sauvegardes » et remets-la dans
-            ton jeu, qui a toujours cet argent. Sa mise à jour reste bloquée en attendant.
-        </p>
+        @* Mise en garde : reste affichée (pas dans un « ? »), une phrase courte par ligne *@
+        <div class="small text-muted">
+            <p class="mb-1">Seule la copie du serveur est payée : ton jeu a toujours cet argent.</p>
+            <p class="mb-1">Télécharge ensuite la sauvegarde depuis « Mes sauvegardes » et remets-la dans ton jeu.</p>
+            <p class="mb-0">Sa mise à jour reste bloquée en attendant.</p>
+        </div>
     }
 }
 

@@ -16,12 +16,15 @@
    tris sont des listes HTML simples (name="tri-…" / "ordre-…") relues avec les règles de l'adresse (SiteSorts) ; une
    case décochée n'envoie rien. *@
 <Block Title="Préférences">
+    <Help>
+        <p>Choisis tes réglages, page par page.</p>
+        <p>Les tris par défaut s'appliquent quand tu ouvres une liste.</p>
+        <p>Tu peux toujours changer le tri sur la page : il vaut pour ta visite.</p>
+        <p>Tes choix sont gardés dans ton compte.</p>
+        <p>Ils s'appliquent aussi aux pages des autres joueurs que tu consultes.</p>
+    </Help>
+    <ChildContent>
     <StatusMessage Message="@message" />
-    <p>
-        Choisis tes réglages, page par page. Les tris par défaut s'appliquent quand tu ouvres une liste : tu peux toujours
-        changer le tri sur la page, il vaut pour ta visite.<br/>
-        Tes choix sont gardés dans ton compte et s'appliquent aussi aux pages des autres joueurs que tu consultes.
-    </p>
 
     <form method="post" @formname="preferences" @onsubmit="OnSubmitAsync">
         <AntiforgeryToken />
@@ -37,6 +40,7 @@
             <button type="submit" name="Action" value="reset" class="btn btn-outline-secondary">Revenir aux réglages d'origine</button>
         </div>
     </form>
+    </ChildContent>
 </Block>
 
 @code {
@@ -74,8 +78,7 @@
     {
         <Block Title="Ma collection">
             @Part("Tri par défaut", @<text>
-                @SortRow(CollectionKey, "Pokémon", CollectionOptions, CollectionDisplay(saved.Collection))
-                <p class="form-text">Arrivée décroissante : les plus récents d'abord. Les œufs restent toujours à la fin.</p>
+                @SortRow(CollectionKey, "Pokémon", CollectionOptions, CollectionDisplay(saved.Collection), CollectionHelp)
             </text>)
         </Block>
     };
@@ -84,13 +87,12 @@
     {
         <Block Title="Inventaire">
             @Part("Tri par défaut", @<text>
-                <p class="form-text mt-0">Un tri pour chaque onglet.</p>
                 @foreach (var category in ItemCategories.All)
                 {
                     @SortRow(SiteSorts.InventoryTabs[category.Category], category.Title, ItemOptions,
                         SiteSorts.ItemQuery(saved.InventoryFor(category.Category)))
                 }
-            </text>)
+            </text>, InventoryHelp)
         </Block>
     };
 
@@ -98,15 +100,10 @@
     {
         <Block Title="Living dex">
             @Part("Tri par défaut", @<text>
-                @SortRow(LivingDexKey, "Vue générale", LivingDexOptions, SiteSorts.LivingDexQuery(saved.LivingDex))
-                <p class="form-text">Le living dex global reste toujours en tête.</p>
+                @SortRow(LivingDexKey, "Vue générale", LivingDexOptions, SiteSorts.LivingDexQuery(saved.LivingDex), LivingDexSortHelp)
             </text>)
             @Part("Affichage", @<text>
-                @Check("compact-livingdex", "compact-livingdex", "Mode compact", saved.LivingDexCompact)
-                <p class="form-text">
-                    Des cartes plus courtes sur la vue générale, sans le nom du fichier de sauvegarde. Tu peux aussi changer
-                    ce réglage sur la page.
-                </p>
+                @Check("compact-livingdex", "compact-livingdex", "Mode compact", saved.LivingDexCompact, LivingDexCompactHelp)
             </text>)
         </Block>
     };
@@ -115,8 +112,7 @@
     {
         <Block Title="Rubans">
             @Part("Tri par défaut", @<text>
-                @SortRow(RibbonKey, "Pokémon suivis", RibbonOptions, SiteSorts.RibbonQuery(saved.Ribbons))
-                <p class="form-text">Ajout croissant : le premier Pokémon suivi d'abord.</p>
+                @SortRow(RibbonKey, "Pokémon suivis", RibbonOptions, SiteSorts.RibbonQuery(saved.Ribbons), RibbonHelp)
             </text>)
         </Block>
     };
@@ -125,22 +121,12 @@
     {
         <Block Title="Complétion">
             @Part("Tris par défaut", @<text>
-                @SortRow(CompletionKey, "Sauvegardes suivies", CompletionOptions, SiteSorts.CompletionQuery(saved.Completion))
-                <p class="form-text">Par complétion : la moyenne des sections, comme le pourcentage de chaque carte.</p>
-                @SortRow(CompletionPlaceKey, "Lieux d'une section", CompletionPlaceOptions, SiteSorts.CompletionPlaceQuery(saved.CompletionPlaces))
-                <p class="form-text">Par défaut : l'ordre de l'aventure. Par complétion : la part d'étapes faites de chaque lieu.</p>
+                @SortRow(CompletionKey, "Sauvegardes suivies", CompletionOptions, SiteSorts.CompletionQuery(saved.Completion), CompletionSortHelp)
+                @SortRow(CompletionPlaceKey, "Lieux d'une section", CompletionPlaceOptions, SiteSorts.CompletionPlaceQuery(saved.CompletionPlaces), CompletionPlaceHelp)
             </text>)
             @Part("Affichage", @<text>
-                @ChoiceRow("completion-vue", "completionVue", "Étapes", CompletionViewOptions, SiteSorts.Slug(saved.CompletionView))
-                <p class="form-text">
-                    Une étape par ligne, ou en grille de cases (plus d'étapes à l'écran). Le Pokédex garde sa grille d'images.
-                </p>
-                @Check("compact-completion", "compact-completion", "Mode compact", saved.CompletionCompact)
-                <p class="form-text">
-                    Des cartes plus courtes sur la vue générale : sans le nom du fichier de sauvegarde ni le détail des
-                    sections, il ne reste que la progression totale.
-                </p>
-                <p class="form-text">Tu peux aussi changer ces réglages sur les pages « Complétion ».</p>
+                @ChoiceRow("completion-vue", "completionVue", "Étapes", CompletionViewOptions, SiteSorts.Slug(saved.CompletionView), CompletionViewHelp)
+                @Check("compact-completion", "compact-completion", "Mode compact", saved.CompletionCompact, CompletionCompactHelp)
             </text>)
         </Block>
     };
@@ -149,14 +135,8 @@
     {
         <Block Title="Combat">
             @Part("Écrans", @<text>
-                @ChoiceRow("combat", "combat", "Disposition", BattleOptions, SiteSorts.Slug(saved.Battle))
-                @Check("combat-agrandi", "agrandi", "Écrans agrandis", saved.BattleEnlarged)
-                <p class="form-text">
-                    L'un au-dessus de l'autre comme sur la console, côte à côte, ou en mode hybride (le terrain en grand, le
-                    menu dans un panneau à sa droite). Agrandis, ils prennent toute la largeur de la page, tant qu'ils tiennent
-                    dans la hauteur de ta fenêtre. Sur un écran étroit, ils restent empilés. Tu peux aussi changer ces
-                    réglages pendant un combat.
-                </p>
+                @ChoiceRow("combat", "combat", "Disposition", BattleOptions, SiteSorts.Slug(saved.Battle), BattleLayoutHelp)
+                @Check("combat-agrandi", "agrandi", "Écrans agrandis", saved.BattleEnlarged, BattleEnlargedHelp)
             </text>)
         </Block>
     };
@@ -165,44 +145,140 @@
     {
         <Block Title="Échecs" Class="mb-0">
             @Part("Affichage", @<text>
-                @Check("echecs-repos", "figes", "Désactiver les animations", !saved.ChessIdle)
-                <p class="form-text">
-                    Les Pokémon ne bougent plus au repos, sur le plateau et chez les K.O. : ils ne s'animent que pour
-                    marcher, attaquer ou encaisser un coup, et celui que tu sélectionnes s'anime pour te montrer ton choix.
-                </p>
-                @Check("echecs-contraste", "contraste", "Contraste élevé", saved.ChessContrast)
-                <p class="form-text">
-                    Quand tu choisis un Pokémon, ceux de l'adversaire sont entourés d'un cadre vert (il leur est super
-                    efficace) ou rouge (il ne peut pas les manger), au lieu d'être teintés en rouge ou en bleu avec un petit
-                    bouclier. Tu peux aussi changer ces réglages pendant une partie.
-                </p>
+                @Check("echecs-repos", "figes", "Désactiver les animations", !saved.ChessIdle, ChessIdleHelp)
+                @Check("echecs-contraste", "contraste", "Contraste élevé", saved.ChessContrast, ChessContrastHelp)
             </text>)
         </Block>
     };
 
+    // Aides des réglages : derrière le « ? » de chaque ligne, une phrase courte par paragraphe.
+    private static readonly RenderFragment CollectionHelp = __builder =>
+    {
+        <p>Arrivée décroissante : les plus récents d'abord.</p>
+        <p>Les œufs restent toujours à la fin.</p>
+    };
+
+    private static readonly RenderFragment InventoryHelp = __builder =>
+    {
+        <text>Un tri pour chaque onglet.</text>
+    };
+
+    private static readonly RenderFragment LivingDexSortHelp = __builder =>
+    {
+        <text>Le living dex global reste toujours en tête.</text>
+    };
+
+    private static readonly RenderFragment LivingDexCompactHelp = __builder =>
+    {
+        <p>Des cartes plus courtes sur la vue générale.</p>
+        <p>Sans le nom du fichier de sauvegarde.</p>
+        <p>Tu peux aussi changer ce réglage sur la page.</p>
+    };
+
+    private static readonly RenderFragment RibbonHelp = __builder =>
+    {
+        <text>Ajout croissant : le premier Pokémon suivi d'abord.</text>
+    };
+
+    private static readonly RenderFragment CompletionSortHelp = __builder =>
+    {
+        <p>Par complétion : la moyenne des sections.</p>
+        <p>C'est le pourcentage affiché sur chaque carte.</p>
+    };
+
+    private static readonly RenderFragment CompletionPlaceHelp = __builder =>
+    {
+        <p>Par défaut : l'ordre de l'aventure.</p>
+        <p>Par complétion : la part d'étapes faites de chaque lieu.</p>
+    };
+
+    private static readonly RenderFragment CompletionViewHelp = __builder =>
+    {
+        <p>Une étape par ligne, ou en grille de cases.</p>
+        <p>La grille montre plus d'étapes à l'écran.</p>
+        <p>Le Pokédex garde sa grille d'images.</p>
+        <p>Tu peux aussi changer ce réglage sur les pages « Complétion ».</p>
+    };
+
+    private static readonly RenderFragment CompletionCompactHelp = __builder =>
+    {
+        <p>Des cartes plus courtes sur la vue générale.</p>
+        <p>Sans le nom du fichier de sauvegarde ni le détail des sections.</p>
+        <p>Il ne reste que la progression totale.</p>
+        <p>Tu peux aussi changer ce réglage sur les pages « Complétion ».</p>
+    };
+
+    private static readonly RenderFragment BattleLayoutHelp = __builder =>
+    {
+        <ul>
+            <li>L'un au-dessus de l'autre, comme sur la console.</li>
+            <li>Côte à côte.</li>
+            <li>Hybride : le terrain en grand, le menu dans un panneau à sa droite.</li>
+        </ul>
+        <p>Sur un écran étroit, ils restent empilés.</p>
+        <p>Tu peux aussi changer ce réglage pendant un combat.</p>
+    };
+
+    private static readonly RenderFragment BattleEnlargedHelp = __builder =>
+    {
+        <p>Les écrans prennent toute la largeur de la page.</p>
+        <p>Tant qu'ils tiennent dans la hauteur de ta fenêtre.</p>
+        <p>Tu peux aussi changer ce réglage pendant un combat.</p>
+    };
+
+    private static readonly RenderFragment ChessIdleHelp = __builder =>
+    {
+        <p>Les Pokémon ne bougent plus au repos, sur le plateau et chez les K.O.</p>
+        <p>Ils ne s'animent que pour marcher, attaquer ou encaisser un coup.</p>
+        <p>Celui que tu sélectionnes s'anime pour te montrer ton choix.</p>
+        <p>Tu peux aussi changer ce réglage pendant une partie.</p>
+    };
+
+    private static readonly RenderFragment ChessContrastHelp = __builder =>
+    {
+        <p>Quand tu choisis un Pokémon, ceux de l'adversaire sont entourés d'un cadre :</p>
+        <ul>
+            <li>vert : il leur est super efficace ;</li>
+            <li>rouge : il ne peut pas les manger.</li>
+        </ul>
+        <p>Sans ce réglage, ils sont teintés en rouge ou en bleu, avec un petit bouclier.</p>
+        <p>Tu peux aussi changer ce réglage pendant une partie.</p>
+    };
+
     /// <summary>Une sorte de réglages d'une page (« Tri par défaut », « Affichage ») : un sous-titre et ses lignes.</summary>
-    private static RenderFragment Part(string title, RenderFragment content) => __builder =>
+    private static RenderFragment Part(string title, RenderFragment content, RenderFragment? help = null) => __builder =>
     {
         <fieldset class="preferences-part">
-            <legend class="h6">@title</legend>
+            <legend class="h6">
+                @title
+                @if (help is not null)
+                {
+                    <HelpTip Label="@($"Aide : {title}")">@help</HelpTip>
+                }
+            </legend>
             @content
         </fieldset>
     };
 
     /// <summary>Une case à cocher : cochée, elle envoie « oui », décochée rien du tout.</summary>
-    private static RenderFragment Check(string id, string name, string label, bool isChecked) => __builder =>
+    private static RenderFragment Check(string id, string name, string label, bool isChecked, RenderFragment help) => __builder =>
     {
         <div class="form-check mb-1">
             <input class="form-check-input" type="checkbox" id="@id" name="@name" value="oui" checked="@isChecked" />
             <label class="form-check-label small" for="@id">@label</label>
+            <HelpTip Label="@($"Aide : {label}")">@help</HelpTip>
         </div>
     };
 
     /// <summary>Une liste à un seul choix (disposition des écrans du combat, étapes d'une complétion).</summary>
-    private static RenderFragment ChoiceRow(string id, string name, string label, IReadOnlyList<(string Slug, string Label)> options, string current) => __builder =>
+    private static RenderFragment ChoiceRow(string id, string name, string label, IReadOnlyList<(string Slug, string Label)> options, string current,
+        RenderFragment help) => __builder =>
     {
         <div class="preferences-row">
-            <label class="col-form-label col-form-label-sm" for="@id">@label</label>
+            <span class="preferences-label">
+                <label class="col-form-label col-form-label-sm" for="@id">@label</label>
+                <HelpTip Label="@($"Aide : {label}")">@help</HelpTip>
+            </span>
             <select id="@id" name="@name" class="form-select form-select-sm">
                 @foreach (var (slug, text) in options)
                 {
@@ -216,11 +292,18 @@
     /// Une ligne de tri : le critère et le sens. Le sens est toujours écrit en clair (« asc » / « desc »), y compris pour la
     /// collection, où l'arrivée est décroissante par défaut.
     /// </summary>
-    private static RenderFragment SortRow(string key, string label, IReadOnlyList<(string Slug, string Label)> options, SortQuery current) => __builder =>
+    private static RenderFragment SortRow(string key, string label, IReadOnlyList<(string Slug, string Label)> options, SortQuery current,
+        RenderFragment? help = null) => __builder =>
     {
         var descending = current.Ordre == "desc";
         <div class="preferences-row">
-            <label class="col-form-label col-form-label-sm" for="tri-@key">@label</label>
+            <span class="preferences-label">
+                <label class="col-form-label col-form-label-sm" for="tri-@key">@label</label>
+                @if (help is not null)
+                {
+                    <HelpTip Label="@($"Aide : {label}")">@help</HelpTip>
+                }
+            </span>
             <select id="tri-@key" name="tri-@key" class="form-select form-select-sm">
                 @foreach (var (slug, text) in options)
                 {

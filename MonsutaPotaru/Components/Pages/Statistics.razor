@@ -36,7 +36,10 @@ else
     else
     {
         <PageHeader Title="Statistiques" Icon="bi-grid-nav-menu">
-            <Help>Ton argent, tes living dex, tes rubans, tes complétions, tes échanges, tes combats et tes parties de mini-jeux.</Help>
+            <Help>
+                <p>Ton argent, tes living dex, tes rubans et tes complétions.</p>
+                <p>Tes échanges, tes combats et tes parties de mini-jeux.</p>
+            </Help>
         </PageHeader>
     }
 
@@ -64,29 +67,34 @@ else
                         else
                         {
                             <div class="stat-tiles">
-                                <div class="card" title="Pokédollars possédés + dépensés sur le site">
+                                <div class="card">
                                     <div class="card-body">
-                                        <div class="small text-muted">Pokédollars cumulés</div>
+                                        <div class="small text-muted">
+                                            <span class="stat-label">Pokédollars cumulés</span>
+                                            <HelpTip Label="Aide : Pokédollars cumulés">
+                                                <p>Ceux de @(Visitor ? "ses" : "tes") sauvegardes stockées.</p>
+                                                <p>Plus ceux dépensés sur le site.</p>
+                                            </HelpTip>
+                                        </div>
                                         <div class="stat-value">@InventoryService.FormatMoney(money.Cumulated)</div>
                                     </div>
                                 </div>
                                 <div class="card">
                                     <div class="card-body">
-                                        <div class="small text-muted">Pokédollars possédés</div>
+                                        <div class="small text-muted"><span class="stat-label">Pokédollars possédés</span></div>
                                         <div class="stat-value">@InventoryService.FormatMoney(money.Owned)</div>
                                     </div>
                                 </div>
                                 <div class="card">
                                     <div class="card-body">
-                                        <div class="small text-muted">Pokédollars dépensés</div>
+                                        <div class="small text-muted">
+                                            <span class="stat-label">Pokédollars dépensés</span>
+                                            <HelpTip Label="Aide : Pokédollars dépensés">Emplacements de stockage, parcs et agrandissements.</HelpTip>
+                                        </div>
                                         <div class="stat-value">@InventoryService.FormatMoney(money.Spent)</div>
                                     </div>
                                 </div>
                             </div>
-                            <p class="text-muted small mt-3 mb-0">
-                                Pokédollars cumulés : ceux de @(Visitor ? "ses" : "tes") sauvegardes stockées et ceux dépensés sur le site.
-                                Pokédollars dépensés : emplacements de stockage, parcs et agrandissements.
-                            </p>
                         }
                     </Block>
                     break;
@@ -158,19 +166,17 @@ else
                             }
                             <h3 class="stat-group-title">Parties</h3>
                             <div class="stat-tiles">
-                                @GameTiles(games.Chess.Games, "Adversaires différents")
+                                @GameTiles(games.Chess.Games, "Adversaires différents", opponentsHelp: GuestsNotCounted)
                             </div>
-                            <p class="text-muted small mt-2 mb-0">Les invités sans compte des parties publiques ne comptent pas dans les adversaires différents.</p>
 
                             <h3 class="stat-group-title">Pièces</h3>
                             <div class="stat-tiles">
-                                @Tile("Prises", games.Chess.PiecesTaken.ToString())
-                                @Tile("Perdues", games.Chess.PiecesLost.ToString())
+                                @Tile("Prises", games.Chess.PiecesTaken.ToString(), help: @<text>Les Pokémon adverses mangés par @(Visitor ? "ses" : "tes") pièces.</text>)
+                                @Tile("Perdues", games.Chess.PiecesLost.ToString(), help: @<text>
+                                    <p>Les Pokémon @(Visitor ? "siens" : "tiens") mangés.</p>
+                                    <p>L'échange d'un pion au bout du plateau n'en est pas une.</p>
+                                </text>)
                             </div>
-                            <p class="text-muted small mt-2 mb-0">
-                                Prises : les Pokémon adverses mangés par @(Visitor ? "ses" : "tes") pièces ; perdues : les @(Visitor ? "siens" : "tiens")
-                                mangés. L'échange d'un pion au bout du plateau n'en est pas une.
-                            </p>
 
                             <h3 class="stat-group-title">Équipe favorite</h3>
                             @if (games.Chess.FavoriteTeam is { } team)
@@ -197,12 +203,8 @@ else
                             }
                             <h3 class="stat-group-title">Parties</h3>
                             <div class="stat-tiles">
-                                @GameTiles(games.HideSeek.Games, "Adversaires différents")
+                                @GameTiles(games.HideSeek.Games, "Adversaires différents", HideSeekWon, HideSeekDraws, GuestsNotCounted)
                             </div>
-                            <p class="text-muted small mt-2 mb-0">
-                                Gagnée : le plus de Pokémon trouvés ; nulle : à égalité en tête. Les invités sans compte ne comptent pas
-                                dans les adversaires différents.
-                            </p>
 
                             <h3 class="stat-group-title">Recherche</h3>
                             <div class="stat-tiles">
@@ -386,11 +388,17 @@ else
     }
 
     /// <summary>Une tuile : intitulé, valeur, et une précision dessous (« 12 parties »).</summary>
-    private static RenderFragment Tile(string label, string value, string? note = null) => __builder =>
+    private static RenderFragment Tile(string label, string value, string? note = null, RenderFragment? help = null) => __builder =>
     {
         <div class="card">
             <div class="card-body">
-                <div class="small text-muted">@label</div>
+                <div class="small text-muted">
+                    <span class="stat-label">@label</span>
+                    @if (help is not null)
+                    {
+                        <HelpTip Label="@($"Aide : {label}")">@help</HelpTip>
+                    }
+                </div>
                 <div class="stat-value">@value</div>
                 @if (note is not null)
                 {
@@ -401,13 +409,30 @@ else
     };
 
     /// <summary>Groupe « Parties » des blocs de l'onglet Mini-jeux : jouées, gagnées, perdues, nulles, adversaires.</summary>
-    private static RenderFragment GameTiles(MiniGameStats stats, string opponents) => __builder =>
+    private static RenderFragment GameTiles(MiniGameStats stats, string opponents, RenderFragment? wonHelp = null,
+        RenderFragment? drawsHelp = null, RenderFragment? opponentsHelp = null) => __builder =>
     {
         @Tile("Jouées", stats.Total.ToString())
-        @Tile("Gagnées", stats.Won.ToString())
+        @Tile("Gagnées", stats.Won.ToString(), help: wonHelp)
         @Tile("Perdues", stats.Lost.ToString())
-        @Tile("Nulles", stats.Draws.ToString())
-        @Tile(opponents, stats.Players.ToString())
+        @Tile("Nulles", stats.Draws.ToString(), help: drawsHelp)
+        @Tile(opponents, stats.Players.ToString(), help: opponentsHelp)
+    };
+
+    /// <summary>Aide des adversaires différents des mini-jeux.</summary>
+    private static readonly RenderFragment GuestsNotCounted = __builder =>
+    {
+        <text>Les invités sans compte des parties publiques ne comptent pas.</text>
+    };
+
+    private static readonly RenderFragment HideSeekWon = __builder =>
+    {
+        <text>Le plus de Pokémon trouvés.</text>
+    };
+
+    private static readonly RenderFragment HideSeekDraws = __builder =>
+    {
+        <text>À égalité en tête.</text>
     };
 
     /// <summary>« 1 partie », « 12 parties ».</summary>

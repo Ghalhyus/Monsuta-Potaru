@@ -4,6 +4,12 @@
    barres (général, régional, national, complet, avec le nombre de living dex comptés), puis combien sont complets dans
    chaque mode. *@
 <Block Title="@Title" Count="@(Stats.Count > 0 ? Stats.Count.ToString() : null)">
+    <Help>
+        <p>Moyenne de @(Visitor ? "ses" : "tes") living dex, chacun compté dans les modes qu'il propose.</p>
+        <p>Le général prend chacun dans son plus grand mode :</p>
+        <p>@(Shiny ? "son seul mode pour celui d'un jeu, Ultime pour le global." : "Complet, Régional pour la 1re génération, Ultime pour le global.")</p>
+    </Help>
+    <ChildContent>
     @if (Stats.Count == 0)
     {
         <p class="text-muted mb-0">
@@ -16,10 +22,6 @@
     }
     else
     {
-        <p class="text-muted small">
-            Moyenne de @(Visitor ? "ses" : "tes") living dex, chacun compté dans les modes qu'il propose ; le général prend
-            chacun dans son plus grand mode (@(Shiny ? "son seul mode pour celui d'un jeu, Ultime pour le global" : "Complet, Régional pour la 1re génération, Ultime pour le global")).
-        </p>
         <div class="stat-bars">
             @foreach (var (label, average) in Rows)
             {
@@ -47,6 +49,7 @@
             }
         </div>
     }
+    </ChildContent>
 </Block>
 
 @code {

@@ -37,10 +37,12 @@ public sealed class BattlesPageTests : PageTestContext
     private static async Task ChooseTeam(IRenderedComponent<Battles> cut, int lead = 1)
     {
         cut.WaitForText("Valider l'équipe");
-        // La consigne reste affichée, le détail des règles est dans l'infobulle.
+        // Seul le libellé reste affiché, la consigne et les règles sont dans l'infobulle.
         var hint = cut.Find(".battle-team-hint");
-        Assert.Contains("le premier entre en combat", hint.QuerySelector(":scope > span")!.TextContent);
-        Assert.Contains("sans objet du sac", hint.QuerySelector("details.help-tip .help-tip-bubble")!.TextContent);
+        Assert.Equal("Ton équipe", hint.QuerySelector(":scope > span")!.TextContent);
+        var help = hint.QuerySelector("details.help-tip .help-tip-bubble")!.TextContent;
+        Assert.Contains("Le premier entre en combat.", help);
+        Assert.Contains("sans objet du sac", help);
         var size = cut.FindAll(".battle-team-slot").Count;
         var order = new[] { 0, lead }.Concat(Enumerable.Range(1, cut.FindAll(".trade-candidate").Count).Where(i => i != lead)).Take(size);
         foreach (var i in order)

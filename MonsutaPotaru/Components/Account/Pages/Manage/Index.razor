@@ -25,16 +25,23 @@
             <div class="form-floating mb-3">
                 <input type="text" value="@username" id="username" class="form-control" placeholder="pseudo" disabled />
                 <label for="username" class="form-label">Pseudo</label>
-                <div class="form-text">Affiché sur le site et sur ta 3DS. Il ne change plus.</div>
+                <HelpTip Class="help-tip-field" Label="Aide : pseudo">
+                    <p>Affiché sur le site et sur ta 3DS.</p>
+                    <p>Il ne change plus.</p>
+                </HelpTip>
             </div>
         </div>
     </div>
 </Block>
 
 <Block Title="Adresse mail">
+    <Help>
+        <p>C'est avec elle que tu te connectes.</p>
+        <p>Le site n'y envoie jamais rien et ne la montre à personne.</p>
+    </Help>
+    <ChildContent>
     <div class="row">
         <div class="col-xl-6">
-            <p>C'est avec elle que tu te connectes. Le site n'y envoie jamais rien et ne la montre à personne.</p>
             <EditForm Model="EmailInput" FormName="change-email" OnValidSubmit="OnEmailSubmitAsync" method="post">
                 <DataAnnotationsValidator />
                 <ValidationSummary class="text-danger" role="alert" />
@@ -56,6 +63,7 @@
             </EditForm>
         </div>
     </div>
+    </ChildContent>
 </Block>
 
 <Block Title="Mot de passe">
@@ -72,7 +80,10 @@
                 <div class="form-floating mb-3">
                     <InputText type="password" @bind-Value="PasswordInput.NewPassword" id="PasswordInput.NewPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="nouveau mot de passe" />
                     <label for="PasswordInput.NewPassword" class="form-label">Nouveau mot de passe</label>
-                    <div class="form-text">Au moins @AccountService.PasswordMinLength caractères, avec une majuscule, une minuscule, un chiffre et un caractère spécial.</div>
+<HelpTip Class="help-tip-field" Label="Aide : mot de passe">
+                        <p>Au moins @AccountService.PasswordMinLength caractères.</p>
+                        <p>Avec une majuscule, une minuscule, un chiffre et un caractère spécial.</p>
+                    </HelpTip>
                     <ValidationMessage For="() => PasswordInput.NewPassword" class="text-danger" />
                 </div>
                 <div class="form-floating mb-3">

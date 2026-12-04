@@ -4,6 +4,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using MonsutaPotaru.Components.Pages;
 using MonsutaPotaru.Components.Shared;
+using MonsutaPotaru.Services;
 
 namespace MonsutaPotaru.Tests;
 
@@ -16,6 +17,13 @@ public sealed partial class HelpTipTests : PageTestContext
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
+    /// <summary>Une deuxième phrase dans le même paragraphe : un point (ou ! ?) suivi d'une majuscule.</summary>
+    [GeneratedRegex(@"[.!?] +\p{Lu}")]
+    private static partial Regex SecondSentence();
+
+    /// <summary>Longueur d'une ligne de bulle : une phrase courte, environ 12 à 18 mots.</summary>
+    private const int MaxLine = 110;
+
     /// <summary>L'infobulle de l'en-tête (ou du bloc) : un details dans la ligne du titre, l'aide dans sa bulle.</summary>
     private static IElement Tip<T>(IRenderedComponent<T> cut, string heading) where T : IComponent
     {
@@ -25,7 +33,7 @@ public sealed partial class HelpTipTests : PageTestContext
         return tip;
     }
 
-    /// <summary>Une aide lisible : de courts paragraphes ou des points de liste, jamais un long bloc de texte.</summary>
+    /// <summary>Une aide lisible : une phrase courte par paragraphe ou par point de liste, jamais un bloc de texte.</summary>
     private static void AssertReadable(IElement bubble)
     {
         var blocks = bubble.QuerySelectorAll("p, li").Select(e => e.TextContent).ToList();
@@ -34,7 +42,8 @@ public sealed partial class HelpTipTests : PageTestContext
         foreach (var block in blocks)
         {
             var text = Spaces().Replace(block.Trim(), " ");
-            Assert.True(text.Length <= 260, $"Bloc trop long ({text.Length} caractères) : {text}");
+            Assert.True(text.Length <= MaxLine, $"Ligne trop longue ({text.Length} caractères) : {text}");
+            Assert.False(SecondSentence().IsMatch(text), $"Deux phrases sur la même ligne : {text}");
         }
     }
 
@@ -93,7 +102,7 @@ public sealed partial class HelpTipTests : PageTestContext
     public void PagesOfTheMenu_HaveTheirHelpInATip()
     {
         AssertPageHelp(Render<Park>(), "Tes Pokémon vivent ici");
-        AssertPageHelp(Render<InternalTrade>(), "comme avec un câble entre deux consoles");
+        AssertPageHelp(Render<InternalTrade>(), "Comme avec un câble entre deux consoles");
         AssertPageHelp(Render<InventoryTransfer>(), "Fais passer des objets");
         AssertPageHelp(Render<LivingDexes>(), "Un exemplaire de chaque Pokémon d'un jeu");
         AssertPageHelp(Render<RibbonList>(), "Suis les rubans de tes Pokémon");
@@ -104,6 +113,36 @@ public sealed partial class HelpTipTests : PageTestContext
 
         AssertBlockHelp(Render<Trades>(), "Nouvel échange", "L'échange se fait en direct");
         AssertBlockHelp(Render<Battles>(), "Nouveau combat", "Le combat se fait en direct");
+    }
+
+    /// <summary>
+    /// Toutes les bulles des pages du menu : une phrase courte par ligne ; et plus aucune explication en clair sous un
+    /// champ (form-text) ni sous un titre.
+    /// </summary>
+    [Fact]
+    public async Task EveryTipOfThePages_HasShortSentences()
+    {
+        MakeAdmin("sacha");
+        await AdminService.InitializeAsync(Db.NewContext(), Db.Config, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        var bubbles = AllReadable(Render<Park>()) + AllReadable(Render<InternalTrade>()) + AllReadable(Render<InventoryTransfer>())
+            + AllReadable(Render<LivingDexes>()) + AllReadable(Render<RibbonList>()) + AllReadable(Render<PlayerSearch>())
+            + AllReadable(Render<Saves>()) + AllReadable(Render<Sync3ds>()) + AllReadable(Render<Statistics>())
+            + AllReadable(Render<Trades>()) + AllReadable(Render<Battles>()) + AllReadable(Render<Gts>())
+            + AllReadable(Render<Chess>()) + AllReadable(Render<HideSeek>()) + AllReadable(Render<CompletionList>())
+            + AllReadable(Render<Bank>()) + AllReadable(Render<Inventory>())
+            + AllReadable(Render<AccessRights>()) + AllReadable(Render<Admin>());
+        Assert.True(bubbles >= 30, $"{bubbles} bulles seulement");
+    }
+
+    /// <summary>Les bulles d'une page, une fois chargée : toutes lisibles ; rien d'explicatif en clair. Renvoie leur nombre.</summary>
+    private static int AllReadable<T>(IRenderedComponent<T> cut) where T : IComponent
+    {
+        cut.WaitForAssertion(() => Assert.True(cut.FindAll(".help-tip-bubble").Count > 0, $"{typeof(T).Name} : aucune bulle"));
+        var bubbles = cut.FindAll(".help-tip-bubble");
+        foreach (var bubble in bubbles)
+            AssertReadable(bubble);
+        Assert.Empty(cut.FindAll(".form-text, .page-header-description"));
+        return bubbles.Count;
     }
 
     [Fact]

@@ -172,7 +172,10 @@ public sealed class BankPageTests : PageTestContext
         Assert.DoesNotContain("en attente)", cut.Find(".capacity").TextContent); // la collection garde sa taille
         Assert.True(cut.Find("#bank-save").HasAttribute("disabled"));
         Assert.Contains("Valide ou annule les modifications en attente pour changer de sauvegarde.", cut.Text());
-        Assert.Contains("La validation modifie ta sauvegarde sur le serveur : télécharge-la ensuite et remplace celle de ton jeu avant de rejouer", cut.Text());
+        var warning = cut.Find(".bank-commit-warning").TextContent; // mise en garde toujours affichée, pas dans un « ? »
+        Assert.Empty(cut.FindAll(".bank-commit-warning details"));
+        Assert.Contains("La validation modifie ta sauvegarde sur le serveur.", warning);
+        Assert.Contains("Télécharge-la ensuite et remplace celle de ton jeu avant de rejouer.", warning);
         await cut.Click("Valider");
         cut.WaitForText("Sauvegarde mise à jour sur le serveur. Télécharge-la et remplace celle de ton jeu avant de rejouer.");
         Assert.Equal(2, (await Services.GetRequiredService<BankService>().ListAsync("sacha")).Count);
@@ -490,7 +493,9 @@ public sealed class BankPageTests : PageTestContext
         await PendingSlots(cut)[0].DoubleClickAsync(new());
         Assert.Contains("sacha", cut.Find(".collection-dialog .pokemon-card").TextContent);
         await cut.Click("Fermer");
-        Assert.Contains("La validation modifie ton monde sur le serveur : télécharge-le ensuite et, Minecraft fermé, décompresse le zip dans le dossier de ton monde avant de rejouer", cut.Text());
+        var warning = cut.Find(".bank-commit-warning").TextContent; // mise en garde toujours affichée, pas dans un « ? »
+        Assert.Contains("La validation modifie ton monde sur le serveur.", warning);
+        Assert.Contains("Télécharge-le ensuite et, Minecraft fermé, décompresse le zip dans le dossier de ton monde avant de rejouer.", warning);
         await cut.Click("Valider");
         cut.WaitForText("Monde mis à jour sur le serveur. Télécharge-le puis, Minecraft fermé, décompresse le zip");
         Assert.Equal(3, (await Services.GetRequiredService<BankService>().ListAsync("sacha")).Count);

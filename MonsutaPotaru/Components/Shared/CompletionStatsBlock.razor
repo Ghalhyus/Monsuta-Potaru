@@ -4,6 +4,12 @@
    puis de chaque section sur les complétions qui l'ont (pas de quêtes annexes en 1re génération), avec le nombre de
    complétions comptées, et combien sont à 100 %. *@
 <Block Title="Complétion (100 %)" Count="@(Stats.Count > 0 ? Stats.Count.ToString() : null)">
+    <Help>
+        <p>Moyenne de @(Visitor ? "ses" : "tes") complétions.</p>
+        <p>Chaque section ne compte que les jeux qui l'ont.</p>
+        <p>Rouge, Bleu et Jaune n'ont pas de quêtes annexes.</p>
+    </Help>
+    <ChildContent>
     @if (Stats.Count == 0)
     {
         <p class="text-muted mb-0">
@@ -16,10 +22,6 @@
     }
     else
     {
-        <p class="text-muted small">
-            Moyenne de @(Visitor ? "ses" : "tes") complétions ; chaque section ne compte que les jeux qui l'ont (Rouge, Bleu et
-            Jaune n'ont pas de quêtes annexes).
-        </p>
         <div class="stat-bars">
             @foreach (var (label, average) in Rows)
             {
@@ -44,6 +46,7 @@
             </div>
         </div>
     }
+    </ChildContent>
 </Block>
 
 @code {

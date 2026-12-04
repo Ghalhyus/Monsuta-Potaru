@@ -245,7 +245,13 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal(["Préférences", "Ma collection", "Inventaire", "Living dex", "Rubans", "Complétion", "Combat", "Échecs"],
             start.QuerySelectorAll("h2.block-title").Select(h => h.TextContent.Trim()));
         Assert.Equal(["Tri par défaut", "Tri par défaut", "Tri par défaut", "Affichage", "Tri par défaut", "Tris par défaut", "Affichage", "Écrans", "Affichage"],
-            start.QuerySelectorAll("legend").Select(l => l.TextContent.Trim()));
+            start.QuerySelectorAll("legend").Select(l => l.FirstChild!.TextContent.Trim())); // le titre, sans son « ? »
+        // Chaque réglage a son aide dans un « ? » (plus de texte sous les champs) ; l'inventaire, sur sa partie
+        Assert.Empty(start.QuerySelectorAll(".form-text"));
+        Assert.Contains("Un tri pour chaque onglet.", start.QuerySelectorAll("legend")[1].QuerySelector(".help-tip-bubble")!.TextContent);
+        Assert.Contains("Les œufs restent toujours à la fin.",
+            start.QuerySelector("label[for=tri-collection]")!.ParentElement!.QuerySelector(".help-tip-bubble")!.TextContent);
+        Assert.Equal(5, start.QuerySelectorAll(".form-check details.help-tip").Length); // les cinq cases à cocher
         Assert.Single(start.QuerySelectorAll("form[method=post] button[value=save]"));
         Assert.Equal("arrivee", start.QuerySelector("select[name=tri-collection] option[selected]")?.GetAttribute("value"));
         Assert.Equal("desc", start.QuerySelector("select[name=ordre-collection] option[selected]")?.GetAttribute("value")); // les plus récents d'abord
