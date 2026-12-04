@@ -692,6 +692,17 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
     .transfer-arrows, .transfer-send span { transform: rotate(90deg); }
 }
 
+/* Cadre de « Mon compte » (ManageLayout) : le menu à la largeur de ses libellés, la page collée à sa droite ; sous
+   992 px (lg), le menu en ligne (ManageNavMenu : flex-lg-column) au-dessus de la page. */
+.manage-layout { display: flex; flex-direction: column; gap: 1rem; }
+.manage-nav .nav-link { white-space: nowrap; }
+.manage-body { min-width: 0; }
+@media (min-width: 992px) {
+    .manage-layout { flex-direction: row; align-items: flex-start; gap: 1.5rem; }
+    .manage-nav { flex: 0 0 auto; }
+    .manage-body { flex: 1 1 auto; }
+}
+
 /* Page « Préférences » (Mon compte) : dans le bloc d'une page, une partie par sorte de réglages (« Tri par défaut »,
    « Affichage »), séparées d'un espace ; la dernière colle au bas du bloc. */
 .preferences-part + .preferences-part { margin-top: 1rem; }

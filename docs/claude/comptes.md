@@ -253,6 +253,10 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   une adresse prise est refusée en le disant), Mot de passe, Thèmes, Préférences (tris par défaut, voir ci-dessous),
   Visibilité, Données personnelles (JSON ; suppression du compte et de tout ce qu'il contient, refusée au dernier
   administrateur). Un changement de mot de passe ou d'adresse **délie les 3DS** du compte (`AccountService.UnlinkConsolesAsync`).
+- Cadre commun des pages du compte (`Account/Shared/ManageLayout.razor`, styles `.manage-layout` dans `app.css`) : le
+  menu (`ManageNavMenu.razor`) à la largeur de ses libellés, la page collée à sa droite et prenant tout le reste (choix
+  de l'utilisateur, 2026-12-04 : une colonne d'un quart de la largeur laissait trop de vide). Sous 992 px, le menu passe
+  en ligne au-dessus de la page (`flex-lg-column`).
 - **Retirés** : téléphone, double authentification, connexions externes, mot de passe oublié, confirmation par mail
   (migration `RemovePhoneAndTwoFactor`). Un mot de passe oublié passe par l'administrateur.
 
