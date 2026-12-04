@@ -358,8 +358,11 @@ h1:focus {
 .livingdex-generation-toggle:hover { color: var(--bs-body-color); }
 .livingdex-generation-toggle .chevron { display: inline-block; width: 1em; transition: transform .15s; }
 .livingdex-generation-toggle[aria-expanded="true"] .chevron { transform: rotate(90deg); }
-/* Boutons de mode et de filtre : pas de cadre bleu de focus après un clic (le bouton choisi est déjà coloré). */
-.livingdex-choice .btn:focus, .livingdex-choice .btn:focus-visible, .livingdex-choice .btn:active { box-shadow: none; }
+/* Boutons de mode et de filtre : pas de halo de focus après un clic à la souris (le bouton choisi est déjà coloré) ; au
+   clavier (:focus-visible), le halo reste, pour savoir où l'on est. « :root » fait passer la règle devant celles des
+   thèmes ([data-theme="ardoise"] main .btn:active:focus), qui remettaient le halo orange ou bleu. */
+.livingdex-choice .btn:active { box-shadow: none; }
+:root .livingdex-choice .btn:focus:not(:focus-visible) { box-shadow: none; }
 /* Barre de progression avec le pourcentage au centre : halo clair pour rester lisible sur la partie remplie. */
 .livingdex-progress { position: relative; height: 1.25rem; }
 .livingdex-progress-label {
@@ -441,6 +444,10 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .completion-tile.done { background: var(--bs-success-bg-subtle); border-color: var(--bs-success-border-subtle); }
 .completion-tile.done .completion-mark { color: var(--bs-success); }
 .completion-tile.missing { background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); }
+.completion-tile.missed { background: var(--bs-danger-bg-subtle); border-color: var(--bs-danger-border-subtle); color: var(--bs-danger-text-emphasis); }
+.completion-tile img { width: 2.5rem; height: 2.5rem; margin: -.25rem 0; image-rendering: pixelated; flex: none; }
+.completion-tile.missing img { filter: brightness(0); opacity: .6; }
+.completion-tile-detail { display: block; }
 
 /* Rubans : cartes des Pokémon suivis (celles des living dex ; le choix du Pokémon à suivre est CollectionPicker), et rubans d'un suivi par famille
    (images de PKHeX agrandies sans flou ; un ruban manquant en gris pâle). */

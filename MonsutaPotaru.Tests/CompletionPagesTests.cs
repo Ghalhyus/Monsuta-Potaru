@@ -96,11 +96,24 @@ public sealed class CompletionPagesTests : PageTestContext
         Assert.Contains("35,8 %", cut.Text());
         Assert.Equal(["Histoire", "Pokédex", "Dresseurs", "Objets", "Rencontres uniques"],
             cut.FindAll(".completion-section strong").Select(s => s.TextContent));
-        // Histoire (par défaut) : les étapes groupées par lieu, faites ou à faire
-        Assert.Contains("Badge Prisme (Érika)", cut.Text());
-        Assert.Contains("Argenta 1 / 1", cut.Text());
-        Assert.NotEmpty(cut.FindAll(".completion-step.done"));
-        Assert.NotEmpty(cut.FindAll(".completion-step.missing"));
+        // Histoire (par défaut) : une ligne par lieu, repliée, avec son avancement ; aucune étape à l'ouverture
+        var argenta = cut.FindAll(".completion-chapter-head").Single(h => h.TextContent.Contains("Argenta"));
+        Assert.Equal("1 / 1", argenta.QuerySelector(".completion-chapter-count")!.TextContent);
+        Assert.Equal("false", argenta.QuerySelector(".completion-chapter-toggle")!.GetAttribute("aria-expanded"));
+        Assert.Empty(cut.FindAll(".completion-step"));
+        Assert.True(cut.Button("Tout replier").HasAttribute("disabled"));
+
+        // Tout déplier : tous les lieux de la section dans l'adresse, puis les étapes, faites ou à faire
+        var chapters = cut.FindAll(".completion-chapter").Count;
+        await cut.Click("Tout déplier");
+        Assert.Contains("ouverts=" + string.Join(",", Enumerable.Range(0, chapters)), Uri.UnescapeDataString(Navigation.Uri));
+        var open = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        open.WaitForText("Badge Prisme (Érika)");
+        Assert.NotEmpty(open.FindAll(".completion-step.done"));
+        Assert.NotEmpty(open.FindAll(".completion-step.missing"));
+        Assert.True(open.Button("Tout déplier").HasAttribute("disabled"));
+        await open.Click("Tout replier");
+        Assert.DoesNotContain("ouverts=", Navigation.Uri);
 
         // Boutons : section et filtre dans l'adresse
         await cut.Click("Dresseurs");
@@ -131,7 +144,7 @@ public sealed class CompletionPagesTests : PageTestContext
     public async Task Page_FromTheAddress(string query, string expected)
     {
         var id = await RedCompletion();
-        Navigation.NavigateTo($"completion/{id}{query}");
+        Navigation.NavigateTo($"completion/{id}{query}&ouverts={EveryChapter}");
         var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
         cut.WaitForText(expected);
         if (query.Contains("pokedex"))
@@ -143,7 +156,7 @@ public sealed class CompletionPagesTests : PageTestContext
     {
         var saveId = await StoreReal("sacha", "argent.sav");
         var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Silver)).Id!.Value;
-        Navigation.NavigateTo($"completion/{id}?section=quetes");
+        Navigation.NavigateTo($"completion/{id}?section=quetes&ouverts={EveryChapter}");
         var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
         cut.WaitForText("Pokémon Argent");
         Assert.Contains("Chaque section compte pour un sixième du total.", cut.Text());
@@ -165,11 +178,17 @@ public sealed class CompletionPagesTests : PageTestContext
         var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
         var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Red)).Id!.Value;
 
-        Navigation.NavigateTo($"completion/{id}?section=dresseurs&filtre=manquants");
+        Navigation.NavigateTo($"completion/{id}?section=dresseurs&filtre=manquants&ouverts={EveryChapter}");
         var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
         cut.WaitForText("30 ratés");
         Assert.Equal(30, cut.FindAll(".completion-step.missed").Count);
         Assert.Contains("raté", cut.Find(".completion-step.missed .badge").TextContent);
+
+        // En grille : 30 cases rouges, la bulle dit pourquoi
+        await cut.Click("Grille");
+        Assert.Equal(30, cut.FindAll(".completion-tile.missed").Count);
+        Assert.EndsWith("— raté : plus faisable dans cette partie", cut.Find(".completion-tile.missed").GetAttribute("title"));
+        Assert.Equal("✗", cut.Find(".completion-tile.missed .completion-mark").TextContent);
 
         // Sauvegarde illisible : la page le dit, sans étapes
         using (var db = Db.NewContext())
@@ -363,13 +382,43 @@ public sealed class CompletionPagesTests : PageTestContext
         Assert.Equal(CompletionStepsView.List, (await preferences.SortsAsync("sacha")).CompletionView);
         Assert.Empty(again.FindAll(".completion-tile"));
 
-        // Les autres complétions n'ont ni chapitres repliés ni bouton Liste / Grille (pour l'instant)
+        // Le Pokédex d'un jeu garde sa grille d'images : ni lieux ni bouton Liste / Grille
         var red = await RedCompletion();
-        var game = Render<CompletionPage>(p => p.Add(x => x.Id, red));
-        game.WaitForText("Badge Prisme (Érika)");
-        Assert.False(game.HasButton("Grille"));
-        Assert.Empty(game.FindAll(".completion-chapter"));
+        Navigation.NavigateTo($"completion/{red}?section=pokedex");
+        var dex = Render<CompletionPage>(p => p.Add(x => x.Id, red));
+        dex.WaitForText("#151");
+        Assert.False(dex.HasButton("Grille"));
+        Assert.False(dex.HasButton("Tout déplier"));
+        Assert.Empty(dex.FindAll(".completion-chapter"));
     }
+
+    [Fact]
+    public async Task Game_Grid_TilesWithTheirPokemonAndDetail()
+    {
+        await Services.GetRequiredService<PreferencesService>().SetCompletionViewAsync("sacha", CompletionStepsView.Grid);
+        var id = await RedCompletion();
+
+        // Rencontres uniques en grille : l'image du Pokémon (silhouette s'il manque), le texte et sa précision dessous
+        Navigation.NavigateTo($"completion/{id}?section=rencontres&ouverts={EveryChapter}");
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Canarticho (contre Piafabec)");
+        Assert.Empty(cut.FindAll(".completion-step"));
+        var tiles = cut.FindAll(".completion-grid .completion-tile");
+        Assert.NotEmpty(tiles);
+        Assert.All(tiles, t => Assert.NotNull(t.QuerySelector("img[data-remplacement]")));
+
+        // Objets : la précision du lieu (« sous-sol 2 », « caché ») dans la case et dans sa bulle
+        Navigation.NavigateTo($"completion/{id}?section=objets&ouverts={EveryChapter}");
+        var items = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        items.WaitForText("CS04 Force");
+        var detailed = items.FindAll(".completion-tile").First(t => t.QuerySelector(".completion-tile-detail") is not null);
+        var detail = detailed.QuerySelector(".completion-tile-detail")!.TextContent;
+        Assert.EndsWith($" · {detail}", detailed.GetAttribute("title"));
+        Assert.Empty(items.FindAll(".completion-tile img")); // un objet n'a pas d'image de Pokémon
+    }
+
+    /// <summary>« ?ouverts= » de tous les lieux d'une section (un rang de trop ne gêne pas).</summary>
+    private static readonly string EveryChapter = string.Join(",", Enumerable.Range(0, 300));
 
     [Fact]
     public async Task AllTheMons_WorldWithoutProgress_SaysToSendItAgain()

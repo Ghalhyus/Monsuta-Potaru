@@ -645,14 +645,24 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   (pas pour un visiteur). 4 656 étapes s'affichent en 0,2 s (vérifié). Statistiques : les deux sections n'apparaissent
   que si une complétion les a, nommées « (All the Mons) ».
 - Corrigé au passage : `ListCandidatesAsync` ne proposait aucune sauvegarde de 9e génération (`Generation <= 8`).
-- **Lisibilité (2026-11-17, choix de l'utilisateur ; essai sur All the Mons avant les autres complétions)** :
-  `CompletionPage.Folded` (jeu All the Mons) range chaque section en chapitres (`Zone`) repliables, **tous repliés** à
-  l'ouverture : ligne = bouton (▸ / ▾, `aria-expanded`), « fait / total », barre ; chapitres ouverts dans l'adresse
-  (`?ouverts=` : rangs des chapitres de la section dans l'ordre, sans filtre ; vidé au changement de section). Le filtre
-  retire les chapitres sans étape à montrer ; l'avancement reste celui de tout le chapitre. Bouton **Liste / Grille**
-  (`SortPreferences.CompletionView`, voir `comptes.md`) : grille = `.completion-grid` de `.completion-tile` (`app.css`).
-  « Intro » (Circuit Dresseur) n'a plus de quête une fois sa note de licence écartée : pas de ligne (70 chapitres).
-  Pour l'étendre aux jeux : enlever la condition de `Folded` (le Pokédex garde sa grille d'images).
+- **Lisibilité (2026-11-17 sur All the Mons, étendue à tous les jeux le 2026-12-04 ; choix de l'utilisateur)** : voir
+  « Lieux repliables, liste ou grille » plus bas. « Intro » (Circuit Dresseur) n'a plus de quête une fois sa note de
+  licence écartée : pas de ligne (70 chapitres).
+
+## Lieux repliables, liste ou grille (toutes les complétions, 2026-12-04)
+- `CompletionPage` range chaque section, **sauf le Pokédex** (sa grille d'images, sans bouton Liste / Grille), en lieux
+  (`Zone` : lieu d'un jeu, chapitre du livre de quêtes ou onglet des succès d'All the Mons) repliables, **tous repliés**
+  à l'ouverture : ligne = bouton (▸ / ▾, `aria-expanded`), « fait / total » (tout le lieu, filtre ou pas), barre. Lieux
+  ouverts dans l'adresse (`?ouverts=` : rangs des lieux de la section dans l'ordre, sans filtre ; vidé au changement de
+  section). Le filtre retire les lieux sans étape à montrer.
+- **Tout déplier / Tout replier** (choix de l'utilisateur, les jeux ayant beaucoup de petits lieux) : écrivent tous les
+  rangs de la section dans `?ouverts=`, ou l'enlèvent ; grisés quand il n'y a rien à faire (`AllOpen`, aucun ouvert).
+- Bouton **Liste / Grille** (`SortPreferences.CompletionView`, voir `comptes.md`) : grille = `.completion-grid` de
+  `.completion-tile` (`app.css`). Une case (`StepTile`) : coche, image du Pokémon s'il y en a une (silhouette s'il
+  manque, comme en liste), texte, précision dessous (`.completion-tile-detail`) ; une étape ratée en rouge (`.missed`,
+  ✗). Bulle (`title`) : texte entier, précision comprise, et « raté : plus faisable dans cette partie ».
+- Découpage pour SonarCloud (complexité de chaque `RenderFragment`) : `Chapter` (ligne d'un lieu), `ChapterSteps`
+  (liste ou grille), `StepItem` / `StepTile` (une étape).
 
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
@@ -867,7 +877,7 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   cartes sans la sauvegarde ni le détail des sections. Création : jaquettes groupées par génération, repliées au départ, comme pour les living dex
   (`Shared/GamePicker.razor`).
 - Page : `?section=pokedex|dresseurs|objets|rencontres|quetes` (Histoire sans rien), `?filtre=manquants|faits` ; étapes
-  groupées par lieu dans l'ordre de l'aventure ; Pokédex et Zarbi en sprites du jeu, comme le living dex.
+  rangées par lieu dans l'ordre de l'aventure (lieux repliables, voir plus bas) ; Pokédex et Zarbi en sprites du jeu, comme le living dex.
   **Survol** (`app.css`, sous `.completion-step`) : l'étape sous la souris ressort, pour ne pas s'y perdre dans les
   longues listes ; ligne de liste et ligne de chapitre sur fond teinté avec une barre à gauche, case de grille et case du
   Pokédex avec un contour. Couleur du thème (`--bs-primary` / `--bs-primary-rgb`, redéfinies par Ardoise et Pokédex),
@@ -883,7 +893,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   par onglet ; quête ou succès caché pas encore fait : « Quête cachée » / « Succès caché ». **Titres seulement**, jamais
   les descriptions (licence du modpack), en français quand le modpack ou le mod les traduit, sinon en anglais. Tables
   relevées sur All the Mons 2.1.0 : une quête ou un succès ajouté par une mise à jour est ignoré jusqu'au prochain relevé.
-  **Lisibilité** (essai sur All the Mons avant les autres complétions) : chaque chapitre (onglet) est une ligne repliée
-  au départ, avec son avancement et sa barre ; un clic la déplie (`?ouverts=0,5`, rangs des chapitres de la section,
-  vidé au changement de section) ; un chapitre sans étape à montrer avec le filtre disparaît. Étapes en **liste** ou en
-  **grille** de cases (vertes si faites), réglage du compte qui regarde (« Préférences »), chez soi comme chez les autres.
+- **Lieux repliables** (toutes les complétions, sauf le Pokédex qui garde sa grille d'images) : chaque lieu (chapitre ou
+  onglet pour All the Mons) est une ligne repliée au départ, avec son avancement et sa barre ; un clic la déplie
+  (`?ouverts=0,5`, rangs des lieux de la section, vidé au changement de section) ; **Tout déplier / Tout replier** ; un
+  lieu sans étape à montrer avec le filtre disparaît. Étapes en **liste** ou en **grille** de cases (vertes si faites,
+  rouges si ratées ; image du Pokémon et précision dans la case), réglage du compte qui regarde (« Préférences »), chez
+  soi comme chez les autres.

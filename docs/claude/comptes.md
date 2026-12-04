@@ -55,6 +55,10 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   `Default` change le thème de tous les comptes qui ne l'ont pas choisi (et de ceux qui avaient choisi l'ancien défaut).
 - `app.css` fixe des couleurs en dur (`.btn-primary`, `.btn-link`, focus) : les écraser explicitement. Le CSS isolé des
   composants (menu) se charge après : sélecteurs en `html[data-theme=...]`.
+- Halo de focus des thèmes (`[data-theme] main .btn:focus`, `:active:focus`) plus précis qu'une règle de `app.css` à deux
+  classes : une exception valable dans tous les thèmes doit passer devant (`:root .livingdex-choice .btn:focus…`).
+  Boutons de choix (`.livingdex-choice` : filtres, modes, Liste / Grille) : pas de halo après un clic à la souris
+  (`:focus:not(:focus-visible)`), halo gardé au clavier (corrigé le 2026-12-04 : Ardoise et Pokédex le remettaient).
 - Le thème Pokédex couvre tout le site (contenu sous `main`) : un nouvel élément coloré en dur dans `app.css` (bleu,
   orange) doit y recevoir sa version.
 - L'utilisateur veut du **sobre** : thème trop chargé refusé (fond rayé, pastilles et bordures épaisses partout) ; rouge
@@ -173,8 +177,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   (`CompletionStepsView`), noms `SiteSorts.CompletionViewChoices` / `CompletionViewFrom`. Son propre bloc et son propre
   formulaire (`@formname="completion-view"`, liste `completionVue`) ; « Revenir aux tris d'origine » le garde.
 - Écriture : `PreferencesService.SetCompletionViewAsync`, appelée aussi par le bouton « Liste / Grille » de la page d'une
-  complétion (réglage du joueur connecté, même chez un autre joueur ; rien pour un compte absent). Pour l'instant seule la
-  complétion All the Mons s'en sert (essai demandé par l'utilisateur avant de l'étendre).
+  complétion (réglage du joueur connecté, même chez un autre joueur ; rien pour un compte absent). Toutes les complétions
+  s'en servent depuis le 2026-12-04 (essai sur All the Mons d'abord), dans toutes les sections sauf le Pokédex.
 
 ## Préférences : Pokémon des échecs au repos (2026-11-22)
 - Même colonne JSON (`"echecsRepos":false` ; absent ou autre : animés), `SortPreferences.ChessIdle` (vrai par défaut :

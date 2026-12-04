@@ -97,13 +97,12 @@
 </Block>
 
 @* Étapes d'une complétion en liste ou en grille : leur propre formulaire. Le même choix se fait sur la page d'une
-   complétion (bouton « Liste / Grille ») ; pour l'instant, seule la complétion All the Mons s'en sert. *@
+   complétion (bouton « Liste / Grille »), pour toutes les sections sauf le Pokédex. *@
 <Block Title="Complétion : affichage des étapes">
     <p>
         Choisis comment s'affichent les étapes d'une complétion : une par ligne, ou en grille de cases (plus d'étapes à
         l'écran).<br/>
-        Tu peux aussi changer d'affichage sur la page d'une complétion. Pour l'instant, seule la complétion All the Mons en
-        profite.
+        Tu peux aussi changer d'affichage sur la page d'une complétion. Le Pokédex garde sa grille d'images.
     </p>
     <form method="post" @formname="completion-view" @onsubmit="OnCompletionViewSubmitAsync">
         <AntiforgeryToken />

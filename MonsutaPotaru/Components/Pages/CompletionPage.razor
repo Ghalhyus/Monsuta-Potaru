@@ -14,9 +14,9 @@
 <PageTitle>@TabTitle</PageTitle>
 
 @* Une complétion : la progression globale (moyenne des sections ; All the Mons : toutes les étapes, chacune autant), un
-   bouton par section avec sa barre, puis les étapes de la section choisie, groupées par lieu dans l'ordre de l'aventure
-   (le Pokédex en images, comme un living dex ; All the Mons : par chapitre du livre de quêtes, par onglet des succès,
-   repliés au départ, et étapes en liste ou en grille de cases au choix : essai avant de l'étendre aux autres complétions). *@
+   bouton par section avec sa barre, puis les étapes de la section choisie, rangées par lieu dans l'ordre de l'aventure
+   (All the Mons : par chapitre du livre de quêtes, par onglet des succès), repliés au départ, et en liste ou en grille de
+   cases au choix ; le Pokédex garde sa grille d'images, comme un living dex. *@
 
 @* Complétion d'un autre joueur (Multijoueurs) : consultation seule, sans suppression ni nom de fichier. *@
 @if (Visitor && player is null)
@@ -105,7 +105,7 @@ else if (view is not null)
                 </button>
             }
         </div>
-        @if (Folded)
+        @if (section != CompletionSection.Pokedex)
         {
             @* Liste ou grille : réglage du compte qui regarde (« Préférences »), enregistré à chaque clic. *@
             <div class="btn-group btn-group-sm livingdex-choice" role="group" aria-label="Affichage des étapes">
@@ -115,6 +115,10 @@ else if (view is not null)
                     <button type="button" class="btn @(stepsView == value ? "btn-primary" : "btn-outline-primary")"
                             aria-pressed="@(stepsView == value ? "true" : "false")" @onclick="() => SetStepsView(value)">@label</button>
                 }
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@AllOpen" @onclick="OpenAll">Tout déplier</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(openChapters.Count == 0)" @onclick="CloseAll">Tout replier</button>
             </div>
         }
     </div>
@@ -139,75 +143,87 @@ else if (view is not null)
             }
         </div>
     }
-    else if (Folded)
+    else
     {
-        @* Un chapitre (un onglet pour les succès) par ligne, replié au départ : titre, avancement, barre ; un clic le
-           déplie (gardé dans l'adresse : ?ouverts=0,5). Un chapitre sans étape à montrer avec ce filtre disparaît. *@
+        @* Un lieu (un chapitre ou un onglet pour All the Mons) par ligne, replié au départ : titre, avancement, barre ; un
+           clic le déplie (gardé dans l'adresse : ?ouverts=0,5). Un lieu sans étape à montrer avec ce filtre disparaît. *@
         <div class="completion-chapters">
-            @foreach (var chapter in Chapters)
+            @foreach (var chapter in SectionChapters())
             {
                 var visible = chapter.Steps.Where(Shown).ToList();
-                if (visible.Count == 0)
-                    continue;
-                var index = chapter.Index;
-                var open = openChapters.Contains(index);
-                var done = chapter.Steps.Count(s => s.Done);
+                if (visible.Count > 0)
+                {
+                    @Chapter(chapter.Index, chapter.Zone, chapter.Steps, visible)
+                }
+            }
+        </div>
+    }
+}
+
+@code {
+    /// <summary>Un lieu : sa ligne (bouton qui le déplie, avancement de tout le lieu, barre), puis ses étapes s'il est ouvert.</summary>
+    private RenderFragment Chapter(int index, string zone, List<CompletionStep> steps, List<CompletionStep> visible) => __builder =>
+    {
+        var open = openChapters.Contains(index);
+        var done = steps.Count(s => s.Done);
                 <div class="completion-chapter @(open ? "open" : "")">
                     <div class="completion-chapter-head">
                         <button type="button" class="completion-chapter-toggle" aria-expanded="@(open ? "true" : "false")"
                                 @onclick="() => ToggleChapter(index)">
                             <span class="completion-chapter-arrow" aria-hidden="true">@(open ? "▾" : "▸")</span>
-                            <span>@chapter.Zone</span>
+                            <span>@zone</span>
                         </button>
-                        <span class="completion-chapter-count small text-muted">@done / @chapter.Steps.Count</span>
-                        <LivingDexProgress Owned="done" Total="chapter.Steps.Count" Class="completion-chapter-bar" />
+                        <span class="completion-chapter-count small text-muted">@done / @steps.Count</span>
+                        <LivingDexProgress Owned="done" Total="steps.Count" Class="completion-chapter-bar" />
                     </div>
                     @if (open)
                     {
-                        <div class="completion-chapter-body">
-                            @if (stepsView == CompletionStepsView.Grid)
-                            {
-                                <ul class="completion-grid">
-                                    @foreach (var step in visible)
-                                    {
-                                        <li class="completion-tile @StateClass(step)" title="@step.Label">
-                                            <span class="completion-mark" aria-hidden="true">@Mark(step)</span>
-                                            <span><span class="visually-hidden">@StateText(step) : </span>@step.Label</span>
-                                        </li>
-                                    }
-                                </ul>
-                            }
-                            else
-                            {
-                                <ul class="completion-steps">
-                                    @foreach (var step in visible)
-                                    {
-                                        @StepItem(step)
-                                    }
-                                </ul>
-                            }
-                        </div>
+                        <div class="completion-chapter-body">@ChapterSteps(visible)</div>
                     }
                 </div>
-            }
-        </div>
-    }
-    else
-    {
-        @foreach (var zone in shown.GroupBy(s => s.Zone))
-        {
-            <h2 class="completion-zone">@zone.Key <span class="small text-muted fw-normal">@zone.Count(s => s.Done) / @zone.Count()</span></h2>
-            <ul class="completion-steps">
-                @foreach (var step in zone)
-                {
-                    @StepItem(step)
-                }
-            </ul>
-        }
-    }
-}
+    };
 
-@code {
+    /// <summary>Étapes d'un lieu ouvert, en liste ou en grille de cases (réglage du compte qui regarde).</summary>
+    private RenderFragment ChapterSteps(List<CompletionStep> visible) => __builder =>
+    {
+        var grid = stepsView == CompletionStepsView.Grid;
+                <ul class="@(grid ? "completion-grid" : "completion-steps")">
+                    @foreach (var step in visible)
+                    {
+                        @(grid ? StepTile(step) : StepItem(step))
+                    }
+                </ul>
+    };
+
+    /// <summary>
+    /// Une étape en case : coche, image (Pokémon), texte et précision dessous ; une étape ratée en rouge (bulle : son état,
+    /// le jeu ne permettant plus de la faire).
+    /// </summary>
+    private RenderFragment StepTile(CompletionStep step) => __builder =>
+    {
+                    <li class="completion-tile @StateClass(step)" title="@TileTitle(step)">
+                        <span class="completion-mark" aria-hidden="true">@Mark(step)</span>
+                        @if (step.Species != 0)
+                        {
+                            <img src="@Sprite(step)" alt="" loading="lazy" data-remplacement="@Fallback(step)" />
+                        }
+                        <span>
+                            <span class="visually-hidden">@StateText(step) : </span>@step.Label
+                            @if (step.Detail is not null)
+                            {
+                                <span class="completion-tile-detail small">@step.Detail</span>
+                            }
+                        </span>
+                    </li>
+    };
+
+    /// <summary>Bulle d'une case : le texte entier (une case étroite le coupe à la ligne), « raté » expliqué.</summary>
+    private static string TileTitle(CompletionStep step)
+    {
+        var text = step.Detail is null ? step.Label : $"{step.Label} · {step.Detail}";
+        return step.State == CompletionState.Missed ? $"{text} — raté : plus faisable dans cette partie" : text;
+    }
+
     /// <summary>Une étape en liste : coche, image (Pokémon), texte, précision, badge « raté ».</summary>
     private RenderFragment StepItem(CompletionStep step) => __builder =>
     {
@@ -255,14 +271,14 @@ else if (view is not null)
     private string viewerId = "";
 
     /// <summary>
-    /// Étapes rangées par chapitre repliable (All the Mons pour l'instant : des milliers d'étapes) ; ailleurs, tous les
-    /// lieux s'affichent dépliés.
+    /// Lieux (chapitres, onglets) de la section dans leur ordre, avec leur rang (celui de l'adresse « ?ouverts= ») ; le
+    /// filtre n'en change pas les rangs.
     /// </summary>
-    private bool Folded => view is not null && AllTheMonsLivingDex.Is(view.Game.Game);
-
-    /// <summary>Chapitres de la section dans leur ordre, avec leur rang (celui de l'adresse « ?ouverts= »).</summary>
-    private List<(int Index, string Zone, List<CompletionStep> Steps)> Chapters =>
+    private List<(int Index, string Zone, List<CompletionStep> Steps)> SectionChapters() =>
         [.. SectionSteps.GroupBy(s => s.Zone).Select((g, i) => (i, g.Key, g.ToList()))];
+
+    /// <summary>Tous les lieux de la section sont ouverts (« Tout déplier » n'a plus rien à faire).</summary>
+    private bool AllOpen => SectionChapters().TrueForAll(c => openChapters.Contains(c.Index));
 
     /// <summary>Étapes affichées : toutes, celles qui manquent (ratées comprises) ou celles qui sont faites.</summary>
     private enum Filter { All, Missing, Done }
@@ -374,7 +390,19 @@ else if (view is not null)
         var open = new SortedSet<int>(openChapters);
         if (!open.Remove(index))
             open.Add(index);
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("ouverts", open.Count == 0 ? null : string.Join(",", open)), replace: true);
+        SetOpenChapters(open);
+    }
+
+    /// <summary>Ouvre tous les lieux de la section, filtre ou pas (les rangs ne changent pas avec lui).</summary>
+    private void OpenAll() => SetOpenChapters(SectionChapters().Select(c => c.Index));
+
+    private void CloseAll() => SetOpenChapters([]);
+
+    /// <summary>Lieux ouverts, gardés dans l'adresse (« ?ouverts=0,5 » ; rien quand tout est replié).</summary>
+    private void SetOpenChapters(IEnumerable<int> open)
+    {
+        var list = string.Join(",", open);
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("ouverts", list.Length == 0 ? null : list), replace: true);
     }
 
     /// <summary>Liste ou grille : appliqué tout de suite, enregistré dans le compte qui regarde.</summary>
