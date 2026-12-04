@@ -361,6 +361,52 @@ public sealed class ParkPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task Moods_ShowTheHappyNeutralAndUnhappyPokemon_AndOpenTheirCard()
+    {
+        // Dans la forêt : Évoli et Bulbizarre aiment la végétation, Nodulithe (Roche) ne l'aime pas, Stalgamin (Glace) ni l'un ni l'autre
+        var ids = AddToBank("sacha", 133, 524, 361, 1);
+        var forest = (await Parks.ListParksAsync("sacha"))[0].Id;
+        Assert.True((await Parks.SetAsync("sacha", forest, ids)).Ok);
+        var cut = Render<Park>();
+        cut.WaitForText("4 / 20");
+        await cut.Instance.OnPokemonAttacked(ids[0]); // Évoli attaqué deux fois : son malus ne compte pas ici
+        await cut.Instance.OnPokemonAttacked(ids[0]);
+
+        await cut.Click("Humeurs");
+        cut.WaitForText("Humeurs du parc");
+        Assert.Equal(["Heureux (2)", "Neutres (1)", "Malheureux (1)"],
+            cut.FindAll(".park-moods-group h6").Select(h => PageTestExtensions.Normalize(h.TextContent)));
+        Assert.Equal(2, cut.FindAll(".park-moods-happy .slot").Count);
+        Assert.Single(cut.FindAll(".park-moods-normal .slot"));
+        Assert.Single(cut.FindAll(".park-moods-sad .slot"));
+        Assert.Contains("Ils aiment la végétation (", cut.Find(".park-moods-happy").TextContent);
+        Assert.Contains("Il n'aime pas la végétation (", cut.Find(".park-moods-sad").TextContent);
+        Assert.Contains("Aucun habitat qu'il aime ou déteste ne couvre la moitié du parc.", cut.Find(".park-moods-normal").TextContent);
+
+        // Fermée par « Fermer » ou par un clic à côté
+        await cut.ClickOn(".park-moods .btn-secondary");
+        Assert.Empty(cut.FindAll(".park-moods"));
+        await cut.Click("Humeurs");
+        await cut.ClickOn(".dialog-backdrop");
+        Assert.Empty(cut.FindAll(".park-moods"));
+
+        // Un clic sur un Pokémon ferme la fenêtre et ouvre sa fiche
+        await cut.Click("Humeurs");
+        await cut.ClickOn(".park-moods-sad .slot");
+        Assert.Empty(cut.FindAll(".park-moods"));
+        cut.WaitForText("Malheureux : n'aime pas la végétation");
+        Assert.True(cut.HasButton("Retirer du parc"));
+
+        // Parc vidé : plus rien à montrer
+        await cut.Click("Fermer");
+        Assert.True((await Parks.ClearAsync("sacha", forest)).Ok);
+        await cut.Click("Humeurs");
+        cut.WaitForText("Le parc est vide.");
+        Assert.True(cut.Button("Humeurs").HasAttribute("disabled"));
+        Assert.Empty(cut.FindAll(".park-moods"));
+    }
+
+    [Fact]
     public async Task Visitor_WatchesAPublicPark_WithoutChanging()
     {
         var ids = AddToBank("ondine", 7);
@@ -368,6 +414,7 @@ public sealed class ParkPageTests : PageTestContext
         var cut = Render<Park>(p => p.Add(x => x.Pseudo, "ondine"));
         cut.WaitForText("Les Pokémon de ondine vivent ici");
         Assert.False(cut.HasButton("Choisir les Pokémon"));
+        Assert.False(cut.HasButton("Humeurs")); // réservé au propriétaire
         // Son parc à elle, où le visiteur ne peut rien déplacer
         cut.WaitForAssertion(() => Assert.Equal([("parc-1", 1, false)], Starts()));
         Assert.Equal(ids, ShownInThePark());

@@ -21,6 +21,13 @@ public sealed record ParkPokemon(int Id, ushort Species, string SpeciesName, str
     string SpriteFolder, int Family, byte Nature, string Mood = "normal", string? Moves = null, ParkMalusInfo? Malus = null,
     string? Cry = null);
 
+/// <summary>
+/// Un Pokémon du parc dans la fenêtre « Humeurs » (<see cref="ParkService.ListMoodsAsync"/>) : de quoi le montrer, et son
+/// humeur selon l'habitat du parc (sans le malus « attaqué »), avec sa raison.
+/// </summary>
+public sealed record ParkMoodEntry(int Id, string SpeciesName, string Nickname, byte Level, bool IsShiny, string SpriteUrl,
+    ParkMoodResult Mood);
+
 /// <summary>Malus « attaqué » envoyé à parc.js : niveaux de bonheur en moins pendant encore <paramref name="Seconds"/> secondes.</summary>
 public sealed record ParkMalusInfo(int Levels, int Seconds);
 
@@ -252,6 +259,31 @@ public sealed class ParkService(IDbContextFactory<ApplicationDbContext> dbFactor
             ParkHabitats.MovementOf(p.Type1, p.Type2, park.Landscape),
             ParkMalus.Active(p.MalusLevels, p.MalusUntil, now)?.Info(now),
             cries.Url(p.Species, p.Form, (EntityContext)p.Context, p.HeldItem ?? 0))).ToList();
+    }
+
+    /// <summary>
+    /// Humeur de chaque Pokémon du parc selon son habitat (fenêtre « Humeurs », propriétaire seulement), dans l'ordre de
+    /// leur arrivée ; le malus « attaqué » n'y compte pas (choix de l'utilisateur). Aucun si le parc n'est pas à ce joueur.
+    /// </summary>
+    public async Task<List<ParkMoodEntry>> ListMoodsAsync(string ownerId, int parkId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        if (await FindAsync(db, ownerId, parkId) is not { } park)
+            return [];
+        var members = await db.ParkMembers.AsNoTracking()
+            .Where(m => m.ParkId == parkId)
+            .OrderBy(m => m.AddedAt).ThenBy(m => m.BankPokemonId)
+            .Select(m => new
+            {
+                m.BankPokemon!.Id, m.BankPokemon.Species, m.BankPokemon.Form, m.BankPokemon.Context, m.BankPokemon.SpeciesName,
+                m.BankPokemon.Nickname, m.BankPokemon.Level, m.BankPokemon.IsShiny, m.BankPokemon.Gender, m.BankPokemon.HeldItem,
+                m.BankPokemon.Type1, m.BankPokemon.Type2,
+            })
+            .ToListAsync();
+        var map = ParkHabitats.Map(park.Landscape, park.Expansions + 1);
+        return members.Select(p => new ParkMoodEntry(p.Id, p.SpeciesName, p.Nickname, p.Level, p.IsShiny,
+            PokemonSprites.Url(p.Species, p.Form, (EntityContext)p.Context, p.Gender == 1, p.HeldItem ?? 0, p.IsShiny),
+            ParkHabitats.MoodOf(p.Type1, p.Type2, map))).ToList();
     }
 
     /// <summary>

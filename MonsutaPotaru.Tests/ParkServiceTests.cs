@@ -81,6 +81,32 @@ public sealed class ParkServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Moods_GiveEachPokemonsHabitatMoodAndReason_WithoutTheAttackMalus()
+    {
+        var eevee = Add(133, shiny: true, level: 42); // Normal : aime la végétation
+        var roggenrola = Add(524, type: MoveType.Rock); // Roche : ne l'aime pas
+        var snorunt = Add(361, type: MoveType.Ice); // Glace : ni l'un ni l'autre
+        var forest = await Forest();
+        Assert.True((await _park.SetAsync("sacha", forest, [eevee, roggenrola, snorunt])).Ok);
+        Assert.NotNull(await _park.RecordAttackAsync("sacha", forest, eevee)); // le malus « attaqué » ne compte pas ici
+
+        var moods = await _park.ListMoodsAsync("sacha", forest);
+        Assert.Equal([eevee, roggenrola, snorunt], moods.Select(m => m.Id)); // dans l'ordre d'arrivée, comme au parc
+        var (happy, sad, normal) = (moods[0], moods[1], moods[2]);
+        Assert.Equal((ParkMood.Happy, Habitat.Vegetation), (happy.Mood.Mood, happy.Mood.Habitat));
+        Assert.InRange(happy.Mood.Percent, 51, 100);
+        Assert.Equal((ParkMood.Sad, Habitat.Vegetation), (sad.Mood.Mood, sad.Mood.Habitat));
+        Assert.Equal(ParkMood.Normal, normal.Mood.Mood);
+        // De quoi le montrer : nom, niveau, chromatique, sprite
+        Assert.Equal(("N133", "Espèce 133", (byte)42, true), (happy.Nickname, happy.SpeciesName, happy.Level, happy.IsShiny));
+        Assert.Contains("133", happy.SpriteUrl);
+
+        // Le parc d'un autre joueur, ou un parc qui n'existe pas : rien
+        Assert.Empty(await _park.ListMoodsAsync("ondine", forest));
+        Assert.Empty(await _park.ListMoodsAsync("sacha", 999_999));
+    }
+
+    [Fact]
     public async Task List_GivesEachPokemonsCry_PlayedOnClick()
     {
         var eevee = Add(133);

@@ -492,6 +492,13 @@ Projet à venir (refuge, IA par espèce) : `docs/projet-parc.md`.
 - Fiche (`Park.razor`, `OnPokemonClicked`) : `PokemonCard` avec `Portrait` (remplace le sprite, 40 px doublés,
   `data-remplacement` = le sprite) et `Summary` (la raison, `ParkMoodResult.Message`). Ma collection et la Living dex ne
   passent ni l'un ni l'autre. Visiteur : même humeur (parc du joueur, sa taille).
+- **Fenêtre « Humeurs »** (2026-12-04, bouton de l'en-tête, propriétaire seulement : choix de l'utilisateur ; grisé parc
+  vide) : composant `Shared/ParkMoods.razor`, liste de `ParkService.ListMoodsAsync` (relue à l'ouverture ; vide : la page
+  se recharge sans fenêtre), groupes Heureux, Neutres, Malheureux (fenêtre plus large que les autres : 70 % de l'écran, 90rem au plus ; `PokemonSlot` dans une grille `.park-candidates
+  .park-moods-grid`, sans hauteur maximale : c'est la fenêtre qui défile), raison sous chaque titre au singulier ou au
+  pluriel (un seul habitat peut couvrir plus de la moitié du parc : une raison par groupe). Humeur de l'habitat
+  (`MoodOf`), **sans le malus « attaqué »** (choix de l'utilisateur ; la fiche, elle, le montre). Clic sur un Pokémon :
+  `PickFromMoods` → `OpenCard`, la même fiche que le clic dans le parc (revérifiée par `GetMemberAsync`).
 - Portraits : `images/donjon/portraits/<dossier SpriteCollab>/{Normal,Happy,Sad}.png` (`DONJON_PORTRAITS` de
   `images.py`, 8 578 fichiers le 2026-10-31). `PokemonSprites.DonjonPortraitUrl` : premier dossier de
   `DonjonCandidates` (comme `DonjonFolder`) qui a l'expression ou Normal (un dossier de forme sans Happy donne son
@@ -1035,6 +1042,9 @@ chaque paysage, générateurs, types de cases, comportement, tests) : `docs/clau
   compteur ; fini, tout est oublié et l'habitat décide de nouveau. Enregistré seulement depuis la page du propriétaire
   (numéro revérifié : ce Pokémon, dans ce parc du joueur) ; changer de parc l'efface. Un malheureux (habitat ou malus)
   attaque et boude, avec un nuage d'orage au-dessus de lui.
+- **Fenêtre « Humeurs »** (demande du 2026-12-04, propriétaire seulement, grisée parc vide) : Pokémon du parc en trois
+  groupes, Heureux, Neutres, Malheureux (`ParkService.ListMoodsAsync`, `ParkMoodEntry`), **humeur de l'habitat seule,
+  sans le malus « attaqué »** (choix de l'utilisateur) ; un clic sur l'un d'eux ferme la fenêtre et ouvre sa fiche.
 - Fenêtre « Choisir les Pokémon » : liste « Tous les Pokémon » (par défaut) / « Ceux de ce parc » / « Dans aucun parc »,
   d'après le parc enregistré (rien ne bouge avant « Valider ») ; un filtre d'affichage seulement, `SetAsync` revérifie.
 - Un clic sur un Pokémon joue son **cri** (`ParkPokemon.Cry`, `wwwroot/js/cris.js`), visiteur compris.

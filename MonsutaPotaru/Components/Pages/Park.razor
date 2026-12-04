@@ -63,6 +63,8 @@ else
             <button type="button" class="btn btn-outline-danger" @onclick="() => confirmClear = true"
                     disabled="@(busy || members.Count == 0)">Vider le parc</button>
             <button type="button" class="btn btn-primary" @onclick="OpenChooser">Choisir les Pokémon</button>
+            <button type="button" class="btn btn-outline-primary" @onclick="OpenMoods"
+                    disabled="@(busy || members.Count == 0)">Humeurs</button>
             @if (expansions < ParkService.MaxExpansions)
             {
                 <button type="button" class="btn btn-outline-success" @onclick="OpenExpand" disabled="@busy">Agrandir le parc</button>
@@ -155,6 +157,12 @@ else
             </span>
         }
     </div>
+}
+
+@* ---------- Humeurs des Pokémon du parc (propriétaire seulement) ---------- *@
+@if (moods is not null && !Visitor)
+{
+    <ParkMoods Entries="moods" ParkName="@(parks.Count > 1 ? current?.Name : null)" OnPick="PickFromMoods" OnClose="() => moods = null" />
 }
 
 @* ---------- Choix des Pokémon du parc ---------- *@
@@ -417,6 +425,7 @@ else
     private ParkMoodResult? selectedMood; // humeur du Pokémon de la fiche, selon les habitats du parc (ParkHabitats)
     private string? selectedPortrait; // son portrait Donjon Mystère (Normal, Happy, Sad), à la place du sprite
     private string? selectedMalus; // son malus « attaqué » en cours, prêt à afficher (ParkMalus.Message), ou null
+    private List<ParkMoodEntry>? moods; // fenêtre « Humeurs » ouverte : les Pokémon du parc et leur humeur
 
     protected override async Task OnInitializedAsync()
     {
@@ -595,9 +604,36 @@ else
         busy = false;
     }
 
+    /// <summary>
+    /// « Humeurs » : les Pokémon du parc relus (un autre onglet a pu le changer) ; parc vidé entre-temps : la page se met à
+    /// jour, sans fenêtre.
+    /// </summary>
+    private async Task OpenMoods()
+    {
+        if (Visitor)
+            return;
+        CloseDetail();
+        moods = await Parks.ListMoodsAsync(userId, ParkId);
+        if (moods.Count == 0)
+        {
+            moods = null;
+            await Reload();
+        }
+    }
+
+    /// <summary>Clic sur un Pokémon de la fenêtre « Humeurs » : elle se ferme et sa fiche s'ouvre (revérifiée).</summary>
+    private async Task PickFromMoods(int id)
+    {
+        moods = null;
+        await OpenCard(id);
+    }
+
     /// <summary>Clic sur un Pokémon du parc (il s'est tourné vers toi) : sa fiche, seulement s'il est dans ce parc.</summary>
     [JSInvokable]
-    public Task OnPokemonClicked(int id) => InvokeAsync(async () =>
+    public Task OnPokemonClicked(int id) => InvokeAsync(() => OpenCard(id));
+
+    /// <summary>Fiche d'un Pokémon, seulement s'il est dans ce parc (le numéro peut venir du navigateur).</summary>
+    private async Task OpenCard(int id)
     {
         if (!await StillVisibleAsync())
         {
@@ -613,7 +649,7 @@ else
         selectedMood = ParkHabitats.MoodOf(entry.Type1, entry.Type2, ParkHabitats.Map(current.Landscape, expansions + 1));
         ShowMalus(await Parks.GetMalusAsync(userId, ParkId, id));
         StateHasChanged();
-    });
+    }
 
     /// <summary>Portrait et ligne du malus « attaqué » de la fiche ouverte (humeur de l'habitat abaissée, ou non).</summary>
     private void ShowMalus(ParkMalus? malus)

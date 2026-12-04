@@ -1,0 +1,100 @@
+@using MonsutaPotaru.Services
+@* Fenêtre « Humeurs » de la page « Parc » (propriétaire seulement) : les Pokémon du parc en trois groupes, heureux,
+   neutres et malheureux, selon l'habitat du parc (sans le malus « attaqué »). Un clic sur l'un d'eux ouvre sa fiche. *@
+
+<div class="dialog-backdrop" @onclick="OnClose"></div>
+<div class="dialog-panel card park-moods" role="dialog" aria-modal="true" aria-label="Humeurs du parc">
+    <div class="card-body">
+        <div class="block-heading help-tip-anchor mb-2">
+            <h5 class="mb-0">Humeurs du parc@(ParkName is null ? "" : $" « {ParkName} »") <small class="text-muted">· @Entries.Count Pokémon</small></h5>
+            <HelpTip Label="Aide : humeurs du parc">
+                <p>L'humeur d'un Pokémon dépend de ce que contient le parc, selon ses types.</p>
+                <ul>
+                    <li>Heureux : un habitat qu'il aime couvre plus de la moitié du parc.</li>
+                    <li>Malheureux : un habitat qu'il n'aime pas en couvre la moitié ou plus.</li>
+                    <li>Neutre : ni l'un ni l'autre.</li>
+                </ul>
+                <p>Un Pokémon attaqué est de moins bonne humeur pendant un moment : ça ne compte pas ici.</p>
+                <p>Clique sur un Pokémon pour voir sa fiche.</p>
+            </HelpTip>
+        </div>
+        @foreach (var mood in Order)
+        {
+            @Group(mood)
+        }
+        <div class="d-flex justify-content-end mt-3">
+            <button type="button" class="btn btn-secondary" @onclick="OnClose">Fermer</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>Pokémon du parc et leur humeur (<see cref="ParkService.ListMoodsAsync"/>).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ParkMoodEntry> Entries { get; set; } = [];
+
+    /// <summary>Nom du parc, quand le joueur en a plusieurs (sinon null).</summary>
+    [Parameter] public string? ParkName { get; set; }
+
+    /// <summary>Clic sur un Pokémon : son numéro (la page ferme la fenêtre et ouvre sa fiche).</summary>
+    [Parameter] public EventCallback<int> OnPick { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private static readonly ParkMood[] Order = [ParkMood.Happy, ParkMood.Normal, ParkMood.Sad];
+
+    private RenderFragment Group(ParkMood mood) => __builder =>
+    {
+        var members = Entries.Where(e => e.Mood.Mood == mood).ToList();
+        var name = mood.ToString().ToLowerInvariant();
+        <section class="park-moods-group park-moods-@name mb-3">
+            <h6 class="mb-1 park-mood park-mood-@name">@Title(mood) (@members.Count)</h6>
+            @if (members.Count == 0)
+            {
+                <p class="small text-muted mb-0">Aucun.</p>
+            }
+            else
+            {
+                <p class="small text-muted mb-1">@Note(mood, members)</p>
+                <div class="park-candidates park-moods-grid">
+                    @foreach (var member in members)
+                    {
+                        @Slot(member)
+                    }
+                </div>
+            }
+        </section>
+    };
+
+    private RenderFragment Slot(ParkMoodEntry member) => __builder =>
+    {
+        <PokemonSlot Sprite="@member.SpriteUrl" Title="@($"{member.Nickname} ({member.SpeciesName}) N.{member.Level}")"
+                     Level="member.Level" Shiny="member.IsShiny" OnClick="() => OnPick.InvokeAsync(member.Id)" />
+    };
+
+    private static string Title(ParkMood mood) => mood switch
+    {
+        ParkMood.Happy => "Heureux",
+        ParkMood.Sad => "Malheureux",
+        _ => "Neutres",
+    };
+
+    /// <summary>
+    /// La raison sous le titre du groupe, au singulier ou au pluriel : les habitats qui décident (un seul en pratique :
+    /// un seul habitat peut couvrir plus de la moitié du parc, deux à 50 % pile).
+    /// </summary>
+    private static string Note(ParkMood mood, List<ParkMoodEntry> members)
+    {
+        var one = members.Count == 1;
+        var habitats = string.Join(" ou ", members.Select(m => m.Mood)
+            .DistinctBy(m => m.Habitat)
+            .Select(m => $"{ParkHabitats.WithArticle(m.Habitat)} ({m.Percent} % du parc)"));
+        return mood switch
+        {
+            ParkMood.Happy => $"{(one ? "Il aime" : "Ils aiment")} {habitats}.",
+            ParkMood.Sad => $"{(one ? "Il n'aime pas" : "Ils n'aiment pas")} {habitats}.",
+            _ => one
+                ? "Aucun habitat qu'il aime ou déteste ne couvre la moitié du parc."
+                : "Aucun habitat qu'ils aiment ou détestent ne couvre la moitié du parc.",
+        };
+    }
+}
