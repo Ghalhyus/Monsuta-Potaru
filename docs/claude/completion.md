@@ -682,6 +682,38 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   avec le tri : un lieu ouvert le reste. Le tri ne touche que les lieux (étapes dans l'ordre de l'aventure) ; pas de tri
   pour le Pokédex. Garde le tri au changement de section.
 
+## Carte de Kanto (Rouge, Bleu, Jaune, 2026-12-04)
+- Bouton **« Carte de Kanto »** sur la page d'une complétion de Rouge, Bleu ou Jaune, sous le titre, à gauche de
+  « Supprimer cette complétion » (choix de l'utilisateur ; `CompletionMaps.For`, null pour les autres jeux) ; il devient « Toute la partie », qui referme la carte (enlève `carte`, `lieu`, `section`,
+  `ouverts`). Navigation sans `replace` : « Précédent » revient au lieu d'avant. Aussi sur les pages publiques.
+- Dessin (`Services/Completion/CompletionMap.cs`, `CompletionMaps.Kanto` ; rendu `Shared/CompletionMapView.razor`) : SVG
+  à nous, en **cases de la carte du jeu** (20 × 18, coordonnées de `data/maps/town_map_entries.asm` de pokered), pas
+  d'image de Nintendo. Ville = case (`Town`, coin haut gauche), route = trait (`Route`, points ; un trait invisible plus
+  large dessous, `.completion-map-hit`, pour viser), donjon ou bâtiment = **pastille à part** collée à sa ville (`Spot` :
+  Tour Pokémon, Sylphe SARL, Repaire Rocket, Parc Safari, S.S. Anne, Manoir, Centrale, Caverne Azurée, Souterrain…,
+  choix de l'utilisateur). Contour de la terre et des îles dans `Land`. Nombres écrits avec un point
+  (`CompletionMapZone.Number`, culture invariante).
+- **Couleur** (`CompletionMapArea.Status`, choix de l'utilisateur) : toutes les étapes du lieu, toutes sections
+  confondues **sans le Pokédex** (lieu « Pokédex »), filtre ou pas ; vert tout fait, jaune à partir de la moitié (50 %
+  pile compris), rouge en dessous ; une étape **ratée compte comme pas faite** (le lieu ne redevient jamais vert) ; gris
+  sans objectif (Route 7, Cave Taupiqueur : une forme `<g>`, pas un lien). Bulle (`<title>`) et `aria-label` : « Argenta :
+  5 / 8 objectifs faits ». Couleurs Bootstrap (`--bs-success`, `--bs-warning`, `--bs-danger`), lieu choisi entouré de
+  `--bs-primary` (`aria-current="location"`).
+- Adresse : `?carte=1` (carte seule, « Clique sur un lieu… », rien dessous : `return` dans le rendu de la page), lieu
+  `?lieu=argenta` (`CompletionMaps.Slug` : minuscules sans accents, tirets ; un lieu inconnu est ignoré). Un lien de lieu
+  vide `section` et `ouverts`.
+- **Page réduite à un lieu** : `CompletionMaps.ZoneSteps` ; les boutons de section (`CompletionProgress.Of` des étapes du
+  lieu) n'ont que les sections du lieu, jamais le Pokédex (`?section=pokedex` retombe sur la première) ; le total en haut
+  reste celui du jeu. Étapes rangées par **sous-lieu** (choix de l'utilisateur) : la précision est coupée en sous-lieu et
+  nature (`SplitDetail` : « sous-sol 2, caché » → sous-lieu « Sous-sol 2 », précision « caché » ; natures de la 1re
+  génération dans `Kinds` : caché, cachés, cadeau, échange, au choix, premier / second combat), sans sous-lieu : le nom
+  du lieu. Ordre (`VisitRank`, tri stable) : le lieu, les autres sous-lieux dans l'ordre des tables, rez-de-chaussée,
+  étages en montant, sous-sols en descendant (sinon le rival du 6e étage de la Sylphe passait devant le 1er). Filtre, tri,
+  liste ou grille, Tout déplier : comme d'habitude, sur les sous-lieux.
+- Une autre région plus tard : une `CompletionMap` de plus et sa ligne dans `CompletionMaps.For` ; un nouveau mot de
+  nature dans les précisions : l'ajouter à `Kinds`. Tests : `CompletionMapTests` (tous les lieux des deux tables sur la
+  carte, couleurs, sous-lieux), `CompletionPagesTests` (`Map_…`).
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -913,6 +945,12 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   par onglet ; quête ou succès caché pas encore fait : « Quête cachée » / « Succès caché ». **Titres seulement**, jamais
   les descriptions (licence du modpack), en français quand le modpack ou le mod les traduit, sinon en anglais. Tables
   relevées sur All the Mons 2.1.0 : une quête ou un succès ajouté par une mise à jour est ignoré jusqu'au prochain relevé.
+- **Carte de Kanto** (Rouge, Bleu, Jaune ; aussi chez les autres) : bouton « Carte de Kanto » (puis « Toute la partie »
+  pour la refermer), `?carte=1` ; chaque lieu (ville, route, pastille par donjon ou bâtiment) vert si tout est fait,
+  jaune à partir de la moitié, rouge en dessous, gris sans objectif, toutes sections sauf le Pokédex, une étape ratée
+  comptant comme pas faite. Un clic (`?lieu=argenta`) montre dessous la page réduite au lieu : ses sections seulement,
+  jamais le Pokédex, étapes rangées par sous-lieu (étages dans l'ordre de la visite), la nature (« caché », « cadeau »)
+  restant à côté de l'étape.
 - **Lieux repliables** (toutes les complétions, sauf le Pokédex qui garde sa grille d'images) : chaque lieu (chapitre ou
   onglet pour All the Mons) est une ligne repliée au départ, avec son avancement et sa barre ; un clic la déplie
   (`?ouverts=0,5`, rangs des lieux de la section, vidé au changement de section) ; **Tout déplier / Tout replier** ; un

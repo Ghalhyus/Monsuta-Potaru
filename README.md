@@ -80,7 +80,7 @@ Monsuta Potaru s'appuie sur le travail d'autres projets.
 
 | Ressource | Utilisée pour | Licence |
 |---|---|---|
-| Désassemblages [pret](https://github.com/pret) (pokered, pokeyellow, pokegold, pokecrystal, pokeruby, pokeemerald, pokefirered, pokediamond, pokeplatinum, pokeheartgold) | Drapeaux, objets, dresseurs et cadeaux de la 1re à la 4e génération (dépôts non copiés) | Aucune licence déclarée |
+| Désassemblages [pret](https://github.com/pret) (pokered, pokeyellow, pokegold, pokecrystal, pokeruby, pokeemerald, pokefirered, pokediamond, pokeplatinum, pokeheartgold) | Drapeaux, objets, dresseurs et cadeaux de la 1re à la 4e génération ; place des lieux de la carte de Kanto (dépôts non copiés) | Aucune licence déclarée |
 | [pokebw2](https://github.com/fuddlesworth/pokebw2) | Même chose pour Noire 2 / Blanche 2, et lecture des scripts de Noire / Blanche | GPL-3.0 |
 | [FlagsEditorEXPlugin](https://github.com/fattard/FlagsEditorEXPlugin) (fattard) | Listes des drapeaux de la 5e à la 9e génération | GPL-3.0 |
 | [pk3DS](https://github.com/kwsch/pk3DS) (Kaphotics) | Formats de la 3DS consultés, aucun code repris | GPL-3.0 |

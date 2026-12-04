@@ -15,7 +15,8 @@
 
 @* Une complétion : la progression globale (moyenne des sections), un bouton par section avec sa barre, puis les étapes de la section choisie, rangées par lieu dans l'ordre de l'aventure
    (All the Mons : par chapitre du livre de quêtes, par onglet des succès), repliés au départ, et en liste ou en grille de
-   cases au choix ; le Pokédex garde sa grille d'images, comme un living dex. *@
+   cases au choix ; le Pokédex garde sa grille d'images, comme un living dex. Rouge, Bleu et Jaune ont une carte de Kanto
+   (?carte=1) : un clic sur un lieu (?lieu=argenta) réduit la page à ce lieu, sans le Pokédex, rangé par sous-lieu. *@
 
 @* Complétion d'un autre joueur (Multijoueurs) : consultation seule, sans suppression ni nom de fichier. *@
 @if (Visitor && player is null)
@@ -47,11 +48,17 @@ else if (view is not null)
                                    ValueText="@($"{view.Progress.Percent}, {CompletionProgress.Basis}")" />
             </div>
             <div class="small text-muted mt-1">@view.Progress.Weighting</div>
-            @if (!Visitor)
-            {
-                @* Sous le titre, comme toutes les actions du site (jamais poussée à droite). *@
-                <button type="button" class="btn btn-sm btn-outline-danger mt-2" @onclick="() => confirmDelete = true">Supprimer cette complétion</button>
-            }
+            @* Sous le titre, comme toutes les actions du site (jamais poussées à droite) : la carte, puis la suppression. *@
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                @if (map is not null)
+                {
+                    @MapButton(map)
+                }
+                @if (!Visitor)
+                {
+                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => confirmDelete = true">Supprimer cette complétion</button>
+                }
+            </div>
         </div>
     </div>
     @if (confirmDelete && !Visitor)
@@ -74,8 +81,18 @@ else if (view is not null)
         <p class="text-danger">La sauvegarde de cette complétion ne se lit plus : envoie-en une nouvelle version dans « Mes sauvegardes ».</p>
     }
 
+    @if (map is not null && showMap)
+    {
+        @MapPart(map)
+    }
+    @* Carte ouverte sans lieu choisi : rien dessous (la page réduite à un lieu vient au clic). *@
+    @if (showMap && mapZone is null)
+    {
+        return;
+    }
+
     <div class="completion-sections mb-3" role="group" aria-label="Sections">
-        @foreach (var s in view.Progress.Sections)
+        @foreach (var s in progress.Sections)
         {
             var value = s.Section;
             <button type="button" class="completion-section @(section == value ? "selected" : "")" aria-pressed="@(section == value ? "true" : "false")"
@@ -174,6 +191,36 @@ else if (view is not null)
 }
 
 @code {
+    /// <summary>Bouton de la carte, à gauche de la suppression : « Carte de Kanto », ou « Toute la partie » pour la refermer.</summary>
+    private RenderFragment MapButton(CompletionMap region) => __builder =>
+    {
+                <button type="button" class="btn btn-sm btn-outline-primary" aria-pressed="@(showMap ? "true" : "false")"
+                        @onclick="ToggleMap">@(showMap ? "Toute la partie" : $"Carte de {region.Name}")</button>
+    };
+
+    /// <summary>La carte ouverte, puis le lieu choisi avec son avancement, ou l'invitation à en choisir un.</summary>
+    private RenderFragment MapPart(CompletionMap region) => __builder =>
+    {
+                <CompletionMapView Map="region" Steps="view!.Steps" Selected="mapZone" Href="ZoneLink" />
+                @MapZoneHeader()
+    };
+
+    /// <summary>Le lieu choisi sur la carte, avec l'avancement de toutes ses étapes ; sans lieu, l'invitation à cliquer.</summary>
+    private RenderFragment MapZoneHeader() => __builder =>
+    {
+        if (mapZone is null)
+        {
+                    <p class="text-muted">Clique sur un lieu pour voir ce qu'il y reste à faire.</p>
+            return;
+        }
+        var done = steps.Count(s => s.Done);
+                    <div class="completion-map-zone-head mb-3">
+                        <h2 class="h4 mb-0">@mapZone.Zone</h2>
+                        <span class="small text-muted">@done / @steps.Count</span>
+                        <LivingDexProgress Owned="done" Total="steps.Count" Class="completion-chapter-bar" />
+                    </div>
+    };
+
     /// <summary>Un lieu : sa ligne (bouton qui le déplie, avancement de tout le lieu, barre), puis ses étapes s'il est ouvert.</summary>
     private RenderFragment Chapter(CompletionPlace place, List<CompletionStep> visible) => __builder =>
     {
@@ -271,6 +318,8 @@ else if (view is not null)
     [SupplyParameterFromQuery(Name = "ouverts")] private string? OpenFromQuery { get; set; }
     [SupplyParameterFromQuery(Name = "tri")] private string? SortFromQuery { get; set; }
     [SupplyParameterFromQuery(Name = "ordre")] private string? OrderFromQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "carte")] private string? MapFromQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "lieu")] private string? ZoneFromQuery { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
     private bool Visitor => Pseudo is not null;
@@ -287,6 +336,15 @@ else if (view is not null)
     private CompletionPlaceOrder defaultPlaceOrder; // tri des lieux par défaut du compte qui regarde
     private CompletionPlaceOrder placeOrder; // tri des lieux affiché : celui de l'adresse, sinon celui du compte
     private string viewerId = "";
+    private CompletionMap? map; // carte du jeu (Rouge, Bleu, Jaune : Kanto), s'il en a une
+    private bool showMap; // carte ouverte (?carte=1, ou un lieu choisi)
+    private CompletionMapZone? mapZone; // lieu choisi sur la carte (?lieu=argenta)
+
+    /// <summary>Étapes montrées : toutes, ou celles du lieu choisi sur la carte (sans le Pokédex, rangées par sous-lieu).</summary>
+    private IReadOnlyList<CompletionStep> steps = [];
+
+    /// <summary>Avancement des boutons de section : celui de la partie, ou celui du lieu choisi.</summary>
+    private CompletionProgress progress = new([]);
 
     /// <summary>
     /// Lieux (chapitres, onglets) de la section dans l'ordre de l'aventure, avec leur rang (celui de l'adresse
@@ -306,7 +364,7 @@ else if (view is not null)
     /// <summary>Liste des complétions : les miennes, ou celles du joueur consulté.</summary>
     private string ListLink => player is null ? "completion" : PlayerService.Link(player.Pseudo, "completion");
 
-    private IEnumerable<CompletionStep> SectionSteps => view!.Steps.Where(s => s.Section == section);
+    private IEnumerable<CompletionStep> SectionSteps => steps.Where(s => s.Section == section);
 
     /// <summary>Boutons du filtre, avec le nombre d'étapes de chacun dans la section.</summary>
     private IEnumerable<(Filter Filter, string Label, int Count)> Filters
@@ -382,6 +440,7 @@ else if (view is not null)
             userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
         view = await Completions.GetAsync(userId, Id);
         notFound = view is null;
+        ApplyMap();
         section = CompletionSections.FromSlug(SectionFromQuery, Sections());
         openChapters = [.. (OpenFromQuery ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
             .Select(n => int.TryParse(n, out var i) ? i : -1).Where(i => i >= 0)];
@@ -398,6 +457,42 @@ else if (view is not null)
         filter = FilterSlugs.FirstOrDefault(f => f.Value == FilterFromQuery) is { Value: not null } found ? found.Key : Filter.All;
     }
 
+    /// <summary>
+    /// Carte du jeu et lieu choisi, lus dans l'adresse (un lieu qui n'est pas sur la carte est ignoré) ; les étapes et
+    /// l'avancement des sections sont alors ceux du lieu.
+    /// </summary>
+    private void ApplyMap()
+    {
+        map = view is null ? null : CompletionMaps.For(view.Game.Game);
+        mapZone = map is null ? null : CompletionMaps.FromSlug(map, ZoneFromQuery);
+        showMap = map is not null && (MapFromQuery == "1" || mapZone is not null);
+        steps = mapZone is null ? view?.Steps ?? [] : CompletionMaps.ZoneSteps(view!.Steps, mapZone.Zone);
+        progress = mapZone is null ? view?.Progress ?? new([]) : CompletionProgress.Of(steps);
+    }
+
+    /// <summary>
+    /// Ouvre la carte (« ?carte=1 »), ou la referme pour revenir à toute la partie (sans lieu, sur la première section).
+    /// Pas de remplacement : « Précédent » revient en arrière.
+    /// </summary>
+    private void ToggleMap() =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["carte"] = showMap ? null : "1",
+            ["lieu"] = null,
+            ["section"] = null,
+            ["ouverts"] = null,
+        }));
+
+    /// <summary>Adresse de la page réduite à un lieu de la carte (sa première section, sous-lieux repliés).</summary>
+    private string ZoneLink(CompletionMapZone zone) =>
+        Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["carte"] = "1",
+            ["lieu"] = CompletionMaps.Slug(zone.Zone),
+            ["section"] = null,
+            ["ouverts"] = null,
+        });
+
     /// <summary>Titre de l'onglet : le joueur introuvable, ou la complétion (et son jeu une fois chargée).</summary>
     private string TabTitle
     {
@@ -410,7 +505,7 @@ else if (view is not null)
     }
 
     /// <summary>Sections de cette complétion, dans l'ordre de la page.</summary>
-    private List<CompletionSection> Sections() => view?.Progress.Sections.Select(s => s.Section).ToList() ?? [];
+    private List<CompletionSection> Sections() => [.. progress.Sections.Select(s => s.Section)];
 
     /// <summary>Section choisie, gardée dans l'adresse (la première, « Histoire » dans un jeu, n'y est pas écrite).</summary>
     private void SetSection(CompletionSection value) =>

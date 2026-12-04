@@ -462,6 +462,39 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .completion-tile.missing img { filter: brightness(0); opacity: .6; }
 .completion-tile-detail { display: block; }
 
+/* Carte d'une complétion (Kanto) : SVG en cases de la carte du jeu ; villes, routes (trait sur un trait invisible plus large,
+   facile à viser) et pastilles coloriées selon l'avancement du lieu ; le lieu choisi entouré de la couleur du thème. */
+.completion-map { max-width: 46rem; margin: 0 0 1rem; }
+.completion-map svg { display: block; width: 100%; height: auto; }
+.completion-map-sea { fill: rgba(var(--bs-info-rgb), .18); }
+.completion-map-land { fill: var(--bs-tertiary-bg); stroke: var(--bs-border-color); stroke-width: .05; }
+.completion-map-zone { --zone: var(--bs-secondary-bg); cursor: pointer; text-decoration: none; }
+.completion-map-zone.done { --zone: var(--bs-success); }
+.completion-map-zone.half { --zone: var(--bs-warning); }
+.completion-map-zone.low { --zone: var(--bs-danger); }
+.completion-map-zone.empty { cursor: default; }
+.completion-map-shape { fill: var(--zone); stroke: var(--bs-body-color); stroke-width: .05; }
+.completion-map-zone.route .completion-map-shape { fill: none; stroke: var(--zone); stroke-width: .3; stroke-linecap: round; stroke-linejoin: round; }
+.completion-map-hit { fill: none; stroke: transparent; stroke-width: .75; stroke-linecap: round; }
+.completion-map-zone.empty .completion-map-shape { stroke-dasharray: .12 .08; }
+.completion-map-zone.town.empty .completion-map-shape, .completion-map-zone.spot.empty .completion-map-shape { stroke: var(--bs-secondary-color); }
+.completion-map-label { font-size: .34px; fill: var(--bs-body-color); paint-order: stroke; stroke: var(--bs-tertiary-bg); stroke-width: .08; pointer-events: none; }
+.completion-map-label.route { font-size: .28px; fill: var(--bs-secondary-color); }
+.completion-map-label.spot { font-size: .29px; }
+.completion-map-zone:not(.empty):hover .completion-map-shape, .completion-map-zone:focus-visible .completion-map-shape { stroke: var(--bs-primary); stroke-width: .12; }
+.completion-map-zone.route:not(.empty):hover .completion-map-shape, .completion-map-zone.route:focus-visible .completion-map-shape { stroke: var(--zone); stroke-width: .45; }
+.completion-map-zone:focus { outline: none; }
+.completion-map-zone:not(.route).selected .completion-map-shape { stroke: var(--bs-primary); stroke-width: .16; }
+.completion-map-zone.route.selected .completion-map-hit { stroke: var(--bs-primary); stroke-width: .56; }
+.completion-map-zone.selected .completion-map-label { font-weight: 700; }
+.completion-map-legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .4rem; }
+.completion-map-legend > span { display: inline-flex; align-items: center; gap: .35rem; }
+.completion-map-key { width: .9rem; height: .9rem; border-radius: .2rem; border: 1px solid var(--bs-border-color); background: var(--bs-secondary-bg); }
+.completion-map-key.done { background: var(--bs-success); }
+.completion-map-key.half { background: var(--bs-warning); }
+.completion-map-key.low { background: var(--bs-danger); }
+.completion-map-zone-head { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
+
 /* Rubans : cartes des Pokémon suivis (celles des living dex ; le choix du Pokémon à suivre est CollectionPicker), et rubans d'un suivi par famille
    (images de PKHeX agrandies sans flou ; un ruban manquant en gris pâle). */
 .ribbon-sprite { image-rendering: pixelated; }

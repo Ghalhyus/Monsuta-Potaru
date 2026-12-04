@@ -162,6 +162,7 @@ public sealed class CompletionPagesTests : PageTestContext
         Assert.Contains("Chaque section compte pour un sixième du total.", cut.Text());
         Assert.Equal(6, cut.FindAll(".completion-section").Count);
         Assert.Contains("Capturer Zarbi Z", cut.Text());
+        Assert.False(cut.HasButton("Carte de")); // pas encore de carte pour Johto
         // Chaque Zarbi a l'image de sa lettre (sprites d'Argent)
         Assert.Contains(cut.FindAll(".completion-step img"), i => i.GetAttribute("src") == "images/livingdex/argent/201-z.png");
     }
@@ -206,6 +207,88 @@ public sealed class CompletionPagesTests : PageTestContext
 
         var missing = Render<CompletionPage>(p => p.Add(x => x.Id, 9999));
         missing.WaitForText("Cette complétion n'existe plus.");
+    }
+
+    /// <summary>Lieu de la carte, par le nom que lisent la bulle et le lecteur d'écran (« Argenta : 1 / 2 objectifs faits »).</summary>
+    private static AngleSharp.Dom.IElement MapZone(IRenderedComponent<CompletionPage> cut, string zone) =>
+        cut.FindAll(".completion-map-zone").Single(z => z.GetAttribute("aria-label")!.StartsWith(zone + " : ", StringComparison.Ordinal));
+
+    [Fact]
+    public async Task Map_ColorsEachPlace_LinksToThePlace()
+    {
+        var id = await RedCompletion();
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Empty(cut.FindAll(".completion-map"));
+        // Sous le titre, la carte à gauche de la suppression
+        Assert.Equal(["Carte de Kanto", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Kanto");
+        Assert.Contains("carte=1", Navigation.Uri);
+
+        // Carte ouverte, aucun lieu choisi : la carte seule, pas de sections ni d'étapes
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu pour voir ce qu'il y reste à faire.");
+        Assert.Empty(map.FindAll(".completion-section"));
+        Assert.Empty(map.FindAll(".completion-chapter"));
+        Assert.Equal("true", map.Button("Toute la partie").GetAttribute("aria-pressed"));
+        Assert.Equal(51, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(49, map.FindAll("a.completion-map-zone").Count); // Route 7 et Cave Taupiqueur : rien à faire
+
+        // Couleurs : toutes les étapes du lieu, toutes sections confondues (rouge.sav, 4 badges)
+        Assert.Contains("done", MapZone(map, "Route 6").ClassList);
+        Assert.Equal("Route 6 : 6 / 6 objectifs faits", MapZone(map, "Route 6").GetAttribute("aria-label"));
+        Assert.Contains("low", MapZone(map, "Sylphe SARL").ClassList);
+        Assert.Equal("Sylphe SARL : 0 / 51 objectifs faits", MapZone(map, "Sylphe SARL").QuerySelector("title")!.TextContent);
+        Assert.Contains("half", MapZone(map, "Argenta").ClassList);
+        Assert.EndsWith("/ 1 objectif fait", MapZone(map, "Route 5").GetAttribute("aria-label")); // un seul : au singulier
+        var route7 = MapZone(map, "Route 7");
+        Assert.Equal("g", route7.LocalName);
+        Assert.Contains("empty", route7.ClassList);
+        Assert.Equal("Route 7 : rien à faire", route7.GetAttribute("aria-label"));
+        Assert.Contains("carte=1&lieu=s-s-anne", MapZone(map, "S.S. Anne").GetAttribute("href"));
+        Assert.Empty(map.FindAll(".completion-map-zone.selected"));
+
+        // Toute la partie : la carte se referme, la page habituelle revient
+        await map.Click("Toute la partie");
+        Assert.DoesNotContain("carte=", Navigation.Uri);
+    }
+
+    [Fact]
+    public async Task Map_APlace_ItsSectionsWithoutThePokedex_BySubPlace()
+    {
+        var id = await RedCompletion();
+        Navigation.NavigateTo($"completion/{id}?carte=1&lieu=sylphe-sarl&section=pokedex");
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sylphe SARL");
+        Assert.Equal("Sylphe SARL", cut.Find("h2").TextContent);
+        Assert.Contains("0 / 51", cut.Find(".completion-map-zone-head").TextContent);
+        Assert.Equal("location", MapZone(cut, "Sylphe SARL").GetAttribute("aria-current"));
+        Assert.Contains("selected", MapZone(cut, "Sylphe SARL").ClassList);
+        // Le Pokédex n'a pas de lieu : jamais là, même demandé dans l'adresse (la première section du lieu à la place)
+        Assert.Equal(["Histoire", "Dresseurs", "Objets", "Rencontres uniques"],
+            cut.FindAll(".completion-section strong").Select(s => s.TextContent));
+        Assert.Equal(["0 / 1", "0 / 31", "0 / 18", "0 / 1"], cut.FindAll(".completion-section .small.text-muted").Select(s => s.TextContent));
+        Assert.Equal("true", cut.FindAll(".completion-section")[0].GetAttribute("aria-pressed"));
+        Assert.Empty(cut.FindAll(".completion-dex"));
+        Assert.Equal("Sylphe SARL", Assert.Single(cut.FindAll(".completion-chapter-toggle span:last-child")).TextContent);
+
+        // Dresseurs : un sous-lieu par étage, dans l'ordre de la visite ; la section reste dans le lieu
+        await cut.Click("Dresseurs");
+        Assert.Contains("lieu=sylphe-sarl", Navigation.Uri);
+        Assert.Contains("section=dresseurs", Navigation.Uri);
+        Navigation.NavigateTo($"completion/{id}?carte=1&lieu=sylphe-sarl&section=dresseurs&ouverts=0");
+        var trainers = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        trainers.WaitForText("10e étage");
+        Assert.Equal(Enumerable.Range(1, 10).Select(n => n == 1 ? "1er étage" : $"{n}e étage"),
+            trainers.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent));
+        Assert.Equal(4, trainers.FindAll(".completion-step").Count); // 1er étage ouvert : ses 4 dresseurs
+        Assert.DoesNotContain("·", trainers.Find(".completion-step").TextContent); // l'étage n'est plus répété
+
+        // Un lieu inconnu : ignoré (la carte reste ouverte, sans lieu)
+        Navigation.NavigateTo($"completion/{id}?carte=1&lieu=atlantide");
+        var unknown = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        unknown.WaitForText("Clique sur un lieu");
+        Assert.Empty(unknown.FindAll(".completion-map-zone.selected"));
     }
 
     /// <summary>Noms des jeux des cartes, dans l'ordre affiché.</summary>
@@ -629,6 +712,11 @@ public sealed class CompletionPagesTests : PageTestContext
         page.WaitForText("Sauvegarde :");
         Assert.DoesNotContain("rouge.sav", page.Text());
         Assert.False(page.HasButton("Supprimer cette complétion"));
+        // La carte aussi, ses lieux sur la page de la joueuse
+        Navigation.NavigateTo($"joueurs/ondine/completion/{id}?carte=1");
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id).Add(x => x.Pseudo, "ondine"));
+        map.WaitForText("Clique sur un lieu");
+        Assert.Contains($"joueurs/ondine/completion/{id}?carte=1&lieu=argenta", MapZone(map, "Argenta").GetAttribute("href"));
 
         var none = Render<CompletionList>(p => p.Add(x => x.Pseudo, "pierre"));
         none.WaitForText("pierre n'a aucune sauvegarde de suivie.");
