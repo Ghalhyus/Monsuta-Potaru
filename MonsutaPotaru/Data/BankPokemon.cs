@@ -70,6 +70,12 @@ public class BankPokemon
     /// <summary>Renseigné si le Pokémon vient d'une sauvegarde stockée : lecture seule, absent de « Transfert ».</summary>
     public int? StoredSaveId { get; set; }
     public StoredSave? StoredSave { get; set; }
+    /// <summary>
+    /// Groupe du stockage interne (page « Mes groupes ») ; null : le groupe par défaut, « Stockage interne ». Toujours null
+    /// pour un Pokémon d'une sauvegarde stockée.
+    /// </summary>
+    public int? StorageGroupId { get; set; }
+    public StorageGroup? StorageGroup { get; set; }
     /// <summary>Emplacement dans la sauvegarde stockée (« Boîte 3, case 12 », « Équipe 1 »...).</summary>
     public string? Location { get; set; }
     /// <summary>Ordre d'affichage dans la sauvegarde stockée (équipe, puis boîtes, puis le reste).</summary>

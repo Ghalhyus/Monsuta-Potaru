@@ -11,6 +11,7 @@
 @inject SaveSession Session
 @inject BankService BankStore
 @inject StoredSaveService StoredSaves
+@inject StorageGroupService Groups
 @inject PokemonInfo Info
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
@@ -81,7 +82,7 @@
                     </select>
                     <button class="btn btn-sm btn-light" @onclick="() => ChangeBox(1)" @ondragenter="() => DragOverArrow(1)" aria-label="Boîte suivante">▶</button>
                     <button class="btn btn-sm btn-link" @onclick="SelectWholeBox">Tout sélectionner</button>
-                    <button class="btn btn-sm btn-success" title="Déposer la sélection dans le stockage interne"
+                    <button class="btn btn-sm btn-success" title="@($"Déposer la sélection dans « {GroupName(groupId)} »")"
                             @onclick="() => DepositMany(toDeposit)" disabled="@(busy || toDeposit.Count == 0)">
                         ⬆ Déposer (@toDeposit.Count)
                     </button>
@@ -123,18 +124,25 @@
     <section class="col-xl-4 col-lg-6 bank-zone @(dragSource == DragSource.Save ? "drop-active" : "")"
              @ondrop="DropOnBank">
         <Block Title="Stockage interne" Count="@bankEntries.Count.ToString()">
+            <Help>
+                <p>Tes Pokémon déposés sont rangés par groupes.</p>
+                <p>Choisis le groupe affiché : tes dépôts y vont.</p>
+                <p>Crée tes groupes et range tes Pokémon dans <a href="groupes">Mes groupes</a>.</p>
+            </Help>
+            <ChildContent>
+            @GroupChoice()
 
             <input class="form-control form-control-sm mb-2" placeholder="Rechercher (espèce ou surnom)…"
                    @bind="search" @bind:event="oninput" @bind:after="LoadBank" />
 
             @if (dragSource == DragSource.Save)
             {
-                <div class="drop-hint">⬆ Lâche ici pour déposer dans le stockage interne</div>
+                <div class="drop-hint">⬆ Lâche ici pour déposer dans « @GroupName(groupId) »</div>
             }
 
             @if (bankEntries.Count == 0)
             {
-                <p class="text-muted">Le stockage interne est vide. Glisse ici un Pokémon de ta sauvegarde, ou sélectionne-le puis « Déposer ».</p>
+                <p class="text-muted">@(groupId is null ? "Le stockage interne est vide." : $"Le groupe « {GroupName(groupId)} » est vide.") Glisse ici un Pokémon de ta sauvegarde, ou sélectionne-le puis « Déposer ».</p>
             }
             else
             {
@@ -177,6 +185,7 @@
                     }
                 </div>
             }
+            </ChildContent>
         </Block>
     </section>
 
@@ -214,6 +223,8 @@
     private string userId = "";
     private string userName = ""; // pseudo : dresseur affiché des Pokémon du joueur Minecraft
     private List<BankPokemon> bankEntries = [];
+    private List<StorageGroupInfo> groups = []; // groupes du stockage interne
+    private int? groupId; // groupe affiché, où vont les dépôts (null : « Stockage interne »)
     private List<StoredSaveInfo> saves = []; // sauvegardes stockées, proposées dans la liste
     private readonly Dictionary<int, PokemonView?> bankViews = [];
     private string search = "";
@@ -268,7 +279,36 @@
 
     private async Task LoadBank()
     {
-        bankEntries = await BankStore.ListAsync(userId, search);
+        groups = await Groups.ListAsync(userId);
+        if (groups.All(g => g.Id != groupId))
+            groupId = null; // supprimé depuis un autre onglet
+        bankEntries = await BankStore.ListAsync(userId, search, groupId);
+    }
+
+    /// <summary>Nom d'un groupe (« Stockage interne » pour null, ou s'il a disparu).</summary>
+    private string GroupName(int? id) => groups.FirstOrDefault(g => g.Id == id)?.Name ?? StorageGroupService.DefaultName;
+
+    /// <summary>Choix du groupe affiché (seulement s'il y en a plusieurs) : ses Pokémon, et les dépôts qui suivent y vont.</summary>
+    private RenderFragment GroupChoice() => __builder =>
+    {
+        if (groups.Count < 2)
+            return;
+        <label class="form-label small mb-1" for="bank-group">Groupe</label>
+        <select id="bank-group" class="form-select form-select-sm mb-2" value="@StorageGroupService.KeyOf(groupId)" @onchange="ChooseGroup">
+            @foreach (var g in groups)
+            {
+                <option value="@g.Key">@g.Name (@g.Count)</option>
+            }
+        </select>
+    };
+
+    private async Task ChooseGroup(ChangeEventArgs e)
+    {
+        groupId = StorageGroupService.ParseKey(e.Value?.ToString());
+        bankPage = 0;
+        selectedBankIds.Clear();
+        bankAnchor = null;
+        await LoadBank();
     }
 
     /// <summary>Choix de la sauvegarde stockée (bloqué tant que des modifications sont en attente), ou le lien vers « Mes sauvegardes ».</summary>
@@ -366,7 +406,8 @@
 
     private PendingView DepositView(PendingDeposit d)
     {
-        var from = $"vient de {BoxName(d.Box)}, case {d.Slot + 1}";
+        // Le groupe d'arrivée, seulement quand le joueur en a plusieurs.
+        var from = $"vient de {BoxName(d.Box)}, case {d.Slot + 1}" + (groups.Count > 1 ? $", va dans « {GroupName(d.GroupId)} »" : "");
         if (d.Cobblemon is { } mon)
         {
             PokemonView View() => Info.Describe(mon, BankService.TrainerName(mon, Session.Minecraft!, userName));
@@ -640,7 +681,7 @@
         {
             var name = SlotAt(box, slot)?.Name ?? "?";
             var wasWithdrawn = Session.IsPendingSlot(box, slot); // le remettre en banque annule simplement le retrait
-            if (Session.TryDeposit(box, slot, out var error))
+            if (Session.TryDeposit(box, slot, groupId, out var error))
             {
                 if (wasWithdrawn) cancelled++; else deposited++;
                 selectedSaveSlots.Remove((box, slot));

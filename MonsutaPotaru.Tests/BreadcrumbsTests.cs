@@ -11,6 +11,7 @@ public class BreadcrumbsTests
     [InlineData("", "Accueil")]
     [InlineData("transfert", "Mes Pokémon › Dépôt / Retrait")]
     [InlineData("banque", "Mes Pokémon › Dépôt / Retrait")]
+    [InlineData("groupes", "Mes Pokémon › Mes groupes")]
     [InlineData("collection?tri=numero", "Mes Pokémon › Ma collection")]
     [InlineData("parc", "Mes Pokémon › Parc")]
     [InlineData("inventaire", "Inventaire › Banque d'objets")]

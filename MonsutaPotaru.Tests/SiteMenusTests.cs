@@ -19,7 +19,7 @@ public sealed class SiteMenusTests : PageTestContext
 
     private static readonly string[][] Pages =
     [
-        ["Ma collection", "Parc", "Dépôt / Retrait", "Échange interne"],
+        ["Ma collection", "Parc", "Dépôt / Retrait", "Mes groupes", "Échange interne"],
         ["Banque d'objets", "Transfert d'inventaire"],
         ["Living dex", "Rubans", "Complétion (100 %)"],
         ["Rechercher un joueur", "Amis", "Échange", "GTS", "Combat"],
@@ -29,7 +29,7 @@ public sealed class SiteMenusTests : PageTestContext
 
     private static readonly string[][] Hrefs =
     [
-        ["collection", "parc", "transfert", "echange-interne"],
+        ["collection", "parc", "transfert", "groupes", "echange-interne"],
         ["inventaire", "inventaire/transfert"],
         ["livingdex", "rubans", "completion"],
         ["joueurs", "amis", "echanges", "gts", "combats"],
@@ -199,7 +199,7 @@ public sealed class SiteMenusTests : PageTestContext
 
         var ardoise = ArdoiseHrefs(Ardoise(""));
         var classic = ClassicHrefs(Classic(""));
-        string[] expected = ["collection", "transfert", "echange-interne", "inventaire", "inventaire/transfert", "livingdex", "rubans",
+        string[] expected = ["collection", "transfert", "groupes", "echange-interne", "inventaire", "inventaire/transfert", "livingdex", "rubans",
             "completion", "joueurs", "amis", "echanges", "combats", "mini-jeux/echecs", "mini-jeux/cache-cache", "sauvegardes", "sauvegardes/3ds"];
         Assert.Equal(expected, ardoise);
         Assert.Equal(expected, classic.Take(expected.Length)); // puis le compte (paramètres, statistiques)

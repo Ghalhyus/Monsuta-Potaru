@@ -145,6 +145,12 @@ public sealed record LivingDexView(int Id, LivingDexGameInfo Game, string SaveLa
     /// <summary>Sauvegarde sans son nom de fichier, pour les autres joueurs (Multijoueurs).</summary>
     public string PublicSaveLabel { get; init; } = SaveLabel;
 
+    /// <summary>Living dex global : le groupe du stockage interne qu'il compte (null : « Stockage interne »).</summary>
+    public int? StorageGroupId { get; init; }
+
+    /// <summary>Living dex global : le nom de ce groupe (« Stockage interne » par défaut) ; null pour un living dex de sauvegarde.</summary>
+    public string? StorageGroupName { get; init; }
+
     public int Owned => Entries.Count(e => e.Owned);
 }
 
@@ -1336,7 +1342,7 @@ public sealed class LivingDexService(
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var dexes = await db.LivingDexes.AsNoTracking().Where(d => d.OwnerId == ownerId)
-            .Select(d => new { d.Id, d.Game, d.Shiny, d.StoredSaveId, d.StoredSave!.TrainerName, d.StoredSave.FileName })
+            .Select(d => new { d.Id, d.Game, d.Shiny, d.StoredSaveId, d.StoredSave!.TrainerName, d.StoredSave.FileName, d.StorageGroupId, GroupName = d.StorageGroup!.Name })
             .ToListAsync();
         var summaries = new List<LivingDexSummary>();
         foreach (var d in dexes.OrderBy(d => d.Game).ThenBy(d => d.Shiny))
@@ -1347,10 +1353,10 @@ public sealed class LivingDexService(
                 continue;
             var shown = ShownMode(modes, mode);
             var entries = d.StoredSaveId is { } saveId ? await EntriesAsync(db, game, saveId, shown)
-                : await GlobalEntriesAsync(db, ownerId, shown, game.Shiny);
-            summaries.Add(new(d.Id, game, d.StoredSaveId is null ? GlobalLabelOf(d.Game) : SaveLabel(d.TrainerName, d.FileName),
+                : await GlobalEntriesAsync(db, ownerId, shown, game.Shiny, d.StorageGroupId, d.GroupName);
+            summaries.Add(new(d.Id, game, d.StoredSaveId is null ? GlobalLabelOf(d.Game, d.GroupName) : SaveLabel(d.TrainerName, d.FileName),
                 entries.Count(e => e.Owned), entries.Count, shown)
-            { PublicSaveLabel = d.StoredSaveId is null ? GlobalLabelOf(d.Game) : d.TrainerName });
+            { PublicSaveLabel = d.StoredSaveId is null ? GlobalLabelOf(d.Game, d.GroupName) : d.TrainerName });
         }
         return summaries;
     }
@@ -1363,7 +1369,7 @@ public sealed class LivingDexService(
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var dexes = await db.LivingDexes.AsNoTracking().Where(d => d.OwnerId == ownerId)
-            .Select(d => new { d.Game, d.Shiny, d.StoredSaveId }).ToListAsync();
+            .Select(d => new { d.Game, d.Shiny, d.StoredSaveId, d.StorageGroupId, GroupName = d.StorageGroup!.Name }).ToListAsync();
         var result = new List<LivingDexCompletion>();
         foreach (var d in dexes.OrderBy(d => d.Game).ThenBy(d => d.Shiny))
         {
@@ -1374,8 +1380,8 @@ public sealed class LivingDexService(
                 entries = await EntriesAsync(db, game, saveId, modes);
             else
             {
-                var copies = await GlobalCopiesAsync(db, ownerId, game.Shiny);
-                entries = modes.ToDictionary(m => m, m => GlobalEntries(copies, m, game.Shiny));
+                var copies = await GlobalCopiesAsync(db, ownerId, game.Shiny, d.StorageGroupId);
+                entries = modes.ToDictionary(m => m, m => GlobalEntries(copies, m, game.Shiny, d.GroupName));
             }
             result.Add(new(game, [.. modes.Select(m => new LivingDexModeProgress(m, entries[m].Count(e => e.Owned), entries[m].Count))]));
         }
@@ -1403,27 +1409,74 @@ public sealed class LivingDexService(
         return [.. await db.LivingDexes.Where(d => d.OwnerId == ownerId && d.Shiny == shiny).Select(d => d.Game).ToListAsync()];
     }
 
-    /// <summary>Living dex global, ou global chromatique : un de chaque par compte, sur le stockage interne.</summary>
-    public async Task<LivingDexResult> CreateGlobalAsync(string ownerId, bool shiny = false)
+    /// <summary>
+    /// Living dex global, ou global chromatique : un de chaque par compte, sur un groupe du stockage interne
+    /// (<paramref name="groupId"/>, null : « Stockage interne ») qui ne sert encore à aucun living dex.
+    /// </summary>
+    public async Task<LivingDexResult> CreateGlobalAsync(string ownerId, bool shiny = false, int? groupId = null)
     {
         var game = shiny ? LivingDexGame.GlobalShiny : LivingDexGame.Global;
         var name = LivingDexGames.Get(game).Name.Replace("Living dex ", "living dex "); // « living dex global chromatique »
         await using var db = await dbFactory.CreateDbContextAsync();
         if (await db.LivingDexes.AnyAsync(d => d.OwnerId == ownerId && d.Game == game))
             return new(false, $"Tu as déjà un {name}.");
-        var dex = new LivingDex { OwnerId = ownerId, Game = game, CreatedAt = DateTime.UtcNow };
+        if (await GroupRefusalAsync(db, ownerId, groupId, exceptDexId: null) is { } refusal)
+            return new(false, refusal);
+        var dex = new LivingDex { OwnerId = ownerId, Game = game, StorageGroupId = groupId, CreatedAt = DateTime.UtcNow };
         db.LivingDexes.Add(dex);
         try
         {
             await db.SaveChangesAsync();
         }
-        catch (DbUpdateException) // créé au même moment depuis un autre onglet (index unique)
+        catch (DbUpdateException) // créé au même moment depuis un autre onglet, ou groupe pris entre-temps (index uniques)
         {
-            return new(false, $"Tu as déjà un {name}.");
+            return new(false, $"Tu as déjà un {name}, ou ce groupe sert déjà à un living dex.");
         }
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Utilisateur {User} : {Game} créé.", ownerId, name);
         return new(true, $"{LivingDexGames.Get(game).Name} créé.", dex.Id);
+    }
+
+    /// <summary>
+    /// Change le groupe du stockage interne compté par un living dex global (null : « Stockage interne ») : un groupe du
+    /// compte qui ne sert à aucun autre living dex. Le décompte se refait à la prochaine lecture.
+    /// </summary>
+    public async Task<LivingDexResult> ChangeGlobalGroupAsync(string ownerId, int dexId, int? groupId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var dex = await db.LivingDexes.FirstOrDefaultAsync(d => d.Id == dexId && d.OwnerId == ownerId);
+        if (dex is null || dex.StoredSaveId is not null || !GlobalLivingDex.IsGlobal(dex.Game))
+            return new(false, "Seul un living dex global compte un groupe du stockage interne.");
+        if (dex.StorageGroupId == groupId)
+            return new(true, "Ce living dex compte déjà ce groupe.", dex.Id);
+        if (await GroupRefusalAsync(db, ownerId, groupId, exceptDexId: dex.Id) is { } refusal)
+            return new(false, refusal);
+        dex.StorageGroupId = groupId;
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException) // groupe pris au même moment depuis un autre onglet (index unique)
+        {
+            return new(false, GroupTakenMessage);
+        }
+        var groupName = await StorageGroupService.NameAsync(db, ownerId, groupId);
+        return new(true, $"Ce living dex compte maintenant les Pokémon du groupe « {groupName} ».", dex.Id);
+    }
+
+    private const string GroupTakenMessage = "Ce groupe sert déjà à un living dex : choisis-en un autre.";
+
+    /// <summary>
+    /// Pourquoi ce groupe ne peut pas servir à un living dex global (il n'existe plus, ou un autre living dex le compte
+    /// déjà), ou null.
+    /// </summary>
+    private static async Task<string?> GroupRefusalAsync(ApplicationDbContext db, string ownerId, int? groupId, int? exceptDexId)
+    {
+        if (!await StorageGroupService.OwnsAsync(db, ownerId, groupId))
+            return StorageGroupService.MissingGroupMessage;
+        var taken = await db.LivingDexes.AnyAsync(d => d.OwnerId == ownerId && d.StoredSaveId == null && d.StorageGroupId == groupId
+            && d.Id != exceptDexId);
+        return taken ? GroupTakenMessage : null;
     }
 
     /// <summary>
@@ -1518,7 +1571,7 @@ public sealed class LivingDexService(
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var dex = await db.LivingDexes.AsNoTracking().Where(d => d.Id == id && d.OwnerId == ownerId)
-            .Select(d => new { d.Id, d.Game, d.Shiny, d.StoredSaveId, d.StoredSave!.TrainerName, d.StoredSave.FileName })
+            .Select(d => new { d.Id, d.Game, d.Shiny, d.StoredSaveId, d.StoredSave!.TrainerName, d.StoredSave.FileName, d.StorageGroupId, GroupName = d.StorageGroup!.Name })
             .FirstOrDefaultAsync();
         if (dex is null)
             return null;
@@ -1526,14 +1579,18 @@ public sealed class LivingDexService(
         var modes = LivingDexGames.Modes(game);
         mode = ShownMode(modes, mode);
         var entries = dex.StoredSaveId is { } saveId ? await EntriesAsync(db, game, saveId, mode)
-            : await GlobalEntriesAsync(db, ownerId, mode, game.Shiny);
-        return new(dex.Id, game, dex.StoredSaveId is null ? GlobalLabelOf(dex.Game) : SaveLabel(dex.TrainerName, dex.FileName), modes, mode, entries)
-        { PublicSaveLabel = dex.StoredSaveId is null ? GlobalLabelOf(dex.Game) : dex.TrainerName };
+            : await GlobalEntriesAsync(db, ownerId, mode, game.Shiny, dex.StorageGroupId, dex.GroupName);
+        return new(dex.Id, game, dex.StoredSaveId is null ? GlobalLabelOf(dex.Game, dex.GroupName) : SaveLabel(dex.TrainerName, dex.FileName), modes, mode, entries)
+        { PublicSaveLabel = dex.StoredSaveId is null ? GlobalLabelOf(dex.Game, dex.GroupName) : dex.TrainerName, StorageGroupId = dex.StorageGroupId,
+          StorageGroupName = dex.StoredSaveId is null ? dex.GroupName ?? StorageGroupService.DefaultName : null };
     }
 
-    private const string GlobalLabel = "Stockage interne";
-
-    private static string GlobalLabelOf(LivingDexGame game) => game == LivingDexGame.GlobalShiny ? "Stockage interne, chromatiques" : GlobalLabel;
+    /// <summary>« Stockage interne », « Mes chromas, chromatiques » : le groupe compté par un living dex global.</summary>
+    private static string GlobalLabelOf(LivingDexGame game, string? groupName)
+    {
+        var group = groupName ?? StorageGroupService.DefaultName;
+        return game == LivingDexGame.GlobalShiny ? $"{group}, chromatiques" : group;
+    }
 
     /// <summary>
     /// Espèces dont les octets servent au living dex global : Méga-Rayquaza, décoration de Charmilly, Gigamax (aussi ceux
@@ -1547,26 +1604,32 @@ public sealed class LivingDexService(
     /// stockées, ni les œufs), dans l'ordre des dépôts (<see cref="GlobalLivingDex.Assign"/>) : les non chromatiques pour le
     /// global, les seuls chromatiques pour le global chromatique (images chromatiques).
     /// </summary>
-    private static async Task<List<LivingDexEntry>> GlobalEntriesAsync(ApplicationDbContext db, string ownerId, LivingDexMode mode, bool shiny) =>
-        GlobalEntries(await GlobalCopiesAsync(db, ownerId, shiny), mode, shiny);
+    private static async Task<List<LivingDexEntry>> GlobalEntriesAsync(ApplicationDbContext db, string ownerId, LivingDexMode mode, bool shiny,
+        int? groupId, string? groupName) =>
+        GlobalEntries(await GlobalCopiesAsync(db, ownerId, shiny, groupId), mode, shiny, groupName);
 
-    private static List<LivingDexEntry> GlobalEntries(IReadOnlyList<GlobalLivingDex.Copy> copies, LivingDexMode mode, bool shiny)
+    /// <summary>Cases et exemplaires ; la place d'un exemplaire est le nom de son groupe (« Stockage interne » pour null).</summary>
+    private static List<LivingDexEntry> GlobalEntries(IReadOnlyList<GlobalLivingDex.Copy> copies, LivingDexMode mode, bool shiny, string? groupName)
     {
+        var place = groupName ?? StorageGroupService.DefaultName;
         var slots = GlobalLivingDex.Slots(mode, shiny);
         var assigned = GlobalLivingDex.Assign(slots, copies, mode);
         return slots.Select((slot, i) =>
         {
             var sprite = GlobalLivingDex.Sprite(slot, shiny);
             return new LivingDexEntry(slot.Species, slot.Species, slot.Form, slot.Name, sprite, assigned[i]?.Id,
-                assigned[i] is null ? null : GlobalLabel, sprite, GlobalLivingDex.Note(slot, assigned[i] is not null));
+                assigned[i] is null ? null : place, sprite, GlobalLivingDex.Note(slot, assigned[i] is not null));
         }).ToList();
     }
 
-    /// <summary>Exemplaires du stockage interne pour le living dex global (ou global chromatique), dans l'ordre des dépôts.</summary>
-    private static async Task<List<GlobalLivingDex.Copy>> GlobalCopiesAsync(ApplicationDbContext db, string ownerId, bool shiny)
+    /// <summary>
+    /// Exemplaires d'un groupe du stockage interne (null : « Stockage interne ») pour le living dex global (ou global
+    /// chromatique), dans l'ordre des dépôts.
+    /// </summary>
+    private static async Task<List<GlobalLivingDex.Copy>> GlobalCopiesAsync(ApplicationDbContext db, string ownerId, bool shiny, int? groupId)
     {
         var rows = await db.BankPokemon.AsNoTracking()
-            .Where(p => p.OwnerId == ownerId && p.StoredSaveId == null && !p.IsEgg && p.IsShiny == shiny && p.Extension != CobblemonPokemon.Extension)
+            .Where(p => p.OwnerId == ownerId && p.StoredSaveId == null && p.StorageGroupId == groupId && !p.IsEgg && p.IsShiny == shiny && p.Extension != CobblemonPokemon.Extension)
             .OrderBy(p => p.DepositedAt).ThenBy(p => p.Id)
             .Select(p => new { p.Id, p.Species, p.Form, p.Context, p.Gender, p.HeldItem, Data = GlobalDataSpecies.Contains(p.Species) ? p.Data : null })
             .ToListAsync();

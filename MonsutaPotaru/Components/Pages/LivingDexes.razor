@@ -7,6 +7,7 @@
 @using MonsutaPotaru.Data
 @using MonsutaPotaru.Services
 @inject LivingDexService Dexes
+@inject StorageGroupService StorageGroups
 @inject NavigationManager Navigation
 @inject PlayerService Players
 @inject PreferencesService Preferences
@@ -41,7 +42,7 @@ else
         <Help>
             <p>Un exemplaire de chaque Pokémon d'un jeu, dans une de tes sauvegardes stockées, qui se met à jour avec elle.</p>
             <ul>
-                <li>Le living dex <strong>global</strong> compte ton stockage interne, tous jeux confondus.</li>
+                <li>Le living dex <strong>global</strong> compte un groupe de ton stockage interne, tous jeux confondus.</li>
                 <li>Les living dex <strong>chromatiques</strong> ne comptent que tes chromatiques.</li>
             </ul>
         </Help>
@@ -80,6 +81,10 @@ else
                         Games="CreatableGames"
                         Selected="game" OnChosen="GameChosen" IsTaken="IsTaken" Name="dexGame"
                         TakenTitle="Tu as déjà ce living dex" TakenSuffix="(déjà créé)" />
+            @if (game is { } globalGame && GlobalLivingDex.IsGlobal(globalGame))
+            {
+                @GroupChoice()
+            }
             @if (game is { } chosenGame && !GlobalLivingDex.IsGlobal(chosenGame))
             {
                 @if (Saves().Count == 0)
@@ -104,7 +109,7 @@ else
             }
             <div class="d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-primary" @onclick="Create"
-                        disabled="@(busy || game is not { } g || !GlobalLivingDex.IsGlobal(g) && Saves().All(c => c.SaveId != saveId))">Créer</button>
+                        disabled="@(busy || !CanCreate)">Créer</button>
                 <button type="button" class="btn btn-outline-secondary" @onclick="() => creating = false">Annuler</button>
             </div>
         </div>
@@ -212,7 +217,8 @@ else
     {
         @if (GlobalLivingDex.IsGlobal(chosen))
         {
-            <p>Il compte les Pokémon de ton stockage interne (« Dépôt / Retrait »).</p>
+            <p>Il compte les Pokémon d'un groupe de ton stockage interne (« Mes groupes »).</p>
+            <p>Un groupe ne sert qu'à un living dex.</p>
             <p>Pas ceux des sauvegardes : pas de sauvegarde à choisir.</p>
             <p>Modes National, Complet et Ultime (toutes les formes, femelles, Méga, Gigamax...).</p>
             <p>@(chosen == LivingDexGame.GlobalShiny
@@ -381,6 +387,38 @@ else
     private bool IsTaken(LivingDexGame value) =>
         (GlobalLivingDex.IsGlobal(value) || !shinyKind ? taken : takenShiny).Contains(value);
 
+    /// <summary>Groupes du stockage interne qu'aucun living dex ne compte : ceux qu'un living dex global peut compter.</summary>
+    private List<StorageGroupInfo> freeGroups = [];
+    private int? groupId; // groupe choisi pour un living dex global (null : « Stockage interne »)
+
+    /// <summary>Choix du groupe compté par le living dex global, parmi les groupes libres.</summary>
+    private RenderFragment GroupChoice() => __builder =>
+    {
+        if (freeGroups.Count == 0)
+        {
+            <div class="text-muted mb-3">
+                Tous tes groupes servent déjà à un living dex : crées-en un autre dans <a href="groupes">« Mes groupes »</a>.
+            </div>
+            return;
+        }
+        <label class="form-label" for="dexGroup">Groupe du stockage interne</label>
+        <select id="dexGroup" class="form-select mb-3" value="@StorageGroupService.KeyOf(groupId)"
+                @onchange="e => groupId = StorageGroupService.ParseKey(e.Value?.ToString())">
+            @foreach (var g in freeGroups)
+            {
+                <option value="@g.Key">@g.Name (@g.Count)</option>
+            }
+        </select>
+    };
+
+    /// <summary>« Créer » possible : un jeu choisi, et sa sauvegarde (ou, pour un global, un groupe libre).</summary>
+    private bool CanCreate => game switch
+    {
+        null => false,
+        { } g when GlobalLivingDex.IsGlobal(g) => freeGroups.Any(f => f.Id == groupId),
+        _ => Saves().Any(c => c.SaveId == saveId),
+    };
+
     private async Task OpenCreation()
     {
         if (Visitor)
@@ -388,6 +426,8 @@ else
         message = null;
         shinyKind = false;
         candidates = await Dexes.ListCandidatesAsync(userId);
+        freeGroups = (await StorageGroups.ListAsync(userId)).Where(g => g.LivingDexes.Count == 0).ToList();
+        groupId = freeGroups.FirstOrDefault()?.Id;
         game = null;
         saveId = 0;
         creating = true;
@@ -418,7 +458,7 @@ else
         if (Visitor || game is not { } chosenGame)
             return;
         busy = true;
-        var result = GlobalLivingDex.IsGlobal(chosenGame) ? await Dexes.CreateGlobalAsync(userId, chosenGame == LivingDexGame.GlobalShiny)
+        var result = GlobalLivingDex.IsGlobal(chosenGame) ? await Dexes.CreateGlobalAsync(userId, chosenGame == LivingDexGame.GlobalShiny, groupId)
             : await Dexes.CreateAsync(userId, saveId, chosenGame, shinyKind);
         busy = false;
         if (result.Ok)

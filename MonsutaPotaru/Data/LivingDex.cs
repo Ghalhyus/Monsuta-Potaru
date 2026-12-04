@@ -76,5 +76,12 @@ public class LivingDex
     public int? StoredSaveId { get; set; }
     public StoredSave? StoredSave { get; set; }
 
+    /// <summary>
+    /// Groupe du stockage interne compté par un living dex global (null : « Stockage interne », le groupe par défaut) ;
+    /// toujours null pour un living dex de sauvegarde. Un groupe ne sert qu'à un living dex.
+    /// </summary>
+    public int? StorageGroupId { get; set; }
+    public StorageGroup? StorageGroup { get; set; }
+
     public DateTime CreatedAt { get; set; }
 }

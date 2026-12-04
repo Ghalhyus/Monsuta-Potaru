@@ -434,7 +434,7 @@ public sealed class GlobalLivingDexTests : IDisposable
         await Deposit("sacha", 25, gender: 1);
         await Deposit("sacha", 25, gender: 0, index: 1);
         await Deposit("sacha", 133);
-        await Deposit("sacha", 1, shiny: true); // chromatique : ignoré
+        var bulbasaur = await Deposit("sacha", 1, shiny: true); // chromatique : ignoré
         await Deposit("ondine", 1); // pas le sien
 
         var national = (await _dex.GetAsync("sacha", created.Id!.Value))!;
@@ -459,12 +459,15 @@ public sealed class GlobalLivingDexTests : IDisposable
         Assert.Equal([LivingDexGame.Global], (await _dex.ListAsync("sacha", LivingDexMode.Ultimate)).Select(c => c.Game.Game));
         Assert.Empty(await _dex.NamesBySaveAsync("ondine"));
 
-        // Global chromatique : les seuls chromatiques (le Bulbizarre), images chromatiques ; en tête juste après le global.
-        var shiny = await _dex.CreateGlobalAsync("sacha", shiny: true);
+        // Global chromatique : les seuls chromatiques (le Bulbizarre, rangé dans son groupe : « Stockage interne » sert déjà
+        // au global), images chromatiques ; en tête juste après le global.
+        var shinyGroup = (await _db.Groups().CreateAsync("sacha", "Chromas")).Id!.Value;
+        Assert.True((await _db.Groups().MoveAsync("sacha", [bulbasaur], shinyGroup)).Ok);
+        var shiny = await _dex.CreateGlobalAsync("sacha", shiny: true, groupId: shinyGroup);
         Assert.Equal((true, "Living dex global chromatique créé."), (shiny.Ok, shiny.Message));
         Assert.Equal("Tu as déjà un living dex global chromatique.", (await _dex.CreateGlobalAsync("sacha", shiny: true)).Message);
         var shinyView = (await _dex.GetAsync("sacha", shiny.Id!.Value))!;
-        Assert.Equal((1000, 1, "Stockage interne, chromatiques"), (shinyView.Entries.Count, shinyView.Owned, shinyView.SaveLabel));
+        Assert.Equal((1000, 1, "Chromas, chromatiques"), (shinyView.Entries.Count, shinyView.Owned, shinyView.SaveLabel));
         Assert.True(shinyView.Entries.Single(e => e.Species == 1).Owned);
         Assert.StartsWith("images/pokemon/chromatique/", shinyView.Entries[0].Sprite);
         Assert.Equal([LivingDexGame.Global, LivingDexGame.GlobalShiny, LivingDexGame.Red],

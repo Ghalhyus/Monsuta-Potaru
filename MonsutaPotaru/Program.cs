@@ -66,6 +66,7 @@ builder.Services.AddDataProtection()
 
 builder.Services.AddSingleton<PokemonInfo>();
 builder.Services.AddScoped<BankService>();
+builder.Services.AddScoped<StorageGroupService>(); // « Mes groupes » : groupes du stockage interne
 builder.Services.AddScoped<StoredSaveService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<ParkService>();

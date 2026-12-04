@@ -100,7 +100,9 @@ public sealed class StatisticsServiceTests : IDisposable
         Assert.True((await _dex.CreateAsync("sacha", await Store("rouge.sav"), LivingDexGame.Red)).Ok);
         Assert.True((await _dex.CreateAsync("sacha", await Store("argent.sav"), LivingDexGame.Silver)).Ok);
         Assert.True((await _dex.CreateGlobalAsync("sacha")).Ok);
-        Assert.True((await _dex.CreateGlobalAsync("sacha", shiny: true)).Ok);
+        // Un groupe ne sert qu'à un living dex : le global chromatique a le sien.
+        var shinyGroup = (await _db.Groups().CreateAsync("sacha", "Chromatiques")).Id;
+        Assert.True((await _dex.CreateGlobalAsync("sacha", shiny: true, groupId: shinyGroup)).Ok);
 
         // Même comptage que la vue générale, mode par mode.
         var progress = await _dex.ProgressAsync("sacha");

@@ -356,6 +356,9 @@ namespace MonsutaPotaru.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("StorageGroupId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("StoredSaveId")
                         .HasColumnType("INTEGER");
 
@@ -366,6 +369,8 @@ namespace MonsutaPotaru.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("StorageGroupId");
 
                     b.HasIndex("StoredSaveId");
 
@@ -737,10 +742,16 @@ namespace MonsutaPotaru.Migrations
                     b.Property<bool>("Shiny")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("StorageGroupId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("StoredSaveId")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("StorageGroupId")
+                        .IsUnique();
 
                     b.HasIndex("StoredSaveId")
                         .IsUnique();
@@ -915,6 +926,31 @@ namespace MonsutaPotaru.Migrations
                     b.HasKey("Key");
 
                     b.ToTable("SiteSettings");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.StorageGroup", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("StorageGroups");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.StoredSave", b =>
@@ -1210,12 +1246,19 @@ namespace MonsutaPotaru.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("MonsutaPotaru.Data.StorageGroup", "StorageGroup")
+                        .WithMany()
+                        .HasForeignKey("StorageGroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("MonsutaPotaru.Data.StoredSave", "StoredSave")
                         .WithMany()
                         .HasForeignKey("StoredSaveId")
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Owner");
+
+                    b.Navigation("StorageGroup");
 
                     b.Navigation("StoredSave");
                 });
@@ -1303,12 +1346,19 @@ namespace MonsutaPotaru.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("MonsutaPotaru.Data.StorageGroup", "StorageGroup")
+                        .WithMany()
+                        .HasForeignKey("StorageGroupId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("MonsutaPotaru.Data.StoredSave", "StoredSave")
                         .WithMany()
                         .HasForeignKey("StoredSaveId")
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Owner");
+
+                    b.Navigation("StorageGroup");
 
                     b.Navigation("StoredSave");
                 });
@@ -1344,6 +1394,17 @@ namespace MonsutaPotaru.Migrations
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.RibbonTracker", b =>
+                {
+                    b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.StorageGroup", b =>
                 {
                     b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Owner")
                         .WithMany()

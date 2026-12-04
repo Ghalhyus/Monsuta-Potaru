@@ -10,6 +10,7 @@
 @using MonsutaPotaru.Services
 @inject BankService BankStore
 @inject StoredSaveService Saves
+@inject StorageGroupService Groups
 @inject PokemonInfo Info
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -59,7 +60,11 @@ else
     <select class="form-select form-select-sm collection-filter" aria-label="Origine des Pokémon"
             @bind="source" @bind:after="SourceChanged">
         <option value="">Tout</option>
-        <option value="@BankSource">Stockage interne</option>
+        <option value="@BankSource">@StorageGroupService.DefaultName</option>
+        @foreach (var g in storageGroups.Where(g => !g.IsDefault))
+        {
+            <option value="@g.Key">Groupe « @g.Name »</option>
+        }
         @foreach (var s in saves)
         {
             <option value="@s.Id">💾 @(Visitor ? s.Label : s.LabelAndFile)</option>
@@ -279,6 +284,7 @@ else
     private static readonly CollectionCell Gone = new(null);
 
     private List<StoredSaveInfo> saves = []; // pour le filtre et l'origine affichée des Pokémon stockés
+    private List<StorageGroupInfo> storageGroups = []; // groupes du stockage interne : le filtre et le groupe affiché dans la bulle
     private PokemonCriteria criteria = PokemonCriteria.None; // filtres des pastilles, gardés dans l'adresse
     private List<int> abilities = []; // talents de la collection, proposés par le filtre « Talent »
 
@@ -299,6 +305,8 @@ else
         {
             if (source == BankSource)
                 return CollectionFilter.Bank;
+            if (StorageGroupService.ParseKey(source) is { } groupId)
+                return CollectionFilter.Storage(groupId);
             return int.TryParse(source, out var id) ? CollectionFilter.Save(id) : CollectionFilter.All;
         }
     }
@@ -307,6 +315,8 @@ else
     private string SlotTitle(BankListItem item, StoredSaveInfo? stored)
     {
         var title = item.Label;
+        if (item.StorageGroupId is { } groupId && storageGroups.FirstOrDefault(g => g.Id == groupId) is { } group)
+            return $"{title} — groupe « {group.Name} »";
         if (stored is null)
             return title;
         return $"{title} — sauvegarde {(Visitor ? stored.Label : stored.LabelAndFile)}";
@@ -332,6 +342,7 @@ else
         else
             userId = viewerId ?? "";
         saves = await Saves.ListAsync(userId);
+        storageGroups = await Groups.ListAsync(userId);
         usage = await BankStore.GetUsageAsync(userId);
         abilities = await BankStore.ListAbilitiesAsync(userId);
     }

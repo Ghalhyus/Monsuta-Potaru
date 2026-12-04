@@ -754,6 +754,8 @@ Peut recouper les sections ci-dessus : en cas de désaccord, le code fait foi, c
 Le menu « Parc » (`/parc`) est une carte en pixel art (forêt tout autour, chemins, étangs, prairie fleurie) qui prend
 toute la largeur de la page, où vivent jusqu'à **20 Pokémon** de la
 collection, stockage interne ou sauvegardes stockées, de **toutes les générations** (hors œufs ; `ParkService.BaseCapacity`).
+La fenêtre de choix filtre aussi par origine (liste `park-origin` : toute la collection, un groupe du stockage interne, les
+sauvegardes stockées ; `ParkCandidate.StorageGroupId`, filtrée en mémoire).
 **Agrandir le parc** (bouton sous le titre, propriétaire seulement) : **25 000 ₽** payés par une sauvegarde stockée choisie (40 000 ₽ jusqu'au 2026-11-07 ; `ParkService.ExpansionPrice`) pour **20 Pokémon de
 plus**, trois fois au plus pour l'instant (**80 Pokémon**, `ParkService.ExpandAsync`). Une fenêtre donne le prix et fait
 choisir la sauvegarde qui paie (`SavePaymentPicker` : celles qui n'ont pas assez sont grisées ; « Payer » grisé tant

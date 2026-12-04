@@ -1,6 +1,7 @@
 @using MonsutaPotaru.Services
 @implements IAsyncDisposable
 @inject BankService BankStore
+@inject StorageGroupService Groups
 @inject IJSRuntime JS
 @* Choix d'un Pokémon dans toute « Ma collection » (dépôt sur la GTS) : la même recherche, la même origine, le même tri et
    les mêmes pastilles que « Ma collection », sans le mode compact ; rien dans l'adresse. Les Pokémon arrivent par
@@ -11,7 +12,11 @@
            @bind="search" @bind:event="oninput" @bind:after="Reload" />
     <select class="form-select form-select-sm collection-filter" aria-label="Origine des Pokémon" @bind="source" @bind:after="Reload">
         <option value="">Tout</option>
-        <option value="@BankSource">Stockage interne</option>
+        <option value="@BankSource">@StorageGroupService.DefaultName</option>
+        @foreach (var g in groups.Where(g => !g.IsDefault))
+        {
+            <option value="@g.Key">Groupe « @g.Name »</option>
+        }
         @foreach (var s in Saves)
         {
             <option value="@s.Id">💾 @s.LabelAndFile</option>
@@ -116,6 +121,7 @@ else
     private CollectionSort sort;
     private PokemonCriteria criteria = PokemonCriteria.None;
     private List<int> abilities = [];
+    private List<StorageGroupInfo> groups = []; // groupes du stockage interne, dans la liste « Origine »
     private List<BankListItem>? items;
     private int total;
     private int reloadRequest;
@@ -134,6 +140,8 @@ else
         {
             if (source == BankSource)
                 return CollectionFilter.Bank with { Criteria = criteria };
+            if (StorageGroupService.ParseKey(source) is { } groupId)
+                return CollectionFilter.Storage(groupId) with { Criteria = criteria };
             var origin = int.TryParse(source, out var id) ? CollectionFilter.Save(id) : CollectionFilter.All;
             return origin with { Criteria = criteria };
         }
@@ -144,6 +152,7 @@ else
         columns = GridColumns.Clamp(Columns ?? screenColumns);
         sort = DefaultSort;
         abilities = await BankStore.ListAbilitiesAsync(UserId);
+        groups = await Groups.ListAsync(UserId);
         await Reload();
     }
 

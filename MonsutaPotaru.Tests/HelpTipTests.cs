@@ -151,7 +151,7 @@ public sealed partial class HelpTipTests : PageTestContext
         var cut = Render<LivingDexes>();
         cut.WaitForAssertion(() => Assert.NotNull(cut.Find(".page-header-heading .help-tip-bubble")));
         var help = cut.Find(".page-header-heading .help-tip-bubble").TextContent;
-        Assert.Contains("living dex global compte ton stockage interne", help);
+        Assert.Contains("living dex global compte un groupe de ton stockage interne", help);
         Assert.DoesNotContain("Rouge, Bleu, Jaune", help); // plus la liste des jeux
         Assert.True(help.Trim().Length < 300, help);
     }

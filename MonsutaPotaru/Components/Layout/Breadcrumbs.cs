@@ -34,6 +34,7 @@ public static class Breadcrumbs
             "collection" => [new(MyPokemon, null), new("Ma collection", null)],
             "parc" => [new(MyPokemon, null), new("Parc", null)],
             "transfert" or "banque" => [new(MyPokemon, null), new("Dépôt / Retrait", null)],
+            "groupes" => [new(MyPokemon, null), new("Mes groupes", null)],
             "echange-interne" => [new(MyPokemon, null), new("Échange interne", null)],
             "inventaire" when parts.Length > 1 && Lower(parts[1]) == "transfert" => [new(Inventory, null), new("Transfert d'inventaire", null)],
             "inventaire" => [new(Inventory, null), new("Banque d'objets", null)],

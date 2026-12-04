@@ -6,6 +6,7 @@ namespace MonsutaPotaru.Data;
 public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : IdentityDbContext<ApplicationUser>(options)
 {
     public DbSet<BankPokemon> BankPokemon => Set<BankPokemon>();
+    public DbSet<StorageGroup> StorageGroups => Set<StorageGroup>();
     public DbSet<StoredSave> StoredSaves => Set<StoredSave>();
     public DbSet<SaveModification> SaveModifications => Set<SaveModification>();
     public DbSet<WalletOperation> WalletOperations => Set<WalletOperation>();
@@ -90,6 +91,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasIndex(p => new { p.OwnerId, p.Fingerprint }); // doublons (vieille copie d'une sauvegarde)
             e.HasOne(p => p.Owner).WithMany().HasForeignKey(p => p.OwnerId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(p => p.StoredSave).WithMany().HasForeignKey(p => p.StoredSaveId).OnDelete(DeleteBehavior.Cascade);
+            // Groupe supprimé : ses Pokémon reviennent dans « Stockage interne » (StorageGroupService.DeleteAsync le fait aussi).
+            e.HasOne(p => p.StorageGroup).WithMany().HasForeignKey(p => p.StorageGroupId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<StorageGroup>(e =>
+        {
+            e.HasIndex(g => new { g.OwnerId, g.Name }).IsUnique(); // deux groupes d'un compte n'ont pas le même nom
+            e.HasOne(g => g.Owner).WithMany().HasForeignKey(g => g.OwnerId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<StoredSave>(e =>
@@ -150,6 +159,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasOne(d => d.Owner).WithMany().HasForeignKey(d => d.OwnerId).OnDelete(DeleteBehavior.Cascade);
             // La sauvegarde est supprimée : son living dex aussi (la confirmation de suppression le signale).
             e.HasOne(d => d.StoredSave).WithMany().HasForeignKey(d => d.StoredSaveId).OnDelete(DeleteBehavior.Cascade);
+            // Un groupe ne sert qu'à un living dex ; supprimé, son living dex aussi (la confirmation le signale).
+            e.HasIndex(d => d.StorageGroupId).IsUnique();
+            e.HasOne(d => d.StorageGroup).WithMany().HasForeignKey(d => d.StorageGroupId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<Completion>(e =>

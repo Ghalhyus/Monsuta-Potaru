@@ -52,6 +52,17 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Jeux et mo
   (`PokemonSprites.Load(RealSavesTests.WebRootWithImages())`, chaque case a son image), pas dans le navigateur.
 
 ## Living dex global (`GlobalLivingDex`)
+- **Un groupe du stockage interne** (2026-12-04, `LivingDex.StorageGroupId`, null : « Stockage interne » ; voir
+  `collection.md`, « Groupes du stockage interne ») : il ne compte que les Pokémon de ce groupe (`GlobalCopiesAsync`,
+  `p.StorageGroupId == groupId`). Toujours un global et un global chromatique par compte (choix de l'utilisateur), mais
+  **un groupe ne sert qu'à un living dex** : index unique sur `StorageGroupId` pour les groupes créés, et
+  `GroupRefusalAsync` (aussi pour « Stockage interne », qui n'a pas de ligne). Les deux globaux d'avant les groupes,
+  ensemble sur « Stockage interne », y restent (pas de migration de données) ; le joueur en change un de groupe pour les
+  séparer. Choix du groupe à la création (`#dexGroup`, groupes libres seulement ; aucun libre : renvoi vers « Mes
+  groupes », « Créer » grisé) et sur la page du global (`ChangeGlobalGroupAsync` : son groupe et les groupes libres ; pas
+  pour un visiteur). Libellé de la carte et de la place d'un exemplaire : le nom du groupe (« Chromas, chromatiques »
+  pour le global chromatique) ; sous-titre « Pokémon de ton groupe « X » » (« de ton stockage interne » pour le défaut ;
+  `LivingDexView.StorageGroupName`). Groupe supprimé : son living dex aussi (clé étrangère `Cascade`).
 - Sur le stockage interne (`BankPokemon.StoredSaveId` null), sans les chromatiques (voulu), image : Master Ball
   (`CoverItem`). Forme reconnue par son nom anglais chez PKHeX (`FormKey`, « Normal » pour la base, que PKHeX laisse vide
   dans un jeu où l'espèce n'a qu'une forme) ; chaque exemplaire pour une seule case (`Assign`).
@@ -307,7 +318,8 @@ Peut recouper les sections ci-dessus : en cas de désaccord, le code fait foi, c
   (suppression en cascade), ce que la confirmation de « Mes sauvegardes » signale.
 - **Living dex global** (`Services/GlobalLivingDex.cs`, jeu `LivingDexGame.Global`) : un par compte, choisi en tête de
   « + Créer un living dex », **sans sauvegarde** (`LivingDex.StoredSaveId` null, migration `GlobalLivingDex`) : il compte
-  les Pokémon du **stockage interne** (« Dépôt / Retrait »), pas ceux des sauvegardes stockées ni les œufs, et **pas les
+  les Pokémon d'**un groupe du stockage interne** (choisi à la création, changeable sur sa page ; un groupe ne sert qu'à un
+  living dex : « Mes groupes »), pas ceux des sauvegardes stockées ni les œufs, et **pas les
   chromatiques** (ignorés même s'ils pourraient remplir une case) ; chaque exemplaire
   ne remplit qu'une case (d'abord les cases qui en demandent un de plus, puis les formes exactes, puis « n'importe quelle
   forme »), dans l'ordre des dépôts. Carte et page : la **Master Ball** (image de l'objet) à la place d'une jaquette

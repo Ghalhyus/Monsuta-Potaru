@@ -9,6 +9,7 @@
 @inject GtsService GtsStore
 @inject GtsEvents Events
 @inject StoredSaveService Saves
+@inject StorageGroupService Groups
 @inject PreferencesService Preferences
 
 <PageTitle>GTS</PageTitle>
@@ -46,7 +47,7 @@
                 <Help>
                     <p>Les Pokémon reçus en échange.</p>
                     <p>Les tiens aussi, quand une offre se termine sans échange.</p>
-                    <p>Récupère-les dans ton stockage interne, ou dans une de tes sauvegardes.</p>
+                    <p>Récupère-les dans ton stockage interne (le groupe de ton choix), ou dans une de tes sauvegardes.</p>
                     <p>Ils y prennent la première case libre des boîtes.</p>
                     <p>Télécharge ensuite la sauvegarde pour avoir le Pokémon dans ton jeu.</p>
                 </Help>
@@ -62,7 +63,10 @@
                                     <label class="form-label small mb-1" for="gts-destination-@it.Id">Récupérer dans</label>
                                     <select id="gts-destination-@it.Id" class="form-select form-select-sm gts-destination"
                                             value="@destinations.GetValueOrDefault(it.Id, "")" @onchange="e => destinations[it.Id] = e.Value?.ToString() ?? string.Empty">
-                                        <option value="">Stockage interne</option>
+                                        @foreach (var group in groups)
+                                        {
+                                            <option value="@group.Key">@group.Name</option>
+                                        }
                                         @foreach (var save in it.Saves)
                                         {
                                             <option value="@save.SaveId">💾 @save.Label</option>
@@ -314,7 +318,8 @@
     private List<StoredSaveInfo> saves = [];
     private CollectionSort defaultSort;
     private List<GtsInboxItem> inbox = [];
-    private readonly Dictionary<int, string> destinations = []; // sauvegarde choisie pour chaque Pokémon de la boîte (vide : stockage interne)
+    private readonly Dictionary<int, string> destinations = []; // destination de chaque Pokémon de la boîte (vide : « Stockage interne »)
+    private List<StorageGroupInfo> groups = []; // groupes du stockage interne, destinations de la boîte de réception
     private List<GtsOfferView> myOffers = [];
     private List<GtsOfferView>? results;
     private readonly WantedForm searchForm = new();
@@ -353,6 +358,7 @@
     {
         inbox = await GtsStore.InboxAsync(userId);
         myOffers = await GtsStore.MyOffersAsync(userId);
+        groups = await Groups.ListAsync(userId);
     }
 
     private void OnInboxChanged(string user)
@@ -397,8 +403,11 @@
         busy = true;
         try
         {
-            int? saveId = int.TryParse(destinations.GetValueOrDefault(item.Id), out var id) ? id : null;
-            var result = await GtsStore.RetrieveAsync(userId, item.Id, saveId);
+            // « » : « Stockage interne » ; « groupe-12 » : un groupe ; un nombre : une sauvegarde.
+            var destination = destinations.GetValueOrDefault(item.Id, "");
+            var result = int.TryParse(destination, out var saveId)
+                ? await GtsStore.RetrieveAsync(userId, item.Id, saveId)
+                : await GtsStore.RetrieveAsync(userId, item.Id, null, StorageGroupService.ParseKey(destination));
             Show(result.Message, !result.Ok);
             show = result.Show;
             destinations.Remove(item.Id);

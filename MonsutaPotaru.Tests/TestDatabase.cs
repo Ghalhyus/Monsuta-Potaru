@@ -66,6 +66,8 @@ public sealed class TestDatabase : IDisposable
         return db.StoredSaves.Single(s => s.Id == saveId).Data;
     }
 
+    public StorageGroupService Groups() => new(Factory, NullLogger<StorageGroupService>.Instance);
+
     public StoredSaveService StoredSaves(ILogger<StoredSaveService>? logger = null) =>
         new(Factory, new PokemonInfo(), Config, new FakeEnvironment(), logger ?? NullLogger<StoredSaveService>.Instance);
 

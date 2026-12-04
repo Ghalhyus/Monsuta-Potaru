@@ -288,10 +288,11 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     }
 
     /// <summary>
-    /// Récupère un Pokémon de la boîte de réception : dans le stockage interne (<paramref name="saveId"/> null), ou dans la
-    /// première case libre des boîtes de cette sauvegarde, au format de son jeu (alors modifiée sur le serveur, à télécharger).
+    /// Récupère un Pokémon de la boîte de réception : dans un groupe du stockage interne (<paramref name="saveId"/> null ;
+    /// <paramref name="groupId"/> null : « Stockage interne »), ou dans la première case libre des boîtes de cette
+    /// sauvegarde, au format de son jeu (alors modifiée sur le serveur, à télécharger).
     /// </summary>
-    public async Task<GtsResult> RetrieveAsync(string userId, int gtsId, int? saveId)
+    public async Task<GtsResult> RetrieveAsync(string userId, int gtsId, int? saveId, int? groupId = null)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var row = await db.GtsPokemon.FirstOrDefaultAsync(g => g.Id == gtsId && g.OwnerId == userId && g.Status != GtsStatus.Offered);
@@ -303,12 +304,16 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
 
         if (saveId is null)
         {
+            if (await StorageGroupService.NameAsync(db, userId, groupId) is not { } groupName)
+                return new(false, StorageGroupService.MissingGroupMessage);
             db.GtsPokemon.Remove(row);
-            db.BankPokemon.Add(BankService.CreateEntry(info, pk, userId, now));
+            var entry = BankService.CreateEntry(info, pk, userId, now);
+            entry.StorageGroupId = groupId;
+            db.BankPokemon.Add(entry);
             if (!await TrySaveAsync(db))
                 return new(false, "Ce Pokémon n'est plus dans ta boîte de réception.");
             events.Notify(userId);
-            return new(true, $"{name} est dans ton stockage interne.", show);
+            return new(true, $"{name} est dans {GroupPlace(groupId, groupName)}.", show);
         }
 
         var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == userId);
@@ -742,6 +747,10 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         PKM Received, string ReceivedName, ushort? ReceivedEvolvedTo, PKM Given, string GivenName, ushort? GivenEvolvedTo, string Arrival,
         TradeShowPokemon OfferedShow, TradeShowPokemon ReceivedShow, TradeShowPokemon GivenShow, TradeShowPokemon GivenArriving);
 
+    /// <summary>« ton stockage interne », ou « ton groupe « Chromatiques » » : où arrive un Pokémon du stockage interne.</summary>
+    private static string GroupPlace(int? groupId, string groupName) =>
+        groupId is null ? "ton stockage interne" : $"ton groupe « {groupName} »";
+
     /// <summary>Sauvegarde stockée du Pokémon, lue (null : il est au stockage interne) ; Found faux si elle a disparu ou est illisible.</summary>
     private static async Task<(bool Found, ReadSave? Stored)> ReadStoredAsync(ApplicationDbContext db, string userId, BankPokemon entry)
     {
@@ -781,7 +790,9 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         var givenShow = TradeShowPokemon.Of(info, given);
         var receivedEvolvedTo = TradeService.EvolveByTrade(received, given.Species);
         var givenEvolvedTo = TradeService.EvolveByTrade(given, offered.Species);
-        var arrival = stored is null ? "ton stockage interne" : $"« {Label(stored.Save)} »";
+        var arrival = stored is null
+            ? GroupPlace(entry.StorageGroupId, await StorageGroupService.NameAsync(db, userId, entry.StorageGroupId) ?? StorageGroupService.DefaultName)
+            : $"« {Label(stored.Save)} »";
         return (new(offer, entry, stored?.Save, stored?.Sav, stored is null ? null : SlotAt(stored.Sav, entry.Position),
             received, receivedName, receivedEvolvedTo, given, givenName, givenEvolvedTo, arrival,
             TradeShowPokemon.Of(info, offered), receivedShow.Evolving(info, received, receivedEvolvedTo),
@@ -839,7 +850,10 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             {
                 if (await db.BankPokemon.Where(b => b.Id == bankId && b.OwnerId == userId && b.StoredSaveId == null).ExecuteDeleteAsync() == 0)
                     return new(false, "Ce Pokémon n'est plus dans ton stockage interne : choisis-en un autre.");
-                db.BankPokemon.Add(BankService.CreateEntry(info, p.Received, userId, now));
+                // Le Pokémon reçu prend la place du donné : dans son groupe du stockage interne.
+                var received = BankService.CreateEntry(info, p.Received, userId, now);
+                received.StorageGroupId = p.Entry.StorageGroupId;
+                db.BankPokemon.Add(received);
             }
 
             var givenView = info.Describe(p.Given);

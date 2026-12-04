@@ -1,0 +1,460 @@
+@page "/groupes"
+@attribute [Authorize]
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using MonsutaPotaru.Components.Shared
+@using MonsutaPotaru.Data
+@using MonsutaPotaru.Services
+@inject StorageGroupService Groups
+@inject BankService BankStore
+@inject PokemonInfo Info
+
+@* « Mes groupes » : les groupes du stockage interne (création, nom, suppression), et deux colonnes côte à côte pour
+   déplacer des Pokémon d'un groupe à l'autre (glisser-déposer, ou « Déplacer (N) »). Effet immédiat : aucune
+   sauvegarde n'est réécrite, la collection ne change pas de taille. *@
+
+<PageTitle>Mes groupes</PageTitle>
+
+<PageHeader Title="Mes groupes" Icon="bi-folder-nav-menu">
+    <Help>
+        <p>Range les Pokémon de ton stockage interne dans des groupes, sans limite de taille.</p>
+        <p>« Stockage interne » est le groupe par défaut : il ne se renomme pas et ne se supprime pas.</p>
+        <p>Un living dex global compte les Pokémon d'un seul groupe ; un groupe ne sert qu'à un living dex.</p>
+    </Help>
+</PageHeader>
+
+@if (message is not null)
+{
+    <div class="alert @(messageIsError ? "alert-danger" : "alert-success") alert-dismissible" role="alert">
+        @message
+        <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => message = null"></button>
+    </div>
+}
+
+<Block Title="Groupes" Count="@groups.Count.ToString()" Class="storage-groups">
+    <Help>
+        <p>Supprimer un groupe rend ses Pokémon à « Stockage interne ».</p>
+        <p>Son living dex global est supprimé avec lui.</p>
+    </Help>
+    <ChildContent>
+        <form class="d-flex flex-wrap gap-2 mb-3 storage-group-create" @onsubmit="Create" @onsubmit:preventDefault>
+            <input class="form-control form-control-sm w-auto" placeholder="Nom du nouveau groupe" aria-label="Nom du nouveau groupe"
+                   maxlength="@StorageGroupService.MaxNameLength" @bind="newName" />
+            <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">Créer le groupe</button>
+        </form>
+        <ul class="list-unstyled mb-0">
+            @foreach (var group in groups)
+            {
+                @GroupRow(group)
+            }
+        </ul>
+    </ChildContent>
+</Block>
+
+<div class="d-flex flex-wrap align-items-center gap-3 my-3 small">
+    <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" role="switch" id="groups-multi" @bind="multiSelect" />
+        <label class="form-check-label" for="groups-multi">Sélection multiple</label>
+        <HelpTip Label="Aide : sélection multiple">
+            <p>Chaque clic ajoute ou retire un Pokémon de la sélection.</p>
+            <p>Sans elle : Ctrl+clic (Cmd+clic sur Mac) ajoute un Pokémon.</p>
+            <p>Maj+clic sélectionne une plage.</p>
+        </HelpTip>
+    </div>
+</div>
+
+<div class="row g-4">
+    @for (var s = 0; s < columns.Length; s++)
+    {
+        @Column(s)
+    }
+</div>
+
+@* ---------- Fiche du Pokémon double-cliqué ---------- *@
+@if (card is not null)
+{
+    <div class="collection-backdrop" @onclick="() => card = null"></div>
+    <div class="collection-dialog" role="dialog" aria-modal="true" aria-label="@card.Nickname">
+        <PokemonCard Pokemon="@card">
+            <button class="btn btn-secondary btn-sm" @onclick="() => card = null">Fermer</button>
+        </PokemonCard>
+    </div>
+}
+
+@code {
+    private const int PageSize = 30;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    /// <summary>Une des deux colonnes : son groupe, sa recherche, ses Pokémon, sa page et sa sélection.</summary>
+    private sealed class GroupColumn
+    {
+        public int? GroupId;
+        public string Search = "";
+        public List<BankPokemon> Entries = [];
+        public int Page;
+        public readonly HashSet<int> Selected = [];
+        public int? Anchor; // point de départ d'une plage (Maj+clic)
+
+        /// <summary>Pokémon sélectionnés encore affichés, dans l'ordre de la colonne.</summary>
+        public List<BankPokemon> SelectedEntries() => Entries.Where(e => Selected.Contains(e.Id)).ToList();
+
+        public void ClearSelection()
+        {
+            Selected.Clear();
+            Anchor = null;
+        }
+    }
+
+    private readonly GroupColumn[] columns = [new(), new()];
+    private string userId = "";
+    private List<StorageGroupInfo> groups = [];
+    private readonly Dictionary<int, PokemonView?> views = [];
+    private bool multiSelect;
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+    private PokemonView? card;
+
+    // Gestion des groupes
+    private string newName = "";
+    private int? renamingId; // groupe dont le nom est en cours de modification
+    private string renameValue = "";
+    private int? confirmDeleteId; // groupe dont la suppression attend confirmation
+
+    // Glisser-déposer : colonne d'où partent les Pokémon glissés (-1 : aucun glissement).
+    private int dragSide = -1;
+    private List<int> dragIds = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+        groups = await Groups.ListAsync(userId);
+        // À gauche « Stockage interne », à droite le premier groupe créé (s'il y en a un).
+        columns[1].GroupId = groups.FirstOrDefault(g => !g.IsDefault)?.Id;
+        await LoadColumn(columns[0]);
+        await LoadColumn(columns[1]);
+    }
+
+    private async Task LoadColumn(GroupColumn column)
+    {
+        column.Entries = await BankStore.ListAsync(userId, column.Search, column.GroupId);
+        column.Selected.IntersectWith(column.Entries.Select(e => e.Id));
+    }
+
+    /// <summary>Relit les groupes (nombres de Pokémon) et les deux colonnes ; un groupe disparu laisse place à « Stockage interne ».</summary>
+    private async Task ReloadAll()
+    {
+        groups = await Groups.ListAsync(userId);
+        foreach (var column in columns)
+        {
+            if (groups.All(g => g.Id != column.GroupId))
+                column.GroupId = null;
+            await LoadColumn(column);
+        }
+    }
+
+    private string NameOf(int? id) => groups.FirstOrDefault(g => g.Id == id)?.Name ?? StorageGroupService.DefaultName;
+
+    // ---------- Liste des groupes ----------
+
+    /// <summary>Une ligne de la liste : nom, nombre, living dex qui le compte, et ses actions (pas pour « Stockage interne »).</summary>
+    private RenderFragment GroupRow(StorageGroupInfo group) => __builder =>
+    {
+        <li class="storage-group py-2 border-bottom" data-group="@group.Key">
+            @if (renamingId is { } renaming && renaming == group.Id)
+            {
+                @RenameForm(group)
+            }
+            else
+            {
+                <div>
+                    <strong>@group.Name</strong>
+                    <span class="text-muted small">· @PokemonCount(group.Count)</span>
+                    @foreach (var dex in group.LivingDexes)
+                    {
+                        <span class="badge text-bg-secondary ms-1">@LivingDexGames.Get(dex).Name</span>
+                    }
+                </div>
+                @GroupActions(group)
+            }
+            @DeleteConfirmation(group)
+        </li>
+    };
+
+    private static string PokemonCount(int count) => count == 1 ? "1 Pokémon" : $"{count} Pokémon";
+
+    private RenderFragment GroupActions(StorageGroupInfo group) => __builder =>
+    {
+        if (group.Id is not { } id)
+            return;
+        <div class="d-flex flex-wrap gap-2 mt-1">
+            <button class="btn btn-sm btn-outline-secondary" @onclick="() => StartRename(group)" disabled="@busy">Renommer</button>
+            <button class="btn btn-sm btn-outline-danger" @onclick="() => confirmDeleteId = id" disabled="@busy">Supprimer</button>
+        </div>
+    };
+
+    private RenderFragment RenameForm(StorageGroupInfo group) => __builder =>
+    {
+        <form class="d-flex flex-wrap gap-2" @onsubmit="() => Rename(group)" @onsubmit:preventDefault>
+            <input class="form-control form-control-sm w-auto" aria-label="@($"Nouveau nom de « {group.Name} »")"
+                   maxlength="@StorageGroupService.MaxNameLength" @bind="renameValue" />
+            <button type="submit" class="btn btn-sm btn-primary" disabled="@busy">Enregistrer</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => renamingId = null">Annuler</button>
+        </form>
+    };
+
+    private RenderFragment DeleteConfirmation(StorageGroupInfo group) => __builder =>
+    {
+        if (confirmDeleteId is not { } confirming || confirming != group.Id)
+            return;
+        <div class="alert alert-danger small mt-2 mb-0">
+            Le groupe « @group.Name » va être supprimé.
+            @if (group.Count > 0)
+            {
+                <text> @(group.Count == 1 ? "Son Pokémon ira" : $"Ses {group.Count} Pokémon iront") dans « @StorageGroupService.DefaultName ».</text>
+            }
+            @if (group.LivingDexes.Count > 0)
+            {
+                <strong> Son @LivingDexGames.Get(group.LivingDexes[0]).Name sera supprimé aussi.</strong>
+            }
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <button class="btn btn-sm btn-danger" @onclick="() => Delete(confirming)" disabled="@busy">Supprimer le groupe</button>
+                <button class="btn btn-sm btn-outline-secondary" @onclick="() => confirmDeleteId = null">Annuler</button>
+            </div>
+        </div>
+    };
+
+    private void StartRename(StorageGroupInfo group)
+    {
+        renamingId = group.Id;
+        renameValue = group.Name;
+        confirmDeleteId = null;
+    }
+
+    private Task Create() => Run(async () =>
+    {
+        var result = await Groups.CreateAsync(userId, newName);
+        if (result.Ok)
+        {
+            newName = "";
+            // Les deux colonnes montraient le même groupe : celle de droite passe au nouveau, prête à le remplir.
+            if (columns[0].GroupId == columns[1].GroupId)
+                columns[1].GroupId = result.Id;
+        }
+        return result;
+    });
+
+    private Task Rename(StorageGroupInfo group) => Run(async () =>
+    {
+        var result = await Groups.RenameAsync(userId, group.Id!.Value, renameValue);
+        if (result.Ok)
+            renamingId = null;
+        return result;
+    });
+
+    private Task Delete(int groupId) => Run(async () =>
+    {
+        confirmDeleteId = null;
+        return await Groups.DeleteAsync(userId, groupId);
+    });
+
+    /// <summary>Lance une action sur les groupes (une à la fois), affiche son message, puis relit tout.</summary>
+    private async Task Run(Func<Task<StorageGroupResult>> action)
+    {
+        if (busy)
+            return; // second clic arrivé pendant l'action
+        busy = true;
+        try
+        {
+            var result = await action();
+            Show(result.Message, !result.Ok);
+            await ReloadAll();
+        }
+        finally { busy = false; }
+    }
+
+    // ---------- Colonnes ----------
+
+    private RenderFragment Column(int side) => __builder =>
+    {
+        var column = columns[side];
+        var other = columns[1 - side];
+        var dropping = dragSide == 1 - side;
+        <section class="col-lg-6 bank-zone storage-column @(dropping ? "drop-active" : "")" data-side="@side" @ondrop="() => DropOn(side)">
+            <Block Title="@(side == 0 ? "Groupe de gauche" : "Groupe de droite")" Count="@column.Entries.Count.ToString()">
+                <select class="form-select form-select-sm mb-2" aria-label="@(side == 0 ? "Groupe de gauche" : "Groupe de droite")"
+                        value="@StorageGroupService.KeyOf(column.GroupId)" @onchange="e => ChooseGroup(column, e)">
+                    @foreach (var g in groups)
+                    {
+                        <option value="@g.Key">@g.Name (@g.Count)</option>
+                    }
+                </select>
+                <input class="form-control form-control-sm mb-2" placeholder="Rechercher (espèce ou surnom)…" aria-label="Rechercher un Pokémon"
+                       @bind="column.Search" @bind:event="oninput" @bind:after="() => LoadColumn(column)" />
+                @if (dropping)
+                {
+                    <div class="drop-hint">Lâche ici pour déplacer dans « @NameOf(column.GroupId) »</div>
+                }
+                @if (column.Entries.Count == 0)
+                {
+                    <p class="text-muted">@(column.Search.Length > 0 ? "Aucun Pokémon ne correspond." : "Ce groupe est vide.")</p>
+                }
+                else
+                {
+                    @ColumnNav(side, column, other)
+                    @ColumnGrid(side, column)
+                }
+            </Block>
+        </section>
+    };
+
+    /// <summary>Pages, « Tout sélectionner » et « Déplacer (N) » vers le groupe de l'autre colonne.</summary>
+    private RenderFragment ColumnNav(int side, GroupColumn column, GroupColumn other) => __builder =>
+    {
+        var pageCount = (column.Entries.Count + PageSize - 1) / PageSize;
+        column.Page = Math.Clamp(column.Page, 0, pageCount - 1);
+        var count = column.SelectedEntries().Count;
+        var sameGroup = column.GroupId == other.GroupId;
+        <div class="box-nav">
+            <button class="btn btn-sm btn-light" @onclick="() => column.Page--" disabled="@(column.Page == 0)" aria-label="Page précédente">◀</button>
+            <span class="small">Page @(column.Page + 1) / @pageCount</span>
+            <button class="btn btn-sm btn-light" @onclick="() => column.Page++" disabled="@(column.Page >= pageCount - 1)" aria-label="Page suivante">▶</button>
+            <button class="btn btn-sm btn-link" @onclick="() => SelectWholePage(column)">Tout sélectionner</button>
+            <button class="btn btn-sm btn-success storage-move"
+                    title="@(sameGroup ? "Choisis un autre groupe de l'autre côté" : $"Déplacer la sélection dans « {NameOf(other.GroupId)} »")"
+                    @onclick="() => MoveSelection(side)" disabled="@(busy || sameGroup || count == 0)">
+                @(side == 0 ? $"Déplacer ({count}) →" : $"← Déplacer ({count})")
+            </button>
+        </div>
+    };
+
+    private RenderFragment ColumnGrid(int side, GroupColumn column) => __builder =>
+    {
+        var selectedCount = column.SelectedEntries().Count;
+        <div class="box-grid">
+            @foreach (var entry in column.Entries.Skip(column.Page * PageSize).Take(PageSize))
+            {
+                var e = entry;
+                <PokemonSlot Sprite="@PokemonSprites.Url(e)"
+                             Title="@PokemonLabel.Of(e.IsEgg, e.Nickname, e.SpeciesName, e.Level)"
+                             Level="@(e.IsEgg ? 0 : e.Level)"
+                             Shiny="@(e.IsShiny && !e.IsEgg)"
+                             Selected="@column.Selected.Contains(e.Id)"
+                             OnClick="args => Click(side, e, args)"
+                             OnDoubleClick="() => card = View(e)"
+                             Draggable="@(!busy)"
+                             DragCount="@(column.Selected.Contains(e.Id) ? selectedCount : 1)"
+                             Dragging="@(dragSide == side && dragIds.Contains(e.Id))"
+                             OnDragStart="() => StartDrag(side, e)"
+                             OnDragEnd="() => dragSide = -1" />
+            }
+        </div>
+    };
+
+    private PokemonView? View(BankPokemon entry)
+    {
+        if (!views.TryGetValue(entry.Id, out var view))
+            views[entry.Id] = view = BankService.Describe(Info, entry);
+        return view;
+    }
+
+    private async Task ChooseGroup(GroupColumn column, ChangeEventArgs e)
+    {
+        column.GroupId = StorageGroupService.ParseKey(e.Value?.ToString());
+        column.Page = 0;
+        column.ClearSelection();
+        await LoadColumn(column);
+    }
+
+    // ---------- Sélection ----------
+
+    private static bool AddsToSelection(MouseEventArgs e) => e.CtrlKey || e.MetaKey;
+
+    /// <summary>Clic simple : ce Pokémon seul ; Ctrl+clic ou sélection multiple : ajouté ou retiré ; Maj+clic : une plage.</summary>
+    private void Click(int side, BankPokemon entry, MouseEventArgs e)
+    {
+        var column = columns[side];
+        columns[1 - side].ClearSelection(); // une sélection à la fois, dans une seule colonne
+        var anchorIndex = column.Anchor is { } id ? column.Entries.FindIndex(x => x.Id == id) : -1;
+        if (e.ShiftKey && anchorIndex >= 0)
+        {
+            if (!AddsToSelection(e))
+                column.Selected.Clear();
+            var index = column.Entries.IndexOf(entry);
+            foreach (var x in column.Entries.Skip(Math.Min(anchorIndex, index)).Take(Math.Abs(anchorIndex - index) + 1))
+                column.Selected.Add(x.Id);
+            return;
+        }
+        if (AddsToSelection(e) || multiSelect)
+        {
+            if (!column.Selected.Remove(entry.Id))
+                column.Selected.Add(entry.Id);
+        }
+        else
+        {
+            column.Selected.Clear();
+            column.Selected.Add(entry.Id);
+        }
+        column.Anchor = entry.Id;
+    }
+
+    private void SelectWholePage(GroupColumn column)
+    {
+        foreach (var c in columns)
+            c.ClearSelection();
+        foreach (var e in column.Entries.Skip(column.Page * PageSize).Take(PageSize))
+            column.Selected.Add(e.Id);
+    }
+
+    // ---------- Déplacement ----------
+
+    /// <summary>Glisser un Pokémon sélectionné emporte toute la sélection ; sinon, lui seul (et il devient la sélection).</summary>
+    private void StartDrag(int side, BankPokemon entry)
+    {
+        var column = columns[side];
+        if (!column.Selected.Contains(entry.Id))
+        {
+            foreach (var c in columns)
+                c.ClearSelection();
+            column.Selected.Add(entry.Id);
+            column.Anchor = entry.Id;
+        }
+        dragIds = column.SelectedEntries().Select(e => e.Id).ToList();
+        dragSide = side;
+    }
+
+    /// <summary>Lâcher dans une colonne : les Pokémon glissés depuis l'autre vont dans son groupe.</summary>
+    private async Task DropOn(int side)
+    {
+        if (dragSide != 1 - side)
+            return;
+        dragSide = -1;
+        await Move(dragIds, columns[side].GroupId);
+    }
+
+    private Task MoveSelection(int side) => Move(columns[side].SelectedEntries().Select(e => e.Id).ToList(), columns[1 - side].GroupId);
+
+    private async Task Move(List<int> ids, int? target)
+    {
+        if (columns[0].GroupId == columns[1].GroupId)
+        {
+            Show("Choisis deux groupes différents.", isError: true);
+            return;
+        }
+        await Run(async () =>
+        {
+            var result = await Groups.MoveAsync(userId, ids, target);
+            if (result.Ok)
+                foreach (var c in columns)
+                    c.ClearSelection();
+            return result;
+        });
+    }
+
+    private void Show(string text, bool isError = false)
+    {
+        message = text;
+        messageIsError = isError;
+    }
+}

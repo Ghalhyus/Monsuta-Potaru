@@ -299,13 +299,15 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   les offres des autres (les 100 plus récentes), plus « Uniquement si je possède le Pokémon demandé ».
 - **Échange** : comme sur console (`TradeFamily` de la sauvegarde d'où vient le Pokémon, ou de son format au stockage
   interne). Celui qui accepte donne un Pokémon de sa collection qui répond à la demande (revérifiée sur le Pokémon,
-  légalité recalculée) et reçoit l'offre à sa place (même case, ou stockage interne) ; évolution par échange des deux côtés.
+  légalité recalculée) et reçoit l'offre à sa place (même case, ou même groupe du stockage interne) ; évolution par échange
+  des deux côtés.
   L'offre est prise par une mise à jour conditionnelle : deux joueurs en même temps, un seul l'obtient. Compté dans
   `TradeRecords` (statistiques). Animation d'échange (voir « Échanges ») pour celui qui accepte, et pour le déposant en
   récupérant le Pokémon (gardée en JSON dans `GtsPokemon.TradeShow`).
 - **Boîte de réception** : le Pokémon reçu par le déposant, et celui d'une offre expirée (`GtsExpiry`, toutes les heures,
   et à l'ouverture de la page), annulée ou retirée avec sa sauvegarde (suppression : la confirmation l'annonce). **Aucune
-  sauvegarde n'est écrite sans son joueur** : il récupère le Pokémon dans le stockage interne ou dans une sauvegarde (première
+  sauvegarde n'est écrite sans son joueur** : il récupère le Pokémon dans un groupe du stockage interne (« Stockage
+  interne » par défaut ; `RetrieveAsync(…, groupId)`, groupe revérifié) ou dans une sauvegarde (première
   case libre des boîtes, règles d'un retrait du stockage interne : `SaveSession.PrepareFor`). Pastille du menu en direct
   (`GtsEvents`).
 - Un Pokémon de la GTS (offre ou boîte) **reste au compte** : il compte dans la taille de la collection et dans les doublons

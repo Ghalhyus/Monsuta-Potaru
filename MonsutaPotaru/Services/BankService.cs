@@ -8,9 +8,10 @@ namespace MonsutaPotaru.Services;
 /// <param name="StoredSaveId">Renseigné pour un Pokémon d'une sauvegarde stockée (lecture seule).</param>
 /// <param name="Location">Place dans la sauvegarde stockée (« Équipe 1 », « Boîte 2, case 5 », « Pension 1 »).</param>
 /// <param name="IsMinecraft">Pokémon de Minecraft (Cobblemon) : ni GTS, ni rubans (voir <see cref="BankService.IsCobblemon"/>).</param>
+/// <param name="StorageGroupId">Groupe du stockage interne (null : « Stockage interne », ou un Pokémon de sauvegarde).</param>
 /// <remarks>Un œuf ne dit rien de son contenu : ni espèce (vide), ni niveau (0), ni chromatique, l'image de l'œuf.</remarks>
 public sealed record BankListItem(int Id, ushort Species, string SpeciesName, string Nickname, byte Level, bool IsShiny, bool IsEgg, bool IsLegal, int? StoredSaveId,
-    string SpriteUrl, string? Location = null, bool IsMinecraft = false)
+    string SpriteUrl, string? Location = null, bool IsMinecraft = false, int? StorageGroupId = null)
 {
     /// <summary>Bulle de sa case : « surnom (espèce) N.niveau », « Œuf » pour un œuf.</summary>
     public string Label => PokemonLabel.Of(IsEgg, Nickname, SpeciesName, Level);
@@ -18,15 +19,19 @@ public sealed record BankListItem(int Id, ushort Species, string SpeciesName, st
 
 
 /// <summary>
-/// Filtre de « Ma collection » : tout, la banque seule, ou une sauvegarde stockée ; <paramref name="Criteria"/> ajoute les
-/// filtres des pastilles (type, nature, IV...) ; <paramref name="Group"/> garde un seul dossier du mode compact (une
-/// espèce, ou les œufs).
+/// Filtre de « Ma collection » : tout, un groupe du stockage interne (<paramref name="BankOnly"/>, et
+/// <paramref name="StorageGroupId"/> : null pour « Stockage interne »), ou une sauvegarde stockée ;
+/// <paramref name="Criteria"/> ajoute les filtres des pastilles (type, nature, IV...) ; <paramref name="Group"/> garde un
+/// seul dossier du mode compact (une espèce, ou les œufs).
 /// </summary>
 public readonly record struct CollectionFilter(bool BankOnly = false, int? StoredSaveId = null, PokemonCriteria? Criteria = null,
-    CollectionGroupKey? Group = null)
+    CollectionGroupKey? Group = null, int? StorageGroupId = null)
 {
     public static readonly CollectionFilter All = new();
+    /// <summary>Le groupe par défaut du stockage interne, « Stockage interne ».</summary>
     public static readonly CollectionFilter Bank = new(BankOnly: true);
+    /// <summary>Un groupe du stockage interne (null : « Stockage interne »).</summary>
+    public static CollectionFilter Storage(int? groupId) => new(BankOnly: true, StorageGroupId: groupId);
     public static CollectionFilter Save(int id) => new(StoredSaveId: id);
 }
 
@@ -47,11 +52,14 @@ public sealed class BankService(
     ILogger<BankService> logger,
     StoredSaveService storedSaves)
 {
-    /// <summary>Pokémon de la banque (hors sauvegardes stockées) : ceux que « Transfert » peut retirer.</summary>
-    public async Task<List<BankPokemon>> ListAsync(string ownerId, string? search = null)
+    /// <summary>
+    /// Pokémon d'un groupe du stockage interne (null : « Stockage interne ») : ceux que « Dépôt / Retrait » peut retirer
+    /// et que « Mes groupes » déplace.
+    /// </summary>
+    public async Task<List<BankPokemon>> ListAsync(string ownerId, string? search = null, int? groupId = null)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await Query(db, ownerId, search, CollectionFilter.Bank).ToListAsync();
+        return await Query(db, ownerId, search, CollectionFilter.Storage(groupId)).ToListAsync();
     }
 
     public async Task<int> CountAsync(string ownerId, string? search = null, CollectionFilter filter = default, CancellationToken ct = default)
@@ -120,7 +128,7 @@ public sealed class BankService(
         new BankListItem(p.Id, p.Species, p.IsEgg ? "" : p.SpeciesName, p.Nickname, p.IsEgg ? (byte)0 : p.Level, p.IsShiny && !p.IsEgg,
             p.IsEgg, p.IsLegal, p.StoredSaveId,
             PokemonSprites.Url(p.Species, p.Form, (EntityContext)p.Context, p.Gender == 1, p.HeldItem ?? 0, p.IsShiny, p.IsEgg), p.Location,
-            p.Extension == CobblemonPokemon.Extension);
+            p.Extension == CobblemonPokemon.Extension, p.StorageGroupId);
 
     /// <summary>Talents présents dans la collection (hors œufs), pour la liste du filtre « Talent ».</summary>
     public async Task<List<int>> ListAbilitiesAsync(string ownerId)
@@ -237,7 +245,10 @@ public sealed class BankService(
     {
         var query = db.BankPokemon.AsNoTracking().Where(p => p.OwnerId == ownerId);
         if (filter.BankOnly)
-            query = query.Where(p => p.StoredSaveId == null);
+        {
+            var groupId = filter.StorageGroupId;
+            query = query.Where(p => p.StoredSaveId == null && p.StorageGroupId == groupId);
+        }
         else if (filter.StoredSaveId is { } saveId)
             query = query.Where(p => p.StoredSaveId == saveId);
         if (!string.IsNullOrWhiteSpace(search))
@@ -425,8 +436,17 @@ public sealed class BankService(
     public const string ChangedSaveMessage =
         "Cette sauvegarde vient d'être modifiée ailleurs (autre onglet, échange, GTS, mise à jour) : rouvre-la et recommence.";
 
+    /// <summary>Refus si un des groupes où vont les dépôts a été supprimé entre-temps (ou n'est pas au joueur).</summary>
+    private static async Task EnsureGroupsExistAsync(ApplicationDbContext db, string ownerId, SaveSession session)
+    {
+        foreach (var groupId in session.Deposits.Select(d => d.GroupId).Distinct())
+            if (!await StorageGroupService.OwnsAsync(db, ownerId, groupId))
+                throw new InvalidOperationException("Un des groupes où vont tes dépôts a été supprimé. Annule ces dépôts et recommence.");
+    }
+
     /// <summary>
-    /// Enregistre les dépôts et retraits en attente : les Pokémon déposés entrent au stockage interne, les retirés en
+    /// Enregistre les dépôts et retraits en attente : les Pokémon déposés entrent au stockage interne (dans le groupe noté
+    /// au dépôt, <see cref="PendingDeposit.GroupId"/>), les retirés en
     /// sortent, et la sauvegarde stockée ouverte (<see cref="SaveSession.StoredSaveId"/>) est réécrite sur le serveur, avec
     /// la trace « modifiée sur le serveur » (règle anti-copie : à télécharger avant toute mise à jour). Tout se passe dans
     /// la collection : sa taille ne change pas. Copies de sécurité avant et après. Lève une
@@ -451,15 +471,20 @@ public sealed class BankService(
         // pas (refusée à l'envoi), ceci couvre un dépôt fait entre-temps depuis un autre onglet. Vérifié avant les retraits,
         // sinon retirer l'original et déposer sa copie le dupliquerait.
         await EnsureNotStoredAsync(db, ownerId, session);
+        await EnsureGroupsExistAsync(db, ownerId, session);
         await DeleteWithdrawalsAsync(db, ownerId, session);
 
         var now = DateTime.UtcNow;
         var accountName = session.Minecraft is null ? ""
             : await db.Users.Where(u => u.Id == ownerId).Select(u => u.UserName).FirstOrDefaultAsync() ?? "";
         foreach (var d in session.Deposits)
-            db.BankPokemon.Add(d.Cobblemon is { } mon
+        {
+            var entry = d.Cobblemon is { } mon
                 ? CreateEntry(info, mon, TrainerName(mon, session.Minecraft!, accountName), ownerId, now)
-                : CreateEntry(info, d.Pokemon!, ownerId, now));
+                : CreateEntry(info, d.Pokemon!, ownerId, now);
+            entry.StorageGroupId = d.GroupId;
+            db.BankPokemon.Add(entry);
+        }
 
         var newData = session.WriteStored();
         if (session.Minecraft is { } world)

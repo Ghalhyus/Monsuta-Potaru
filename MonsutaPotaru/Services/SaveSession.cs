@@ -5,9 +5,10 @@ namespace MonsutaPotaru.Services;
 
 /// <summary>
 /// Pokémon retiré de la sauvegarde, en attente d'être enregistré dans la banque : <see cref="Pokemon"/> pour un jeu,
-/// <see cref="Cobblemon"/> pour un monde Minecraft (l'autre est null).
+/// <see cref="Cobblemon"/> pour un monde Minecraft (l'autre est null). <see cref="GroupId"/> : le groupe du stockage
+/// interne où il entrera (null : « Stockage interne »), celui affiché au moment du dépôt.
 /// </summary>
-public sealed record PendingDeposit(PKM? Pokemon, int Box, int Slot, CobblemonPokemon? Cobblemon = null);
+public sealed record PendingDeposit(PKM? Pokemon, int Box, int Slot, CobblemonPokemon? Cobblemon = null, int? GroupId = null);
 
 /// <summary>Pokémon sorti de la banque et placé dans la sauvegarde, en attente de validation.</summary>
 public sealed record PendingWithdrawal(int BankId, int Box, int Slot);
@@ -188,8 +189,14 @@ public sealed class SaveSession
 
     // ---------- Dépôts ----------
 
-    /// <summary>Retire un Pokémon de la sauvegarde (en mémoire) pour le déposer dans la banque.</summary>
-    public bool TryDeposit(int box, int slot, out string error)
+    /// <summary>Retire un Pokémon de la sauvegarde (en mémoire) pour le déposer dans « Stockage interne ».</summary>
+    public bool TryDeposit(int box, int slot, out string error) => TryDeposit(box, slot, null, out error);
+
+    /// <summary>
+    /// Retire un Pokémon de la sauvegarde (en mémoire) pour le déposer dans ce groupe du stockage interne (null : « Stockage
+    /// interne »). Un Pokémon qui venait d'être retiré y retourne simplement : son retrait est annulé, il reste dans son groupe.
+    /// </summary>
+    public bool TryDeposit(int box, int slot, int? groupId, out string error)
     {
         error = "";
         if (IsEmpty(box, slot)) { error = "Emplacement vide."; return false; }
@@ -199,9 +206,9 @@ public sealed class SaveSession
         if (withdrawn is not null)
             Withdrawals.Remove(withdrawn); // Il sortait tout juste de la banque : on annule simplement le retrait.
         else if (Minecraft is { } world)
-            Deposits.Add(new PendingDeposit(null, box, slot, world.Get(box, slot)!.Clone()));
+            Deposits.Add(new PendingDeposit(null, box, slot, world.Get(box, slot)!.Clone(), groupId));
         else
-            Deposits.Add(new PendingDeposit(GetSlot(box, slot)!.Clone(), box, slot));
+            Deposits.Add(new PendingDeposit(GetSlot(box, slot)!.Clone(), box, slot, GroupId: groupId));
 
         Clear(box, slot);
         return true;

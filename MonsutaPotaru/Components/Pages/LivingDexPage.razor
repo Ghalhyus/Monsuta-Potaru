@@ -8,6 +8,7 @@
 @using MonsutaPotaru.Data
 @using MonsutaPotaru.Services
 @inject LivingDexService Dexes
+@inject StorageGroupService StorageGroups
 @inject BankService BankStore
 @inject PokemonInfo Info
 @inject NavigationManager Navigation
@@ -43,6 +44,10 @@ else if (view is not null)
             <a class="small" href="@ListLink">← Living dex</a>
             <h1 class="mb-0 @(Visitor ? "h3" : "")">@view.Game.Name</h1>
             <div class="small text-muted mb-2">@Subtitle</div>
+            @if (Global && !Visitor)
+            {
+                @GroupChoice()
+            }
             @if (view.Modes.Count > 1)
             {
                 <div class="btn-group btn-group-sm mb-2 livingdex-choice" role="group" aria-label="Mode">
@@ -85,10 +90,17 @@ else if (view is not null)
             <button type="button" class="btn btn-sm btn-outline-danger ms-auto" @onclick="() => confirmDelete = true">Supprimer ce living dex</button>
         }
     </div>
+    @if (groupMessage is not null)
+    {
+        <div class="alert @(groupMessageIsError ? "alert-danger" : "alert-success") alert-dismissible small" role="alert">
+            @groupMessage
+            <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => groupMessage = null"></button>
+        </div>
+    }
     @if (confirmDelete && !Visitor)
     {
         <div class="alert alert-danger small">
-            Le living dex sera supprimé ; @(Global ? "les Pokémon du stockage interne restent." : "la sauvegarde et ses Pokémon restent.")
+            Le living dex sera supprimé ; @(Global ? "les Pokémon de son groupe restent." : "la sauvegarde et ses Pokémon restent.")
             <div class="d-flex flex-wrap gap-2 mt-2">
                 <button type="button" class="btn btn-sm btn-danger" @onclick="Delete">Supprimer</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirmDelete = false">Annuler</button>
@@ -102,7 +114,7 @@ else if (view is not null)
     }
     else if (filter == Filter.Owned && view.Owned == 0)
     {
-        <p class="text-muted">Aucun Pokémon de ce living dex @(Global ? "dans le stockage interne" : "dans la sauvegarde") pour l'instant.</p>
+        <p class="text-muted">Aucun Pokémon de ce living dex @(Global ? $"dans le groupe « {view.StorageGroupName} »" : "dans la sauvegarde") pour l'instant.</p>
     }
     <div class="livingdex-grid" style="--columns: @columns">
         @{ string? section = null; }
@@ -184,7 +196,58 @@ else if (view is not null)
         return e.Owned ? $"{title} · {e.Note}" : $"{title} : {e.Note}";
     }
 
-    private string StorageOf => player is null ? "de ton stockage interne" : $"du stockage interne de {player.Pseudo}";
+    /// <summary>Le groupe compté par le living dex global : « de ton stockage interne », « de ton groupe « Chromas » ».</summary>
+    private string StorageOf
+    {
+        get
+        {
+            var name = view?.StorageGroupName ?? StorageGroupService.DefaultName;
+            if (name == StorageGroupService.DefaultName)
+                return player is null ? "de ton stockage interne" : $"du stockage interne de {player.Pseudo}";
+            return player is null ? $"de ton groupe « {name} »" : $"du groupe « {name} » de {player.Pseudo}";
+        }
+    }
+
+    // Groupe compté par un living dex global : changeable par son propriétaire, parmi les groupes libres.
+    private List<StorageGroupInfo> groupChoices = [];
+    private string? groupMessage;
+    private bool groupMessageIsError;
+
+    private RenderFragment GroupChoice() => __builder =>
+    {
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2 small livingdex-group">
+            <label for="dexGroup">Groupe compté</label>
+            <select id="dexGroup" class="form-select form-select-sm w-auto" value="@StorageGroupService.KeyOf(view!.StorageGroupId)" @onchange="ChangeGroup">
+                @foreach (var g in groupChoices)
+                {
+                    <option value="@g.Key">@g.Name (@g.Count)</option>
+                }
+            </select>
+            <HelpTip Label="Aide : groupe compté">
+                <p>Ce living dex ne compte que les Pokémon de ce groupe du stockage interne.</p>
+                <p>Seuls les groupes qui ne servent à aucun autre living dex sont proposés.</p>
+                <p>Range tes Pokémon dans « Mes groupes ».</p>
+            </HelpTip>
+        </div>
+    };
+
+    /// <summary>Groupes que ce living dex peut compter : le sien, et ceux qu'aucun autre living dex ne compte.</summary>
+    private async Task LoadGroupChoices()
+    {
+        groupChoices = Global && !Visitor
+            ? (await StorageGroups.ListAsync(userId)).Where(g => g.Id == view!.StorageGroupId || g.LivingDexes.Count == 0).ToList()
+            : [];
+    }
+
+    private async Task ChangeGroup(ChangeEventArgs e)
+    {
+        var result = await Dexes.ChangeGlobalGroupAsync(userId, Id, StorageGroupService.ParseKey(e.Value?.ToString()));
+        groupMessage = result.Message;
+        groupMessageIsError = !result.Ok;
+        view = await Dexes.GetAsync(userId, Id, view!.Mode);
+        notFound = view is null;
+        await LoadGroupChoices();
+    }
     [SupplyParameterFromQuery(Name = "mode")] private string? ModeFromQuery { get; set; }
     [SupplyParameterFromQuery(Name = "filtre")] private string? FilterFromQuery { get; set; }
     /// <summary>Colonnes choisies au curseur (?colonnes=12) ; absent : selon la largeur de la fenêtre (<see cref="GridColumns"/>).</summary>
@@ -243,6 +306,7 @@ else if (view is not null)
         view = await Dexes.GetAsync(userId, Id, LivingDexGames.ModeFromSlug(ModeFromQuery));
         filter = FilterSlugs.FirstOrDefault(f => f.Value == FilterFromQuery) is { Value: not null } found ? found.Key : Filter.All;
         notFound = view is null;
+        await LoadGroupChoices();
         columns = GridColumns.Clamp(ColumnsFromQuery ?? screenColumns);
     }
 

@@ -64,8 +64,10 @@ public sealed record ParkMalus(int Levels, DateTime Until)
 /// <param name="OtherPark">Paysage de l'autre parc où il vit (le choisir l'en fait partir) ; null s'il n'est dans aucun autre.</param>
 /// <param name="Refusal">Ce qui l'empêche de vivre dans ce paysage (« Ne nage pas » pour l'océan,
 /// <see cref="ParkLandscapes.Refusal"/>) : grisé ; null s'il peut y aller.</param>
+/// <param name="StorageGroupId">Groupe du stockage interne (null : « Stockage interne », ou un Pokémon de sauvegarde).</param>
 public sealed record ParkCandidate(int Id, ushort Species, string SpeciesName, string Nickname, byte Level, bool IsShiny,
-    string SpriteUrl, int? StoredSaveId, bool InPark, bool HasSprites, ParkLandscape? OtherPark = null, string? Refusal = null)
+    string SpriteUrl, int? StoredSaveId, bool InPark, bool HasSprites, ParkLandscape? OtherPark = null, string? Refusal = null,
+    int? StorageGroupId = null)
 {
     /// <summary>Ne peut pas venir dans ce parc (pas de sprites, ou refusé par le paysage) : grisé, en fin de liste.</summary>
     public bool Locked => !HasSprites || Refusal is not null;
@@ -315,7 +317,7 @@ public sealed class ParkService(IDbContextFactory<ApplicationDbContext> dbFactor
             query = criteria.Apply(query);
         var candidates = await query
             .OrderBy(p => p.Species).ThenByDescending(p => p.Level).ThenBy(p => p.Id)
-            .Select(p => new { p.Id, p.Species, p.Form, p.Context, p.SpeciesName, p.Nickname, p.Level, p.IsShiny, p.Gender, p.HeldItem, p.StoredSaveId, p.Type1, p.Type2 })
+            .Select(p => new { p.Id, p.Species, p.Form, p.Context, p.SpeciesName, p.Nickname, p.Level, p.IsShiny, p.Gender, p.HeldItem, p.StoredSaveId, p.Type1, p.Type2, p.StorageGroupId })
             .ToListAsync();
         return candidates.Select(p =>
         {
@@ -323,7 +325,8 @@ public sealed class ParkService(IDbContextFactory<ApplicationDbContext> dbFactor
             return new ParkCandidate(p.Id, p.Species, p.SpeciesName, p.Nickname, p.Level, p.IsShiny,
                 PokemonSprites.Url(p.Species, p.Form, (EntityContext)p.Context, p.Gender == 1, p.HeldItem ?? 0, p.IsShiny),
                 p.StoredSaveId, home?.ParkId == parkId, PokemonSprites.HasDonjonSprites(p.Species),
-                home is not null && home.ParkId != parkId ? home.Landscape : null, ParkLandscapes.Refusal(landscape, p.Type1, p.Type2));
+                home is not null && home.ParkId != parkId ? home.Landscape : null, ParkLandscapes.Refusal(landscape, p.Type1, p.Type2),
+                p.StorageGroupId);
         }).ToList();
     }
 

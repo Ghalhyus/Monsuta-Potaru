@@ -36,6 +36,7 @@ public abstract class PageTestContext : BunitContext
         Services.AddSingleton<DebugMode>();
         Services.AddScoped<DebugService>();
         Services.AddScoped<BankService>();
+        Services.AddScoped<StorageGroupService>();
         Services.AddScoped<StoredSaveService>();
         Services.AddScoped<InventoryService>();
         Services.AddScoped<ParkService>();

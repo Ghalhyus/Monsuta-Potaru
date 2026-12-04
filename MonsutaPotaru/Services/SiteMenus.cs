@@ -31,6 +31,7 @@ public static class SiteMenus
             new("collection", "Ma collection", "collection", "bi-grid-nav-menu", PlayerTab: "collection"),
             new("parc", "Parc", "parc", "bi-tree-nav-menu", PlayerTab: "parc"),
             new("depot-retrait", "Dépôt / Retrait", "transfert", "bi-list-nested-nav-menu", Aliases: ["banque"]),
+            new("groupes", "Mes groupes", "groupes", "bi-folder-nav-menu"),
             new("echange-interne", "Échange interne", "echange-interne", "bi-arrow-left-right-nav-menu"),
         ]),
         new("inventaire", "Inventaire", "bi-bag-nav-menu",

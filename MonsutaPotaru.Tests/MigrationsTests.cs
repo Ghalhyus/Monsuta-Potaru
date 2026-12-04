@@ -37,6 +37,62 @@ public sealed class MigrationsTests : IDisposable
             """);
 
     /// <summary>
+    /// Pikachu ajouté en SQL au stockage interne d'un compte, avec les seules colonnes que la table a à cette étape (les
+    /// autres colonnes obligatoires à 0, ou vides) ; son numéro.
+    /// </summary>
+    private static async Task<int> AddPikachuAsync(ApplicationDbContext db, string owner)
+    {
+        var columns = await db.Database.SqlQueryRaw<ColumnRow>("SELECT name AS Name, type AS Type, \"notnull\" AS IsRequired, pk AS IsKey FROM pragma_table_info('BankPokemon')").ToListAsync();
+        var known = new Dictionary<string, object>
+        {
+            ["OwnerId"] = owner, ["Species"] = 25, ["SpeciesName"] = "Pikachu", ["Nickname"] = "Pikachu", ["Level"] = 10,
+            ["DepositedAt"] = DateTime.UtcNow, ["Data"] = new byte[] { 1 },
+        };
+        var values = columns.Where(c => c.IsKey == 0 && (c.IsRequired == 1 || known.ContainsKey(c.Name)))
+            .Select(c => (c.Name, Value: known.GetValueOrDefault(c.Name) ?? (c.Type == "TEXT" ? "" : 0))).ToList();
+        var sql = $"INSERT INTO BankPokemon ({string.Join(", ", values.Select(v => v.Name))}) VALUES ({string.Join(", ", values.Select((_, i) => $"{{{i}}}"))})";
+        await db.Database.ExecuteSqlRawAsync(sql, values.Select(v => v.Value));
+        return await db.Database.SqlQueryRaw<int>("SELECT CAST(last_insert_rowid() AS INTEGER) AS Value").SingleAsync();
+    }
+
+    private sealed class ColumnRow
+    {
+        public string Name { get; init; } = "";
+        public string Type { get; init; } = "";
+        public int IsRequired { get; init; }
+        public int IsKey { get; init; }
+    }
+
+    /// <summary>
+    /// <c>StorageGroups</c> : les Pokémon du stockage interne et le living dex global gardent « Stockage interne » (pas de
+    /// groupe) ; le retour enlève la table et les colonnes sans perdre de ligne.
+    /// </summary>
+    [Fact]
+    public async Task StorageGroups_LeavesEverythingInTheDefaultGroup()
+    {
+        const string before = "20261203180000_PokemonMoved"; // juste avant StorageGroups
+        using var db = NewContext();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(before);
+        db.Users.Add(new ApplicationUser { Id = "sacha", UserName = "Sacha" }); // table des comptes inchangée depuis
+        await db.SaveChangesAsync();
+        var pikachu = await AddPikachuAsync(db, "sacha");
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO LivingDexes (OwnerId, Game, Shiny, CreatedAt) VALUES ('sacha', {0}, 0, '2026-12-01')",
+            (int)LivingDexGame.Global);
+
+        await migrator.MigrateAsync();
+        Assert.Equal((pikachu, (int?)null), await db.BankPokemon.Select(p => ValueTuple.Create(p.Id, p.StorageGroupId)).SingleAsync());
+        Assert.Null(await db.LivingDexes.Select(d => d.StorageGroupId).SingleAsync());
+        db.StorageGroups.Add(new StorageGroup { OwnerId = "sacha", Name = "Chromatiques", CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+
+        await migrator.MigrateAsync(before); // et retour
+        Assert.Equal(1, await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM BankPokemon").SingleAsync());
+        Assert.Equal(1, await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM LivingDexes").SingleAsync());
+        Assert.Equal(0, await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sqlite_master WHERE name = 'StorageGroups'").SingleAsync());
+    }
+
+    /// <summary>
     /// Les migrations décrivent tout le modèle (une migration écrite à la main, sans <c>dotnet ef</c>, ne doit rien
     /// oublier) ; la dernière, <c>ChessCaptures</c>, garde les parties déjà enregistrées, à 0 pièce prise.
     /// </summary>
@@ -261,13 +317,8 @@ public sealed class MigrationsTests : IDisposable
             await AddUserAsync(db, "sacha", "Sacha");
             await AddUserAsync(db, "ondine", "Ondine");
             await db.Database.ExecuteSqlRawAsync("UPDATE AspNetUsers SET ParkExpansions = 2 WHERE Id = 'sacha';");
-            var pokemon = Owners.Select(owner => new BankPokemon
-            {
-                OwnerId = owner, Species = 25, SpeciesName = "Pikachu", Nickname = "Pikachu", Level = 10, DepositedAt = DateTime.UtcNow, Data = [1],
-            }).ToList();
-            db.BankPokemon.AddRange(pokemon); // table pas modifiée depuis : le modèle actuel convient
-            await db.SaveChangesAsync();
-            (pikachu, misty) = (pokemon[0].Id, pokemon[1].Id);
+            // En SQL : la table a changé depuis (groupes du stockage interne), le modèle actuel ne convient plus.
+            (pikachu, misty) = (await AddPikachuAsync(db, Owners[0]), await AddPikachuAsync(db, Owners[1]));
             var at = new DateTime(2026, 10, 31, 10, 0, 0, DateTimeKind.Utc);
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"INSERT INTO ParkMembers (BankPokemonId, OwnerId, AddedAt) VALUES ({pikachu}, 'sacha', {at}), ({misty}, 'ondine', {at})");

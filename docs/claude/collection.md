@@ -77,6 +77,41 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Dépôt / 
 - Gris : `PokemonSlot Locked` (style commun, voir `parc.md`). Un clic affiche la raison (`Show`), sans sélectionner ;
   Maj+clic, « Tout sélectionner », le glisser et « Retirer (N) » sautent les grisés. Le double clic ouvre quand même sa fiche.
 
+## Groupes du stockage interne (2026-12-04)
+- Table `StorageGroups` (`Data/StorageGroup.cs` : propriétaire, nom, date), colonne `BankPokemon.StorageGroupId`
+  (migration `StorageGroups`). **« Stockage interne », le groupe par défaut, n'a pas de ligne** : `StorageGroupId` null
+  (les Pokémon d'avant les groupes y restent sans migration de données) ; il ne se renomme ni ne se supprime. Toujours null
+  pour un Pokémon de sauvegarde stockée.
+- Service `Services/StorageGroupService.cs` : `ListAsync` (« Stockage interne » d'abord, puis par nom en culture `fr-FR`
+  sans la casse ; nombre de Pokémon et living dex globaux liés), `CreateAsync` / `RenameAsync` (nom coupé, 40 caractères au
+  plus, ni vide, ni « Stockage interne », ni un nom déjà pris par le compte, casse ignorée ; index unique `OwnerId + Name`
+  pour deux onglets à la fois ; 100 groupes au plus, `MaxGroups`), `DeleteAsync` (transaction : Pokémon rendus à « Stockage
+  interne », living dex lié supprimé, puis le groupe ; les clés étrangères font de même : `SetNull` et `Cascade`),
+  `MoveAsync` (tout ou rien : refusé si un Pokémon n'est plus au stockage interne du compte ou si le groupe a disparu ;
+  `ExecuteUpdateAsync`, effet immédiat, aucune sauvegarde réécrite, taille de la collection inchangée).
+- Valeur d'un groupe dans une liste : `StorageGroupService.KeyOf` (« groupe-12 », « » pour « Stockage interne »), relue
+  par `ParseKey` : distincte d'un numéro de sauvegarde dans les listes qui mêlent les deux (origine, destination GTS).
+- `CollectionFilter.Storage(groupId)` : un groupe seul (`BankOnly` + `StorageGroupId`) ; `CollectionFilter.Bank` est
+  « Stockage interne » seul. `BankService.ListAsync(owner, search, groupId)`.
+- Page « Mes groupes » (`/groupes`, `Pages/StorageGroups.razor` : le nom `Groups` entrait en conflit avec le service
+  injecté) : liste des groupes (création, « Renommer », « Supprimer » avec confirmation qui annonce le nombre de Pokémon et
+  le living dex), puis deux colonnes (`.storage-column[data-side]`), chacune avec son groupe, sa recherche, ses pages de 30
+  et sa sélection (une seule colonne à la fois ; Ctrl+clic, Maj+clic, « Sélection multiple ») ; « Déplacer (N) → » /
+  « ← Déplacer (N) » et glisser-déposer vers l'autre colonne (`bank-zone drop-active`, `drop-hint`). Même groupe des deux
+  côtés : déplacement grisé. Au départ : « Stockage interne » à gauche, le premier groupe à droite ; un groupe créé alors
+  que les deux colonnes montrent le même passe à droite.
+- « Dépôt / Retrait » : liste « Groupe » en tête de la colonne du stockage interne (`#bank-group`, seulement s'il y a
+  d'autres groupes) ; les retraits se font depuis le groupe affiché, les dépôts y vont : le groupe est noté sur chaque
+  dépôt en attente (`PendingDeposit.GroupId`, `SaveSession.TryDeposit(box, slot, groupId, out error)`), revérifié à la
+  validation (`BankService.EnsureGroupsExistAsync` : refus si supprimé ou d'un autre compte). Bulle d'un dépôt en
+  attente : « va dans « X » » quand le joueur a plusieurs groupes.
+- Ailleurs : origine de « Ma collection » et de `CollectionPicker` (« Groupe « X » », adresse `?source=groupe-12`, bulle
+  « — groupe « X » »), fenêtre de choix du Parc (liste `park-origin` : toute la collection, un groupe, les sauvegardes),
+  GTS (récupération dans un groupe ; le Pokémon reçu en échange prend le groupe du Pokémon donné), living dex globaux
+  (`docs/claude/living-dex.md`). Doublons et taille de la collection : tous les groupes comptent.
+- Tests : `StorageGroupServiceTests` (service, filtre, validation, living dex), `StorageGroupsPageTests` (pages),
+  `MigrationsTests.StorageGroups_LeavesEverythingInTheDefaultGroup`.
+
 ## « Dépôt / Retrait » : disposition
 - Trois colonnes : sauvegarde, stockage interne, modifications en attente (`PendingChanges` : déposés puis retirés, une
   `PokemonSlot` par Pokémon dans `.pending-item`, bouton `.pending-undo` « × » qui annule ; « Valider » / « Tout annuler »
@@ -95,7 +130,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 1. L'utilisateur choisit une de ses **sauvegardes stockées** (jeu ou monde Minecraft) dans « Dépôt / Retrait »
    (`/transfert?sauvegarde=<id>`), dans une liste où l'on écrit pour filtrer (`Shared/StoredSaveCombobox.razor`). Aucun
    fichier ne s'envoie depuis cette page. `BankService.OpenAsync` revérifie que la sauvegarde est au joueur.
-2. Il dépose / retire des Pokémon (glisser-déposer, ou « Déposer (N) » / « Retirer (N) » dans la barre de chaque boîte) :
+2. Il dépose / retire des Pokémon (glisser-déposer, ou « Déposer (N) » / « Retirer (N) » dans la barre de chaque boîte),
+   dans le groupe du stockage interne affiché (« Groupes du stockage interne : règles en bref ») :
    les changements restent **en attente** (en mémoire, `SaveSession`), montrés dans la colonne de droite (une case par
    Pokémon, « × » l'annule) ; pas d'autre sauvegarde tant que c'est en attente. Un double clic sur une case (sauvegarde,
    stockage interne, attente) ouvre la fiche du Pokémon dans une fenêtre, sans action.
@@ -111,6 +147,18 @@ même si son numéro existe dans le jeu, forme, attaques, talent ou objets absen
 message en français (`SaveSession.Incompatibilities`, pièges : `docs/claude/pkhex.md`). La page grise d'avance les Pokémon du stockage interne
 incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les mêmes vérifications que `TryWithdraw`) :
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
+
+## Groupes du stockage interne : règles en bref
+
+Ajouté le 2026-12-04. Le stockage interne se range en **groupes**, sans limite de taille (page « Mes groupes »,
+`/groupes`, rubrique « Mes Pokémon »). « Stockage interne » est le groupe par défaut : il ne se renomme ni ne se supprime.
+Le joueur crée, renomme et supprime ses groupes (nom unique dans son compte, 40 caractères au plus) ; un groupe supprimé
+rend ses Pokémon à « Stockage interne » et emporte son living dex global. Il déplace ses Pokémon d'un groupe à l'autre
+dans deux colonnes côte à côte (glisser-déposer ou « Déplacer (N) ») : effet immédiat, aucune sauvegarde n'est réécrite.
+« Dépôt / Retrait » dépose dans le groupe affiché et retire depuis lui. « Ma collection », le choix d'un Pokémon de la
+GTS et des rubans, et le Parc filtrent par groupe ; la GTS récupère dans le groupe choisi. Un living dex global compte un
+seul groupe, et un groupe ne sert qu'à un living dex. Doublons et taille de la collection : tous les groupes comptent.
+Détails : « Groupes du stockage interne ».
 
 ## Sauvegardes stockées (consultation) : règles en bref
 
