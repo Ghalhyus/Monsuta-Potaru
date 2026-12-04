@@ -15,6 +15,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Mise en li
   acheté), de `outils/carte-parc.py`, envoyé par `deploy\fond-parc.cmd` (voir `parc.md`) ; `sons/` (musiques de
   l'animation d'échange et des combats, bande originale de HeartGold / SoulSilver déposée par l'utilisateur), envoyé par
   `deploy\sons-serveur.cmd` (tous les `.mp3` du dossier ; voir `multijoueurs.md` et `combats.md`).
+- `cris/` vient bien de `images.py` (partie `cris`), même s'il ne s'agit pas d'images : voir « Cris des Pokémon ».
 
 ## Noms des fichiers
 - `pokemon/<numéro d'espèce>.png`, `<numéro>-<forme>.png` (nom de forme de PokéAPI), `femelle/`, et les mêmes sous
@@ -49,7 +50,30 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Mise en li
 - `BankPokemon.Gender` et `HeldItem` (pour l'image) remplis au démarrage pour les Pokémon plus anciens
   (`BankService.FillSpriteDetailsAsync`).
 
+## Cris des Pokémon (`PokemonCries`, ajoutés le 2026-12-04)
+- `python outils/images.py cris` : dépôt PokéAPI cries (`cries/pokemon/latest`, cris « actuels », de X/Y à aujourd'hui,
+  en `.ogg`, CC0 ; sons © The Pokémon Company), 1 317 fichiers, 25 Mo. `cris/<espèce>.ogg`, et `cris/<espèce>-<forme>.ogg`
+  pour chaque variété non par défaut de `pokemon.csv` (numéro 10xxx chez PokéAPI), nom tiré de l'identifiant de la
+  variété sans celui de l'espèce (`6-mega-x`, `20-alola`) : le même que l'image. Gigamax sautés. Choix de l'utilisateur :
+  cris actuels partout (les « anciens », d'avant X/Y, n'existent que jusqu'au n° 649), `.ogg` tel quel (pas de ffmpeg).
+- Certaines variétés ont le même cri que l'espèce (Raichu d'Alola) : gardées, un fichier retiré serait retéléchargé à
+  chaque lancement. Showdown n'a un cri à part que pour les formes qui crient autrement.
+- `PokemonCries` (service singleton, `PokemonCries.FromWebRoot` dans `Program.cs`) : cri de la forme montrée (même
+  `MegaForm`, `FormName` et `Candidates` que `PokemonSprites.Url`), sinon de l'espèce, null pour un œuf ou sans fichier
+  (aucune requête). Service plutôt qu'état statique : les tests de pages (`TestDatabase.Cries`, liste fixe, Pikachu muet)
+  tournent en même temps que ceux du site entier (vrai dossier lu par `Program.cs`).
+- Servis en `audio/ogg` (`FileExtensionContentTypeProvider` de `Program.cs` ; par défaut `video/ogg`, que Safari peut
+  refuser). Un ancien Safari ne lit pas l'Ogg : Pokémon muet, sans erreur.
+- Joués par `wwwroot/js/cris.js` (`playCry(url)` : volume 0,5, un nouveau cri coupe le précédent ; refus du navigateur
+  ignoré). Toujours à vitesse normale, K.O. compris : le cri ralenti et plus grave des jeux a été essayé puis refusé par
+  l'utilisateur (2026-12-04).
+  Pas de bouton du son (choix de l'utilisateur). Parc : voir `parc.md` ; combats : `combats.md` ; cache-cache (cible
+  trouvée) : `cache-cache.md`.
+- Essai dans le navigateur : envelopper `HTMLMediaElement.prototype.play` pour noter `src`, `playbackRate`,
+  `preservesPitch` et le résultat de la promesse.
+
 ## Tests
+- `PokemonCriesTests` (liste fixe, choix et lecture du dossier, cri de chaque étape d'un combat).
 - `PokemonSpritesTests` (formes, femelles, Méga, liste des formes de PKHeX sans image), `RealSavesTests` (chaque espèce,
   chaque objet des vraies sauvegardes) : exigent les images (`WebRootWithImages`, échec clair sinon).
 - Une nouvelle image : tester son chemin, pas sa présence (la CI copie les images depuis le VPS, qui ne les reçoit qu'au
@@ -64,6 +88,11 @@ Partout, l'image suit la **forme**, la **femelle** quand elle diffère, le chrom
 image à elle prend celle de l'espèce (liste dans `PokemonSpritesTests`). Images Gigamax rassemblées mais pas encore
 utilisées. Un **œuf** a toujours l'image de l'œuf (`pokemon/oeuf.png`), quelle que soit son espèce, Manaphy compris, et
 jamais chromatique. Détails : `docs/claude/images.md`.
+
+**Cris** (`wwwroot/images/cris/`, `outils/images.py cris`, dépôt PokéAPI cries, `.ogg`, hors Git comme les images) : même
+nom que l'image (`25.ogg`, `6-mega-x.ogg`), cri de la forme montrée sinon de l'espèce, aucun pour un œuf
+(`Services/PokemonCries.cs`) ; joués par `wwwroot/js/cris.js` au clic sur un Pokémon du parc, en combat (envoi, K.O.,
+même cri à vitesse normale) et au cache-cache (cible trouvée). Pas de bouton du son.
 
 ## Images des objets : règles en bref
 

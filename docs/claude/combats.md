@@ -121,6 +121,15 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03).
   des fiches est caché (il est déjà dans la barre des Pokéballs). Couleurs des types : `.battle .type-<type>` pose
   `--type` (capacités du menu, capacités et types de la fiche).
 
+## Cris (2026-12-04)
+- `Battles.CryOf(step, cries)` : étape `SwitchIn` (envoi, `drag`, remplacement) ou `Faint`, Pokémon de son côté
+  (`Mine` : `Scene.Me`, sinon `Scene.Foe` ; au K.O. il est encore sur le terrain, à 0 PV) ; cri de l'espèce (les formes
+  de la 3e génération crient comme elle). `PlayAsync` appelle `window.playCry` (`app.js`, qui charge `cris.js`) après
+  `StateHasChanged`, avant l'attente de l'étape. Les deux joueurs entendent les deux camps.
+- Testé par `PokemonCriesTests` (étapes écrites à la main, K.O.) et `BattlesPageTests` (invocations `playCry` du début
+  du combat) ; vérifié dans le navigateur le 2026-12-04 (envoi, K.O. de Pikachu, remplacement). K.O. : même cri, à
+  vitesse normale (le cri ralenti des jeux a été refusé par l'utilisateur).
+
 ## Sprites (`BattleSprites`)
 - Ceux du jeu **de celui qui regarde** (sa sauvegarde, connue quand son équipe est acceptée : `BattleTeamResult.Sprites`),
   dans les dossiers des living dex de 3e génération (`dos/`, `chromatique/`, `outils/images.py combats`).
@@ -206,6 +215,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   réduit à un panneau à sa droite : Pokéballs, puis menu, capacités ou équipe en colonne), au choix du joueur, par les
   boutons de la page ou dans « Préférences » ; retenue dans le compte (`SortPreferences.Battle`, `PreferencesService.SetBattleLayoutAsync`).
   Sur un écran étroit, toujours empilés.
+- **Cris** : un Pokémon envoyé (début, changement, remplacement) crie, un Pokémon mis K.O. aussi, du même cri à vitesse
+  normale (`Battles.CryOf`, `wwwroot/js/cris.js`, cris de `images/cris`). Pas de bouton du son.
 - **Recommencer** (`BattleHub.Rematch`, comme les échanges) : même ami, mêmes sauvegardes, même format ; les équipes
   se choisissent de nouveau.
 - **Résultats** : table `BattleRecords` (`Services/Battle/BattleRecorder.cs`, événement `BattleHub.Finished`), sans clé

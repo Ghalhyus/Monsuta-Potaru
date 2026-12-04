@@ -148,6 +148,9 @@ public sealed class HideSeekPageTests : PageTestContext
         Assert.Equal($"Tour 1 sur 1 · Plage · {happy} Pokémon", PageTestExtensions.Normalize(sacha.Find(".hide-seek-round").TextContent));
     }
 
+    /// <summary>Cris joués (wwwroot/js/cris.js) sur les pages de tous les joueurs, dans l'ordre.</summary>
+    private List<string?> CriesPlayed() => [.. JSInterop.Invocations["playCry"].Select(i => (string?)Assert.Single(i.Arguments))];
+
     private static async Task ClickPokemon(IRenderedComponent<HideSeek> cut, int id) =>
         await cut.InvokeAsync(() => cut.Instance.OnPokemonClicked(id));
 
@@ -199,6 +202,10 @@ public sealed class HideSeekPageTests : PageTestContext
         ondine.WaitForText("sacha l'a trouvé.");
         Assert.Contains("La cible était", ondine.Find(".hide-seek-target").TextContent);
         Assert.Equal(["sacha 1", "ondine 0"], sacha.FindAll(".hide-seek-scores li").Select(li => PageTestExtensions.Normalize(li.TextContent)));
+        // Le cri de la cible trouvée, sur la page de chacun (aucun si elle n'en a pas dans la liste des tests : Pikachu)
+        var cry = TestDatabase.Cries.Url(target.Species, target.Form, target.Context, target.HeldItem);
+        string?[] cries = cry is null ? [] : [cry, cry];
+        sacha.WaitForAssertion(() => Assert.Equal(cries, CriesPlayed()));
 
         // 2e tour : personne ne trouve
         await Wait(HideSeekTiming.Reveal);
@@ -206,6 +213,7 @@ public sealed class HideSeekPageTests : PageTestContext
         await Wait(TimeSpan.FromSeconds(4));
         await Wait(TimeSpan.FromSeconds(30));
         ondine.WaitForText("Temps écoulé : personne ne l'a trouvé.");
+        Assert.Equal(cries, CriesPlayed()); // personne ne l'a trouvée : pas de cri
         await Wait(HideSeekTiming.Reveal);
         sacha.WaitForText("Victoire !");
         ondine.WaitForText("Défaite…");

@@ -36,7 +36,11 @@ Rassemble les images servies par le site, dans MonsutaPotaru/wwwroot/images/ :
   rubans/ribbonabilitydouble.png...) ;
 - combats : dans les dossiers de la 3e génération des living dex (rubis-saphir/, emeraude/, rouge-feu-vert-feuille/), les
   sprites de dos (dos/<numéro>.png) et chromatiques (chromatique/, dos/chromatique/), mêmes formes, plus Morphéo selon le
-  temps (351-sunny.png, 351-rainy.png, 351-snowy.png) ; PokéAPI, versions/generation-iii/<jeu>/back/ et shiny/.
+  temps (351-sunny.png, 351-rainy.png, 351-snowy.png) ; PokéAPI, versions/generation-iii/<jeu>/back/ et shiny/ ;
+- cris/ : cris des Pokémon (dépôt PokéAPI cries, cris « actuels », de X/Y à aujourd'hui, en .ogg), joués au clic sur un
+  Pokémon du « Parc » et en combat (envoi, K.O.) : cris/<numéro d'espèce>.ogg, et cris/<numéro>-<forme>.ogg pour les
+  variétés qui ont leur propre fichier chez PokéAPI (formes régionales, Méga-Évolutions... : 6-mega-x.ogg), même nom
+  que leur image ; une forme sans fichier à elle (Motisma, Zarbi...) prend celui de l'espèce sur le site.
 
 Sources des objets, dans l'ordre :
   1. PokéAPI, par nom anglais (l'apparence d'origine du site), sauf quand ce nom est porté par plusieurs objets ;
@@ -47,7 +51,7 @@ jeton, seulement des fichiers bruts.
 Les objets qu'aucune source n'a (objets rares, objets de Légendes Arceus, accessoires de pique-nique...)
 gardent inconnu.png : il suffit de déposer leur image sous leur numéro pour la remplacer.
 
-Lancement (Python 3, rien à installer) : python outils/images.py [pokemon] [objets] [donjon] [livingdex] [combats] [rubans] [--sortie <dossier>]
+Lancement (Python 3, rien à installer) : python outils/images.py [pokemon] [objets] [donjon] [livingdex] [combats] [rubans] [cris] [--sortie <dossier>]
 (tout, sans argument ; dans MonsutaPotaru/wwwroot/images, sauf --sortie : le serveur l'utilise pour ~/monsuta-potaru-images, voir
 deploy/images-serveur.ps1). Les images ne sont pas dans le dépôt Git : en local, outils/recuperer-images.cmd les copie
 depuis le serveur, plus vite que les reconstruire.
@@ -74,6 +78,7 @@ PKHEX = "https://raw.githubusercontent.com/kwsch/PKHeX/26.10.18"  # même versio
 POKEAPI = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites"
 POKEAPI_DATA = "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv"
 POKESPRITE = "https://raw.githubusercontent.com/msikma/pokesprite/master"
+CRIES = "https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest"  # cris, par numéro de Pokémon de PokéAPI
 SPRITECOLLAB = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master"
 BULBAGARDEN = "https://archives.bulbagarden.net/w/api.php"  # Bulbagarden Archives (jaquettes)
 DONJON_ANIMATIONS = ["Idle", "Walk", "Sleep", "Charge", "Attack", "Hurt"]  # animations gardées de SpriteCollab (il y en a une quarantaine)
@@ -441,6 +446,26 @@ def rubans_jobs():
     return jobs, []
 
 
+def cris_jobs():
+    """
+    Cris des espèces connues de PKHeX (cris/<espèce>.ogg) et des variétés de PokéAPI (cris/<espèce>-<forme>.ogg, d'après
+    le numéro de la variété : 10034.ogg pour Méga-Dracaufeu X). Sans les Gigamax (aucune forme de PKHeX). Certaines
+    variétés ont le même cri que l'espèce (Raichu d'Alola) : gardées quand même, un fichier retiré serait retéléchargé à
+    chaque lancement.
+    """
+    species = len(lines("other/en/text_Species_en.txt")) - 1
+    jobs = {f"cris/{number}.ogg": [CRIES + f"/{number}.ogg"] for number in range(1, species + 1)}
+    names = {s["id"]: s["identifier"] for s in table("pokemon_species")}
+    for variety in table("pokemon"):
+        number = int(variety["species_id"])
+        if variety["is_default"] == "1" or number > species or variety["identifier"].endswith("-gmax"):
+            continue
+        form = variety["identifier"].removeprefix(names[variety["species_id"]] + "-")
+        jobs[f"cris/{number}-{form}.ogg"] = [CRIES + f"/{variety['id']}.ogg"]
+    return jobs, []
+
+
+
 def fetch(job):
     """
     Télécharge une image si elle n'est pas déjà là. Une liste d'adresses est une suite d'essais, et une image qui n'y est
@@ -474,7 +499,8 @@ def main():
         del args[i:i + 2]
     failed = False
     parts = {"pokemon": ("Pokémon", pokemon_jobs), "objets": ("objets", item_jobs), "donjon": ("sprites Donjon Mystère", donjon_jobs),
-             "livingdex": ("living dex", livingdex_jobs), "combats": ("combats", combats_jobs), "rubans": ("rubans", rubans_jobs)}
+             "livingdex": ("living dex", livingdex_jobs), "combats": ("combats", combats_jobs), "rubans": ("rubans", rubans_jobs),
+             "cris": ("cris", cris_jobs)}
     chosen = [parts[a] for a in args if a in parts] or list(parts.values())
     for kind, make in chosen:
         jobs, missing = make()
@@ -482,7 +508,7 @@ def main():
             results = list(pool.map(fetch, jobs.items()))
         errors = [e for e in results if e and e != "absente"]
         absent = results.count("absente")
-        print(f"{kind} : {len(jobs) - absent} images, {len(missing) + absent} sans image, {len(errors)} erreurs")
+        print(f"{kind} : {len(jobs) - absent} fichiers, {len(missing) + absent} absents, {len(errors)} erreurs")
         for e in errors:
             print("  erreur :", e)
         failed |= bool(errors)

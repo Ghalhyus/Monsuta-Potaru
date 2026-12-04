@@ -82,7 +82,15 @@ public sealed class TestDatabase : IDisposable
     public IDbContextFactory<ApplicationDbContext> FactoryWith(params IInterceptor[] interceptors) =>
         interceptors.Length == 0 ? Factory : new DbFactory(new DbContextOptionsBuilder<ApplicationDbContext>(Options).AddInterceptors(interceptors).Options);
 
-    public ParkService Parks() => new(Factory, Inventory(), NullLogger<ParkService>.Instance);
+    public ParkService Parks() => new(Factory, Inventory(), Cries, NullLogger<ParkService>.Instance);
+
+    /// <summary>
+    /// Cris « présents » pendant les tests (<see cref="PokemonCries"/>) : une liste fixe, la CI n'ayant les vrais qu'après
+    /// le déploiement qui suit leur ajout. Toutes les espèces jusqu'à 1025 sauf Pikachu (un Pokémon muet), et deux formes
+    /// (Méga-Dracaufeu X, Raichu d'Alola).
+    /// </summary>
+    public static readonly PokemonCries Cries =
+        new([.. Enumerable.Range(1, 1025).Where(n => n != 25).Select(n => $"{n}.ogg"), "6-mega-x.ogg", "26-alola.ogg"]);
 
     /// <summary>Nom du dresseur de la sauvegarde « porte-monnaie » de <see cref="SetMoneyAsync"/>.</summary>
     public const string PurseTrainer = "Bourse";

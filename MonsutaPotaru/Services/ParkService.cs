@@ -15,8 +15,11 @@ namespace MonsutaPotaru.Services;
 /// les flancs de la montagne, se pose à terre ou sur un sommet) ou null (marche seulement).</param>
 /// <param name="Malus">Malus « attaqué » en cours (niveaux en moins, secondes restantes), ou null : parc.js abaisse
 /// <paramref name="Mood"/> jusqu'à la fin, puis l'habitat décide de nouveau.</param>
+/// <param name="Cry">Son cri (<see cref="PokemonCries.Url"/>), joué par parc.js quand on clique dessus ;
+/// null sans fichier (muet).</param>
 public sealed record ParkPokemon(int Id, ushort Species, string SpeciesName, string Nickname, byte Level, bool IsShiny,
-    string SpriteFolder, int Family, byte Nature, string Mood = "normal", string? Moves = null, ParkMalusInfo? Malus = null);
+    string SpriteFolder, int Family, byte Nature, string Mood = "normal", string? Moves = null, ParkMalusInfo? Malus = null,
+    string? Cry = null);
 
 /// <summary>Malus « attaqué » envoyé à parc.js : niveaux de bonheur en moins pendant encore <paramref name="Seconds"/> secondes.</summary>
 public sealed record ParkMalusInfo(int Levels, int Seconds);
@@ -98,7 +101,8 @@ public sealed record ParkPurchaseResult(bool Ok, string Message, int ParkId = 0)
 /// stockée (<see cref="ExpandAsync"/>) : chaque taille a sa carte (wwwroot/parc/{carte}-{taille}.json, <see cref="ParkLandscapes.MapName"/>).
 /// Le numéro d'un parc vient du navigateur (liste déroulante) : chaque méthode revérifie qu'il est à ce joueur.
 /// </summary>
-public sealed class ParkService(IDbContextFactory<ApplicationDbContext> dbFactory, InventoryService inventory, ILogger<ParkService> logger)
+public sealed class ParkService(IDbContextFactory<ApplicationDbContext> dbFactory, InventoryService inventory, PokemonCries cries,
+    ILogger<ParkService> logger)
 {
     /// <summary>Pokémon accueillis sans agrandissement.</summary>
     public const int BaseCapacity = 20;
@@ -246,7 +250,8 @@ public sealed class ParkService(IDbContextFactory<ApplicationDbContext> dbFactor
             PokemonSprites.DonjonFolder(p.Species, p.Form, (EntityContext)p.Context, p.IsShiny, p.Gender == 1, p.HeldItem ?? 0),
             Family(p.Species), p.Nature ?? 0, ParkHabitats.MoodOf(p.Type1, p.Type2, map).Mood.ToString().ToLowerInvariant(),
             ParkHabitats.MovementOf(p.Type1, p.Type2, park.Landscape),
-            ParkMalus.Active(p.MalusLevels, p.MalusUntil, now)?.Info(now))).ToList();
+            ParkMalus.Active(p.MalusLevels, p.MalusUntil, now)?.Info(now),
+            cries.Url(p.Species, p.Form, (EntityContext)p.Context, p.HeldItem ?? 0))).ToList();
     }
 
     /// <summary>

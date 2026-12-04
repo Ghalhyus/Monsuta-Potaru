@@ -91,6 +91,9 @@ document.addEventListener("keydown", e => {
     }
 });
 
+// Cri d'un Pokémon en combat (Battles.razor) : envoyé, ou mis K.O. Le module est chargé au premier cri.
+window.playCry = url => import("./cris.js").then(cries => cries.playCry(url));
+
 // Téléchargement d'un fichier envoyé par le serveur (sauvegarde modifiée, .pk5...).
 window.downloadFileFromStream = async (fileName, streamRef) => {
     const blob = new Blob([await streamRef.arrayBuffer()]);

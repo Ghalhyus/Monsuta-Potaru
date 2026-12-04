@@ -66,7 +66,7 @@ jobs:
         continue-on-error: true
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SCRIPTS_SANS_TESTS: "MonsutaPotaru.Tests/js/**,**/wwwroot/js/app.js,**/wwwroot/js/echange.js,**/wwwroot/js/echecs.js,**/wwwroot/js/parc.js,**/wwwroot/js/transfert-objets.js"
+          SCRIPTS_SANS_TESTS: "MonsutaPotaru.Tests/js/**,**/wwwroot/js/app.js,**/wwwroot/js/cris.js,**/wwwroot/js/echange.js,**/wwwroot/js/echecs.js,**/wwwroot/js/parc.js,**/wwwroot/js/transfert-objets.js"
         run: |
           if [ -z "$SONAR_TOKEN" ]; then
             echo "::warning::Secret SONAR_TOKEN manquant : pas d'analyse SonarCloud (voir le manuel d'installation)."

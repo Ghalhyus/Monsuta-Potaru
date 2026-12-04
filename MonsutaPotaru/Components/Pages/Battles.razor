@@ -11,6 +11,7 @@
 @inject PreferencesService PreferenceStore
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
+@inject PokemonCries Cries
 
 <PageTitle>Combat</PageTitle>
 
@@ -705,6 +706,8 @@ else
                     if (step.Text is not null)
                         shownText = step.Text;
                     StateHasChanged();
+                    if (CryOf(step, Cries) is { } cry)
+                        await JS.InvokeVoidAsync("playCry", cry);
                     await Task.Delay(step.Text is null ? BattleTiming.AnimationStep : BattleTiming.TextStep);
                 }
             }
@@ -717,6 +720,19 @@ else
             snapshot = session.Snapshot(userId);
             StateHasChanged();
         }
+    }
+
+    /// <summary>
+    /// Cri à jouer pour une étape (wwwroot/js/cris.js) : le Pokémon envoyé, ou mis K.O. (même cri, à la même vitesse :
+    /// choix de l'utilisateur) ; null pour les autres étapes ou sans fichier. Cri de l'espèce : les formes de la 3e génération (Deoxys,
+    /// Morphéo, Zarbi) crient comme elle.
+    /// </summary>
+    internal static string? CryOf(BattleStep step, PokemonCries cries)
+    {
+        if (step.Cue is not (BattleCue.SwitchIn or BattleCue.Faint))
+            return null;
+        var fighter = step.Mine ? step.Scene.Me : step.Scene.Foe;
+        return fighter is null ? null : cries.Url(fighter.Species, 0, EntityContext.Gen3, 0);
     }
 
     private void OnSessionChanged() => InvokeAsync(async () =>

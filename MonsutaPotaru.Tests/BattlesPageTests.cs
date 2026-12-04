@@ -71,6 +71,10 @@ public sealed class BattlesPageTests : PageTestContext
         // Premier tour : les menus de Sacha, puis une attaque sans dégâts de chaque côté. Un K.O. forcerait un
         // remplacement (pas de menu, donc pas d'ABANDONNER) : le Balayage de Férosinge met K.O. Chenipan sur un coup critique.
         sacha.WaitForAssertion(() => Assert.True(sacha.HasButton("ATTAQUE")), Long);
+        // Cris des deux Pokémon envoyés (wwwroot/js/cris.js, PokemonCriesTests pour le K.O.)
+        var cries = JSInterop.Invocations["playCry"].Select(i => Assert.Single(i.Arguments)).ToList();
+        Assert.Contains("images/cris/10.ogg", cries);
+        Assert.Contains("images/cris/56.ogg", cries);
         // Menu principal : pas de bouton SAC (pas de sac en combat de câble), ABANDONNER avant POKéMON (à sa gauche) ;
         // une Pokéball par Pokémon de chaque équipe, six places par rangée
         Assert.False(sacha.HasButton("SAC"));

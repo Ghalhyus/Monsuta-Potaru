@@ -81,6 +81,18 @@ public sealed class ParkServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task List_GivesEachPokemonsCry_PlayedOnClick()
+    {
+        var eevee = Add(133);
+        var pikachu = Add(25); // sans cri dans la liste des tests (TestDatabase.Cries) : muet
+        var forest = await Forest();
+        Assert.True((await _park.SetAsync("sacha", forest, [eevee, pikachu])).Ok);
+        var cries = (await _park.ListAsync("sacha", forest)).ToDictionary(p => p.Id, p => p.Cry);
+        Assert.Equal("images/cris/133.ogg", cries[eevee]);
+        Assert.Null(cries[pikachu]);
+    }
+
+    [Fact]
     public async Task Attack_LowersTheMoodOneLevel_ForFifteenMinutes_AndAgainAddsALevelAndFifteenMinutes()
     {
         var eevee = Add(133); // heureux dans la forêt

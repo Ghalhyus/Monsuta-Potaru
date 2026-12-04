@@ -61,6 +61,12 @@ Réponses à mes questions :
 - Un tour : `Countdown` (`CountdownSeconds`, parc caché par `.hide-seek-cover` et la cible annoncée dans le pop-up :
   chacun le charge, personne ne voit avant les autres ; un clic y est refusé « Attends le début du tour. »), `Searching` (jusqu'à `Deadline`), `Reveal` (5 s, `TargetId` donné
   aux pages : `focus` dans parc.js). Le clic qui trouve passe tout de suite en `Reveal`.
+- **Cri de la cible trouvée** (2026-12-04, `images.md`, « Cris des Pokémon ») : `HideSeek.FoundCry(snapshot, cries)`,
+  appelé par `FocusTarget` (une fois par tour, au début de `Reveal`) sur la page de chaque joueur, par `window.playCry` ;
+  seulement si quelqu'un l'a trouvée (`FoundBy`), pas au temps écoulé. Forme, jeu et objet tenu de la cible dans
+  `HideSeekMon` (`Form`, `Context`, `HeldItem`) pour le cri de sa forme. Le clic dans le parc, lui, ne joue rien (pas de
+  `cry` dans `setPokemon` : un cri au clic d'un leurre ne dirait rien, celui de la cible arrive avec la révélation).
+  Test : `HideSeekPageTests.Game_FromLobbyToRematch` (un cri par page au tour trouvé, aucun au tour raté).
 - **Lancement** : la page de l'hôte lit le pool en base (`HideSeekService.PoolAsync`), tire les tours
   (`HideSeekDraw.Draw`) puis `Start(session, hôte, réglages, joueurs, tours)` ; refusé si les joueurs ou les réglages ont
   changé entre-temps. Les invitations restantes tombent.
@@ -157,7 +163,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   peut zoomer), le rappel de la
   cible, le temps et les scores dans un panneau par-dessus. Le premier qui clique dessus marque un point ; un
   **mauvais clic bloque 3 s** ; le temps écoulé, personne ne marque. La cible est ensuite montrée 5 s (vue centrée, cercle
-  jaune). Les Pokémon se promènent comme au parc (`parc.js`, sans nom au survol ni humeurs), **de la même façon chez
+  jaune) ; trouvée, elle pousse son **cri** chez tous les joueurs (`HideSeek.FoundCry`, `wwwroot/js/cris.js`). Les Pokémon se promènent comme au parc (`parc.js`, sans nom au survol ni humeurs), **de la même façon chez
   tous les joueurs** (hasard à graine tirée par le serveur pour le tour, pas de temps fixe compté depuis le début du
   tour ; la nuit d'après l'heure de Paris au début du tour, la même pour tous ; pas de curiosité pour la souris).
 - **Fin** : le plus de Pokémon trouvés gagne ; plusieurs en tête : nulle. Un joueur qui part perd (les autres

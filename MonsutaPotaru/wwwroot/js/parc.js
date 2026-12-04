@@ -15,6 +15,7 @@
 import * as Phaser from "../lib/phaser/phaser.esm.min.js";
 import { TILE, LAND, WATER, LAVA, LIQUID, SUMMIT, AIR, Ground, seeded, hypot, clamp, distance, loweredMood, nightLevel, personalityOf }
     from "./parc-modele.js";
+import { playCry } from "./cris.js";
 
 // Carte : coordonnées du parc en pixels de la carte (16 par tuile). La hauteur affichée est celle de la zone « Départ »
 // (320 pixels), à un nombre entier de pixels d'écran par pixel de carte (dessin net). Une carte par paysage (« parc-1 »,
@@ -189,6 +190,7 @@ async function loadAnimation(folder, defs, name) {
 class Pokemon {
     constructor(info, anims, ground, x, y) {
         Object.assign(this, { id: info.id, family: info.family, species: info.species, nickname: info.nickname, anims, ground, x, y });
+        this.cry = info.cry ?? null; // cri joué au clic (ParkPokemon.Cry ; null : muet, comme au cache-cache)
         this.personality = personalityOf(info.nature, rand);
         this.dir = Math.floor(random(0, 8));
         this.state = "idle";
@@ -954,6 +956,7 @@ export async function create(container, component, options) {
                 if (p) {
                     p.dir = FRONT; // se tourne vers toi
                     p.rest(4);
+                    playCry(p.cry); // joué ici, dans le clic : le navigateur l'accepte sans attendre le serveur
                     component.invokeMethodAsync("OnPokemonClicked", p.id);
                 }
             }

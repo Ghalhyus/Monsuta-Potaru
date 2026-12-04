@@ -220,7 +220,7 @@ public static partial class PokemonSprites
     }
 
     /// <summary>Jeu dont PKHeX donne toutes les Méga-Évolutions (Légendes Z-A, qui ajoute les siennes à celles de X/Y).</summary>
-    private const EntityContext MegaContext = EntityContext.Gen9a;
+    internal const EntityContext MegaContext = EntityContext.Gen9a;
 
     /// <summary>
     /// Forme méga-évoluée (ou Primo-Résurgence) que prend le Pokémon avec l'objet qu'il tient : celle dont c'est la gemme
@@ -246,7 +246,7 @@ public static partial class PokemonSprites
         return twin > 0 ? (byte)twin : matching[0];
     }
 
-    private static string? FormName(ushort species, byte form, EntityContext context)
+    internal static string? FormName(ushort species, byte form, EntityContext context)
     {
         var names = FormNames(species, context);
         return form < names.Length ? names[form] : null;

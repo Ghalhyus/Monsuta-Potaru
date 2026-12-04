@@ -9,6 +9,7 @@
 @inject AccountLimiter Limiter
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
+@inject PokemonCries Cries
 
 <PageTitle>Cache-cache</PageTitle>
 
@@ -470,7 +471,10 @@ else
         return false;
     }
 
-    /// <summary>À la fin du tour, la cible montrée dans le parc ; au tour suivant, plus rien de montré.</summary>
+    /// <summary>
+    /// À la fin du tour, la cible montrée dans le parc, avec son cri si quelqu'un l'a trouvée ; au tour suivant, plus rien
+    /// de montré.
+    /// </summary>
     private async Task FocusTarget()
     {
         var target = snapshot?.TargetId; // relu : la partie a pu changer pendant le chargement du parc
@@ -480,12 +484,23 @@ else
         try
         {
             await board.InvokeAsync<bool>("focus", focused);
+            if (FoundCry(snapshot!, Cries) is { } cry)
+                await JS.InvokeVoidAsync("playCry", cry);
         }
         catch (JSDisconnectedException)
         {
             // onglet fermé
         }
     }
+
+    /// <summary>
+    /// Cri de la cible trouvée (wwwroot/js/cris.js, joué sur la page de chaque joueur) ; null tant qu'elle n'est pas
+    /// montrée, quand personne ne l'a trouvée (temps écoulé) ou sans fichier.
+    /// </summary>
+    internal static string? FoundCry(HideSeekSnapshot shown, PokemonCries cries) =>
+        shown is { TargetId: not null, FoundBy: not null, Round: { } round }
+            ? cries.Url(round.Target.Species, round.Target.Form, round.Target.Context, round.Target.HeldItem)
+            : null;
 
     private async Task StartBoard(HideSeekRound round)
     {

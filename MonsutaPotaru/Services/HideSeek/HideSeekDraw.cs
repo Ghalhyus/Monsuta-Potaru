@@ -154,10 +154,11 @@ public sealed record HideSeekCandidate(
 
 /// <summary>
 /// Un Pokémon du parc d'un tour : numéro dans ce tour (de 1 au nombre de Pokémon, dans le désordre : il ne dit rien de la
-/// cible), nom affiché, dresseur (null pour un Pokémon aléatoire), sprites et allure (parc.js), image fixe (la cible).
+/// cible), nom affiché, dresseur (null pour un Pokémon aléatoire), sprites et allure (parc.js), image fixe (la cible) ;
+/// forme, jeu et objet tenu pour son cri quand il est trouvé (<see cref="PokemonCries.Url"/>).
 /// </summary>
 public sealed record HideSeekMon(int Id, string Name, string? OwnerPseudo, ushort Species, string SpriteFolder, string ImageUrl,
-    int Family, byte Nature, string? Moves);
+    int Family, byte Nature, string? Moves, byte Form, EntityContext Context, int HeldItem);
 
 /// <summary>
 /// Un tour : son paysage, la taille de sa carte, ses Pokémon, la cible (numéro dans <see cref="Pokemon"/>) et la graine du
@@ -344,7 +345,7 @@ public static class HideSeekDraw
     private static HideSeekMon ToMon(int id, HideSeekCandidate c, ParkLandscape landscape) => new(id, c.DisplayName, c.OwnerPseudo, c.Species,
         PokemonSprites.DonjonFolder(c.Species, c.Form, c.Context, c.Shiny, c.Female, c.HeldItem),
         PokemonSprites.Url(c.Species, c.Form, c.Context, c.Female, c.HeldItem, c.Shiny),
-        ParkService.Family(c.Species), c.Nature, ParkHabitats.MovementOf(c.Type1, c.Type2, landscape));
+        ParkService.Family(c.Species), c.Nature, ParkHabitats.MovementOf(c.Type1, c.Type2, landscape), c.Form, c.Context, c.HeldItem);
 
     private static T Pick<T>(Random random, IReadOnlyList<T> items) => items[random.Next(items.Count)];
 

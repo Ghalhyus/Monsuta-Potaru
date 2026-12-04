@@ -70,6 +70,8 @@ builder.Services.AddScoped<StorageGroupService>(); // « Mes groupes » : groupe
 builder.Services.AddScoped<StoredSaveService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<ParkService>();
+// Cris des Pokémon (images/cris, hors Git) : parc et combats
+builder.Services.AddSingleton(sp => PokemonCries.FromWebRoot(sp.GetRequiredService<IWebHostEnvironment>().WebRootPath));
 builder.Services.AddScoped<LivingDexService>();
 builder.Services.AddScoped<CompletionService>();
 builder.Services.AddScoped<RibbonService>(); // « Défis » → « Rubans »
@@ -165,10 +167,14 @@ app.Use(async (context, next) =>
     await next();
 });
 Directory.CreateDirectory(images); // absentes (nouveau poste) : le site affiche les images de remplacement
+// Cris des Pokémon (images/cris) : .ogg servi comme du son (« video/ogg » par défaut, que Safari peut refuser pour <audio>).
+var imageTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+imageTypes.Mappings[".ogg"] = "audio/ogg";
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(images),
     RequestPath = "/images",
+    ContentTypeProvider = imageTypes,
 });
 
 

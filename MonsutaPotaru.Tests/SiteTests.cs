@@ -152,6 +152,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         {
             await File.WriteAllTextAsync(Path.Combine(folder, "AnimData.xml"), "<AnimData/>");
             await File.WriteAllBytesAsync(Path.Combine(folder, "Idle-Anim.png"), [0x89, 0x50, 0x4E, 0x47]);
+            await File.WriteAllBytesAsync(Path.Combine(folder, "25.ogg"), [0x4F, 0x67, 0x67, 0x53]);
             var browser = host.CreateClient();
             var xml = await browser.GetAsync($"/images/{Path.GetFileName(folder)}/AnimData.xml");
             Assert.Equal(HttpStatusCode.OK, xml.StatusCode);
@@ -161,6 +162,8 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             Assert.Equal(HttpStatusCode.OK, png.StatusCode);
             Assert.NotEqual(true, png.Headers.CacheControl?.NoCache);
             Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync($"/images/{Path.GetFileName(folder)}/Walk-Anim.png")).StatusCode);
+            var cry = await browser.GetAsync($"/images/{Path.GetFileName(folder)}/25.ogg"); // un cri : du son, pas une vidéo
+            Assert.Equal("audio/ogg", cry.Content.Headers.ContentType?.MediaType);
             Assert.DoesNotContain(logs.Entries, e => e.Level >= LogLevel.Warning && e.Category.Contains("StaticAsset"));
         }
         finally

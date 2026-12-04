@@ -33,7 +33,7 @@ connecteur dans la session, demander à l'utilisateur de le brancher.
 | Combats (Showdown) | `docs/claude/combats.md` |
 | Échecs Pokémon (Mini-jeux) : règles des types, tour bonus, pion au bout, partie en direct, plateau Phaser en pixel art, équilibrage des équipes (onglet « Échecs » de l'administration), brouillons d'équipes (onglet « Brouillons d'échecs ») | `docs/claude/echecs.md` |
 | Cache-cache (Mini-jeux) : salle d'attente à 8, tirage des Pokémon (uniques, paysage), tours, clics, parc sans noms | `docs/claude/cache-cache.md` |
-| Images des Pokémon et des objets, `outils/images.py`, `PokemonSprites` | `docs/claude/images.md` |
+| Images des Pokémon et des objets, cris des Pokémon (`PokemonCries`, `cris.js`), `outils/images.py`, `PokemonSprites` | `docs/claude/images.md` |
 | Parc | `docs/claude/parc.md` |
 | Living dex (par jeu, global, chromatique, All the Mons) | `docs/claude/living-dex.md` |
 | Rubans : liste des rubans comptés, suivi d'un Pokémon par empreinte, souvenirs | `docs/claude/rubans.md` |

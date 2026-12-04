@@ -94,6 +94,7 @@ Monsuta Potaru s'appuie sur le travail d'autres projets.
 | Ressource | Utilisée pour | Licence |
 |---|---|---|
 | [PokéAPI sprites](https://github.com/PokeAPI/sprites) | Images des Pokémon, des objets et des CT ; sprites des living dex et des combats | CC0 1.0 ; images © The Pokémon Company |
+| [PokéAPI cries](https://github.com/PokeAPI/cries) | Cris des Pokémon (Parc, combats ; hors Git) | CC0 1.0 ; sons © The Pokémon Company |
 | [PokéSprite](https://github.com/msikma/pokesprite) (msikma) | Images d'objets absentes de PokéAPI | MIT ; images © Nintendo |
 | [SpriteCollab](https://github.com/PMDCollab/SpriteCollab) (PMD Collab) | Sprites animés et portraits du Parc et des Échecs (auteurs dans `wwwroot/images/donjon/credits.txt`) | CC BY-NC 4.0 |
 | [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) (Kenmi) et ses extensions | Tuiles des cartes du Parc (hors Git) | Pack acheté : redistribution interdite |

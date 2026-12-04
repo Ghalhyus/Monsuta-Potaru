@@ -486,6 +486,9 @@ Projet à venir (refuge, IA par espèce) : `docs/projet-parc.md`.
   couvre ≥ 50 % de la zone, sinon heureux si un habitat aimé couvre > 50 % (seuils asymétriques voulus), sinon normal ;
   les deux à la fois (50/50 pile) : malheureux. Double type : « aime » l'emporte sur « n'aime pas » (choix de
   l'utilisateur, pas d'annulation). Types : `BankPokemon.Type1`/`Type2` (deux fois le même pour un seul type).
+- **Cri** (2026-12-04, `images.md`, « Cris des Pokémon ») : `ParkPokemon.Cry` (`PokemonCries.Url`, null : muet), gardé
+  par `Pokemon` dans `parc.js` (`this.cry`) et joué dans le clic lui-même (`release`, avant `OnPokemonClicked`) : le
+  navigateur l'accepte sans attendre le serveur. Visiteur compris. Le cache-cache ne passe pas de cri à `parc.js` : seule la cible trouvée crie (`cache-cache.md`).
 - Fiche (`Park.razor`, `OnPokemonClicked`) : `PokemonCard` avec `Portrait` (remplace le sprite, 40 px doublés,
   `data-remplacement` = le sprite) et `Summary` (la raison, `ParkMoodResult.Message`). Ma collection et la Living dex ne
   passent ni l'un ni l'autre. Visiteur : même humeur (parc du joueur, sa taille).
@@ -1034,6 +1037,7 @@ chaque paysage, générateurs, types de cases, comportement, tests) : `docs/clau
   attaque et boude, avec un nuage d'orage au-dessus de lui.
 - Fenêtre « Choisir les Pokémon » : liste « Tous les Pokémon » (par défaut) / « Ceux de ce parc » / « Dans aucun parc »,
   d'après le parc enregistré (rien ne bouge avant « Valider ») ; un filtre d'affichage seulement, `SetAsync` revérifie.
+- Un clic sur un Pokémon joue son **cri** (`ParkPokemon.Cry`, `wwwroot/js/cris.js`), visiteur compris.
 - La fiche n'est donnée que pour un Pokémon de ce parc (`ParkService.GetMemberAsync`). Positions et déplacements à la
   souris ne sont pas enregistrés (navigateur seulement). Visiteurs : rien qui modifie.
 - Déplacer un Pokémon : **appui d'une demi-seconde sans bouger** (souris ou doigt), un cercle se remplit à côté de lui ;
