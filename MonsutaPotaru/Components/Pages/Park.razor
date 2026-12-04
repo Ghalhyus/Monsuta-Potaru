@@ -621,12 +621,11 @@ else
         }
     }
 
-    /// <summary>Clic sur un Pokémon de la fenêtre « Humeurs » : elle se ferme et sa fiche s'ouvre (revérifiée).</summary>
-    private async Task PickFromMoods(int id)
-    {
-        moods = null;
-        await OpenCard(id);
-    }
+    /// <summary>
+    /// Clic sur un Pokémon de la fenêtre « Humeurs » : sa fiche s'ouvre (revérifiée) par-dessus la fenêtre, qui reste
+    /// ouverte (demande de l'utilisateur) : fermer la fiche y ramène.
+    /// </summary>
+    private Task PickFromMoods(int id) => OpenCard(id);
 
     /// <summary>Clic sur un Pokémon du parc (il s'est tourné vers toi) : sa fiche, seulement s'il est dans ce parc.</summary>
     [JSInvokable]
@@ -714,6 +713,13 @@ else
         await Parks.RemoveAsync(userId, selected.Id);
         CloseDetail();
         await Reload();
+        if (moods is not null)
+        {
+            // Retiré depuis la fenêtre « Humeurs » : elle se met à jour (fermée s'il n'en reste aucun)
+            moods = await Parks.ListMoodsAsync(userId, ParkId);
+            if (moods.Count == 0)
+                moods = null;
+        }
         Show($"{name} a quitté le parc (il reste dans ta collection).");
         busy = false;
     }

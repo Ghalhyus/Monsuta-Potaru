@@ -564,6 +564,9 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 /* Fenêtre « Humeurs » : jusqu'à 80 Pokémon, donc plus large que les autres fenêtres (70 % de l'écran, 90rem au plus) ;
    trois grilles l'une sous l'autre, c'est la fenêtre qui défile (pas chaque grille) */
 .dialog-panel.park-moods { width: min(calc(100vw - 2rem), clamp(32rem, 70vw, 90rem)); }
+/* La fiche d'un Pokémon s'ouvre par-dessus la fenêtre « Humeurs », restée ouverte (même z-index, mais avant elle dans la page) */
+.park .collection-backdrop { z-index: 1060; }
+.park .collection-dialog { z-index: 1070; }
 .park-moods-grid { max-height: none; overflow: visible; }
 
 /* ---------- Inventaire ---------- */

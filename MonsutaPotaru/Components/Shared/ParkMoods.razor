@@ -35,7 +35,7 @@
     /// <summary>Nom du parc, quand le joueur en a plusieurs (sinon null).</summary>
     [Parameter] public string? ParkName { get; set; }
 
-    /// <summary>Clic sur un Pokémon : son numéro (la page ferme la fenêtre et ouvre sa fiche).</summary>
+    /// <summary>Clic sur un Pokémon : son numéro (la page ouvre sa fiche par-dessus la fenêtre, qui reste ouverte).</summary>
     [Parameter] public EventCallback<int> OnPick { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }

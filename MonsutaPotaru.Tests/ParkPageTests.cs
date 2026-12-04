@@ -390,15 +390,25 @@ public sealed class ParkPageTests : PageTestContext
         await cut.ClickOn(".dialog-backdrop");
         Assert.Empty(cut.FindAll(".park-moods"));
 
-        // Un clic sur un Pokémon ferme la fenêtre et ouvre sa fiche
+        // Un clic sur un Pokémon ouvre sa fiche par-dessus la fenêtre, qui reste ouverte ; fermer la fiche y ramène
         await cut.Click("Humeurs");
         await cut.ClickOn(".park-moods-sad .slot");
-        Assert.Empty(cut.FindAll(".park-moods"));
         cut.WaitForText("Malheureux : n'aime pas la végétation");
-        Assert.True(cut.HasButton("Retirer du parc"));
+        Assert.NotEmpty(cut.FindAll(".park-moods"));
+        await cut.ClickOn(".collection-dialog .btn-secondary");
+        Assert.False(cut.HasButton("Retirer du parc"));
+        Assert.NotEmpty(cut.FindAll(".park-moods"));
+
+        // Retiré du parc depuis sa fiche : la fenêtre se met à jour
+        await cut.ClickOn(".park-moods-sad .slot");
+        await cut.Click("Retirer du parc");
+        cut.WaitForText("a quitté le parc");
+        Assert.Contains("Malheureux (0)", PageTestExtensions.Normalize(cut.Find(".park-moods-sad").TextContent));
+        Assert.Contains("Aucun.", cut.Find(".park-moods-sad").TextContent);
+        Assert.Equal(2, cut.FindAll(".park-moods-happy .slot").Count);
+        await cut.ClickOn(".park-moods .btn-secondary");
 
         // Parc vidé : plus rien à montrer
-        await cut.Click("Fermer");
         Assert.True((await Parks.ClearAsync("sacha", forest)).Ok);
         await cut.Click("Humeurs");
         cut.WaitForText("Le parc est vide.");

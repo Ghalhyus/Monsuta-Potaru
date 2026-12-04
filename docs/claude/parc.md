@@ -498,7 +498,7 @@ Projet à venir (refuge, IA par espèce) : `docs/projet-parc.md`.
   .park-moods-grid`, sans hauteur maximale : c'est la fenêtre qui défile), raison sous chaque titre au singulier ou au
   pluriel (un seul habitat peut couvrir plus de la moitié du parc : une raison par groupe). Humeur de l'habitat
   (`MoodOf`), **sans le malus « attaqué »** (choix de l'utilisateur ; la fiche, elle, le montre). Clic sur un Pokémon :
-  `PickFromMoods` → `OpenCard`, la même fiche que le clic dans le parc (revérifiée par `GetMemberAsync`).
+  `PickFromMoods` → `OpenCard`, la même fiche que le clic dans le parc (revérifiée par `GetMemberAsync`), par-dessus la fenêtre restée ouverte (`.park .collection-dialog` : z-index plus haut que `.dialog-panel`, placé avant dans la page) ; `RemoveSelected` relit la liste si la fenêtre est ouverte.
 - Portraits : `images/donjon/portraits/<dossier SpriteCollab>/{Normal,Happy,Sad}.png` (`DONJON_PORTRAITS` de
   `images.py`, 8 578 fichiers le 2026-10-31). `PokemonSprites.DonjonPortraitUrl` : premier dossier de
   `DonjonCandidates` (comme `DonjonFolder`) qui a l'expression ou Normal (un dossier de forme sans Happy donne son
@@ -1044,7 +1044,7 @@ chaque paysage, générateurs, types de cases, comportement, tests) : `docs/clau
   attaque et boude, avec un nuage d'orage au-dessus de lui.
 - **Fenêtre « Humeurs »** (demande du 2026-12-04, propriétaire seulement, grisée parc vide) : Pokémon du parc en trois
   groupes, Heureux, Neutres, Malheureux (`ParkService.ListMoodsAsync`, `ParkMoodEntry`), **humeur de l'habitat seule,
-  sans le malus « attaqué »** (choix de l'utilisateur) ; un clic sur l'un d'eux ferme la fenêtre et ouvre sa fiche.
+  sans le malus « attaqué »** (choix de l'utilisateur) ; un clic sur l'un d'eux ouvre sa fiche par-dessus la fenêtre, qui reste ouverte (demande du 2026-12-04) ; retiré du parc depuis sa fiche, la fenêtre se met à jour.
 - Fenêtre « Choisir les Pokémon » : liste « Tous les Pokémon » (par défaut) / « Ceux de ce parc » / « Dans aucun parc »,
   d'après le parc enregistré (rien ne bouge avant « Valider ») ; un filtre d'affichage seulement, `SetAsync` revérifie.
 - Un clic sur un Pokémon joue son **cri** (`ParkPokemon.Cry`, `wwwroot/js/cris.js`), visiteur compris.
