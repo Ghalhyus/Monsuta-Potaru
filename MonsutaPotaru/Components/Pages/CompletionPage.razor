@@ -107,6 +107,20 @@ else if (view is not null)
         </div>
         @if (section != CompletionSection.Pokedex)
         {
+            @* Tri des lieux gardé dans l'adresse (?tri=completion&ordre=desc) ; sans tri dans l'adresse, celui du compte qui
+               regarde (« Préférences »). Par complétion : la part exacte d'étapes faites de tout le lieu. *@
+            <div class="d-flex align-items-center gap-2 livingdex-choice">
+                <label class="small text-nowrap" for="placeSort">Trier par</label>
+                <select id="placeSort" class="form-select form-select-sm w-auto" value="@SiteSorts.Slug(placeOrder.By)" @onchange="PlaceSortChosen">
+                    @foreach (var (_, slug, label) in SiteSorts.CompletionPlaceChoices)
+                    {
+                        <option value="@slug">@label</option>
+                    }
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="TogglePlaceOrder"
+                        title="@(placeOrder.Descending ? "Décroissant : clique pour trier en croissant" : "Croissant : clique pour trier en décroissant")"
+                        aria-label="@(placeOrder.Descending ? "Ordre décroissant" : "Ordre croissant")">@(placeOrder.Descending ? "↓" : "↑")</button>
+            </div>
             @* Liste ou grille : réglage du compte qui regarde (« Préférences »), enregistré à chaque clic. *@
             <div class="btn-group btn-group-sm livingdex-choice" role="group" aria-label="Affichage des étapes">
                 @foreach (var (v, _, label) in SiteSorts.CompletionViewChoices)
@@ -148,12 +162,12 @@ else if (view is not null)
         @* Un lieu (un chapitre ou un onglet pour All the Mons) par ligne, replié au départ : titre, avancement, barre ; un
            clic le déplie (gardé dans l'adresse : ?ouverts=0,5). Un lieu sans étape à montrer avec ce filtre disparaît. *@
         <div class="completion-chapters">
-            @foreach (var chapter in SectionChapters())
+            @foreach (var place in CompletionGames.SortPlaces(SectionPlaces(), placeOrder))
             {
-                var visible = chapter.Steps.Where(Shown).ToList();
+                var visible = place.Steps.Where(Shown).ToList();
                 if (visible.Count > 0)
                 {
-                    @Chapter(chapter.Index, chapter.Zone, chapter.Steps, visible)
+                    @Chapter(place, visible)
                 }
             }
         </div>
@@ -162,10 +176,11 @@ else if (view is not null)
 
 @code {
     /// <summary>Un lieu : sa ligne (bouton qui le déplie, avancement de tout le lieu, barre), puis ses étapes s'il est ouvert.</summary>
-    private RenderFragment Chapter(int index, string zone, List<CompletionStep> steps, List<CompletionStep> visible) => __builder =>
+    private RenderFragment Chapter(CompletionPlace place, List<CompletionStep> visible) => __builder =>
     {
+        var (index, zone, steps) = place;
         var open = openChapters.Contains(index);
-        var done = steps.Count(s => s.Done);
+        var done = place.Done;
                 <div class="completion-chapter @(open ? "open" : "")">
                     <div class="completion-chapter-head">
                         <button type="button" class="completion-chapter-toggle" aria-expanded="@(open ? "true" : "false")"
@@ -255,6 +270,8 @@ else if (view is not null)
     [SupplyParameterFromQuery(Name = "section")] private string? SectionFromQuery { get; set; }
     [SupplyParameterFromQuery(Name = "filtre")] private string? FilterFromQuery { get; set; }
     [SupplyParameterFromQuery(Name = "ouverts")] private string? OpenFromQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "tri")] private string? SortFromQuery { get; set; }
+    [SupplyParameterFromQuery(Name = "ordre")] private string? OrderFromQuery { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
     private bool Visitor => Pseudo is not null;
@@ -268,17 +285,18 @@ else if (view is not null)
     private bool confirmDelete;
     private HashSet<int> openChapters = [];
     private CompletionStepsView? stepsView; // réglage du compte qui regarde ; null : pas encore lu
+    private CompletionPlaceOrder defaultPlaceOrder; // tri des lieux par défaut du compte qui regarde
+    private CompletionPlaceOrder placeOrder; // tri des lieux affiché : celui de l'adresse, sinon celui du compte
     private string viewerId = "";
 
     /// <summary>
-    /// Lieux (chapitres, onglets) de la section dans leur ordre, avec leur rang (celui de l'adresse « ?ouverts= ») ; le
-    /// filtre n'en change pas les rangs.
+    /// Lieux (chapitres, onglets) de la section dans l'ordre de l'aventure, avec leur rang (celui de l'adresse
+    /// « ?ouverts= ») ; ni le filtre ni le tri n'en changent les rangs.
     /// </summary>
-    private List<(int Index, string Zone, List<CompletionStep> Steps)> SectionChapters() =>
-        [.. SectionSteps.GroupBy(s => s.Zone).Select((g, i) => (i, g.Key, g.ToList()))];
+    private List<CompletionPlace> SectionPlaces() => CompletionGames.Places(SectionSteps);
 
     /// <summary>Tous les lieux de la section sont ouverts (« Tout déplier » n'a plus rien à faire).</summary>
-    private bool AllOpen => SectionChapters().TrueForAll(c => openChapters.Contains(c.Index));
+    private bool AllOpen => SectionPlaces().TrueForAll(c => openChapters.Contains(c.Index));
 
     /// <summary>Étapes affichées : toutes, celles qui manquent (ratées comprises) ou celles qui sont faites.</summary>
     private enum Filter { All, Missing, Done }
@@ -353,12 +371,16 @@ else if (view is not null)
         section = CompletionSections.FromSlug(SectionFromQuery, Sections());
         openChapters = [.. (OpenFromQuery ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries)
             .Select(n => int.TryParse(n, out var i) ? i : -1).Where(i => i >= 0)];
-        // Le réglage est celui du joueur connecté, même chez un autre joueur : sa façon de lire une page.
+        // Les réglages sont ceux du joueur connecté, même chez un autre joueur : sa façon de lire une page. Lus une seule
+        // fois (un changement d'adresse ne les relit pas).
         if (stepsView is null)
         {
             viewerId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
-            stepsView = (await Preferences.SortsAsync(viewerId)).CompletionView;
+            var preferences = await Preferences.SortsAsync(viewerId);
+            stepsView = preferences.CompletionView;
+            defaultPlaceOrder = preferences.CompletionPlaces;
         }
+        placeOrder = SiteSorts.CompletionPlaceFromQuery(new(SortFromQuery, OrderFromQuery)) ?? defaultPlaceOrder;
         filter = FilterSlugs.FirstOrDefault(f => f.Value == FilterFromQuery) is { Value: not null } found ? found.Key : Filter.All;
     }
 
@@ -394,7 +416,7 @@ else if (view is not null)
     }
 
     /// <summary>Ouvre tous les lieux de la section, filtre ou pas (les rangs ne changent pas avec lui).</summary>
-    private void OpenAll() => SetOpenChapters(SectionChapters().Select(c => c.Index));
+    private void OpenAll() => SetOpenChapters(SectionPlaces().Select(c => c.Index));
 
     private void CloseAll() => SetOpenChapters([]);
 
@@ -404,6 +426,23 @@ else if (view is not null)
         var list = string.Join(",", open);
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("ouverts", list.Length == 0 ? null : list), replace: true);
     }
+
+    /// <summary>Critère de tri des lieux choisi, gardé dans l'adresse (le sens ne change pas).</summary>
+    private void PlaceSortChosen(ChangeEventArgs e) => ApplyPlaceOrder(placeOrder with
+    {
+        By = SiteSorts.CompletionPlaceChoices.FirstOrDefault(c => c.Slug == e.Value?.ToString(), SiteSorts.CompletionPlaceChoices[0]).By,
+    });
+
+    /// <summary>Inverse le sens du tri des lieux.</summary>
+    private void TogglePlaceOrder() => ApplyPlaceOrder(placeOrder with { Descending = !placeOrder.Descending });
+
+    /// <summary>
+    /// Tri des lieux gardé dans l'adresse : rien pour celui du compte, sinon critère et sens en entier (« ?tri=defaut ») ;
+    /// les lieux ouverts restent ouverts (leurs rangs sont ceux de l'aventure).
+    /// </summary>
+    private void ApplyPlaceOrder(CompletionPlaceOrder order) =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(
+            SiteSorts.AddressFor(SiteSorts.CompletionPlaceQuery(order), SiteSorts.CompletionPlaceQuery(defaultPlaceOrder))), replace: true);
 
     /// <summary>Liste ou grille : appliqué tout de suite, enregistré dans le compte qui regarde.</summary>
     private async Task SetStepsView(CompletionStepsView value)

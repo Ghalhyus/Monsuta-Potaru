@@ -663,6 +663,14 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   ✗). Bulle (`title`) : texte entier, précision comprise, et « raté : plus faisable dans cette partie ».
 - Découpage pour SonarCloud (complexité de chaque `RenderFragment`) : `Chapter` (ligne d'un lieu), `ChapterSteps`
   (liste ou grille), `StepItem` / `StepTile` (une étape).
+- **Tri des lieux** (2026-12-04, choix de l'utilisateur) : « Trier par » Par défaut / Complétion (`#placeSort`) et ↑ / ↓,
+  comme la vue générale ; dans l'adresse (`?tri=defaut|completion`, `?ordre=desc`), sinon le tri du compte qui regarde
+  (`SortPreferences.CompletionPlaces`, ligne « Lieux d'une section » des « Tris par défaut »). Lieux : `CompletionPlace`
+  (`CompletionGames.Places`), triés par `CompletionGames.SortPlaces` : par défaut l'ordre de l'aventure ou son exact
+  inverse ; par complétion la part exacte d'étapes faites de **tout** le lieu (filtre ou pas ; `CompareShares`, 1 / 3 =
+  2 / 6), à égalité dans l'ordre de l'aventure dans les deux sens. Le rang (`Index`, celui de `?ouverts=`) ne change pas
+  avec le tri : un lieu ouvert le reste. Le tri ne touche que les lieux (étapes dans l'ordre de l'aventure) ; pas de tri
+  pour le Pokédex. Garde le tri au changement de section.
 
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
@@ -898,4 +906,6 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   (`?ouverts=0,5`, rangs des lieux de la section, vidé au changement de section) ; **Tout déplier / Tout replier** ; un
   lieu sans étape à montrer avec le filtre disparaît. Étapes en **liste** ou en **grille** de cases (vertes si faites,
   rouges si ratées ; image du Pokémon et précision dans la case), réglage du compte qui regarde (« Préférences »), chez
-  soi comme chez les autres.
+  soi comme chez les autres. **Tri des lieux** : par défaut (ordre de l'aventure) ou par complétion (part d'étapes faites
+  de tout le lieu, égalités dans l'ordre de l'aventure), ↑ / ↓ ; dans l'adresse (`?tri=`, `?ordre=desc`), sinon le tri
+  par défaut du compte qui regarde ; les lieux ouverts le restent.

@@ -19,6 +19,9 @@ public readonly record struct LivingDexOrder(LivingDexSort By = LivingDexSort.Ge
 /// <summary>Tri de la vue générale des complétions : par génération croissante par défaut.</summary>
 public readonly record struct CompletionOrder(CompletionSort By = CompletionSort.Generation, bool Descending = false);
 
+/// <summary>Tri des lieux d'une section, sur la page d'une complétion : dans l'ordre de l'aventure par défaut.</summary>
+public readonly record struct CompletionPlaceOrder(CompletionPlaceSort By = CompletionPlaceSort.Default, bool Descending = false);
+
 /// <summary>Tri de la vue générale des rubans : par ordre d'ajout (le premier suivi d'abord) par défaut.</summary>
 public readonly record struct RibbonOrder(RibbonSort By = RibbonSort.Arrival, bool Descending = false);
 
@@ -31,8 +34,8 @@ public readonly record struct RibbonOrder(RibbonSort By = RibbonSort.Arrival, bo
 public enum BattleLayout { Stacked, SideBySide, Hybrid }
 
 /// <summary>
-/// Affichage des étapes d'une complétion : une par ligne (par défaut), ou en grille de cases. Pour l'instant sur la
-/// complétion All the Mons seulement (essai avant de l'étendre aux autres complétions).
+/// Affichage des étapes d'une complétion : une par ligne (par défaut), ou en grille de cases ; toutes les sections sauf
+/// le Pokédex (sa grille d'images).
 /// </summary>
 public enum CompletionStepsView { List, Grid }
 
@@ -44,7 +47,8 @@ public readonly record struct SortQuery(string? Tri, string? Ordre)
 }
 
 /// <summary>
-/// Les tris de l'inventaire, de « Ma collection » et des vues générales des living dex, des complétions et des rubans : leurs noms dans l'adresse
+/// Les tris de l'inventaire, de « Ma collection », des vues générales des living dex, des complétions et des rubans, et
+/// des lieux de la page d'une complétion : leurs noms dans l'adresse
 /// (« ?tri= », « ?ordre= »), leurs libellés, et la lecture d'une adresse. Une valeur inconnue (adresse ou formulaire
 /// trafiqués) donne le premier critère et le sens par défaut, jamais une erreur.
 /// </summary>
@@ -93,6 +97,12 @@ public static class SiteSorts
         (CompletionSort.Completion, "completion", "Complétion"),
     ];
 
+    public static readonly IReadOnlyList<(CompletionPlaceSort By, string Slug, string Label)> CompletionPlaceChoices =
+    [
+        (CompletionPlaceSort.Default, "defaut", "Par défaut"),
+        (CompletionPlaceSort.Completion, "completion", "Complétion"),
+    ];
+
     public static readonly IReadOnlyList<(RibbonSort By, string Slug, string Label)> RibbonChoices =
     [
         (RibbonSort.Arrival, "ajout", "Ajout"),
@@ -112,6 +122,7 @@ public static class SiteSorts
     public static string Slug(CollectionSortBy by) => CollectionCompactChoices.First(c => c.By == by).Slug;
     public static string Slug(LivingDexSort by) => LivingDexChoices.First(c => c.By == by).Slug;
     public static string Slug(CompletionSort by) => CompletionChoices.First(c => c.By == by).Slug;
+    public static string Slug(CompletionPlaceSort by) => CompletionPlaceChoices.First(c => c.By == by).Slug;
     public static string Slug(RibbonSort by) => RibbonChoices.First(c => c.By == by).Slug;
     public static string Slug(BattleLayout layout) => BattleLayoutChoices.First(c => c.Layout == layout).Slug;
     public static string Slug(CompletionStepsView view) => CompletionViewChoices.First(c => c.View == view).Slug;
@@ -188,6 +199,13 @@ public static class SiteSorts
 
     public static SortQuery CompletionQuery(CompletionOrder order) => new(Slug(order.By), order.Descending ? "desc" : null);
 
+    /// <summary>Tri des lieux de la page d'une complétion lu dans l'adresse ; null si elle n'en dit rien.</summary>
+    public static CompletionPlaceOrder? CompletionPlaceFromQuery(SortQuery query) => query.IsEmpty
+        ? null
+        : new CompletionPlaceOrder(CompletionPlaceChoices.FirstOrDefault(c => c.Slug == query.Tri, CompletionPlaceChoices[0]).By, query.Ordre == "desc");
+
+    public static SortQuery CompletionPlaceQuery(CompletionPlaceOrder order) => new(Slug(order.By), order.Descending ? "desc" : null);
+
     // ---------- Rubans : « ordre=desc » pour décroissant ----------
 
     /// <summary>Tri de la vue générale des rubans lu dans l'adresse ; null si elle n'en dit rien.</summary>
@@ -209,13 +227,14 @@ public static class SiteSorts
 
 /// <summary>
 /// Tris par défaut d'un compte (« Mon compte » → « Préférences ») : un par onglet de l'inventaire, celui de « Ma
-/// collection » et ceux des vues générales des living dex, des complétions et des rubans. Ils s'appliquent quand l'adresse ne précise pas de tri, sur les
+/// collection », ceux des vues générales des living dex, des complétions et des rubans, et celui des lieux de la page
+/// d'une complétion (<see cref="CompletionPlaces"/>). Ils s'appliquent quand l'adresse ne précise pas de tri, sur les
 /// pages du joueur comme sur celles des autres joueurs qu'il consulte. S'y ajoute la disposition des écrans d'un combat
 /// (<see cref="Battle"/>) et son mode agrandi (<see cref="BattleEnlarged"/>), et l'affichage des étapes d'une complétion
 /// (<see cref="CompletionView"/>), et les Pokémon au repos des échecs (<see cref="ChessIdle"/>) et leur contraste élevé
 /// (<see cref="ChessContrast"/>), et le mode compact des vues générales des living dex (<see cref="LivingDexCompact"/>) et
 /// des complétions (<see cref="CompletionCompact"/>). Rangés en JSON dans <see cref="ApplicationUser.SortPreferences"/>, avec les noms de l'adresse :
-/// <c>{"inventaire":{"ct":{"tri":"nom"}},"collection":{"tri":"nom","ordre":"desc"},"rubans":{"tri":"completion"},"combat":"cote","combatAgrandi":true,"completionVue":"grille","echecsRepos":false,"echecsContraste":true,"livingdexCompact":true,"completionCompact":true}</c>.
+/// <c>{"inventaire":{"ct":{"tri":"nom"}},"collection":{"tri":"nom","ordre":"desc"},"completionLieux":{"tri":"completion"},"rubans":{"tri":"completion"},"combat":"cote","combatAgrandi":true,"completionVue":"grille","echecsRepos":false,"echecsContraste":true,"livingdexCompact":true,"completionCompact":true}</c>.
 /// </summary>
 public sealed record SortPreferences
 {
@@ -226,6 +245,10 @@ public sealed record SortPreferences
     public CollectionSort Collection { get; init; }
     public LivingDexOrder LivingDex { get; init; }
     public CompletionOrder Completion { get; init; }
+
+    /// <summary>Lieux d'une section sur la page d'une complétion (sauf le Pokédex).</summary>
+    public CompletionPlaceOrder CompletionPlaces { get; init; }
+
     public RibbonOrder Ribbons { get; init; }
     public BattleLayout Battle { get; init; } = SiteSorts.DefaultBattleLayout;
 
@@ -267,6 +290,7 @@ public sealed record SortPreferences
         public StoredSort? Collection { get; set; }
         public StoredSort? Livingdex { get; set; }
         public StoredSort? Completion { get; set; }
+        public StoredSort? CompletionLieux { get; set; }
         public StoredSort? Rubans { get; set; }
         public string? Combat { get; set; }
         public bool? CombatAgrandi { get; set; }
@@ -296,6 +320,7 @@ public sealed record SortPreferences
             Collection = Collection == default ? null : StoredSort.From(SiteSorts.CollectionQuery(Collection)),
             Livingdex = LivingDex == default ? null : StoredSort.From(SiteSorts.LivingDexQuery(LivingDex)),
             Completion = Completion == default ? null : StoredSort.From(SiteSorts.CompletionQuery(Completion)),
+            CompletionLieux = CompletionPlaces == default ? null : StoredSort.From(SiteSorts.CompletionPlaceQuery(CompletionPlaces)),
             Rubans = Ribbons == default ? null : StoredSort.From(SiteSorts.RibbonQuery(Ribbons)),
             Combat = Battle == SiteSorts.DefaultBattleLayout ? null : SiteSorts.Slug(Battle),
             CombatAgrandi = BattleEnlarged ? true : null,
@@ -306,7 +331,7 @@ public sealed record SortPreferences
             CompletionCompact = CompletionCompact ? true : null,
         };
         return stored.Inventaire is null && stored.Collection is null && stored.Livingdex is null && stored.Completion is null
-            && stored.Rubans is null && stored.Combat is null && stored.CombatAgrandi is null && stored.CompletionVue is null
+            && stored.CompletionLieux is null && stored.Rubans is null && stored.Combat is null && stored.CombatAgrandi is null && stored.CompletionVue is null
             && stored.EchecsRepos is null && stored.EchecsContraste is null && stored.LivingdexCompact is null
             && stored.CompletionCompact is null
             ? null
@@ -340,6 +365,7 @@ public sealed record SortPreferences
             Collection = stored.Collection is { } c ? SiteSorts.CollectionFromQuery(c.ToQuery()) ?? default : default,
             LivingDex = stored.Livingdex is { } l ? SiteSorts.LivingDexFromQuery(l.ToQuery()) ?? default : default,
             Completion = stored.Completion is { } p ? SiteSorts.CompletionFromQuery(p.ToQuery()) ?? default : default,
+            CompletionPlaces = stored.CompletionLieux is { } z ? SiteSorts.CompletionPlaceFromQuery(z.ToQuery()) ?? default : default,
             Ribbons = stored.Rubans is { } r ? SiteSorts.RibbonFromQuery(r.ToQuery()) ?? default : default,
             Battle = SiteSorts.BattleLayoutFrom(stored.Combat),
             BattleEnlarged = stored.CombatAgrandi == true,

@@ -23,6 +23,7 @@ public sealed class SortPreferencesTests : IDisposable
         Collection = new(CollectionSortBy.Dex, Reversed: true),
         LivingDex = new(LivingDexSort.Completion, Descending: true),
         Completion = new(CompletionSort.Completion),
+        CompletionPlaces = new(CompletionPlaceSort.Completion, Descending: true),
         Ribbons = new(RibbonSort.Completion),
     };
 
@@ -30,7 +31,7 @@ public sealed class SortPreferencesTests : IDisposable
     public void Json_KeepsEverySort_AndOnlyWhatDiffersFromTheSite()
     {
         var json = Sample().ToJson();
-        Assert.Equal("""{"inventaire":{"ct":{"tri":"nom"},"baies":{"tri":"quantite","ordre":"desc"}},"collection":{"tri":"pokedex","ordre":"desc"},"livingdex":{"tri":"completion","ordre":"desc"},"completion":{"tri":"completion"},"rubans":{"tri":"completion"}}""", json);
+        Assert.Equal("""{"inventaire":{"ct":{"tri":"nom"},"baies":{"tri":"quantite","ordre":"desc"}},"collection":{"tri":"pokedex","ordre":"desc"},"livingdex":{"tri":"completion","ordre":"desc"},"completion":{"tri":"completion"},"completionLieux":{"tri":"completion","ordre":"desc"},"rubans":{"tri":"completion"}}""", json);
         var read = SortPreferences.FromJson(json);
         Assert.Equal(new ItemSort(ItemSortBy.Name), read.InventoryFor(ItemCategory.Machines));
         Assert.Equal(new ItemSort(ItemSortBy.Quantity, true), read.InventoryFor(ItemCategory.Berries));
@@ -38,6 +39,7 @@ public sealed class SortPreferencesTests : IDisposable
         Assert.Equal(new CollectionSort(CollectionSortBy.Dex, true), read.Collection);
         Assert.Equal(new LivingDexOrder(LivingDexSort.Completion, true), read.LivingDex);
         Assert.Equal(new CompletionOrder(CompletionSort.Completion), read.Completion);
+        Assert.Equal(new CompletionPlaceOrder(CompletionPlaceSort.Completion, true), read.CompletionPlaces);
         Assert.Equal(new RibbonOrder(RibbonSort.Completion), read.Ribbons);
         Assert.Null(SortPreferences.Default.ToJson()); // tout d'origine : colonne vide
     }
@@ -47,7 +49,7 @@ public sealed class SortPreferencesTests : IDisposable
     [InlineData("")]
     [InlineData("pas du json")]
     [InlineData("null")]
-    [InlineData("""{"inventaire":{"inconnu":{"tri":"nom"},"ct":null},"collection":{"tri":"pirate"}}""")]
+    [InlineData("""{"inventaire":{"inconnu":{"tri":"nom"},"ct":null},"collection":{"tri":"pirate"},"completionLieux":{"tri":"pirate"}}""")]
     public void Json_UnreadableOrUnknown_GivesTheSiteSorts(string? json)
     {
         var read = SortPreferences.FromJson(json);
@@ -55,6 +57,7 @@ public sealed class SortPreferencesTests : IDisposable
         Assert.Equal(default, read.Collection);
         Assert.Equal(default, read.LivingDex);
         Assert.Equal(default, read.Completion);
+        Assert.Equal(default, read.CompletionPlaces);
         Assert.Equal(BattleLayout.Hybrid, read.Battle);
         Assert.False(read.BattleEnlarged);
     }

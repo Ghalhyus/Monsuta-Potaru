@@ -251,6 +251,8 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             ["ordre-livingdex"] = "desc",
             ["tri-completion"] = "completion",
             ["ordre-completion"] = "desc",
+            ["tri-completion-lieux"] = "completion",
+            ["ordre-completion-lieux"] = "desc",
             ["tri-rubans"] = "completion",
         });
         var saved = Parser.ParseDocument(sorts);
@@ -262,12 +264,16 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal("completion", saved.QuerySelector("select[name=tri-livingdex] option[selected]")?.GetAttribute("value"));
         Assert.Equal("completion", saved.QuerySelector("select[name=tri-completion] option[selected]")?.GetAttribute("value"));
         Assert.Equal("desc", saved.QuerySelector("select[name=ordre-completion] option[selected]")?.GetAttribute("value"));
+        Assert.Equal("completion", saved.QuerySelector("select[name=tri-completion-lieux] option[selected]")?.GetAttribute("value"));
+        Assert.Equal("desc", saved.QuerySelector("select[name=ordre-completion-lieux] option[selected]")?.GetAttribute("value"));
         Assert.Equal("completion", saved.QuerySelector("select[name=tri-rubans] option[selected]")?.GetAttribute("value"));
         var (_, reset) = await Submit(browser, "/Account/Manage/Preferences", "sorts", new Dictionary<string, string> { ["Action"] = "reset" });
         var original = Parser.ParseDocument(reset);
         Assert.Contains("Tris d'origine rétablis.", original.QuerySelector(".alert")?.TextContent ?? reset);
         Assert.Equal("arrivee", original.QuerySelector("select[name=tri-collection] option[selected]")?.GetAttribute("value"));
         Assert.Equal("desc", original.QuerySelector("select[name=ordre-collection] option[selected]")?.GetAttribute("value")); // les plus récents d'abord
+        Assert.Equal("defaut", original.QuerySelector("select[name=tri-completion-lieux] option[selected]")?.GetAttribute("value"));
+        Assert.Equal("asc", original.QuerySelector("select[name=ordre-completion-lieux] option[selected]")?.GetAttribute("value"));
 
         // Préférences : disposition et mode agrandi des écrans d'un combat, dans leur propre formulaire (les tris n'y
         // touchent pas ; une disposition trafiquée donne celle d'origine, l'hybride ; case décochée : taille normale)

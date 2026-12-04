@@ -283,6 +283,102 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public void SortPlaces_ByExactShare_AdventureOrderOnTies_InBothDirections()
+    {
+        // Lieux dans l'ordre de l'aventure : A 1 / 3, B 2 / 6 (égal à A), C 0 / 2, D 2 / 2
+        static CompletionStep Step(string zone, bool done) =>
+            new(CompletionSection.Story, zone, null, zone, done ? CompletionState.Done : CompletionState.Missing, 0, 0);
+        var steps = new List<CompletionStep>();
+        foreach (var (zone, done, total) in new[] { ("A", 1, 3), ("B", 2, 6), ("C", 0, 2), ("D", 2, 2) })
+            steps.AddRange(Enumerable.Range(0, total).Select(i => Step(zone, i < done)));
+        var places = CompletionGames.Places(steps);
+        Assert.Equal([0, 1, 2, 3], places.Select(p => p.Index));
+        Assert.Equal([1, 2, 0, 2], places.Select(p => p.Done));
+        Assert.Equal(0, CompletionPlace.CompareShares(places[0], places[1]));
+
+        static string Order(IEnumerable<CompletionPlace> p) => string.Concat(p.Select(x => x.Zone));
+        var shuffled = new[] { places[3], places[1], places[0], places[2] };
+        Assert.Equal("ABCD", Order(CompletionGames.SortPlaces(shuffled, new())));
+        Assert.Equal("DCBA", Order(CompletionGames.SortPlaces(shuffled, new(Descending: true))));
+        Assert.Equal("CABD", Order(CompletionGames.SortPlaces(shuffled, new(CompletionPlaceSort.Completion))));
+        Assert.Equal("DABC", Order(CompletionGames.SortPlaces(shuffled, new(CompletionPlaceSort.Completion, true))));
+
+        // Adresse : une valeur inconnue (trafiquée) donne l'ordre de l'aventure ; rien dans l'adresse : null (celui du compte)
+        Assert.Null(SiteSorts.CompletionPlaceFromQuery(new(null, null)));
+        Assert.Equal(new CompletionPlaceOrder(CompletionPlaceSort.Completion, true), SiteSorts.CompletionPlaceFromQuery(new("completion", "desc")));
+        Assert.Equal(new CompletionPlaceOrder(), SiteSorts.CompletionPlaceFromQuery(new("pirate", "pirate")));
+        Assert.Equal(new SortQuery("defaut", "desc"), SiteSorts.CompletionPlaceQuery(new(Descending: true)));
+    }
+
+    [Fact]
+    public async Task Page_PlacesSorted_FromTheAddressOrTheViewersAccount()
+    {
+        var id = await RedCompletion();
+        static List<string> Places(IRenderedComponent<CompletionPage> cut) =>
+            [.. cut.FindAll(".completion-chapter-toggle").Select(b => b.TextContent.Replace("▸", "").Replace("▾", "").Trim())];
+        static double Share(AngleSharp.Dom.IElement head)
+        {
+            var parts = head.QuerySelector(".completion-chapter-count")!.TextContent.Split(" / ");
+            return double.Parse(parts[0]) / double.Parse(parts[1]);
+        }
+
+        // Par défaut : l'ordre de l'aventure, croissant
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Argenta");
+        var adventure = Places(cut);
+        Assert.Equal("defaut", cut.Find("#placeSort").GetAttribute("value"));
+        Assert.Equal("↑", cut.Find("#placeSort + button").TextContent);
+
+        // Par complétion : choisi dans la liste, gardé dans l'adresse (le sens ne change pas)
+        await cut.Find("#placeSort").ChangeAsync(new() { Value = "completion" });
+        Assert.Contains("tri=completion", Navigation.Uri);
+        Assert.DoesNotContain("ordre=", Navigation.Uri);
+        await cut.Find("#placeSort + button").ClickAsync(new());
+        Assert.Contains("ordre=desc", Navigation.Uri);
+
+        // Par complétion croissante : les moins avancés d'abord ; décroissante : l'inverse, à égalité dans l'ordre de l'aventure
+        Navigation.NavigateTo($"completion/{id}?section=objets&tri=completion");
+        var ascending = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        ascending.WaitForText("Bourg Palette");
+        var shares = ascending.FindAll(".completion-chapter-head").Select(Share).ToList();
+        Assert.Equal(shares.Order(), shares);
+        Assert.True(shares[0] < shares[^1]);
+        Navigation.NavigateTo($"completion/{id}?section=objets&tri=completion&ordre=desc");
+        var descending = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        descending.WaitForText("Bourg Palette");
+        Assert.Equal(shares.OrderDescending(), descending.FindAll(".completion-chapter-head").Select(Share));
+        Assert.Equal("↓", descending.Find("#placeSort + button").TextContent);
+
+        // Un lieu ouvert le reste quel que soit le tri (rang de l'aventure)
+        Navigation.NavigateTo($"completion/{id}?ouverts=0&tri=defaut&ordre=desc");
+        var reversed = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        reversed.WaitForText("Argenta");
+        Assert.Equal(Enumerable.Reverse(adventure), Places(reversed));
+        var first = reversed.FindAll(".completion-chapter").Single(c => c.ClassList.Contains("open"));
+        Assert.Contains(adventure[0], first.TextContent);
+
+        // Sans tri dans l'adresse : celui du compte qui regarde ; le choisir à nouveau vide l'adresse
+        SetSorts("sacha", new SortPreferences { CompletionPlaces = new(CompletionPlaceSort.Default, true) });
+        Navigation.NavigateTo($"completion/{id}");
+        var fromAccount = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        fromAccount.WaitForText("Argenta");
+        Assert.Equal(Enumerable.Reverse(adventure), Places(fromAccount));
+        await fromAccount.Find("#placeSort + button").ClickAsync(new());
+        Assert.Contains("tri=defaut", Navigation.Uri); // croissant : plus celui du compte, écrit en entier
+        Navigation.NavigateTo($"completion/{id}?tri=defaut");
+        var ascendingAgain = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        ascendingAgain.WaitForText("Argenta");
+        await ascendingAgain.Find("#placeSort + button").ClickAsync(new());
+        Assert.DoesNotContain("tri=", Navigation.Uri);
+
+        // Le Pokédex n'a pas de tri
+        Navigation.NavigateTo($"completion/{id}?section=pokedex");
+        var dex = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        dex.WaitForText("#151");
+        Assert.Empty(dex.FindAll("#placeSort"));
+    }
+
+    [Fact]
     public async Task AllTheMons_CreatedOnAStoredWorld_QuestsAndAdvancements()
     {
         var stored = await Db.StoredSaves().AddAsync("sacha", "Kantalia.zip", CobblemonTests.World());

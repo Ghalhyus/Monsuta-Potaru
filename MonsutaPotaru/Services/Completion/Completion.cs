@@ -20,6 +20,28 @@ public enum CompletionSort
     Completion,
 }
 
+/// <summary>Tri des lieux d'une section, sur la page d'une complétion (le Pokédex n'en a pas).</summary>
+public enum CompletionPlaceSort
+{
+    /// <summary>Dans l'ordre de l'aventure (celui des tables, ou du livre de quêtes).</summary>
+    Default,
+    /// <summary>Par part d'étapes faites ; à égalité, dans l'ordre de l'aventure.</summary>
+    Completion,
+}
+
+/// <summary>
+/// Un lieu d'une section (chapitre ou onglet pour All the Mons) : son rang dans l'ordre de l'aventure (celui de l'adresse
+/// « ?ouverts= »), son nom et toutes ses étapes.
+/// </summary>
+public sealed record CompletionPlace(int Index, string Zone, List<CompletionStep> Steps)
+{
+    public int Done => Steps.Count(s => s.Done);
+
+    /// <summary>Compare les parts d'étapes faites en fractions exactes (1 / 3 et 2 / 6 sont égales).</summary>
+    public static int CompareShares(CompletionPlace a, CompletionPlace b) =>
+        ((long)a.Done * b.Steps.Count).CompareTo((long)b.Done * a.Steps.Count);
+}
+
 /// <summary>État d'une étape : faite, à faire, ou ratée (plus faisable dans cette partie ; elle compte quand même).</summary>
 public enum CompletionState { Missing, Done, Missed }
 
@@ -254,6 +276,28 @@ public static class CompletionGames
         return [.. byGame.Order(Comparer<CompletionSummary>.Create((a, b) => descending
             ? CompletionProgress.CompareAverages(b.Progress, a.Progress)
             : CompletionProgress.CompareAverages(a.Progress, b.Progress)))];
+    }
+
+    /// <summary>
+    /// Lieux d'une section (chapitres, onglets pour All the Mons) dans l'ordre de l'aventure, avec leur rang : celui de
+    /// l'adresse « ?ouverts= », qui ne change ni avec le filtre ni avec le tri.
+    /// </summary>
+    public static List<CompletionPlace> Places(IEnumerable<CompletionStep> sectionSteps) =>
+        [.. sectionSteps.GroupBy(s => s.Zone).Select((g, i) => new CompletionPlace(i, g.Key, g.ToList()))];
+
+    /// <summary>
+    /// Lieux dans l'ordre choisi : par défaut, l'ordre de l'aventure ou son exact inverse ; par complétion, la part exacte
+    /// d'étapes faites (toutes, filtre ou pas), à égalité dans l'ordre de l'aventure (dans les deux sens).
+    /// </summary>
+    public static List<CompletionPlace> SortPlaces(IEnumerable<CompletionPlace> places, CompletionPlaceOrder order)
+    {
+        var byAdventure = places.OrderBy(p => p.Index).ToList();
+        if (order.By == CompletionPlaceSort.Default)
+            return order.Descending ? [.. byAdventure.OrderByDescending(p => p.Index)] : byAdventure;
+        // Order est stable : à égalité, l'ordre de l'aventure reste.
+        return [.. byAdventure.Order(Comparer<CompletionPlace>.Create((a, b) => order.Descending
+            ? CompletionPlace.CompareShares(b, a)
+            : CompletionPlace.CompareShares(a, b)))];
     }
 
     /// <summary>Jeux possibles pour cette sauvegarde (Rouge ou Bleu, Or ou Argent, Diamant ou Perle : PKHeX ne les distingue pas).</summary>

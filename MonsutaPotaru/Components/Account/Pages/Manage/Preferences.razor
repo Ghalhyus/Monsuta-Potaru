@@ -50,6 +50,8 @@
                 <Block Title="Complétion">
                     @SortRow(CompletionKey, "Sauvegardes suivies", CompletionOptions, SiteSorts.CompletionQuery(saved.Completion))
                     <p class="form-text">Par complétion : la moyenne des sections, comme le pourcentage de chaque carte.</p>
+                    @SortRow(CompletionPlaceKey, "Lieux d'une section", CompletionPlaceOptions, SiteSorts.CompletionPlaceQuery(saved.CompletionPlaces))
+                    <p class="form-text">Par défaut : l'ordre de l'aventure. Par complétion : la part d'étapes faites de chaque lieu.</p>
                 </Block>
                 <Block Title="Rubans" Class="mb-0">
                     @SortRow(RibbonKey, "Pokémon suivis", RibbonOptions, SiteSorts.RibbonQuery(saved.Ribbons))
@@ -176,12 +178,14 @@
 </Block>
 
 @code {
-    private const string CollectionKey = "collection", LivingDexKey = "livingdex", CompletionKey = "completion", RibbonKey = "rubans";
+    private const string CollectionKey = "collection", LivingDexKey = "livingdex", CompletionKey = "completion", RibbonKey = "rubans",
+        CompletionPlaceKey = "completion-lieux";
 
     private static readonly IReadOnlyList<(string Slug, string Label)> ItemOptions = [.. SiteSorts.ItemChoices.Select(c => (c.Slug, c.Label))];
     private static readonly IReadOnlyList<(string Slug, string Label)> CollectionOptions = [.. SiteSorts.CollectionChoices.Select(c => (c.Slug, c.Label))];
     private static readonly IReadOnlyList<(string Slug, string Label)> LivingDexOptions = [.. SiteSorts.LivingDexChoices.Select(c => (c.Slug, c.Label))];
     private static readonly IReadOnlyList<(string Slug, string Label)> CompletionOptions = [.. SiteSorts.CompletionChoices.Select(c => (c.Slug, c.Label))];
+    private static readonly IReadOnlyList<(string Slug, string Label)> CompletionPlaceOptions = [.. SiteSorts.CompletionPlaceChoices.Select(c => (c.Slug, c.Label))];
     private static readonly IReadOnlyList<(string Slug, string Label)> RibbonOptions = [.. SiteSorts.RibbonChoices.Select(c => (c.Slug, c.Label))];
 
     private string? message;
@@ -243,7 +247,7 @@
             ? saved with
             {
                 Inventory = SortPreferences.Default.Inventory, Collection = default, LivingDex = default, Completion = default,
-                Ribbons = default,
+                CompletionPlaces = default, Ribbons = default,
             }
             : saved with
         {
@@ -251,6 +255,7 @@
             Collection = SiteSorts.CollectionFromQuery(Posted(CollectionKey)) ?? default,
             LivingDex = SiteSorts.LivingDexFromQuery(Posted(LivingDexKey)) ?? default,
             Completion = SiteSorts.CompletionFromQuery(Posted(CompletionKey)) ?? default,
+            CompletionPlaces = SiteSorts.CompletionPlaceFromQuery(Posted(CompletionPlaceKey)) ?? default,
             Ribbons = SiteSorts.RibbonFromQuery(Posted(RibbonKey)) ?? default,
         };
         var result = await PreferenceStore.SetSortsAsync(user.Id, sorts);
