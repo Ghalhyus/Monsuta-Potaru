@@ -27,6 +27,17 @@ public sealed record PokemonView(
     public bool HasLegality { get; init; } = true;
 }
 
+/// <summary>Nom d'un Pokémon dans la bulle d'une case.</summary>
+public static class PokemonLabel
+{
+    /// <summary>« surnom (espèce) N.niveau » ; « Œuf » pour un œuf, qui ne dit rien de son contenu.</summary>
+    public static string Of(bool isEgg, string nickname, string speciesName, int level) =>
+        isEgg ? EggName : $"{nickname} ({speciesName}) N.{level}";
+
+    /// <summary>Nom d'un œuf, partout sur le site.</summary>
+    public const string EggName = "Œuf";
+}
+
 /// <summary>Traduit un PKM de PKHeX en informations lisibles.</summary>
 public sealed partial class PokemonInfo
 {
@@ -109,7 +120,7 @@ public sealed partial class PokemonInfo
     private static string DisplayName(PKM pk, string speciesName)
     {
         if (pk.IsEgg)
-            return "Œuf";
+            return PokemonLabel.EggName;
         return pk.IsNicknamed ? pk.Nickname : speciesName;
     }
 

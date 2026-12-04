@@ -12,7 +12,7 @@ public readonly record struct CollectionGroupKey(ushort Species, bool Eggs = fal
 /// pastilles. Les dates, positions et identifiants extrêmes servent à le placer comme son premier Pokémon dans le tri.
 /// </summary>
 /// <param name="FirstId">Plus petit identifiant : celui du Pokémon quand le dossier n'en contient qu'un.</param>
-/// <param name="SpriteSpecies">Espèce dont on montre l'image (pour les œufs : celle du premier œuf, comme dans la grille).</param>
+/// <param name="SpriteSpecies">Espèce dont on montre l'image (sans effet pour les œufs : l'image de l'œuf).</param>
 public sealed record CollectionGroup(CollectionGroupKey Key, int Count, string SpeciesName, string SortName,
     DateTime Newest, DateTime Oldest, int FirstPosition, int LastPosition, int FirstId, int LastId, ushort SpriteSpecies)
 {

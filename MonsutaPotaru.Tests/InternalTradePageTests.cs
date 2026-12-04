@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MonsutaPotaru.Components.Pages;
+using MonsutaPotaru.Services;
 using PKHeX.Core;
 
 namespace MonsutaPotaru.Tests;
@@ -227,5 +228,6 @@ public sealed class InternalTradePageTests : PageTestContext
         var eggButton = cut.FindAll(".trade-candidate").Single(b => b.TextContent.Contains("Œuf"));
         Assert.True(eggButton.HasAttribute("disabled"));
         Assert.Contains("garderait seulement des œufs", eggButton.GetAttribute("title"));
+        Assert.Equal(PokemonSprites.EggUrl, eggButton.QuerySelector("img")!.GetAttribute("src")); // l'image de l'œuf, pas celle d'Évoli
     }
 }

@@ -18,6 +18,9 @@ public static partial class PokemonSprites
     /// <summary>Dossier des images, dans wwwroot.</summary>
     private const string ImagesFolder = "images";
 
+    /// <summary>Image de tous les œufs, Manaphy compris : celle de l'espèce, de la forme ou chromatique trahirait le contenu.</summary>
+    public const string EggUrl = "images/pokemon/oeuf.png";
+
     /// <summary>Sous-dossier des images chromatiques (« chromatique/ »), vide pour les autres.</summary>
     private static string ShinyFolder(bool shiny) => shiny ? "chromatique/" : "";
 
@@ -170,23 +173,22 @@ public static partial class PokemonSprites
         Url(p.Species, p.Form, (EntityContext)p.Context, p.Gender == 1, p.HeldItem ?? 0, p.IsShiny, p.IsEgg);
 
     /// <summary>
-    /// Image d'un Pokémon. Un œuf garde l'image de son espèce (comme avant les formes). <paramref name="context"/> donne
-    /// les noms des formes (ils changent d'un jeu à l'autre : Pikachu Cosplayeur en 6e génération, casquettes ensuite).
+    /// Image d'un Pokémon ; un œuf a celle de tous les œufs (<see cref="EggUrl"/>). <paramref name="context"/> donne les
+    /// noms des formes (ils changent d'un jeu à l'autre : Pikachu Cosplayeur en 6e génération, casquettes ensuite).
     /// </summary>
     public static string Url(ushort species, byte form, EntityContext context, bool female, int heldItem, bool shiny, bool egg = false)
     {
+        if (egg)
+            return EggUrl;
         var folder = ShinyFolder(shiny);
-        if (!egg)
-        {
-            var (shown, names) = MegaForm(species, form, heldItem) is { } mega ? (mega, MegaContext) : (form, context);
-            // Même la forme 0 : l'image de l'espèce est celle de la forme par défaut de PokéAPI, pas toujours la même que
-            // celle de PKHeX (Prismillon : Bocage chez PokéAPI, Blizzard chez PKHeX).
-            if (FormName(species, shown, names) is { } name
-                && Candidates(name).Select(slug => $"{folder}{species}-{slug}.png").FirstOrDefault(_files.Contains) is { } file)
-                return $"images/pokemon/{file}";
-            if (female && shown == 0 && _files.Contains($"{folder}femelle/{species}.png"))
-                return $"images/pokemon/{folder}femelle/{species}.png";
-        }
+        var (shown, names) = MegaForm(species, form, heldItem) is { } mega ? (mega, MegaContext) : (form, context);
+        // Même la forme 0 : l'image de l'espèce est celle de la forme par défaut de PokéAPI, pas toujours la même que
+        // celle de PKHeX (Prismillon : Bocage chez PokéAPI, Blizzard chez PKHeX).
+        if (FormName(species, shown, names) is { } name
+            && Candidates(name).Select(slug => $"{folder}{species}-{slug}.png").FirstOrDefault(_files.Contains) is { } file)
+            return $"images/pokemon/{file}";
+        if (female && shown == 0 && _files.Contains($"{folder}femelle/{species}.png"))
+            return $"images/pokemon/{folder}femelle/{species}.png";
         return $"images/pokemon/{folder}{species}.png";
     }
 

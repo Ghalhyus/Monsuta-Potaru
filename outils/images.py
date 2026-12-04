@@ -4,7 +4,7 @@ Rassemble les images servies par le site, dans MonsutaPotaru/wwwroot/images/ :
 - pokemon/<numéro d'espèce>.png, pokemon/<numéro>-<forme>.png (formes régionales, Méga-Évolutions, Primo-Résurgences,
   Gigamax, Zarbi... sous le nom de forme de PokéAPI : 19-alola.png, 6-mega-x.png), pokemon/femelle/<numéro>.png (espèces
   dont la femelle est différente), les mêmes en chromatique sous pokemon/chromatique/, pokemon/inconnu.png en
-  remplacement (images et liste des formes de PokéAPI) ;
+  remplacement, pokemon/oeuf.png pour tous les œufs (images et liste des formes de PokéAPI) ;
 - objets/<numéro d'objet>.png (numéros de PKHeX, ceux du site), objets/ct-<type>.png pour les CT et DT (une par type de
   capacité), objets/inconnu.png pour les objets sans image ;
 - donjon/ : sprites animés façon Donjon Mystère de SpriteCollab (PMD Collab, https://sprites.pmdcollab.org), animations
@@ -113,7 +113,7 @@ def pokemon_jobs():
     fichiers de PokéAPI : une image absente est simplement sautée (voir fetch).
     """
     species = len(lines("other/en/text_Species_en.txt")) - 1  # la ligne 0 est « Egg »
-    jobs = {"pokemon/inconnu.png": f"{POKEAPI}/pokemon/0.png"}
+    jobs = {"pokemon/inconnu.png": f"{POKEAPI}/pokemon/0.png", "pokemon/oeuf.png": f"{POKEAPI}/pokemon/egg.png"}
     folders = {"": "pokemon", DOSSIER_CHROMATIQUE: "pokemon/shiny"}  # dossier du site → dossier de PokéAPI
     for number in range(1, species + 1):
         for mine, theirs in folders.items():

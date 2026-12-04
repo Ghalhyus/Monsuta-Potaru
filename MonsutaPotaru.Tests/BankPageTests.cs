@@ -286,6 +286,41 @@ public sealed class BankPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task AnEgg_InTheSaveAndInTheBank_ShowsOnlyAnEgg()
+    {
+        // Un œuf chromatique de Minidraco dans la sauvegarde, un autre au stockage interne
+        var sav = new PKHeX.Core.SAV5B2W2 { OT = "Ludo" };
+        sav.SetBoxSlotAtIndex(SaveSessionTests.CreatePk5(25, 20), 0, 0);
+        sav.SetBoxSlotAtIndex(SaveSessionTests.CreateEgg(147, "Ludo"), 0, 1);
+        using (var db = Db.NewContext())
+        {
+            db.BankPokemon.Add(BankService.CreateEntry(Services.GetRequiredService<PokemonInfo>(),
+                SaveSessionTests.CreateEgg(147, "sacha", 1), "sacha", DateTime.UtcNow));
+            db.SaveChanges();
+        }
+        var cut = await RenderWithSave(sav.Write().ToArray());
+
+        foreach (var find in new Func<AngleSharp.Dom.IElement>[] { () => SaveSlots(cut)[1], () => BankSlots(cut)[0] })
+        {
+            var slot = find(); // relue à chaque tour : la fiche refermée a redessiné la page
+            Assert.Equal((PokemonSprites.EggUrl, "Œuf"), (slot.QuerySelector("img")!.GetAttribute("src"), slot.GetAttribute("title")));
+            Assert.Null(slot.QuerySelector(".lvl"));
+            Assert.Null(slot.QuerySelector(".shiny"));
+            await slot.DoubleClickAsync(new());
+            Assert.DoesNotContain("Minidraco", cut.Find(".collection-dialog").TextContent);
+            Assert.DoesNotContain("Nature", cut.Find(".collection-dialog").TextContent);
+            await cut.Click("Fermer");
+        }
+
+        // Déposé : « Œuf » dans la colonne de droite aussi
+        await SaveSlots(cut)[1].ClickAsync(new());
+        await cut.Click("Déposer (1)");
+        cut.WaitForText("1 dépôt ajouté");
+        Assert.Matches(@"^Œuf \(vient de .+, case 2\)$", Assert.Single(PendingSlots(cut)).GetAttribute("title"));
+        Assert.DoesNotContain("Minidraco", cut.Markup);
+    }
+
+    [Fact]
     public async Task Commit_SecondClickWhileCommitting_IsIgnored()
     {
         // La première validation reste bloquée à son enregistrement, tant que le test ne la libère pas.

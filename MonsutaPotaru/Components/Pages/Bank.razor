@@ -87,7 +87,7 @@
                         var pk = SlotAt(currentBox, slot);
                         var locked = Session.IsLocked(currentBox, slot);
                         <PokemonSlot Sprite="@pk?.Sprite"
-                                     Title="@(pk is null ? "" : $"{pk.Name} N.{pk.Level}")"
+                                     Title="@(pk?.Label ?? "")"
                                      Level="@(pk?.Level ?? 0)"
                                      Shiny="@(pk?.Shiny ?? false)"
                                      Locked="@locked"
@@ -155,9 +155,9 @@
                         @* Incompatible avec la sauvegarde chargée : grisé, ni sélectionnable ni glissable, un clic donne la raison. *@
                         var problem = Incompatibility(e);
                         <PokemonSlot Sprite="@PokemonSprites.Url(e)"
-                                     Title="@($"{e.Nickname} ({e.SpeciesName}) N.{e.Level}{(problem is null ? "" : " — ne peut pas aller dans cette sauvegarde")}")"
-                                     Level="e.Level"
-                                     Shiny="e.IsShiny"
+                                     Title="@BankSlotTitle(e, problem)"
+                                     Level="ShownLevel(e)"
+                                     Shiny="ShownShiny(e)"
                                      Locked="@(problem is not null)"
                                      Pending="@Session.IsPendingWithdrawal(e.Id)"
                                      Selected="@selectedBankIds.Contains(e.Id)"
@@ -314,8 +314,30 @@
 
     private PokemonView Describe(PKM pk) => Info.Describe(pk);
 
-    /// <summary>Ce qu'affiche une case de la sauvegarde, qu'elle vienne d'un jeu ou de Minecraft.</summary>
-    private sealed record SaveSlotView(string Sprite, string Name, int Level, bool Shiny, Func<PokemonView> Describe);
+    /// <summary>
+    /// Ce qu'affiche une case de la sauvegarde, qu'elle vienne d'un jeu ou de Minecraft. Un œuf : l'image de l'œuf, « Œuf »,
+    /// ni niveau (0) ni étoile.
+    /// </summary>
+    private sealed record SaveSlotView(string Sprite, string Name, int Level, bool Shiny, Func<PokemonView> Describe, bool IsEgg = false)
+    {
+        /// <summary>Bulle de la case : « espèce N.niveau », « Œuf » pour un œuf.</summary>
+        public string Label => IsEgg ? Name : $"{Name} N.{Level}";
+    }
+
+    /// <summary>Case d'un Pokémon d'une sauvegarde (jeu de Nintendo).</summary>
+    private SaveSlotView SlotView(PKM pk) => pk.IsEgg
+        ? new(PokemonSprites.EggUrl, PokemonLabel.EggName, 0, false, () => Describe(pk), IsEgg: true)
+        : new(PokemonSprites.Url(pk), SpeciesFr(pk), pk.CurrentLevel, pk.IsShiny, () => Describe(pk));
+
+    /// <summary>Bulle d'un Pokémon du stockage interne (« Œuf » pour un œuf), et pourquoi il est grisé.</summary>
+    private static string BankSlotTitle(BankPokemon e, string? problem) =>
+        PokemonLabel.Of(e.IsEgg, e.Nickname, e.SpeciesName, e.Level) + (problem is null ? "" : " — ne peut pas aller dans cette sauvegarde");
+
+    /// <summary>Niveau affiché dans la case : aucun pour un œuf.</summary>
+    private static int ShownLevel(BankPokemon e) => e.IsEgg ? 0 : e.Level;
+
+    /// <summary>Étoile chromatique dans la case : jamais pour un œuf.</summary>
+    private static bool ShownShiny(BankPokemon e) => e.IsShiny && !e.IsEgg;
 
     private SaveSlotView? SlotAt(int box, int slot)
     {
@@ -324,7 +346,7 @@
             PokemonView View() => Info.Describe(mon, BankService.TrainerName(mon, Session.Minecraft!, userName));
             return new(PokemonSprites.Url(mon), View().SpeciesName, mon.Level, mon.IsShiny, View);
         }
-        return Session.GetSlot(box, slot) is { } pk ? new(PokemonSprites.Url(pk), SpeciesFr(pk), pk.CurrentLevel, pk.IsShiny, () => Describe(pk)) : null;
+        return Session.GetSlot(box, slot) is { } pk ? SlotView(pk) : null;
     }
 
     // ---------- Modifications en attente ----------
@@ -341,7 +363,7 @@
             return new(new(PokemonSprites.Url(mon), View().SpeciesName, mon.Level, mon.IsShiny, View), from, () => UndoDeposit(d));
         }
         var pk = d.Pokemon!;
-        return new(new(PokemonSprites.Url(pk), SpeciesFr(pk), pk.CurrentLevel, pk.IsShiny, () => Describe(pk)), from, () => UndoDeposit(d));
+        return new(SlotView(pk), from, () => UndoDeposit(d));
     }
 
     /// <summary>Le Pokémon retiré est déjà dans sa case de la sauvegarde : il se lit là.</summary>
@@ -379,7 +401,7 @@
 
     private RenderFragment PendingSlot(PendingView item) => __builder =>
     {
-        var label = $"{item.Pokemon.Name} N.{item.Pokemon.Level} ({item.Where})";
+        var label = $"{item.Pokemon.Label} ({item.Where})";
         <div class="pending-item">
             <PokemonSlot Sprite="@item.Pokemon.Sprite" Title="@label" Level="item.Pokemon.Level" Shiny="item.Pokemon.Shiny"
                          OnDoubleClick="() => ShowCard(item.Pokemon.Describe())" />

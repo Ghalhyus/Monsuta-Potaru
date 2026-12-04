@@ -255,10 +255,10 @@ else
         await OnPick.InvokeAsync(item);
     }
 
-    /// <summary>Bulle d'un Pokémon : surnom, espèce, niveau, sa sauvegarde et sa place, et pourquoi il est grisé.</summary>
+    /// <summary>Bulle d'un Pokémon : surnom, espèce, niveau (« Œuf » pour un œuf), sa sauvegarde et sa place, et pourquoi il est grisé.</summary>
     private static string SlotTitle(BankListItem item, StoredSaveInfo? stored, string? problem)
     {
-        var title = $"{item.Nickname} ({item.SpeciesName}) N.{item.Level}";
+        var title = item.Label;
         if (stored is not null)
             title += $" — {stored.Label} · {item.Location}";
         return problem is null ? title : $"{title} — {problem}";

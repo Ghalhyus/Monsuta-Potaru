@@ -23,6 +23,20 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Dépôt / 
   `CreatePk5(espèce, niveau, dresseur, n°)` (PID propre au dresseur, stable : les tests de la 3DS renvoient des fichiers
   identiques) ou changer le PID (`CollectionCapacityTests.AddBankPokemon`).
 
+## Œufs : rien de leur contenu
+- Comme dans les jeux, un œuf ne montre rien de ce qu'il contient, à personne (propriétaire compris) : l'image de l'œuf
+  (`PokemonSprites.EggUrl`, voir `images.md`), « Œuf » (`PokemonLabel.EggName`), ni espèce, ni niveau, ni sexe, ni
+  étoile chromatique.
+- Grille (« Ma collection », `CollectionPicker` de la GTS et des rubans) : `BankService.ListItem` rend un `BankListItem`
+  sans espèce (vide), niveau 0 (pas de « N. ») ni chromatique ; bulle `BankListItem.Label` (`PokemonLabel.Of`).
+- « Dépôt / Retrait » : cases de la sauvegarde et colonne d'attente par `Bank.SlotView` (`SaveSlotView.IsEgg`), cases du
+  stockage interne par `BankSlotTitle`, `ShownLevel`, `ShownShiny`.
+- Fiche (`PokemonCard`, pour toutes les pages) : « Œuf », format, légalité, dresseur et jeu d'origine seulement ; ni
+  nature, talent, objet ni attaques. Le fichier `.pkX` téléchargé s'appelle « Œuf.pk5 » (pas de numéro d'espèce).
+- Les données restent complètes en base (`SpeciesName`, `Level`...) : on cache à l'affichage, au plus près des services.
+  Échanges : voir `multijoueurs.md`. Tests : `CollectionPageTests.AnEgg_ShowsTheEggSprite_AndHidesWhatItContains`,
+  `BankPageTests.AnEgg_InTheSaveAndInTheBank_ShowsOnlyAnEgg` (œuf chromatique de test : `SaveSessionTests.CreateEgg`).
+
 ## Mode compact (dossiers par espèce)
 - `BankService.GetGroupsAsync` : un `GROUP BY` (espèce, œuf) sur la requête filtrée ; l'ordre des dossiers est calculé en
   mémoire (`CollectionGroup.Order`), au plus un millier de lignes. Le contenu d'un dossier : `GetRangeAsync` avec
@@ -181,7 +195,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 
 Interrupteur « Mode compact » (`?compact=1`, désactivé par défaut) : un dossier par **espèce**, toutes formes réunies,
 image de la forme de base non chromatique, nombre de Pokémon en bas à droite ; une espèce à un seul Pokémon garde une
-case normale ; tous les œufs dans un dossier « Œufs », toujours à la fin. Recherche, origine et pastilles s'appliquent
+case normale ; tous les œufs dans un dossier « Œufs » (image de l'œuf), toujours à la fin. Recherche, origine et pastilles s'appliquent
 d'abord ; dossiers et contenu suivent le tri (placés comme leur premier Pokémon). Tri en plus, en mode compact seulement :
 **Quantité** (`?tri=quantite`), les dossiers les plus nombreux d'abord (inversable), à égalité par numéro de Pokédex
 croissant, leur contenu par arrivée ; pas proposé dans les préférences ; en quittant le mode compact (ou par un lien sans
@@ -200,3 +214,10 @@ glisser-déposer, puis à la validation), ajout ou mise à jour d'une sauvegarde
 jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 ₽, payés par une sauvegarde choisie (journal de l'inventaire). Valeurs dans
 `Services/CollectionCapacity.cs`. La jauge (`CollectionGauge`) a la même couleur dans tous les thèmes : verte sous 80 %,
 jaune de 80 à 95 %, rouge au-delà.
+
+## Œufs : règles en bref
+
+Ajouté le 2026-12-04. Comme dans les jeux, un œuf ne dit rien de son contenu, à personne, propriétaire compris : partout
+sur le site, l'image de l'œuf (la même pour tous, Manaphy compris, jamais chromatique) et « Œuf », sans espèce, niveau,
+sexe ni étoile ; sa fiche ne montre que le format, la légalité, le dresseur et le jeu d'origine ; son fichier `.pkX`
+s'appelle « Œuf ». La recherche et les filtres ne le trouvent pas par son espèce. Détails : « Œufs : rien de leur contenu ».

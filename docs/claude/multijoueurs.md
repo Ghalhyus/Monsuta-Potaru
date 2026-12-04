@@ -42,8 +42,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
 - Empreinte d'un candidat : `TradeService.FingerprintOf` (identité `PokemonFingerprint` + SHA-256 des données stockées,
   `BankService.StoredData`). L'identité seule (PID et ID de dresseur) laissait passer un autre Pokémon mis à la même
   place par une mise à jour de la sauvegarde pendant l'échange.
-- Un œuf de l'ami n'a pas d'image (`TradeCandidate.SpriteUrl` null, `Shared/TradeSprite.razor` dessine un œuf) : celle de
-  son espèce, chromatique ou non, révélait ce qu'il contient.
+- Un œuf a l'image de l'œuf (`TradeCandidate.SpriteUrl` = `PokemonSprites.EggUrl`, comme partout : voir `collection.md`,
+  « Œufs ») : celle de son espèce, chromatique ou non, révélait ce qu'il contient. L'animation d'échange garde son œuf
+  dessiné en CSS (`.trade-show-egg`).
 - Amitié revérifiée à l'envoi de la demande (`Propose` relit la paire par `SavePairsAsync`, comme `Rematch`) ; de même
   pour les combats ; les échecs relisent la liste d'amis (`Invite`). Une page ouverte avant un retrait d'ami gardait sa liste.
 - Pages de jeu en direct (échanges, combats, échecs, cache-cache) : la page quitte la partie en étant jetée (`Dispose`),
@@ -247,7 +248,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   sauvegardes de l'autre (`TradeService.SavePairsAsync`), et de nouveau à l'envoi de la demande (de même pour les
   combats et les échecs). Demande valable 10 minutes, un échange à la fois.
 - Chacun choisit le Pokémon qu'il **reçoit** (équipe et boîtes, hors cases verrouillées, œufs compris), parmi ceux que sa
-  sauvegarde accepte (`SaveFile.IsCompatiblePKM` après conversion) ; un œuf de l'ami s'affiche sans l'image de son espèce.
+  sauvegarde accepte (`SaveFile.IsCompatiblePKM` après conversion) ; un œuf de l'ami s'affiche avec l'image de l'œuf.
   Validation par les deux, chacun de l'offre que sa page affiche (ignorée si l'autre vient d'en changer). Recherche et pastilles de
   « Ma collection » au-dessus des Pokémon de l'ami (voir « Filtres de « Ma collection » »).
 - **Échange** : chaque Pokémon prend la place de l'autre, au format de l'autre jeu, avec le joueur comme dresseur actuel

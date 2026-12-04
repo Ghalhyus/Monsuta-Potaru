@@ -8,8 +8,14 @@ namespace MonsutaPotaru.Services;
 /// <param name="StoredSaveId">Renseigné pour un Pokémon d'une sauvegarde stockée (lecture seule).</param>
 /// <param name="Location">Place dans la sauvegarde stockée (« Équipe 1 », « Boîte 2, case 5 », « Pension 1 »).</param>
 /// <param name="IsMinecraft">Pokémon de Minecraft (Cobblemon) : ni GTS, ni rubans (voir <see cref="BankService.IsCobblemon"/>).</param>
+/// <remarks>Un œuf ne dit rien de son contenu : ni espèce (vide), ni niveau (0), ni chromatique, l'image de l'œuf.</remarks>
 public sealed record BankListItem(int Id, ushort Species, string SpeciesName, string Nickname, byte Level, bool IsShiny, bool IsEgg, bool IsLegal, int? StoredSaveId,
-    string SpriteUrl, string? Location = null, bool IsMinecraft = false);
+    string SpriteUrl, string? Location = null, bool IsMinecraft = false)
+{
+    /// <summary>Bulle de sa case : « surnom (espèce) N.niveau », « Œuf » pour un œuf.</summary>
+    public string Label => PokemonLabel.Of(IsEgg, Nickname, SpeciesName, Level);
+}
+
 
 /// <summary>
 /// Filtre de « Ma collection » : tout, la banque seule, ou une sauvegarde stockée ; <paramref name="Criteria"/> ajoute les
@@ -111,7 +117,8 @@ public sealed class BankService(
 
     /// <summary>Case d'un Pokémon dans la grille (sans ses octets).</summary>
     private static readonly System.Linq.Expressions.Expression<Func<BankPokemon, BankListItem>> ListItem = p =>
-        new BankListItem(p.Id, p.Species, p.SpeciesName, p.Nickname, p.Level, p.IsShiny, p.IsEgg, p.IsLegal, p.StoredSaveId,
+        new BankListItem(p.Id, p.Species, p.IsEgg ? "" : p.SpeciesName, p.Nickname, p.IsEgg ? (byte)0 : p.Level, p.IsShiny && !p.IsEgg,
+            p.IsEgg, p.IsLegal, p.StoredSaveId,
             PokemonSprites.Url(p.Species, p.Form, (EntityContext)p.Context, p.Gender == 1, p.HeldItem ?? 0, p.IsShiny, p.IsEgg), p.Location,
             p.Extension == CobblemonPokemon.Extension);
 

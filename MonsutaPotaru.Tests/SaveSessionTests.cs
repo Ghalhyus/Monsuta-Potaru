@@ -31,6 +31,16 @@ public class SaveSessionTests
         return pk;
     }
 
+    /// <summary>Œuf chromatique de <paramref name="species"/> (niveau 1), de <paramref name="ot"/> (n° <paramref name="index"/>).</summary>
+    internal static PK5 CreateEgg(ushort species, string ot, int index = 0)
+    {
+        var egg = CreatePk5(species, 1, ot, index);
+        egg.IsEgg = true;
+        egg.SetIsShiny(true);
+        egg.RefreshChecksum();
+        return egg;
+    }
+
     internal static PK5 CreatePk5(ushort species, byte level)
     {
         var pk = new PK5

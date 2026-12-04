@@ -347,8 +347,7 @@ public sealed class TradeServiceTests : IDisposable
 
         // Sacha choisit parmi les Pokémon d'Ondine : l'œuf ne dit ni son espèce (Minidraco), ni s'il est chromatique.
         var shown = (await _trades.CandidatesAsync("ondine", ondineSave, "sacha", sachaSave)).Single(c => c.IsEgg);
-        Assert.Null(shown.SpriteUrl);
-        Assert.Equal(("Œuf", "", false), (shown.Name, shown.SpeciesName, shown.IsShiny));
+        Assert.Equal(("Œuf", "", false, PokemonSprites.EggUrl), (shown.Name, shown.SpeciesName, shown.IsShiny, shown.SpriteUrl));
     }
 
     [Fact]

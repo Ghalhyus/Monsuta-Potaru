@@ -723,8 +723,6 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .trade-candidate.selected { border-color: var(--bs-primary); box-shadow: 0 0 0 .2rem rgba(var(--bs-primary-rgb), .25); }
 .trade-candidate:disabled { cursor: default; opacity: .7; }
 .trade-candidate img, .trade-pokemon-sprite { width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated; }
-.trade-egg { width: 56px; height: 56px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
-.trade-egg .trade-show-egg { display: block; }
 /* Recherche de « Ma collection » au-dessus des Pokémon à choisir (échanges, équipe de combat). */
 .pokemon-picker-search { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin-bottom: .75rem; }
 .pokemon-picker-search > input { max-width: 20rem; }

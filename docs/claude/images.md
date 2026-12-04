@@ -19,6 +19,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Mise en li
 ## Noms des fichiers
 - `pokemon/<numéro d'espèce>.png`, `<numéro>-<forme>.png` (nom de forme de PokéAPI), `femelle/`, et les mêmes sous
   `pokemon/chromatique/`.
+- `pokemon/oeuf.png` (`egg.png` de PokéAPI, ajouté le 2026-12-04) : l'image de **tous** les œufs
+  (`PokemonSprites.EggUrl`, rendue par `PokemonSprites.Url(..., egg: true)`), Manaphy compris, jamais chromatique :
+  l'image de l'espèce, d'une forme ou chromatique trahirait le contenu (voir `collection.md`, « Œufs »).
 - `objets/<numéro d'objet>.png` (numéros de PKHeX, ceux de `SaveBag`), `ct-<type>.png`.
 - Un `inconnu.png` par dossier, affiché en remplacement (attribut `data-remplacement`, géré par `wwwroot/js/app.js` ;
   jamais de `onerror`) ; composant `ItemSprite` pour les objets.
@@ -59,7 +62,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 Partout, l'image suit la **forme**, la **femelle** quand elle diffère, le chromatique ; un Pokémon qui tient sa
 **Méga-Gemme** (ou Kyogre / Groudon leur orbe) est montré méga-évolué (jamais Méga-Rayquaza, sans gemme). Une forme sans
 image à elle prend celle de l'espèce (liste dans `PokemonSpritesTests`). Images Gigamax rassemblées mais pas encore
-utilisées. Détails : `docs/claude/images.md`.
+utilisées. Un **œuf** a toujours l'image de l'œuf (`pokemon/oeuf.png`), quelle que soit son espèce, Manaphy compris, et
+jamais chromatique. Détails : `docs/claude/images.md`.
 
 ## Images des objets : règles en bref
 

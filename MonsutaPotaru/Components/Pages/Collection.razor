@@ -303,10 +303,10 @@ else
         }
     }
 
-    /// <summary>Bulle d'un Pokémon : surnom, espèce, niveau, et sa sauvegarde s'il y est.</summary>
+    /// <summary>Bulle d'un Pokémon : surnom, espèce, niveau (« Œuf » pour un œuf), et sa sauvegarde s'il y est.</summary>
     private string SlotTitle(BankListItem item, StoredSaveInfo? stored)
     {
-        var title = $"{item.Nickname} ({item.SpeciesName}) N.{item.Level}";
+        var title = item.Label;
         if (stored is null)
             return title;
         return $"{title} — sauvegarde {(Visitor ? stored.Label : stored.LabelAndFile)}";
@@ -607,8 +607,12 @@ else
     {
         if (!CanDownload)
             return; // pas de copie des Pokémon d'un autre joueur ; lecture seule pour les sauvegardes stockées
-        await Download($"{selected!.Species:000} - {selected.Nickname}.{selected.Extension}", selected.Data);
+        await Download($"{FileName(selected!)}.{selected!.Extension}", selected.Data);
     }
+
+    /// <summary>Nom du fichier .pkX : « 025 - Pikachu » ; « Œuf » seul (le numéro trahirait l'espèce).</summary>
+    private static string FileName(BankPokemon pokemon) =>
+        pokemon.IsEgg ? PokemonLabel.EggName : $"{pokemon.Species:000} - {pokemon.Nickname}";
 
     private async Task Download(string fileName, byte[] data)
     {

@@ -33,6 +33,43 @@ public sealed class CollectionPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task AnEgg_ShowsTheEggSprite_AndHidesWhatItContains()
+    {
+        using (var db = Db.NewContext()) // un œuf chromatique de Minidraco
+        {
+            db.BankPokemon.Add(BankService.CreateEntry(Services.GetRequiredService<PokemonInfo>(),
+                SaveSessionTests.CreateEgg(147, "sacha"), "sacha", DateTime.UtcNow));
+            db.SaveChanges();
+        }
+        JSInterop.SetupVoid("downloadFileFromStream", _ => true);
+        var cut = Render<Collection>();
+        cut.WaitForAssertion(() => Assert.Single(Slots(cut)));
+
+        // Dans la grille : l'image de l'œuf, « Œuf » dans la bulle, ni niveau ni étoile
+        var slot = Slots(cut)[0];
+        Assert.Equal((PokemonSprites.EggUrl, "Œuf"), (slot.QuerySelector("img")!.GetAttribute("src"), slot.GetAttribute("title")));
+        Assert.Null(slot.QuerySelector(".lvl"));
+        Assert.Null(slot.QuerySelector(".shiny"));
+
+        // Sa fiche : comme dans les jeux, le dresseur et le jeu d'origine, rien de ce qu'il contient
+        await slot.ClickAsync(new());
+        cut.WaitForText("Fermer");
+        var card = cut.Find(".pokemon-card");
+        Assert.Equal(PokemonSprites.EggUrl, card.QuerySelector("img")!.GetAttribute("src"));
+        Assert.Contains("Œuf", card.TextContent);
+        Assert.Contains("Dresseur", card.TextContent);
+        Assert.Contains("Jeu d'origine", card.TextContent);
+        foreach (var hidden in new[] { "Minidraco", "N.", "★", "♂", "♀", "Nature", "Talent", "Objet", "Attaques" })
+            Assert.DoesNotContain(hidden, card.TextContent);
+        Assert.DoesNotContain("Minidraco", cut.Markup);
+
+        // Le fichier téléchargé ne trahit pas l'espèce par son nom
+        await cut.Click("Télécharger le fichier");
+        var download = Assert.Single(JSInterop.Invocations, i => i.Identifier == "downloadFileFromStream");
+        Assert.Equal("Œuf.pk5", download.Arguments[0]);
+    }
+
+    [Fact]
     public async Task Columns_FromTheSlider_StayWithinTheLimits()
     {
         AddToBank("sacha", 25, 133, 1);

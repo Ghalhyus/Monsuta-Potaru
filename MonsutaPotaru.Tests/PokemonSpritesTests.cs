@@ -27,7 +27,9 @@ public sealed class PokemonSpritesTests
         Assert.Equal("25-starter.png", Url(25, 8, EntityContext.Gen7b)); // Pikachu partenaire (Let's Go)
         Assert.Equal("666-icy-snow.png", Url(666)); // Prismillon : forme 0 de PKHeX (Blizzard), pas celle de PokéAPI
         Assert.Equal("666.png", Url(666, 6)); // Bocage : l'image de l'espèce chez PokéAPI
-        Assert.Equal("19.png", Url(19, 1, EntityContext.Gen7, egg: true)); // un œuf garde l'image de l'espèce
+        // Un œuf : son image à lui, quelle que soit l'espèce (ni forme, ni sexe, ni chromatique : rien ne trahit le contenu)
+        Assert.Equal("oeuf.png", Url(19, 1, EntityContext.Gen7, egg: true));
+        Assert.Equal("oeuf.png", Url(490, female: true, shiny: true, egg: true));
     }
 
     [Fact]

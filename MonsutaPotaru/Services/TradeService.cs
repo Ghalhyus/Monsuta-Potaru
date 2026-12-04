@@ -15,13 +15,14 @@ public readonly record struct TradeSlot(int Box, int Slot)
 /// <summary>
 /// Pokémon qu'une sauvegarde peut recevoir de l'autre : de quoi l'afficher, sa place, et son empreinte
 /// (<see cref="TradeService.FingerprintOf"/>) pour vérifier au moment de l'échange qu'il n'a pas changé entre-temps.
-/// <see cref="SpriteUrl"/> : null pour un œuf (son image révélerait l'espèce, et s'il est chromatique).
+/// <see cref="SpriteUrl"/> : l'image de l'œuf pour un œuf (celle de l'espèce révélerait ce qu'il contient, et s'il est
+/// chromatique).
 /// </summary>
 /// <param name="Problem">Échange interne : pourquoi ce Pokémon ne peut pas être choisi avec celui déjà choisi en face
 /// (une équipe qui garderait seulement des œufs) ; null s'il peut l'être.</param>
 /// <param name="Traits">Ce que regardent la recherche et les filtres de « Ma collection » au-dessus de la grille.</param>
 public sealed record TradeCandidate(TradeSlot Slot, string Fingerprint, ushort Species, string Name, string SpeciesName, int Level,
-    bool IsEgg, bool IsShiny, string? SpriteUrl, string Location, PokemonFilterTraits Traits, string? Problem = null);
+    bool IsEgg, bool IsShiny, string SpriteUrl, string Location, PokemonFilterTraits Traits, string? Problem = null);
 
 /// <summary>Deux sauvegardes qui peuvent échanger (<see cref="TradeFamily.CanTradeWith"/>) : la mienne et celle de l'ami.</summary>
 public sealed record TradeSavePair(StoredSaveInfo Mine, StoredSaveInfo Theirs);
@@ -216,9 +217,9 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
                 continue;
             var view = info.Describe(pk);
             var location = slot.InParty ? $"Équipe {slot.Slot + 1}" : $"Boîte {slot.Box + 1}, case {slot.Slot + 1}";
-            candidates.Add(new TradeCandidate(slot, FingerprintOf(pk), pk.Species, pk.IsEgg ? "Œuf" : view.Nickname,
+            candidates.Add(new TradeCandidate(slot, FingerprintOf(pk), pk.Species, view.Nickname,
                 pk.IsEgg ? "" : view.SpeciesName, pk.IsEgg ? 0 : pk.CurrentLevel, pk.IsEgg, pk.IsShiny && !pk.IsEgg,
-                pk.IsEgg ? null : PokemonSprites.Url(pk), location, PokemonFilterTraits.Of(pk, view), problem(slot, pk)));
+                PokemonSprites.Url(pk), location, PokemonFilterTraits.Of(pk, view), problem(slot, pk)));
         }
         return candidates;
     }
