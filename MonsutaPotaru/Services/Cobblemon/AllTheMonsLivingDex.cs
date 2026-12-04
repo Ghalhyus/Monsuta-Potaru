@@ -30,6 +30,9 @@ public static class AllTheMonsLivingDex
 
     public static bool Is(LivingDexGame game) => game == LivingDexGame.AllTheMons;
 
+    /// <summary>Image d'une espèce du National (Pokédex de la complétion) : celle de sa case, propre au modpack pour Piglich et Creepyon.</summary>
+    public static string NationalSprite(ushort species) => NationalSprites.Value[species];
+
     public static IReadOnlyList<GlobalSlot> Slots(LivingDexMode mode) => mode switch
     {
         LivingDexMode.Complete => CompleteSlots.Value,
@@ -155,6 +158,9 @@ public static class AllTheMonsLivingDex
 
     private static readonly Lazy<IReadOnlyList<GlobalSlot>> NationalSlots =
         new(() => [.. GlobalLivingDex.Slots(LivingDexMode.National), .. CustomSpecies]);
+
+    private static readonly Lazy<Dictionary<ushort, string>> NationalSprites =
+        new(() => NationalSlots.Value.ToDictionary(s => s.Species, s => GlobalLivingDex.Sprite(s)));
 
     private static readonly Lazy<IReadOnlyList<GlobalSlot>> CompleteSlots =
         new(() => Merge(GlobalLivingDex.Slots(LivingDexMode.Complete).Where(InModpack).Concat(ModpackForms())));

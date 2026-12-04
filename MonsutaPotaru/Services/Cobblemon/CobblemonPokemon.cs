@@ -82,14 +82,17 @@ public sealed class CobblemonPokemon(NbtCompound nbt)
     /// Numéro de l'espèce pour le living dex All the Mons : le national, ou celui que le modpack donne à ses propres
     /// espèces (Piglich 9901, Creepyon 9902) ; 0 pour une espèce inconnue.
     /// </summary>
-    public ushort DexNumber
+    public ushort DexNumber => DexNumberOf(SpeciesId);
+
+    /// <summary>
+    /// Numéro d'une espèce d'après son identifiant (« cobblemon:fennekin », « allthemons:piglich ») : le national, ou celui
+    /// d'une espèce du modpack ; 0 si inconnue.
+    /// </summary>
+    public static ushort DexNumberOf(string speciesId)
     {
-        get
-        {
-            if (Species != 0)
-                return Species;
-            return CustomSpecies.TryGetValue(Key(WithoutNamespace(SpeciesId)), out var n) ? n : (ushort)0;
-        }
+        if (Lookup(SpeciesIds, speciesId) is var species and > 0)
+            return (ushort)species;
+        return CustomSpecies.TryGetValue(Key(WithoutNamespace(speciesId)), out var n) ? n : (ushort)0;
     }
 
     /// <summary>Espèces propres à All the Mons (mod « allthemons »), avec le numéro que le mod leur donne.</summary>

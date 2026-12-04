@@ -135,7 +135,7 @@ public sealed class CompletionServiceTests : IDisposable
         Assert.Equal("Quêtes annexes", CompletionSections.Name(CompletionSection.Quests));
         Assert.Equal(5, progress.Sections.Count); // pas de quêtes dans ces étapes : pas de section vide
         Assert.Equal("un cinquième", progress.Share);
-        Assert.Equal("moyenne des sections", progress.Basis);
+        Assert.Equal("moyenne des sections", CompletionProgress.Basis);
         Assert.Equal("Chaque section compte pour un cinquième du total.", progress.Weighting);
     }
 

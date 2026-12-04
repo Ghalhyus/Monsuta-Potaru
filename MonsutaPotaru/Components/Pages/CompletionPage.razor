@@ -13,8 +13,7 @@
 
 <PageTitle>@TabTitle</PageTitle>
 
-@* Une complétion : la progression globale (moyenne des sections ; All the Mons : toutes les étapes, chacune autant), un
-   bouton par section avec sa barre, puis les étapes de la section choisie, rangées par lieu dans l'ordre de l'aventure
+@* Une complétion : la progression globale (moyenne des sections), un bouton par section avec sa barre, puis les étapes de la section choisie, rangées par lieu dans l'ordre de l'aventure
    (All the Mons : par chapitre du livre de quêtes, par onglet des succès), repliés au départ, et en liste ou en grille de
    cases au choix ; le Pokédex garde sa grille d'images, comme un living dex. *@
 
@@ -45,7 +44,7 @@ else if (view is not null)
             <div class="d-flex align-items-center gap-2">
                 <strong>Total</strong>
                 <LivingDexProgress Owned="view.Progress.Tenths" Total="1000" Class="flex-grow-1"
-                                   ValueText="@($"{view.Progress.Percent}, {view.Progress.Basis}")" />
+                                   ValueText="@($"{view.Progress.Percent}, {CompletionProgress.Basis}")" />
             </div>
             <div class="small text-muted mt-1">@view.Progress.Weighting</div>
             @if (!Visitor)
@@ -149,7 +148,7 @@ else if (view is not null)
         <div class="livingdex-grid completion-dex">
             @foreach (var step in shown)
             {
-                var title = $"{step.Label} — {(step.Done ? "capturé" : "pas encore capturé")}";
+                var title = $"{step.Label} — {DexState(step)}";
                 <div class="livingdex-slot @(step.Done ? "" : "missing")" title="@title" aria-label="@title">
                     <img src="@Sprite(step)" alt="" loading="lazy" data-remplacement="@Fallback(step)" />
                     <span>#@step.Species.ToString("000")</span>
@@ -348,11 +347,26 @@ else if (view is not null)
         _ => "à faire",
     };
 
-    /// <summary>Sprite du jeu (celui de son living dex : Rouge / Bleu en couleurs du Super Game Boy...), forme comprise (Zarbi).</summary>
-    private string Sprite(CompletionStep step) => LivingDexGames.Sprite(view!.Game, new LivingDexSlot(step.Species, step.Form));
+    /// <summary>« capturé », « pas encore capturé » ; All the Mons : « vu, pas encore capturé » pour une espèce seulement vue.</summary>
+    private static string DexState(CompletionStep step)
+    {
+        if (step.Done)
+            return "capturé";
+        return step.Detail is null ? "pas encore capturé" : $"{step.Detail}, pas encore capturé";
+    }
+
+    /// <summary>
+    /// Sprite du jeu (celui de son living dex : Rouge / Bleu en couleurs du Super Game Boy...), forme comprise (Zarbi) ; All
+    /// the Mons : l'image de sa case du living dex (Piglich et Creepyon : celles du modpack).
+    /// </summary>
+    private string Sprite(CompletionStep step) => AllTheMonsLivingDex.Is(view!.Game.Game)
+        ? AllTheMonsLivingDex.NationalSprite(step.Species)
+        : LivingDexGames.Sprite(view.Game, new LivingDexSlot(step.Species, step.Form));
 
     /// <summary>Image de la collection, si celle du jeu manque.</summary>
-    private string Fallback(CompletionStep step) => LivingDexGames.Fallback(view!.Game, new LivingDexSlot(step.Species, step.Form));
+    private string Fallback(CompletionStep step) => AllTheMonsLivingDex.Is(view!.Game.Game)
+        ? AllTheMonsLivingDex.NationalSprite(step.Species)
+        : LivingDexGames.Fallback(view.Game, new LivingDexSlot(step.Species, step.Form));
 
     protected override async Task OnParametersSetAsync()
     {

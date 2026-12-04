@@ -108,8 +108,9 @@ Détails : `docs/claude/statistiques.md`.
   par Pokémon (dixièmes, arrondi vers le bas), complétion moyenne (moyenne exacte, même règle que les living dex),
   Pokémon complets.
 - **Complétion (100 %)** (onglet Défis) : moyenne des pourcentages globaux des complétions (un 0 % pour une sauvegarde
-  illisible), puis de chaque section **sur les seules complétions qui l'ont** (pas de quêtes annexes en 1re génération) ;
-  complétions à 100 %. Même comptage que la vue générale (`CompletionService.ListAsync`).
+  illisible), puis de chaque section **sur les seules complétions qui l'ont** (pas de quêtes annexes en 1re génération ;
+  le Pokédex d'All the Mons compte avec ceux des jeux ; Quêtes et Succès d'All the Mons n'apparaissent que si une
+  complétion les a) ; complétions à 100 %. Même comptage que la vue générale (`CompletionService.ListAsync`).
 - Un visiteur voit les rubans et les complétions dès que la case « Statistiques » est cochée, même si ses pages Rubans
   (jamais publiques) ou Complétion sont cachées : les moyennes seulement, sans lien.
 - **Échange**, **Combat** (onglet Multijoueurs), **Échecs** et **Cache-cache** (onglet Mini-jeux) : tables `TradeRecords`,

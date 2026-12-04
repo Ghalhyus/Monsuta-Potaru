@@ -7,8 +7,9 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Complétion All the Mons : tables du modpack (générées par outils/completion_allthemons.py), lecteur SNBT, fichiers
-/// gardés d'un monde (succès, quêtes de l'équipe FTB, groupe), étapes lues dans le vrai monde Kantalia
-/// (<c>Sauvegardes/all-the-mons.zip</c> : 62 quêtes et 34 succès faits), poids par étape, création et liste du service.
+/// gardés d'un monde (succès, quêtes de l'équipe FTB, groupe, Pokédex), étapes lues dans le vrai monde Kantalia
+/// (<c>Sauvegardes/all-the-mons.zip</c> : 62 quêtes et 34 succès faits, 9 espèces au Pokédex dont 1 capturée), trois
+/// sections d'un tiers chacune, création et liste du service.
 /// Pages : <see cref="CompletionPagesTests"/>.
 /// </summary>
 public sealed class AllTheMonsCompletionTests : IDisposable
@@ -126,8 +127,10 @@ public sealed class AllTheMonsCompletionTests : IDisposable
 
     // ---------- Fichiers du monde ----------
 
+    private const string Pokedex = $"pokedex/65/{Player}.nbt";
+
     [Fact]
-    public void World_KeepsAdvancementsAndQuests()
+    public void World_KeepsAdvancementsQuestsAndPokedex()
     {
         var world = CobblemonTests.RealWorld();
         Assert.True(world.HasProgress);
@@ -135,13 +138,50 @@ public sealed class AllTheMonsCompletionTests : IDisposable
         var kept = CobblemonTests.Unzip(world.Bundle()).Keys;
         Assert.Contains($"advancements/{Player}.json", kept);
         Assert.Contains($"ftbquests/{Player}.snbt", kept);
-        // Rendu au joueur : le dossier pokemon seul, jamais ses succès ni ses quêtes
+        Assert.Contains(Pokedex, kept);
+        // Rendu au joueur : le dossier pokemon seul, jamais ses succès, ses quêtes ni son Pokédex
         Assert.All(CobblemonTests.Unzip(world.Write()).Keys, k => Assert.StartsWith("pokemon/", k));
 
         // Un monde envoyé sans ces dossiers se lit encore
-        var old = Read(WorldWith(($"advancements/{Player}.json", null), ($"ftbquests/{Player}.snbt", null)));
+        var old = Read(WorldWith(($"advancements/{Player}.json", null), ($"ftbquests/{Player}.snbt", null), (Pokedex, null)));
         Assert.False(old.HasProgress);
         Assert.All(AllTheMonsCompletion.Steps(old), s => Assert.Equal(CompletionState.Missing, s.State));
+        Assert.DoesNotContain(AllTheMonsCompletion.Steps(old), s => s.Detail == AllTheMonsCompletion.Seen);
+        // Envoyé avant le Pokédex : quêtes et succès comptés, il manque encore une partie de la progression
+        var withoutDex = Read(WorldWith((Pokedex, null)));
+        Assert.False(withoutDex.HasProgress);
+        Assert.Contains(AllTheMonsCompletion.Steps(withoutDex), s => s.Done);
+        // Le Pokédex d'un autre joueur, ou sa copie de secours, n'est pas gardé
+        var other = Read(WorldWith((Pokedex, null), ("pokedex/99/99999999-9999-9999-9999-999999999999.nbt", Dex(("cobblemon:eevee", "OWNED"))),
+            ($"{Pokedex}.old", Dex(("cobblemon:eevee", "OWNED")))));
+        Assert.Null(other.Pokedex);
+        Assert.DoesNotContain(CobblemonTests.Unzip(other.Bundle()).Keys, k => k.StartsWith("pokedex/"));
+    }
+
+    /// <summary>Pokédex de Cobblemon (NBT sans compression) : espèce et état de sa forme normale.</summary>
+    private static byte[] Dex(params (string Species, string Knowledge)[] records) =>
+        Dex([.. records.Select(r => (r.Species, new[] { ("normal", r.Knowledge) }))]);
+
+    /// <summary>Pokédex de Cobblemon (NBT sans compression) : espèce et état de chacune de ses formes.</summary>
+    private static byte[] Dex(params (string Species, (string Form, string Knowledge)[] Forms)[] records)
+    {
+        var species = new NbtCompound();
+        foreach (var (id, forms) in records)
+        {
+            var formRecords = new NbtCompound();
+            foreach (var (form, knowledge) in forms)
+            {
+                var record = new NbtCompound();
+                record["knowledge"] = new NbtValue(NbtType.String, knowledge);
+                formRecords[form] = record;
+            }
+            var entry = new NbtCompound();
+            entry["formRecords"] = formRecords;
+            species[id] = entry;
+        }
+        var root = new NbtCompound();
+        root["speciesRecords"] = species;
+        return Nbt.Write(root, gzip: false);
     }
 
     [Fact]
@@ -171,6 +211,7 @@ public sealed class AllTheMonsCompletionTests : IDisposable
         var zip = CobblemonSave.ZipFromFolder(payload, out var error);
         Assert.Equal("", error);
         Assert.True(Read(zip!).HasProgress);
+        Assert.Contains(Pokedex, CobblemonTests.Unzip(zip!).Keys);
 
         var party = Utf8($$"""{ ranks: { {{Player}}: "owner" } }""");
         Assert.NotNull(CobblemonSave.ZipFromFolder(CobblemonTests.FolderPayload(
@@ -179,6 +220,8 @@ public sealed class AllTheMonsCompletionTests : IDisposable
         Assert.Null(CobblemonSave.ZipFromFolder(CobblemonTests.FolderPayload(("ftbteams/ftbteams.snbt", party)), out _));
         Assert.Null(CobblemonSave.ZipFromFolder(CobblemonTests.FolderPayload(($"ftbquests/{Player}.json", party)), out _));
         Assert.Null(CobblemonSave.ZipFromFolder(CobblemonTests.FolderPayload(($"advancements/{Player}.snbt", party)), out _));
+        Assert.Null(CobblemonSave.ZipFromFolder(CobblemonTests.FolderPayload(($"{Pokedex}.old", party)), out _));
+        Assert.Null(CobblemonSave.ZipFromFolder(CobblemonTests.FolderPayload(($"pokedex/{Player}.nbt", party)), out _));
     }
 
     // ---------- Étapes et pourcentages ----------
@@ -187,20 +230,27 @@ public sealed class AllTheMonsCompletionTests : IDisposable
     public void Steps_ReadTheRealWorld()
     {
         var steps = AllTheMonsCompletion.Steps(CobblemonTests.RealWorld());
-        var progress = CompletionProgress.Of(steps, byStep: true);
-        Assert.Equal([CompletionSection.ModpackQuests, CompletionSection.Advancements], progress.Sections.Select(s => s.Section));
-        Assert.Equal([(62, 4656), (34, 1735)], progress.Sections.Select(s => (s.Done, s.Total)));
-        // Chaque étape pèse autant : 96 / 6 391 (la moyenne des sections donnerait 1,6 %)
-        Assert.Equal(15, progress.Tenths);
-        Assert.Equal("1,5 %", progress.Percent);
-        Assert.Equal((96, 6391), ((int)progress.AverageFraction().Numerator, (int)progress.AverageFraction().Denominator));
-        Assert.Equal("toutes étapes confondues", progress.Basis);
-        Assert.Equal("Chaque étape compte autant dans le total, quelle que soit sa section.", progress.Weighting);
-        Assert.Equal(16, CompletionProgress.Of(steps).Tenths);
+        var progress = CompletionProgress.Of(steps, CompletionSections.For(LivingDexGame.AllTheMons));
+        // Quêtes d'abord (la page s'ouvre dessus), le Pokédex en dernier
+        Assert.Equal([CompletionSection.ModpackQuests, CompletionSection.Advancements, CompletionSection.Pokedex], progress.Sections.Select(s => s.Section));
+        Assert.Equal([(62, 4656), (34, 1735), (1, 1027)], progress.Sections.Select(s => (s.Done, s.Total)));
+        // Chaque section pèse un tiers : (62 / 4 656 + 34 / 1 735 + 1 / 1 027) / 3 = 1,13 % (étape par étape : 1,3 %)
+        Assert.Equal(11, progress.Tenths);
+        Assert.Equal("1,1 %", progress.Percent);
+        Assert.Equal("Chaque section compte pour un tiers du total.", progress.Weighting);
 
         // Une quête faite, avec son chapitre ; un succès de Minecraft en français
         Assert.Contains(steps, s => s is { Section: CompletionSection.ModpackQuests, Zone: "Bienvenue", Label: "Bienvenue dans All The Mods 10!", Done: true });
         Assert.Contains(steps, s => s is { Section: CompletionSection.Advancements, Zone: "Minecraft", Label: "L'âge de pierre", Done: true });
+        // Pokédex : le National, puis les deux espèces du modpack ; Feunnec capturé, Évoli seulement vu
+        var dex = steps.Where(s => s.Section == CompletionSection.Pokedex).ToList();
+        Assert.Equal([.. Enumerable.Range(1, 1025).Select(n => (ushort)n), 9901, 9902], dex.Select(s => s.Species));
+        Assert.Equal("#001 Bulbizarre", dex[0].Label);
+        Assert.Equal("#9902 Creepyon", dex[^1].Label);
+        Assert.Contains(dex, s => s is { Label: "#653 Feunnec", Done: true, Detail: null });
+        Assert.Contains(dex, s => s is { Label: "#133 Évoli", Done: false, Detail: AllTheMonsCompletion.Seen });
+        Assert.Equal(8, dex.Count(s => s.Detail == AllTheMonsCompletion.Seen));
+        Assert.Contains(dex, s => s is { Species: 25, Done: false, Detail: null });
         // Cachés tant qu'ils ne sont pas faits ; un succès caché obtenu montre son titre
         Assert.Contains(steps, s => s is { Label: AllTheMonsCompletion.HiddenQuest, Done: false });
         Assert.Contains(steps, s => s is { Label: AllTheMonsCompletion.HiddenAdvancement, Done: false });
@@ -209,9 +259,27 @@ public sealed class AllTheMonsCompletionTests : IDisposable
     }
 
     [Fact]
+    public void Pokedex_CountsASpeciesOnce_WhenOneOfItsFormsIsCaught()
+    {
+        var records = AllTheMonsCompletion.DexRecords(Dex(
+            ("cobblemon:voltorb", [("normal", "SEEN"), ("hisui", "OWNED")]), // une forme capturée suffit
+            ("cobblemon:mrmime", [("galar", "SEEN")]),
+            ("allthemons:piglich", [("normal", "OWNED")]), // espèce du modpack
+            ("cobblemon:eevee", [("normal", "NONE")]), // ni vue ni capturée
+            ("autremod:inconnu", [("normal", "OWNED")]))); // espèce inconnue : ignorée
+        Assert.Equal(new Dictionary<ushort, bool> { [100] = true, [122] = false, [9901] = true }, records);
+
+        var world = Read(WorldWith((Pokedex, Dex(("cobblemon:voltorb", [("hisui", "OWNED")]), ("allthemons:piglich", [("normal", "SEEN")])))));
+        var dex = AllTheMonsCompletion.Steps(world).Where(s => s.Section == CompletionSection.Pokedex).ToList();
+        Assert.Equal([100], dex.Where(s => s.Done).Select(s => (int)s.Species));
+        Assert.Contains(dex, s => s is { Species: 9901, Label: "#9901 Piglich", Done: false, Detail: AllTheMonsCompletion.Seen });
+    }
+
+    [Fact]
     public void Steps_IgnoreUnreadableFiles()
     {
-        var world = Read(WorldWith(($"advancements/{Player}.json", Utf8("{ pas du json")), ($"ftbquests/{Player}.snbt", Utf8("{ completed: "))));
+        var world = Read(WorldWith(($"advancements/{Player}.json", Utf8("{ pas du json")), ($"ftbquests/{Player}.snbt", Utf8("{ completed: ")),
+            (Pokedex, Utf8("pas du NBT"))));
         Assert.True(world.HasProgress);
         Assert.DoesNotContain(AllTheMonsCompletion.Steps(world), s => s.Done);
         Assert.Empty(AllTheMonsCompletion.DoneAdvancements(Utf8("[1]")));
@@ -219,6 +287,9 @@ public sealed class AllTheMonsCompletionTests : IDisposable
         Assert.Equal(["A:B"], AllTheMonsCompletion.DoneAdvancements(Utf8("""{"A:B": {"criteria": {}, "done": true}}""")));
         Assert.Empty(AllTheMonsCompletion.DoneQuests(null));
         Assert.Equal(["0CA0B32D52395A39"], AllTheMonsCompletion.DoneQuests(Utf8("{ completed: { 0ca0b32d52395a39: 1L } }"))); // majuscules
+        Assert.Empty(AllTheMonsCompletion.DexRecords(null));
+        Assert.Empty(AllTheMonsCompletion.DexRecords([10, 0, 0, 10])); // tronqué
+        Assert.Empty(AllTheMonsCompletion.DexRecords(Nbt.Write(new NbtCompound(), gzip: false))); // sans speciesRecords
     }
 
     [Fact]
@@ -227,10 +298,13 @@ public sealed class AllTheMonsCompletionTests : IDisposable
         var game = CompletionProgress.Of([new(CompletionSection.Story, "Bourg Palette", null, "Pokédex", CompletionState.Done)]);
         Assert.DoesNotContain(StatisticsService.Summarize([game]).Sections, s => CompletionSections.IsModpack(s.Section));
 
-        var world = CompletionProgress.Of(AllTheMonsCompletion.Steps(CobblemonTests.RealWorld()), byStep: true);
+        var world = CompletionProgress.Of(AllTheMonsCompletion.Steps(CobblemonTests.RealWorld()), CompletionSections.AllTheMons);
         var stats = StatisticsService.Summarize([game, world]);
         Assert.Equal((2, 1), (stats.General.Count, stats.General.Completed));
-        Assert.Equal(507, stats.General.Tenths); // (100 % + 96 / 6 391) / 2
+        Assert.Equal(505, stats.General.Tenths); // (100 % + 1,13 %) / 2
+        // Le Pokédex d'All the Mons compte avec celui des jeux (ici le seul : 1 / 1 027)
+        Assert.Equal(0, stats.Sections.Single(s => s.Section == CompletionSection.Pokedex).Average.Tenths);
+        Assert.Equal(1, stats.Sections.Single(s => s.Section == CompletionSection.Pokedex).Average.Count);
         Assert.Equal(13, stats.Sections.Single(s => s.Section == CompletionSection.ModpackQuests).Average.Tenths);
         Assert.Equal(19, stats.Sections.Single(s => s.Section == CompletionSection.Advancements).Average.Tenths);
     }
@@ -256,11 +330,12 @@ public sealed class AllTheMonsCompletionTests : IDisposable
         Assert.Contains(LivingDexGame.AllTheMons, await _completions.TakenGamesAsync("sacha"));
 
         var summary = (await _completions.ListAsync("sacha")).Single();
-        Assert.True(summary.Progress.ByStep);
-        Assert.Equal("1,5 %", summary.Progress.Percent);
+        Assert.Equal(CompletionSections.AllTheMons, summary.Progress.Sections.Select(s => s.Section));
+        Assert.Equal("1,1 %", summary.Progress.Percent);
         var view = (await _completions.GetAsync("sacha", created.Id!.Value))!;
         Assert.Null(view.Notice);
-        Assert.Equal(4656 + 1735, view.Steps.Count);
+        Assert.Equal(4656 + 1735 + 1027, view.Steps.Count);
+        Assert.Equal(CompletionSections.AllTheMons, view.Progress.Sections.Select(s => s.Section));
         Assert.Equal("Kantalia · Kantalia.zip", view.SaveLabel);
     }
 
@@ -278,18 +353,29 @@ public sealed class AllTheMonsCompletionTests : IDisposable
     [Fact]
     public async Task Service_WorldWithoutProgress_SaysToSendItAgain()
     {
-        var worldId = await StoreWorld(zip: WorldWith(($"advancements/{Player}.json", null), ($"ftbquests/{Player}.snbt", null)));
+        var worldId = await StoreWorld(zip: WorldWith(($"advancements/{Player}.json", null), ($"ftbquests/{Player}.snbt", null), (Pokedex, null)));
         var created = await _completions.CreateAsync("sacha", worldId, LivingDexGame.AllTheMons);
         var view = (await _completions.GetAsync("sacha", created.Id!.Value))!;
         Assert.Equal(CompletionService.NoProgressNotice, view.Notice);
         Assert.Equal(0, view.Progress.Tenths);
-        Assert.Equal(4656 + 1735, view.Steps.Count);
+        Assert.Equal(4656 + 1735 + 1027, view.Steps.Count);
 
         // Renvoyé avec ses dossiers : la complétion suit
         var updated = await _saves.UpdateAsync("sacha", worldId, "Kantalia.zip", CobblemonTests.World());
         Assert.True(updated.Ok, updated.Message);
         view = (await _completions.GetAsync("sacha", created.Id!.Value))!;
         Assert.Null(view.Notice);
-        Assert.Equal(15, view.Progress.Tenths);
+        Assert.Equal(11, view.Progress.Tenths);
+    }
+
+    [Fact]
+    public async Task Service_WorldSentBeforeThePokedex_SaysToSendItAgain()
+    {
+        var worldId = await StoreWorld(zip: WorldWith((Pokedex, null)));
+        var created = await _completions.CreateAsync("sacha", worldId, LivingDexGame.AllTheMons);
+        var view = (await _completions.GetAsync("sacha", created.Id!.Value))!;
+        Assert.Equal(CompletionService.NoProgressNotice, view.Notice);
+        Assert.Equal((0, 1027), view.Progress.Sections.Where(s => s.Section == CompletionSection.Pokedex).Select(s => (s.Done, s.Total)).Single());
+        Assert.Equal(10, view.Progress.Tenths); // quêtes et succès comptés : (62 / 4 656 + 34 / 1 735 + 0) / 3
     }
 }

@@ -5,9 +5,9 @@ using PKHeX.Core;
 namespace MonsutaPotaru.Services;
 
 /// <summary>
-/// Section d'une complétion : dans un jeu, chacune pèse autant dans le pourcentage global, quel que soit son nombre
-/// d'étapes. Les deux dernières sont celles d'All the Mons (livre de quêtes de FTB Quests, succès de Minecraft et des
-/// mods), où chaque étape pèse autant (<see cref="CompletionProgress.ByStep"/>).
+/// Section d'une complétion : chacune pèse autant dans le pourcentage global, quel que soit son nombre d'étapes. Les deux
+/// dernières sont propres à All the Mons (livre de quêtes de FTB Quests, succès de Minecraft et des mods), qui a aussi son
+/// Pokédex.
 /// </summary>
 public enum CompletionSection { Story, Pokedex, Trainers, Items, Encounters, Quests, ModpackQuests, Advancements }
 
@@ -106,11 +106,10 @@ public sealed record CompletionSectionProgress(CompletionSection Section, int Do
 
 /// <summary>
 /// Progression d'une complétion : chaque section du jeu compte pour la même part (le Pokédex et ses 151 ou 251 Pokémon
-/// n'écrasent pas l'histoire) ; le pourcentage global est la moyenne des pourcentages des sections. Avec
-/// <paramref name="ByStep"/> (All the Mons, choix de l'utilisateur), chaque étape pèse autant : le global est le total
-/// des étapes faites sur le total des étapes, les sections ne servent qu'à les ranger.
+/// n'écrasent pas l'histoire, ni les 4 656 quêtes d'All the Mons son Pokédex) ; le pourcentage global est la moyenne des
+/// pourcentages des sections.
 /// </summary>
-public sealed record CompletionProgress(IReadOnlyList<CompletionSectionProgress> Sections, bool ByStep = false)
+public sealed record CompletionProgress(IReadOnlyList<CompletionSectionProgress> Sections)
 {
     /// <summary>Pourcentage global en dixièmes, arrondi vers le bas : 1 000 seulement quand tout est fait.</summary>
     public int Tenths
@@ -123,12 +122,10 @@ public sealed record CompletionProgress(IReadOnlyList<CompletionSectionProgress>
     }
 
     /// <summary>Ce que mesure le global, pour les lecteurs d'écran et les barres (« 57,3 %, moyenne des sections »).</summary>
-    public string Basis => ByStep ? "toutes étapes confondues" : "moyenne des sections";
+    public const string Basis = "moyenne des sections";
 
     /// <summary>Phrase sous le total, sur la page d'une complétion.</summary>
-    public string Weighting => ByStep
-        ? "Chaque étape compte autant dans le total, quelle que soit sa section."
-        : $"Chaque section compte pour {Share} du total.";
+    public string Weighting => $"Chaque section compte pour {Share} du total.";
 
     /// <summary>
     /// Compare deux moyennes exactement, en fractions (sans l'arrondi de <see cref="Tenths"/> ni celui d'un nombre décimal) :
@@ -142,17 +139,14 @@ public sealed record CompletionProgress(IReadOnlyList<CompletionSectionProgress>
     }
 
     /// <summary>
-    /// Moyenne des sections comptées, en fraction : Σ fait / total, divisée par leur nombre (0 / 1 sans section) ; avec
-    /// <see cref="ByStep"/>, toutes les étapes faites sur toutes les étapes. Sert au tri et aux statistiques (moyenne
-    /// exacte de plusieurs complétions).
+    /// Moyenne des sections comptées, en fraction : Σ fait / total, divisée par leur nombre (0 / 1 sans section). Sert au
+    /// tri et aux statistiques (moyenne exacte de plusieurs complétions).
     /// </summary>
     public (BigInteger Numerator, BigInteger Denominator) AverageFraction()
     {
         var counted = Sections.Where(s => s.Total > 0).ToList();
         if (counted.Count == 0)
             return (0, 1);
-        if (ByStep)
-            return (counted.Sum(s => s.Done), counted.Sum(s => s.Total));
         BigInteger numerator = 0, denominator = 1;
         foreach (var s in counted)
         {
@@ -180,18 +174,18 @@ public sealed record CompletionProgress(IReadOnlyList<CompletionSectionProgress>
     };
 
     /// <summary>
-    /// Sections que le jeu a (la 1re génération n'a pas de quêtes annexes), dans l'ordre de la page ; chaque étape pèse
-    /// autant avec <paramref name="byStep"/>.
+    /// Sections que le jeu a (la 1re génération n'a pas de quêtes annexes), dans l'ordre de la page : celui de
+    /// <paramref name="order"/> (<see cref="CompletionSections.For"/>), <see cref="CompletionSections.All"/> sans lui.
     /// </summary>
-    public static CompletionProgress Of(IEnumerable<CompletionStep> steps, bool byStep = false)
+    public static CompletionProgress Of(IEnumerable<CompletionStep> steps, IReadOnlyList<CompletionSection>? order = null)
     {
         var list = steps.ToList();
-        return new([.. CompletionSections.All.Where(section => list.Any(s => s.Section == section)).Select(section =>
+        return new([.. (order ?? CompletionSections.All).Where(section => list.Exists(s => s.Section == section)).Select(section =>
         {
             var inSection = list.Where(s => s.Section == section).ToList();
             return new CompletionSectionProgress(section, inSection.Count(s => s.Done),
                 inSection.Count(s => s.State == CompletionState.Missed), inSection.Count);
-        })], byStep);
+        })]);
     }
 }
 
@@ -203,6 +197,16 @@ public static class CompletionSections
         CompletionSection.Story, CompletionSection.Pokedex, CompletionSection.Trainers, CompletionSection.Items,
         CompletionSection.Encounters, CompletionSection.Quests, CompletionSection.ModpackQuests, CompletionSection.Advancements,
     ];
+
+    /// <summary>
+    /// Sections d'All the Mons dans l'ordre de sa page (choix de l'utilisateur) : le livre de quêtes (la page s'ouvre
+    /// dessus), les succès, puis le Pokédex.
+    /// </summary>
+    public static readonly IReadOnlyList<CompletionSection> AllTheMons =
+        [CompletionSection.ModpackQuests, CompletionSection.Advancements, CompletionSection.Pokedex];
+
+    /// <summary>Ordre des sections sur la page de ce jeu : celui d'All the Mons, ou <see cref="All"/>.</summary>
+    public static IReadOnlyList<CompletionSection> For(LivingDexGame game) => AllTheMonsLivingDex.Is(game) ? AllTheMons : All;
 
     /// <summary>Sections propres à All the Mons : absentes des statistiques tant qu'aucune complétion ne les a.</summary>
     public static bool IsModpack(CompletionSection section) =>

@@ -40,7 +40,7 @@ public sealed class CompletionService(
         {
             var (steps, _) = Steps(c.Game, c.Data, c.FileName);
             return new CompletionSummary(c.Id, LivingDexGames.Get(c.Game), SaveLabel(c.TrainerName, c.FileName), c.TrainerName,
-                CompletionProgress.Of(steps, AllTheMonsLivingDex.Is(c.Game)));
+                CompletionProgress.Of(steps, CompletionSections.For(c.Game)));
         })];
     }
 
@@ -55,12 +55,15 @@ public sealed class CompletionService(
             return null;
         var (steps, notice) = Steps(c.Game, c.Data, c.FileName);
         return new(c.Id, LivingDexGames.Get(c.Game), SaveLabel(c.TrainerName, c.FileName), c.TrainerName, steps,
-            CompletionProgress.Of(steps, AllTheMonsLivingDex.Is(c.Game)), notice);
+            CompletionProgress.Of(steps, CompletionSections.For(c.Game)), notice);
     }
 
-    /// <summary>Monde envoyé avant la complétion All the Mons (ou sans ces dossiers dans le zip) : rien ne peut être compté.</summary>
+    /// <summary>
+    /// Monde envoyé avant la complétion All the Mons ou avant son Pokédex (ou sans ces dossiers dans le zip) : ce qui manque
+    /// ne peut pas être compté.
+    /// </summary>
     public const string NoProgressNotice =
-        "Ce monde a été envoyé sans ses quêtes ni ses succès : renvoie-le dans « Mes sauvegardes » (le dossier du monde, ou un zip avec ses dossiers « advancements » et « ftbquests »).";
+        "Ce monde a été envoyé sans une partie de sa progression (quêtes, succès ou Pokédex) : renvoie-le dans « Mes sauvegardes » (le dossier du monde, ou un zip avec ses dossiers « advancements », « ftbquests » et « pokedex »).";
 
     /// <summary>
     /// Étapes lues dans la sauvegarde ou le monde ; aucune si elle ne se lit plus (elle ne compte alors pour rien). Un monde

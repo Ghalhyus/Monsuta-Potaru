@@ -14,7 +14,7 @@ namespace MonsutaPotaru.Services;
 /// dossier du monde par le navigateur (<see cref="ZipFromFolder"/>, qui n'envoie que ceux-là). Pour la complétion
 /// All the Mons, aussi les succès du joueur (<c>advancements/&lt;uuid&gt;.json</c>) et sa progression dans le livre de
 /// quêtes (<c>ftbquests/&lt;équipe&gt;.snbt</c> : son équipe FTB, la sienne, ou le groupe dont il est membre, décrit dans
-/// <c>ftbteams/party/&lt;équipe&gt;.snbt</c>).
+/// <c>ftbteams/party/&lt;équipe&gt;.snbt</c>), et son Pokédex (<c>pokedex/xx/&lt;uuid&gt;.nbt</c>).
 /// <para>
 /// Seuls ces fichiers sont gardés (<see cref="Bundle"/>, ce que stocke « Mes sauvegardes ») ; le joueur ne reçoit que le
 /// dossier <c>pokemon</c> (<see cref="Write"/>) : <c>level.dat</c> et <c>stats</c> ne sont jamais réécrits.
@@ -73,8 +73,11 @@ public sealed partial class CobblemonSave
     /// </summary>
     public string? IdentityKey => HasLevel ? $"{IdentityPrefix}{PlayerId}:{Seed}" : null;
 
-    /// <summary>Le zip avait les succès du joueur et sa progression dans le livre de quêtes (complétion All the Mons).</summary>
-    public bool HasProgress => Advancements is not null && Quests is not null;
+    /// <summary>Le zip avait les succès du joueur, sa progression dans le livre de quêtes et son Pokédex (complétion All the Mons).</summary>
+    public bool HasProgress => Advancements is not null && Quests is not null && Pokedex is not null;
+
+    /// <summary>Pokédex du joueur (<c>pokedex/xx/&lt;uuid&gt;.nbt</c>, NBT sans compression), ou null.</summary>
+    public byte[]? Pokedex => File($"pokedex/{PlayerId[..2]}/{PlayerId}.nbt");
 
     /// <summary>Succès du joueur (<c>advancements/&lt;uuid&gt;.json</c>), ou null.</summary>
     public byte[]? Advancements => File($"advancements/{PlayerId}.json");
@@ -170,7 +173,7 @@ public sealed partial class CobblemonSave
     private static partial Regex StoreFile();
 
     /// <summary>Chemins acceptés depuis le dossier du monde (dossier choisi dans le navigateur) : rien d'autre ne passe.</summary>
-    [GeneratedRegex($@"^(level\.dat|pokemon/(pcstore|playerpartystore)/[0-9a-f]{{2}}/{Uuid}\.dat(\.old)?|stats/{Uuid}\.json|advancements/{Uuid}\.json|ftbquests/{Uuid}\.snbt|ftbteams/party/{Uuid}\.snbt)$",
+    [GeneratedRegex($@"^(level\.dat|pokemon/(pcstore|playerpartystore)/[0-9a-f]{{2}}/{Uuid}\.dat(\.old)?|stats/{Uuid}\.json|advancements/{Uuid}\.json|pokedex/[0-9a-f]{{2}}/{Uuid}\.nbt|ftbquests/{Uuid}\.snbt|ftbteams/party/{Uuid}\.snbt)$",
         RegexOptions.IgnoreCase)]
     private static partial Regex FolderFile();
 
@@ -273,8 +276,8 @@ public sealed partial class CobblemonSave
     }
 
     /// <summary>
-    /// Fichiers utiles du monde, par chemin depuis son dossier : stockages du joueur, level.dat, ses statistiques et ses
-    /// succès, fichiers des équipes FTB. Null (avec un message) si l'un d'eux est trop gros.
+    /// Fichiers utiles du monde, par chemin depuis son dossier : stockages du joueur, level.dat, ses statistiques, ses
+    /// succès et son Pokédex, fichiers des équipes FTB. Null (avec un message) si l'un d'eux est trop gros.
     /// </summary>
     private static Dictionary<string, byte[]>? KeptFiles(List<(string Name, byte[]? Data)> entries, string root, string player,
         HashSet<string> storeNames, out string error)
@@ -288,6 +291,7 @@ public sealed partial class CobblemonSave
                 || relative == "level.dat"
                 || relative.Equals($"stats/{player}.json", StringComparison.OrdinalIgnoreCase)
                 || relative.Equals($"advancements/{player}.json", StringComparison.OrdinalIgnoreCase)
+                || relative.Equals($"pokedex/{player[..2]}/{player}.nbt", StringComparison.OrdinalIgnoreCase)
                 || TeamFile().IsMatch(relative); // triés plus tard : seulement l'équipe du joueur
             if (!keep)
                 continue;
@@ -415,7 +419,7 @@ public sealed partial class CobblemonSave
         return ToZip(_files.Where(f => f.Key.StartsWith("pokemon/", StringComparison.Ordinal)), party, pc);
     }
 
-    /// <summary>Tous les fichiers gardés (pokemon, level.dat, stats, succès, quêtes), équipe et PC à jour : ce que stocke « Mes sauvegardes ».</summary>
+    /// <summary>Tous les fichiers gardés (pokemon, level.dat, stats, succès, Pokédex, quêtes), équipe et PC à jour : ce que stocke « Mes sauvegardes ».</summary>
     public byte[] Bundle()
     {
         var (party, pc) = WriteStores();
@@ -450,7 +454,7 @@ public sealed partial class CobblemonSave
     /// Les fichiers envoyés par le navigateur depuis le dossier du monde (<c>wwwroot/js/app.js</c>, <c>worldFolder</c>),
     /// remis en zip. Format : « MPW1 », longueur de l'en-tête (4 octets, petit-boutiste), en-tête JSON
     /// <c>[{"n": chemin, "s": taille}]</c>, puis les contenus à la suite. Le navigateur ne doit envoyer que level.dat, le
-    /// dossier pokemon, les statistiques, les succès et les fichiers des équipes FTB ; tout est revérifié ici (une page trafiquée peut envoyer n'importe quoi) :
+    /// dossier pokemon, les statistiques, les succès, le Pokédex et les fichiers des équipes FTB ; tout est revérifié ici (une page trafiquée peut envoyer n'importe quoi) :
     /// chemins exacts, nombre et tailles, longueur totale. Null avec un message sinon.
     /// </summary>
     public static byte[]? ZipFromFolder(byte[] payload, out string error)

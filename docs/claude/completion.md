@@ -616,10 +616,19 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   (instance CurseForge, `Install` de CurseForge à côté pour le jar de Minecraft 1.21.1 et sa traduction française, dans
   `assets/objects` d'après l'index ; Node.js pour le script kubejs). Lecture du monde : `minecraft.md`.
 - Choix de l'utilisateur : **toutes les quêtes** (optionnelles, chapitres « WIP » et Créatif compris) ; **tous les
-  succès affichés, cachés compris** ; **deux sections (Quêtes, Succès) mais chaque étape pèse autant**
-  (`CompletionProgress.ByStep` : global = étapes faites / étapes, aussi pour le tri et la moyenne générale des
-  statistiques ; à ne pas « corriger » en moyenne des sections) ; **titres seulement** (quêtes « Tous droits réservés »
-  d'All the Mods, dépôt public), français s'il existe, sinon anglais.
+  succès affichés, cachés compris** ; **titres seulement** (quêtes « Tous droits réservés » d'All the Mods, dépôt
+  public), français s'il existe, sinon anglais.
+- **Pokédex** (2026-12-04, choix de l'utilisateur) : troisième section, **en dernier** (Quêtes, Succès, Pokédex :
+  `CompletionSections.AllTheMons`, `CompletionSections.For(jeu)` donne l'ordre de la page ; l'adresse sans `section`
+  reste les quêtes). Espèces : le National du living dex All the Mons (1 025, puis Piglich 9901 et Creepyon 9902), une
+  case par espèce quelle que soit la forme. **Faite si capturée** (une de ses formes à `knowledge: "OWNED"` dans
+  `pokedex/xx/<UUID>.nbt`, NBT **non compressé** : `speciesRecords` → espèce → `formRecords` → forme) ; « SEEN » :
+  seulement vue, précision `AllTheMonsCompletion.Seen` (« vu ») dans la bulle (« vu, pas encore capturé »). Identifiant
+  d'espèce → numéro : `CobblemonPokemon.DexNumberOf`. Images : celles des cases du living dex
+  (`AllTheMonsLivingDex.NationalSprite` ; Piglich et Creepyon dans `wwwroot/minecraft/pokemon`).
+- **Poids** : **chaque section pour un tiers** (choix de l'utilisateur du 2026-12-04, à l'ajout du Pokédex ; avant :
+  chaque étape pesait autant, `CompletionProgress.ByStep`, supprimé). Le Pokédex d'All the Mons entre dans la ligne
+  « Pokédex » des statistiques, avec ceux des jeux.
 - Écartées par nous (signalé à l'utilisateur) : les 60 **notes de licence** d'All the Mods, une par chapitre (invisibles,
   optionnelles, seulement des cases à cocher : visibles en mode édition seulement, jamais faisables). Les 6 vraies quêtes
   secrètes (invisibles jusqu'à être faites : trident d'Allthemodium, « But why? »…) restent.
@@ -638,11 +647,12 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   Gateways écartés). Onglets : ceux de Minecraft dans l'ordre du jeu, puis par titre ; dans un onglet, l'arbre en
   profondeur. Progression : `"done": true`.
 - Relevé du 2026-11-16 (All the Mons 2.1.0) : 71 chapitres, 4 656 quêtes ; 50 onglets, 1 735 succès (929 titres en
-  français). Monde de test Kantalia : 62 quêtes, 34 succès, 1,5 %.
-- Pages : sections `ModpackQuests` (« Quêtes », adresse sans `section`, la première) et `Advancements` (`?section=succes`) ;
-  `CompletionSections.FromSlug` prend les sections de la complétion (sa première par défaut, plus l'histoire). Étape
-  cachée pas faite : « Quête cachée » / « Succès caché ». Monde sans ces fichiers : `CompletionService.NoProgressNotice`
-  (pas pour un visiteur). 4 656 étapes s'affichent en 0,2 s (vérifié). Statistiques : les deux sections n'apparaissent
+  français). Monde de test Kantalia : 62 quêtes, 34 succès, 1 espèce capturée et 8 vues, 1,1 %.
+- Pages : sections `ModpackQuests` (« Quêtes », adresse sans `section`, la première), `Advancements` (`?section=succes`)
+  et `Pokedex` (`?section=pokedex`, grille d'images comme les jeux) ; `CompletionSections.FromSlug` prend les sections de
+  la complétion (sa première par défaut, plus l'histoire). Étape cachée pas faite : « Quête cachée » / « Succès caché ».
+  Monde sans l'un de ces fichiers (succès, quêtes ou Pokédex : `CobblemonSave.HasProgress`, un monde stocké avant le
+  2026-12-04 n'a pas son Pokédex) : `CompletionService.NoProgressNotice` (pas pour un visiteur). 4 656 étapes s'affichent en 0,2 s (vérifié). Statistiques : les deux sections n'apparaissent
   que si une complétion les a, nommées « (All the Mons) ».
 - Corrigé au passage : `ListCandidatesAsync` ne proposait aucune sauvegarde de 9e génération (`Generation <= 8`).
 - **Lisibilité (2026-11-17 sur All the Mons, étendue à tous les jeux le 2026-12-04 ; choix de l'utilisateur)** : voir
@@ -892,12 +902,14 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   jamais un bleu fixe ni `--bs-primary-bg-subtle` (que les thèmes ne redéfinissent pas).
 - **All the Mons** (`LivingDexGame.AllTheMons`, `Services/Cobblemon/AllTheMonsCompletion.cs`, tables
   `AllTheMonsCompletionData.cs` générées par `outils/completion_allthemons.py` sur une instance du modpack) : sur un monde
-  Minecraft stocké, une par compte. Deux sections : **Quêtes** (`?section=` vide ; tout le livre de quêtes de FTB Quests,
-  optionnelles et chapitres « WIP » compris, 4 656 quêtes ; sans les 60 notes « Tous droits réservés » d'All the Mods,
-  invisibles hors du mode édition) et **Succès** (`?section=succes` ; les 1 735 succès affichés dans l'écran des progrès,
-  cachés compris : Minecraft, mods, et ceux du script kubejs du modpack ; pas les recettes). **Chaque étape pèse autant**
-  (choix de l'utilisateur : `CompletionProgress.ByStep`, le global est le total des étapes faites sur le total, pas la
-  moyenne des sections ; idem pour le tri et les statistiques). Étapes rangées par chapitre (« Cobblemon — Evolution ») et
+  Minecraft stocké, une par compte. Trois sections, dans cet ordre : **Quêtes** (`?section=` vide ; tout le livre de
+  quêtes de FTB Quests, optionnelles et chapitres « WIP » compris, 4 656 quêtes ; sans les 60 notes « Tous droits
+  réservés » d'All the Mods, invisibles hors du mode édition), **Succès** (`?section=succes` ; les 1 735 succès affichés
+  dans l'écran des progrès, cachés compris : Minecraft, mods, et ceux du script kubejs du modpack ; pas les recettes) et
+  **Pokédex** (`?section=pokedex` ; les 1 025 espèces, Piglich et Creepyon, lues dans le Pokédex de Cobblemon : faite une
+  fois capturée, quelle que soit la forme ; une espèce seulement vue le dit dans sa bulle). **Chaque section compte pour
+  un tiers** (choix de l'utilisateur, comme les jeux ; le Pokédex d'All the Mons entre dans la ligne « Pokédex » des
+  statistiques). Étapes rangées par chapitre (« Cobblemon — Evolution ») et
   par onglet ; quête ou succès caché pas encore fait : « Quête cachée » / « Succès caché ». **Titres seulement**, jamais
   les descriptions (licence du modpack), en français quand le modpack ou le mod les traduit, sinon en anglais. Tables
   relevées sur All the Mons 2.1.0 : une quête ou un succès ajouté par une mise à jour est ignoré jusqu'au prochain relevé.

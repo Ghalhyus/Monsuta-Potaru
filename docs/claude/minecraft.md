@@ -47,7 +47,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Code : `Mo
 - Complétion All the Mons (2026-11-16, voir `completion.md`) : aussi `advancements/<joueur>.json` et les fichiers des
   équipes FTB, `ftbquests/<équipe>.snbt` et `ftbteams/party/<groupe>.snbt` (`KeepPlayerTeam` : seulement la progression
   du joueur et, s'il est membre d'un groupe, rang `owner` / `officer` / `member` dans `ranks`, le groupe et sa
-  progression, prise en priorité : `CobblemonSave.Quests`). Facultatifs (`HasProgress`). SNBT lu par `Snbt.cs`
+  progression, prise en priorité : `CobblemonSave.Quests`), et le Pokédex `pokedex/<2 premiers caractères>/<joueur>.nbt`
+  (NBT sans gzip ; pas sa copie `.nbt.old`). Facultatifs (`HasProgress` : les trois présents). SNBT lu par `Snbt.cs`
   (ensembles, listes, tableaux typés `[I; …]`, suffixes `L b s d f`, clés entre guillemets ou non, profondeur 64 ; null si
   illisible). `ftbteams/player/…` n'est jamais envoyé (rien d'utile). Zip piégé : 20 000 entrées, 64 Mo décompressés au plus, taille annoncée vérifiée (`CopyAtMost`). Fichiers NBT piégés (`Nbt.Read`) : 32 Mo décompressés au plus (gzip lu par morceaux), un million de valeurs au plus
   par fichier ; `NbtCompound` indexé par nom (lecture linéaire même avec des centaines de milliers de noms) ; chaque boîte
@@ -100,7 +101,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Code : `Mo
 ## Tests
 - `MonsutaPotaru.Tests/Sauvegardes/all-the-mons.zip` : vrai monde (Kantalia) : `pokemon` (un Feunnec dans l'équipe,
   PC vide, pris à 18 h 33), `level.dat` et `stats` (pris à 19 h 02 : 29 598 ticks), `advancements` et `ftbquests` (pris
-  à 21 h 13 : 62 quêtes, 34 succès ; `AllTheMonsCompletionTests`). `RealSavesTests` ignore les `.zip`.
+  à 21 h 13 : 62 quêtes, 34 succès ; `AllTheMonsCompletionTests`), `pokedex` (pris le 17 novembre à 19 h 16 : 9 espèces,
+  Feunnec seul capturé). `RealSavesTests` ignore les `.zip`.
   `CobblemonTests.Mon(espèce, n, modification)` fabrique d'autres Pokémon (UUID propre à `n`) ; `World(...)` les met
   dans la première boîte (paquet complet) ; `WorldVariant(graine, temps de jeu, sans level.dat, sans stats)` ;
   `InWorld(zip rendu)` refait ce que fait le joueur (décompresser dans le monde) ; `FolderPayload` / `RealFolderPayload`
@@ -118,12 +120,12 @@ Minecraft solo du modpack All the Mons (Cobblemon, format NBT, réglage par déf
 les boîtes du PC (100 dans All the Mons, 30 cases).
 
 - **Fichiers lus** : le dossier `pokemon` (équipe, PC), `level.dat` (nom et graine du monde),
-  `stats/<UUID du joueur>.json` (temps de jeu), et pour la complétion `advancements/<UUID du joueur>.json` (succès) et
+  `stats/<UUID du joueur>.json` (temps de jeu), et pour la complétion `advancements/<UUID du joueur>.json` (succès),
   `ftbquests/<UUID de l'équipe>.snbt` (livre de quêtes : l'équipe FTB du joueur, ou le groupe dont il est membre d'après
-  `ftbteams/party/<UUID>.snbt`). Le joueur **choisit le dossier du monde** (`WorldFolderPicker`, script
+  `ftbteams/party/<UUID>.snbt`) et `pokedex/<xx>/<UUID du joueur>.nbt` (Pokédex). Le joueur **choisit le dossier du monde** (`WorldFolderPicker`, script
   `watchWorldFolder` d'`app.js`) ou envoie un zip de ces fichiers. `level.dat` est exigé partout, `stats` dans
-  « Mes sauvegardes » seulement ; succès et quêtes sont facultatifs (un monde sans eux a sa complétion à 0 %, avec un
-  conseil). Seuls ces fichiers sont gardés (`CobblemonSave.Bundle`), ceux des autres équipes FTB sont écartés.
+  « Mes sauvegardes » seulement ; succès, quêtes et Pokédex sont facultatifs (ce qui manque n'est pas compté dans la
+  complétion, avec un conseil). Seuls ces fichiers sont gardés (`CobblemonSave.Bundle`), ceux des autres équipes FTB sont écartés.
 - **Sécurité du choix de dossier** : le navigateur n'ouvre et n'envoie que ces fichiers (pas `InputFile`, qui enverrait
   au serveur le nom de tous les fichiers du dossier) ; un dossier sans `level.dat` à sa racine est refusé sans rien lire ;
   le serveur revérifie tout (`CobblemonSave.ZipFromFolder` : chemins exacts, 32 fichiers et 4 Mo par fichier au plus,

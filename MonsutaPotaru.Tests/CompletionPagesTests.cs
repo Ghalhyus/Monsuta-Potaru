@@ -379,7 +379,7 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
-    public async Task AllTheMons_CreatedOnAStoredWorld_QuestsAndAdvancements()
+    public async Task AllTheMons_CreatedOnAStoredWorld_QuestsAdvancementsAndPokedex()
     {
         var stored = await Db.StoredSaves().AddAsync("sacha", "Kantalia.zip", CobblemonTests.World());
         Assert.True(stored.Ok, stored.Message);
@@ -394,19 +394,20 @@ public sealed class CompletionPagesTests : PageTestContext
         await cut.Click("Créer");
         Assert.Contains("completion/", Navigation.Uri);
 
-        // La carte : le global compte chaque étape
+        // La carte : chaque section compte pour un tiers
         var list = Render<CompletionList>();
-        list.WaitForText("1,5 %");
+        list.WaitForText("1,1 %");
         Assert.Contains("Quêtes 1,3 %", list.Text());
         Assert.Contains("Succès 1,9 %", list.Text());
-        Assert.Equal("1,5 %, toutes étapes confondues", list.Find(".livingdex-card [role=progressbar]").GetAttribute("aria-valuetext"));
+        Assert.Contains("Pokédex 0,0 %", list.Text());
+        Assert.Equal("1,1 %, moyenne des sections", list.Find(".livingdex-card [role=progressbar]").GetAttribute("aria-valuetext"));
 
-        // La page : deux sections, les quêtes d'abord, par chapitre
+        // La page : trois sections, les quêtes d'abord, par chapitre, le Pokédex en dernier
         var id = (await Completions.ListAsync("sacha")).Single().Id;
         var page = Render<CompletionPage>(p => p.Add(x => x.Id, id));
         page.WaitForText("Sauvegarde : Kantalia · Kantalia.zip");
-        Assert.Contains("Chaque étape compte autant dans le total, quelle que soit sa section.", page.Text());
-        Assert.Equal(["Quêtes", "Succès"], page.FindAll(".completion-section strong").Select(s => s.TextContent));
+        Assert.Contains("Chaque section compte pour un tiers du total.", page.Text());
+        Assert.Equal(["Quêtes", "Succès", "Pokédex"], page.FindAll(".completion-section strong").Select(s => s.TextContent));
         Assert.Contains("62 / 4656", page.Find(".completion-section").TextContent);
         // Les chapitres, repliés : titre, avancement, barre ; aucune étape affichée
         Assert.Equal(70, page.FindAll(".completion-chapter").Count); // 71 chapitres, « Intro » n'avait que sa note de licence
@@ -447,6 +448,20 @@ public sealed class CompletionPagesTests : PageTestContext
         var secret = Render<CompletionPage>(p => p.Add(x => x.Id, id));
         secret.WaitForText(AllTheMonsCompletion.HiddenQuest);
         Assert.DoesNotContain("Allthemodium Alloy Trident", secret.Text());
+
+        // Le Pokédex : grille d'images, sans tri ni lieux ; capturé, seulement vu, espèces du modpack
+        await secret.Click("Pokédex");
+        Assert.Contains("section=pokedex", Navigation.Uri);
+        var dex = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        dex.WaitForText("#9902");
+        Assert.Empty(dex.FindAll("#placeSort, .completion-chapter"));
+        var slots = dex.FindAll(".completion-dex .livingdex-slot");
+        Assert.Equal(1027, slots.Count);
+        Assert.Equal(["#653 Feunnec — capturé"], slots.Where(s => !s.ClassList.Contains("missing")).Select(s => s.GetAttribute("title")));
+        Assert.Contains(slots, s => s.GetAttribute("title") == "#133 Évoli — vu, pas encore capturé");
+        Assert.Contains(slots, s => s.GetAttribute("title") == "#025 Pikachu — pas encore capturé");
+        Assert.Equal("minecraft/pokemon/piglich.png", slots[^2].QuerySelector("img")!.GetAttribute("src"));
+        Assert.Equal(GlobalLivingDex.Sprite(GlobalLivingDex.Slots(LivingDexMode.National)[0]), slots[0].QuerySelector("img")!.GetAttribute("src"));
     }
 
     [Fact]
