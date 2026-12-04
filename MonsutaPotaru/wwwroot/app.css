@@ -313,6 +313,12 @@ h1:focus {
     gap: 4px;
     padding-bottom: 4px; /* dans la ligne (et non en marge) pour que Virtualize mesure la bonne hauteur */
 }
+/* Survol (« Ma collection » et boîtes de « Dépôt / Retrait ») : la case sous la souris ressort (fond blanc, contour à la
+   couleur du thème), pour ne pas s'y perdre dans une grande grille ; la case choisie et le dossier ouvert gardent leur
+   propre contour, une case verrouillée ou en cours de glissement ne change pas. */
+:is(.collection, .box-grid) .slot:hover:not(.empty, .selected, .open, .locked, .dragging) {
+    background: #fff; border-color: rgba(var(--bs-primary-rgb), .7);
+}
 
 /* Mode compact : un dossier porte son nombre de Pokémon en bas à droite ; ouvert, il est encadré de doré, et ses Pokémon
    (les cases qui le suivent) ont un fond doré. */

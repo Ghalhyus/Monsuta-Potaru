@@ -204,6 +204,11 @@ dans les cases suivantes ; plusieurs à la fois, pas gardés dans l'adresse. Mar
 reste chargée au défilement : une requête regroupe par espèce (`BankService.GetGroupsAsync`), puis seules les cases
 visibles sont lues (`CollectionFolderLayout`).
 
+**Survol** des cases de « Ma collection » et des boîtes de « Dépôt / Retrait » (`app.css`, sous `.collection-row` :
+`:is(.collection, .box-grid) .slot`) : fond blanc et contour à la couleur du thème (`--bs-primary-rgb`), sauf la case
+choisie et le dossier ouvert (qui gardent leur contour), une case vide, verrouillée ou en cours de glissement. Ailleurs
+(parc, `CollectionPicker`), le survol discret commun à toutes les `.slot`.
+
 ## Taille de la collection : règles en bref
 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
