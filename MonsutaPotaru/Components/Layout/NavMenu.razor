@@ -116,7 +116,7 @@
         </NavLink>
     };
 
-    /// <summary>Rubrique « Administration » (administrateurs seulement, hors « Gestion des droits ») : Général, Gestion des droits.</summary>
+    /// <summary>Rubrique « Administration » (administrateurs seulement, hors « Gestion des droits ») : Général, Gestion des droits, Supervision.</summary>
     private RenderFragment AdminSection =>
         @<div class="nav-item nav-group px-3">
             <details open="@adminOpen">
@@ -129,6 +129,9 @@
                     </NavLink>
                     <NavLink class="nav-link" href="administration/droits">
                         <span class="bi bi-lock-nav-menu" aria-hidden="true"></span> Gestion des droits
+                    </NavLink>
+                    <NavLink class="nav-link" href="administration/supervision">
+                        <span class="bi bi-graph-nav-menu" aria-hidden="true"></span> Supervision
                     </NavLink>
                 </div>
             </details>

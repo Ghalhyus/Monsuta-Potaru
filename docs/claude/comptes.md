@@ -68,7 +68,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   cascade `SiteTheme` de `Routes.razor`) : un lien ou une rubrique ajoutés au menu vont dans `NavMenu` **et**
   `ArdoiseLayout`, une nouvelle page dans `Breadcrumbs.For` (sinon fil d'Ariane vide), un compteur dans `SiteMenuBase`.
 - **Rubriques du menu** (2026-11-09) : Mes Pokémon, Inventaire, Défis, Multijoueurs, Mini-jeux, Sauvegardes, dans cet
-  ordre, entre Accueil et Administration (rubrique : Général, Gestion des droits). Depuis le 2026-12-04, les deux menus
+  ordre, entre Accueil et Administration (rubrique : Général, Gestion des droits, Supervision : `docs/claude/supervision.md`). Depuis le 2026-12-04, les deux menus
   se dessinent d'après `SiteMenus` (« Gestion des droits » ci-dessous) : une page ajoutée va dans le catalogue, dans
   `Breadcrumbs.For` (« Rubrique › Page », la rubrique sans lien) et dans `SiteMenusTests`. Rubrique ouverte d'elle-même :
   `IsSectionOn` compare le premier segment de l'adresse aux adresses de ses pages, donc `joueurs/x/inventaire` ouvre
@@ -314,7 +314,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 - **Menu en rubriques**, le même dans les deux menus (`NavMenu`, `ArdoiseLayout`) : Accueil ; Mes Pokémon (Ma collection,
   Parc, Dépôt / Retrait, Mes groupes, Échange interne) ; Inventaire (Banque d'objets, Transfert d'inventaire) ; Défis (Living dex) ;
   Multijoueurs (Rechercher un joueur, Amis, Échange, GTS, Combat) ; Mini-jeux (Échecs, Cache-cache) ; Sauvegardes (Mes
-  sauvegardes, Synchronisation 3DS) ; Administration (Général, Gestion des droits ; administrateurs seulement). Menus et
+  sauvegardes, Synchronisation 3DS) ; Administration (Général, Gestion des droits, Supervision ; administrateurs seulement). Menus et
   pages viennent de `Services/SiteMenus.cs` ; ne s'affichent que ceux ouverts au compte (voir « Administration »). Chaque rubrique est fermée et s'ouvre d'elle-même sur l'une de ses pages
   (`SiteMenuBase`, `pokemonOpen`…), puis d'un clic. Le nom d'une page est le même dans le menu, son titre et le fil
   d'Ariane ; les adresses n'ont pas changé (`/transfert`, `/inventaire`, `/livingdex`, `/echanges`, `/combats`).

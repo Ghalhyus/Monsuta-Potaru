@@ -74,7 +74,7 @@ public abstract class SiteMenuBase : ComponentBase, IDisposable
     /// </summary>
     protected bool IsSectionOn(SiteMenuSection section) => IsOn([.. SiteMenus.FirstSegments(section)]);
 
-    /// <summary>Rubrique « Administration » ouverte : sur « Général » ou « Gestion des droits ».</summary>
+    /// <summary>Rubrique « Administration » ouverte : sur « Général », « Gestion des droits » ou « Supervision ».</summary>
     protected bool adminOpen => IsOn("administration");
 
     /// <summary>

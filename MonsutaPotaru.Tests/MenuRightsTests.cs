@@ -37,6 +37,7 @@ public sealed class MenuRightsTests : PageTestContext
     [InlineData("", "")]
     [InlineData("Account/Manage", "")]
     [InlineData("administration/droits", "")]
+    [InlineData("administration/supervision", "")]
     [InlineData("statistiques", "")]
     [InlineData("collection?tri=nom", "collection")]
     [InlineData("banque", "depot-retrait")]

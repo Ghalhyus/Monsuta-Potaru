@@ -183,7 +183,7 @@
         </NavLink>
     };
 
-    /// <summary>Rubrique « Administration » (administrateurs seulement, hors « Gestion des droits ») : Général, Gestion des droits.</summary>
+    /// <summary>Rubrique « Administration » (administrateurs seulement, hors « Gestion des droits ») : Général, Gestion des droits, Supervision.</summary>
     private RenderFragment AdminSection => __builder =>
     {
         <div class="ardoise-group @(adminOpen ? "ouvert" : "")">
@@ -197,6 +197,9 @@
                 </NavLink>
                 <NavLink class="ardoise-link" href="administration/droits">
                     <span class="ardoise-label">Gestion des droits</span>
+                </NavLink>
+                <NavLink class="ardoise-link" href="administration/supervision">
+                    <span class="ardoise-label">Supervision</span>
                 </NavLink>
             </div>
         </div>

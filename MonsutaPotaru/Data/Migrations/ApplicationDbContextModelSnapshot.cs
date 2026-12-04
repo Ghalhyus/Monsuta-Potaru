@@ -190,6 +190,9 @@ namespace MonsutaPotaru.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("LastSeenAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("INTEGER");
 
@@ -911,6 +914,43 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("SaveModifications");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.SiteError", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Critical")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Exception")
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Page")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("At");
+
+                    b.ToTable("SiteErrors");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.SiteSetting", b =>
                 {
                     b.Property<string>("Key")
@@ -1023,6 +1063,24 @@ namespace MonsutaPotaru.Migrations
                     b.HasIndex("OwnerId");
 
                     b.ToTable("StoredSaves");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.SupervisionSnapshot", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("TakenAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Day");
+
+                    b.ToTable("SupervisionSnapshots");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.SyncDevice", b =>

@@ -1,4 +1,6 @@
 ﻿using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -101,6 +103,15 @@ builder.Services.AddScoped<HideSeekService>(); // cache-cache : Pokémon des col
 builder.Services.AddSingleton<HideSeekHub>(); // parties de cache-cache en cours (Mini-jeux), partagées entre les joueurs
 builder.Services.AddHostedService<HideSeekRecorder>(); // résultats des parties de cache-cache terminées (statistiques)
 builder.Services.AddSyncRateLimits(); // essais de codes de liaison 3DS
+// Administration → Supervision : chiffres, relevé quotidien, présence des joueurs, journal des erreurs.
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<PresenceTracker>(); // onglets ouverts (comptes, visiteurs) et leur page
+builder.Services.AddScoped<CircuitHandler, PresenceCircuitHandler>(); // dernière visite des comptes
+builder.Services.AddScoped<SupervisionService>();
+builder.Services.AddHostedService<SupervisionRecorder>(); // relevé des chiffres, une fois par jour
+builder.Services.AddSingleton<SiteErrorQueue>();
+builder.Services.AddSingleton<ILoggerProvider, SiteErrorLoggerProvider>(); // erreurs du journal gardées en base
+builder.Services.AddHostedService<SiteErrorRecorder>();
 
 var app = builder.Build();
 

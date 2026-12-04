@@ -51,6 +51,7 @@ public static class Breadcrumbs
             "sauvegardes" when parts.Length > 1 && Lower(parts[1]) == "3ds" => [new(Saves, null), new("Synchronisation 3DS", null)],
             "sauvegardes" => [new(Saves, null), new("Mes sauvegardes", null)],
             "administration" when parts.Length > 1 && Lower(parts[1]) == "droits" => [new(Administration, null), new("Gestion des droits", null)],
+            "administration" when parts.Length > 1 && Lower(parts[1]) == "supervision" => [new(Administration, null), new("Supervision", null)],
             "administration" => [new(Administration, null), new("Général", null)],
             "statistiques" => [new("Mon compte", "Account/Manage"), new("Statistiques", null)],
             "account" => Account(parts.Skip(1).ToArray()),

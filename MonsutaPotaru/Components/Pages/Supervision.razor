@@ -1,0 +1,461 @@
+@page "/administration/supervision"
+@attribute [Authorize(Roles = SiteRoles.Admin)]
+@implements IDisposable
+@using System.Globalization
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authorization
+@using MonsutaPotaru.Data
+@using MonsutaPotaru.Services
+@inject SupervisionService Supervisor
+@inject PresenceTracker Presence
+
+<PageTitle>Supervision</PageTitle>
+
+@* Administration → Supervision : l'évolution du site, en trois onglets à gauche (comme « Statistiques », ?onglet= dans
+   l'adresse). « Activité » : chiffres du moment (SupervisionMetrics), courbe d'un chiffre d'après les relevés quotidiens
+   (SupervisionRecorder), événements par semaine, sauvegardes par jeu. « Fréquentation » : comptes connectés et visiteurs
+   en ce moment (PresenceTracker, mis à jour en direct), actifs sur 7 et 30 jours, dernière visite de chaque compte.
+   « Erreurs » : les 200 dernières erreurs du journal (SiteErrorRecorder). Chaque lecture revérifie le rôle en base
+   (SupervisionService). Courbes : SupervisionChart (SVG). *@
+
+<PageHeader Title="Supervision" Icon="bi-graph-nav-menu">
+    <Help>
+        <p>L'évolution du site : son activité, ses visites et ses erreurs.</p>
+        <p>Les chiffres sont relevés chaque nuit pour tracer leurs courbes.</p>
+    </Help>
+</PageHeader>
+
+@if (denied)
+{
+    <p class="text-danger">@AdminService.NotAdminMessage</p>
+}
+else
+{
+    <div class="row">
+        <div class="col-lg-3 col-xxl-2">
+            <ul class="nav nav-pills flex-lg-column mb-3 stats-tabs" aria-label="Supervision">
+                @foreach (var (value, title) in Tabs)
+                {
+                    <li class="nav-item">
+                        <a class="nav-link @(tab == value ? "active" : "")" aria-current="@(tab == value ? "page" : null)"
+                           href="@TabHref(value)">@title</a>
+                    </li>
+                }
+            </ul>
+        </div>
+        <div class="col-lg-9 col-xxl-10">
+            @switch (tab)
+            {
+                case SupervisionTab.Attendance:
+                    @AttendanceTab
+                    break;
+                case SupervisionTab.Errors:
+                    @ErrorsTab
+                    break;
+                default:
+                    @ActivityTab
+                    break;
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Onglets de la page, dans l'ordre affiché.</summary>
+    public enum SupervisionTab { Activity, Attendance, Errors }
+
+    private static readonly (SupervisionTab Tab, string Title)[] Tabs =
+        [(SupervisionTab.Activity, "Activité"), (SupervisionTab.Attendance, "Fréquentation"), (SupervisionTab.Errors, "Erreurs")];
+
+    /// <summary>Nom de l'onglet dans l'adresse (« ?onglet=erreurs ») ; rien pour « Activité », l'onglet par défaut.</summary>
+    public static string? TabSlug(SupervisionTab tab) => tab switch
+    {
+        SupervisionTab.Attendance => "frequentation",
+        SupervisionTab.Errors => "erreurs",
+        _ => null,
+    };
+
+    /// <summary>Onglet d'après l'adresse : « Activité » pour un nom inconnu.</summary>
+    public static SupervisionTab TabFromSlug(string? slug) => slug?.ToLowerInvariant() switch
+    {
+        "frequentation" => SupervisionTab.Attendance,
+        "erreurs" => SupervisionTab.Errors,
+        _ => SupervisionTab.Activity,
+    };
+
+    private static string TabHref(SupervisionTab tab) =>
+        TabSlug(tab) is { } slug ? $"administration/supervision?onglet={slug}" : "administration/supervision";
+
+    private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+    [SupplyParameterFromQuery(Name = "onglet")] private string? TabFromQuery { get; set; }
+
+    private string userId = "";
+    private SupervisionTab tab;
+    private bool denied; // le compte n'est plus administrateur en base
+
+    // Chaque onglet se charge à sa première ouverture, gardé pour la visite (sauf « Fréquentation », relue en direct).
+    private SupervisionActivity? activity;
+    private string metricKey = SupervisionMetrics.All[0].Key;
+    private IReadOnlyList<SupervisionPoint>? history;
+    private string eventKey = SupervisionMetrics.Events[0].Key;
+    private IReadOnlyList<SupervisionPoint>? weekly;
+    private SupervisionAttendance? attendance;
+    private IReadOnlyList<SiteError>? errors;
+    private bool confirmClear;
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+        Presence.Changed += OnPresenceChanged;
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        tab = TabFromSlug(TabFromQuery);
+        switch (tab)
+        {
+            case SupervisionTab.Attendance:
+                await LoadAttendanceAsync();
+                break;
+            case SupervisionTab.Errors:
+                if (errors is null)
+                    await LoadErrorsAsync();
+                break;
+            default:
+                if (activity is null)
+                    await LoadActivityAsync();
+                break;
+        }
+    }
+
+    private async Task LoadActivityAsync()
+    {
+        activity = await Supervisor.ActivityAsync(userId);
+        denied = activity is null;
+        if (denied)
+            return;
+        history = await Supervisor.HistoryAsync(userId, metricKey);
+        weekly = await Supervisor.WeeklyAsync(userId, eventKey);
+    }
+
+    private async Task LoadAttendanceAsync()
+    {
+        attendance = await Supervisor.AttendanceAsync(userId);
+        denied = attendance is null;
+    }
+
+    private async Task LoadErrorsAsync()
+    {
+        errors = await Supervisor.ErrorsAsync(userId);
+        denied = errors is null;
+    }
+
+    private async Task ShowMetric(ChangeEventArgs e)
+    {
+        metricKey = e.Value?.ToString() ?? metricKey;
+        history = await Supervisor.HistoryAsync(userId, metricKey);
+    }
+
+    private async Task ShowEvent(ChangeEventArgs e)
+    {
+        eventKey = e.Value?.ToString() ?? eventKey;
+        weekly = await Supervisor.WeeklyAsync(userId, eventKey);
+    }
+
+    private async Task ClearErrors()
+    {
+        confirmClear = false;
+        denied = !await Supervisor.ClearErrorsAsync(userId);
+        await LoadErrorsAsync();
+    }
+
+    /// <summary>Un onglet du site s'ouvre ou se ferme : l'onglet « Fréquentation » se relit.</summary>
+    private void OnPresenceChanged()
+    {
+        if (tab != SupervisionTab.Attendance)
+            return;
+        _ = InvokeAsync(async () =>
+        {
+            await LoadAttendanceAsync();
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose() => Presence.Changed -= OnPresenceChanged;
+
+    // ---------- Onglet « Activité » ----------
+
+    private RenderFragment ActivityTab => __builder =>
+    {
+        @if (activity is null)
+        {
+            <p class="text-muted">Chargement…</p>
+            return;
+        }
+        <Block Title="Chiffres du site">
+            <Help>
+                <p>Les chiffres de maintenant, pour tous les comptes.</p>
+                <p>Ceux des visites sont dans l'onglet « Fréquentation ».</p>
+            </Help>
+            <ChildContent>
+                @foreach (var group in activity.Values.Where(v => v.Metric.Group != SupervisionMetrics.AttendanceGroup).GroupBy(v => v.Metric.Group))
+                {
+                    <h3 class="stat-group-title">@group.Key</h3>
+                    <div class="stat-tiles">
+                        @foreach (var value in group)
+                        {
+                            @Tile(value.Metric.Label, value.Value.ToString("N0", French))
+                        }
+                    </div>
+                }
+            </ChildContent>
+        </Block>
+        @HistoryBlock
+        @WeeklyBlock
+        @SavesBlock
+    };
+
+    private RenderFragment HistoryBlock => __builder =>
+    {
+        <Block Title="Évolution">
+            <Help>
+                <p>La valeur d'un chiffre à chaque relevé.</p>
+                <p>Un relevé est pris chaque nuit, et au démarrage du site s'il manque celui du jour.</p>
+                <p>Passe sur un point pour lire sa date et sa valeur.</p>
+            </Help>
+            <ChildContent>
+                <select class="form-select w-auto mb-3" id="supervision-courbe" aria-label="Chiffre" value="@metricKey" @onchange="ShowMetric">
+                    @foreach (var metric in SupervisionMetrics.All)
+                    {
+                        <option value="@metric.Key">@metric.Label</option>
+                    }
+                </select>
+                @if (history is { Count: >= 2 })
+                {
+                    <SupervisionChart Points="history" Label="@SupervisionMetrics.Find(metricKey)!.Label" />
+                }
+                else
+                {
+                    <p class="text-muted supervision-empty">@HistoryWaiting</p>
+                }
+            </ChildContent>
+        </Block>
+    };
+
+    /// <summary>Courbe pas encore dessinable : moins de deux relevés de ce chiffre.</summary>
+    private string HistoryWaiting => activity?.FirstSnapshot is { } first
+        ? $"Premier relevé le {first.ToString("d MMMM yyyy", French)} : la courbe se dessine dès le deuxième."
+        : "Aucun relevé pour l'instant : le premier est pris au démarrage du site.";
+
+    private RenderFragment WeeklyBlock => __builder =>
+    {
+        <Block Title="Par semaine">
+            <Help>
+                <p>Ce qui s'est passé chaque semaine, du lundi au dimanche, sur les @SupervisionService.Weeks dernières.</p>
+                <p>Calculé d'après l'historique du site : pas besoin d'attendre les relevés.</p>
+            </Help>
+            <ChildContent>
+                <select class="form-select w-auto mb-3" id="supervision-semaines" aria-label="Événement" value="@eventKey" @onchange="ShowEvent">
+                    @foreach (var supervisionEvent in SupervisionMetrics.Events)
+                    {
+                        <option value="@supervisionEvent.Key">@supervisionEvent.Label</option>
+                    }
+                </select>
+                @if (weekly is not null)
+                {
+                    <SupervisionChart Points="weekly" Weekly="true" Label="@SupervisionMetrics.Events.First(e => e.Key == eventKey).Label" />
+                }
+            </ChildContent>
+        </Block>
+    };
+
+    private RenderFragment SavesBlock => __builder =>
+    {
+        <Block Title="Sauvegardes par jeu" Count="@activity!.SavesByGame.Count.ToString()" Flush="true">
+            @if (activity.SavesByGame.Count == 0)
+            {
+                <p class="text-muted">Aucune sauvegarde stockée.</p>
+            }
+            else
+            {
+                <table class="table table-sm mb-0 supervision-games">
+                    <thead><tr><th>Jeu</th><th class="text-end">Sauvegardes</th></tr></thead>
+                    <tbody>
+                        @foreach (var (game, count) in activity.SavesByGame)
+                        {
+                            <tr><td>@game</td><td class="text-end">@count.ToString("N0", French)</td></tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </Block>
+    };
+
+    // ---------- Onglet « Fréquentation » ----------
+
+    private RenderFragment AttendanceTab => __builder =>
+    {
+        @if (attendance is null)
+        {
+            <p class="text-muted">Chargement…</p>
+            return;
+        }
+        <Block Title="Visites">
+            <Help>
+                <p>« En ce moment » se met à jour tout seul.</p>
+                <p>Un joueur compte comme actif s'il a ouvert une page du site sur la période.</p>
+            </Help>
+            <ChildContent>
+                <h3 class="stat-group-title">En ce moment</h3>
+                <div class="stat-tiles">
+                    @Tile("Joueurs connectés", attendance.Online.ToString("N0", French))
+                    @Tile("Visiteurs sans compte", attendance.Visitors.ToString("N0", French), @<text>Onglets ouverts sur le site sans être connecté.</text>)
+                </div>
+                <h3 class="stat-group-title">Joueurs actifs</h3>
+                <div class="stat-tiles">
+                    @Tile("Sur 7 jours", attendance.Active7.ToString("N0", French))
+                    @Tile("Sur 30 jours", attendance.Active30.ToString("N0", French))
+                </div>
+            </ChildContent>
+        </Block>
+        <Block Title="Dernières visites" Count="@attendance.Visits.Count.ToString()" Flush="true">
+            <Help>
+                <p>La dernière fois que chaque joueur est venu, à l'heure près.</p>
+                <p>« Jamais vu » : pas revenu depuis l'arrivée de la supervision.</p>
+            </Help>
+            <ChildContent>
+                <table class="table table-sm mb-0 supervision-visits">
+                    <thead><tr><th>Joueur</th><th>Dernière visite</th></tr></thead>
+                    <tbody>
+                        @foreach (var visit in attendance.Visits)
+                        {
+                            @VisitRow(visit)
+                        }
+                    </tbody>
+                </table>
+            </ChildContent>
+        </Block>
+    };
+
+    private static RenderFragment VisitRow(SupervisionVisit visit) => __builder =>
+    {
+        <tr>
+            <td>
+                @if (visit.Pseudo is null)
+                {
+                    <em class="text-muted">Pseudo pas encore choisi</em>
+                }
+                else
+                {
+                    @visit.Pseudo
+                }
+            </td>
+            <td>
+                @if (visit.Online)
+                {
+                    <span class="badge text-bg-success">En ligne</span>
+                }
+                else if (visit.LastSeenAt is { } seen)
+                {
+                    @seen.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                }
+                else
+                {
+                    <span class="text-muted">Jamais vu</span>
+                }
+            </td>
+        </tr>
+    };
+
+    // ---------- Onglet « Erreurs » ----------
+
+    private RenderFragment ErrorsTab => __builder =>
+    {
+        @if (errors is null)
+        {
+            <p class="text-muted">Chargement…</p>
+            return;
+        }
+        <Block Title="Erreurs" Count="@errors.Count.ToString()">
+            <Help>
+                <p>Les @SiteErrorRecorder.Kept dernières erreurs du site, de la plus récente à la plus ancienne.</p>
+                <p>La page touchée quand elle est connue, puis le message.</p>
+                <p>« Détail » montre ce qu'il faut pour corriger le code.</p>
+            </Help>
+            <Actions>
+                <button class="btn btn-outline-primary" @onclick="LoadErrorsAsync">Actualiser</button>
+                @if (errors.Count > 0)
+                {
+                    <button class="btn btn-outline-danger" @onclick="() => confirmClear = true">Tout effacer</button>
+                }
+            </Actions>
+            <ChildContent>
+                @if (confirmClear)
+                {
+                    <div class="alert alert-warning small">
+                        Les @errors.Count erreurs gardées seront effacées. Les prochaines s'ajouteront comme avant.
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <button class="btn btn-sm btn-warning" @onclick="ClearErrors">Effacer les erreurs</button>
+                            <button class="btn btn-sm btn-outline-secondary" @onclick="() => confirmClear = false">Annuler</button>
+                        </div>
+                    </div>
+                }
+                @if (errors.Count == 0)
+                {
+                    <p class="text-muted mb-0">Aucune erreur.</p>
+                }
+                else
+                {
+                    <div class="list-group supervision-errors">
+                        @foreach (var error in errors)
+                        {
+                            @ErrorItem(error)
+                        }
+                    </div>
+                }
+            </ChildContent>
+        </Block>
+    };
+
+    private static RenderFragment ErrorItem(SiteError error) => __builder =>
+    {
+        <div class="list-group-item">
+            <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
+                <span>@error.At.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</span>
+                @if (error.Critical)
+                {
+                    <span class="badge text-bg-danger">Critique</span>
+                }
+                <code class="supervision-error-page">@(error.Page ?? "Page inconnue")</code>
+            </div>
+            <div class="supervision-error-message">@error.Message</div>
+            <details class="small">
+                <summary>Détail</summary>
+                <div class="text-muted">@error.Category</div>
+                @if (error.Exception is not null)
+                {
+                    <pre class="supervision-error-exception">@error.Exception</pre>
+                }
+            </details>
+        </div>
+    };
+
+    /// <summary>Une tuile : libellé (avec son aide, s'il y en a une) et valeur.</summary>
+    private static RenderFragment Tile(string label, string value, RenderFragment? help = null) => __builder =>
+    {
+        <div class="card">
+            <div class="card-body">
+                <div class="small text-muted">
+                    <span class="stat-label">@label</span>
+                    @if (help is not null)
+                    {
+                        <HelpTip Label="@($"Aide : {label}")">@help</HelpTip>
+                    }
+                </div>
+                <div class="stat-value">@value</div>
+            </div>
+        </div>
+    };
+}

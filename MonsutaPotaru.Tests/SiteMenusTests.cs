@@ -145,8 +145,8 @@ public sealed class SiteMenusTests : PageTestContext
         if (admin)
             SignIn("sacha", SiteRoles.Admin);
 
-        // Rubrique « Administration », après les autres : « Général » (la page aux onglets) et « Gestion des droits »
-        string[] hrefs = ["administration", "administration/droits"];
+        // Rubrique « Administration », après les autres : « Général » (la page aux onglets), « Gestion des droits » et « Supervision »
+        string[] hrefs = ["administration", "administration/droits", "administration/supervision"];
         var ardoise = Ardoise("").FindAll(".ardoise-nav > .ardoise-group").Where(g => g.QuerySelector(".ardoise-group-title")!.GetAttribute("title") == "Administration").ToList();
         Assert.Equal(admin ? 1 : 0, ardoise.Count);
         var classic = Classic("").FindAll("nav > .nav-group > details").Where(d => Text(d.QuerySelector("summary")!) == "Administration").ToList();
@@ -154,13 +154,14 @@ public sealed class SiteMenusTests : PageTestContext
         if (!admin)
             return;
         Assert.Equal(hrefs, ardoise[0].QuerySelectorAll(".ardoise-subitems a").Select(a => a.GetAttribute("href")));
-        Assert.Equal(["Général", "Gestion des droits"], ardoise[0].QuerySelectorAll(".ardoise-subitems a .ardoise-label").Select(Text));
+        Assert.Equal(["Général", "Gestion des droits", "Supervision"], ardoise[0].QuerySelectorAll(".ardoise-subitems a .ardoise-label").Select(Text));
         Assert.Equal(hrefs, classic[0].QuerySelectorAll(".nav-subitems a").Select(a => a.GetAttribute("href")));
     }
 
     [Theory]
     [InlineData("administration?onglet=echecs", "Général")]
     [InlineData("administration/droits", "Gestion des droits")]
+    [InlineData("administration/supervision?onglet=erreurs", "Supervision")]
     public void Administration_OpensOnItsPages(string url, string active)
     {
         SignIn("sacha", SiteRoles.Admin);
@@ -245,7 +246,7 @@ public sealed class SiteMenusTests : PageTestContext
         SignIn("sacha", SiteRoles.Admin); // avant tout service lu (bUnit)
         await SetRights(["mes-pokemon", "gts"]);
 
-        Assert.Equal(Hrefs.SelectMany(h => h).Concat(["administration", "administration/droits"]), ArdoiseHrefs(Ardoise("")));
+        Assert.Equal(Hrefs.SelectMany(h => h).Concat(["administration", "administration/droits", "administration/supervision"]), ArdoiseHrefs(Ardoise("")));
     }
 
     [Fact]

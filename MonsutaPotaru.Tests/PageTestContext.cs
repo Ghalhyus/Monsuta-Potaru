@@ -62,6 +62,9 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<HideSeekService>();
         Services.AddSingleton(_ => new HideSeekHub(TimeProvider.System, ticking: false));
         Services.AddSingleton<AccountLimiter>();
+        Services.AddSingleton(TimeProvider.System);
+        Services.AddSingleton<PresenceTracker>();
+        Services.AddScoped<SupervisionService>();
         Services.AddSingleton(_ => new BattleHub(BattleTests.Showdown(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<BattleHub>.Instance));
         // Pseudo cherché comme le fait Identity (NormalizedUserName) : pages des autres joueurs.

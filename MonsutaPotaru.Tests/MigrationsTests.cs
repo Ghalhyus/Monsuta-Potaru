@@ -37,6 +37,17 @@ public sealed class MigrationsTests : IDisposable
             """);
 
     /// <summary>
+    /// Compte ajouté en SQL avec les colonnes que la table a eues jusqu'à la migration Supervision (sans
+    /// <c>LastSeenAt</c>) : pour une base migrée à une étape d'après Friends (Audience, PublicPages sans valeur par défaut).
+    /// </summary>
+    private static Task<int> AddAccountBeforeSupervisionAsync(ApplicationDbContext db, string id, string userName, string? sortPreferences = null) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO AspNetUsers (Id, UserName, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount,
+                CollectionLimit, Audience, PublicPages, SortPreferences)
+            VALUES ({id}, {userName}, 0, 0, 0, 1, 0, {CollectionCapacity.DefaultLimit}, 0, {(int)PublicPages.All}, {sortPreferences})
+            """);
+
+    /// <summary>
     /// Pikachu ajouté en SQL au stockage interne d'un compte, avec les seules colonnes que la table a à cette étape (les
     /// autres colonnes obligatoires à 0, ou vides) ; son numéro.
     /// </summary>
@@ -74,8 +85,7 @@ public sealed class MigrationsTests : IDisposable
         using var db = NewContext();
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync(before);
-        db.Users.Add(new ApplicationUser { Id = "sacha", UserName = "Sacha" }); // table des comptes inchangée depuis
-        await db.SaveChangesAsync();
+        await AddAccountBeforeSupervisionAsync(db, "sacha", "Sacha");
         var pikachu = await AddPikachuAsync(db, "sacha");
         await db.Database.ExecuteSqlRawAsync("INSERT INTO LivingDexes (OwnerId, Game, Shiny, CreatedAt) VALUES ('sacha', {0}, 0, '2026-12-01')",
             (int)LivingDexGame.Global);
@@ -383,9 +393,8 @@ public sealed class MigrationsTests : IDisposable
         using (var db = NewContext())
         {
             await db.GetService<IMigrator>().MigrateAsync(before);
-            // Table des comptes inchangée depuis : le modèle actuel convient
-            db.Users.AddRange(users.Select(u => new ApplicationUser { Id = u.Id, UserName = u.Id, SortPreferences = u.Json }));
-            await db.SaveChangesAsync();
+            foreach (var (id, json) in users)
+                await AddAccountBeforeSupervisionAsync(db, id, id, json);
         }
 
         using (var db = NewContext())

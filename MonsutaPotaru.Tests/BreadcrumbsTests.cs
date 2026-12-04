@@ -52,6 +52,7 @@ public class BreadcrumbsTests
     [InlineData("administration", "Administration › Général")]
     [InlineData("administration?onglet=echecs", "Administration › Général")]
     [InlineData("administration/droits", "Administration › Gestion des droits")]
+    [InlineData("administration/supervision?onglet=erreurs", "Administration › Supervision")]
     [InlineData("mini-jeux", "")] // rubrique sans page à elle
     [InlineData("mini-jeux/autre", "")]
     [InlineData("joueurs/Sacha/collection", "Multijoueurs › Rechercher un joueur › Sacha › Collection")]

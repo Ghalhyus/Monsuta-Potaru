@@ -1,0 +1,176 @@
+@using System.Globalization
+@using MonsutaPotaru.Services
+
+@* Courbe de la supervision (Administration → Supervision), dessinée en SVG par le site, sans bibliothèque ni JavaScript
+   (CSP stricte) : une ligne par jour (relevés quotidiens) ou des barres par semaine (Weekly). Une seule série, couleur
+   principale du thème (--bs-primary). Survol : bulle native du navigateur (<title> de chaque point), point grossi. Sous
+   la courbe, « Valeurs » déplie le tableau des chiffres (lecteurs d'écran, valeurs exactes). *@
+
+<figure class="supervision-chart @(Weekly ? "chart-bars" : "chart-line") @(Points.Count > DotsLimit ? "chart-dense" : "")">
+    <svg viewBox="0 0 @Width @Height" role="img" aria-label="@Label">
+        @foreach (var tick in Ticks)
+        {
+            var y = Y(tick);
+            @* Dans un <g> : un <text> en tête de bloc de code serait pris pour la balise <text> de Razor *@
+            <g>
+                <line class="chart-grid" x1="@F(Left)" y1="@F(y)" x2="@F(Width - Right)" y2="@F(y)" />
+                <text class="chart-axis" x="@F(Left - 6)" y="@F(y + 4)" text-anchor="end">@tick.ToString("N0", French)</text>
+            </g>
+        }
+        @if (Weekly)
+        {
+            @Bars
+        }
+        else
+        {
+            @Line
+        }
+        <g>
+            @foreach (var (index, anchor) in AxisLabels)
+            {
+                <g><text class="chart-axis" x="@F(Center(index))" y="@F(Height - 8)" text-anchor="@anchor">@Points[index].Day.ToString("d MMM", French)</text></g>
+            }
+        </g>
+    </svg>
+    <details class="chart-values">
+        <summary>Valeurs</summary>
+        <table class="table table-sm w-auto">
+            <thead><tr><th>@(Weekly ? "Semaine du" : "Jour")</th><th class="text-end">@Label</th></tr></thead>
+            <tbody>
+                @foreach (var point in Points)
+                {
+                    <tr><td>@point.Day.ToString("d MMMM yyyy", French)</td><td class="text-end">@point.Value.ToString("N0", French)</td></tr>
+                }
+            </tbody>
+        </table>
+    </details>
+</figure>
+
+@code {
+    /// <summary>Les points, du plus ancien au plus récent.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<SupervisionPoint> Points { get; set; } = [];
+
+    /// <summary>Barres par semaine (chaque point : le lundi de sa semaine) ; sinon une ligne, un point par jour.</summary>
+    [Parameter] public bool Weekly { get; set; }
+
+    /// <summary>Ce qui est compté (« Comptes ») : nom de la courbe et de la colonne du tableau.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    // Dessin : 720 × 240 unités, mises à l'échelle par le navigateur (largeur bornée en CSS, .supervision-chart).
+    public const int Width = 720;
+    public const int Height = 240;
+    private const double Left = 48, Right = 14, Top = 12, Bottom = 30;
+    private const double PlotWidth = Width - Left - Right;
+    private const double PlotHeight = Height - Top - Bottom;
+
+    /// <summary>Au-delà, les points de la ligne ne se montrent qu'au survol.</summary>
+    public const int DotsLimit = 31;
+
+    private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
+
+    private int Highest => Points.Count == 0 ? 0 : Points.Max(p => p.Value);
+
+    private int Max => YMax(Highest);
+
+    /// <summary>Graduations de l'axe vertical, de 0 au haut de l'axe.</summary>
+    private IEnumerable<int> Ticks
+    {
+        get
+        {
+            var step = YStep(Highest);
+            return Enumerable.Range(0, Max / step + 1).Select(i => i * step);
+        }
+    }
+
+    /// <summary>
+    /// Pas de l'axe vertical : le plus petit pas rond (1, 2 ou 5 fois une puissance de 10) qui couvre le maximum en cinq
+    /// pas au plus (9 → 2 ; 37 → 10 ; 120 → 50).
+    /// </summary>
+    public static int YStep(int max)
+    {
+        for (var power = 1; ; power *= 10)
+            foreach (var step in new[] { power, 2 * power, 5 * power })
+                if ((max + step - 1) / step <= 5)
+                    return step;
+    }
+
+    /// <summary>Haut de l'axe vertical : le premier multiple du pas qui atteint le maximum, 4 au moins (9 → 10 ; 120 → 150).</summary>
+    public static int YMax(int max)
+    {
+        if (max <= 4)
+            return 4;
+        var step = YStep(max);
+        return (max + step - 1) / step * step;
+    }
+
+    private double Y(int value) => Top + PlotHeight * (1 - (double)value / Max);
+
+    /// <summary>Largeur de la place d'une barre.</summary>
+    private double Slot => PlotWidth / Math.Max(1, Points.Count);
+
+    /// <summary>Abscisse du milieu du point (ligne) ou de la barre.</summary>
+    private double Center(int index) => Weekly
+        ? Left + Slot * (index + .5)
+        : Left + (Points.Count == 1 ? PlotWidth / 2 : PlotWidth * index / (Points.Count - 1));
+
+    /// <summary>Points dont la date s'écrit sous l'axe : toutes les semaines ; pour une ligne, le premier, le milieu et le dernier.</summary>
+    private IEnumerable<(int Index, string Anchor)> AxisLabels
+    {
+        get
+        {
+            if (Weekly)
+                return Enumerable.Range(0, Points.Count).Select(i => (i, "middle"));
+            if (Points.Count == 1)
+                return [(0, "middle")];
+            return new[] { (0, "start"), (Points.Count / 2, "middle"), (Points.Count - 1, "end") }.DistinctBy(l => l.Item1);
+        }
+    }
+
+    private string Tooltip(SupervisionPoint point) => Weekly
+        ? $"Semaine du {point.Day.ToString("d MMMM yyyy", French)} : {point.Value.ToString("N0", French)}"
+        : $"{point.Day.ToString("dddd d MMMM yyyy", French)} : {point.Value.ToString("N0", French)}";
+
+    private RenderFragment Line => __builder =>
+    {
+        <polyline class="chart-mark" points="@string.Join(" ", Points.Select((p, i) => $"{F(Center(i))},{F(Y(p.Value))}"))" />
+        @for (var i = 0; i < Points.Count; i++)
+        {
+            var point = Points[i];
+            <g class="chart-point">
+                <title>@Tooltip(point)</title>
+                <circle class="chart-hit" cx="@F(Center(i))" cy="@F(Y(point.Value))" r="10" />
+                <circle class="chart-dot" cx="@F(Center(i))" cy="@F(Y(point.Value))" r="4" />
+            </g>
+        }
+    };
+
+    private RenderFragment Bars => __builder =>
+    {
+        @for (var i = 0; i < Points.Count; i++)
+        {
+            var point = Points[i];
+            <g class="chart-point">
+                <title>@Tooltip(point)</title>
+                <rect class="chart-hit" x="@F(Left + Slot * i)" y="@F(Top)" width="@F(Slot)" height="@F(PlotHeight)" />
+                @if (point.Value > 0)
+                {
+                    <path class="chart-bar" d="@BarPath(Center(i), Y(point.Value))" />
+                }
+            </g>
+        }
+    };
+
+    /// <summary>Barre posée sur l'axe, coins arrondis (4) en haut seulement.</summary>
+    private string BarPath(double center, double top)
+    {
+        var width = Math.Min(Slot * .6, 48);
+        var x = center - width / 2;
+        var bottom = Top + PlotHeight;
+        var r = Math.Min(4, Math.Min(width / 2, bottom - top));
+        return $"M{F(x)},{F(bottom)} V{F(top + r)} Q{F(x)},{F(top)} {F(x + r)},{F(top)} H{F(x + width - r)} " +
+            $"Q{F(x + width)},{F(top)} {F(x + width)},{F(top + r)} V{F(bottom)} Z";
+    }
+
+    /// <summary>Nombre pour un attribut SVG : point décimal, quelle que soit la langue.</summary>
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

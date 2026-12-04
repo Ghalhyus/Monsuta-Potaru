@@ -38,6 +38,13 @@ public class ApplicationUser : IdentityUser
     /// </summary>
     [System.ComponentModel.DataAnnotations.MaxLength(16)]
     public string? FriendCode { get; set; }
+
+    /// <summary>
+    /// Dernière visite (UTC) : ouverture ou reprise d'une page interactive du site (<see cref="Services.PresenceTracker"/>),
+    /// écrite au plus une fois par heure. Null : pas revenu depuis l'arrivée de la colonne (Administration → Supervision,
+    /// « Jamais vu »).
+    /// </summary>
+    public DateTime? LastSeenAt { get; set; }
 }
 
 /// <summary>Pages d'un joueur que les autres peuvent consulter (profil public), en lecture seule.</summary>
