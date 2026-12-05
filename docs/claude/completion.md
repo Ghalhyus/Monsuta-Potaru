@@ -759,7 +759,8 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   l'utilisateur : « des catégories dans la liste »), dans l'ordre d'`Inside`, ses étapes rangées par étage (sinon le
   rival du 6e étage de la Sylphe passait devant le 1er), leur précision entière (« 2e étage, caché »). Filtre, tri,
   liste ou grille, Tout déplier : comme d'habitude, sur les catégories.
-- Une autre région plus tard : une `CompletionMap` de plus et sa ligne dans `CompletionMaps.For` ; un nouveau mot de
+- Une autre région plus tard (méthode et choix déjà faits par l'utilisateur : skill `carte-completion`,
+  `.claude/skills/`) : une `CompletionMap` de plus et sa ligne dans `CompletionMaps.For` ; un nouveau mot de
   nature dans les précisions : l'ajouter à `Kinds`. Tests : `CompletionMapTests` (tous les lieux des deux tables sur la
   carte, couleurs, sous-lieux), `CompletionPagesTests` (`Map_…`).
 
