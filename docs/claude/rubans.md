@@ -26,7 +26,10 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Rubans com
 - **Détail d'un souvenir** : un clic sur Souvenir Concours ou Souvenir Combat ouvre une fenêtre avec chacun de ses rubans
   (40 : Hoenn Normal / Super / Hyper / Master, Sinnoh Normal / Méga / Ultra / Master, par catégorie ; 8 : Gagnant,
   Victoire, six Aptitude), obtenu ou manquant.
-- Images : celles de PKHeX (`PKHeX.Drawing.Misc/Resources/img/ribbons`, 40 × 40), `outils/images.py rubans`.
+- Images : celles de PKHeX (`PKHeX.Drawing.Misc/Resources/img/ribbons`, 40 × 40), `outils/images.py rubans`. Depuis le
+  2026-12-05, le script prend aussi tous les autres rubans et Marques de PKHeX (161 images) : l'onglet « Rubans » de la
+  fiche d'un Pokémon montre **tous** les rubans portés, distributions comprises (`collection.md`, « Fiche d'un Pokémon »).
+  Ce suivi-ci ne compte toujours que les 42.
 
 ## Lecture des rubans (`Ribbons`)
 - Par les interfaces de PKHeX (`IRibbonSetCommon3` à `9`, `IRibbonSetEvent3`, `IRibbonSetMemory6`…), pas par

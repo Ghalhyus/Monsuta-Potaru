@@ -56,8 +56,9 @@ public sealed class BankPageTests : PageTestContext
         cut.FindAll(".pending-item .slot");
 
     /// <summary>Texte des boutons de la fiche ouverte par un double clic.</summary>
+    /// <summary>Boutons d'action de la fiche (pas ses onglets).</summary>
     private static List<string> CardButtons(IRenderedComponent<Bank> cut) =>
-        cut.Find(".collection-dialog").QuerySelectorAll("button").Select(b => b.TextContent.Trim()).ToList();
+        cut.Find(".collection-dialog").QuerySelectorAll("button:not([role=tab])").Select(b => b.TextContent.Trim()).ToList();
 
     private const string NothingPending = "Les Pokémon que tu déposes ou retires apparaissent ici";
 

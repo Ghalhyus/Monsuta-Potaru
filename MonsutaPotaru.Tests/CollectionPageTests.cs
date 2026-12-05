@@ -59,7 +59,7 @@ public sealed class CollectionPageTests : PageTestContext
         Assert.Contains("Œuf", card.TextContent);
         Assert.Contains("Dresseur", card.TextContent);
         Assert.Contains("Jeu d'origine", card.TextContent);
-        foreach (var hidden in new[] { "Minidraco", "N.", "★", "♂", "♀", "Nature", "Talent", "Objet", "Attaques" })
+        foreach (var hidden in new[] { "Minidraco", "N.", "★", "♂", "♀", "Nature", "Talent", "Objet", "Attaques", "Dragon" })
             Assert.DoesNotContain(hidden, card.TextContent);
         Assert.DoesNotContain("Minidraco", cut.Markup);
 

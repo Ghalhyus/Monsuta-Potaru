@@ -32,7 +32,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Mise en li
   changeant la version en tête du script.
 - Nouveau type d'image : l'ajouter au script ; le prochain déploiement (« Run workflow » de « CD ») les télécharge sur le VPS.
 - Pas d'API GitHub (limitée sans jeton) : seulement des fichiers bruts, sources essayées dans l'ordre (404 → la suivante),
-  sans lister les dossiers des dépôts.
+  sans lister les dossiers des dépôts. Rubans : la liste de tous les rubans vient du fichier de noms de PKHeX
+  (`other/fr/text_Ribbons_fr.txt`, première colonne), pas de la liste du dossier d'images.
 - Sprites animés Donjon Mystère (SpriteCollab, CC BY-NC 4.0) : `wwwroot/images/donjon/`, dossiers de SpriteCollab
   (`<espèce sur 4 chiffres>/<forme>/<chromatique 0001>/<femelle 0002>`), `python outils/images.py donjon` (~16 000
   fichiers, 164 Mo). Seules Idle, Walk, Sleep, Charge, Attack et Hurt (`DONJON_ANIMATIONS`), avec les animations

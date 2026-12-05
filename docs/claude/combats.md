@@ -118,8 +118,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03).
   inutilisé (114) et la fiche demandait `images/objets/114.png`.
 - CSS : `.battle-sheet*`, `.battle-stat`, `.battle-shift` (bloc « Fiche d'un Pokémon de l'équipe ») ; en mode hybride le
   résumé passe sur une grille à deux colonnes (`display: contents` sur ses deux blocs, ordre par `order`) et le minuteur
-  des fiches est caché (il est déjà dans la barre des Pokéballs). Couleurs des types : `.battle .type-<type>` pose
-  `--type` (capacités du menu, capacités et types de la fiche).
+  des fiches est caché (il est déjà dans la barre des Pokéballs). Couleurs des types : `.type-<type>` pose
+  `--type` (capacités du menu, capacités et types de la fiche) ; règles communes à tout le site depuis le 2026-12-05
+  (échecs, fiche d'un Pokémon), Fée comprise.
 
 ## Cris (2026-12-04)
 - `Battles.CryOf(step, cries)` : étape `SwitchIn` (envoi, `drag`, remplacement) ou `Faint`, Pokémon de son côté

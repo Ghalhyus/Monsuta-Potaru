@@ -32,7 +32,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Dépôt / 
 - « Dépôt / Retrait » : cases de la sauvegarde et colonne d'attente par `Bank.SlotView` (`SaveSlotView.IsEgg`), cases du
   stockage interne par `BankSlotTitle`, `ShownLevel`, `ShownShiny`.
 - Fiche (`PokemonCard`, pour toutes les pages) : « Œuf », format, légalité, dresseur et jeu d'origine seulement ; ni
-  nature, talent, objet ni attaques. Le fichier `.pkX` téléchargé s'appelle « Œuf.pk5 » (pas de numéro d'espèce).
+  nature, talent, objet ni attaques, et pas d'onglets (ni statistiques ni rubans : `PokemonView.Stats` null). Le
+  fichier `.pkX` téléchargé s'appelle « Œuf.pk5 » (pas de numéro d'espèce).
 - Les données restent complètes en base (`SpeciesName`, `Level`...) : on cache à l'affichage, au plus près des services.
   Échanges : voir `multijoueurs.md`. Tests : `CollectionPageTests.AnEgg_ShowsTheEggSprite_AndHidesWhatItContains`,
   `BankPageTests.AnEgg_InTheSaveAndInTheBank_ShowsOnlyAnEgg` (œuf chromatique de test : `SaveSessionTests.CreateEgg`).
@@ -147,6 +148,45 @@ même si son numéro existe dans le jeu, forme, attaques, talent ou objets absen
 message en français (`SaveSession.Incompatibilities`, pièges : `docs/claude/pkhex.md`). La page grise d'avance les Pokémon du stockage interne
 incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les mêmes vérifications que `TryWithdraw`) :
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
+
+## Fiche d'un Pokémon : règles en bref
+
+Ajouté le 2026-12-05. `Shared/PokemonCard.razor`, la même fiche sur toutes les pages (« Ma collection », « Dépôt /
+Retrait », « Mes groupes », Parc, living dex, rubans), données lues par `Services/PokemonSheet.cs` dans
+`PokemonInfo.Describe` (`PokemonView.Stats`, `Ribbons`, `Marks`). Choix de l'utilisateur : des onglets, un seul tableau,
+tous les rubans portés, la même fiche pour un visiteur (seul l'ID du dresseur reste caché).
+
+- **Trois onglets** sous le nom et le sprite : « Générale » (ouvert d'abord : nature, talent, objet, dresseur, jeu
+  d'origine, attaques), « Statistiques », « Rubans (N) ». L'onglet choisi reste quand la fiche passe à un autre Pokémon
+  sans se fermer ; un œuf n'a pas d'onglets. Les onglets sont des `button[role=tab]` : un test qui compte les boutons
+  d'action de la fiche les exclut (`BankPageTests.CardButtons`).
+- **Générale** (refaite le 2026-12-05, « plus jolie ») : types de l'espèce en pastilles sous son nom
+  (`PokemonView.Types`, table d'Écarlate / Violet, aucun pour un œuf) ; des cases (`.pokemon-fact`) : Nature, Talent,
+  Objet par trois (image de l'objet : `HeldItemImage`, `ItemSpriteUrl`), Dresseur et Jeu d'origine par deux (`wide`) ;
+  sous la nature, « ▲ stat » et « ▼ stat » qu'elle change, « Neutre » sinon, rien en 1re / 2e génération. Attaques en
+  cases de la couleur de leur type, deux par ligne, avec le nom du type (`MoveTags` ; capacité d'un mod : grise, sans
+  type). Couleurs des types : classes `.type-<nom anglais>` communes à tout le site (`app.css`, « Couleurs des types »).
+- **Statistiques** : un tableau, une ligne par statistique dans l'ordre des jeux (PKHeX range la Vitesse avant Atq. Spé. :
+  `PokemonSheet.PkhexIndex`), colonnes Valeur / IV / EV, « Total des EV » en bas. Valeur calculée par PKHeX
+  (`GetStats`, un Pokémon de boîte ne la garde pas). La statistique montée par la nature : ligne teintée de rouge, texte
+  rouge en gras et « ▲ » ; baissée : bleu et « ▼ » (`stat-up` / `stat-down`, couleurs `--stat-up`… sur `.pokemon-card` ;
+  les premières, en simple texte coloré, ne se voyaient pas assez : demandé le 2026-12-05). D'après `StatAlignment` : la
+  menthe à partir de la 8e génération.
+- **1re et 2e génération** (`PokemonStats.Legacy`) : colonnes « DV » (0 à 15) et « Exp. Stat. » (jusqu'à 65 535), sans
+  total ni couleur (pas de nature avant la 3e). 1re génération : une ligne « Spécial » (5 lignes) ; 2e : Atq. Spé. et
+  Déf. Spé. à part, avec le même DV et la même expérience.
+- **Minecraft** : IV (`IVs.Base`) et EV (`EVs`) lus dans le NBT, valeurs par la formule des jeux et la table d'Écarlate /
+  Violet (`PersonalTable.SV`) ; Munja 1 PV ; espèce d'un autre mod : valeurs « ? ». Pas de rubans.
+- **Rubans** : tous ceux que porte le Pokémon (`PKHeX.Core.RibbonInfo.GetRibbonInfo`, attention au nom : notre
+  `RibbonInfo` le cache dans l'espace de noms), en images de 40 px, nom au survol ; puis « Marques (N) »
+  (`RibbonMark…`). Nom : celui de nos rubans comptés, puis des rubans des souvenirs (« Sang-Froid Méga (Sinnoh) »),
+  sinon celui de PKHeX (`GameStrings.Ribbons`, espaces retirés). Rang de concours de Hoenn d'un Pokémon de 3e génération
+  (`RibbonCountG3Cool`, 0 à 4) : un ruban par rang atteint. Souvenir : son compteur au survol (« 23 / 40 »), image dorée
+  au complet ; seulement à partir de la 6e (`IRibbonSetMemory6`) : un PK3 a aussi chez PKHeX un compteur déduit de ses
+  rubans, déjà montrés un par un. Aucun : « Aucun ruban. ».
+- Images : `outils/images.py rubans` télécharge tous les rubans et Marques de PKHeX (liste `text_Ribbons_fr.txt`).
+- Tests : `PokemonSheetTests` (valeurs d'un Carchacrok connu, menthe, 1re / 2e génération, rubans de chaque format,
+  Pyrane de `rubis-omega.sav`, fiche bUnit), `CobblemonTests.Pokemon_Stats_FromIvsAndEvs`.
 
 ## Groupes du stockage interne : règles en bref
 

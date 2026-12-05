@@ -1,6 +1,7 @@
 @using MonsutaPotaru.Services
-@* Fiche détaillée d'un Pokémon ; les boutons d'action sont passés via ChildContent. Un œuf, comme dans les jeux, ne dit
-   rien de son contenu : ni espèce, ni niveau, ni sexe, ni chromatique, ni nature, talent, objet ou attaques. *@
+@* Fiche détaillée d'un Pokémon, en trois onglets (Générale, Statistiques, Rubans) ; les boutons d'action sont passés via
+   ChildContent. Un œuf, comme dans les jeux, ne dit rien de son contenu : ni espèce, ni niveau, ni sexe, ni chromatique,
+   ni nature, talent, objet ou attaques, ni statistiques ou rubans (pas d'onglets). *@
 
 <div class="card pokemon-card">
     <div class="card-body">
@@ -31,18 +32,22 @@
             </div>
         </div>
 
-        <dl class="row small mt-3 mb-2">
-            @if (!Pokemon.IsEgg)
-            {
-                @Traits
-            }
-            <dt class="col-5">Dresseur</dt><dd class="col-7">@Trainer</dd>
-            <dt class="col-5">Jeu d'origine</dt><dd class="col-7">@Pokemon.OriginGame</dd>
-            @if (!Pokemon.IsEgg)
-            {
-                @Moves
-            }
-        </dl>
+        @if (!Pokemon.IsEgg)
+        {
+            @Tabs
+        }
+        @switch (Shown)
+        {
+            case Tab.Stats:
+                @StatsTab
+                break;
+            case Tab.Ribbons:
+                @RibbonsTab
+                break;
+            default:
+                @GeneralTab
+                break;
+        }
 
         @ChildContent
     </div>
@@ -62,11 +67,21 @@
     /// <summary>Sans l'ID du dresseur : fiche vue par un autre joueur (Multijoueurs).</summary>
     [Parameter] public bool HideTrainerId { get; set; }
 
+    private enum Tab { General, Stats, Ribbons }
+
+    /// <summary>Onglet choisi, gardé quand la fiche passe à un autre Pokémon (pour comparer leurs IV, par exemple).</summary>
+    private Tab tab = Tab.General;
+
+    /// <summary>Onglet affiché : un œuf n'a que « Générale ».</summary>
+    private Tab Shown => Pokemon.IsEgg ? Tab.General : tab;
+
     /// <summary>Texte de l'image : l'espèce, ou « Œuf ».</summary>
     private string SpriteAlt => Pokemon.IsEgg ? Pokemon.Nickname : Pokemon.SpeciesName;
 
     /// <summary>Dresseur d'origine, avec son ID sauf pour un autre joueur.</summary>
     private string Trainer => HideTrainerId || Pokemon.TrainerId == "" ? Pokemon.OriginalTrainer : $"{Pokemon.OriginalTrainer} ({Pokemon.TrainerId})";
+
+    private string RibbonsTitle => Pokemon.Ribbons.Count == 0 ? "Rubans" : $"Rubans ({Pokemon.Ribbons.Count})";
 
     /// <summary>Nom, sexe, chromatique, espèce, niveau et format.</summary>
     private RenderFragment Heading => __builder =>
@@ -78,6 +93,15 @@
         <div class="text-muted small">
             @Pokemon.SpeciesName · N.@Pokemon.Level · @Pokemon.Format
         </div>
+        @if (Pokemon.Types.Count > 0)
+        {
+            <div class="pokemon-card-types">
+                @foreach (var type in Pokemon.Types)
+                {
+                    <span class="pokemon-type type-@type.Key">@type.Name</span>
+                }
+            </div>
+        }
     };
 
     /// <summary>Un œuf : « Œuf » et le format du fichier, rien de son contenu.</summary>
@@ -87,18 +111,189 @@
         <div class="text-muted small">@Pokemon.Format</div>
     };
 
+    private RenderFragment Tabs => __builder =>
+    {
+        <ul class="nav nav-tabs pokemon-card-tabs mt-3" role="tablist">
+            @TabButton(Tab.General, "Générale")
+            @TabButton(Tab.Stats, "Statistiques")
+            @TabButton(Tab.Ribbons, RibbonsTitle)
+        </ul>
+    };
+
+    private RenderFragment TabButton(Tab target, string title) => __builder =>
+    {
+        <li class="nav-item" role="presentation">
+            <button type="button" role="tab" class="nav-link @(tab == target ? "active" : "")"
+                    aria-selected="@(tab == target ? "true" : "false")" @onclick="() => tab = target">@title</button>
+        </li>
+    };
+
+    /// <summary>
+    /// Des cases : nature, talent et objet sur une ligne, dresseur et jeu d'origine sur la suivante ; puis les attaques,
+    /// deux par ligne, de la couleur de leur type.
+    /// </summary>
+    private RenderFragment GeneralTab => __builder =>
+    {
+        <div class="mt-3 mb-2">
+            <dl class="pokemon-facts">
+                @if (!Pokemon.IsEgg)
+                {
+                    @Traits
+                }
+                @Fact("Dresseur", Text(Trainer), "wide")
+                @Fact("Jeu d'origine", Text(Pokemon.OriginGame), "wide")
+            </dl>
+            @if (!Pokemon.IsEgg)
+            {
+                @Moves
+            }
+        </div>
+    };
+
     private RenderFragment Traits => __builder =>
     {
-        <dt class="col-5">Nature</dt><dd class="col-7">@Pokemon.Nature</dd>
-        <dt class="col-5">Talent</dt><dd class="col-7">@Pokemon.Ability</dd>
-        <dt class="col-5">Objet</dt><dd class="col-7">@Pokemon.HeldItem</dd>
+        @Fact("Nature", NatureValue)
+        @Fact("Talent", Text(Pokemon.Ability))
+        @Fact("Objet", HeldItemValue)
+    };
+
+    /// <summary>Une case : petit titre, puis sa valeur ; « wide » : la moitié de la ligne au lieu du tiers.</summary>
+    private static RenderFragment Fact(string label, RenderFragment value, string size = "") => __builder =>
+    {
+        <div class="pokemon-fact @size">
+            <dt>@label</dt>
+            <dd>@value</dd>
+        </div>
+    };
+
+    private static RenderFragment Text(string text) => __builder => { <text>@text</text> };
+
+    /// <summary>La nature, et dessous les statistiques qu'elle monte et baisse (rien avant la 3e génération).</summary>
+    private RenderFragment NatureValue => __builder =>
+    {
+        <text>@Pokemon.Nature</text>
+        IReadOnlyList<StatLine> lines = Pokemon.Stats is { Legacy: false } stats ? stats.Lines : [];
+        var up = lines.FirstOrDefault(l => l.Nature > 0);
+        var down = lines.FirstOrDefault(l => l.Nature < 0);
+        if (up is not null && down is not null)
+        {
+            <span class="pokemon-fact-hint"><span class="stat-up-text">▲ @up.Name</span> <span class="stat-down-text">▼ @down.Name</span></span>
+        }
+        else if (lines.Count > 0)
+        {
+            <span class="pokemon-fact-hint">Neutre</span>
+        }
+    };
+
+    private RenderFragment HeldItemValue => __builder =>
+    {
+        <span class="pokemon-fact-item">
+            @if (Pokemon.HeldItemImage is { } image)
+            {
+                <img src="@image" alt="" width="24" height="24" data-cacher-si-absente />
+            }
+            @Pokemon.HeldItem
+        </span>
     };
 
     private RenderFragment Moves => __builder =>
     {
-        <dt class="col-5">Attaques</dt>
-        <dd class="col-7">
-            @foreach (var move in Pokemon.Moves) { <div>@move</div> }
-        </dd>
+        <h6 class="pokemon-card-label">Attaques</h6>
+        <ul class="pokemon-moves">
+            @foreach (var move in Pokemon.MoveTags)
+            {
+                <li class="pokemon-move type-@(move.Type?.Key ?? "unknown")">
+                    <span>@move.Name</span>
+                    @if (move.Type is { } type)
+                    {
+                        <span class="pokemon-move-type">@type.Name</span>
+                    }
+                </li>
+            }
+        </ul>
+    };
+
+    /// <summary>
+    /// Une ligne par statistique : valeur, IV, EV (en 1re et 2e génération : DV et expérience de statistique, sans total).
+    /// </summary>
+    private RenderFragment StatsTab => __builder =>
+    {
+        if (Pokemon.Stats is not { } stats)
+            return;
+        <table class="table table-sm small mt-3 mb-2 pokemon-stats">
+            <thead>
+                <tr>
+                    <th scope="col"><span class="visually-hidden">Statistique</span></th>
+                    <th scope="col" class="text-end">Valeur</th>
+                    <th scope="col" class="text-end">@(stats.Legacy ? "DV" : "IV")</th>
+                    <th scope="col" class="text-end">@(stats.Legacy ? "Exp. Stat." : "EV")</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in stats.Lines)
+                {
+                    @StatRow(line)
+                }
+            </tbody>
+            @if (!stats.Legacy)
+            {
+                <tfoot>
+                    <tr>
+                        <th scope="row" colspan="3">Total des EV</th>
+                        <td class="text-end">@stats.EvTotal</td>
+                    </tr>
+                </tfoot>
+            }
+        </table>
+    };
+
+    private static RenderFragment StatRow(StatLine line) => __builder =>
+    {
+        <tr class="@NatureClass(line.Nature)" title="@NatureTitle(line.Nature)">
+            <th scope="row">@(line.Name + NatureMark(line.Nature))</th>
+            <td class="text-end">@(line.Value?.ToString() ?? "?")</td>
+            <td class="text-end">@line.Iv</td>
+            <td class="text-end">@line.Ev</td>
+        </tr>
+    };
+
+    /// <summary>Statistique montée par la nature en rouge, baissée en bleu, comme dans les jeux.</summary>
+    private static string NatureClass(int nature) => nature switch { > 0 => "stat-up", < 0 => "stat-down", _ => "" };
+
+    private static string? NatureTitle(int nature) => nature switch
+    {
+        > 0 => "Augmentée par la nature",
+        < 0 => "Baissée par la nature",
+        _ => null,
+    };
+
+    private static string NatureMark(int nature) => nature switch { > 0 => " ▲", < 0 => " ▼", _ => "" };
+
+    /// <summary>Tous les rubans portés, puis les Marques ; nom (et compteur d'un souvenir) au survol.</summary>
+    private RenderFragment RibbonsTab => __builder =>
+    {
+        <div class="mt-3 mb-2">
+            @if (Pokemon.Ribbons.Count == 0 && Pokemon.Marks.Count == 0)
+            {
+                <p class="small text-muted mb-0">Aucun ruban.</p>
+            }
+            @RibbonList(Pokemon.Ribbons)
+            @if (Pokemon.Marks.Count > 0)
+            {
+                <h6 class="small fw-semibold mt-2 mb-1">Marques (@Pokemon.Marks.Count)</h6>
+                @RibbonList(Pokemon.Marks)
+            }
+        </div>
+    };
+
+    private static RenderFragment RibbonList(IReadOnlyList<WornRibbon> ribbons) => __builder =>
+    {
+        <div class="pokemon-card-ribbons">
+            @foreach (var ribbon in ribbons)
+            {
+                var label = ribbon.Count is null ? ribbon.Name : $"{ribbon.Name} ({ribbon.Count})";
+                <img src="@ribbon.Image" alt="@label" title="@label" width="40" height="40" loading="lazy" data-cacher-si-absente />
+            }
+        </div>
     };
 }

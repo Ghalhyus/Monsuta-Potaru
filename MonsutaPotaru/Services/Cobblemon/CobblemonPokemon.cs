@@ -190,6 +190,13 @@ public sealed class CobblemonPokemon(NbtCompound nbt)
         return StatKeys.Select(k => (byte)Math.Clamp(ivs?.Integer(k) ?? 0, 0, 31)).ToArray();
     }
 
+    /// <summary>EV (PV, Attaque, Défense, Atq. Spé., Déf. Spé., Vitesse), de 0 à 252.</summary>
+    public int[] ReadEvs()
+    {
+        var evs = Nbt.Compound("EVs");
+        return StatKeys.Select(k => (int)Math.Clamp(evs?.Integer(k) ?? 0, 0, 252)).ToArray();
+    }
+
     /// <summary>Ball de capture, au nom anglais de PKHeX quand il le connaît.</summary>
     public string BallId => Nbt.String("CaughtBall") ?? "";
 

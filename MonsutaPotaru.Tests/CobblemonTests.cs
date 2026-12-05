@@ -340,6 +340,46 @@ public sealed class CobblemonTests : IDisposable
         Assert.Equal("Boîte 3, case 12", placed.AllWithLocation().Last().Location);
     }
 
+    /// <summary>
+    /// Onglet « Statistiques » de la fiche : IV et EV lus dans le monde, valeurs calculées comme dans les jeux (même
+    /// Carchacrok que <c>PokemonSheetTests</c> : 184 / 182 / 115 / 90 / 105 / 169), menthe comprise.
+    /// </summary>
+    [Fact]
+    public void Pokemon_Stats_FromIvsAndEvs()
+    {
+        static NbtCompound Stats(params int[] values) => new()
+        {
+            ["cobblemon:hp"] = new NbtValue(NbtType.Int, values[0]),
+            ["cobblemon:attack"] = new NbtValue(NbtType.Int, values[1]),
+            ["cobblemon:defence"] = new NbtValue(NbtType.Int, values[2]),
+            ["cobblemon:special_attack"] = new NbtValue(NbtType.Int, values[3]),
+            ["cobblemon:special_defence"] = new NbtValue(NbtType.Int, values[4]),
+            ["cobblemon:speed"] = new NbtValue(NbtType.Int, values[5]),
+        };
+        var garchomp = Mon("garchomp", 1, n =>
+        {
+            n["Level"] = new NbtValue(NbtType.Int, 50);
+            n["Nature"] = Text("cobblemon:adamant");
+            n["MintedNature"] = Text("cobblemon:jolly");
+            n["IVs"] = new NbtCompound { ["Base"] = Stats(31, 31, 31, 31, 31, 31) };
+            n["EVs"] = Stats(4, 252, 0, 0, 0, 252);
+        });
+
+        var stats = new PokemonInfo().Describe(garchomp, "sacha").Stats!;
+
+        Assert.Equal([184, 182, 115, 90, 105, 169], stats.Lines.Select(l => l.Value));
+        Assert.Equal([4, 252, 0, 0, 0, 252], stats.Lines.Select(l => l.Ev));
+        Assert.Equal([0, 0, 0, -1, 0, 1], stats.Lines.Select(l => l.Nature));
+        Assert.Equal(508, stats.EvTotal);
+        Assert.False(stats.Legacy);
+
+        // Munja : toujours 1 PV ; espèce d'un autre mod : valeurs inconnues, IV et EV quand même.
+        Assert.Equal(1, PokemonSheet.Stats(Mon("shedinja", 2)).Lines[0].Value);
+        var other = PokemonSheet.Stats(Mon("pokemonmaison", 3, n => n["IVs"] = new NbtCompound { ["Base"] = Stats(1, 2, 3, 4, 5, 6) }));
+        Assert.All(other.Lines, l => Assert.Null(l.Value));
+        Assert.Equal([1, 2, 3, 4, 5, 6], other.Lines.Select(l => l.Iv));
+    }
+
     [Fact]
     public void Pokemon_Fields_FromCobblemonIds()
     {
@@ -398,9 +438,18 @@ public sealed class CobblemonTests : IDisposable
         Assert.Equal(CobblemonSave.GameName, view.OriginGame);
         Assert.False(view.HasLegality);
         Assert.Contains("chromatique/", view.SpriteUrl);
+        Assert.Equal([new TypeTag("fire", "Feu")], info.Describe(Mon("vulpix", 9), "sacha").Types);
+        Assert.Equal([new TypeTag("ice", "Glace")], view.Types); // Goupix d'Alola
+        Assert.Equal("images/objets/234.png", view.HeldItemImage);
+        Assert.Equal(new MoveTag("Flammèche", new TypeTag("fire", "Feu")), view.MoveTags[0]);
         var otherView = info.Describe(other, "sacha");
         Assert.Equal("pokemonmaison", otherView.SpeciesName);
         Assert.Equal("stick", otherView.HeldItem);
+        // Inconnus : ni types, ni image d'objet ; une capacité d'un autre mod n'a pas de type
+        Assert.Empty(otherView.Types);
+        Assert.Null(otherView.HeldItemImage);
+        Assert.Null(info.Describe(Mon("eevee", 10, n => n["MoveSet"] = new NbtList(NbtType.Compound,
+            [new NbtCompound { ["MoveName"] = Text("modmove") }])), "sacha").MoveTags.Single().Type);
     }
 
     [Fact]

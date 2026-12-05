@@ -33,7 +33,8 @@ Rassemble les images servies par le site, dans MonsutaPotaru/wwwroot/images/ :
 - rubans/ : images des rubans comptés par « Défis » → « Rubans » (PKHeX, PKHeX.Drawing.Misc/Resources/img/ribbons, sous
   leur nom chez PKHeX : rubans/ribbonchampiong3.png ; les deux souvenirs ont aussi leur image dorée,
   rubans/ribboncountmemorycontest2.png), et les rubans de 3e et 4e génération qu'ils réunissent (rubans/ribbong3coolsuper.png,
-  rubans/ribbonabilitydouble.png...) ;
+  rubans/ribbonabilitydouble.png...), et tous les autres rubans et Marques de PKHeX (onglet « Rubans » de la fiche d'un
+  Pokémon : rubans/ribbonclassic.png, rubans/ribbonmarklunchtime.png...) ;
 - combats : dans les dossiers de la 3e génération des living dex (rubis-saphir/, emeraude/, rouge-feu-vert-feuille/), les
   sprites de dos (dos/<numéro>.png) et chromatiques (chromatique/, dos/chromatique/), mêmes formes, plus Morphéo selon le
   temps (351-sunny.png, 351-rainy.png, 351-snowy.png) ; PokéAPI, versions/generation-iii/<jeu>/back/ et shiny/ ;
@@ -437,9 +438,17 @@ RIBBON_PARTS = ["g3cool", "g3coolsuper", "g3coolhyper", "g3coolmaster", "g3beaut
 
 def rubans_jobs():
     """Images des rubans (PKHeX), l'image dorée des deux souvenirs (40 rubans de concours, 8 de combat) et celles des
-    rubans qu'ils réunissent."""
+    rubans qu'ils réunissent ; puis celles de tous les autres rubans et Marques que PKHeX connaît (distributions, anciens
+    tournois...), montrés dans l'onglet « Rubans » de la fiche d'un Pokémon : la liste de ses noms de rubans (première
+    colonne), sauf les rangs de concours de 3e génération (RibbonCountG3Cool...), qui prennent les images des rubans de
+    RIBBON_PARTS."""
+    keys = RIBBONS + RIBBON_PARTS
+    for line in lines("other/fr/text_Ribbons_fr.txt"):
+        key = line.split("\t")[0].strip().lower().removeprefix("ribbon")
+        if key and not key.startswith("countg3") and key not in keys:
+            keys.append(key)
     jobs = {}
-    for key in RIBBONS + RIBBON_PARTS:
+    for key in keys:
         for suffix in ("", "2") if key.startswith("countmemory") else ("",):
             name = f"ribbon{key}{suffix}.png"
             jobs[f"rubans/{name}"] = f"{PKHEX}/PKHeX.Drawing.Misc/Resources/img/ribbons/{name}"

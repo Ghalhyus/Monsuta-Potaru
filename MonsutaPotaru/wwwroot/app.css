@@ -188,6 +188,36 @@ h1:focus {
 
 .pokemon-card img { image-rendering: pixelated; }
 .pokemon-card-portrait { margin: 8px; border-radius: .5rem; } /* 80 px dans la place des 96 du sprite */
+/* Onglets de la fiche : serrés, pour tenir sur une ligne dans la fenêtre de 28rem */
+.pokemon-card-tabs .nav-link { padding: .3rem .65rem; font-size: .875rem; }
+/* Statistique montée par la nature en rouge, baissée en bleu (comme dans les jeux) : ligne teintée, texte appuyé ; les
+   cellules prennent leurs couleurs de --bs-table-bg et --bs-table-color. Mêmes couleurs sous la nature (onglet « Générale »). */
+.pokemon-stats tr.stat-up { --bs-table-bg: var(--stat-up-bg); --bs-table-color: var(--stat-up); font-weight: 700; }
+.pokemon-stats tr.stat-down { --bs-table-bg: var(--stat-down-bg); --bs-table-color: var(--stat-down); font-weight: 700; }
+.pokemon-card { --stat-up: #d42a2a; --stat-up-bg: rgba(230, 50, 50, .16); --stat-down: #1f63d6; --stat-down-bg: rgba(40, 110, 230, .16); }
+.stat-up-text { color: var(--stat-up); font-weight: 700; }
+.stat-down-text { color: var(--stat-down); font-weight: 700; }
+/* Onglet « Générale » : cases (nature, talent, objet par trois ; dresseur, jeu d'origine par deux), puis les attaques */
+.pokemon-facts { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; margin: 0 0 .75rem; }
+.pokemon-fact { grid-column: span 2; padding: .35rem .55rem; border-radius: .5rem; background: var(--bs-tertiary-bg); min-width: 0; }
+.pokemon-fact.wide { grid-column: span 3; }
+.pokemon-fact dt { font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--bs-secondary-color); }
+.pokemon-fact dd { margin: 0; font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+.pokemon-fact-hint { display: block; font-size: .72rem; font-weight: 400; color: var(--bs-secondary-color); }
+.pokemon-fact-hint > span { white-space: nowrap; } /* « ▲ Atq. Spé. » ne se coupe pas : la ligne passe entre les deux */
+.pokemon-fact-item { display: inline-flex; align-items: center; gap: .2rem; }
+.pokemon-fact-item img { margin: -.25rem 0; }
+.pokemon-card-label { font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--bs-secondary-color); margin-bottom: .3rem; }
+.pokemon-moves { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; list-style: none; padding: 0; margin: 0; }
+.pokemon-move { display: flex; align-items: center; justify-content: space-between; gap: .3rem; padding: .35rem .55rem;
+    border-radius: .5rem; background: var(--type, #8a8f96); color: #fff; font-size: .85rem; font-weight: 600;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .35); min-width: 0; }
+.pokemon-move-type { font-size: .68rem; font-weight: 600; padding: 0 .35rem; border-radius: .25rem; background: rgba(0, 0, 0, .2); white-space: nowrap; }
+/* Types du Pokémon, sous son espèce */
+.pokemon-card-types { display: flex; gap: .3rem; margin: .25rem 0; }
+.pokemon-type { padding: 0 .5em; border-radius: .3em; font-size: .75rem; font-weight: 600; color: #fff; background: var(--type, #888);
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+.pokemon-card-ribbons { display: flex; flex-wrap: wrap; gap: 4px; }
 /* Humeur d'un Pokémon du parc, sous son nom dans la fiche */
 .park-mood-happy { color: var(--bs-success-text-emphasis); }
 .park-mood-sad { color: var(--bs-danger-text-emphasis); }
@@ -1351,13 +1381,14 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
     .battle-block.agrandi .battle.hybride { --ecran: min(calc(100cqw / 1.44), max(17rem, calc((100dvh - var(--dessus)) * 4 / 3))); }
 }
 
-/* Couleurs des types (cadre et étiquette des capacités, types du Pokémon sur sa fiche). */
-.battle .type-normal { --type: #a8a878; } .battle .type-fire { --type: #e8782c; } .battle .type-water { --type: #5f88e8; }
-.battle .type-electric { --type: #d8b428; } .battle .type-grass { --type: #64b448; } .battle .type-ice { --type: #78c8c8; }
-.battle .type-fighting { --type: #b83028; } .battle .type-poison { --type: #9840a0; } .battle .type-ground { --type: #c8a858; }
-.battle .type-flying { --type: #9888e0; } .battle .type-psychic { --type: #e85888; } .battle .type-bug { --type: #98a820; }
-.battle .type-rock { --type: #a89038; } .battle .type-ghost { --type: #685090; } .battle .type-dragon { --type: #6838e8; }
-.battle .type-dark { --type: #685040; } .battle .type-steel { --type: #a0a0c0; }
+/* Couleurs des types, pour tout le site (classe « type-<nom anglais> » : capacités et types des combats, types des
+   échecs, types et attaques de la fiche d'un Pokémon) : la couleur est dans --type, chaque élément s'en sert à sa façon. */
+.type-normal { --type: #a8a878; } .type-fire { --type: #e8782c; } .type-water { --type: #5f88e8; }
+.type-electric { --type: #d8b428; } .type-grass { --type: #64b448; } .type-ice { --type: #78c8c8; }
+.type-fighting { --type: #b83028; } .type-poison { --type: #9840a0; } .type-ground { --type: #c8a858; }
+.type-flying { --type: #9888e0; } .type-psychic { --type: #e85888; } .type-bug { --type: #98a820; }
+.type-rock { --type: #a89038; } .type-ghost { --type: #685090; } .type-dragon { --type: #6838e8; }
+.type-dark { --type: #685040; } .type-steel { --type: #a0a0c0; } .type-fairy { --type: #e48fb0; }
 
 /* ---------- Pokédollars de la barre du haut (Classique, Pokédex ; Ardoise : .ardoise-wallet) ---------- */
 
@@ -1495,15 +1526,9 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 }
 
 /* ---------- Échecs (Mini-jeux) : plateau en pixel art (wwwroot/js/echecs.js, Phaser), équipes, fenêtre « Pièces » ---------- */
-/* Couleurs des types (les mêmes que les capacités des combats, Fée en plus) */
+/* Pastille d'un type (couleur : « Couleurs des types », plus haut) */
 .chess-type { display: inline-block; padding: 0 .45em; border-radius: .3em; font-size: .75rem; font-weight: 600; color: #fff;
     background: var(--type, #888); text-shadow: 0 1px 0 rgba(0, 0, 0, .35); white-space: nowrap; }
-.chess-type.type-normal { --type: #a8a878; } .chess-type.type-fire { --type: #e8782c; } .chess-type.type-water { --type: #5f88e8; }
-.chess-type.type-electric { --type: #d8b428; } .chess-type.type-grass { --type: #64b448; } .chess-type.type-ice { --type: #78c8c8; }
-.chess-type.type-fighting { --type: #b83028; } .chess-type.type-poison { --type: #9840a0; } .chess-type.type-ground { --type: #c8a858; }
-.chess-type.type-flying { --type: #9888e0; } .chess-type.type-psychic { --type: #e85888; } .chess-type.type-bug { --type: #98a820; }
-.chess-type.type-rock { --type: #a89038; } .chess-type.type-ghost { --type: #685090; } .chess-type.type-dragon { --type: #6838e8; }
-.chess-type.type-dark { --type: #685040; } .chess-type.type-steel { --type: #a0a0c0; } .chess-type.type-fairy { --type: #e48fb0; }
 
 /* Nouvelle partie : ami, temps par coup, bouton, sur une ligne (en colonne sur un téléphone) */
 .chess-new { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }

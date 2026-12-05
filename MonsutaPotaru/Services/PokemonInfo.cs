@@ -25,7 +25,31 @@ public sealed record PokemonView(
 {
     /// <summary>Légalité vérifiée par PKHeX : faux pour un Pokémon de Minecraft (ni « Légal » ni « Illégal » sur sa fiche).</summary>
     public bool HasLegality { get; init; } = true;
+
+    /// <summary>Onglet « Statistiques » de la fiche ; null pour un œuf, qui ne dit rien de son contenu.</summary>
+    public PokemonStats? Stats { get; init; }
+
+    /// <summary>Onglet « Rubans » : tous les rubans portés (aucun en 1re et 2e génération ni dans Minecraft).</summary>
+    public IReadOnlyList<WornRibbon> Ribbons { get; init; } = [];
+
+    /// <summary>Marques (8e et 9e génération), sous les rubans.</summary>
+    public IReadOnlyList<WornRibbon> Marks { get; init; } = [];
+
+    /// <summary>Types de l'espèce (jeux récents), en pastilles sous son nom ; aucun pour un œuf ou une espèce inconnue.</summary>
+    public IReadOnlyList<TypeTag> Types { get; init; } = [];
+
+    /// <summary>Attaques avec leur type, en cases de couleur dans l'onglet « Générale » (les mêmes que <see cref="Moves"/>).</summary>
+    public IReadOnlyList<MoveTag> MoveTags { get; init; } = [];
+
+    /// <summary>Image de l'objet tenu ; null sans objet, ou pour un objet sans numéro récent (2e génération, Minecraft).</summary>
+    public string? HeldItemImage { get; init; }
 }
+
+/// <summary>Un type, pour une pastille de couleur : clé anglaise en minuscules (classe CSS « type-fire ») et nom français.</summary>
+public sealed record TypeTag(string Key, string Name);
+
+/// <summary>Une attaque sur la fiche, avec son type (null : capacité inconnue de PKHeX, ajoutée par un mod).</summary>
+public sealed record MoveTag(string Name, TypeTag? Type);
 
 /// <summary>Nom d'un Pokémon dans la bulle d'une case.</summary>
 public static class PokemonLabel
@@ -144,6 +168,9 @@ public sealed partial class PokemonInfo
     public PokemonView Describe(PKM pk, bool? isLegal = null)
     {
         var speciesName = SpeciesName.GetSpeciesName(pk.Species, French);
+        var (ribbons, marks) = PokemonSheet.Worn(pk); // un œuf n'en a pas, et sa fiche n'a pas d'onglet « Rubans »
+        var moves = new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 }.Where(m => m != 0)
+            .Select(m => new MoveTag(Get(_strings.movelist, m), TypeTag(MoveType(m)))).ToList();
         return new PokemonView(
             pk.Species,
             pk.Form,
@@ -156,13 +183,21 @@ public sealed partial class PokemonInfo
             Get(_strings.natures, PokemonTraits.Nature(pk)), // 1re et 2e génération : celle de leur transfert
             Get(_strings.abilitylist, pk.Ability),
             HeldItemName(pk),
-            new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 }.Where(m => m != 0).Select(m => Get(_strings.movelist, m)).ToList(),
+            moves.Select(m => m.Name).ToList(),
             pk.OriginalTrainerName,
             pk.DisplayTID.ToString("00000"),
             GameName(pk.Version),
             isLegal ?? IsLegal(pk),
             pk.Extension.ToUpperInvariant(),
-            PokemonSprites.Url(pk));
+            PokemonSprites.Url(pk))
+        {
+            Stats = pk.IsEgg ? null : PokemonSheet.Stats(pk),
+            Ribbons = ribbons,
+            Marks = marks,
+            Types = pk.IsEgg ? [] : TypeTags(pk.Species, pk.Form),
+            MoveTags = moves,
+            HeldItemImage = SaveBag.HeldItem(pk) is > 0 and var item ? ItemSpriteUrl(item) : null,
+        };
     }
 
     /// <summary>
@@ -176,6 +211,9 @@ public sealed partial class PokemonInfo
         var heldItem = "—";
         if (mon.HeldItemId is { } itemId)
             heldItem = mon.HeldItem > 0 ? Get(_items, mon.HeldItem) : CobblemonPokemon.ShortId(itemId);
+        var moves = mon.ReadMoves()
+            .Select(m => m.Move > 0 ? new MoveTag(Get(_strings.movelist, m.Move), TypeTag(MoveType(m.Move))) : new MoveTag(CobblemonPokemon.ShortId(m.Id), null))
+            .ToList();
         return new PokemonView(
             mon.Species,
             mon.Form,
@@ -188,7 +226,7 @@ public sealed partial class PokemonInfo
             mon.Nature is { } nature ? Get(_strings.natures, nature) : "?",
             mon.Ability > 0 ? Get(_strings.abilitylist, mon.Ability) : CobblemonPokemon.ShortId(mon.Nbt.Compound("Ability")?.String("AbilityName") ?? "?"),
             heldItem,
-            mon.ReadMoves().Select(m => m.Move > 0 ? Get(_strings.movelist, m.Move) : CobblemonPokemon.ShortId(m.Id)).ToList(),
+            moves.Select(m => m.Name).ToList(),
             trainerName,
             "",
             CobblemonSave.GameName,
@@ -197,7 +235,21 @@ public sealed partial class PokemonInfo
             PokemonSprites.Url(mon))
         {
             HasLegality = false,
+            Stats = PokemonSheet.Stats(mon),
+            Types = mon.Species == 0 ? [] : TypeTags(mon.Species, mon.Form),
+            MoveTags = moves,
+            HeldItemImage = mon.HeldItem > 0 ? ItemSpriteUrl(mon.HeldItem) : null,
         };
+    }
+
+    /// <summary>Pastille d'un type (index PKHeX) : classe CSS d'après son nom anglais, nom français.</summary>
+    private TypeTag TypeTag(byte type) => new(Get(EnglishTypes, type, "normal").ToLowerInvariant(), Get(_strings.types, type));
+
+    /// <summary>Types de l'espèce et de sa forme dans les jeux récents (un seul s'ils sont deux fois le même).</summary>
+    private List<TypeTag> TypeTags(ushort species, byte form)
+    {
+        var (type1, type2) = PokemonTraits.Types(species, form);
+        return type1 == type2 ? [TypeTag(type1)] : [TypeTag(type1), TypeTag(type2)];
     }
 
     private static string Get(IReadOnlyList<string> list, int index, string fallback = "?") =>
