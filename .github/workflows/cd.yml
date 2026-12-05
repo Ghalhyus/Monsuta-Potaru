@@ -122,9 +122,9 @@ jobs:
           if ! command -v python3 > /dev/null; then
             echo "::warning title=Images::Python 3 manque sur le VPS (sudo apt install python3) : images pas mises à jour."
           elif python3 outils/images.py --sortie ~/monsuta-potaru-images > ~/monsuta-potaru-images.log 2>&1; then
-            grep -E " images, | introuvable " ~/monsuta-potaru-images.log || true
+            grep -E " fichiers, | introuvable " ~/monsuta-potaru-images.log || true
           else
-            grep -E " images, | introuvable |erreur" ~/monsuta-potaru-images.log | head -n 20 || true
+            grep -E " fichiers, | introuvable |erreur" ~/monsuta-potaru-images.log | head -n 20 || true
             echo "::warning title=Images::Images incomplètes (voir ci-dessus, ou ~/monsuta-potaru-images.log sur le VPS) : relancer deploy\images-serveur.cmd."
           fi
 
