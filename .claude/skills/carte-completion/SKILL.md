@@ -5,8 +5,9 @@ description: Ajouter la carte d'une région à la complétion (100 %) d'autres j
 
 # Carte de complétion d'une nouvelle région
 
-Modèle : la carte de Kanto (Rouge, Bleu, Jaune). **Lire d'abord** `docs/claude/completion.md`, section « Carte de Kanto »
-(toutes les règles et leur pourquoi), puis le code : `MonsutaPotaru/Services/Completion/CompletionMap.cs` (données et
+Modèles : la carte de Kanto (Rouge, Bleu, Jaune) et celles de Johto et Kanto (Or, Argent, Cristal). **Lire d'abord**
+`docs/claude/completion.md`, sections « Carte de Kanto » et « Cartes de Johto et de Kanto » (toutes les règles et leur
+pourquoi), puis le code : `MonsutaPotaru/Services/Completion/CompletionMap.cs` (données et
 logique), `MonsutaPotaru/Components/Shared/CompletionMapView.razor` (dessin), la page `CompletionPage.razor` (bouton,
 `?carte=1&lieu=…`), le CSS `.completion-map*` de `app.css`, les tests `CompletionMapTests` et `CompletionPagesTests`
 (`Map_…`). Le dessin, la page, les couleurs et les adresses servent tels quels : une nouvelle région, c'est surtout des
@@ -41,6 +42,18 @@ développeur à jour en dernière étape (sous-agent, `replaceAllText`).
 - Bouton « Carte de <région> » (plein, à gauche de « Supprimer cette complétion »), aussi sur les pages publiques ; la
   carte à gauche (**40 % de la largeur de l'écran**), le détail du lieu à droite.
 - Carte recadrée sur les lieux (pas de bandes vides au bord).
+- Un jeu à deux régions (Or, Argent, Cristal) : **deux cartes**, un bouton chacune (`CompletionMaps.For` rend la liste,
+  `?carte=<nom de la carte>`) ; chaque lieu des tables sur une seule carte. Une région déjà faite pour une autre
+  génération se refait d'après le modèle de la nouvelle (Kanto d'Or, Argent et Cristal : `Gen2Kanto`), l'ancienne carte
+  ne change pas.
+- Un lieu « à part » qui n'est ni ville ni route mais a sa place sur la carte (Lac Colère) : une **pastille** (rond),
+  pas un carré : un carré est réservé aux villes (correction de l'utilisateur).
+- **Chaque route qui arrive à une ville passe par le milieu de son carré** (axe d'une bande `H` de la ligne `r` en
+  `r + 0,5`, milieu d'une ville `(x, y)` en `(x + 0,5, y + 0,5)`) : avec des villes en demi-cases, aligner routes et
+  villes (test `Maps_RoutesReachingATown_ComeToTheMiddleOfItsSquare`).
+- **Aucune route ne s'arrête dans le vide** : à un virage entre deux routes, l'une descend jusqu'au bord de la bande de
+  l'autre (`… + Band - Gap`) ; un bout sans rien au bout est à déclarer dans `DeadEnds`
+  (test `Maps_EachEndOfARoute_ReachesATownARouteOrASpot`).
 
 À demander quand même : quels jeux partagent la carte, le lieu de rattachement de chaque donjon ou bâtiment (proposer un
 tableau), ce qui ne tient pas sur la carte (îles lointaines, zones d'après-jeu, deux régions dans un même jeu : Or,
@@ -51,19 +64,26 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
 1. **Lieux des tables** : lister les `Zone` distinctes des tables du jeu (`Gen<N>CompletionData`), et pour chacun : ville,
    route, donjon d'une route, bâtiment d'une ville. Les noms de la carte sont **exactement** ceux des tables. Les
    précisions (`Detail`) donnent les sous-lieux ; un nouveau mot de nature (« caché », « cadeau »…) va dans `Kinds`.
-2. **Contour de la terre** : adapter `outils/completion_gen1_carte.py` (ou en faire une version par région) : taille des
-   cases de l'image (`CELL`), couleurs des ponts (mer) et des icônes (terre) relevées sur l'image, `TOLERANCE`,
-   `MIN_AREA`. Le chemin sorti (en cases, `evenodd`) va dans le `Land` de la carte. Regarder l'image agrandie avec une
+2. **Contour de la terre** : adapter `outils/completion_gen1_carte.py` (image nette, couleurs exactes) ou
+   `outils/completion_gen2_carte.py` (image agrandie et compressée : blocs, couleurs sûres, avis des voisins, petites eaux
+   fermées comblées, lac rempli) : taille des cases de l'image (`CELL`), couleurs des ponts (mer) et des icônes (terre)
+   relevées sur l'image, `TOLERANCE`, `MIN_AREA`. Une image en WebP : la convertir en PNG avec le décodeur de Windows
+   (`System.Windows.Media.Imaging.BitmapDecoder` puis `PngBitmapEncoder`, en PowerShell ; pas de Pillow sur le poste).
+   Vérifier le tracé en le rastérisant sur l'image (eau en bleu vif) avant de le recopier. Le chemin sorti (en cases, `evenodd`) va dans le `Land` de la carte. Regarder l'image agrandie avec une
    grille (`Read` d'un PNG agrandi) pour placer chaque lieu sur sa case.
 3. **Placer** routes (`Route`, `H`, `V`, `Band`, `E`, `Gap`), villes (`Town`, `Side`) et pastilles (`Spot`, `Side`) ;
-   `Left`, `Top`, `Width`, `Height` : la partie montrée. Une case de croisement est à une seule route.
+   `Left`, `Top`, `Width`, `Height` : la partie montrée. Une case de croisement est à une seule route. Relever les
+   positions sur des morceaux agrandis de l'image avec la grille des cases dessinée par-dessus ; une demi-case
+   (`Town`, `H`, `V` prennent des nombres à virgule) quand une route de mer ou une ville côtière tombe sinon sur la côte.
 4. **Tests** (copier ceux de Kanto pour la région) : tous les lieux des tables sur la carte ou dans `Inside`, formes dans
    la carte, routes sans chevauchement, pastilles au milieu de leur route sans rien toucher, noms des villes collés et
    libres, statuts, `ZoneSteps`, adresses. Les messages d'échec nomment la collision (« Le nom de Safrania couvre
    Route 8 ») : changer le côté du nom, la place de la pastille ou l'écart, et relancer. Largeur d'un nom estimée à
    0,22 case par lettre (villes) et 0,18 (pastilles), mesurée avec `getComputedTextLength` dans le navigateur.
 5. **Navigateur** : instance de test, une sauvegarde du jeu (`MonsutaPotaru.Tests/Sauvegardes/`), la carte à 1280 × 900
-   et à la taille de l'écran de l'utilisateur (3440 px à 150 % : 2293 × 960 en CSS) ; zoomer sur la carte pour juger.
+   et à la taille de l'écran de l'utilisateur (3440 px à 150 % : 2293 × 960 en CSS). Les captures sont réduites à 800 px de
+   large : pour juger, mettre le seul SVG dans la page (`document.body`) à 780 px (vue d'ensemble) ou 1 600 px (détails,
+   en faisant défiler), dans une fenêtre de 800 × 600.
    Arrêter l'instance avant de lancer les tests (elle verrouille la DLL du dossier de compilation).
 6. **Docs** : fiche `completion.md` (nouvelle section de la région, règles en bref), `organisation.md` si un fichier est
    créé, README (crédit de l'image modèle), guide du joueur et manuel du développeur (sous-agent).

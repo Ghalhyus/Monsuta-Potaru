@@ -64,8 +64,9 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 }
 
 /// <summary>
-/// Cartes des complétions (pour l'instant Kanto, de Rouge, Bleu et Jaune) : chaque lieu des tables colorié selon son
-/// avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui n'a pas de lieu).
+/// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal) : chaque lieu des
+/// tables colorié selon son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui
+/// n'a pas de lieu).
 /// </summary>
 public static partial class CompletionMaps
 {
@@ -92,11 +93,12 @@ public static partial class CompletionMaps
     private enum Side { Above, Below, Left, Right, AboveRight, BelowLeft }
 
     /// <summary>
-    /// Une ville : sa case, la taille de son carré (les grandes villes débordent un peu de leur case), le côté de son nom,
+    /// Une ville : sa case (une demi-case pour coller au modèle), la taille de son carré (les grandes villes débordent un peu
+    /// de leur case), le côté de son nom,
     /// collé au carré (au milieu du côté ; au-dessus ou en dessous, <paramref name="anchor"/> <c>start</c> l'aligne sur le
     /// bord gauche du carré, <c>end</c> sur le bord droit).
     /// </summary>
-    private static CompletionMapZone Town(string zone, int x, int y, double size, Side side, string anchor = "middle")
+    private static CompletionMapZone Town(string zone, double x, double y, double size, Side side, string anchor = "middle")
     {
         var (left, top) = (x + (1 - size) / 2, y + (1 - size) / 2);
         var horizontal = anchor switch { "start" => left, "end" => left + size, _ => x + 0.5 };
@@ -142,11 +144,14 @@ public static partial class CompletionMaps
             number.ToString(CultureInfo.InvariantCulture), longest[0] + longest[2] / 2, longest[1] + longest[3] / 2);
     }
 
-    /// <summary>Bande horizontale de la ligne <paramref name="row"/>, de <paramref name="x1"/> à <paramref name="x2"/>.</summary>
-    private static double[] H(double x1, double x2, int row) => [x1, row + Band, x2 - x1, 1 - 2 * Band];
+    /// <summary>
+    /// Bande horizontale de la ligne <paramref name="row"/> (une demi-ligne pour coller au modèle), de <paramref name="x1"/> à
+    /// <paramref name="x2"/>.
+    /// </summary>
+    private static double[] H(double x1, double x2, double row) => [x1, row + Band, x2 - x1, 1 - 2 * Band];
 
     /// <summary>Bande verticale de la colonne <paramref name="column"/>, de <paramref name="y1"/> à <paramref name="y2"/>.</summary>
-    private static double[] V(int column, double y1, double y2) => [column + Band, y1, 1 - 2 * Band, y2 - y1];
+    private static double[] V(double column, double y1, double y2) => [column + Band, y1, 1 - 2 * Band, y2 - y1];
 
     /// <summary>
     /// Kanto : la forme de la carte de Kanto de HeartGold / SoulSilver (modèle de l'utilisateur, 24 × 18 cases de 8 pixels ;
@@ -240,9 +245,199 @@ public static partial class CompletionMaps
             ("Manoir Pokémon", CramoisIle),
         ]);
 
-    /// <summary>Carte du jeu, s'il en a une (Rouge, Bleu et Jaune : Kanto) ; null sinon.</summary>
-    public static CompletionMap? For(LivingDexGame game) =>
-        game is LivingDexGame.Red or LivingDexGame.Blue or LivingDexGame.Yellow ? Kanto : null;
+    private const string BourgGeon = "Bourg Geon", Griotte = "Ville Griotte", Mauville = "Mauville", Ecorcia = "Écorcia";
+    private const string Doublonville = "Doublonville", Rosalia = "Rosalia", Oliville = "Oliville", Irisia = "Irisia";
+    private const string Acajou = "Acajou", LacColere = "Lac Colère", Ebenelle = "Ébènelle";
+
+    /// <summary>
+    /// Terre de Johto d'Or, Argent et Cristal : la forme de la carte de Johto de HeartGold / SoulSilver (modèle de
+    /// l'utilisateur, 174 × 141 pixels, cases de 8 pixels), prolongée à droite de Bourg Geon, le long des Routes 27 et 26,
+    /// par la première image de Johto et Kanto (le modèle s'arrête là ; Route 27 raccourcie de 3 cases) ; retracée par
+    /// <c>outils/completion_gen2_carte.py</c>. Le Lac Colère est une ellipse lisse (des arcs), pas un tracé de pixels.
+    /// </summary>
+    private static readonly string[] JohtoLand =
+        [
+            // Généré par outils/completion_gen2_carte.py : le continent, les îles, puis le Lac Colère (une ellipse lisse).
+            "M 0.1875 0.3125 L 0.0625 0.3125 L 0.0625 8.1875 L 1.3125 8.0625 L 1.3125 7.9375 L 3.1875 7.9375 L 3.5625 " +
+            "8.1875 L 4.0625 8.1875 L 4.0625 8.3125 L 4.9375 8.5625 L 5.9375 9.9375 L 6.1875 9.9375 L 6.1875 9.4375 L " +
+            "6.4375 9.1875 L 6.9375 9.1875 L 6.9375 10.4375 L 7.5625 10.5625 L 8.0625 10.9375 L 7.9375 11.0625 L 7.9375 " +
+            "13.0625 L 9.0625 13.1875 L 9.1875 13.4375 L 8.9375 14.1875 L 8.5625 14.4375 L 8.5625 14.8125 L 8.6875 " +
+            "14.8125 L 8.8125 15.4375 L 9.3125 15.8125 L 9.5625 16.3125 L 10.0625 16.4375 L 10.6875 17.0625 L 11.5625 " +
+            "17.3125 L 11.6875 17.5625 L 12.5625 17.4375 L 12.8125 17.0625 L 13.4375 16.9375 L 13.5625 16.6875 L 13.8125 " +
+            "16.6875 L 13.9375 16.4375 L 14.4375 16.1875 L 14.5625 15.5625 L 14.9375 15.1875 L 14.8125 14.6875 L 14.4375 " +
+            "14.4375 L 14.1875 13.9375 L 14.1875 13.4375 L 14.4375 13.0625 L 14.9375 13.1875 L 15.0625 14.1875 L 17.1875 " +
+            "14.1875 L 17.3125 14.3125 L 17.1875 15.0625 L 18.1875 15.4375 L 18.8125 16.0625 L 19.4375 15.9375 L 19.9375 " +
+            "15.1875 L 21.1875 14.8125 L 21.6875 14.6875 L 22.0625 13.9375 L 23.4375 13.9375 L 23.5625 14.4375 L 23.9375 " +
+            "14.6875 L 24.6875 14.6875 L 24.6875 14.5625 L 25.1875 14.5625 L 25.6875 14.3125 L 25.8125 13.4375 L 25.0625 " +
+            "12.6875 L 25.0625 10.6875 L 26.8125 11.1875 L 26.9375 11.8125 L 27.0625 11.8125 L 27.0625 0.3125 Z M 0.1875 " +
+            "9.0625 L 0.0625 9.0625 L 0.0625 15.3125 L 0.9375 15.0625 L 0.9375 14.9375 L 1.4375 14.9375 L 2.0625 15.3125 " +
+            "L 2.6875 15.3125 L 3.1875 15.0625 L 3.3125 14.6875 L 4.1875 14.0625 L 4.9375 13.9375 L 5.1875 13.5625 L " +
+            "5.1875 13.1875 L 5.0625 13.1875 L 5.1875 13.0625 L 5.1875 11.0625 L 5.0625 10.9375 L 3.8125 11.0625 L 3.5625 " +
+            "10.8125 L 3.5625 10.5625 L 3.8125 10.4375 L 3.8125 9.8125 L 3.4375 9.3125 Z M 6.5625 12.1875 L 6.1875 " +
+            "12.4375 L 6.1875 12.8125 L 6.5625 12.9375 L 6.9375 12.8125 L 6.9375 12.3125 Z M 13.55 3.1 A 1.95 1.35 0 1 0 " +
+            "17.45 3.1 A 1.95 1.35 0 1 0 13.55 3.1 Z",
+        ];
+
+    /// <summary>
+    /// Johto (Or, Argent, Cristal) : la carte de Johto de HeartGold / SoulSilver (second modèle de l'utilisateur, le
+    /// 2026-12-05 : la partie Johto de la carte de Johto et Kanto, une image compressée, donnait un tracé trop hasardeux),
+    /// d'Irisia à Bourg Geon, sans la Zone Safari, les Routes 47 et 48 ni le Parc des Combats, qui n'existent pas en
+    /// 2e génération ; les Routes 27 et 26 et les Chutes Tohjo prolongent la carte à droite (choix de l'utilisateur). Routes
+    /// sur la grille du modèle ; chaque ville au croisement de l'axe de ses routes (comme en Kanto : les routes arrivent au
+    /// milieu de son carré, demande de l'utilisateur), près de la sienne sur le modèle (des blocs de 2 cases). Les donjons
+    /// et bâtiments des villes sont dans leur ville (<c>Inside</c>), ceux des routes en pastilles ; le Lac Colère, un lieu
+    /// et pas une ville, est une pastille au bout de la Route 43, au milieu du lac (choix de l'utilisateur).
+    /// </summary>
+    public static readonly CompletionMap Johto = new("Johto", 3, 1, 23, 16, JohtoLand,
+        [
+            Route(26, V(24, 9.5, 13 + E)),
+            Route(27, H(21, 24 + Band - Gap, 13)), // raccourcie : la carte était trop allongée
+            Route(29, H(16.5, 20.5, 13)),
+            Route(30, V(16, 8 + E + Gap, 13 + Band - Gap)),
+            Route(31, H(14, 16 + E, 8)),
+            Route(32, V(13, 9, 15 + Band - Gap)), // jusqu'au bord de la Route 33, qui tourne vers Écorcia
+            Route(33, H(12.5, 13 + E, 15)),
+            Route(34, V(10, 12.5, 15 + E), H(10 + Band, 12, 15)), // jusqu'à Écorcia, par le Bois aux Chênes (comme sur le modèle)
+            Route(35, V(10, 8 + E + Gap, 12)),
+            Route(36, H(10 + Band, 13.5, 8)),
+            Route(37, V(11, 7, 8 + Band - Gap)),
+            Route(38, H(7 + Band, 11, 6)),
+            Route(39, V(7, 6 + E + Gap, 9.5)),
+            Route(40, V(6, 9.5 + Band, 10.5), H(6 + Band, 7, 9.5)),
+            Route(41, V(6, 10.5 + Gap, 12 + E), H(4.5, 6 + Band, 11.5)),
+            Route(42, H(11.5, 15, 6)) with { LabelX = 14.4 }, // le Mont Creuset au milieu
+            Route(43, V(15, 2.7, 6)), // dépasse un peu du Lac Colère (en 3,1), comme la Route 28 du Mont Argenté
+            Route(44, H(16, 19.5, 6)),
+            Route(45, V(19.5, 6.5, 11 + E), H(18 + Band, 19.5 + E, 11)),
+            Route(46, V(18, 11 + E + Gap, 13 + Band - Gap)),
+            Town(Rosalia, 11, 6, 1.3, Side.Above),
+            Town(Acajou, 15, 6, 1, Side.Below),
+            Town(Ebenelle, 19.5, 6, 1.3, Side.Above),
+            Town(Oliville, 7, 9.5, 1.3, Side.Right), // au bord de l'eau (demande de l'utilisateur), les Routes 39 et 40 dessus et à gauche
+            Town(Mauville, 13, 8, 1.3, Side.Above),
+            Town(Doublonville, 10, 11.5, 1.3, Side.Left),
+            Town(Irisia, 4, 11.5, 1, Side.Above),
+            Town(Griotte, 16, 13, 1, Side.Below),
+            Town(BourgGeon, 20, 13, 1, Side.Below),
+            Town(Ecorcia, 11.5, 15, 1, Side.Below),
+            Spot(LacColere, 15.5, 3.1, Side.Above),
+            Spot("Antre Noir", 16.3, 8.5, Side.Below),
+            Spot("Ruines d'Alpha", 13.5, 10.9, Side.Right),
+            Spot("Caves Jumelles", 13.5, 14.45, Side.Left),
+            Spot("Parc Naturel", 10.5, 9.6, Side.Right),
+            Spot("Bois aux Chênes", 11, 15.5, Side.Left),
+            Spot("Tourb'Îles", 6.5, 12.45, Side.Right),
+            Spot("Mont Creuset", 13.5, 6.5, Side.Above),
+            Spot("Route de Glace", 18.8, 6.5, Side.Below, "end"),
+            Spot("Chutes Tohjo", 23.4, 13.5, Side.Above),
+        ],
+        [
+            ("Tour Chétiflor", Mauville),
+            ("Puits Ramoloss", Ecorcia),
+            ("Tour Cendrée", Rosalia),
+            ("Tour Ferraille", Rosalia),
+            ("Phare d'Oliville", Oliville),
+            ("L'Aquaria", Oliville),
+            ("Repaire Rocket", Acajou),
+            ("Antre du Dragon", Ebenelle),
+        ]);
+
+    /// <summary>
+    /// Kanto d'Or, Argent et Cristal : la forme de la carte de Kanto de Rouge Feu / Vert Feuille (second modèle de
+    /// l'utilisateur, le 2026-12-05 : la partie Kanto de la carte de Johto et Kanto de HeartGold / SoulSilver, une image
+    /// compressée, donnait un tracé trop hasardeux), 24 × 18 cases de 8 pixels comme la carte de Rouge, Bleu et Jaune ;
+    /// côte retracée par <c>outils/completion_gen1_carte.py</c>. Mêmes routes et villes que celle-ci (la même grille), avec
+    /// la Route 28 et le Mont Argenté à gauche de la Route 22 (la carte montre donc ses deux cases de gauche) ; pastilles
+    /// des lieux de la 2e génération : la Cave Taupiqueur à la place de la Forêt de Jade, plus de Caverne Azurée. Aucun
+    /// donjon ni bâtiment n'est dans une ville ; Lavanville et les Routes 7, 16, 22, 23 et 24 n'ont aucun objectif.
+    /// </summary>
+    public static readonly CompletionMap Gen2Kanto = new("Kanto", 0, 2, 22, 16,
+        [
+            // Généré par outils/completion_gen1_carte.py d'après la carte de Rouge Feu / Vert Feuille : le continent,
+            // Cramois'Île et les deux Îles Écume.
+            "M 0.125 0 L 0 0 L 0 12.625 L 0.375 12.125 L 1.375 12 L 1.875 11.625 L 2.5 11.625 L 2.875 11.375 L 4.375 11.5 " +
+            "L 4.75 11.75 L 4.75 12 L 4.125 12.125 L 4 12.375 L 4 12.875 L 4.25 13 L 4.125 14 L 4.375 14.5 L 5.125 14.625 " +
+            "L 5.75 14.25 L 6.125 14.25 L 6.625 13.75 L 6.625 13.375 L 7 13 L 7 12.5 L 6.625 12.375 L 6.75 11.875 L 6.5 " +
+            "11.75 L 6.5 11.125 L 7.375 9.875 L 8.375 9.375 L 10 9.375 L 10.125 9.625 L 11.25 10 L 11.5 10.25 L 11.375 " +
+            "10.5 L 11.5 10.875 L 12.25 11 L 12.125 10.625 L 13 10.375 L 13 10 L 12.75 10 L 12.375 9.375 L 13 9.25 L 13 " +
+            "9.375 L 14 9.375 L 14.125 9.625 L 15 9.875 L 15.25 10.25 L 15.25 10.75 L 15 10.875 L 14.625 11.625 L 14.75 " +
+            "12.5 L 14 13 L 13.375 13.125 L 13 13.75 L 12.625 14.75 L 12.25 15 L 12.25 15.375 L 12.625 15.625 L 13.75 " +
+            "15.875 L 13.75 16 L 14.125 16 L 14.25 15.75 L 14.875 15.625 L 14.875 15.5 L 15.5 15.5 L 16 15.125 L 17.875 " +
+            "15.25 L 18 15 L 19.125 14.75 L 19.375 14.375 L 19.375 13.5 L 19.25 13.5 L 19.25 12.875 L 19.125 12.875 L " +
+            "19.375 11.375 L 19.75 11.125 L 19.75 10.875 L 20.125 10.625 L 20.375 10.125 L 21 10 L 21 9.5 L 20.5 9.25 L " +
+            "20.5 8.875 L 20.25 8.625 L 20.25 7.625 L 20.375 7.625 L 20.375 7.25 L 20.625 7.125 L 20.5 5.875 L 20.875 5.5 " +
+            "L 21 4.875 L 20.25 4.125 L 18.125 3.75 L 18.25 3.125 L 17.875 2.75 L 16.5 2.5 L 16.125 2.25 L 16.375 1.25 L " +
+            "16.75 0.875 L 16.875 0 Z M 5 15.75 L 4.75 15.875 L 4.875 17 L 5.625 17.375 L 6 17.375 L 6.25 17.125 L 6.125 " +
+            "16.125 L 5.625 15.75 Z M 8.625 16.125 L 8.375 16.25 L 8.375 16.625 L 8.875 16.75 L 9.125 16.625 L 9.125 " +
+            "16.25 Z M 9.5 16.25 L 9.25 16.375 L 9.25 16.75 L 9.75 16.875 L 10 16.75 L 10 16.375 Z",
+        ],
+        [
+            Route(1, V(5, 11, 13)),
+            Route(2, V(5, 7, 10)),
+            Route(3, H(6, 9 + E, 6), V(9, 5 + Band, 6 + E), H(9 + Band, 10 + E, 5)),
+            Route(4, H(10 + E + Gap, 15, 5)),
+            Route(5, V(15, 6, 8)) with { LabelY = 7.45 }, // le Souterrain au-dessus
+            Route(6, V(15, 9, 11)),
+            Route(7, H(13, 15, 8)),
+            Route(8, H(16, 19, 8)),
+            Route(9, H(16, 19 + E, 5)),
+            Route(10, V(19, 5 + E + Gap, 8)) with { LabelY = 6.45 }, // la Grotte en dessous
+            Route(11, H(16, 19 + Band - Gap, 11)),
+            Route(12, V(19, 9, 13 + E)),
+            Route(13, H(16 + Band, 19 + Band - Gap, 13)),
+            Route(14, V(16, 13 + E + Gap, 14 + E)),
+            Route(15, H(14, 16 + Band - Gap, 14)),
+            Route(16, H(8 + Band, 12, 8)),
+            Route(17, V(8, 8 + E + Gap, 14 + E)),
+            Route(18, H(8 + E + Gap, 13, 14)),
+            Route(19, V(13, 15, 16 + E), H(9 + E + Gap, 13 + Band, 16)),
+            Route(20, H(6, 9 + E, 16)),
+            Route(21, V(5, 14, 16)),
+            Route(22, H(3 + Band, 5, 10)),
+            Route(23, V(3, 6, 10 + Band - Gap)),
+            Route(24, V(15, 3 + Band, 5)),
+            Route(25, H(15 + E + Gap, 18, 3)),
+            Route(28, H(0.6, 3 + Band - Gap, 10)),
+            Town(Indigo, 3, 5, 1, Side.Above, "start"),
+            Town(Argenta, 5, 6, 1, Side.Above),
+            Town(Azuria, 15, 5, 1.3, Side.AboveRight),
+            Town(Celadopole, 12, 8, 1.3, Side.Below),
+            Town(Safrania, 15, 8, 1.3, Side.AboveRight),
+            Town(Lavanville, 19, 8, 1, Side.BelowLeft),
+            Town(Jadielle, 5, 10, 1, Side.Right),
+            Town(Carmin, 15, 11, 1.3, Side.Left),
+            Town(BourgPalette, 5, 13, 1, Side.Left),
+            Town(Parmanie, 13, 14, 1.3, Side.Above),
+            Town(CramoisIle, 5, 16, 1, Side.Left),
+            Spot("Mont Argenté", 1, 10.5, Side.Above, "start"),
+            Spot("Route Victoire", 3.5, 6.6, Side.Below),
+            Spot("Cave Taupiqueur", 5.5, 7.7, Side.Right),
+            Spot("Mont Sélénite", 10.4, 5.5, Side.Above),
+            Spot("Souterrain", 15.5, 6.6, Side.Left),
+            Spot("Grotte", 19.5, 7.35, Side.Left),
+            Spot("Centrale", 20.3, 7, Side.Above, "start"),
+            Spot("Îles Écume", 9.3, 16.5, Side.Above),
+        ],
+        []);
+
+    /// <summary>
+    /// Cartes du jeu, dans l'ordre des boutons : Kanto pour Rouge, Bleu et Jaune ; Johto puis Kanto pour Or, Argent et
+    /// Cristal ; aucune pour les autres.
+    /// </summary>
+    public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
+    {
+        LivingDexGame.Red or LivingDexGame.Blue or LivingDexGame.Yellow => [Kanto],
+        LivingDexGame.Gold or LivingDexGame.Silver or LivingDexGame.Crystal => [Johto, Gen2Kanto],
+        _ => [],
+    };
+
+    /// <summary>
+    /// Carte ouverte d'après l'adresse : « ?carte=johto » (le nom de la carte), « ?carte=1 » (la première : les anciennes
+    /// adresses de Kanto) ; sans carte connue, celle du lieu choisi (« ?lieu=argenta ») ; null sinon (carte fermée).
+    /// </summary>
+    public static CompletionMap? Open(IReadOnlyList<CompletionMap> maps, string? map, string? zone) =>
+        (map == "1" ? maps.FirstOrDefault() : maps.FirstOrDefault(m => Slug(m.Name) == map?.ToLowerInvariant()))
+        ?? maps.FirstOrDefault(m => FromSlug(m, zone) is not null);
 
     /// <summary>
     /// Avancement de chaque lieu de la carte : ses étapes et celles des lieux qu'il contient, toutes sections confondues sauf
@@ -265,15 +460,36 @@ public static partial class CompletionMaps
     public static List<CompletionStep> ZoneSteps(CompletionMap map, IEnumerable<CompletionStep> steps, string zone)
     {
         var inside = map.Inside.Where(i => i.Parent == zone).Select(i => i.Zone).ToList();
-        return [.. steps.Where(s => s.Section != CompletionSection.Pokedex && (s.Zone == zone || inside.Contains(s.Zone)))
+        var chosen = steps.Where(s => s.Section != CompletionSection.Pokedex && (s.Zone == zone || inside.Contains(s.Zone)))
             .Select(s => (Step: s, Split: SplitDetail(s.Detail), Category: inside.IndexOf(s.Zone) + 1))
-            .OrderBy(s => s.Category).ThenBy(s => VisitRank(s.Split.Place)) // tri stable : à rang égal, l'ordre des tables
+            .Select(s => (s.Step, s.Split, s.Category, Building: Building(s.Split.Place))).ToList();
+        // Premier rang de chaque bâtiment dans sa section (la page montre une section à la fois) : l'ordre des tables
+        var first = chosen.Select((s, i) => (Key: (s.Step.Section, s.Building.Name), Index: i))
+            .GroupBy(s => s.Key).ToDictionary(g => g.Key, g => g.First().Index);
+        return [.. chosen.OrderBy(s => s.Category).ThenBy(s => VisitRank(s.Split.Place))
+            .ThenBy(s => first[(s.Step.Section, s.Building.Name)]).ThenBy(s => s.Building.Level) // tri stable : sinon l'ordre des tables
             .Select(s => s.Category > 0 ? s.Step
                 : s.Step with { Zone = s.Split.Place is null ? zone : Capitalize(s.Split.Place), Detail = s.Split.Kind })];
     }
 
-    /// <summary>Natures d'une étape écrites dans sa précision (1re génération), qui ne sont pas des sous-lieux.</summary>
-    private static readonly HashSet<string> Kinds = ["caché", "cachés", "cadeau", "échange", "au choix", "premier combat", "second combat"];
+    /// <summary>
+    /// Bâtiment et niveau d'un sous-lieu : « Tour Radio, 2e étage » → (Tour Radio, rang du 2e étage), pour ranger les étages
+    /// d'un bâtiment d'une ville en montant (Doublonville) ; un autre sous-lieu est son propre bâtiment, au niveau 0.
+    /// </summary>
+    internal static (string Name, int Level) Building(string? place)
+    {
+        var comma = place is null ? -1 : place.LastIndexOf(", ", StringComparison.Ordinal);
+        var level = comma < 0 ? 0 : VisitRank(place![(comma + 2)..]);
+        return level >= 2 ? (place![..comma], level) : (place ?? "", 0);
+    }
+
+    /// <summary>
+    /// Natures d'une étape écrites dans sa précision, qui ne sont pas des sous-lieux (1re et 2e générations : la Fratrie des
+    /// sept jours, des dresseurs qui changent avec le jour, reste avec le lieu).
+    /// </summary>
+    private static readonly HashSet<string> Kinds = ["caché", "cachés", "cadeau", "échange", "au choix", "premier combat",
+        "second combat", "œuf", "distribution", "le vendredi", "chromatique", "errant dans Johto", "GS Ball",
+        "Fratrie des sept jours"];
 
     /// <summary>
     /// Sous-lieu et nature d'une précision : « sous-sol 2, caché » → (sous-sol 2, caché) ; « cadeau » → (rien, cadeau) ;

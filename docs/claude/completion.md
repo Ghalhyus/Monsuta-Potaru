@@ -738,7 +738,8 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   sans objectif (Route 7 : une forme `<g>`, pas un lien). Bulle (`<title>`) et `aria-label` : « Argenta :
   5 / 8 objectifs faits ». Couleurs fixes (`#1f8f45`, `#ffc61a`, `#e0403a`, gris `#e4e0d2`), lieu choisi entouré de
   `--bs-primary` (`aria-current="location"`).
-- Adresse : `?carte=1` (carte seule, « Clique sur un lieu… » à sa droite), lieu
+- Adresse : `?carte=kanto` (carte seule, « Clique sur un lieu… » à sa droite ; `?carte=1` reste compris : la première
+  carte du jeu), lieu
   `?lieu=argenta` (`CompletionMaps.Slug` : minuscules sans accents, tirets ; un lieu inconnu est ignoré). Un lien de lieu
   vide `section` et `ouverts`.
 - **Numéro d'une route au centre de sa plus longue bande** (calculé par `Route`, texte sombre au liseré blanc,
@@ -762,7 +763,87 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
 - Une autre région plus tard (méthode et choix déjà faits par l'utilisateur : skill `carte-completion`,
   `.claude/skills/`) : une `CompletionMap` de plus et sa ligne dans `CompletionMaps.For` ; un nouveau mot de
   nature dans les précisions : l'ajouter à `Kinds`. Tests : `CompletionMapTests` (tous les lieux des deux tables sur la
-  carte, couleurs, sous-lieux), `CompletionPagesTests` (`Map_…`).
+  carte, couleurs, sous-lieux ; formes, routes, pastilles et noms : théories sur toutes les cartes, `Maps`),
+  `CompletionPagesTests` (`Map_…`).
+
+## Cartes de Johto et de Kanto (Or, Argent, Cristal, 2026-12-05)
+- **Deux cartes** (choix de l'utilisateur) : `CompletionMaps.For` rend une liste (Kanto pour la 1re génération ; Johto
+  puis Kanto pour la 2e ; vide sinon). Un bouton par carte (« Carte de Johto », « Carte de Kanto ») ; celui de la carte
+  ouverte devient « Toute la partie », l'autre reste pour passer de l'une à l'autre. Carte ouverte : `CompletionMaps.Open`
+  (`?carte=johto|kanto`, `?carte=1` la première ; sans carte connue, celle qui a le lieu de `?lieu=`). Liens des lieux et
+  boutons écrivent le nom de la carte (`Slug(map.Name)`), en 1re génération aussi (`?carte=kanto`).
+- **Modèles** (images hors dépôt, crédits dans le README). Le 2026-12-05, d'abord une seule image pour les deux : la carte
+  de Johto et Kanto de HeartGold / SoulSilver, 2000 × 795 pixels en WebP compressé, coupée en deux, retracée par blocs de
+  5 × 5 pixels. L'utilisateur a trouvé le tracé « très hasardeux » et refait les cartes **une par une**, avec une image
+  nette par carte : **Kanto** d'après la carte de Rouge Feu / Vert Feuille, **Johto** d'après la carte de Johto de
+  HeartGold / SoulSilver. Méthode qui a marché : relever la grille du modèle (les routes passent au milieu des cases),
+  superposer les lieux à l'image pour vérifier, tracer la côte pixel par pixel.
+- **Johto, d'après la carte de Johto de HeartGold / SoulSilver** (174 × 141 pixels) : routes larges de 4 pixels au milieu
+  de cases de 8 pixels, grille décalée d'un demi-pixel en x et de 2,5 pixels en y (case = ((x + 0,5) / 8, (y + 2,5) / 8),
+  relevé sur les colonnes et lignes blanches des routes). **Côte** (`JohtoLand`) retracée par
+  `outils/completion_gen2_carte.py <Johto en PNG> <Johto et Kanto en PNG>` : chaque pixel mer (bleu de la mer, des routes
+  de mer, du lac), terre (vert, ocre... ; blanc des routes et rouge des villes aussi) ou incertain (gris des bords, qui
+  prend l'avis de ses voisins). Le modèle s'arrête juste après Bourg Geon : la terre est **prolongée à droite** (Routes 27
+  et 26, Chutes Tohjo ; choix de l'utilisateur) par la première image (WebP converti en PNG avec le décodeur de Windows,
+  `System.Windows.Media.Imaging.BitmapDecoder` en PowerShell : pas de Pillow sur le poste), recalée par les routes des
+  deux images : une case du modèle = 0,904 case de 40 pixels de la première en x, 0,9 en y. **Route 27 raccourcie** de 3
+  cases (demande de l'utilisateur : la carte était trop allongée, donc petite) : à partir de la case 23, la première image
+  est lue 3 cases plus loin (`SPLICE`), là où la côte est droite le long de la route. Les petites eaux fermées (moins de
+  80 pixels : la cascade des Chutes Tohjo) deviennent de la terre. Le **Lac Colère** est une **ellipse lisse** (`LAKE`, en
+  cases), ajoutée à la fin du chemin en deux arcs SVG (`A`), un trou de plus dans la terre (`evenodd`) ; l'eau du modèle
+  autour (des filets autour d'une grande île carrée) devient de la terre jusqu'à 1,3 fois l'ellipse (`LAKE_CLEAR`).
+  Avant (même jour) : l'ellipse peinte pixel par pixel, aux bords en marches, que l'utilisateur a voulus lisses. Le lac
+  est centré sur l'axe de la Route 43 (x = 15,5) ; la pastille du Lac Colère est en son milieu. La côte, comme en
+  1re génération (boucles, Ramer-Douglas-Peucker).
+- **Villes du modèle en blocs de 2 cases** (Doublonville 3 × 2, Irisia 1 × 2) : nos carrés (1 ou 1,3) sont posés près
+  d'eux, d'où des **demi-cases** (`Town`, `H` et `V` prennent des nombres à virgule) ; les routes vont jusque sous le carré.
+  **Chaque route qui touche une ville passe par le milieu de son carré**, comme en Kanto (demande de l'utilisateur : des
+  routes arrivaient à une demi-case du centre de Rosalia, Mauville, Oliville, Ébènelle et Griotte) : une bande
+  horizontale de la ligne `r` a son axe en `r + 0,5`, une ville en `(x, y)` son milieu en `(x + 0,5, y + 0,5)`. Pour y
+  arriver, Mauville est montée d'une demi-case (Route 31 sur la ligne de la Route 36), les Routes 38 et 39 se sont
+  décalées vers Oliville, la Route 40 vient au milieu d'Oliville. **Oliville est au bord de l'eau** (demande de
+  l'utilisateur) : descendue en (7 ; 9,5), la mer à sa gauche et sous elle, son nom à droite. Test
+  `Maps_RoutesReachingATown_ComeToTheMiddleOfItsSquare` (toutes les cartes). La Route 45 passe au milieu d'Ébènelle
+  (colonne 19,5 : à la colonne 19, son bord touchait celui de la Route 44).
+- **Johto** (`CompletionMaps.Johto`, montrée de la case 3 à 26 et de 1 à 17) : d'Irisia à Bourg Geon comme le modèle, sans
+  la Zone Safari, les Routes 47 et 48 ni le Parc des Combats (HeartGold / SoulSilver seulement : la terre reste, sans
+  lieu), puis les Routes 27 et 26. Le Lac Colère est une **pastille** (un lieu, pas une ville : choix de l'utilisateur,
+  qui en avait d'abord fait un carré), au bout de la Route 43, qui la dépasse un peu comme la Route 28 le Mont Argenté.
+  Pastilles, aux points verts du modèle quand il y en a : Antre Noir (bout de la Route 31), Ruines d'Alpha (haut de la
+  Route 32) et Caves Jumelles (bas de la Route 32), Parc Naturel (Route 35), Bois aux Chênes (au bout de la Route 34,
+  qui tourne vers Écorcia et y arrive : comme sur le modèle, le bois est entre la route et la ville ; avant, Écorcia
+  restait seule), Tourb'Îles (bas de la Route 41), Mont Creuset (Route 42), Route de Glace (bout est de la Route 44),
+  Chutes Tohjo (Route 27). La Route 33 est le petit bout qui va du bas de la Route 32 à Écorcia ; la Route 32
+  descend jusqu'au bord de sa bande (sans ça, un vide entre les deux : correction de l'utilisateur). Test
+  `Maps_EachEndOfARoute_ReachesATownARouteOrASpot` (toutes les cartes) : chaque bout de bande touche une ville, une
+  pastille ou une autre bande, à l'écart des bords près, sauf les bouts connus (`DeadEnds` : Route 25 de Kanto, haut de
+  la Route 26 de Johto). Dans les villes
+  (`Inside`) : Tour Chétiflor (Mauville), Puits Ramoloss (Écorcia), Tour Cendrée et Tour Ferraille (Rosalia), Phare
+  d'Oliville et L'Aquaria (Oliville : le bateau en part), Repaire Rocket (Acajou), Antre du Dragon (Ébènelle).
+- **Kanto** (`CompletionMaps.Gen2Kanto`, cases 0 à 22 et 2 à 18) : d'après la **carte de Kanto de Rouge Feu / Vert
+  Feuille** (second modèle, demande de l'utilisateur ; la carte de Rouge, Bleu et Jaune ne change pas). C'est la carte du
+  jeu (192 × 144 pixels, cases de 8 pixels) agrandie à 1142 × 857 en vrai pixel art : **la même grille de 24 × 18 cases
+  que la carte de la 1re génération**, routes et villes tombant exactement sur les siennes (vérifié en les superposant à
+  l'image) ; elles sont reprises telles quelles. Côte retracée par `outils/completion_gen1_carte.py` (image ramenée à
+  192 × 144 par le milieu de chaque pixel d'origine ; deux bleus rayés de la mer et bleu des routes de mer : mer ; Piste
+  Cyclable et Route 18 beiges rayées : pont sur la mer ; le reste, icônes des villes comprises : terre). En plus : la
+  **Route 28 et le Mont Argenté à gauche de la Route 22** (le modèle n'en a pas ; la carte montre donc ses deux cases de
+  gauche, `Left` 0). Pastilles : Mont Argenté (bout de la Route 28), Route Victoire (Route 23), Cave Taupiqueur (Route 2,
+  à la place de la Forêt de Jade), Mont Sélénite (Route 3), Souterrain (Route 5), Grotte (Route 10), Centrale (à côté de
+  la Route 10, comme en 1re génération), Îles Écume (Route 20). Rien dans les villes. **Gris** : Lavanville, Routes 7,
+  16, 22, 23, 24 (et la Route 6 en Or et Argent : ses dresseurs ne sont qu'en Cristal).
+- Chaque lieu des tables est sur une seule des deux cartes (test) : Routes 26, 27 et Chutes Tohjo sur Johto ; Route 28,
+  Mont Argenté, Route Victoire, Plateau Indigo sur Kanto.
+- **Natures** ajoutées à `Kinds` : œuf, distribution, le vendredi, chromatique, errant dans Johto, GS Ball, et « Fratrie
+  des sept jours » (des dresseurs, pas un endroit : leurs étapes restent avec le lieu).
+- **Bâtiment à étages dans une ville** (`CompletionMaps.Building`) : « Tour Radio, 2e étage » → bâtiment « Tour Radio »,
+  niveau du 2e étage ; tri : rang du sous-lieu, puis premier rang du bâtiment **dans sa section** (la page montre une
+  section à la fois ; sur toutes les sections, le Dojo de Safrania passait derrière l'Arène, vue d'abord dans l'Histoire),
+  puis le niveau (le bâtiment seul, le rez-de-chaussée, les étages, les sous-sols).
+- Tests : `JohtoAndKanto_HaveEveryPlaceOfTheTables_EachOnOneMapOnly`, `For_…`, `Open_…`, les théories `Maps_…` (formes
+  dans la carte, routes sans chevauchement, pastilles au milieu de leur route, noms des villes), `ZoneSteps_OfGoldSilver_…` ;
+  pages : `Map_SecondGeneration_…` (`argent.sav`). Vérifié dans le navigateur sur `argent.sav` (1 280 × 900 et
+  2 293 × 960) ; Or et Cristal seulement par les tests.
 
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
@@ -995,14 +1076,17 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   par onglet ; quête ou succès caché pas encore fait : « Quête cachée » / « Succès caché ». **Titres seulement**, jamais
   les descriptions (licence du modpack), en français quand le modpack ou le mod les traduit, sinon en anglais. Tables
   relevées sur All the Mons 2.1.0 : une quête ou un succès ajouté par une mise à jour est ignoré jusqu'au prochain relevé.
-- **Carte de Kanto** (Rouge, Bleu, Jaune ; aussi chez les autres) : bouton « Carte de Kanto » (puis « Toute la partie »
-  pour la refermer), `?carte=1` ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
-  au milieu de la route (Mont Sélénite… ; la Centrale à côté), chacun vert si tout est fait,
+- **Cartes** : Kanto pour Rouge, Bleu et Jaune ; **Johto et Kanto** pour Or, Argent et Cristal (deux boutons, une carte
+  ouverte à la fois) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
+  adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
+  au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,
   jaune à partir de la moitié, rouge en dessous, gris sans objectif, toutes sections sauf le Pokédex, une étape ratée
   comptant comme pas faite. Un clic (`?lieu=argenta`) montre à droite de la carte la page réduite au lieu : ses sections
   seulement, jamais le Pokédex, étapes rangées par sous-lieu (étages dans l'ordre de la visite), la nature (« caché »,
   « cadeau ») restant à côté de l'étape, puis, pour une ville, une catégorie par donjon ou bâtiment (Sylphe SARL dans
-  Safrania), qui n'est pas sur la carte (ses étapes comptent dans la couleur de la ville).
+  Safrania), qui n'est pas sur la carte (ses étapes comptent dans la couleur de la ville). Un bâtiment à étages écrit dans
+  la précision (« Tour Radio, 2e étage ») : ses étages à la suite, en montant.
 - **Lieux repliables** (toutes les complétions, sauf le Pokédex qui garde sa grille d'images) : chaque lieu (chapitre ou
   onglet pour All the Mons) est une ligne repliée au départ, avec son avancement et sa barre ; un clic la déplie
   (`?ouverts=0,5`, rangs des lieux de la section, vidé au changement de section) ; **Tout déplier / Tout replier** ; un

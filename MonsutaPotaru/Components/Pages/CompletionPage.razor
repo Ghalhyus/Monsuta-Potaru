@@ -16,7 +16,8 @@
 @* Une complétion : la progression globale (moyenne des sections), un bouton par section avec sa barre, puis les étapes de la section choisie, rangées par lieu dans l'ordre de l'aventure
    (All the Mons : par chapitre du livre de quêtes, par onglet des succès), repliés au départ, et en liste ou en grille de
    cases au choix ; le Pokédex garde sa grille d'images, comme un living dex. Rouge, Bleu et Jaune ont une carte de Kanto
-   (?carte=1) : un clic sur un lieu (?lieu=argenta) réduit la page à ce lieu, sans le Pokédex, rangé par sous-lieu. *@
+   (?carte=kanto), Or, Argent et Cristal celles de Johto et de Kanto : un clic sur un lieu (?lieu=argenta) réduit la page
+   à ce lieu, sans le Pokédex, rangé par sous-lieu. *@
 
 @* Complétion d'un autre joueur (Multijoueurs) : consultation seule, sans suppression ni nom de fichier. *@
 @if (Visitor && player is null)
@@ -50,9 +51,9 @@ else if (view is not null)
             <div class="small text-muted mt-1">@view.Progress.Weighting</div>
             @* Sous le titre, comme toutes les actions du site (jamais poussées à droite) : la carte, puis la suppression. *@
             <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
-                @if (map is not null)
+                @foreach (var region in maps)
                 {
-                    @MapButton(map)
+                    @MapButton(region)
                 }
                 @if (!Visitor)
                 {
@@ -81,7 +82,7 @@ else if (view is not null)
         <p class="text-danger">La sauvegarde de cette complétion ne se lit plus : envoie-en une nouvelle version dans « Mes sauvegardes ».</p>
     }
 
-    @if (map is not null && showMap)
+    @if (map is not null)
     {
         @* Carte ouverte : la carte à gauche, à droite le lieu choisi et sa page réduite (ou l'invitation à en choisir un). *@
         <div class="completion-map-layout">
@@ -97,17 +98,19 @@ else if (view is not null)
 
 @code {
     /// <summary>
-    /// Bouton de la carte, à gauche de la suppression, plein et avec une icône de carte pour se voir : « Carte de Kanto »,
-    /// ou « Toute la partie » pour la refermer.
+    /// Bouton d'une carte, à gauche de la suppression, plein et avec une icône de carte pour se voir : « Carte de Kanto »,
+    /// ou « Toute la partie » pour refermer la carte ouverte (un jeu à deux cartes garde le bouton de l'autre, pour passer
+    /// de l'une à l'autre).
     /// </summary>
     private RenderFragment MapButton(CompletionMap region) => __builder =>
     {
-                <button type="button" class="btn btn-primary completion-map-button" aria-pressed="@(showMap ? "true" : "false")"
-                        @onclick="ToggleMap">
+        var open = region == map;
+                <button type="button" class="btn btn-primary completion-map-button" aria-pressed="@(open ? "true" : "false")"
+                        @onclick="() => ToggleMap(region)">
                     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
                         <path d="M1 3.2 5.5 1.5l5 1.8 4.5-1.7v11.2l-4.5 1.7-5-1.8L1 14.4Z M5.5 1.5v11.2 M10.5 3.3v11.2" />
                     </svg>
-                    <span>@(showMap ? "Toute la partie" : $"Carte de {region.Name}")</span>
+                    <span>@(open ? "Toute la partie" : $"Carte de {region.Name}")</span>
                 </button>
     };
 
@@ -379,8 +382,8 @@ else if (view is not null)
     private CompletionPlaceOrder defaultPlaceOrder; // tri des lieux par défaut du compte qui regarde
     private CompletionPlaceOrder placeOrder; // tri des lieux affiché : celui de l'adresse, sinon celui du compte
     private string viewerId = "";
-    private CompletionMap? map; // carte du jeu (Rouge, Bleu, Jaune : Kanto), s'il en a une
-    private bool showMap; // carte ouverte (?carte=1, ou un lieu choisi)
+    private IReadOnlyList<CompletionMap> maps = []; // cartes du jeu (Rouge, Bleu, Jaune : Kanto ; Or, Argent, Cristal : Johto, Kanto)
+    private CompletionMap? map; // carte ouverte (?carte=johto, ou celle du lieu choisi) ; null : fermée
     private CompletionMapZone? mapZone; // lieu choisi sur la carte (?lieu=argenta)
 
     /// <summary>Étapes montrées : toutes, ou celles du lieu choisi sur la carte (sans le Pokédex, rangées par sous-lieu).</summary>
@@ -506,21 +509,21 @@ else if (view is not null)
     /// </summary>
     private void ApplyMap()
     {
-        map = view is null ? null : CompletionMaps.For(view.Game.Game);
+        maps = view is null ? [] : CompletionMaps.For(view.Game.Game);
+        map = CompletionMaps.Open(maps, MapFromQuery, ZoneFromQuery);
         mapZone = map is null ? null : CompletionMaps.FromSlug(map, ZoneFromQuery);
-        showMap = map is not null && (MapFromQuery == "1" || mapZone is not null);
         steps = mapZone is null ? view?.Steps ?? [] : CompletionMaps.ZoneSteps(map!, view!.Steps, mapZone.Zone);
         progress = mapZone is null ? view?.Progress ?? new([]) : CompletionProgress.Of(steps);
     }
 
     /// <summary>
-    /// Ouvre la carte (« ?carte=1 »), ou la referme pour revenir à toute la partie (sans lieu, sur la première section).
-    /// Pas de remplacement : « Précédent » revient en arrière.
+    /// Ouvre une carte (« ?carte=johto ») ou passe à l'autre, sans lieu ; ou referme la carte ouverte pour revenir à toute la
+    /// partie (sur la première section). Pas de remplacement : « Précédent » revient en arrière.
     /// </summary>
-    private void ToggleMap() =>
+    private void ToggleMap(CompletionMap region) =>
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
-            ["carte"] = showMap ? null : "1",
+            ["carte"] = region == map ? null : CompletionMaps.Slug(region.Name),
             ["lieu"] = null,
             ["section"] = null,
             ["ouverts"] = null,
@@ -530,7 +533,7 @@ else if (view is not null)
     private string ZoneLink(CompletionMapZone zone) =>
         Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
-            ["carte"] = "1",
+            ["carte"] = CompletionMaps.Slug(map!.Name),
             ["lieu"] = CompletionMaps.Slug(zone.Zone),
             ["section"] = null,
             ["ouverts"] = null,
