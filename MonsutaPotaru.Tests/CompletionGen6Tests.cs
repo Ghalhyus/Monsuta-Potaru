@@ -169,10 +169,10 @@ public sealed class CompletionGen6Tests : IDisposable
     }
 
     [Theory]
-    [InlineData(LivingDexGame.X, 69, 26, 12)]
-    [InlineData(LivingDexGame.Y, 69, 26, 12)]
-    [InlineData(LivingDexGame.OmegaRuby, 74, 29, 19)]
-    [InlineData(LivingDexGame.AlphaSapphire, 74, 29, 19)]
+    [InlineData(LivingDexGame.X, 72, 27, 17)]
+    [InlineData(LivingDexGame.Y, 72, 27, 17)]
+    [InlineData(LivingDexGame.OmegaRuby, 77, 30, 19)]
+    [InlineData(LivingDexGame.AlphaSapphire, 77, 30, 19)]
     public void Medals_ThreeCategoriesInTheQuests_EachNameOnce(LivingDexGame game, int adventure, int battle, int fun)
     {
         var steps = Gen6Completion.Steps(new SAV6XY(), game);
@@ -184,7 +184,7 @@ public sealed class CompletionGen6Tests : IDisposable
         Assert.All(medals, s => Assert.False(string.IsNullOrEmpty(s.Detail)));
         Assert.DoesNotContain(medals, s => s.Done);
         // Pas de seuil connu ou pas de trace : laissées de côté (Fan du Centre Pokémon, classements, Dream World)
-        Assert.DoesNotContain(medals, s => s.Label is "Fan du Centre Pokémon" or "Rang 100 en Solo" or "Ma Maison de Rêve");
+        Assert.DoesNotContain(medals, s => s.Label is "Roi de la Fashion" or "Rang 100 en Solo" or "Ma Maison de Rêve");
     }
 
     [Fact]
@@ -196,7 +196,9 @@ public sealed class CompletionGen6Tests : IDisposable
         sav.Records.SetRecord(61, 60); // joueurs croisés en ligne
         sav.Records.SetRecord(62, 40); // et par StreetPass : 100 en tout
         sav.Maison.SetMaisonStat(BattleStyle6.Double, true, true, 23); // meilleure série en Super Duo
-        sav.OPower.UnlockAll();
+        sav.Situation.Style = 90; // style à Illumis
+        foreach (var power in Enum.GetValues<OPower6Index>().Where(p => p.ToString().EndsWith('1')))
+            sav.OPower.SetState(power, OPowerFlagState.Unlocked); // les 17 O-Aura de base, sans Soin Total
         foreach (var species in LivingDexGames.Get(LivingDexGame.Y).Regional
             .Where(n => sav.Personal[n].Type1 == (byte)MoveType.Fire || sav.Personal[n].Type2 == (byte)MoveType.Fire))
             sav.SetCaught(species, true);
@@ -213,6 +215,8 @@ public sealed class CompletionGen6Tests : IDisposable
         Assert.True(medals["Maison de Combat Duo 20"]);
         Assert.False(medals["Maison de Combat Solo 20"]);
         Assert.True(medals["Légataire des O-Aura"]);
+        Assert.True(medals["Faubourien d'Illumis"]);
+        Assert.False(medals["Illuminien"]);
         Assert.True(medals["Collectionneur Feu"]);
         Assert.False(medals["Collectionneur Eau"]);
         Assert.False(medals["Expert-Pokédex de Kalos"]);
@@ -235,6 +239,12 @@ public sealed class CompletionGen6Tests : IDisposable
         Assert.True(medals["Marcheur Chevronné"]);
         Assert.False(medals["Vieux Routard"]);
         Assert.True(medals["Grand Conservateur"]);
+        // 14 Vol, 37 soins au Centre, 48 achats, 5 poubelles (seuil 10), jamais Trempette
+        Assert.True(medals["Écuyer du Ciel"]);
+        Assert.True(medals["Fan du Centre Pokémon"]);
+        Assert.True(medals["Client Régulier"]);
+        Assert.False(medals["Grand Chiffonnier"]);
+        Assert.False(medals["Prix Magicarpe"]);
         Assert.False(medals["10 Panthéons"]);
         Assert.True(medals["Revanches fréquentes"]);
         Assert.False(medals["Revanchard"]);

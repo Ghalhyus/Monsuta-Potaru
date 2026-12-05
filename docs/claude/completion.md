@@ -397,18 +397,23 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
 - Le jeu ne garde pas les médailles : le PGL les déduisait de la sauvegarde. Table écrite à la main dans `Gen6Medals.cs`
   (pas dans le générateur, dont les fichiers ne sont pas sur ce PC), ajoutée aux tables de `Gen6CompletionData` par
   `Gen6Completion.Steps`. Noms : Pokébip (« Médailles » de X / Y : 168 ; de Rubis Oméga / Saphir Alpha : 158 sur 159,
-  la « 50 Panthéons » manque, reprise de Serebii) ; seuils des « souvent » : PokéWiki (allemand) et Serebii (Bulbapedia
-  refuse les lectures automatiques).
+  la « 50 Panthéons » manque, reprise de Serebii) ; seuils des « souvent » : **Poképédia** (« Médaille », X / Y seulement,
+  repris pour les mêmes médailles de Rubis Oméga / Saphir Alpha ; 2026-12-05, sur indication de l'utilisateur ; Bulbapedia
+  refuse les lectures automatiques). Écart : « Sociable par Profession » à 100 000 sur Poképédia, 10 000 sur Pokébip,
+  Serebii et PokéWiki : 10 000 gardé. PokéWiki met Vol, poubelles et télévision à une fois, Poképédia à 10 : 10 gardé.
 - Conditions propres (`Gen6Medals.Test`, docstring de la classe) : **compteurs du jeu** `RC:i:n` (bloc des records,
   `RecordBlock6`, noms de `RecordLists.RecordList_6` de PKHeX ; `RC:i/j:n` = somme), entrées au **Panthéon** `HF:n`
   (`HallOfFame6.GetInsertIndex(out clears)` : 2 dans `rubis-omega.sav`, record 100 « Champion Title Defense » à 1),
-  meilleure série de la **Maison de Combat** `MS:style:n` (normal ou Super), **O-Aura** `OP` (les 17 de niveau 1 et Soin
-  Total débloquées), records du **Super Training** `SR:n`, **Pokédex** `PD:dex[:type]` (capturés, sans les fabuleux,
+  meilleure série de la **Maison de Combat** `MS:style:n` (normal ou Super), **O-Aura** `OP` (les 17 de niveau 1, pas
+  Soin Total), records du **Super Training** `SR:n`, points de **Style** `SY:n` (X / Y, `Situation6.Style` : Illumis à
+  25, 90, 190, 255), **Pokédex** `PD:dex[:type]` (capturés, sans les fabuleux,
   `SpeciesCategory.IsMythical` ; listes de Kalos et de Hoenn de `LivingDexGames`, types de la 6e génération).
 - Compteurs retenus (index PKHeX) : pas 0, sauvegardes 1, vélo 3, combats 4, pêche 8, œufs 9, évolutions 10, échanges
-  12+16+20, combats en Link 13+17+21, argent dépensé au Poké Mart 25, poubelles 69, télévision 26, surnoms 32 (seuil 10),
-  Honor Ball 33, maison natale 101, PSS 61+62, O-Aura utilisées 78, fossiles 118, 50 captures en un jour 112, Vol 146,
-  Lutte 103 (« Irréductible »), capacité sans effet 104 (« Roi de la Gaffe »), Tests de Combat 120, score 122,
+  12+16+20, combats en Link 13+17+21, argent dépensé au Poké Mart 25, poubelles 69, télévision 26, surnoms 32, achats 24,
+  soins au Centre 11, Pension 27, Trempette 102 (tous au seuil 10), pourboires 37 à 58 (somme en Pokédollars, 10 000 ;
+  `y.sav` : 100 au cameraman, à la soubrette et au majordome, comme les « Last Tip » 130, 138, 139), Honor Ball 33,
+  maison natale 101, PSS 61+62, O-Aura utilisées 78, fossiles 118, 50 captures en un jour 112,
+  Vol 146 (seuil 10), Lutte 103 (« Irréductible »), attaque sur un adversaire immunisé 104 (« Roi de la Gaffe »), Tests de Combat 120, score 122,
   expérience en un jour 29, Points Combat gagnés 34, baies 74, mutations 75, Poké Récré 155, Super Training 66,
   anniversaire 60, Poké Miles reçus 64, Safari des Amis / Parc Safari 77 ; Rubis Oméga / Saphir Alpha : Cherch'Objet
   176, mode discret 84, Plongée 172, **Pokémon cachés = utilisations du DexNav (88, « Times DexNav Used »)** (supposé : 300 dans
@@ -418,13 +423,14 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
 - **Titres du Château** (X / Y) : un noble de ce titre ou d'un titre supérieur battu (on ne combat que des nobles de son
   titre ou en dessous) ; un titre gagné sans avoir encore battu un noble de ce rang reste « à faire » (aucune trace du
   titre trouvée). `y.sav` : Vicomte.
-- **Laissées de côté** : sans seuil connu (Fan du Centre Pokémon, Client Régulier, Habitué de la Pension, Prix Magicarpe,
-  Superbement Efficace ; en X / Y Roi de la Fashion, Une Bonne Éducation, Maître des Figures, les quatre d'Illumis) ;
+- **Laissées de côté** (liste complète : `docs/medailles-pgl.csv`) : sans compteur trouvé (Superbement Efficace,
+  100 attaques super efficaces) ; en X / Y Roi de la Fashion (40 vêtements : format du bloc de la mode inconnu) et
+  Maître des Figures (seuil non donné) ;
   sans trace (classements des matchs classés, compétitions Internet, Dream World, liste d'amis de la console, étoiles
   des jeux de la Poké Récré, Club Poké Miles et photo du PGL, vidéo PR diffusée) ; rangs du Club de Combat (codage du
   record 121 inconnu) ; Conquérant du Ciel (X / Y : Dresseurs Aériens pas repérés dans la table) ; Fabuleux
   Explorateurs (aucun compteur de Mirages trouvé : les records 91 à 99 sont à 0 dans `rubis-omega.sav`).
-- Vérifié sur `rubis-omega.sav` (39 médailles sur 122) et `y.sav` (18 sur 107) ; X / Y avancé : seulement en mémoire.
+- Vérifié sur `rubis-omega.sav` (40 médailles sur 126) et `y.sav` (18 sur 116) ; X / Y avancé : seulement en mémoire.
 
 ## Soleil / Lune / Ultra-Soleil / Ultra-Lune / Let's Go (2026-11-13)
 - Choix de l'utilisateur : les trois paires de jeux ; **dresseurs des routes** (2026-11-19) **et combats lancés par un
@@ -735,6 +741,8 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
    docstring de `outils/completion_gen6.py` ; check-lists : « Check-lists de l'utilisateur »).
 4. **Médailles du PGL** : codage du rang du Club de Combat (record 121), compteur des Mirages, Dresseurs Aériens,
    éventuel titre du Château dans une variable : paires de sauvegardes avant / après (voir plus bas).
+   Liste des médailles pas suivies, avec la colonne « Objectif à atteindre » que l'utilisateur remplit :
+   `docs/medailles-pgl.csv` (hors du dépôt, comme `docs/succes.csv`).
 
 ### 7e génération (au 2026-11-13)
 1. **Dresseurs** : ceux des routes faits le 2026-11-19 ; restent les combats lancés par un script (à ne pas reprendre

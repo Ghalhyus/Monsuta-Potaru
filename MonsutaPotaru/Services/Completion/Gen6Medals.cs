@@ -7,7 +7,7 @@ namespace MonsutaPotaru.Services;
 /// Médailles du Pokémon Global Link de X / Y et de Rubis Oméga / Saphir Alpha, dans les quêtes annexes (un lieu par
 /// catégorie, une étape par palier). Le jeu ne les garde pas : le PGL les déduisait de la sauvegarde, comme ici. Noms et
 /// conditions : Pokébip (« Médailles » de X / Y et de Rubis Oméga / Saphir Alpha) ; seuils des médailles « souvent »
-/// ou « beaucoup » : PokéWiki et Serebii. Seulement celles qui laissent une trace (compteurs du jeu, Pokédex, drapeaux) :
+/// ou « beaucoup » : Poképédia (« Médaille », X / Y ; repris pour les mêmes médailles de Rubis Oméga / Saphir Alpha). Seulement celles qui laissent une trace (compteurs du jeu, Pokédex, drapeaux) :
 /// voir <c>docs/claude/completion.md</c>, « Médailles du PGL ».
 /// </summary>
 /// <remarks>
@@ -15,8 +15,8 @@ namespace MonsutaPotaru.Services;
 /// <list type="bullet">
 /// <item>« RC:i:n » : compteur i du jeu (<see cref="RecordBlock6"/>) au moins à n ; « RC:i/j:n » : leur somme ;</item>
 /// <item>« HF:n » : n entrées au Panthéon ; « MS:s:n » : meilleure série de n victoires à la Maison de Combat, style s
-/// (<see cref="BattleStyle6"/>), en normal ou en Super ; « OP » : toutes les O-Aura de base ; « SR:n » : n épreuves
-/// du Super Training avec un record ;</item>
+/// (<see cref="BattleStyle6"/>), en normal ou en Super ; « OP » : les 17 O-Aura de base ; « SR:n » : n épreuves
+/// du Super Training avec un record ; « SY:n » : n points de Style (X / Y, Illumis) ;</item>
 /// <item>« PD:dex » : Pokédex complet (capturés, sans les Pokémon fabuleux) ; « PD:dex:t » : tous ceux du type t
 /// (<see cref="MoveType"/>) ; dex : K1, K2, K3 (Kalos Centre, Côtes, Montagnes), K (Kalos), H (Hoenn), N (national).</item>
 /// </list>
@@ -44,6 +44,9 @@ public static class Gen6Medals
 
     private static readonly string[] TitleMedals = ["Vicomte", "Comte", "Marquis", "Duc", "Grand-Duc"];
 
+    /// <summary>Compteurs 37 à 58 : pourboires laissés (restaurants, cafés, cameraman, majordome…), en Pokédollars.</summary>
+    private static readonly string Tips = string.Join('/', Enumerable.Range(37, 22));
+
     /// <summary>Médailles du jeu ; celles du Château viennent de ses nobles dans <paramref name="rows"/> (table de X ou de Y).</summary>
     public static IEnumerable<CompletionRow> For(LivingDexGame game, IReadOnlyList<CompletionRow> rows) =>
         game is LivingDexGame.OmegaRuby or LivingDexGame.AlphaSapphire ? Oras : XY(rows);
@@ -67,6 +70,7 @@ public static class Gen6Medals
             ("Marcheur Chevronné", 20000), ("Vieux Routard", 100000)),
         .. Tiers(Adventure, "1", n => Times(n, "sauvegarde"), ("Archiviste Débutant", 10), ("Archiviste Confirmé", 20),
             ("Archiviste Expert", 50), ("Grand Conservateur", 100)),
+        Medal(Adventure, "Fan du Centre Pokémon", "Se reposer 10 fois dans un Centre Pokémon", "RC:11:10"),
         .. Tiers(Adventure, "3", n => n == 1 ? "Première balade à Bicyclette" : $"{Number(n)} balades à Bicyclette",
             ("Cycliste Débutant", 1), ("Cycliste Pépère", 30), ("Cycliste Passionné", 100), ("Légende du Guidon", 500)),
         .. Tiers(Adventure, "8", n => n == 1 ? "Premier Pokémon pêché" : $"{Number(n)} Pokémon pêchés", ("Pêcheur du Dimanche", 1),
@@ -83,21 +87,23 @@ public static class Gen6Medals
         Medal(Adventure, "Coup de Filet", "50 Pokémon capturés en un jour", "RC:112:50"),
         .. Tiers(Adventure, "10", n => Times(n, "évolution"), ("Espoir de l'Évolution", 1), ("Technicien Évolution", 10),
             ("Expert de l'Évolution", 50), ("Évolution en Marche", 100)),
-        Medal(Adventure, "Écuyer du Ciel", $"Survoler {region} avec Vol", "RC:146:1"),
-        Medal(Adventure, "Grand Chiffonnier", "Fouiller une poubelle vide", "RC:69:1"),
+        Medal(Adventure, "Écuyer du Ciel", $"Voyager 10 fois avec Vol à {region}", "RC:146:10"),
+        Medal(Adventure, "Grand Chiffonnier", "Fouiller 10 fois des poubelles", "RC:69:10"),
         Medal(Adventure, "Nominator", "Donner un surnom à 10 Pokémon", "RC:32:10"),
-        Medal(Adventure, "Enfant de la Télé", "Regarder la télévision", "RC:26:1"),
+        Medal(Adventure, "Enfant de la Télé", "Regarder la télévision 10 fois", "RC:26:10"),
+        Medal(Adventure, "Client Régulier", "Faire 10 achats au Poké Mart", "RC:24:10"),
         .. Tiers(Adventure, "25", n => $"Dépenser {Number(n)} $ au Poké Mart", ("Grosses Dépenses", 10000), ("Folles Dépenses", 100000),
             ("Dépenses Somptuaires", 1000000), ("Ploutocrate", 10000000)),
         Medal(Adventure, "Sens des Affaires", "Recevoir une Honor Ball en achetant des Poké Balls par 10", "RC:33:1"),
         Medal(Adventure, "Home, Sweet Home", "Se reposer dans sa maison natale", "RC:101:1"),
         .. Tiers(Adventure, "61/62", n => n == 1 ? "Croiser un premier joueur" : $"Croiser {Number(n)} joueurs",
             ("Premier Chassé-Croisé", 1), ("Dresseur Abordable", 100), ("Sociable par Profession", 10000), ("Mondain à Plein Temps", 1000000)),
-        Medal(Adventure, "Légataire des O-Aura", "Recevoir toutes les O-Aura", "OP"),
+        Medal(Adventure, "Légataire des O-Aura", "Obtenir les 17 O-Aura", "OP"),
         .. Tiers(Adventure, "78", n => n == 1 ? "Utiliser une O-Aura" : $"Utiliser {Number(n)} O-Aura", ("O-Aura Niveau 1", 1),
             ("O-Aura Niveau 2", 10), ("O-Aura Niveau 3", 50), ("O-Aura Niveau Maximum", 100)),
         .. Tiers(Adventure, "9", n => n == 1 ? "Faire éclore un Œuf" : $"Faire éclore {Number(n)} Œufs", ("Couveur Débutant", 1),
             ("Couveur Amateur", 10), ("Couveur Confirmé", 50), ("Miracle de la Vie", 100)),
+        Medal(Adventure, "Habitué de la Pension", "Confier 10 Pokémon à la Pension", "RC:27:10"),
         Medal(Adventure, "Paléontologue", "Faire revivre un Pokémon fossile", "RC:118:1"),
     ];
 
@@ -108,6 +114,7 @@ public static class Gen6Medals
             ("Maître Combattant", 400), ("Vétéran du Combat", 2000)),
         .. Tiers(Battle, "13/17/21", n => n == 1 ? "Premier combat en Link" : $"{Number(n)} combats en Link", ("Duelliste Débutant", 1),
             ("Duelliste Pionnier", 10), ("Duelliste Expert", 50), ("Belliciste", 100)),
+        Medal(Battle, "Prix Magicarpe", "Utiliser Trempette 10 fois", "RC:102:10"),
         Medal(Battle, "Irréductible", "Utiliser Lutte", "RC:103:1"),
         Medal(Battle, "Roi de la Gaffe", "Une capacité sans effet", "RC:104:1"),
         Medal(Battle, "Maison de Combat Solo 20", "20 victoires d'affilée en Combat Solo", "MS:0:20"),
@@ -155,13 +162,18 @@ public static class Gen6Medals
         Medal(Adventure, "Expert-Pokédex de Kalos", "Compléter le Pokédex de Kalos", "PD:K"),
         Medal(Adventure, "Expert-Pokédex National", "Compléter le Pokédex National (sans les fabuleux)", "PD:N"),
         .. LastAdventure("Kalos"),
-        Medal(Adventure, "Héritier en Herbe", "Voir une Méga-Évolution", "K:696"),
+        Medal(Adventure, "Héritier en Herbe", "Faire méga-évoluer un Pokémon (Méga-Anneau reçu)", "K:696"),
         .. FirstBattle(),
         .. TitleMedals.Select((name, i) => Medal(Battle, name, $"Titre de {name} au Château de Combat", Nobles(rows, i + 1))),
         .. LastBattle(),
         .. Trades(),
+        Medal(Fun, "Une Bonne Éducation", "Donner 10 000 $ de pourboires", $"RC:{Tips}:10000"),
         Medal(Fun, "Pépiniériste", "Récolter 10 Baies", "RC:74:10"),
         Medal(Fun, "Doctorant en Jardinage", "Obtenir une mutation de Baie", "RC:75:1"),
+        Medal(Fun, "Comme un Natif d'Illumis", "25 points de Style", "SY:25"),
+        Medal(Fun, "Faubourien d'Illumis", "90 points de Style", "SY:90"),
+        Medal(Fun, "Illuminien", "190 points de Style", "SY:190"),
+        Medal(Fun, "Enfant Chéri d'Illumis", "255 points de Style", "SY:255"),
         .. CommonFun(),
         Medal(Fun, "Tenant du Titre au SPV", "Un record à 10 épreuves du Super Training", "SR:10"),
         .. LastFun(),
@@ -229,6 +241,7 @@ public static class Gen6Medals
             "MS" => MaisonStreak(main.Maison, (BattleStyle6)int.Parse(parts[1])) >= int.Parse(parts[2]),
             "OP" => BaseOPowers.All(p => main.OPower.GetState(p) == OPowerFlagState.Unlocked),
             "SR" => Enumerable.Range(0, 30).Count(n => main.SuperTrain.GetTime1(n) > 0) >= int.Parse(parts[1]),
+            "SY" => sav.Situation.Style >= int.Parse(parts[1]),
             _ => Pokedex(sav, parts[1], parts.Length > 2 ? (MoveType)int.Parse(parts[2]) : MoveType.Any),
         };
     }
@@ -243,14 +256,13 @@ public static class Gen6Medals
         Math.Max(maison.GetMaisonStat(style, false, true), maison.GetMaisonStat(style, true, true));
 
     /// <summary>
-    /// O-Aura de base (niveau 1) et Soin Total : celles qu'on reçoit dans le jeu ; les niveaux 2, 3, S et MAX viennent de
-    /// l'usage ou de distributions.
+    /// Les 17 O-Aura de base (niveau 1), celles de Pierce Hanlov ; pas Soin Total, ni les niveaux 2, 3, S et MAX.
     /// </summary>
     private static readonly OPower6Index[] BaseOPowers =
     [
         OPower6Index.Hatching1, OPower6Index.Bargain1, OPower6Index.PrizeMoney1, OPower6Index.Experience1, OPower6Index.Capture1,
         OPower6Index.Encounter1, OPower6Index.Stealth1, OPower6Index.HPRestoring1, OPower6Index.PPRestoring1,
-        OPower6Index.FullRecovery, OPower6Index.Befriending1, OPower6Index.Attack1, OPower6Index.Defense1,
+        OPower6Index.Befriending1, OPower6Index.Attack1, OPower6Index.Defense1,
         OPower6Index.SpecialAttack1, OPower6Index.SpecialDefense1, OPower6Index.Speed1, OPower6Index.Critical1,
         OPower6Index.Accuracy1,
     ];
