@@ -683,33 +683,82 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   pour le Pokédex. Garde le tri au changement de section.
 
 ## Carte de Kanto (Rouge, Bleu, Jaune, 2026-12-04)
-- Bouton **« Carte de Kanto »** sur la page d'une complétion de Rouge, Bleu ou Jaune, sous le titre, à gauche de
+- Bouton **« Carte de Kanto »** (plein, en gras, icône de carte en SVG : `.completion-map-button`) sur la page d'une complétion de Rouge, Bleu ou Jaune, sous le titre, à gauche de
   « Supprimer cette complétion » (choix de l'utilisateur ; `CompletionMaps.For`, null pour les autres jeux) ; il devient « Toute la partie », qui referme la carte (enlève `carte`, `lieu`, `section`,
   `ouverts`). Navigation sans `replace` : « Précédent » revient au lieu d'avant. Aussi sur les pages publiques.
 - Dessin (`Services/Completion/CompletionMap.cs`, `CompletionMaps.Kanto` ; rendu `Shared/CompletionMapView.razor`) : SVG
-  à nous, en **cases de la carte du jeu** (20 × 18, coordonnées de `data/maps/town_map_entries.asm` de pokered), pas
-  d'image de Nintendo. Ville = case (`Town`, coin haut gauche), route = trait (`Route`, points ; un trait invisible plus
-  large dessous, `.completion-map-hit`, pour viser), donjon ou bâtiment = **pastille à part** collée à sa ville (`Spot` :
-  Tour Pokémon, Sylphe SARL, Repaire Rocket, Parc Safari, S.S. Anne, Manoir, Centrale, Caverne Azurée, Souterrain…,
-  choix de l'utilisateur). Contour de la terre et des îles dans `Land`. Nombres écrits avec un point
-  (`CompletionMapZone.Number`, culture invariante).
+  à nous. **Forme de la carte de Kanto de HeartGold / SoulSilver** (2026-12-05 : l'utilisateur a donné une image de 192 ×
+  144 pixels « juste pour la forme de la map », pas pour les couleurs ; elle n'est pas dans le dépôt, crédit dans le
+  README). 24 × 18 cases de 8 pixels, **montrées sans deux cases à gauche, en haut et à droite** (demande de
+  l'utilisateur : `Left`, `Top`, 20 × 16 ; le `viewBox` coupe la côte au bord) ; villes et routes placées comme sur ce
+  modèle. Avant (même jour) : la
+  carte de pokered case par case, trouvée trop différente du modèle. **Côte** (`Land`) retracée par
+  `outils/completion_gen1_carte.py <image>` : chaque pixel mer (bleu, ponts clairs de la Piste Cyclable et de la Route 18)
+  ou terre (le reste, bleu des icônes compris), bords suivis en boucles, simplifiés (Ramer-Douglas-Peucker, 0,9 pixel),
+  restes d'icônes de moins de 16 pixels² laissés ; remplissage `evenodd`. Dessinée deux fois (`.completion-map-coast`
+  trait épais, puis
+  `.completion-map-land`) pour n'avoir que la côte. **Style des cartes de la 4e génération** (2026-12-05, demande de
+  l'utilisateur) : couleurs fixes comme une image, mer bleue, plage de sable, herbe verte, unies
+  (vagues et quadrillage retirés le 2026-12-05 à la demande de l'utilisateur) ; chaque lieu dessiné deux fois, un bord sombre
+  (`.completion-map-edge`, qui sert aussi à viser ; couleur du thème au survol et pour le lieu choisi) puis sa couleur ;
+  villes au liseré blanc. Couleurs des lieux fixes aussi (vert foncé `#1f8f45`, pour se détacher de l'herbe ;
+  jaune, rouge ; légende pareille). **Routes** (`Route` : bandes `H` / `V` de 0,62 case au milieu de leurs cases, d'après
+  les tuiles de route de la carte du jeu) : rectangles qui **n'empiètent jamais** sur une autre route (l'utilisateur
+  trouvait qu'elles débordaient les unes sur les autres) : une case de croisement est à une seule route, l'autre s'arrête
+  au bord de sa bande, moins l'écart `Gap` (0,16 : la largeur des bords sombres des deux routes, qui se touchent sans se
+  couvrir ; l'utilisateur voyait encore des routes empiéter) ; test `Kanto_RoutesNeverOverlap_NotEvenTheirDarkEdges`
+  (sans exception). Dessinées d'abord, sous les villes.
+  **Villes** (`Town` : leur case et la taille de leur carré, 1,3 pour Azuria, Céladopole, Safrania, Carmin sur Mer et
+  Parmanie) ; une case par ville (test). **Nom d'une ville collé à son carré** (2026-12-05, demande de l'utilisateur) :
+  `Town` prend un côté (`Side` : au-dessus, en dessous, à gauche, à droite, ou en coin quand les routes prennent les
+  quatre côtés : `AboveRight` pour Azuria et Safrania, `BelowLeft` pour Lavanville), le nom est à 0,12 du bord
+  (`LabelGap`), centré sur le côté (`dominant-baseline: central`), en gras de 0,4 case (Bourg Palette, coincé entre les
+  Routes 1, 21, 17 et le bord, n'avait pas la place en 0,44). Test `Kanto_TownNamesNextToTheirSquare_OnNoRouteTownOrSpot` :
+  nom collé au carré, dans la carte, sur aucune route, ville, pastille ni autre nom (largeur estimée à 0,22 case par
+  lettre, mesurée dans le navigateur).
+  **Donjons et bâtiments** (2026-12-05, l'utilisateur : d'abord tous en pastilles, puis « les zones dans d'autres zones
+  ne doivent pas apparaître sur la map », puis « remets les sous-zones, mais que pour les routes ») : **ceux des routes
+  en pastilles** (`Spot` : cercle de rayon `SpotRadius` 0,28 au liseré blanc, **au milieu de la largeur de sa route**,
+  là où il est dans le jeu, sauf la Centrale, à côté de la Route 10 où est déjà la Grotte (2026-12-05, l'utilisateur :
+  « à part la Centrale, les pastilles doivent se trouver sur la route ») ; nom au survol, au clavier ou choisi, sur le
+  côté donné à `Spot` (comme les villes) ; lieu à part, avec sa couleur et sa page ; **dessinées en dernier**, sinon le
+  nom passait sous la ville suivante) : Route Victoire (Route 23), Forêt de Jade (Route 2), Mont Sélénite (Route 3),
+  Souterrain (Route 5), Grotte (Route 10), Îles Écume (Route 20), Centrale. Le numéro des Routes 5 et 10 est décalé
+  (`with { LabelY = … }`) pour ne pas être sous la pastille. Test `Kanto_SpotsInTheMiddleOfTheirRoute_ButThePowerPlant_TouchingNothingElse` :
+  centre au milieu d'une bande de sa route, entière dans sa longueur, numéro de la route libre, aucune autre route, ville
+  ni pastille touchée, nom dans la carte sans couvrir une ville ni son nom. **Ceux des villes pas sur la carte** : `Inside` (lieu des tables → ville,
+  dans l'ordre de leurs catégories) : Caverne Azurée (Azuria), S.S. Anne (Carmin sur Mer), Tour Pokémon (Lavanville),
+  Repaire Rocket (Céladopole), Parc Safari (Parmanie), Sylphe SARL (Safrania), Manoir Pokémon (Cramois'Île) ; leurs
+  étapes comptent dans la couleur de leur ville (`CompletionMap.Parent`). La Cave Taupiqueur, sans objectif, n'est
+  nulle part. Dessin : routes, villes, pastilles. Nombres
+  écrits avec un point et trois décimales au plus (`CompletionMapZone.Number`, culture invariante).
 - **Couleur** (`CompletionMapArea.Status`, choix de l'utilisateur) : toutes les étapes du lieu, toutes sections
   confondues **sans le Pokédex** (lieu « Pokédex »), filtre ou pas ; vert tout fait, jaune à partir de la moitié (50 %
   pile compris), rouge en dessous ; une étape **ratée compte comme pas faite** (le lieu ne redevient jamais vert) ; gris
-  sans objectif (Route 7, Cave Taupiqueur : une forme `<g>`, pas un lien). Bulle (`<title>`) et `aria-label` : « Argenta :
-  5 / 8 objectifs faits ». Couleurs Bootstrap (`--bs-success`, `--bs-warning`, `--bs-danger`), lieu choisi entouré de
+  sans objectif (Route 7 : une forme `<g>`, pas un lien). Bulle (`<title>`) et `aria-label` : « Argenta :
+  5 / 8 objectifs faits ». Couleurs fixes (`#1f8f45`, `#ffc61a`, `#e0403a`, gris `#e4e0d2`), lieu choisi entouré de
   `--bs-primary` (`aria-current="location"`).
-- Adresse : `?carte=1` (carte seule, « Clique sur un lieu… », rien dessous : `return` dans le rendu de la page), lieu
+- Adresse : `?carte=1` (carte seule, « Clique sur un lieu… » à sa droite), lieu
   `?lieu=argenta` (`CompletionMaps.Slug` : minuscules sans accents, tirets ; un lieu inconnu est ignoré). Un lien de lieu
   vide `section` et `ouverts`.
+- **Numéro d'une route au centre de sa plus longue bande** (calculé par `Route`, texte sombre au liseré blanc,
+  `dominant-baseline: central`), demande de l'utilisateur.
+- **Détail à droite de la carte** (demande de l'utilisateur) : `.completion-map-layout`, grille carte (**40 % de la largeur
+  de l'écran**, `40vw`, demande de l'utilisateur, la moitié étant trop grande ; le détail garde 18rem au moins ; `position: sticky` : elle
+  reste en vue en faisant défiler les étapes) | détail du lieu (`MapZoneDetail` : nom, avancement,
+  puis `Details`) ; l'un sous l'autre sous 1 200 px de large. La page est découpée en fragments (`Details`,
+  `SectionButtons`, `FilterButtons`, `PlaceTools`, `StepList`, `DexGrid`) pour servir aux deux cas et rester sous la
+  complexité de SonarCloud.
 - **Page réduite à un lieu** : `CompletionMaps.ZoneSteps` ; les boutons de section (`CompletionProgress.Of` des étapes du
   lieu) n'ont que les sections du lieu, jamais le Pokédex (`?section=pokedex` retombe sur la première) ; le total en haut
   reste celui du jeu. Étapes rangées par **sous-lieu** (choix de l'utilisateur) : la précision est coupée en sous-lieu et
   nature (`SplitDetail` : « sous-sol 2, caché » → sous-lieu « Sous-sol 2 », précision « caché » ; natures de la 1re
   génération dans `Kinds` : caché, cachés, cadeau, échange, au choix, premier / second combat), sans sous-lieu : le nom
   du lieu. Ordre (`VisitRank`, tri stable) : le lieu, les autres sous-lieux dans l'ordre des tables, rez-de-chaussée,
-  étages en montant, sous-sols en descendant (sinon le rival du 6e étage de la Sylphe passait devant le 1er). Filtre, tri,
-  liste ou grille, Tout déplier : comme d'habitude, sur les sous-lieux.
+  étages en montant, sous-sols en descendant. Puis, pour une ville, **une catégorie par donjon ou bâtiment** (choix de
+  l'utilisateur : « des catégories dans la liste »), dans l'ordre d'`Inside`, ses étapes rangées par étage (sinon le
+  rival du 6e étage de la Sylphe passait devant le 1er), leur précision entière (« 2e étage, caché »). Filtre, tri,
+  liste ou grille, Tout déplier : comme d'habitude, sur les catégories.
 - Une autre région plus tard : une `CompletionMap` de plus et sa ligne dans `CompletionMaps.For` ; un nouveau mot de
   nature dans les précisions : l'ajouter à `Kinds`. Tests : `CompletionMapTests` (tous les lieux des deux tables sur la
   carte, couleurs, sous-lieux), `CompletionPagesTests` (`Map_…`).
@@ -946,11 +995,13 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   les descriptions (licence du modpack), en français quand le modpack ou le mod les traduit, sinon en anglais. Tables
   relevées sur All the Mons 2.1.0 : une quête ou un succès ajouté par une mise à jour est ignoré jusqu'au prochain relevé.
 - **Carte de Kanto** (Rouge, Bleu, Jaune ; aussi chez les autres) : bouton « Carte de Kanto » (puis « Toute la partie »
-  pour la refermer), `?carte=1` ; chaque lieu (ville, route, pastille par donjon ou bâtiment) vert si tout est fait,
+  pour la refermer), `?carte=1` ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
+  au milieu de la route (Mont Sélénite… ; la Centrale à côté), chacun vert si tout est fait,
   jaune à partir de la moitié, rouge en dessous, gris sans objectif, toutes sections sauf le Pokédex, une étape ratée
-  comptant comme pas faite. Un clic (`?lieu=argenta`) montre dessous la page réduite au lieu : ses sections seulement,
-  jamais le Pokédex, étapes rangées par sous-lieu (étages dans l'ordre de la visite), la nature (« caché », « cadeau »)
-  restant à côté de l'étape.
+  comptant comme pas faite. Un clic (`?lieu=argenta`) montre à droite de la carte la page réduite au lieu : ses sections
+  seulement, jamais le Pokédex, étapes rangées par sous-lieu (étages dans l'ordre de la visite), la nature (« caché »,
+  « cadeau ») restant à côté de l'étape, puis, pour une ville, une catégorie par donjon ou bâtiment (Sylphe SARL dans
+  Safrania), qui n'est pas sur la carte (ses étapes comptent dans la couleur de la ville).
 - **Lieux repliables** (toutes les complétions, sauf le Pokédex qui garde sa grille d'images) : chaque lieu (chapitre ou
   onglet pour All the Mons) est une ligne repliée au départ, avec son avancement et sa barre ; un clic la déplie
   (`?ouverts=0,5`, rangs des lieux de la section, vidé au changement de section) ; **Tout déplier / Tout replier** ; un

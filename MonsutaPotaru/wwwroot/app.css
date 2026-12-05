@@ -462,37 +462,56 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .completion-tile.missing img { filter: brightness(0); opacity: .6; }
 .completion-tile-detail { display: block; }
 
-/* Carte d'une complétion (Kanto) : SVG en cases de la carte du jeu ; villes, routes (trait sur un trait invisible plus large,
-   facile à viser) et pastilles coloriées selon l'avancement du lieu ; le lieu choisi entouré de la couleur du thème. */
-.completion-map { max-width: 46rem; margin: 0 0 1rem; }
-.completion-map svg { display: block; width: 100%; height: auto; }
-.completion-map-sea { fill: rgba(var(--bs-info-rgb), .18); }
-.completion-map-land { fill: var(--bs-tertiary-bg); stroke: var(--bs-border-color); stroke-width: .05; }
-.completion-map-zone { --zone: var(--bs-secondary-bg); cursor: pointer; text-decoration: none; }
-.completion-map-zone.done { --zone: var(--bs-success); }
-.completion-map-zone.half { --zone: var(--bs-warning); }
-.completion-map-zone.low { --zone: var(--bs-danger); }
-.completion-map-zone.empty { cursor: default; }
-.completion-map-shape { fill: var(--zone); stroke: var(--bs-body-color); stroke-width: .05; }
-.completion-map-zone.route .completion-map-shape { fill: none; stroke: var(--zone); stroke-width: .3; stroke-linecap: round; stroke-linejoin: round; }
-.completion-map-hit { fill: none; stroke: transparent; stroke-width: .75; stroke-linecap: round; }
-.completion-map-zone.empty .completion-map-shape { stroke-dasharray: .12 .08; }
-.completion-map-zone.town.empty .completion-map-shape, .completion-map-zone.spot.empty .completion-map-shape { stroke: var(--bs-secondary-color); }
-.completion-map-label { font-size: .34px; fill: var(--bs-body-color); paint-order: stroke; stroke: var(--bs-tertiary-bg); stroke-width: .08; pointer-events: none; }
-.completion-map-label.route { font-size: .28px; fill: var(--bs-secondary-color); }
-.completion-map-label.spot { font-size: .29px; }
-.completion-map-zone:not(.empty):hover .completion-map-shape, .completion-map-zone:focus-visible .completion-map-shape { stroke: var(--bs-primary); stroke-width: .12; }
-.completion-map-zone.route:not(.empty):hover .completion-map-shape, .completion-map-zone.route:focus-visible .completion-map-shape { stroke: var(--zone); stroke-width: .45; }
+/* Carte d'une complétion (Kanto) : SVG en cases ; villes et routes coloriées selon l'avancement du lieu (donjons et
+   bâtiments compris) ; le lieu choisi entouré de la couleur du thème. */
+/* Bouton de la carte : plein, en gras, avec une icône de carte dessinée au trait (couleur du texte du bouton). */
+.completion-map-button { display: inline-flex; align-items: center; gap: .45rem; font-weight: 600; }
+.completion-map-button svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; }
+/* Carte ouverte : la carte à gauche, 40 % de la largeur de l'écran (demande de l'utilisateur ; elle reste en vue en
+   faisant défiler les étapes), le lieu choisi à droite ; l'un sous l'autre sur un écran étroit. */
+.completion-map-layout { display: grid; grid-template-columns: minmax(0, 40vw) minmax(18rem, 1fr); gap: 1.5rem; align-items: start; }
+.completion-map-layout > .completion-map { position: sticky; top: 1rem; margin: 0; max-width: none; }
+.completion-map-detail { min-width: 0; }
+@media (max-width: 1199.98px) {
+    .completion-map-layout { grid-template-columns: minmax(0, 1fr); }
+    .completion-map-layout > .completion-map { position: static; max-width: 44rem; }
+}
+.completion-map { max-width: 54rem; margin: 0 0 1rem; }
+.completion-map svg { display: block; width: 100%; height: auto; overflow: hidden; border-radius: .5rem; box-shadow: 0 0 0 1px var(--bs-border-color); }
+/* Couleurs fixes, comme une image (mêmes dans tous les thèmes), inspirées des cartes de la 4e génération : mer bleue,
+   plage de sable, herbe (unies : ni vagues ni quadrillage) ; chaque lieu bordé de sombre, villes au liseré blanc. */
+.completion-map-sea { fill: #4fa9e0; }
+.completion-map-coast { fill: none; stroke: #f2e3a0; stroke-width: .3; stroke-linejoin: round; }
+.completion-map-land { fill: #9dd46c; }
+.completion-map-coast, .completion-map-land { fill-rule: evenodd; }
+.completion-map-zone { --zone: #e4e0d2; --edge: #2c3a24; cursor: pointer; text-decoration: none; }
+.completion-map-zone.done { --zone: #1f8f45; }
+.completion-map-zone.half { --zone: #ffc61a; }
+.completion-map-zone.low { --zone: #e0403a; }
+.completion-map-zone.empty { cursor: default; --edge: #7d8a6e; }
+.completion-map-edge { fill: var(--edge); stroke: var(--edge); stroke-width: .16; stroke-linejoin: miter; }
+.completion-map-shape { fill: var(--zone); }
+.completion-map-zone.town .completion-map-shape, .completion-map-zone.spot .completion-map-shape { stroke: #fff; stroke-width: .07; }
+.completion-map-zone.empty .completion-map-edge { stroke-dasharray: .14 .1; fill: none; }
+.completion-map-label { fill: #1f2a18; paint-order: stroke; stroke: #fff; stroke-linejoin: round; pointer-events: none; }
+.completion-map-label.town { font-size: .4px; font-weight: 700; stroke-width: .14; dominant-baseline: central; }
+/* Nom d'une pastille (donjon, bâtiment d'une route) : au survol, au clavier ou choisie (pas la place de tous les écrire). */
+.completion-map-label.spot { font-size: .32px; font-weight: 700; stroke-width: .12; dominant-baseline: central; visibility: hidden; }
+.completion-map-zone:hover .completion-map-label.spot, .completion-map-zone:focus-visible .completion-map-label.spot,
+.completion-map-zone.selected .completion-map-label.spot { visibility: visible; }
+/* Numéro d'une route : au centre de sa bande, sombre au liseré blanc, lisible sur toutes les couleurs. */
+.completion-map-label.route { font-size: .32px; font-weight: 700; dominant-baseline: central; fill: #1d1d1b; stroke: #fff; stroke-width: .1; }
+/* Survol et lieu choisi : le bord prend la couleur du thème, plus épais. */
+.completion-map-zone:not(.empty):hover .completion-map-edge, .completion-map-zone:focus-visible .completion-map-edge { --edge: var(--bs-primary); stroke-width: .24; }
 .completion-map-zone:focus { outline: none; }
-.completion-map-zone:not(.route).selected .completion-map-shape { stroke: var(--bs-primary); stroke-width: .16; }
-.completion-map-zone.route.selected .completion-map-hit { stroke: var(--bs-primary); stroke-width: .56; }
-.completion-map-zone.selected .completion-map-label { font-weight: 700; }
+.completion-map-zone.selected .completion-map-edge { --edge: var(--bs-primary); stroke-width: .3; }
+.completion-map-zone.selected .completion-map-label { fill: #000; }
 .completion-map-legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .4rem; }
 .completion-map-legend > span { display: inline-flex; align-items: center; gap: .35rem; }
-.completion-map-key { width: .9rem; height: .9rem; border-radius: .2rem; border: 1px solid var(--bs-border-color); background: var(--bs-secondary-bg); }
-.completion-map-key.done { background: var(--bs-success); }
-.completion-map-key.half { background: var(--bs-warning); }
-.completion-map-key.low { background: var(--bs-danger); }
+.completion-map-key { width: .9rem; height: .9rem; border-radius: .2rem; border: 1px solid #2c3a24; background: #e4e0d2; }
+.completion-map-key.done { background: #1f8f45; }
+.completion-map-key.half { background: #ffc61a; }
+.completion-map-key.low { background: #e0403a; }
 .completion-map-zone-head { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
 
 /* Rubans : cartes des Pokémon suivis (celles des living dex ; le choix du Pokémon à suivre est CollectionPicker), et rubans d'un suivi par famille
