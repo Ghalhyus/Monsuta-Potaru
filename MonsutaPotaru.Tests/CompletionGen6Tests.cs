@@ -168,6 +168,83 @@ public sealed class CompletionGen6Tests : IDisposable
         Assert.InRange(CompletionProgress.Of(steps).Tenths, 1, 999);
     }
 
+    [Theory]
+    [InlineData(LivingDexGame.X, 69, 26, 12)]
+    [InlineData(LivingDexGame.Y, 69, 26, 12)]
+    [InlineData(LivingDexGame.OmegaRuby, 74, 29, 19)]
+    [InlineData(LivingDexGame.AlphaSapphire, 74, 29, 19)]
+    public void Medals_ThreeCategoriesInTheQuests_EachNameOnce(LivingDexGame game, int adventure, int battle, int fun)
+    {
+        var steps = Gen6Completion.Steps(new SAV6XY(), game);
+        var medals = steps.Where(s => s.Zone.StartsWith("Médailles : ", StringComparison.Ordinal)).ToList();
+        Assert.All(medals, s => Assert.Equal(CompletionSection.Quests, s.Section));
+        Assert.Equal([adventure, battle, fun], new[] { "Aventure", "Combat", "Passe-temps" }
+            .Select(c => medals.Count(s => s.Zone == $"Médailles : {c}")));
+        Assert.Equal(medals.Count, medals.Select(s => s.Label).Distinct().Count());
+        Assert.All(medals, s => Assert.False(string.IsNullOrEmpty(s.Detail)));
+        Assert.DoesNotContain(medals, s => s.Done);
+        // Pas de seuil connu ou pas de trace : laissées de côté (Fan du Centre Pokémon, classements, Dream World)
+        Assert.DoesNotContain(medals, s => s.Label is "Fan du Centre Pokémon" or "Rang 100 en Solo" or "Ma Maison de Rêve");
+    }
+
+    [Fact]
+    public void Medals_Y_InMemory_RecordsPokedexMaisonOPowersAndChateau()
+    {
+        var sav = new SAV6XY { Version = GameVersion.Y };
+        sav.Records.SetRecord(0, 10_000); // pas
+        sav.Records.SetRecord(25, 100_000); // argent dépensé au Poké Mart
+        sav.Records.SetRecord(61, 60); // joueurs croisés en ligne
+        sav.Records.SetRecord(62, 40); // et par StreetPass : 100 en tout
+        sav.Maison.SetMaisonStat(BattleStyle6.Double, true, true, 23); // meilleure série en Super Duo
+        sav.OPower.UnlockAll();
+        foreach (var species in LivingDexGames.Get(LivingDexGame.Y).Regional
+            .Where(n => sav.Personal[n].Type1 == (byte)MoveType.Fire || sav.Personal[n].Type2 == (byte)MoveType.Fire))
+            sav.SetCaught(species, true);
+        foreach (var flag in Events(Gen6CompletionData.Y.Single(r => r.Label == "Duc Aimé").Done))
+            sav.EventWork.SetEventFlag(flag, true);
+
+        var medals = Gen6Completion.Steps(sav, LivingDexGame.Y).Where(s => s.Zone.StartsWith("Médailles", StringComparison.Ordinal))
+            .ToDictionary(s => s.Label, s => s.Done);
+        Assert.True(medals["Marcheur Assidu"]);
+        Assert.False(medals["Marcheur Chevronné"]);
+        Assert.True(medals["Folles Dépenses"]);
+        Assert.False(medals["Dépenses Somptuaires"]);
+        Assert.True(medals["Dresseur Abordable"]);
+        Assert.True(medals["Maison de Combat Duo 20"]);
+        Assert.False(medals["Maison de Combat Solo 20"]);
+        Assert.True(medals["Légataire des O-Aura"]);
+        Assert.True(medals["Collectionneur Feu"]);
+        Assert.False(medals["Collectionneur Eau"]);
+        Assert.False(medals["Expert-Pokédex de Kalos"]);
+        // Un Duc battu au Château : titre de Duc au moins (on ne combat que des nobles de son titre ou d'un titre inférieur)
+        Assert.True(medals["Vicomte"]);
+        Assert.True(medals["Duc"]);
+        Assert.False(medals["Grand-Duc"]);
+    }
+
+    [Fact]
+    public async Task RealOmegaRuby_MedalsReadInItsRecords()
+    {
+        Assert.True((await _saves.AddAsync("sacha", "rubis-omega.sav", Real("rubis-omega.sav"))).Ok);
+        var candidate = Assert.Single(await _completions.ListCandidatesAsync("sacha"));
+        var view = (await _completions.GetAsync("sacha",
+            (await _completions.CreateAsync("sacha", candidate.SaveId, LivingDexGame.OmegaRuby)).Id!.Value))!;
+        var medals = view.Steps.Where(s => s.Zone.StartsWith("Médailles", StringComparison.Ordinal)).ToDictionary(s => s.Label, s => s.Done);
+
+        // 99 598 pas, 120 sauvegardes, 2 entrées au Panthéon, 11 revanches, 13 concours, Épisode Delta fini, aucun drapeau
+        Assert.True(medals["Marcheur Chevronné"]);
+        Assert.False(medals["Vieux Routard"]);
+        Assert.True(medals["Grand Conservateur"]);
+        Assert.False(medals["10 Panthéons"]);
+        Assert.True(medals["Revanches fréquentes"]);
+        Assert.False(medals["Revanchard"]);
+        Assert.True(medals["Concours Live Niveau Normal"]);
+        Assert.False(medals["Concours Live Niveau Super"]);
+        Assert.True(medals["Le secret du Delta"]);
+        Assert.False(medals["Drapeau Banal"]);
+        Assert.False(medals["Expert-Pokédex National"]);
+    }
+
     [Fact]
     public async Task RealOmegaRuby_ProgressReadInItsFlags()
     {

@@ -452,6 +452,7 @@ internal sealed class CompletionFlags(SaveFile sav)
             "K" => HasItem(int.Parse(parts[1])),
             "H" => HasItem(int.Parse(parts[1])) || IsHeld(int.Parse(parts[1])),
             "ST" => SuperTraining().GetTime1(int.Parse(parts[1])) > 0,
+            "RC" or "HF" or "MS" or "OP" or "SR" or "PD" => Gen6Medals.Test((SAV6)sav, parts),
             "SB" => Subway(parts[1]) >= int.Parse(parts[2]),
             "PW" => ((SAV5B2W2)sav).PWT.GetPWTRecord(int.Parse(parts[1])) > 0,
             "MD" => ((SAV5B2W2)sav).Medals[int.Parse(parts[1])].IsObtained,

@@ -389,6 +389,43 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   2026-11-13), bien que sa check-list les note absentes de la liste des Méga-Gemmes et que Mewtwo soit introuvable dans
   ces jeux (`ORAS_MEGA` du générateur).
 
+### Médailles du PGL (2026-12-05)
+- Choix de l'utilisateur : dans les **quêtes annexes**, un lieu par catégorie (« Médailles : Aventure / Combat /
+  Passe-temps »), une étape par palier, **toutes celles qui laissent une trace** ; seuils « souvent » / « beaucoup »
+  cherchés (laissées de côté sans seuil trouvé) ; médailles en ligne comptées quand le compteur le montre (le PSS par
+  Internet n'existe plus : elles restent « à faire »).
+- Le jeu ne garde pas les médailles : le PGL les déduisait de la sauvegarde. Table écrite à la main dans `Gen6Medals.cs`
+  (pas dans le générateur, dont les fichiers ne sont pas sur ce PC), ajoutée aux tables de `Gen6CompletionData` par
+  `Gen6Completion.Steps`. Noms : Pokébip (« Médailles » de X / Y : 168 ; de Rubis Oméga / Saphir Alpha : 158 sur 159,
+  la « 50 Panthéons » manque, reprise de Serebii) ; seuils des « souvent » : PokéWiki (allemand) et Serebii (Bulbapedia
+  refuse les lectures automatiques).
+- Conditions propres (`Gen6Medals.Test`, docstring de la classe) : **compteurs du jeu** `RC:i:n` (bloc des records,
+  `RecordBlock6`, noms de `RecordLists.RecordList_6` de PKHeX ; `RC:i/j:n` = somme), entrées au **Panthéon** `HF:n`
+  (`HallOfFame6.GetInsertIndex(out clears)` : 2 dans `rubis-omega.sav`, record 100 « Champion Title Defense » à 1),
+  meilleure série de la **Maison de Combat** `MS:style:n` (normal ou Super), **O-Aura** `OP` (les 17 de niveau 1 et Soin
+  Total débloquées), records du **Super Training** `SR:n`, **Pokédex** `PD:dex[:type]` (capturés, sans les fabuleux,
+  `SpeciesCategory.IsMythical` ; listes de Kalos et de Hoenn de `LivingDexGames`, types de la 6e génération).
+- Compteurs retenus (index PKHeX) : pas 0, sauvegardes 1, vélo 3, combats 4, pêche 8, œufs 9, évolutions 10, échanges
+  12+16+20, combats en Link 13+17+21, argent dépensé au Poké Mart 25, poubelles 69, télévision 26, surnoms 32 (seuil 10),
+  Honor Ball 33, maison natale 101, PSS 61+62, O-Aura utilisées 78, fossiles 118, 50 captures en un jour 112, Vol 146,
+  Lutte 103 (« Irréductible »), capacité sans effet 104 (« Roi de la Gaffe »), Tests de Combat 120, score 122,
+  expérience en un jour 29, Points Combat gagnés 34, baies 74, mutations 75, Poké Récré 155, Super Training 66,
+  anniversaire 60, Poké Miles reçus 64, Safari des Amis / Parc Safari 77 ; Rubis Oméga / Saphir Alpha : Cherch'Objet
+  176, mode discret 84, Plongée 172, **Pokémon cachés = utilisations du DexNav (88, « Times DexNav Used »)** (supposé : 300 dans
+  `rubis-omega.sav`), chromatique 179, bases secrètes 168+169, Registre Dresseurs 177, concours 81, drapeaux 80 ;
+  Épisode Delta fini = Deoxys (`E:2938`), « Concours Live Niveau Master » = `W:215:17`, « Héritier en Herbe » (X / Y) =
+  Méga-Anneau reçu.
+- **Titres du Château** (X / Y) : un noble de ce titre ou d'un titre supérieur battu (on ne combat que des nobles de son
+  titre ou en dessous) ; un titre gagné sans avoir encore battu un noble de ce rang reste « à faire » (aucune trace du
+  titre trouvée). `y.sav` : Vicomte.
+- **Laissées de côté** : sans seuil connu (Fan du Centre Pokémon, Client Régulier, Habitué de la Pension, Prix Magicarpe,
+  Superbement Efficace ; en X / Y Roi de la Fashion, Une Bonne Éducation, Maître des Figures, les quatre d'Illumis) ;
+  sans trace (classements des matchs classés, compétitions Internet, Dream World, liste d'amis de la console, étoiles
+  des jeux de la Poké Récré, Club Poké Miles et photo du PGL, vidéo PR diffusée) ; rangs du Club de Combat (codage du
+  record 121 inconnu) ; Conquérant du Ciel (X / Y : Dresseurs Aériens pas repérés dans la table) ; Fabuleux
+  Explorateurs (aucun compteur de Mirages trouvé : les records 91 à 99 sont à 0 dans `rubis-omega.sav`).
+- Vérifié sur `rubis-omega.sav` (39 médailles sur 122) et `y.sav` (18 sur 107) ; X / Y avancé : seulement en mémoire.
+
 ## Soleil / Lune / Ultra-Soleil / Ultra-Lune / Let's Go (2026-11-13)
 - Choix de l'utilisateur : les trois paires de jeux ; **dresseurs des routes** (2026-11-19) **et combats lancés par un
   script** (2026-11-20 ; voir « Dresseurs » ; pas Let's Go) ;
@@ -696,6 +733,8 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
 2. **Saphir Alpha** : dresseurs déduits de Rubis Oméga (pas de ROM ni de sauvegarde) ; à vérifier si l'une arrive.
 3. Fichiers du `<dossier>` du générateur : pas dans le dépôt, à retélécharger sur un autre PC (sources et noms exacts :
    docstring de `outils/completion_gen6.py` ; check-lists : « Check-lists de l'utilisateur »).
+4. **Médailles du PGL** : codage du rang du Club de Combat (record 121), compteur des Mirages, Dresseurs Aériens,
+   éventuel titre du Château dans une variable : paires de sauvegardes avant / après (voir plus bas).
 
 ### 7e génération (au 2026-11-13)
 1. **Dresseurs** : ceux des routes faits le 2026-11-19 ; restent les combats lancés par un script (à ne pas reprendre
@@ -857,7 +896,8 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   sauvegarde, 27 Cartes Mémo ; pas les parcours en connexion ni la Coupe des Cracks) ; en 5e génération : Chefs du Métro de Combat, les 100 parures du Music-Hall, et en
   Noire 2 / Blanche 2 chaque tournoi du PWT et chacune des 254 médailles, dont celles du Gratte-Ciel Noir / de l'Arbre
   Creux Blanc et des films de Pokéwood ; en 6e génération : Maison de Combat (Châtelaines en normal et en Super), les 30
-  épreuves du Super Training, en X / Y chaque noble du Château de Combat (son drapeau de dresseur), et en Rubis Oméga / Saphir Alpha la progression des Concours Live ; en 7e génération :
+  épreuves du Super Training, en X / Y chaque noble du Château de Combat (son drapeau de dresseur), et en Rubis Oméga / Saphir Alpha la progression des Concours Live, plus les médailles du PGL
+  qui laissent une trace (compteurs du jeu, Pokédex, Panthéon, Maison, O-Aura, nobles : `Gen6Medals.cs`) ; en 7e génération :
   Arbre de Combat (Red / Blue au 20e combat, puis 50 victoires en Super), Boîte, Cœurs et Cellules Zygarde (95 ou 100,
   chacune à son lieu), les 28 Pokémon du Scanner des Îles (par le Pokédex : rien d'autre ne les garde), et en Let's Go
   les 153 Experts, Grand Maître, Red, Green ; pas les Coachs, sans trace connue ; en 8e génération : les 149 Taupiqueur

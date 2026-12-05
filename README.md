@@ -87,6 +87,8 @@ Monsuta Potaru s'appuie sur le travail d'autres projets.
 | ROM des cartouches de l'utilisateur (Noire, Blanche 2, X, Rubis Oméga, Soleil, Lune, Ultra-Soleil, Ultra-Lune) | Dresseurs, scripts et lieux des jeux sans désassemblage (seules les tables générées sont dans le projet) | Données © Nintendo |
 | Check-lists de l'utilisateur (d'après [Pokébip](https://www.pokebip.com), Eternia et Bulbapedia) | Étapes, rencontres et quêtes retenues de la 2e à la 9e génération | Consultées, textes réécrits |
 | [Pokébip](https://www.pokebip.com/page/jeux-video/pokemon-heartgold-soulsilver/guide-pokeathlon/salles-musee), « Salles du musée » | Trophées du PokéAthlon d'HG / SS et leurs seuils | Consultée, textes réécrits |
+| [Pokébip](https://www.pokebip.com/page/jeux-video/pokemon-x-y/medailles), « Médailles » (X / Y et Rubis Oméga / Saphir Alpha) | Noms et conditions des médailles du PGL | Consultée, textes réécrits |
+| [PokéWiki](https://www.pokewiki.de/Medaille) et [Serebii](https://www.serebii.net/xy/medals.shtml) | Seuils des médailles du PGL que Pokébip ne chiffre pas | Consultés |
 | [Bulbapedia](https://bulbapedia.bulbagarden.net) | Vérification de l'ordre des Noigrumes d'Or / Argent / Cristal | Consultée |
 
 ### Images et sons

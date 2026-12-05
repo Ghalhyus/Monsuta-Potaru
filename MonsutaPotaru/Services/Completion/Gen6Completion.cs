@@ -7,7 +7,8 @@ namespace MonsutaPotaru.Services;
 /// Complétion de X, Y, Rubis Oméga et Saphir Alpha : les tables de <see cref="Gen6CompletionData"/>, reprises des listes
 /// de drapeaux de FlagsEditorEX, des check-lists de l'utilisateur et des ROM (dresseurs : équipes, lieux ; pas de
 /// désassemblage pour la 3DS), lues dans la sauvegarde par PKHeX (toutes les langues). Pokédex national (721). Maison de
-/// Combat, Super Training et (Rubis Oméga / Saphir Alpha) concours dans les quêtes annexes.
+/// Combat, Super Training, (Rubis Oméga / Saphir Alpha) concours et médailles du PGL (<see cref="Gen6Medals"/>) dans les
+/// quêtes annexes.
 /// </summary>
 public static class Gen6Completion
 {
@@ -25,7 +26,7 @@ public static class Gen6Completion
             LivingDexGame.AlphaSapphire => (Gen6CompletionData.AlphaSapphire, OrasMachines),
             _ => (Gen6CompletionData.X, XyMachines),
         };
-        return CompletionGames.Steps(rows, new CompletionFlags(sav), 721, row => Label(row, machines));
+        return CompletionGames.Steps([.. rows, .. Gen6Medals.For(game, rows)], new CompletionFlags(sav), 721, row => Label(row, machines));
     }
 
     /// <summary>Texte d'une étape : le sien, sinon l'objet (une CT ou une CS avec sa capacité) ou le Pokémon.</summary>
