@@ -61,11 +61,14 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 {
     /// <summary>Lieu de la carte d'un lieu des tables : le sien, ou celui qui le contient (Sylphe SARL → Safrania).</summary>
     public string Parent(string zone) => Inside.FirstOrDefault(i => i.Zone == zone).Parent ?? zone;
+
+    /// <summary>Titre du bouton et de la carte : « Carte de Kanto », « Carte des Îles Sevii ».</summary>
+    public string Title => Name.StartsWith("Îles ", StringComparison.Ordinal) ? $"Carte des {Name}" : $"Carte de {Name}";
 }
 
 /// <summary>
 /// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis,
-/// Saphir et Émeraude) : chaque lieu des
+/// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille) : chaque lieu des
 /// tables colorié selon son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui
 /// n'a pas de lieu).
 /// </summary>
@@ -623,9 +626,164 @@ public static partial class CompletionMaps
         ],
     };
 
+    private const string Ligue = "Ligue Pokémon", Ile1 = "Île 1", Ile2 = "Île 2", Ile3 = "Île 3", Ile4 = "Île 4";
+    private const string Ile5 = "Île 5", Ile6 = "Île 6", Ile7 = "Île 7";
+
+    /// <summary>
+    /// Un chemin sans numéro (les « routes » des Îles Sevii : Route Tison, Cap Falaise, Canyon Sesor…) : des bandes comme une
+    /// route, sans rien écrit dessus (un nom n'y tient pas : choix de l'utilisateur) ; son nom au survol.
+    /// </summary>
+    private static CompletionMapZone Trail(string zone, params double[][] bands) => Route(0, bands) with { Zone = zone, Label = "" };
+
+    /// <summary>
+    /// Kanto de Rouge Feu et Vert Feuille : la carte de Kanto d'Or, Argent et Cristal, déjà tracée d'après la carte de ce jeu
+    /// (<see cref="Gen2Kanto"/>, même côte et même grille), montrée comme celle de Rouge, Bleu et Jaune (cases 2 à 22 et 2 à
+    /// 18 : pas de Route 28), avec ses routes et ses villes. Noms de Rouge Feu et Vert Feuille : les Chenaux 19, 20 et 21, la
+    /// Ligue Pokémon à la place du Plateau Indigo, L'Océane (le S.S. Anne) à Carmin sur Mer ; pas de Souterrain (aucune
+    /// étape). Dans les villes, comme en 1re génération ; pastilles sur leur route ; la Centrale à côté de la Route 10.
+    /// </summary>
+    public static readonly CompletionMap FireRedKanto = new("Kanto", 2, 2, 20, 16, Gen2Kanto.Land,
+        [
+            Route(1, V(5, 11, 13)),
+            Route(2, V(5, 7, 10)),
+            Route(3, H(6, 9 + E, 6), V(9, 5 + Band, 6 + E), H(9 + Band, 10 + E, 5)),
+            Route(4, H(10 + E + Gap, 15, 5)),
+            Route(5, V(15, 6, 8)),
+            Route(6, V(15, 9, 11)),
+            Route(7, H(13, 15, 8)),
+            Route(8, H(16, 19, 8)),
+            Route(9, H(16, 19 + E, 5)),
+            Route(10, V(19, 5 + E + Gap, 8)) with { LabelY = 6.45 }, // la Grotte en dessous
+            Route(11, H(16, 19 + Band - Gap, 11)),
+            Route(12, V(19, 9, 13 + E)),
+            Route(13, H(16 + Band, 19 + Band - Gap, 13)),
+            Route(14, V(16, 13 + E + Gap, 14 + E)),
+            Route(15, H(14, 16 + Band - Gap, 14)),
+            Route(16, H(8 + Band, 12, 8)),
+            Route(17, V(8, 8 + E + Gap, 14 + E)),
+            Route(18, H(8 + E + Gap, 13, 14)),
+            Sea(19, V(13, 15, 16 + E), H(9 + E + Gap, 13 + Band, 16)),
+            Sea(20, H(6, 9 + E, 16)),
+            Sea(21, V(5, 14, 16)),
+            Route(22, H(3 + Band, 5, 10)),
+            Route(23, V(3, 6, 10 + Band - Gap)),
+            Route(24, V(15, 3 + Band, 5)),
+            Route(25, H(15 + E + Gap, 18, 3)),
+            Town(Ligue, 3, 5, 1, Side.Above, "start"),
+            Town(Argenta, 5, 6, 1, Side.Above),
+            Town(Azuria, 15, 5, 1.3, Side.AboveRight),
+            Town(Celadopole, 12, 8, 1.3, Side.Below),
+            Town(Safrania, 15, 8, 1.3, Side.AboveRight),
+            Town(Lavanville, 19, 8, 1, Side.BelowLeft),
+            Town(Jadielle, 5, 10, 1, Side.Right),
+            Town(Carmin, 15, 11, 1.3, Side.Left),
+            Town(BourgPalette, 5, 13, 1, Side.Left),
+            Town(Parmanie, 13, 14, 1.3, Side.Above),
+            Town(CramoisIle, 5, 16, 1, Side.Left),
+            Spot("Route Victoire", 3.5, 6.6, Side.Below),
+            Spot("Forêt de Jade", 5.5, 7.7, Side.Right),
+            Spot("Mont Sélénite", 10.4, 5.5, Side.Above),
+            Spot("Grotte", 19.5, 7.35, Side.Left),
+            Spot("Centrale", 20.3, 7, Side.Above, "start"),
+            Spot("Îles Écume", 9.3, 16.5, Side.Above),
+        ],
+        [
+            ("Caverne Azurée", Azuria),
+            ("L'Océane", Carmin),
+            ("Tour Pokémon", Lavanville),
+            ("Repaire Rocket", Celadopole),
+            ("Parc Safari", Parmanie),
+            ("Sylphe SARL", Safrania),
+            ("Manoir Pokémon", CramoisIle),
+        ]);
+
+    /// <summary>
+    /// Contour des Îles Sevii : les îles des trois cartes des îles de Rouge Feu / Vert Feuille, redessinées au pixel près
+    /// d'après pret/pokefirered et réunies en une (choix de l'utilisateur) par <c>outils/completion_rfvf_carte.py</c>.
+    /// </summary>
+    private static readonly string[] SeviiLand =
+    [
+        // Généré par outils/completion_rfvf_carte.py : les îles, groupe par groupe.
+        "M 3.5 1 L 3.125 1.25 L 3.125 1.75 L 3.625 1.875 L 4 1.625 L 4 1.25 Z M 17 1.75 L 16.75 1.875 L 16.875 2.875 " +
+        "L 17.375 3.25 L 17.875 3.125 L 18.25 2.75 L 18.125 2.125 L 17.625 1.75 Z M 21.25 2.625 L 20.75 3.125 L 20.75 " +
+        "3.625 L 21.125 4 L 21.625 4 L 22 3.75 L 22.125 3 L 21.625 2.625 Z M 4 3.125 L 3.625 3.625 L 3.25 3.75 L 3.25 " +
+        "4.25 L 2.75 4.875 L 2.875 6 L 2.125 5.75 L 1.75 6.125 L 1.875 6.875 L 2.375 7.125 L 3 7.125 L 3 6.125 L 3.75 " +
+        "6.5 L 3.875 5 L 4.25 4.625 L 4.25 3.25 Z M 5.875 3.625 L 5.5 3.875 L 5.125 5.625 L 6 6.375 L 6.625 6.375 L 7 " +
+        "6.125 L 7.625 5.875 L 7.875 5.25 L 7.875 4.5 L 7.625 4.375 L 7.25 3.625 Z M 13.125 6.25 L 12.5 6.625 L 12.5 " +
+        "7.375 L 12.75 7.5 L 12.875 8 L 13.5 8.375 L 13.375 9.125 L 14 9.375 L 14.375 10 L 14.75 10 L 14.875 9.75 L " +
+        "15 9.125 L 15.625 8.75 L 15.625 8 L 15.25 7.625 L 15 7.625 L 15 7 L 14.5 7 L 13.875 6.375 Z M 7.25 6.625 L " +
+        "6.75 7.125 L 6.75 7.625 L 7.125 8 L 7.625 8 L 8 7.75 L 8.125 7 L 7.625 6.625 Z M 9.875 6.625 L 9.5 6.875 L " +
+        "9.5 7.375 L 9.75 7.5 L 9.875 8 L 10.375 8 L 10.75 7.875 L 10.75 7.375 L 10.25 6.625 Z M 20.125 8 L 20 9 L " +
+        "21.125 8.875 L 21.125 9.25 L 21.625 9.5 L 22 9 L 22 8.25 L 21.75 8 Z M 2.375 8.125 L 2 8.5 L 1.75 9.625 L " +
+        "1.875 9.875 L 2.5 10 L 3 9.75 L 3.125 9 L 2.875 8.375 Z M 22.625 9.125 L 22.375 9.25 L 22.375 9.625 L 22.625 " +
+        "10.625 L 22.875 10.625 L 23 9.25 Z M 22.375 10.75 L 21.875 11 L 21.875 11.875 L 22.5 11.875 L 23 12 L 23 " +
+        "11.25 L 22.625 11.125 L 22.625 10.875 Z M 3.25 11 L 2.75 12.5 L 2.75 12.875 L 3.25 12.75 L 3.5 12.375 L 3.75 " +
+        "12.375 L 3.75 11.25 Z M 12.375 11 L 12 11.25 L 12 11.75 L 12.625 12 L 13 11.75 L 13 11.25 L 12.75 11 Z M " +
+        "11.625 12.125 L 11.375 12.25 L 11.25 13.125 L 11.5 13.25 L 11.75 14 L 12 14 L 12 14.25 L 12.25 14.375 L " +
+        "12.25 15.125 L 12.5 15.25 L 12.75 16 L 13.5 16.375 L 13.625 17.375 L 14 17.25 L 14 16.625 L 14 16 L 13.75 " +
+        "15.875 L 13.75 15.5 L 14 15 L 14.5 14.875 L 14.5 14.625 L 13.375 14.625 L 13.25 14 L 13.5 13.875 L 13.5 " +
+        "13.625 L 13.125 13.625 L 12.875 13.375 L 13 12.875 L 12.375 12.625 L 11.875 12.75 Z M 5.5 13.625 L 5.25 " +
+        "14.125 L 5.25 14.75 L 5.75 14.875 L 5.875 15.375 L 6.75 15.25 L 7 15.25 L 7 14.875 L 6.75 14.75 L 6.625 14 L " +
+        "6 14.125 Z M 20.375 14.375 L 20 14.625 L 19.75 15.125 L 19.625 16 L 20.5 16.125 L 21.125 16.125 L 21.25 " +
+        "15.375 L 20.75 14.5 Z M 4.375 15.125 L 4.125 15.25 L 4.125 15.625 L 4.375 15.875 L 4.625 15.75 L 4.625 15.25 " +
+        "Z M 5.125 16 L 5 16.25 L 4.75 16.25 L 4.625 16.875 L 5.25 16.875 L 5.5 17.375 L 5.25 17.75 L 4.5 18 L 4.625 " +
+        "18.5 L 4.875 18.625 L 4.875 18.875 L 4.625 19 L 4.625 19.625 L 5.625 20 L 6.5 20 L 6.375 19.25 L 6.875 " +
+        "19.375 L 6.875 19.125 L 6.625 19 L 6.875 17.625 L 6.375 17.375 L 6.25 16.625 L 5.875 16.25 L 6 16 Z M 16.5 " +
+        "17.125 L 16.125 17.375 L 16.125 17.625 L 16.5 17.75 L 16.875 17.5 L 16.875 17.25 Z M 11.75 17.5 L 11.125 " +
+        "17.75 L 11.125 18 L 11.375 18.125 L 12 17.875 L 12 17.625 Z",
+    ];
+
+    /// <summary>
+    /// Îles Sevii de Rouge Feu et Vert Feuille : les îles des trois cartes du jeu (1-2-3, 4-5, 6-7) réunies en une, dans
+    /// l'ordre des numéros (disposition validée par l'utilisateur), chaque groupe avec sa forme exacte, déplacé d'un nombre
+    /// entier de cases ; une case de mer tout autour (25 × 21 cases). Les lieux sur les cases du jeu (src/data/region_map
+    /// de pokefirered), déplacés avec leur groupe. Les chemins sans numéro (Route Tison, Cap Falaise…) en bandes sans texte
+    /// (<see cref="Trail"/>) ; leurs bouts dans le vide sont le bout d'une île (cap, plage, ruines). La Grotte de Glace,
+    /// sur la case de l'Île 4, est dans sa ville ; le Roc Nombri et l'Île Aurore, des îles seules, en pastilles dans la mer.
+    /// </summary>
+    public static readonly CompletionMap Sevii = new("Îles Sevii", 0, 0, 25, 21, SeviiLand,
+        [
+            Trail("Route Tison", V(3, 1, 6 + E), H(2.5, 3 + Band, 6)), // à droite de l'Île 1, jusqu'au Mont Braise
+            Trail("Plage Trésor", V(2, 7, 9)),
+            Trail("Cap Falaise", V(6, 3, 5)),
+            Trail("Pont du Lien", H(10, 14, 7)),
+            Trail("Chemin Île 3", V(14, 8, 8 + E), H(14 + Band, 16, 8)),
+            Trail("Camp de Vacances", V(20, 6 + Band, 7 + Band - Gap), H(20 + Band, 23, 6)),
+            Trail("Labyrinthe d'O", H(18, 20 + E, 7), V(20, 7 + Band, 8)),
+            Trail("Pré de l'Île 5", H(20.5, 21 + E, 8), V(21, 8 + Band, 9 + E)),
+            Trail("Mémorial", H(21 + E + Gap, 22 + Band, 9), V(22, 9 + Band, 11 + E)),
+            Trail("Île du Lointain", V(3, 11, 14 + Band - Gap)),
+            Trail("Chemin Vert", H(3 + Band, 6 + Band - Gap, 14)),
+            Trail("Agualcanal", V(6, 14 + Band, 18 + E), H(5.5, 6 + Band, 16)),
+            Trail("Vallée Ruine", H(4 + Band, 6 + Band - Gap, 18), V(4, 18 + Band, 19 + E)),
+            Trail("Tour Dresseurs (extérieur)", V(12, 11, 13)),
+            Trail("Entrée Canyon", V(12, 14, 14 + E), H(12 + Band, 13 + Band - Gap, 14)),
+            Trail("Canyon Sesor", V(13, 14 + Band, 17 + Band - Gap)),
+            Trail("Ruines Tanoby", H(10, 17, 17)),
+            Town(Ile1, 2, 6, 1, Side.Left),
+            Town(Ile2, 6, 5, 1, Side.Right),
+            Town(Ile3, 14, 7, 1, Side.Right),
+            Town(Ile4, 17, 2, 1, Side.Right),
+            Town(Ile5, 20, 8, 1, Side.Left),
+            Town(Ile6, 5, 16, 1, Side.Left),
+            Town(Ile7, 12, 13, 1, Side.Left),
+            Spot("Mont Braise", 3.5, 1.4, Side.Right),
+            Spot("Source Braise", 3.5, 3.5, Side.Right),
+            Spot("Bois Baies", 10.4, 7.5, Side.Above),
+            Spot("Grotte Perdue", 22.6, 6.5, Side.Above),
+            Spot("Entrepôt", 21.5, 9.3, Side.Right),
+            Spot("Forbuissons", 5.5, 14.5, Side.Above),
+            Spot("Roc Nombri", 21.5, 3.5, Side.Right),
+            Spot("Île Aurore", 20.5, 15.5, Side.Right),
+        ],
+        [
+            ("Grotte de Glace", Ile4),
+        ]);
+
     /// <summary>
     /// Cartes du jeu, dans l'ordre des boutons : Kanto pour Rouge, Bleu et Jaune ; Johto puis Kanto pour Or, Argent et
-    /// Cristal ; Hoenn pour Rubis, Saphir et Émeraude (deux versions) ; aucune pour les autres.
+    /// Cristal ; Hoenn pour Rubis, Saphir et Émeraude (deux versions) ; Kanto puis les Îles Sevii pour Rouge Feu et Vert
+    /// Feuille ; aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -633,6 +791,7 @@ public static partial class CompletionMaps
         LivingDexGame.Gold or LivingDexGame.Silver or LivingDexGame.Crystal => [Johto, Gen2Kanto],
         LivingDexGame.Ruby or LivingDexGame.Sapphire => [Hoenn],
         LivingDexGame.Emerald => [EmeraldHoenn],
+        LivingDexGame.FireRed or LivingDexGame.LeafGreen => [FireRedKanto, Sevii],
         _ => [],
     };
 
@@ -691,12 +850,14 @@ public static partial class CompletionMaps
     /// <summary>
     /// Natures d'une étape écrites dans sa précision, qui ne sont pas des sous-lieux (1re et 2e générations : la Fratrie des
     /// sept jours, des dresseurs qui changent avec le jour, reste avec le lieu ; 3e génération : les Maîtres des capacités,
-    /// les billets des distributions, les épreuves de la Maison des Pièges).
+    /// les billets des distributions, les épreuves de la Maison des Pièges, le Magicarpe acheté et le Vieil Ambre de Rouge
+    /// Feu et Vert Feuille).
     /// </summary>
     private static readonly HashSet<string> Kinds = ["caché", "cachés", "cadeau", "échange", "au choix", "premier combat",
         "second combat", "œuf", "distribution", "le vendredi", "chromatique", "errant dans Johto", "GS Ball",
         "Fratrie des sept jours", "fossile", "errant dans Hoenn", "Maître des capacités", "femme du Maître des Baies",
-        "Ticket Éon", "Ticket Mystique", "Ticket Aurora", "Vieille Carte", .. Enumerable.Range(1, 7).Select(n => $"épreuve {n}")];
+        "Ticket Éon", "Ticket Mystique", "Ticket Aurora", "Vieille Carte", "acheté", "Vieil Ambre", "errant dans Kanto",
+        .. Enumerable.Range(1, 7).Select(n => $"épreuve {n}")];
 
     /// <summary>
     /// Sous-lieu et nature d'une précision : « sous-sol 2, caché » → (sous-sol 2, caché) ; « cadeau » → (rien, cadeau) ;

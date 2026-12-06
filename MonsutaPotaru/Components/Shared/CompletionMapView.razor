@@ -4,7 +4,7 @@
    confondues sans le Pokédex (vert : tout fait ; jaune : au moins la moitié ; rouge : moins de la moitié ; gris : rien à
    faire). Un lieu est un lien vers la page réduite à ce lieu ; bulle : son nom et « fait / total ». *@
 <figure class="completion-map">
-    <svg viewBox="@ViewBox" role="group" aria-label="@($"Carte de {Map.Name}")">
+    <svg viewBox="@ViewBox" role="group" aria-label="@Map.Title">
         @* Mer et herbe unies, sans vagues ni quadrillage (demande de l'utilisateur). *@
         <rect class="completion-map-sea" x="@Map.Left" y="@Map.Top" width="@Map.Width" height="@Map.Height" />
         @* La terre deux fois : la plage (un trait épais, dont le remplissage cache la moitié intérieure : il ne reste que la

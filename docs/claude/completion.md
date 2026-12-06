@@ -895,6 +895,47 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   (1 280 × 900 et 2 293 × 960) ; la version d'Émeraude vue en passant la complétion de test à Émeraude dans la base de
   test (sauvegarde illisible : tout en gris), sans vraie sauvegarde d'Émeraude ni de Saphir.
 
+## Cartes de Kanto et des Îles Sevii (Rouge Feu, Vert Feuille, 2026-12-06)
+- **Deux cartes** (choix de l'utilisateur ; le jeu en a quatre : Kanto, Îles 1-2-3, 4-5, 6-7) : `CompletionMaps.FireRedKanto`
+  (`?carte=kanto`) puis `CompletionMaps.Sevii` (« Îles Sevii », `?carte=iles-sevii`). Bouton et nom de la carte :
+  `CompletionMap.Title` (« Carte de Kanto », « **Carte des** Îles Sevii »). Chaque lieu de la table sur une seule carte.
+- **Modèle : les cartes du jeu, redessinées au pixel près d'après pret/pokefirered** (`graphics/region_map` :
+  `region_map.png`, ses tuiles en PNG indexé 8 bits, indices 0 à 15 ; `region_map.pal`, cinq palettes de 16 couleurs ;
+  les tilemaps `kanto.bin`, `sevii_123.bin`, `sevii_45.bin`, `sevii_67.bin`, 30 × 20 tuiles, 2 octets chacune : numéro sur
+  10 bits, retournements, palette sur 4 bits), téléchargés hors dépôt avec l'accord de l'utilisateur : une image exacte
+  de 240 × 160 pixels, sans compression ni grille à retrouver. Cases du jeu (`src/data/region_map/region_map_layout_*.h`,
+  22 × 15) à partir du pixel (32, 32). L'écran « choisir une carte » du jeu (`switch_map_kanto_sevii_all.bin`) n'est qu'un
+  menu de quatre cadres : il ne donne pas la place réelle des îles.
+- **Kanto** : la même grille et la même côte que `Gen2Kanto` (déjà tracée d'après la carte de Rouge Feu / Vert Feuille :
+  `Land` repris tel quel), montrée comme celle de Rouge, Bleu et Jaune (cases 2 à 22 et 2 à 18 : pas de Route 28) ;
+  routes, villes et pastilles de la 1re génération, avec les noms de la table : **Chenaux 19, 20 et 21** (`Sea`), **Ligue
+  Pokémon** à la place du Plateau Indigo, pas de Souterrain (aucune étape). Pastilles : Route Victoire (23), Forêt de Jade
+  (2), Mont Sélénite (3), Grotte (10), Centrale (à côté de la 10), Îles Écume (Chenal 20). Dans les villes : Caverne
+  Azurée (Azuria), **L'Océane** (le S.S. Anne, Carmin sur Mer), Tour Pokémon, Repaire Rocket, Parc Safari, Sylphe SARL,
+  Manoir Pokémon.
+- **Îles Sevii** : les îles des trois cartes réunies en une par `outils/completion_rfvf_carte.py` : chaque groupe (une
+  boîte en cases du jeu : l'Île 1 avec la Route Tison et la Plage Trésor, l'Île 2, l'Île 3, l'Île 4, le Roc Nombri, l'Île
+  5, l'Île 6, l'Île 7, l'Île Aurore) **déplacé d'un nombre entier de cases**, forme exacte gardée ; disposition proposée
+  en aperçu et validée par l'utilisateur (dans l'ordre des numéros : 1, 2, 3, 4 et 5 en haut, 6 et 7 en bas), 23 × 19
+  cases, plus une case de mer tout autour (25 × 21 : sinon le Mont Braise touche le bord). Couleurs exactes : mer (deux
+  bleus rayés, deux bleus des routes de mer, beige pâle des routes posées sur l'eau), icônes des villes (magenta : avis
+  des voisins), terre ; simplifiée à 1 pixel comme Hoenn ; les points d'arbres dans l'eau (moins de 16 pixels²) laissés.
+  Vérifiée en rastérisant le chemin sur l'image recomposée. Lieux sur leurs cases du jeu, déplacés avec leur groupe.
+- **Chemins sans numéro** (Route Tison, Plage Trésor, Cap Falaise, Pont du Lien, Chemin Île 3, Camp de Vacances,
+  Labyrinthe d'O, Pré de l'Île 5, Mémorial, Île du Lointain, Chemin Vert, Agualcanal, Vallée Ruine, Tour Dresseurs
+  (extérieur), Entrée Canyon, Canyon Sesor, Ruines Tanoby) : `Trail(nom, …)`, des bandes de route **sans rien d'écrit**
+  (choix de l'utilisateur : un nom n'y tient pas), nom au survol. Leurs bouts dans le vide (`DeadEnds`) sont des bouts
+  d'île : plage, cap, port, labyrinthe, pilier, îlot, vallée, tour, ruines.
+- **Pastilles** : Mont Braise (haut de la Route Tison), Source Braise (Route Tison), Bois Baies (bout du Pont du Lien),
+  Grotte Perdue (bout du Camp de Vacances), Entrepôt (Pré de l'Île 5), Forbuissons (Chemin Vert) ; **dans la mer** : Roc
+  Nombri, Île Aurore. Dans une ville : la Grotte de Glace (Île 4, sur la même case). Le Labyrinthe d'O de la table est le
+  Water Labyrinth (Île 5, l'œuf) ; le Dotted Hole et la Caverne Altérée n'ont pas d'étape.
+- **Natures** ajoutées à `Kinds` : acheté (Magicarpe du Centre Pokémon de la Route 4), Vieil Ambre, errant dans Kanto.
+- Tests : `FireRedLeafGreen_HaveEveryPlaceOfTheTable_EachOnOneMapOnly`, `Title_…`, `For_…`, `Open_…`, les théories `Maps_…`
+  (les deux cartes ; sur une route sans numéro, une pastille peut être au centre) ; pages : `Map_FireRed_…`
+  (`rouge-feu.sav`). Vérifié dans le navigateur sur `rouge-feu.sav` (1 280 × 900 et 2 293 × 960 : la carte des îles,
+  plus haute que large, dépasse un peu de l'écran à cette taille) ; Vert Feuille seulement par les tests.
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1128,7 +1169,8 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   relevées sur All the Mons 2.1.0 : une quête ou un succès ajouté par une mise à jour est ignoré jusqu'au prochain relevé.
 - **Cartes** : Kanto pour Rouge, Bleu et Jaune ; **Johto et Kanto** pour Or, Argent et Cristal (deux boutons, une carte
   ouverte à la fois) ; **Hoenn** pour Rubis, Saphir et Émeraude (une carte, deux versions : les lieux d'Émeraude en plus
-  pour Émeraude ; routes de mer nommées « Chenal ») ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  pour Émeraude ; routes de mer nommées « Chenal ») ; **Kanto et les Îles Sevii** pour Rouge Feu et Vert Feuille (deux
+  boutons ; les îles des trois cartes du jeu réunies en une, chemins des îles sans numéro écrit) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,

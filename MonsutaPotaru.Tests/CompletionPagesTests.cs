@@ -417,6 +417,50 @@ public sealed class CompletionPagesTests : PageTestContext
         Assert.Equal("Planque", places[^1]);
     }
 
+    [Fact]
+    public async Task Map_FireRed_KantoAndTheSeviiIslands()
+    {
+        var saveId = await StoreReal("sacha", "rouge-feu.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.FireRed)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Kanto", "Carte des Îles Sevii", "Supprimer cette complétion"],
+            cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte des Îles Sevii");
+        Assert.Contains("carte=iles-sevii", Navigation.Uri);
+
+        // 17 chemins sans numéro, 7 îles, 8 pastilles, tous avec des objectifs
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        Assert.Equal("Carte des Îles Sevii", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(32, map.FindAll(".completion-map-zone").Count);
+        Assert.Empty(map.FindAll("g.completion-map-zone"));
+        Assert.Contains("carte=iles-sevii&lieu=canyon-sesor", MapZone(map, "Canyon Sesor").GetAttribute("href"));
+        Assert.Equal("", MapZone(map, "Canyon Sesor").QuerySelector("text")!.TextContent); // rien d'écrit sur un chemin
+        Assert.All(map.FindAll(".completion-map-zone"), z => Assert.Contains("low", z.ClassList)); // rouge-feu.sav : rien aux îles
+        Assert.Equal("Île 4 : 0 / 8 objectifs faits", MapZone(map, "Île 4").GetAttribute("aria-label")); // la Grotte de Glace comprise
+
+        // L'Île 4 : la ville, puis la Grotte de Glace, une catégorie
+        Navigation.NavigateTo($"completion/{id}?carte=iles-sevii&lieu=ile-4");
+        var four = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        four.WaitForText("Île 4");
+        Assert.Contains("selected", MapZone(four, "Île 4").ClassList);
+        Assert.Equal("Grotte de Glace", four.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).Last());
+
+        // Kanto : 25 routes (dont les Chenaux 19 à 21), 11 villes, 6 pastilles
+        Navigation.NavigateTo($"completion/{id}?carte=kanto");
+        var kanto = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        kanto.WaitForText("Clique sur un lieu");
+        Assert.Equal(42, kanto.FindAll(".completion-map-zone").Count);
+        Assert.Equal("20", MapZone(kanto, "Chenal 20").QuerySelector("text")!.TextContent);
+        Assert.Empty(kanto.FindAll("g.completion-map-zone"));
+        // rouge-feu.sav : le début du jeu (la Forêt de Jade presque finie)
+        Assert.Contains("half", MapZone(kanto, "Forêt de Jade").ClassList);
+        Assert.Contains("half", MapZone(kanto, "Bourg Palette").ClassList);
+        Assert.Contains("low", MapZone(kanto, "Jadielle").ClassList);
+        Assert.Equal("Carmin sur Mer : 0 / 39 objectifs faits", MapZone(kanto, "Carmin sur Mer").GetAttribute("aria-label")); // L'Océane comprise
+    }
+
     /// <summary>Noms des jeux des cartes, dans l'ordre affiché.</summary>
     private static List<string> CardGames(IRenderedComponent<CompletionList> cut) =>
         [.. cut.FindAll(".livingdex-card strong").Select(s => s.TextContent)];

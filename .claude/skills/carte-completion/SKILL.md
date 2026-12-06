@@ -82,6 +82,12 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    Méthode qui a marché : écrire les lieux, puis les dessiner par-dessus l'image agrandie (petit script Python qui lit
    les appels `Route`, `Town`, `Spot` en texte) et corriger ce qui s'écarte des routes et des villes du modèle.
    Routes de mer de Hoenn : `Sea(n, …)` (« Chenal n ») ; un lieu `Inside` peut avoir une route ou une pastille pour parent.
+   **Jeu désassemblé par pret** (Rouge Feu / Vert Feuille, 2026-12-06) : mieux qu'une image, redessiner la carte du jeu
+   au pixel près depuis `graphics/region_map` (tuiles `region_map.png`, palettes `.pal`, tilemaps `.bin`) : demander
+   l'accord de télécharger ces fichiers (noms et tailles), hors dépôt ; `outils/completion_rfvf_carte.py` le fait.
+   Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
+   disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :
+   `Trail(nom, …)` (bandes sans texte). Nom de carte au pluriel : `CompletionMap.Title` (« Carte des Îles Sevii »).
 4. **Tests** (copier ceux de Kanto pour la région) : tous les lieux des tables sur la carte ou dans `Inside`, formes dans
    la carte, routes sans chevauchement, pastilles au milieu de leur route sans rien toucher, noms des villes collés et
    libres, statuts, `ZoneSteps`, adresses. Les messages d'échec nomment la collision (« Le nom de Safrania couvre

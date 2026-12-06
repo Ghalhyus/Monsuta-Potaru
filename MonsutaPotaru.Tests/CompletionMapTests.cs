@@ -6,7 +6,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Cartes des complétions : Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis, Saphir
-/// et Émeraude. Lieux, formes, couleurs, étapes d'un lieu, adresses.
+/// et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille. Lieux, formes, couleurs, étapes d'un lieu, adresses.
 /// </summary>
 public sealed class CompletionMapTests
 {
@@ -18,6 +18,8 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Gen2Kanto)] = CompletionMaps.Gen2Kanto,
         [nameof(CompletionMaps.Hoenn)] = CompletionMaps.Hoenn,
         [nameof(CompletionMaps.EmeraldHoenn)] = CompletionMaps.EmeraldHoenn,
+        [nameof(CompletionMaps.FireRedKanto)] = CompletionMaps.FireRedKanto,
+        [nameof(CompletionMaps.Sevii)] = CompletionMaps.Sevii,
     };
 
     public static TheoryData<string> MapNames => [.. Maps.Keys];
@@ -109,6 +111,45 @@ public sealed class CompletionMapTests
     }
 
     [Fact]
+    public void FireRedLeafGreen_HaveEveryPlaceOfTheTable_EachOnOneMapOnly()
+    {
+        var rows = Gen3CompletionData.FireRedLeafGreen;
+        var (kanto, sevii) = (CompletionMaps.FireRedKanto, CompletionMaps.Sevii);
+        var onMap = kanto.Zones.Concat(sevii.Zones).Select(z => z.Zone).ToList();
+        var inside = kanto.Inside.Concat(sevii.Inside).Select(i => i.Zone).ToList();
+        Assert.Equal(onMap.Count, onMap.Distinct().Count()); // un lieu sur une seule carte
+        Assert.Empty(inside.Intersect(onMap));
+        Assert.All(kanto.Inside.Concat(sevii.Inside), i => Assert.Equal(CompletionMapShape.Town,
+            kanto.Zones.Concat(sevii.Zones).Single(z => z.Zone == i.Parent).Shape));
+        Assert.Empty(rows.Select(r => r.Zone).Distinct().Except(onMap).Except(inside));
+        // Chaque lieu de la carte a des objectifs
+        Assert.Empty(onMap.Except(rows.Select(r => kanto.Parent(sevii.Parent(r.Zone)))));
+        // Kanto : 11 villes (la Ligue Pokémon à la place du Plateau Indigo), Routes 1 à 25 dont les Chenaux 19 à 21, la côte
+        // de la carte d'Or, Argent et Cristal
+        Assert.Equal(11, kanto.Zones.Count(z => z.Shape == CompletionMapShape.Town));
+        Assert.Contains(kanto.Zones, z => z.Zone == "Ligue Pokémon");
+        Assert.Equal(Enumerable.Range(1, 25), kanto.Zones.Where(z => z.Shape == CompletionMapShape.Route).Select(z => int.Parse(z.Label, CultureInfo.InvariantCulture)).Order());
+        Assert.Equal("Chenal 20", kanto.Zones.Single(z => z.Label == "20").Zone);
+        Assert.Equal("Carmin sur Mer", kanto.Parent("L'Océane"));
+        Assert.Same(CompletionMaps.Gen2Kanto.Land, kanto.Land);
+        Assert.Equal(("Kanto", 2, 2, 20, 16), (kanto.Name, kanto.Left, kanto.Top, kanto.Width, kanto.Height));
+        // Îles Sevii : les sept îles, des chemins sans numéro (rien d'écrit dessus), la Grotte de Glace dans l'Île 4
+        Assert.Equal(Enumerable.Range(1, 7).Select(n => $"Île {n}"), sevii.Zones.Where(z => z.Shape == CompletionMapShape.Town).Select(z => z.Zone));
+        Assert.Equal(17, sevii.Zones.Count(z => z.Shape == CompletionMapShape.Route));
+        Assert.All(sevii.Zones.Where(z => z.Shape == CompletionMapShape.Route), z => Assert.Equal("", z.Label));
+        Assert.Equal("Île 4", sevii.Parent("Grotte de Glace"));
+        Assert.Equal(("Îles Sevii", 0, 0, 25, 21), (sevii.Name, sevii.Left, sevii.Top, sevii.Width, sevii.Height));
+    }
+
+    [Fact]
+    public void Title_DeKanto_DesIlesSevii()
+    {
+        Assert.Equal("Carte de Kanto", CompletionMaps.FireRedKanto.Title);
+        Assert.Equal("Carte des Îles Sevii", CompletionMaps.Sevii.Title);
+        Assert.Equal("Carte de Hoenn", CompletionMaps.Hoenn.Title);
+    }
+
+    [Fact]
     public void ZoneSteps_OfEmerald_ThePlacesInsideAfterTheirRouteOrSpot()
     {
         var steps = Gen3CompletionData.Emerald.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)).ToList();
@@ -136,7 +177,8 @@ public sealed class CompletionMapTests
         Assert.Same(CompletionMaps.Hoenn, Assert.Single(CompletionMaps.For(LivingDexGame.Ruby)));
         Assert.Same(CompletionMaps.Hoenn, Assert.Single(CompletionMaps.For(LivingDexGame.Sapphire)));
         Assert.Same(CompletionMaps.EmeraldHoenn, Assert.Single(CompletionMaps.For(LivingDexGame.Emerald)));
-        Assert.Empty(CompletionMaps.For(LivingDexGame.FireRed));
+        foreach (var game in new[] { LivingDexGame.FireRed, LivingDexGame.LeafGreen })
+            Assert.Equal([CompletionMaps.FireRedKanto, CompletionMaps.Sevii], CompletionMaps.For(game));
         Assert.Empty(CompletionMaps.For(LivingDexGame.HeartGold));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
@@ -155,6 +197,10 @@ public sealed class CompletionMapTests
         Assert.Null(CompletionMaps.Open(maps, "hoenn", "atlantide"));
         Assert.Null(CompletionMaps.Open([], "1", "argenta"));
         Assert.Same(CompletionMaps.Kanto, CompletionMaps.Open(CompletionMaps.For(LivingDexGame.Red), "kanto", null));
+        var fireRed = CompletionMaps.For(LivingDexGame.FireRed);
+        Assert.Same(CompletionMaps.Sevii, CompletionMaps.Open(fireRed, "iles-sevii", null)); // l'adresse du nom, sans accent
+        Assert.Same(CompletionMaps.Sevii, CompletionMaps.Open(fireRed, null, "ile-3"));
+        Assert.Same(CompletionMaps.FireRedKanto, CompletionMaps.Open(fireRed, null, "ligue-pokemon"));
     }
 
     [Theory]
@@ -245,7 +291,8 @@ public sealed class CompletionMapTests
                     Assert.True(Math.Abs(off) < 1e-9, $"{route.Zone} arrive à {off:0.##} case du milieu de {town.Zone}");
                 }
         }
-        Assert.True(reached >= 20, $"{reached} routes arrivent à une ville");
+        // Les Îles Sevii ont peu de chemins, l'Île 4 aucun
+        Assert.True(reached >= (name == nameof(CompletionMaps.Sevii) ? 10 : 20), $"{reached} routes arrivent à une ville");
     }
 
     /// <summary>Bouts de route qui ne mènent à rien sur la carte, carte par carte.</summary>
@@ -256,6 +303,10 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Gen2Kanto)] = ["Route 25"],
         [nameof(CompletionMaps.Hoenn)] = [],
         [nameof(CompletionMaps.EmeraldHoenn)] = [],
+        [nameof(CompletionMaps.FireRedKanto)] = ["Route 25"],
+        // Les bouts des îles : plage, cap, port, labyrinthe, pilier, îlot, vallée, tour, ruines (aux deux bouts)
+        [nameof(CompletionMaps.Sevii)] = ["Plage Trésor", "Cap Falaise", "Chemin Île 3", "Labyrinthe d'O", "Mémorial",
+            "Île du Lointain", "Vallée Ruine", "Tour Dresseurs (extérieur)", "Ruines Tanoby", "Ruines Tanoby"],
     };
 
     [Theory]
@@ -284,7 +335,7 @@ public sealed class CompletionMapTests
                 loose.AddRange(ends.Where(end => !shapes.Any(s => s != band && Distance(end, s) <= Gap + Tolerance))
                     .Select(end => $"{route.Zone} ({end.X:0.##} ; {end.Y:0.##})"));
             }
-        Assert.True(DeadEnds[name].SequenceEqual(loose.Select(l => l[..l.IndexOf(" (", StringComparison.Ordinal)])),
+        Assert.True(DeadEnds[name].SequenceEqual(loose.Select(l => l[..l.LastIndexOf(" (", StringComparison.Ordinal)])),
             $"Bouts dans le vide : {string.Join(", ", loose)}");
     }
 
@@ -353,6 +404,18 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.EmeraldHoenn)] = HoennSpots(("Tour Mirage", "Route 111"), ("Grotte Terra", "Route 118"),
             ("Grotte Marine", "Chenal 129"), ("Zone de Combat", null), ("Roc Nombri", null), ("Île Lointaine", null),
             ("Île Aurore", null)),
+        [nameof(CompletionMaps.FireRedKanto)] = new()
+        {
+            ["Route Victoire"] = "Route 23", ["Forêt de Jade"] = "Route 2", ["Mont Sélénite"] = "Route 3",
+            ["Grotte"] = "Route 10", ["Îles Écume"] = "Chenal 20",
+            ["Centrale"] = null, // à côté de la Route 10, comme en 1re génération (même grille)
+        },
+        [nameof(CompletionMaps.Sevii)] = new()
+        {
+            ["Mont Braise"] = "Route Tison", ["Source Braise"] = "Route Tison", ["Bois Baies"] = "Pont du Lien",
+            ["Grotte Perdue"] = "Camp de Vacances", ["Entrepôt"] = "Pré de l'Île 5", ["Forbuissons"] = "Chemin Vert",
+            ["Roc Nombri"] = null, ["Île Aurore"] = null, // des îles seules, dans la mer
+        },
     };
 
     /// <summary>
@@ -396,7 +459,7 @@ public sealed class CompletionMapTests
                 Assert.Contains(route.Points.Chunk(4), b => b[2] > b[3]
                     ? Math.Abs(cy - (b[1] + b[3] / 2)) < 1e-9 && cx - outer >= b[0] && cx + outer <= b[0] + b[2]
                     : Math.Abs(cx - (b[0] + b[2] / 2)) < 1e-9 && cy - outer >= b[1] && cy + outer <= b[1] + b[3]);
-                Assert.True(Math.Abs(route.LabelX - cx) + Math.Abs(route.LabelY - cy) >= outer + 0.3, $"{spot.Zone} couvre le numéro de {own}");
+                Assert.True(route.Label.Length == 0 || Math.Abs(route.LabelX - cx) + Math.Abs(route.LabelY - cy) >= outer + 0.3, $"{spot.Zone} couvre le numéro de {own}");
             }
             foreach (var box in RoutesAndTowns(map).Where(b => b.Zone != own))
             {
@@ -535,6 +598,9 @@ public sealed class CompletionMapTests
     [InlineData("Ticket Éon", "Argenta", "Ticket Éon")]
     [InlineData("Maison des Pièges, épreuve 7", "Maison des Pièges", "épreuve 7")]
     [InlineData("maison de Pierre Rochard, cadeau", "Maison de Pierre Rochard", "cadeau")]
+    [InlineData("Centre Pokémon, acheté", "Centre Pokémon", "acheté")]
+    [InlineData("Labo Pokémon, Vieil Ambre", "Labo Pokémon", "Vieil Ambre")]
+    [InlineData("errant dans Kanto", "Argenta", "errant dans Kanto")]
     public void ZoneSteps_TheKindOfAStepStaysItsDetail(string detail, string subPlace, string? kind)
     {
         var step = Assert.Single(CompletionMaps.ZoneSteps(CompletionMaps.Kanto, [Step("Argenta", detail)], "Argenta"));

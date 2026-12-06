@@ -16,7 +16,8 @@
 @* Une complétion : la progression globale (moyenne des sections), un bouton par section avec sa barre, puis les étapes de la section choisie, rangées par lieu dans l'ordre de l'aventure
    (All the Mons : par chapitre du livre de quêtes, par onglet des succès), repliés au départ, et en liste ou en grille de
    cases au choix ; le Pokédex garde sa grille d'images, comme un living dex. Rouge, Bleu et Jaune ont une carte de Kanto
-   (?carte=kanto), Or, Argent et Cristal celles de Johto et de Kanto : un clic sur un lieu (?lieu=argenta) réduit la page
+   (?carte=kanto), Or, Argent et Cristal celles de Johto et de Kanto, Rubis, Saphir et Émeraude celle de Hoenn, Rouge Feu
+   et Vert Feuille celles de Kanto et des Îles Sevii : un clic sur un lieu (?lieu=argenta) réduit la page
    à ce lieu, sans le Pokédex, rangé par sous-lieu. *@
 
 @* Complétion d'un autre joueur (Multijoueurs) : consultation seule, sans suppression ni nom de fichier. *@
@@ -110,7 +111,7 @@ else if (view is not null)
                     <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
                         <path d="M1 3.2 5.5 1.5l5 1.8 4.5-1.7v11.2l-4.5 1.7-5-1.8L1 14.4Z M5.5 1.5v11.2 M10.5 3.3v11.2" />
                     </svg>
-                    <span>@(open ? "Toute la partie" : $"Carte de {region.Name}")</span>
+                    <span>@(open ? "Toute la partie" : region.Title)</span>
                 </button>
     };
 
