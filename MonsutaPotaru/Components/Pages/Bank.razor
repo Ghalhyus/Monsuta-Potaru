@@ -369,7 +369,7 @@
 
     /// <summary>
     /// Choix de la cible : « Stockage interne », ou une sauvegarde stockée vers laquelle la sauvegarde ouverte peut
-    /// transférer (8e génération → Écarlate / Violet). Seulement s'il y en a une ; bloqué tant que des modifications sont
+    /// transférer (7G → 8G, 8G → Écarlate / Violet). Seulement s'il y en a une ; bloqué tant que des modifications sont
     /// en attente.
     /// </summary>
     private RenderFragment TargetChoice() => __builder =>
@@ -897,7 +897,7 @@
 
     // ---------- Transfert entre générations ----------
 
-    /// <summary>« 8G » pour un jeu de 8e génération.</summary>
+    /// <summary>« 7G » pour un jeu de 7e génération.</summary>
     private static string GenerationOf(SaveFile sav) => GenerationTransfer.GenerationLabel(sav);
 
     /// <summary>« Écarlate — Ghal », comme dans la liste des sauvegardes.</summary>
@@ -905,15 +905,16 @@
         saves.FirstOrDefault(s => s.Id == target.StoredSaveId)?.Label ?? Info.GameName(target.Save);
 
     /// <summary>
-    /// Sauvegardes stockées proposées comme cible : celles d'Écarlate / Violet quand la sauvegarde ouverte est de 8e
-    /// génération (<see cref="GenerationTransfer"/>) ; aucune sinon.
+    /// Sauvegardes stockées proposées comme cible : celles des jeux où les Pokémon de la sauvegarde ouverte peuvent aller
+    /// (<see cref="GenerationTransfer.TargetVersions"/> : 8e génération depuis la 7e, Écarlate / Violet depuis la 8e),
+    /// reconnues à leur nom de jeu ; aucune sinon.
     /// </summary>
     private List<StoredSaveInfo> TargetChoices()
     {
-        if (Session.Save is not { } sav || !GenerationTransfer.IsSource(sav))
+        if (Session.Save is not { } sav)
             return [];
-        var games = new[] { Info.GameName(GameVersion.SL), Info.GameName(GameVersion.VL) };
-        return [.. saves.Where(s => s.Id != Session.StoredSaveId && s.Generation == 9 && games.Contains(s.GameName))];
+        var games = GenerationTransfer.TargetVersions(sav).Select(Info.GameName).ToHashSet();
+        return [.. saves.Where(s => s.Id != Session.StoredSaveId && !s.IsMinecraft && games.Contains(s.GameName))];
     }
 
     private async Task ChooseTarget(ChangeEventArgs e)

@@ -347,7 +347,8 @@ public sealed partial class SaveSession
         error = "";
         if (pk.Species > sav.MaxSpeciesID)
         {
-            error = $"Ce Pokémon n'existe pas dans cette génération (espèce n°{pk.Species}).";
+            // Dès la 8e génération, un jeu n'a qu'une partie du Pokédex : Brindibou (7G) manque à Diamant Étincelant (8G).
+            error = sav.Generation >= 8 ? SpeciesAbsentRefusal : $"Ce Pokémon n'existe pas dans cette génération (espèce n°{pk.Species}).";
             return null;
         }
 
@@ -365,8 +366,8 @@ public sealed partial class SaveSession
     }
 
     /// <summary>
-    /// Conversion de PKHeX vers le format de <paramref name="sav"/>, ou null avec la raison du refus. Transfert de la 8e
-    /// vers la 9e génération : fait comme HOME (<see cref="GenerationTransfer.Complete"/>), refusé si l'objet tenu n'existe
+    /// Conversion de PKHeX vers le format de <paramref name="sav"/>, ou null avec la raison du refus. Transfert pris en
+    /// charge vers une génération plus récente (7G → 8G, 8G → 9G) : fait comme HOME (<see cref="GenerationTransfer.Complete"/>), refusé si l'objet tenu n'existe
     /// pas dans le jeu (la conversion le perdrait).
     /// </summary>
     private static PKM? Convert(SaveFile sav, PKM pk, out string error)

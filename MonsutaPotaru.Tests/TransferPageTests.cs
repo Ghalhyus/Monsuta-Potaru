@@ -8,8 +8,8 @@ using PKHeX.Core;
 namespace MonsutaPotaru.Tests;
 
 /// <summary>
-/// Page « Transfert », transfert entre générations : choix d'une sauvegarde Écarlate comme cible à la place du stockage
-/// interne (seulement depuis une sauvegarde de 8e génération), Pokémon glissés ou « Transférer (N) », Pokémon grisés,
+/// Page « Transfert », transfert entre générations : choix d'une sauvegarde cible à la place du stockage interne (Écarlate
+/// depuis la 8e génération, la 8e depuis la 7e), Pokémon glissés ou « Transférer (N) », Pokémon grisés,
 /// confirmation, validation qui réécrit les deux sauvegardes. Sauvegardes Switch fabriquées : <see cref="SwitchSaves"/>.
 /// </summary>
 public sealed class TransferPageTests : PageTestContext
@@ -68,6 +68,31 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Sauvegarde ouverte : Écarlate");
         Assert.Empty(cut.FindAll("#bank-target"));
         Assert.Contains("Stockage interne", cut.Find(".bank-zone").TextContent);
+    }
+
+    [Fact]
+    public async Task TargetChoice_FromUltraSun_TheThreeEighthGenerationGames()
+    {
+        var us = SwitchSaves.UltraSun();
+        us.SetBoxSlotAtIndex(SwitchSaves.Legal(us, 722), 0, 0); // Brindibou : absent de Diamant Étincelant
+        Assert.True((await StoredSaves.AddAsync("sacha", "us.sav", us.Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "epee.sav", SwitchSaves.File(SwitchSaves.Sword()))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "de.sav", SwitchSaves.File(SwitchSaves.BrilliantDiamond()))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "pla.sav", SwitchSaves.File(SwitchSaves.Arceus()))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "ecarlate.sav", SwitchSaves.File(SwitchSaves.Scarlet()))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "ultra");
+        cut.WaitForText("Sauvegarde ouverte : Ultra-Soleil");
+
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToHashSet();
+        Assert.Equal(["Stockage interne", "Épée — Ghal · epee.sav (7G → 8G)", "Diamant Étincelant — Ghal · de.sav (7G → 8G)",
+            "Légendes: Arceus — Ghal · pla.sav (7G → 8G)"], options);
+
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", "de.sav"));
+        cut.WaitForText("Sauvegarde cible : Diamant Étincelant — Ghal.");
+        Assert.Contains("locked", SaveSlots(cut)[0].ClassList);
+        await SaveSlots(cut)[0].ClickAsync(new());
+        cut.WaitForText($"Brindibou : {SaveSession.SpeciesAbsentRefusal}");
     }
 
     [Fact]

@@ -20,20 +20,30 @@ Pour les sacs, objets et CT : `inventaire.md`.
   `SaveSession.Incompatibilities` refait ses contrôles en français et ajoute `Personal.IsPresentInGame(espèce, 0)`. La
   présence d'une **forme** (`IsPresentInGame(espèce, forme)`) n'est vérifiée que dès la 8e génération : avant, la table
   marque absents à tort les motifs d'événement de Prismillon (18, 19) et l'Arceus « ??? » de la 4e. Une espèce absente
-  de Let's Go ou de Légendes Arceus est déjà refusée à la conversion (`IncompatibleSpecies`) ; la conversion PK7 → PK8
-  retire l'objet tenu que le jeu ne connaît pas. Garde-fou : `RealSavesTests.EveryPokemonOfTheGame_CanGoBackIntoIt`.
+  de Let's Go ou de Légendes Arceus est déjà refusée à la conversion (`IncompatibleSpecies`) ; un retrait PK7 → PK8
+  dont l'objet tenu est inconnu du jeu est refusé (`GenerationTransfer.Complete`). Garde-fou : `RealSavesTests.EveryPokemonOfTheGame_CanGoBackIntoIt`.
 - **Conversion vers un jeu relié à HOME** (`EntityConverter`, vérifié le 2026-12-06 sur PKHeX 26.10.18) : elle **retire
   toujours l'objet tenu** (PB8 / PK8 / PA8 → PK9, mais aussi PK7 → PK8), et ne pose pas de **traceur HOME** : PKHeX juge
   alors illégal un Pokémon légal (`TransferTrackerMissing`, plus `TransferHandlerFlagRequired` tant qu'il n'est pas rangé
   dans une sauvegarde : `SetBoxSlotAtIndex` note le dresseur actuel). Pour 8G → Écarlate / Violet, `GenerationTransfer`
-  pose le traceur et remet l'objet (voir `collection.md`, « Transfert entre générations ») ; PK7 → PK8 perd encore son
-  objet sans le dire (à traiter à son tour). Ses **attaques** ne suivent pas de règle régulière : parfois seules les
+  pose le traceur et remet l'objet (voir `collection.md`, « Transfert entre générations ») ; de même pour 7G → 8G
+  (PK7 / PB7 → PK8, PB8, PA8, depuis le 2026-12-06). Ses **attaques** ne suivent pas de règle régulière : parfois seules les
   interdites partent (Rongourmand), parfois tout le jeu est remplacé par les dernières attaques apprises par niveau, même
   valides (Pikachu d'Épée perdait Vive-Attaque). `GenerationTransfer.KeepValidMoves` refait le tri : la validité de
   chaque attaque se lit dans `new LegalityAnalysis(pk).Info.Moves[i].Valid`, sur le Pokémon converti avec ses attaques
   d'origine.
 - Une espèce absente du jeu cible fait répondre `IncompatibleSpecies` à `EntityConverter` : `SaveSession.Convert` le
-  traduit en « Cette espèce n'existe pas dans ce jeu. ».
+  traduit en « Cette espèce n'existe pas dans ce jeu. ». Une espèce au-delà de `MaxSpeciesID` d'un jeu de 8e génération
+  ou plus (Brindibou vers Diamant Étincelant, 493 espèces) a le même refus, et non « n'existe pas dans cette génération ».
+  Une espèce présente dont le numéro passe est convertie par PKHeX même vers PB8 sans y exister (attaques à zéro) :
+  `Incompatibilities` la refuse (`IsPresentInGame`).
+- **3DS, région de la console** : PKHeX juge illégal (`GeoHardwareInvalid`) un PK7 dont la région de la console
+  (`ConsoleRegion`, 1 = Amériques) ne va pas avec le pays (`Country`, 77 = France). Tous les Pokémon de la vraie
+  `ultra-soleil.sav` (émulateur réglé sur les Amériques) le sont ; ces données disparaissent à la conversion en 8G, ils y
+  deviennent légaux. Choix de l'utilisateur : un Pokémon jugé illégal se transfère quand même.
+- Let's Go : `new SAV7b()` vide a ses pointeurs d'équipe à zéro une fois relue (1re case protégée,
+  `IsBoxSlotOverwriteProtected`) ; `PokeListHeader.RemoveStarter` / `ClearPartySlot` ne sont pas écrits par `Write()` :
+  écrire les octets du bloc (`Blocks.Storage.Data`, voir `SwitchSaves.LetsGo`).
 
 ## Noire 2 / Blanche 2 : règles en bref
 

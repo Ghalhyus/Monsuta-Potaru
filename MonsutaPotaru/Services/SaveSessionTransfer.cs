@@ -128,11 +128,15 @@ public sealed partial class SaveSession
         else if (ReadGameSave(data, fileName) is not { } sav)
             error = "Fichier non reconnu comme une sauvegarde Pokémon.";
         else if (!GenerationTransfer.CanTransfer(Save, sav))
-            error = $"Le transfert de {Names.GameName(Save)} vers {Names.GameName(sav)} n'est pas encore possible.";
+            error = $"Le transfert {De(Names.GameName(Save))} vers {Names.GameName(sav)} n'est pas encore possible.";
         else
             Target = new TransferTarget(sav, storedSaveId, version, data, fileName);
         return error.Length == 0;
     }
+
+    /// <summary>« de Noire », « d'Écarlate » : élision devant une voyelle.</summary>
+    private static string De(string game) =>
+        game.Length > 0 && "AEIOUYÉÈÊaeiouyéèê".Contains(game[0]) ? $"d'{game}" : $"de {game}";
 
     /// <summary>Revient au stockage interne comme cible ; refusé avec des transferts en attente.</summary>
     public bool CloseTarget()

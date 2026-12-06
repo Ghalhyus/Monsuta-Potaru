@@ -9,30 +9,57 @@ namespace MonsutaPotaru.Services;
 /// Pokémon venu d'un autre jeu. Le dresseur actuel (celui de la sauvegarde d'arrivée) est noté par PKHeX quand le Pokémon
 /// est rangé dans la sauvegarde (<c>SetBoxSlotAtIndex</c>, réglages par défaut).
 /// <para>
-/// Pris en charge pour l'instant : la 8e génération (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes
-/// Arceus) vers Écarlate / Violet. Les autres conversions restent celles de PKHeX seul, jusqu'à leur tour.
+/// Pris en charge pour l'instant (<see cref="Routes"/>) : la 7e génération (Soleil, Lune, Ultra-Soleil, Ultra-Lune, par
+/// Pokémon Bank ; Let's Go Pikachu / Évoli) vers la 8e (Épée / Bouclier, Diamant Étincelant / Perle Scintillante,
+/// Légendes Arceus), et la 8e vers Écarlate / Violet. Les autres conversions restent celles de PKHeX seul, jusqu'à leur tour.
 /// </para>
 /// </summary>
 public static class GenerationTransfer
 {
-    /// <summary>Jeux d'origine pris en charge : Épée / Bouclier, Légendes Arceus, Diamant Étincelant / Perle Scintillante.</summary>
-    private static readonly IReadOnlySet<EntityContext> Sources = new HashSet<EntityContext>
-        { EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b };
+    /// <summary>Jeux de la 8e génération reliés à HOME : Épée / Bouclier, Légendes Arceus, Diamant Étincelant / Perle Scintillante.</summary>
+    private static readonly EntityContext[] Gen8Games = [EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b];
 
-    /// <summary>Génération affichée pour un jeu d'origine (« 8G »), le nombre de PKHeX sinon.</summary>
+    /// <summary>
+    /// Transferts pris en charge : contexte du jeu d'origine → contextes des jeux d'arrivée. Écarlate / Violet seulement en
+    /// 9e génération (Légendes Z-A viendra à part).
+    /// </summary>
+    private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
+    {
+        [EntityContext.Gen7] = Gen8Games,
+        [EntityContext.Gen7b] = Gen8Games,
+        [EntityContext.Gen8] = [EntityContext.Gen9],
+        [EntityContext.Gen8a] = [EntityContext.Gen9],
+        [EntityContext.Gen8b] = [EntityContext.Gen9],
+    };
+
+    /// <summary>Versions de chaque jeu d'arrivée, pour reconnaître les sauvegardes stockées par leur nom de jeu.</summary>
+    private static readonly Dictionary<EntityContext, GameVersion[]> TargetGames = new()
+    {
+        [EntityContext.Gen8] = [GameVersion.SW, GameVersion.SH],
+        [EntityContext.Gen8a] = [GameVersion.PLA],
+        [EntityContext.Gen8b] = [GameVersion.BD, GameVersion.SP],
+        [EntityContext.Gen9] = [GameVersion.SL, GameVersion.VL],
+    };
+
+    /// <summary>Génération affichée pour un jeu (« 7G »).</summary>
     public static string GenerationLabel(SaveFile sav) => $"{sav.Generation}G";
 
     /// <summary>Ce Pokémon, au format de son jeu, part vers ce jeu par un transfert HOME pris en charge.</summary>
-    public static bool IsHomeTransfer(PKM pk, SaveFile to) => Sources.Contains(pk.Context) && IsTarget(to);
+    public static bool IsHomeTransfer(PKM pk, SaveFile to) => Leads(pk.Context, to);
 
     /// <summary>Les Pokémon de <paramref name="from"/> peuvent être transférés directement vers <paramref name="to"/>.</summary>
-    public static bool CanTransfer(SaveFile from, SaveFile to) => Sources.Contains(from.Context) && IsTarget(to);
+    public static bool CanTransfer(SaveFile from, SaveFile to) => Leads(from.Context, to);
 
-    /// <summary>Une sauvegarde de ce contexte peut être la source d'un transfert (« Transfert », choix de la cible).</summary>
-    public static bool IsSource(SaveFile sav) => Sources.Contains(sav.Context);
+    /// <summary>
+    /// Jeux vers lesquels les Pokémon de <paramref name="from"/> peuvent aller (vide si aucun) : la page « Transfert » y
+    /// cherche les sauvegardes stockées proposées comme cible.
+    /// </summary>
+    public static IEnumerable<GameVersion> TargetVersions(SaveFile from) =>
+        Routes.TryGetValue(from.Context, out var targets) ? targets.SelectMany(c => TargetGames[c]) : [];
 
-    /// <summary>Jeu d'arrivée pris en charge : Écarlate / Violet (pas Légendes Z-A, qui viendra à part).</summary>
-    public static bool IsTarget(SaveFile sav) => sav is SAV9SV;
+    /// <summary>Le contexte <paramref name="from"/> mène à la sauvegarde <paramref name="to"/> (Légendes Z-A : contexte Gen9a, exclu).</summary>
+    private static bool Leads(EntityContext from, SaveFile to) =>
+        Routes.TryGetValue(from, out var targets) && targets.Contains(to.Context);
 
     /// <summary>
     /// Note un traceur HOME sur le Pokémon converti, s'il n'en a pas déjà un (passé par HOME dans la vraie vie) : un nombre

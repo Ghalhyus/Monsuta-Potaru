@@ -128,9 +128,16 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 - Page renommée (« Dépôt / Retrait » avant le 2026-12-06) ; adresse `/transfert` et clé de droits `depot-retrait`
   inchangées (droits déjà réglés gardés). Choix de l'utilisateur (carte Trello « transfert de la 8e génération ») : la
   colonne du milieu choisit sa **cible**, fidèle à HOME, objet gardé ou rendu au sac, confirmation, même règle partout.
-- **Cible** : liste `#bank-target` en tête de la colonne du milieu, seulement si la sauvegarde ouverte est une source prise
-  en charge (`GenerationTransfer.IsSource` : contextes Gen8, Gen8a, Gen8b) et qu'une sauvegarde Écarlate / Violet est
-  stockée (filtre sur `StoredSaveInfo.GameName`, génération 9 ; Légendes Z-A exclu). Option vide : le stockage interne.
+  Carte suivante (2026-12-06, « 7G ») : 7G → 8G d'abord (puis 7G → 9G, une génération cible à la fois, validée et
+  commitée par l'utilisateur entre deux) ; sources Soleil, Lune, Ultra-Soleil, Ultra-Lune **et** Let's Go ; cibles les
+  trois jeux de 8G (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus) ; un Pokémon jugé illégal
+  par PKHeX passe quand même (voir `pkhex.md`, région de la console 3DS).
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen8, Gen8a, Gen8b ;
+  Gen8, Gen8a, Gen8b → Gen9 (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Une nouvelle paire : une ligne dans
+  `Routes` (et `TargetGames` pour une nouvelle cible), puis ses tests.
+- **Cible** : liste `#bank-target` en tête de la colonne du milieu, seulement si une sauvegarde stockée est d'un jeu où
+  vont les Pokémon de la sauvegarde ouverte (`GenerationTransfer.TargetVersions`, comparé à `StoredSaveInfo.GameName`).
+  Options « Épée — Ghal · epee.sav (7G → 8G) ». Option vide : le stockage interne.
   Grisée avec des modifications en attente. Dans l'adresse : `?cible=<id>` (gardée à la réouverture de la page ; changer
   de sauvegarde la retire, `SaveSession.Open` remet `Target` à null).
 - **Session** (`Services/SaveSessionTransfer.cs`, `SaveSession` est `partial`) : `OpenTarget` (refus en français si la
@@ -155,8 +162,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `.transfer-target-grid` ; lâcher sur une case libre : à partir d'elle ; ailleurs dans la colonne : à partir de la boîte
   affichée). Dans la sauvegarde ouverte, « Déposer (N) » devient « ⇄ Transférer (N) » ; les Pokémon qui ne peuvent pas
   aller dans la cible sont grisés (`TransferProblemAt`, gardé jusqu'au prochain transfert, annulation ou chargement :
-  `transferEpoch`). Colonne de droite : « ⇄ Transférés (N) », titre « 8G → 9G, Boîte 1, case 3 ».
-- **Validation** : « Valider » ouvre `Shared/TransferConfirmation.razor` (sans retour vers la 8G pour l'instant, attaques
+  `transferEpoch`). Colonne de droite : « ⇄ Transférés (N) », titre « 8G → 9G, Boîte 1, case 3 » (les générations des deux jeux).
+- **Validation** : « Valider » ouvre `Shared/TransferConfirmation.razor` (sans retour vers la génération de départ pour l'instant, attaques
   oubliées, objet rendu), « Transférer » / « Annuler » (`.transfer-confirm .btn-primary` / `.btn-secondary`).
   `CommitAsync` réécrit les deux sauvegardes dans la même transaction (`LoadForCommitAsync` : refus si l'une a changé),
   trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
@@ -189,18 +196,19 @@ message en français (`SaveSession.Incompatibilities`, pièges : `docs/claude/pk
 incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les mêmes vérifications que `TryWithdraw`) :
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
 
-**Transfert entre générations** (ajouté le 2026-12-06) : depuis une sauvegarde de **8e génération** (Épée, Bouclier,
-Diamant Étincelant, Perle Scintillante, Légendes Arceus), la colonne du milieu peut avoir pour cible une sauvegarde
-**Écarlate / Violet** au lieu du stockage interne. Un Pokémon y passe directement (glisser-déposer ou « Transférer
-(N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un Pokémon légal le reste. Seules
-ses attaques interdites dans Écarlate / Violet partent (s'il n'en reste aucune, il prend ses attaques apprises par
-niveau). Son objet tenu
-le suit si Écarlate / Violet le connaît, sinon il retourne dans le sac de la sauvegarde de départ. Œufs et espèces
-absentes du jeu cible : grisés. « Valider » demande confirmation (sans retour vers la 8e génération pour l'instant), puis
-réécrit les deux sauvegardes ensemble ; deux « Télécharger ». La même conversion sert au retrait du stockage interne, à
-la GTS et à l'Échange interne vers Écarlate / Violet (un objet inconnu y fait refuser le Pokémon). Les autres paires de
-générations gardent la conversion de PKHeX seule, jusqu'à leur tour. Détails : « « Transfert » : transfert entre
-générations ».
+**Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
+sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **7e génération**
+(Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go Pikachu / Évoli) vers la **8e** (Épée / Bouclier, Diamant Étincelant /
+Perle Scintillante, Légendes Arceus), et depuis la **8e** vers **Écarlate / Violet**. Un Pokémon y passe directement
+(glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
+Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu
+cible partent (s'il n'en reste aucune, il prend ses attaques apprises par niveau). Son objet tenu le suit si le jeu
+cible le connaît, sinon il retourne dans le sac de la sauvegarde de départ (Légendes Arceus n'a pas d'objet tenu). Œufs,
+espèces et formes absentes du jeu cible : grisés. « Valider » demande confirmation (sans retour vers l'ancienne
+génération pour l'instant), puis réécrit les deux sauvegardes ensemble ; deux « Télécharger ». La même conversion sert
+au retrait du stockage interne, à la GTS et à l'Échange interne pour ces paires (un objet inconnu y fait refuser le
+Pokémon). Les autres paires de générations gardent la conversion de PKHeX seule, jusqu'à leur tour. Détails :
+« « Transfert » : transfert entre générations ».
 
 ## Fiche d'un Pokémon : règles en bref
 

@@ -31,7 +31,17 @@ de `SCBlock` par réflexion (`// NOSONAR`). Diamant Étincelant / Perle Scintill
 boîtes d'une sauvegarde vide s'appellent « Box 1 »... Sauvegardes d'exemple (Épée, Diamant Étincelant, Légendes Arceus
 avec 6 Pokémon, le 1er tenant une Super Repousse, le 2e des Restes ; Écarlate vide) :
 `MONSUTA_POTARU_SWITCH_OUT=dossier dotnet test --filter WriteSwitchSamples` écrit `exemple-epee.sav`,
-`exemple-diamant-etincelant.sav`, `exemple-legendes-arceus.sav`, `exemple-ecarlate.sav` (ignorés par Git).
+`exemple-diamant-etincelant.sav`, `exemple-legendes-arceus.sav`, `exemple-ecarlate.sav` (ignorés par Git), et pour la
+7e génération `exemple-ultra-soleil.sav` (la vraie Ultra-Soleil, dresseur Cayt, 6 Pokémon légaux en tête de la boîte 1,
+le 1er tenant une Flûte Noire, absente de la 8e génération, le 2e des Restes) et `exemple-lets-go.sav` (6 Pokémon, sans
+objet tenu : le jeu n'en a pas).
+
+**7e génération pour les transferts** (2026-12-06, même fichier) : `SwitchSaves.LetsGo()` (Let's Go vide : pied « BEEF »,
+numéro de bloc 0x13, et les 7 pointeurs d'équipe de `PokeListHeader` mis à 1001, « case vide », sinon la 1re case de la
+boîte 1 est protégée) ; `SwitchSaves.UltraSun()` relit la vraie `Sauvegardes/ultra-soleil.sav` (une sauvegarde 3DS vide
+de PKHeX n'est pas reconnue une fois écrite). Ses Pokémon sont tous jugés illégaux par PKHeX (`GeoHardwareInvalid` :
+console des Amériques, pays France, réglage de l'émulateur) ; `SwitchSaves.Legal` règle la région de la console des PK7
+fabriqués sur l'Europe.
 
 `exemple-platine.sav` est une sauvegarde Platine (dresseur Lucas, 50 000 ₽) avec 50 Pokémon légaux d'espèces différentes,
 tirés des vraies rencontres du jeu, et dans le sac 62 Pokéballs (Poké, Super, Hyper, Master, Luxe et Honor Ball),

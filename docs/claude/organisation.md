@@ -6,7 +6,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 |---|---|
 | `MonsutaPotaru/Services/SaveSession.cs` | Sauvegarde stockée ouverte dans « Transfert » (sa version) + dépôts/retraits en attente (PKHeX, ou monde Minecraft) ; conversion d'un retrait (`PrepareFor`) |
 | `MonsutaPotaru/Services/SaveSessionTransfer.cs` | Suite de `SaveSession` : sauvegarde cible d'un transfert entre générations (`TransferTarget`), transferts en attente (`PendingTransfer`), objet tenu rendu au sac |
-| `MonsutaPotaru/Services/GenerationTransfer.cs` | Transfert vers une génération plus récente fait comme Pokémon HOME (8G → Écarlate / Violet) : jeux pris en charge, traceur HOME, objet tenu remis |
+| `MonsutaPotaru/Services/GenerationTransfer.cs` | Transfert vers une génération plus récente fait comme Pokémon HOME (7G → 8G, 8G → Écarlate / Violet) : paires de jeux prises en charge, traceur HOME, objet tenu remis, attaques interdites retirées |
 | `MonsutaPotaru/Services/Cobblemon/Nbt.cs` | Lecture et écriture des fichiers NBT de Minecraft (gzip, UTF-8 « modifié » de Java), à l'octet près |
 | `MonsutaPotaru/Services/Cobblemon/CobblemonPokemon.cs` | Pokémon de Cobblemon : NBT gardé intact, lu pour l'affichage (identifiants de Showdown → numéros de PKHeX) |
 | `MonsutaPotaru/Services/Cobblemon/CobblemonSave.cs` | Monde All the Mons (zip ou dossier choisi) : équipe et PC du joueur, level.dat (identité), stats (temps de jeu), succès, quêtes de l'équipe FTB et Pokédex (complétion), zip rendu (dossier `pokemon` seul), fichiers gardés, envoi du navigateur revérifié |
@@ -228,8 +228,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru.Tests/ParcJsTests.cs` | Lance les tests Node du parc (`node --test`) et écrit leur couverture en LCOV (`TestResults/parc-js.lcov`, lue par SonarCloud) |
 | `MonsutaPotaru.Tests/ParkHabitatsTests.cs` | Types de cases : feuille « Habitat » recopiée, un type par case de chaque carte, d'après ses tuiles ; humeur (seuils, double type, cartes actuelles), choix du portrait |
 | `MonsutaPotaru.Tests/PokemonCriesTests.cs` | Cris : forme, Méga, œuf, fichier absent, lecture du dossier, cri de chaque étape d'un combat |
-| `MonsutaPotaru.Tests/SwitchSaves.cs` | Sauvegardes Switch fabriquées (Écarlate / Violet, Épée / Bouclier, Légendes Arceus, Diamant Étincelant) que PKHeX reconnaît, et Pokémon légaux de leurs vraies rencontres |
-| `MonsutaPotaru.Tests/GenerationTransferTests.cs` | Transfert 8G → Écarlate / Violet : Pokémon légal à l'arrivée (traceur HOME), objet gardé, rendu au sac ou refusé, sauvegarde cible, validation des deux sauvegardes ; écrit les sauvegardes Switch d'exemple sur demande |
+| `MonsutaPotaru.Tests/SwitchSaves.cs` | Sauvegardes Switch fabriquées (Écarlate / Violet, Épée / Bouclier, Légendes Arceus, Diamant Étincelant, Let's Go) que PKHeX reconnaît, la vraie Ultra-Soleil, et Pokémon légaux de leurs vraies rencontres |
+| `MonsutaPotaru.Tests/GenerationTransferTests.cs` | Transferts 7G → 8G (Ultra-Soleil, Let's Go) et 8G → Écarlate / Violet : Pokémon légal à l'arrivée (traceur HOME), objet gardé, rendu au sac ou refusé, sauvegarde cible, validation des deux sauvegardes ; écrit les sauvegardes Switch d'exemple sur demande |
 | `MonsutaPotaru.Tests/TransferPageTests.cs` | Page « Transfert », transfert entre générations : choix de la cible, Pokémon grisés, glisser-déposer, confirmation, deux téléchargements, cible dans l'adresse |
 | `MonsutaPotaru.Tests/PageTestContext.cs` | Base des tests de pages (bUnit) : vrais services sur une base temporaire, compte connecté, JavaScript simulé, aides (sauvegarde stockée, Pokémon au stockage interne, argent, amis, administrateur, page rendue pour un autre compte) |
 | `MonsutaPotaru.Tests/PageTestExtensions.cs` | Aides des tests de pages : bouton par son texte, clic, texte affiché, attente d'un texte |

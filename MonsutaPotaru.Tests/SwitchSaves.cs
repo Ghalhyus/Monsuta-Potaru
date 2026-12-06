@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Reflection;
 using PKHeX.Core;
 
@@ -9,6 +10,10 @@ namespace MonsutaPotaru.Tests;
 /// reconnues une fois écrites : leurs blocs n'ont pas de type, et PKHeX ne reconnaît que les tailles exactes des vraies
 /// versions du jeu. On type donc chaque bloc d'après sa taille, et un bloc de bourrage (clé inconnue du jeu) amène le
 /// fichier à une de ces tailles. Diamant Étincelant / Perle Scintillante, de taille fixe, n'en a pas besoin.
+/// <para>
+/// Pour les transferts depuis la 7e génération : Let's Go (vide, avec les repères que SaveUtil cherche) et la vraie
+/// sauvegarde Ultra-Soleil de l'utilisateur (une sauvegarde 3DS vide de PKHeX n'est pas reconnue une fois écrite).
+/// </para>
 /// Fiche : <c>docs/claude/tests.md</c>, « Sauvegardes Switch fabriquées ».
 /// </summary>
 internal static class SwitchSaves
@@ -46,6 +51,41 @@ internal static class SwitchSaves
     internal static SaveFile BrilliantDiamond(string ot = "Ghal", ushort tid = 12345, GameVersion version = GameVersion.BD) =>
         Trainer(new SAV8BS(), version, ot, tid);
 
+    /// <summary>
+    /// Let's Go Pikachu (ou Évoli) vide, reconnue par PKHeX : une sauvegarde vide n'a pas les repères que SaveUtil cherche
+    /// (pied « BEEF », numéro de bloc 0x13), on les écrit (comme <c>LivingDexServiceTests.LetsGoWith</c>). Les pointeurs de
+    /// l'équipe (7 nombres de 16 bits : 6 membres et le partenaire) sont lus à zéro : la 1re case de la boîte 1 serait
+    /// protégée comme membre de l'équipe ; ils sont mis à « case vide » (1001).
+    /// </summary>
+    internal static SaveFile LetsGo(string ot = "Ghal", ushort tid = 12345, GameVersion version = GameVersion.GP)
+    {
+        var data = Trainer(new SAV7b(), version, ot, tid).Write().ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(0xB8800 - 0x1F0), 0x42454546);
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(0xB8800 - 0x200 + 0xB0), 0x13);
+        Assert.True(SaveUtil.TryGetSaveFile(data, out var first, "lets-go.sav"), "Sauvegarde Let's Go non reconnue.");
+        var party = ((SAV7b)first!).Blocks.Storage.Data;
+        for (var i = 0; i < 7; i++)
+            BinaryPrimitives.WriteUInt16LittleEndian(party[(i * 2)..], EmptyPartySlot);
+        Assert.True(SaveUtil.TryGetSaveFile(first.Write().ToArray(), out var sav, "lets-go.sav"), "Sauvegarde Let's Go non reconnue.");
+        Assert.False(sav!.IsBoxSlotOverwriteProtected(0, 0), "Équipe Let's Go mal vidée.");
+        return sav;
+    }
+
+    /// <summary>Pointeur d'équipe de Let's Go vers aucune case (<c>PokeListHeader</c>, PKHeX 26.10.18).</summary>
+    private const ushort EmptyPartySlot = 1001;
+
+    /// <summary>
+    /// La vraie sauvegarde Ultra-Soleil de l'utilisateur (<c>Sauvegardes/ultra-soleil.sav</c>, dresseur Ghal), relue à
+    /// chaque appel. Ses propres Pokémon sont jugés illégaux par PKHeX (région de la console : Amériques, pays : France) ;
+    /// <see cref="Legal"/> en fabrique de légaux.
+    /// </summary>
+    internal static SaveFile UltraSun()
+    {
+        var data = System.IO.File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Sauvegardes", "ultra-soleil.sav"));
+        Assert.True(SaveUtil.TryGetSaveFile(data, out var sav, "ultra-soleil.sav"));
+        return sav!;
+    }
+
     /// <summary>Le fichier de la sauvegarde, relu par PKHeX pour vérifier qu'il est reconnu.</summary>
     internal static byte[] File(SaveFile sav)
     {
@@ -66,6 +106,8 @@ internal static class SwitchSaves
         var encounter = EncounterMovesetGenerator.GenerateEncounters(blank, sav, ReadOnlyMemory<ushort>.Empty, sav.Version)
             .First(e => e.Species == species && e.Form == form && e is not MysteryGift);
         var pk = encounter.ConvertToPKM(sav);
+        if (pk is PK7 ultraSun)
+            ultraSun.ConsoleRegion = 2; // Europe, avec le pays de la sauvegarde (France) : sinon GeoHardwareInvalid
         pk.RefreshChecksum();
         Assert.True(new LegalityAnalysis(pk).Valid, $"Pokémon de départ illégal : {species}.");
         return pk;
