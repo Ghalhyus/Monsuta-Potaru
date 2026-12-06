@@ -1,0 +1,121 @@
+using System.Reflection;
+using PKHeX.Core;
+
+namespace MonsutaPotaru.Tests;
+
+/// <summary>
+/// Sauvegardes Switch fabriquées pour les tests (pas de vraie sauvegarde Écarlate / Violet, Épée / Bouclier ni Légendes
+/// Arceus : une Switch non modifiée ne les donne pas). Les sauvegardes vides de PKHeX (<c>new SAV9SV()</c>...) ne sont pas
+/// reconnues une fois écrites : leurs blocs n'ont pas de type, et PKHeX ne reconnaît que les tailles exactes des vraies
+/// versions du jeu. On type donc chaque bloc d'après sa taille, et un bloc de bourrage (clé inconnue du jeu) amène le
+/// fichier à une de ces tailles. Diamant Étincelant / Perle Scintillante, de taille fixe, n'en a pas besoin.
+/// Fiche : <c>docs/claude/tests.md</c>, « Sauvegardes Switch fabriquées ».
+/// </summary>
+internal static class SwitchSaves
+{
+    private const BindingFlags Any = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+    // Constructeurs internes de PKHeX (26.10.18) : un bloc avec ses données, ou un booléen sans données.
+    private static readonly ConstructorInfo WithData =
+        typeof(SCBlock).GetConstructor(Any, [typeof(uint), typeof(SCTypeCode), typeof(Memory<byte>)])!; // NOSONAR : PKHeX ne publie pas ce constructeur
+    private static readonly ConstructorInfo WithoutData =
+        typeof(SCBlock).GetConstructor(Any, [typeof(uint), typeof(SCTypeCode)])!; // NOSONAR : PKHeX ne publie pas ce constructeur
+
+    /// <summary>Clé du bloc de bourrage (« MONS »), inconnue des jeux.</summary>
+    private const uint PaddingKey = 0x4D4F4E53;
+
+    /// <summary>Langue du jeu d'Écarlate / Violet : le seul bloc de 4 octets signé (KGameLanguage).</summary>
+    private const uint ScarletLanguageKey = 0x25839373;
+
+    /// <summary>Tailles de fichier de vraies versions (<c>SaveUtil.SIZE_G9_…</c>, <c>SIZE_G8SWSH_3</c>, <c>SIZE_G8LA_1</c>).</summary>
+    private const int ScarletSize = 4_435_300, SwordSize = 1_603_249, ArceusSize = 1_289_478;
+
+    /// <summary>Sauvegarde Écarlate (ou Violet) vide, reconnue par PKHeX, au dresseur donné.</summary>
+    internal static SaveFile Scarlet(string ot = "Ghal", ushort tid = 12345, GameVersion version = GameVersion.SL) =>
+        Trainer(Make(new SAV9SV(), ScarletSize, b => b.Key == ScarletLanguageKey ? SCTypeCode.Int32 : null), version, ot, tid);
+
+    /// <summary>Sauvegarde Épée (ou Bouclier) vide, reconnue par PKHeX.</summary>
+    internal static SaveFile Sword(string ot = "Ghal", ushort tid = 12345, GameVersion version = GameVersion.SW) =>
+        Trainer(Make(new SAV8SWSH(), SwordSize), version, ot, tid);
+
+    /// <summary>Sauvegarde Légendes Arceus vide, reconnue par PKHeX.</summary>
+    internal static SaveFile Arceus(string ot = "Ghal", ushort tid = 12345) =>
+        Trainer(Make(new SAV8LA(), ArceusSize), GameVersion.PLA, ot, tid);
+
+    /// <summary>Sauvegarde Diamant Étincelant (ou Perle Scintillante) vide : PKHeX la reconnaît telle quelle.</summary>
+    internal static SaveFile BrilliantDiamond(string ot = "Ghal", ushort tid = 12345, GameVersion version = GameVersion.BD) =>
+        Trainer(new SAV8BS(), version, ot, tid);
+
+    /// <summary>Le fichier de la sauvegarde, relu par PKHeX pour vérifier qu'il est reconnu.</summary>
+    internal static byte[] File(SaveFile sav)
+    {
+        var data = sav.Write().ToArray();
+        Assert.True(SaveUtil.TryGetSaveFile(data.ToArray(), out _), "Sauvegarde fabriquée non reconnue par PKHeX.");
+        return data;
+    }
+
+    /// <summary>
+    /// Pokémon légal pour PKHeX, attrapé dans le jeu de <paramref name="sav"/> par son dresseur (première rencontre
+    /// trouvée, hors cadeaux d'événement).
+    /// </summary>
+    internal static PKM Legal(SaveFile sav, ushort species, byte form = 0)
+    {
+        var blank = sav.BlankPKM;
+        blank.Species = species;
+        blank.Form = form;
+        var encounter = EncounterMovesetGenerator.GenerateEncounters(blank, sav, ReadOnlyMemory<ushort>.Empty, sav.Version)
+            .First(e => e.Species == species && e.Form == form && e is not MysteryGift);
+        var pk = encounter.ConvertToPKM(sav);
+        pk.RefreshChecksum();
+        Assert.True(new LegalityAnalysis(pk).Valid, $"Pokémon de départ illégal : {species}.");
+        return pk;
+    }
+
+    /// <summary>Ce que PKHeX reproche au Pokémon (vide s'il est légal).</summary>
+    internal static List<string> Illegalities(PKM pk) =>
+        [.. new LegalityAnalysis(pk).Results.Where(r => !r.Valid).Select(r => $"{r.Identifier}:{r.Result}")];
+
+    private static SaveFile Trainer(SaveFile sav, GameVersion version, string ot, ushort tid)
+    {
+        sav.Version = version;
+        sav.OT = ot;
+        sav.TID16 = tid;
+        sav.SID16 = 54321;
+        sav.Language = (int)LanguageID.French;
+        sav.Gender = 0;
+        // Équipes de combat lues à zéro : la 1re case de la boîte 1 serait protégée comme membre d'une équipe.
+        var teams = sav switch { SAV8SWSH sword => sword.Blocks.TeamIndexes, SAV9SV scarlet => scarlet.Blocks.TeamIndexes, _ => null };
+        teams?.ClearBattleTeams();
+        teams?.SaveBattleTeams();
+        return sav;
+    }
+
+    /// <summary>Blocs de la sauvegarde vide typés d'après leur taille, plus le bourrage jusqu'à <paramref name="size"/>.</summary>
+    private static SaveFile Make(SaveFile blank, int size, Func<SCBlock, SCTypeCode?>? special = null)
+    {
+        var blocks = ((ISCBlockArray)blank).AllBlocks
+            .Select(b => Block(b.Key, special?.Invoke(b) ?? TypeOf(b), b.Data.ToArray())).ToList();
+        var bare = SwishCrypto.Encrypt(blocks).Length;
+        // Ce qu'un bloc ajoute en plus de ses données (clé, type, longueur), mesuré sur un bloc de 16 octets.
+        var overhead = SwishCrypto.Encrypt(WithPadding(blocks, 16)).Length - bare - 16;
+        var data = SwishCrypto.Encrypt(WithPadding(blocks, size - bare - overhead));
+        return SaveUtil.TryGetSaveFile(data, out var sav) ? sav : throw new InvalidOperationException("Sauvegarde fabriquée non reconnue.");
+    }
+
+    private static List<SCBlock> WithPadding(List<SCBlock> blocks, int length) =>
+        [.. blocks.Append(Block(PaddingKey, SCTypeCode.Object, new byte[length])).OrderBy(b => b.Key)];
+
+    private static SCTypeCode TypeOf(SCBlock b) => b.Data.Length switch
+    {
+        0 => SCTypeCode.Bool1,
+        1 => SCTypeCode.Byte,
+        2 => SCTypeCode.UInt16,
+        4 => SCTypeCode.UInt32,
+        8 => SCTypeCode.UInt64,
+        _ => SCTypeCode.Object,
+    };
+
+    private static SCBlock Block(uint key, SCTypeCode type, byte[] data) => type is SCTypeCode.Bool1 or SCTypeCode.Bool2
+        ? (SCBlock)WithoutData.Invoke([key, type])
+        : (SCBlock)WithData.Invoke([key, type, new Memory<byte>(data)]);
+}

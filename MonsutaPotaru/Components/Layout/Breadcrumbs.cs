@@ -5,7 +5,7 @@ public sealed record Crumb(string Label, string? Href);
 
 /// <summary>
 /// Fil d'Ariane de la barre du haut du thème Ardoise (<c>ArdoiseLayout</c>) : le chemin de la page dans le menu
-/// (« Mes Pokémon › Dépôt / Retrait », « Multijoueurs › Rechercher un joueur › Sacha › Parc »), déduit de son adresse.
+/// (« Mes Pokémon › Transfert », « Multijoueurs › Rechercher un joueur › Sacha › Parc »), déduit de son adresse.
 /// </summary>
 public static class Breadcrumbs
 {
@@ -33,7 +33,7 @@ public static class Breadcrumbs
         {
             "collection" => [new(MyPokemon, null), new("Ma collection", null)],
             "parc" => [new(MyPokemon, null), new("Parc", null)],
-            "transfert" or "banque" => [new(MyPokemon, null), new("Dépôt / Retrait", null)],
+            "transfert" or "banque" => [new(MyPokemon, null), new("Transfert", null)],
             "groupes" => [new(MyPokemon, null), new("Mes groupes", null)],
             "echange-interne" => [new(MyPokemon, null), new("Échange interne", null)],
             "inventaire" when parts.Length > 1 && Lower(parts[1]) == "transfert" => [new(Inventory, null), new("Transfert d'inventaire", null)],

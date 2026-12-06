@@ -14,7 +14,7 @@ public sealed record PendingDeposit(PKM? Pokemon, int Box, int Slot, CobblemonPo
 public sealed record PendingWithdrawal(int BankId, int Box, int Slot);
 
 /// <summary>
-/// Sauvegarde ouverte dans « Dépôt / Retrait » pendant la session de l'utilisateur (un circuit Blazor) : une sauvegarde
+/// Sauvegarde ouverte dans « Transfert » pendant la session de l'utilisateur (un circuit Blazor) : une sauvegarde
 /// stockée (<see cref="StoredSaveId"/>), de jeu (<see cref="Save"/>, PKHeX) ou monde Minecraft All the Mons
 /// (<see cref="Minecraft"/>, Cobblemon). Les dépôts/retraits restent « en attente » tant que l'utilisateur n'a pas validé
 /// (<see cref="BankService.CommitAsync"/>, qui écrit la sauvegarde sur le serveur) : rien n'est perdu ni dupliqué s'il
@@ -24,7 +24,7 @@ public sealed record PendingWithdrawal(int BankId, int Box, int Slot);
 /// jamais dans Minecraft (<see cref="WithdrawalProblem(BankPokemon)"/>).
 /// </para>
 /// </summary>
-public sealed class SaveSession
+public sealed partial class SaveSession
 {
     public SaveFile? Save { get; private set; }
     public CobblemonSave? Minecraft { get; private set; }
@@ -44,7 +44,7 @@ public sealed class SaveSession
     public List<PendingWithdrawal> Withdrawals { get; } = [];
 
     public bool IsLoaded => Save is not null || Minecraft is not null;
-    public bool HasChanges => Deposits.Count > 0 || Withdrawals.Count > 0;
+    public bool HasChanges => Deposits.Count > 0 || Withdrawals.Count > 0 || Target?.Transfers.Count > 0;
 
     /// <summary>Refus d'un Pokémon des jeux dans un monde Minecraft.</summary>
     public const string GameToMinecraftRefusal = "Les Pokémon des jeux ne peuvent pas aller dans Minecraft.";
@@ -100,6 +100,7 @@ public sealed class SaveSession
             return false;
         StoredSaveId = storedSaveId;
         StoredVersion = version;
+        Target = null; // une autre source : la cible est à choisir de nouveau
         return true;
     }
 
@@ -118,10 +119,12 @@ public sealed class SaveSession
     {
         if (OriginalData is not null)
             Load(OriginalData, FileName, out _);
+        Target?.Reset();
     }
 
     public void Close()
     {
+        Target = null;
         Save = null;
         Minecraft = null;
         OriginalData = null;
@@ -310,7 +313,7 @@ public sealed class SaveSession
     }
 
     /// <summary>
-    /// Raison pour laquelle ce Pokémon ne peut pas aller dans la sauvegarde chargée (« Dépôt / Retrait » le grise), ou
+    /// Raison pour laquelle ce Pokémon ne peut pas aller dans la sauvegarde chargée (« Transfert » le grise), ou
     /// null s'il le peut ; rien n'est écrit. Mêmes vérifications que <see cref="TryWithdraw(int, PKM, int, int, out string)"/>.
     /// </summary>
     public string? WithdrawalProblem(PKM pk)
@@ -348,16 +351,9 @@ public sealed class SaveSession
             return null;
         }
 
-        var converted = pk;
-        if (pk.GetType() != sav.PKMType)
-        {
-            converted = EntityConverter.ConvertToType(pk, sav.PKMType, out var result);
-            if (converted is null || !result.IsSuccess)
-            {
-                error = $"Conversion {pk.Extension.ToUpperInvariant()} → {sav.BlankPKM.Extension.ToUpperInvariant()} impossible ({result}).";
-                return null;
-            }
-        }
+        var converted = pk.GetType() == sav.PKMType ? pk : Convert(sav, pk, out error);
+        if (converted is null)
+            return null;
 
         var problems = Incompatibilities(sav, converted);
         if (problems.Count > 0)
@@ -367,6 +363,33 @@ public sealed class SaveSession
         }
         return converted;
     }
+
+    /// <summary>
+    /// Conversion de PKHeX vers le format de <paramref name="sav"/>, ou null avec la raison du refus. Transfert de la 8e
+    /// vers la 9e génération : fait comme HOME (<see cref="GenerationTransfer.Complete"/>), refusé si l'objet tenu n'existe
+    /// pas dans le jeu (la conversion le perdrait).
+    /// </summary>
+    private static PKM? Convert(SaveFile sav, PKM pk, out string error)
+    {
+        error = "";
+        var converted = EntityConverter.ConvertToType(pk, sav.PKMType, out var result);
+        if (converted is null || !result.IsSuccess)
+        {
+            error = result == EntityConverterResult.IncompatibleSpecies
+                ? SpeciesAbsentRefusal
+                : $"Conversion {pk.Extension.ToUpperInvariant()} → {sav.BlankPKM.Extension.ToUpperInvariant()} impossible ({result}).";
+            return null;
+        }
+        if (GenerationTransfer.IsHomeTransfer(pk, sav) && !GenerationTransfer.Complete(pk, converted, sav))
+        {
+            error = $"Objet tenu absent de ce jeu : {Names.ItemName(pk.HeldItem)}.";
+            return null;
+        }
+        return converted;
+    }
+
+    /// <summary>Refus d'une espèce que le jeu n'a pas (même si son numéro y existe).</summary>
+    public const string SpeciesAbsentRefusal = "Cette espèce n'existe pas dans ce jeu.";
 
     /// <summary>Noms français des objets, capacités et talents cités dans les refus.</summary>
     private static readonly PokemonInfo Names = new();
@@ -380,7 +403,7 @@ public sealed class SaveSession
     private static List<string> Incompatibilities(SaveFile sav, PKM pk)
     {
         if (!sav.Personal.IsPresentInGame(pk.Species, 0))
-            return ["Cette espèce n'existe pas dans ce jeu."];
+            return [SpeciesAbsentRefusal];
 
         var problems = new List<string>();
         if (!IsFormInGame(sav, pk))
@@ -441,6 +464,16 @@ public sealed class SaveSession
         StoredVersion = version;
         Deposits.Clear();
         Withdrawals.Clear();
+    }
+
+    /// <summary>
+    /// <see cref="MarkCommitted(byte[], int)"/>, plus la sauvegarde cible d'un transfert (<see cref="Target"/>), réécrite
+    /// dans la même validation.
+    /// </summary>
+    public void MarkCommitted(byte[] newData, int version, byte[] targetData, int targetVersion)
+    {
+        MarkCommitted(newData, version);
+        Target?.MarkCommitted(targetData, targetVersion);
     }
 
     /// <summary>

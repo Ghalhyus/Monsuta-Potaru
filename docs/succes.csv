@@ -14,9 +14,9 @@ SAV-08;Sauvegardes;Connexion portable;Lie ta 3DS à ton compte.;Au moins 1 conso
 SAV-09;Sauvegardes;Synchro parfaite;Envoie une sauvegarde depuis ta 3DS.;Au moins 1 emplacement de console noté après un envoi réussi.;Bronze;10;1 000;Non;SyncSaveLocations
 SAV-10;Sauvegardes;Aller-retour;Récupère sur ta 3DS une sauvegarde modifiée sur le site.;Téléchargement par la console d'une sauvegarde marquée modifiée sur le serveur.;Argent;25;5 000;Non;À tracer : téléchargement par l'API 3DS (GET /api/sync/sauvegardes/{id}) après une SaveModification
 DEP-01;Mes Pokémon;Mise en banque;Dépose ton premier Pokémon dans le stockage interne.;Au moins 1 Pokémon au stockage interne (StoredSaveId nul).;Bronze;10;1 000;Non;BankPokemon
-DEP-02;Mes Pokémon;Retour au bercail;Retire un Pokémon du stockage interne vers une de tes parties.;Au moins 1 retrait validé dans « Dépôt / Retrait ».;Bronze;10;1 000;Non;À tracer : retraits validés (aucune table aujourd'hui)
+DEP-02;Mes Pokémon;Retour au bercail;Retire un Pokémon du stockage interne vers une de tes parties.;Au moins 1 retrait validé dans « Transfert ».;Bronze;10;1 000;Non;À tracer : retraits validés (aucune table aujourd'hui)
 DEP-03;Mes Pokémon;Bond dans le temps;Envoie un Pokémon dans un jeu d'une génération plus récente que la sienne.;Retrait validé avec conversion de format (ex. PK4 vers PK5).;Argent;25;5 000;Non;À tracer : retraits validés avec format d'origine et format d'arrivée
-DEP-04;Mes Pokémon;Grand déménagement;Dépose 30 Pokémon en une seule validation.;Une validation de « Dépôt / Retrait » avec au moins 30 dépôts.;Argent;25;5 000;Non;À tracer : nombre de dépôts par validation
+DEP-04;Mes Pokémon;Grand déménagement;Dépose 30 Pokémon en une seule validation.;Une validation de « Transfert » avec au moins 30 dépôts.;Argent;25;5 000;Non;À tracer : nombre de dépôts par validation
 COL-01;Ma collection;Petite équipe;Réunis 10 Pokémon dans ta collection.;Au moins 10 Pokémon (stockage interne + sauvegardes stockées, hors œufs).;Bronze;10;1 000;Non;BankPokemon
 COL-02;Ma collection;Belle collection;Réunis 100 Pokémon dans ta collection.;Au moins 100 Pokémon hors œufs.;Bronze;10;2 000;Non;BankPokemon
 COL-03;Ma collection;Collection respectable;Réunis 250 Pokémon dans ta collection.;Au moins 250 Pokémon hors œufs.;Argent;25;5 000;Non;BankPokemon

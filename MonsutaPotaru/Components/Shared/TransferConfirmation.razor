@@ -1,0 +1,72 @@
+@using PKHeX.Core
+@using MonsutaPotaru.Services
+@inject PokemonInfo Info
+@* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
+   Pokémon (attaques oubliées, objet rendu au sac), et l'avertissement sans retour. Les boutons viennent de la page. *@
+
+<div class="card">
+    <div class="card-body">
+        <h2 class="h5">Transférer @Count(Target.Transfers.Count) vers @Info.GameName(Target.Save) ?</h2>
+
+        <p class="mb-2">
+            <strong>Sans retour pour l'instant :</strong> @(Target.Transfers.Count == 1 ? "il ne pourra plus revenir" : "ils ne pourront plus revenir")
+            dans un jeu de @GenerationTransfer.GenerationLabel(Source).
+        </p>
+
+        <ul class="list-unstyled transfer-confirm-list">
+            @foreach (var transfer in Target.Transfers)
+            {
+                @Line(transfer)
+            }
+        </ul>
+
+        <div class="d-flex flex-wrap gap-2">
+            @ChildContent
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>La sauvegarde cible, avec les transferts en attente.</summary>
+    [Parameter, EditorRequired] public TransferTarget Target { get; set; } = default!;
+
+    /// <summary>La sauvegarde ouverte, d'où partent les Pokémon.</summary>
+    [Parameter, EditorRequired] public SaveFile Source { get; set; } = default!;
+
+    /// <summary>Boutons « Transférer » et « Annuler ».</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private static string Count(int count) => count == 1 ? "1 Pokémon" : $"{count} Pokémon";
+
+    /// <summary>Un Pokémon : son nom, puis ce qui change à l'arrivée (rien à dire : « Arrive tel quel »).</summary>
+    private RenderFragment Line(PendingTransfer transfer) => __builder =>
+    {
+        var arrived = Target.GetSlot(transfer.Box, transfer.Slot);
+        var forgotten = ForgottenMoves(transfer.Original, arrived);
+        <li class="mb-2">
+            <strong>@Info.Describe(transfer.Original).SpeciesName</strong>
+            <span class="small text-muted">(@Target.BoxName(transfer.Box), case @(transfer.Slot + 1))</span>
+            @if (forgotten.Count > 0)
+            {
+                <div class="small">Attaques oubliées : @string.Join(", ", forgotten)</div>
+            }
+            @if (transfer.ReturnedItem != 0)
+            {
+                <div class="small">Objet rendu à ton sac : @Info.ItemName(transfer.ReturnedItem)</div>
+            }
+            @if (forgotten.Count == 0 && transfer.ReturnedItem == 0)
+            {
+                <div class="small text-muted">Arrive tel quel.</div>
+            }
+        </li>
+    };
+
+    /// <summary>Attaques que le Pokémon connaissait et n'a plus à l'arrivée (la conversion retire celles du jeu inconnues).</summary>
+    private List<string> ForgottenMoves(PKM original, PKM? arrived)
+    {
+        var kept = arrived is null ? [] : new[] { arrived.Move1, arrived.Move2, arrived.Move3, arrived.Move4 };
+        return [.. new[] { original.Move1, original.Move2, original.Move3, original.Move4 }
+            .Where(m => m != 0 && !kept.Contains(m))
+            .Select(Info.MoveName)];
+    }
+}

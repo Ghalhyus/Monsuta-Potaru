@@ -10,7 +10,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Groupes du stockage interne dans les pages : « Mes groupes » (création, nom, suppression, déplacement), et le choix du
-/// groupe dans « Dépôt / Retrait », les living dex globaux, « Ma collection », la GTS et le Parc.
+/// groupe dans « Transfert », les living dex globaux, « Ma collection », la GTS et le Parc.
 /// </summary>
 public sealed class StorageGroupsPageTests : PageTestContext
 {
@@ -138,7 +138,7 @@ public sealed class StorageGroupsPageTests : PageTestContext
         Assert.Empty(cut.FindAll(".collection-dialog"));
     }
 
-    // ---------- « Dépôt / Retrait » ----------
+    // ---------- « Transfert » ----------
 
     [Fact]
     public async Task Bank_DepositsIntoTheChosenGroup()

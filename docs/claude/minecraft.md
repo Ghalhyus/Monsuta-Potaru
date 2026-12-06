@@ -85,7 +85,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Code : `Mo
 - `StoredSaveService.AddAsync` / `UpdateAsync` aiguillent un zip vers `AddWorldAsync` / `UpdateWorldAsync`. Identité
   `cobblemon:<joueur>:<graine>` (`CobblemonSave.IdentityPrefix`, `StoredSaveService.IsWorld`), `Generation` 0
   (`StoredSaveInfo.IsMinecraft`), `TrainerName` = nom du monde, `TrainerId` vide (la page n'affiche pas « () »).
-- Seul « Dépôt / Retrait » modifie un monde sur le serveur (`StoredSaveService.ApplyServerWorldVersionAsync` : `Bundle()`
+- Seul « Transfert » modifie un monde sur le serveur (`StoredSaveService.ApplyServerWorldVersionAsync` : `Bundle()`
   de la session, Pokémon relus, trace `SaveModification` avec `PokemonMoved`). L'empreinte de la trace n'est pas celle du
   fichier mais celle de ses Pokémon (`WorldHash` : UUID triés de l'équipe et du PC) : le joueur ne récupère que le
   dossier pokemon et renvoie tout son monde, jamais identique octet pour octet. `WorldVersionRefusal` (mise à jour) et
@@ -115,7 +115,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Code : `Mo
 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
 
-`Services/Cobblemon/`, fiche `docs/claude/minecraft.md`. « Mes sauvegardes » (puis « Dépôt / Retrait ») accepte un monde
+`Services/Cobblemon/`, fiche `docs/claude/minecraft.md`. « Mes sauvegardes » (puis « Transfert ») accepte un monde
 Minecraft solo du modpack All the Mons (Cobblemon, format NBT, réglage par défaut) : l'équipe (« Équipe », 6 cases) puis
 les boîtes du PC (100 dans All the Mons, 30 cases).
 

@@ -312,7 +312,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   pour passer devant. `app.css` fixe certaines couleurs en dur (`.btn-primary`, `.btn-link`, anneau du focus) : un thème
   doit les écraser explicitement.
 - **Menu en rubriques**, le même dans les deux menus (`NavMenu`, `ArdoiseLayout`) : Accueil ; Mes Pokémon (Ma collection,
-  Parc, Dépôt / Retrait, Mes groupes, Échange interne) ; Inventaire (Banque d'objets, Transfert d'inventaire) ; Défis (Living dex) ;
+  Parc, Transfert, Mes groupes, Échange interne) ; Inventaire (Banque d'objets, Transfert d'inventaire) ; Défis (Living dex) ;
   Multijoueurs (Rechercher un joueur, Amis, Échange, GTS, Combat) ; Mini-jeux (Échecs, Cache-cache) ; Sauvegardes (Mes
   sauvegardes, Synchronisation 3DS) ; Administration (Général, Gestion des droits, Supervision ; administrateurs seulement). Menus et
   pages viennent de `Services/SiteMenus.cs` ; ne s'affichent que ceux ouverts au compte (voir « Administration »). Chaque rubrique est fermée et s'ouvre d'elle-même sur l'une de ses pages
@@ -338,7 +338,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   énumérations, `<ol>` pour des étapes.
 - **Restent affichés** : « Chargement… », les listes vides et leur lien (« Aucune partie : essaie les Échecs »), les
   erreurs et résultats, les états (« En attente de… ») et les **mises en garde** avant une action (validation de
-  « Dépôt / Retrait » `.bank-commit-warning`, paiement par une sauvegarde, suppression du compte), en phrases courtes.
+  « Transfert » `.bank-commit-warning`, paiement par une sauvegarde, suppression du compte), en phrases courtes.
 - **Le « ? »** : 1rem, contour fin, gris un peu transparent, orange au survol (`app.css`, « Infobulle d'aide »). La
   bulle s'ouvre d'un clic, se referme d'un clic à côté ou avec Échap (une seule ouverte) ; `wwwroot/js/app.js` la décale
   par `left` si elle dépasse de l'écran (pas par `translate` : la position d'avant compterait dans la largeur à

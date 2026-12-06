@@ -609,7 +609,7 @@ public sealed class CobblemonTests : IDisposable
         Assert.Equal(64, CobblemonSave.FolderFileName(new string('a', 200)).Length);
     }
 
-    // ---------- « Dépôt / Retrait » ----------
+    // ---------- « Transfert » ----------
 
     [Fact]
     public void Session_DepositsAndWithdraws_InMinecraft()

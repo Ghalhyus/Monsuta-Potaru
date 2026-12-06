@@ -19,6 +19,20 @@ Node (`MonsutaPotaru.Tests/js/*.test.mjs`, `node --test`), lancés par `ParcJsTe
 `exemple-blanc2.sav` est une sauvegarde de test (Pikachu + Évoli) pour essayer le site sans vraie partie.
 Pour la régénérer : `MONSUTA_POTARU_SAMPLE_OUT=chemin/fichier.sav dotnet test`.
 
+**Sauvegardes Switch fabriquées** (`MonsutaPotaru.Tests/SwitchSaves.cs`, 2026-12-06) : pas de vraie sauvegarde
+Écarlate / Violet, Épée / Bouclier ni Légendes Arceus (une Switch non modifiée ne les donne pas). Les sauvegardes vides de
+PKHeX ne sont pas reconnues une fois écrites : tous leurs blocs sont sans type (`SCTypeCode.None`, illisibles par
+`SwishCrypto.Decrypt`), et `SaveUtil` ne reconnaît que les **tailles exactes** des vraies versions (`SIZE_G9_…`,
+`SIZE_G8SWSH_3`, `SIZE_G8LA_1`). `SwitchSaves` type chaque bloc d'après sa taille (0 → booléen, 1/2/4/8 → entier,
+sinon objet ; la langue d'Écarlate est un `Int32`), ajoute un bloc de bourrage (clé « MONS ») jusqu'à une taille reconnue,
+vide les équipes de combat (sinon la 1re case de la boîte 1 est protégée), et règle le dresseur. Constructeurs internes
+de `SCBlock` par réflexion (`// NOSONAR`). Diamant Étincelant / Perle Scintillante : `new SAV8BS()` est reconnu tel quel.
+`SwitchSaves.Legal` donne un Pokémon légal d'une vraie rencontre du jeu ; `Illegalities` ce que PKHeX lui reproche. Les
+boîtes d'une sauvegarde vide s'appellent « Box 1 »... Sauvegardes d'exemple (Épée, Diamant Étincelant, Légendes Arceus
+avec 6 Pokémon, le 1er tenant une Super Repousse, le 2e des Restes ; Écarlate vide) :
+`MONSUTA_POTARU_SWITCH_OUT=dossier dotnet test --filter WriteSwitchSamples` écrit `exemple-epee.sav`,
+`exemple-diamant-etincelant.sav`, `exemple-legendes-arceus.sav`, `exemple-ecarlate.sav` (ignorés par Git).
+
 `exemple-platine.sav` est une sauvegarde Platine (dresseur Lucas, 50 000 ₽) avec 50 Pokémon légaux d'espèces différentes,
 tirés des vraies rencontres du jeu, et dans le sac 62 Pokéballs (Poké, Super, Hyper, Master, Luxe et Honor Ball),
 26 médicaments (Potion, Super Potion, Total Soin, Rappel, Huile, Super Bonbon), 23 baies (Ceriz, Oran, Prine,

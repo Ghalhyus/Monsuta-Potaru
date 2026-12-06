@@ -53,7 +53,7 @@ public sealed class BankService(
     StoredSaveService storedSaves)
 {
     /// <summary>
-    /// Pokémon d'un groupe du stockage interne (null : « Stockage interne ») : ceux que « Dépôt / Retrait » peut retirer
+    /// Pokémon d'un groupe du stockage interne (null : « Stockage interne ») : ceux que « Transfert » peut retirer
     /// et que « Mes groupes » déplace.
     /// </summary>
     public async Task<List<BankPokemon>> ListAsync(string ownerId, string? search = null, int? groupId = null)
@@ -416,7 +416,7 @@ public sealed class BankService(
     }
 
     /// <summary>
-    /// Ouvre une sauvegarde stockée (jeu ou monde Minecraft) de ce compte dans « Dépôt / Retrait ». Renvoie le refus à
+    /// Ouvre une sauvegarde stockée (jeu ou monde Minecraft) de ce compte dans « Transfert ». Renvoie le refus à
     /// afficher, ou null si elle est ouverte.
     /// </summary>
     public async Task<string?> OpenAsync(string ownerId, int saveId, SaveSession session)
@@ -429,6 +429,22 @@ public sealed class BankService(
         if (save is null)
             return MissingSaveMessage;
         return session.Open(saveId, save.Version, save.Data, save.FileName, out var error) ? null : error;
+    }
+
+    /// <summary>
+    /// Ouvre une sauvegarde stockée de ce compte comme cible d'un transfert entre générations
+    /// (<see cref="SaveSession.OpenTarget"/>). Renvoie le refus à afficher, ou null si elle est ouverte.
+    /// </summary>
+    public async Task<string?> OpenTargetAsync(string ownerId, int saveId, SaveSession session)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var save = await db.StoredSaves.AsNoTracking()
+            .Where(s => s.Id == saveId && s.OwnerId == ownerId)
+            .Select(s => new { s.Version, s.Data, s.FileName })
+            .FirstOrDefaultAsync();
+        if (save is null)
+            return MissingSaveMessage;
+        return session.OpenTarget(saveId, save.Version, save.Data, save.FileName, out var error) ? null : error;
     }
 
     public const string MissingSaveMessage = "Cette sauvegarde n'est plus dans « Mes sauvegardes ».";
@@ -449,7 +465,9 @@ public sealed class BankService(
     /// au dépôt, <see cref="PendingDeposit.GroupId"/>), les retirés en
     /// sortent, et la sauvegarde stockée ouverte (<see cref="SaveSession.StoredSaveId"/>) est réécrite sur le serveur, avec
     /// la trace « modifiée sur le serveur » (règle anti-copie : à télécharger avant toute mise à jour). Tout se passe dans
-    /// la collection : sa taille ne change pas. Copies de sécurité avant et après. Lève une
+    /// la collection : sa taille ne change pas. Avec des transferts entre générations (<see cref="SaveSession.Target"/>),
+    /// la sauvegarde cible est réécrite elle aussi, dans la même transaction et avec la même trace. Copies de sécurité avant
+    /// et après. Lève une
     /// <see cref="InvalidOperationException"/> au message prêt à afficher si rien n'a pu être enregistré.
     /// </summary>
     public async Task CommitAsync(string ownerId, SaveSession session)
@@ -458,13 +476,15 @@ public sealed class BankService(
             throw new InvalidOperationException("Choisis d'abord une de tes sauvegardes stockées.");
 
         await using var db = await dbFactory.CreateDbContextAsync();
-        var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == ownerId)
-            ?? throw new InvalidOperationException(MissingSaveMessage);
-        if (save.Version != session.StoredVersion)
-            throw new InvalidOperationException(ChangedSaveMessage);
+        var save = await LoadForCommitAsync(db, ownerId, saveId, session.StoredVersion);
+        // Transfert entre générations : la sauvegarde cible est réécrite dans la même transaction.
+        var target = session.Target is { Transfers.Count: > 0 } transfer
+            ? new CommitTarget(transfer, await LoadForCommitAsync(db, ownerId, transfer.StoredSaveId, transfer.StoredVersion))
+            : null;
+        var backup = target is null ? "depot" : "transfert";
 
-        // Copie « avant » écrite avant la transaction : aucune écriture de fichier attendue pendant que la base est verrouillée.
-        await storedSaves.WriteBackupAsync(ownerId, save, "depot-avant");
+        // Copies « avant » écrites avant la transaction : aucune écriture de fichier attendue pendant que la base est verrouillée.
+        await BackupAsync(ownerId, $"{backup}-avant", save, target);
         await using var tx = await db.Database.BeginTransactionAsync();
 
         // Un Pokémon déjà au stockage interne ne peut pas y entrer une seconde fois : une sauvegarde stockée n'en contient
@@ -475,6 +495,52 @@ public sealed class BankService(
         await DeleteWithdrawalsAsync(db, ownerId, session);
 
         var now = DateTime.UtcNow;
+        await AddDepositsAsync(db, ownerId, session, now);
+        var newData = session.WriteStored();
+        if (session.Minecraft is { } world)
+            await storedSaves.ApplyServerWorldVersionAsync(db, save, world, newData, m => m.PokemonMoved = true, now);
+        else
+            await storedSaves.ApplyServerVersionAsync(db, save, session.Save!, newData, m => m.PokemonMoved = true, now);
+        var targetData = target?.Session.Write();
+        if (target is not null && targetData is not null)
+            await storedSaves.ApplyServerVersionAsync(db, target.Save, target.Session.Save, targetData, m => m.PokemonMoved = true, now);
+        try
+        {
+            await db.SaveChangesAsync(); // jeton de concurrence : échoue si une sauvegarde a changé depuis sa lecture
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException(ChangedSaveMessage);
+        }
+        await tx.CommitAsync();
+        await BackupAsync(ownerId, $"{backup}-apres", save, target); // après la transaction : la base n'attend pas le disque
+
+        if (logger.IsEnabled(LogLevel.Information))
+            logger.LogInformation("Utilisateur {User} : {Deposits} dépôt(s), {Withdrawals} retrait(s), {Transfers} transfert(s), sauvegarde {Save}.",
+                ownerId, session.Deposits.Count, session.Withdrawals.Count, target?.Session.Transfers.Count ?? 0, saveId);
+
+        if (target is not null && targetData is not null)
+            session.MarkCommitted(newData, save.Version, targetData, target.Save.Version);
+        else
+            session.MarkCommitted(newData, save.Version);
+    }
+
+    /// <summary>Sauvegarde cible d'un transfert entre générations : ses boîtes en mémoire et sa ligne en base.</summary>
+    private sealed record CommitTarget(TransferTarget Session, StoredSave Save);
+
+    /// <summary>Copies de sécurité de la sauvegarde ouverte et, pour un transfert, de la sauvegarde cible.</summary>
+    private async Task BackupAsync(string ownerId, string suffix, StoredSave save, CommitTarget? target)
+    {
+        await storedSaves.WriteBackupAsync(ownerId, save, suffix);
+        if (target is not null)
+            await storedSaves.WriteBackupAsync(ownerId, target.Save, suffix);
+    }
+
+    /// <summary>Les Pokémon déposés entrent au stockage interne, chacun dans le groupe noté à son dépôt.</summary>
+    private async Task AddDepositsAsync(ApplicationDbContext db, string ownerId, SaveSession session, DateTime now)
+    {
+        if (session.Deposits.Count == 0)
+            return;
         var accountName = session.Minecraft is null ? ""
             : await db.Users.Where(u => u.Id == ownerId).Select(u => u.UserName).FirstOrDefaultAsync() ?? "";
         foreach (var d in session.Deposits)
@@ -485,28 +551,19 @@ public sealed class BankService(
             entry.StorageGroupId = d.GroupId;
             db.BankPokemon.Add(entry);
         }
+    }
 
-        var newData = session.WriteStored();
-        if (session.Minecraft is { } world)
-            await storedSaves.ApplyServerWorldVersionAsync(db, save, world, newData, m => m.PokemonMoved = true, now);
-        else
-            await storedSaves.ApplyServerVersionAsync(db, save, session.Save!, newData, m => m.PokemonMoved = true, now);
-        try
-        {
-            await db.SaveChangesAsync(); // jeton de concurrence : échoue si la sauvegarde a changé depuis sa lecture
-        }
-        catch (DbUpdateConcurrencyException)
-        {
+    /// <summary>
+    /// La sauvegarde stockée du joueur à réécrire, suivie par EF ; refus si elle a disparu ou changé depuis son ouverture
+    /// (<paramref name="openedVersion"/>).
+    /// </summary>
+    private static async Task<StoredSave> LoadForCommitAsync(ApplicationDbContext db, string ownerId, int saveId, int openedVersion)
+    {
+        var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == ownerId)
+            ?? throw new InvalidOperationException(MissingSaveMessage);
+        if (save.Version != openedVersion)
             throw new InvalidOperationException(ChangedSaveMessage);
-        }
-        await tx.CommitAsync();
-        await storedSaves.WriteBackupAsync(ownerId, save, "depot-apres"); // après la transaction : la base n'attend pas le disque
-
-        if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Utilisateur {User} : {Deposits} dépôt(s), {Withdrawals} retrait(s), sauvegarde {Save}.",
-                ownerId, session.Deposits.Count, session.Withdrawals.Count, saveId);
-
-        session.MarkCommitted(newData, save.Version);
+        return save;
     }
 
     /// <summary>Dossier des copies de sécurité d'un utilisateur (créé au besoin).</summary>

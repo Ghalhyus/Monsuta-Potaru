@@ -1,0 +1,188 @@
+using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+using MonsutaPotaru.Components.Pages;
+using MonsutaPotaru.Services;
+using PKHeX.Core;
+
+namespace MonsutaPotaru.Tests;
+
+/// <summary>
+/// Page « Transfert », transfert entre générations : choix d'une sauvegarde Écarlate comme cible à la place du stockage
+/// interne (seulement depuis une sauvegarde de 8e génération), Pokémon glissés ou « Transférer (N) », Pokémon grisés,
+/// confirmation, validation qui réécrit les deux sauvegardes. Sauvegardes Switch fabriquées : <see cref="SwitchSaves"/>.
+/// </summary>
+public sealed class TransferPageTests : PageTestContext
+{
+    private const int SuperRepel = 76;
+    private const ushort Chimchar = 390, Ponyta = 77;
+
+    /// <summary>
+    /// Stocke Diamant Étincelant (Ouisticram tenant une Super Repousse, Ponyta absent d'Écarlate, Ouisticram) et Écarlate,
+    /// puis ouvre Diamant Étincelant dans la page.
+    /// </summary>
+    private async Task<(IRenderedComponent<Bank> Cut, int SourceId, int TargetId)> RenderPair()
+    {
+        var bd = SwitchSaves.BrilliantDiamond();
+        var first = SwitchSaves.Legal(bd, Chimchar);
+        first.HeldItem = SuperRepel;
+        first.RefreshChecksum();
+        bd.SetBoxSlotAtIndex(first, 0, 0);
+        bd.SetBoxSlotAtIndex(SwitchSaves.Legal(bd, Ponyta), 0, 1);
+        bd.SetBoxSlotAtIndex(SwitchSaves.Legal(bd, Chimchar), 0, 2);
+        Assert.True((await StoredSaves.AddAsync("sacha", "de.sav", SwitchSaves.File(bd))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "ecarlate.sav", SwitchSaves.File(SwitchSaves.Scarlet()))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "diamant");
+        cut.WaitForText("Sauvegarde ouverte");
+        return (cut, Db.StoredSaveId("sacha", "de.sav"), Db.StoredSaveId("sacha", "ecarlate.sav"));
+    }
+
+    private static async Task Choose(IRenderedComponent<Bank> cut, string text)
+    {
+        await cut.Find("#bank-save").FocusInAsync(new());
+        await cut.Find("#bank-save").InputAsync(new() { Value = text });
+        await cut.Find(".save-combobox-list [role=option]").MouseDownAsync(new());
+    }
+
+    private static Task ChooseTarget(IRenderedComponent<Bank> cut, int? id) =>
+        cut.Find("#bank-target").ChangeAsync(new ChangeEventArgs { Value = id?.ToString() ?? "" });
+
+    private static IReadOnlyList<AngleSharp.Dom.IElement> SaveSlots(IRenderedComponent<Bank> cut) =>
+        cut.FindAll(".row > section:first-child .box-grid .slot");
+
+    private static IReadOnlyList<AngleSharp.Dom.IElement> TargetSlots(IRenderedComponent<Bank> cut) =>
+        cut.FindAll(".transfer-target-grid .slot");
+
+    [Fact]
+    public async Task TargetChoice_OnlyScarletFromAnEighthGenerationSave()
+    {
+        var (cut, _, targetId) = await RenderPair();
+
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Equal(["Stockage interne", "Écarlate — Ghal · ecarlate.sav (8G → 9G)"], options);
+        Assert.Contains(cut.FindAll("#bank-target option"), o => o.GetAttribute("value") == targetId.ToString());
+
+        // Ouverte depuis Écarlate : aucune cible (rien de plus récent pris en charge), le stockage interne comme avant.
+        await Choose(cut, "ecarlate");
+        cut.WaitForText("Sauvegarde ouverte : Écarlate");
+        Assert.Empty(cut.FindAll("#bank-target"));
+        Assert.Contains("Stockage interne", cut.Find(".bank-zone").TextContent);
+    }
+
+    [Fact]
+    public async Task ChoosingTarget_ShowsItsBoxes_GreysWhatCannotGo()
+    {
+        var (cut, _, targetId) = await RenderPair();
+
+        await ChooseTarget(cut, targetId);
+
+        cut.WaitForText("Sauvegarde cible : Écarlate — Ghal.");
+        Assert.Contains("Sauvegarde cible", cut.Find(".bank-zone").TextContent);
+        Assert.Equal(30, TargetSlots(cut).Count);
+        Assert.EndsWith($"cible={targetId}", Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.Contains("⇄ Transférer (0)", cut.Text());
+
+        // Ponyta n'existe pas dans Écarlate : grisé, un clic donne la raison.
+        Assert.Contains("locked", SaveSlots(cut)[1].ClassList);
+        Assert.DoesNotContain("locked", SaveSlots(cut)[0].ClassList);
+        await SaveSlots(cut)[1].ClickAsync(new());
+        cut.WaitForText($"Ponyta : {SaveSession.SpeciesAbsentRefusal}");
+
+        // « Tout sélectionner » le saute.
+        await cut.Click("Tout sélectionner");
+        cut.WaitForText("⇄ Transférer (2)");
+
+        // Retour au stockage interne.
+        await ChooseTarget(cut, null);
+        cut.WaitForText("Cible : le stockage interne.");
+        Assert.Empty(TargetSlots(cut));
+        Assert.DoesNotContain("locked", SaveSlots(cut)[1].ClassList);
+    }
+
+    [Fact]
+    public async Task Transfer_ThenConfirm_RewritesBothSaves()
+    {
+        var (cut, sourceId, targetId) = await RenderPair();
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible");
+
+        // Glissé de la case 1 vers la case 3 de la cible.
+        await SaveSlots(cut)[0].DragStartAsync(new());
+        await TargetSlots(cut)[2].DropAsync(new());
+        cut.WaitForText("Transfert ajouté aux modifications en attente (Box 1, case 3)."); // « Box 1 » : nom de la sauvegarde vide de PKHeX
+        Assert.Contains("⇄ Transférés (1)", cut.Text());
+        var pending = Assert.Single(cut.FindAll(".pending-item .slot"));
+        Assert.Equal("Ouisticram N.", pending.GetAttribute("title")![..13]);
+        Assert.Contains("(8G → 9G, Box 1, case 3)", pending.GetAttribute("title"));
+        Assert.Contains("pending", TargetSlots(cut)[2].ClassList);
+        Assert.True(cut.Find("#bank-target").HasAttribute("disabled"));
+        Assert.Contains("La validation modifie tes deux sauvegardes sur le serveur.", cut.Find(".bank-commit-warning").TextContent);
+
+        // « Valider » demande d'abord confirmation ; « Annuler » ne change rien.
+        await cut.Click("Valider");
+        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        Assert.Contains("Transférer 1 Pokémon vers Écarlate ?", dialog);
+        Assert.Contains("il ne pourra plus revenir dans un jeu de 8G", dialog);
+        Assert.Contains("Objet rendu à ton sac : Super Repousse", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-secondary"); // « Annuler »
+        Assert.Empty(cut.FindAll(".transfer-confirm"));
+        Assert.Single(cut.FindAll(".pending-item .slot"));
+
+        await cut.Click("Valider");
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer » (le bouton de la barre de la boîte porte aussi ce mot)
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur. Télécharge-les et remplace celles de tes jeux avant de rejouer.");
+        Assert.Empty(cut.FindAll(".pending-item .slot"));
+
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var scarlet));
+        var arrived = scarlet!.GetBoxSlotAtIndex(0, 2);
+        Assert.Equal(Chimchar, arrived.Species);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(sourceId), out var bd));
+        Assert.Equal(0, bd!.GetBoxSlotAtIndex(0, 0).Species);
+        Assert.Equal(1, SaveBag.ReadItems(bd, BagPlace.Bag)[SuperRepel]);
+
+        // Un bouton par sauvegarde modifiée.
+        await cut.Click("Télécharger « Écarlate — Ghal »");
+        var download = Assert.Single(JSInterop.Invocations, i => i.Identifier == "downloadFileFromStream");
+        Assert.Equal("ecarlate.sav", download.Arguments[0]);
+        Assert.Single(cut.Buttons("Télécharger « Diamant Étincelant — Ghal »"));
+    }
+
+    [Fact]
+    public async Task TransferButton_ThenUndo_PutsPokemonBack()
+    {
+        var (cut, _, targetId) = await RenderPair();
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible");
+
+        await SaveSlots(cut)[2].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente (Box 1, case 1).");
+        Assert.Equal("", SaveSlots(cut)[2].GetAttribute("title"));
+        Assert.StartsWith("Ouisticram", TargetSlots(cut)[0].GetAttribute("title"));
+
+        await cut.Find(".pending-undo").ClickAsync(new());
+        Assert.Empty(cut.FindAll(".pending-item .slot"));
+        Assert.StartsWith("Ouisticram", SaveSlots(cut)[2].GetAttribute("title"));
+        Assert.Equal("", TargetSlots(cut)[0].GetAttribute("title"));
+        Assert.False(cut.Find("#bank-target").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public async Task TargetInAddress_ReopenedWithTheSave()
+    {
+        var (cut, sourceId, targetId) = await RenderPair();
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible");
+
+        // Même circuit, page rouverte (lien, retour) : la cible revient avec la sauvegarde, et reste dans l'adresse.
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo(navigation.GetUriWithQueryParameters("transfert",
+            new Dictionary<string, object?> { ["sauvegarde"] = sourceId, ["cible"] = targetId }));
+        var again = Render<Bank>();
+        again.WaitForAssertion(() => Assert.Equal(30, TargetSlots(again).Count));
+        Assert.Equal(targetId.ToString(), again.Find("#bank-target").GetAttribute("value"));
+        Assert.EndsWith($"cible={targetId}", navigation.Uri);
+    }
+}

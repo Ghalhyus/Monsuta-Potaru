@@ -41,7 +41,7 @@ public sealed class TestDatabase : IDisposable
 
     /// <summary>
     /// Stocke ce fichier (sauvegarde de jeu ou zip d'un monde) dans « Mes sauvegardes » de <paramref name="owner"/>, puis
-    /// l'ouvre comme dans « Dépôt / Retrait ».
+    /// l'ouvre comme dans « Transfert ».
     /// </summary>
     public async Task<SaveSession> OpenStoredAsync(string owner, string fileName, byte[] data)
     {

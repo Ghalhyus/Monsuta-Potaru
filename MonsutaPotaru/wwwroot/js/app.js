@@ -105,7 +105,7 @@ window.downloadFileFromStream = async (fileName, streamRef) => {
     URL.revokeObjectURL(url);
 };
 
-// Dossier d'un monde Minecraft choisi dans le navigateur (« Dépôt / Retrait », « Mes sauvegardes » : composant
+// Dossier d'un monde Minecraft choisi dans le navigateur (« Transfert », « Mes sauvegardes » : composant
 // WorldFolderPicker). Le navigateur donne à la page tous les fichiers du dossier choisi ; seuls ceux dont le site a
 // besoin sont ouverts et envoyés : level.dat, l'équipe et le PC (pokemon/...), les statistiques, les succès et le
 // Pokédex (pokedex/...) du joueur, sa progression dans le livre de quêtes (ftbquests/...) et les groupes FTB (ftbteams/party/...). Les autres

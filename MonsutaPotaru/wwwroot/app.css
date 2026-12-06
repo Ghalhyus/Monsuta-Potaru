@@ -169,14 +169,14 @@ h1:focus {
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    user-select: none; /* un double clic (fiche, « Dépôt / Retrait ») ne surligne pas la case */
+    user-select: none; /* un double clic (fiche, « Transfert ») ne surligne pas la case */
 }
 .slot:hover:not(.empty) { background: rgba(255, 255, 255, .85); }
 .slot:focus-visible { outline: 2px solid #ff6b00; outline-offset: -2px; }
 .slot.empty { background: rgba(255, 255, 255, .25); cursor: default; }
 .slot.selected { border-color: #ff6b00; background: #fff; }
 .slot.pending { outline: 2px dashed #f0ad4e; outline-offset: -4px; }
-/* Case verrouillée (parc : pas de sprites ou paysage qui refuse ; « Dépôt / Retrait » : case bloquée) : Pokémon grisé et pâle. */
+/* Case verrouillée (parc : pas de sprites ou paysage qui refuse ; « Transfert » : case bloquée) : Pokémon grisé et pâle. */
 .slot.locked, .slot.locked:hover { background: rgba(0, 0, 0, .15); cursor: not-allowed; }
 .slot.locked img { filter: grayscale(1); opacity: .45; }
 .slot.locked .lvl, .slot.locked .shiny, .slot.locked .marker { opacity: .6; }
@@ -243,7 +243,7 @@ h1:focus {
 }
 
 /* ---------- Sélection multiple ---------- */
-/* « Dépôt / Retrait » : Pokémon déposés ou retirés en attente, « × » dans le coin pour annuler. */
+/* « Transfert » : Pokémon déposés ou retirés en attente, « × » dans le coin pour annuler. */
 .pending-grid { grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); }
 .pending-item { position: relative; }
 .pending-undo {
@@ -356,7 +356,7 @@ h1:focus {
     gap: 4px;
     padding-bottom: 4px; /* dans la ligne (et non en marge) pour que Virtualize mesure la bonne hauteur */
 }
-/* Survol (« Ma collection » et boîtes de « Dépôt / Retrait ») : la case sous la souris ressort (fond blanc, contour à la
+/* Survol (« Ma collection » et boîtes de « Transfert ») : la case sous la souris ressort (fond blanc, contour à la
    couleur du thème), pour ne pas s'y perdre dans une grande grille ; la case choisie et le dossier ouvert gardent leur
    propre contour, une case verrouillée ou en cours de glissement ne change pas. */
 :is(.collection, .box-grid) .slot:hover:not(.empty, .selected, .open, .locked, .dragging) {

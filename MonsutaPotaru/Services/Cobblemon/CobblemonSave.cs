@@ -23,7 +23,7 @@ namespace MonsutaPotaru.Services;
 /// </summary>
 public sealed partial class CobblemonSave
 {
-    /// <summary>Nom affiché du jeu (badge de « Dépôt / Retrait », « Mes sauvegardes », jeu d'origine dans « Ma collection »).</summary>
+    /// <summary>Nom affiché du jeu (badge de « Transfert », « Mes sauvegardes », jeu d'origine dans « Ma collection »).</summary>
     public const string GameName = "All the Mons";
 
     /// <summary>Début de l'identité d'un monde stocké (<see cref="Data.StoredSave.IdentityKey"/>) : le distingue des jeux.</summary>

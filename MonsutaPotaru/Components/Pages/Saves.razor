@@ -21,7 +21,7 @@
         <p>Les Pokémon d'une sauvegarde stockée apparaissent dans « Ma collection » en lecture seule (💾).</p>
         <ul>
             <li>Ils ne peuvent pas être transférés.</li>
-            <li>La sauvegarde est refusée dans « Dépôt / Retrait » tant qu'elle est stockée.</li>
+            <li>La sauvegarde est refusée dans « Transfert » tant qu'elle est stockée.</li>
         </ul>
         <p>Tous les jeux lus par PKHeX sont acceptés.</p>
         <p>Seuls Noir 2 / Blanc 2 ont été testés.</p>
@@ -134,12 +134,12 @@ else
                         {
                             <text>Le dossier <code>pokemon</code> du monde va être <strong>téléchargé sur ton appareil</strong> (zip à
                             décompresser dans le dossier du monde, Minecraft fermé), puis le monde sera retiré du serveur avec ses
-                            @s.PokemonCount Pokémon. Tu pourras ensuite l'utiliser dans « Dépôt / Retrait ».</text>
+                            @s.PokemonCount Pokémon. Tu pourras ensuite l'utiliser dans « Transfert ».</text>
                         }
                         else
                         {
                             <text>La sauvegarde va être <strong>téléchargée sur ton appareil</strong>, puis retirée du serveur avec ses
-                            @s.PokemonCount Pokémon. Tu pourras ensuite l'utiliser dans « Dépôt / Retrait ».</text>
+                            @s.PokemonCount Pokémon. Tu pourras ensuite l'utiliser dans « Transfert ».</text>
                         }
                         @if (livingDexBySave.TryGetValue(s.Id, out var dexName))
                         {

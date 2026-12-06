@@ -22,6 +22,18 @@ Pour les sacs, objets et CT : `inventaire.md`.
   marque absents à tort les motifs d'événement de Prismillon (18, 19) et l'Arceus « ??? » de la 4e. Une espèce absente
   de Let's Go ou de Légendes Arceus est déjà refusée à la conversion (`IncompatibleSpecies`) ; la conversion PK7 → PK8
   retire l'objet tenu que le jeu ne connaît pas. Garde-fou : `RealSavesTests.EveryPokemonOfTheGame_CanGoBackIntoIt`.
+- **Conversion vers un jeu relié à HOME** (`EntityConverter`, vérifié le 2026-12-06 sur PKHeX 26.10.18) : elle **retire
+  toujours l'objet tenu** (PB8 / PK8 / PA8 → PK9, mais aussi PK7 → PK8), et ne pose pas de **traceur HOME** : PKHeX juge
+  alors illégal un Pokémon légal (`TransferTrackerMissing`, plus `TransferHandlerFlagRequired` tant qu'il n'est pas rangé
+  dans une sauvegarde : `SetBoxSlotAtIndex` note le dresseur actuel). Pour 8G → Écarlate / Violet, `GenerationTransfer`
+  pose le traceur et remet l'objet (voir `collection.md`, « Transfert entre générations ») ; PK7 → PK8 perd encore son
+  objet sans le dire (à traiter à son tour). Ses **attaques** ne suivent pas de règle régulière : parfois seules les
+  interdites partent (Rongourmand), parfois tout le jeu est remplacé par les dernières attaques apprises par niveau, même
+  valides (Pikachu d'Épée perdait Vive-Attaque). `GenerationTransfer.KeepValidMoves` refait le tri : la validité de
+  chaque attaque se lit dans `new LegalityAnalysis(pk).Info.Moves[i].Valid`, sur le Pokémon converti avec ses attaques
+  d'origine.
+- Une espèce absente du jeu cible fait répondre `IncompatibleSpecies` à `EntityConverter` : `SaveSession.Convert` le
+  traduit en « Cette espèce n'existe pas dans ce jeu. ».
 
 ## Noire 2 / Blanche 2 : règles en bref
 

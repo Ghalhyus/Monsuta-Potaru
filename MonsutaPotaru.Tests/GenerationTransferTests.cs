@@ -1,0 +1,427 @@
+using Microsoft.EntityFrameworkCore;
+using MonsutaPotaru.Services;
+using PKHeX.Core;
+
+namespace MonsutaPotaru.Tests;
+
+/// <summary>
+/// Transfert de la 8e génération (Épée, Diamant Étincelant, Légendes Arceus) vers Écarlate / Violet, fait comme Pokémon
+/// HOME : le Pokémon arrive légal pour PKHeX (traceur HOME, dresseur actuel). Retrait du stockage interne, sauvegarde
+/// cible de « Transfert » (objet tenu gardé ou rendu au sac), validation qui réécrit les deux sauvegardes.
+/// Sauvegardes Switch fabriquées : <see cref="SwitchSaves"/>.
+/// </summary>
+public sealed class GenerationTransferTests : IDisposable
+{
+    private const int SuperRepel = 76, Leftovers = 234;
+    private const ushort Chimchar = 390, Skwovet = 819, Pikachu = 25, Ponyta = 77;
+
+    private readonly TestDatabase _db = new("sacha", "ondine");
+
+    public void Dispose() => _db.Dispose();
+
+    /// <summary>Une sauvegarde de chaque jeu de 8e génération, et une espèce qu'on y attrape et qui existe dans Écarlate.</summary>
+    private static (SaveFile Save, ushort Species) Source(string game) => game switch
+    {
+        "Épée" => (SwitchSaves.Sword(), Skwovet),
+        "Légendes Arceus" => (SwitchSaves.Arceus(), Pikachu),
+        _ => (SwitchSaves.BrilliantDiamond(), Chimchar),
+    };
+
+    // ---------- Sauvegardes d'exemple ----------
+
+    /// <summary>
+    /// Écrit les sauvegardes Switch d'exemple dans le dossier donné, pour essayer « Transfert » sans vraie partie :
+    /// <c>MONSUTA_POTARU_SWITCH_OUT=dossier dotnet test</c>. Épée, Diamant Étincelant et Légendes Arceus ont chacune des
+    /// Pokémon légaux (le premier tient une Super Repousse, absente d'Écarlate, le deuxième des Restes) ; Écarlate est vide.
+    /// </summary>
+    [Fact]
+    public void WriteSwitchSamples_WhenRequested()
+    {
+        var folder = Environment.GetEnvironmentVariable("MONSUTA_POTARU_SWITCH_OUT");
+        if (string.IsNullOrEmpty(folder))
+            return;
+        Directory.CreateDirectory(folder);
+        var samples = new (string File, SaveFile Save, ushort[] Species)[]
+        {
+            ("exemple-epee.sav", SwitchSaves.Sword(), [819, 831, 821, 843, 133, 25]),
+            ("exemple-diamant-etincelant.sav", SwitchSaves.BrilliantDiamond(), [390, 393, 387, 77, 396, 399]),
+            ("exemple-legendes-arceus.sav", SwitchSaves.Arceus(), [25, 399, 403, 722, 155, 501]),
+        };
+        foreach (var (file, save, species) in samples)
+        {
+            var slot = 0;
+            foreach (var pk in species.Select(s => TryLegal(save, s)).OfType<PKM>())
+            {
+                if (slot < 2)
+                    Holding(pk, slot == 0 ? SuperRepel : Leftovers);
+                save.SetBoxSlotAtIndex(pk, 0, slot++);
+            }
+            File.WriteAllBytes(Path.Combine(folder, file), SwitchSaves.File(save));
+        }
+        File.WriteAllBytes(Path.Combine(folder, "exemple-ecarlate.sav"), SwitchSaves.File(SwitchSaves.Scarlet()));
+        Assert.All(samples.Select(s => s.File).Append("exemple-ecarlate.sav"), f => Assert.True(File.Exists(Path.Combine(folder, f))));
+    }
+
+    /// <summary>Un Pokémon légal de cette espèce attrapé dans ce jeu, ou null si PKHeX n'y trouve aucune rencontre.</summary>
+    private static PKM? TryLegal(SaveFile save, ushort species)
+    {
+        try
+        {
+            return SwitchSaves.Legal(save, species);
+        }
+        catch (InvalidOperationException)
+        {
+            return null; // aucune rencontre de cette espèce dans ce jeu
+        }
+    }
+
+    // ---------- Conversion (retrait, GTS) ----------
+
+    [Theory]
+    [InlineData("Diamant Étincelant")]
+    [InlineData("Épée")]
+    [InlineData("Légendes Arceus")]
+    public void Withdrawal_IntoScarlet_StaysLegal(string game)
+    {
+        var (source, species) = Source(game);
+        var pk = SwitchSaves.Legal(source, species);
+        var scarlet = SwitchSaves.Scarlet();
+
+        var converted = SaveSession.PrepareFor(scarlet, pk, out var error);
+        Assert.True(converted is not null, error);
+        scarlet.SetBoxSlotAtIndex(converted, 0, 0);
+
+        var arrived = scarlet.GetBoxSlotAtIndex(0, 0);
+        Assert.IsType<PK9>(arrived);
+        Assert.Equal(species, arrived.Species);
+        Assert.NotEqual(0ul, ((IHomeTrack)arrived).Tracker);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+    }
+
+    [Fact]
+    public void Withdrawal_KeepsTrackerOfPokemonAlreadyThroughHome()
+    {
+        var pk = SwitchSaves.Legal(SwitchSaves.BrilliantDiamond(), Chimchar);
+        ((IHomeTrack)pk).Tracker = 0x1234;
+
+        var converted = SaveSession.PrepareFor(SwitchSaves.Scarlet(), pk, out var error);
+
+        Assert.True(converted is not null, error);
+        Assert.Equal(0x1234ul, ((IHomeTrack)converted).Tracker);
+    }
+
+    [Fact]
+    public void Withdrawal_KeepsItemKnownByScarlet_RefusesUnknownOne()
+    {
+        // La conversion de PKHeX retire toujours l'objet : il est remis s'il existe dans Écarlate, sinon le retrait est
+        // refusé (le Pokémon du stockage interne n'a pas de sac où le rendre).
+        var bd = SwitchSaves.BrilliantDiamond();
+
+        var kept = SaveSession.PrepareFor(SwitchSaves.Scarlet(), Holding(SwitchSaves.Legal(bd, Chimchar), Leftovers), out var error);
+        Assert.True(kept is not null, error);
+        Assert.Equal(Leftovers, kept.HeldItem);
+
+        Assert.Null(SaveSession.PrepareFor(SwitchSaves.Scarlet(), Holding(SwitchSaves.Legal(bd, Chimchar), SuperRepel), out error));
+        Assert.Equal("Objet tenu absent de ce jeu : Super Repousse.", error);
+    }
+
+    /// <summary>Pikachu légal d'Épée, avec ces attaques à la place des siennes.</summary>
+    private static PKM SwordPikachu(params ushort[] moves)
+    {
+        var pk = SwitchSaves.Legal(SwitchSaves.Sword(), Pikachu);
+        pk.SetMoves(moves);
+        pk.HealPP();
+        pk.RefreshChecksum();
+        return pk;
+    }
+
+    /// <summary>Le Pokémon converti, rangé dans une Écarlate puis relu (dresseur actuel noté, comme au retrait).</summary>
+    private static PKM IntoScarlet(PKM pk)
+    {
+        var scarlet = SwitchSaves.Scarlet();
+        var converted = SaveSession.PrepareFor(scarlet, pk, out var error);
+        Assert.True(converted is not null, error);
+        scarlet.SetBoxSlotAtIndex(converted, 0, 0);
+        return scarlet.GetBoxSlotAtIndex(0, 0);
+    }
+
+    private static ushort[] Moves(PKM pk) => [.. new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 }.Where(m => m != 0)];
+
+    private const ushort Growl = 45, QuickAttack = 98, ThunderWave = 86, DoubleTeam = 104, Toxic = 92, Peck = 64;
+
+    [Fact]
+    public void Moves_AllValidInScarlet_AreAllKept()
+    {
+        // PKHeX seul remplaçait Vive-Attaque, pourtant valide dans Écarlate.
+        var arrived = IntoScarlet(SwordPikachu(Growl, QuickAttack, ThunderWave, DoubleTeam));
+
+        Assert.Equal([Growl, QuickAttack, ThunderWave, DoubleTeam], Moves(arrived));
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+    }
+
+    [Fact]
+    public void Moves_OnlyForbiddenOnesAreRemoved()
+    {
+        // Toxik n'existe pas dans Écarlate, Picpic y existe mais Pikachu ne l'apprend pas : seules elles partent.
+        var arrived = IntoScarlet(SwordPikachu(Toxic, Growl, Peck, QuickAttack));
+
+        Assert.Equal([Growl, QuickAttack], Moves(arrived));
+        Assert.Equal(arrived.GetMovePP(Growl, arrived.Move1_PPUps), arrived.Move1_PP);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+    }
+
+    [Fact]
+    public void Moves_NoneLeft_TakesTheLevelUpMoves()
+    {
+        var arrived = IntoScarlet(SwordPikachu(Toxic));
+
+        Assert.NotEmpty(Moves(arrived));
+        Assert.DoesNotContain(Toxic, Moves(arrived));
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+    }
+
+    [Fact]
+    public void Withdrawal_SpeciesAbsentFromScarlet_RefusedInFrench()
+    {
+        var ponyta = SwitchSaves.Legal(SwitchSaves.BrilliantDiamond(), Ponyta);
+
+        Assert.Null(SaveSession.PrepareFor(SwitchSaves.Scarlet(), ponyta, out var error));
+        Assert.Equal(SaveSession.SpeciesAbsentRefusal, error);
+    }
+
+    [Fact]
+    public void Withdrawal_IntoSwordFromUltraSun_GetsNoTracker()
+    {
+        // Seul le transfert de la 8e vers la 9e génération est pris en charge : les autres conversions restent celles de PKHeX.
+        var pk = new PK7 { Species = Pikachu, CurrentLevel = 20, Move1 = 84, Version = GameVersion.US };
+
+        var converted = SaveSession.PrepareFor(SwitchSaves.Sword(), pk, out var error);
+
+        Assert.True(converted is not null, error);
+        Assert.Equal(0ul, ((IHomeTrack)converted).Tracker);
+    }
+
+    [Fact]
+    public void InternalTrade_IntoScarlet_GetsTracker()
+    {
+        var pk = SwitchSaves.Legal(SwitchSaves.Sword(), Skwovet);
+
+        var converted = TradeService.ConvertFor(pk, SwitchSaves.Scarlet());
+
+        Assert.NotNull(converted);
+        Assert.NotEqual(0ul, ((IHomeTrack)converted).Tracker);
+        Assert.Null(TradeService.ConvertFor(Holding(SwitchSaves.Legal(SwitchSaves.Sword(), Skwovet), SuperRepel), SwitchSaves.Scarlet()));
+    }
+
+    // ---------- Sauvegarde cible ----------
+
+    /// <summary>Ouvre <paramref name="source"/> (avec <paramref name="pokemon"/> dans ses premières cases) et choisit la cible.</summary>
+    private static SaveSession OpenPair(SaveFile source, SaveFile target, params PKM[] pokemon)
+    {
+        for (int i = 0; i < pokemon.Length; i++)
+            source.SetBoxSlotAtIndex(pokemon[i], 0, i);
+        var session = new SaveSession();
+        Assert.True(session.TryLoad(SwitchSaves.File(source), "source", out var error), error);
+        Assert.True(session.OpenTarget(99, 1, SwitchSaves.File(target), "cible", out error), error);
+        return session;
+    }
+
+    private static PKM Holding(PKM pk, int item)
+    {
+        pk.HeldItem = item;
+        pk.RefreshChecksum();
+        return pk;
+    }
+
+    [Theory]
+    [InlineData("Diamant Étincelant")]
+    [InlineData("Épée")]
+    [InlineData("Légendes Arceus")]
+    public void Transfer_MovesPokemonIntoScarletBox_Legal(string game)
+    {
+        var (source, species) = Source(game);
+        var session = OpenPair(source, SwitchSaves.Scarlet(), SwitchSaves.Legal(source, species));
+
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+
+        Assert.Null(session.GetSlot(0, 0));
+        var target = session.Target!;
+        var arrived = target.GetSlot(0, 0)!;
+        Assert.Equal(species, arrived.Species);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+        var pending = Assert.Single(target.Transfers);
+        Assert.Equal((0, 0, 0, 0), (pending.FromBox, pending.FromSlot, pending.Box, pending.Slot));
+        Assert.True(session.HasChanges);
+
+        // Le fichier écrit garde le Pokémon, toujours légal une fois relu.
+        Assert.True(SaveUtil.TryGetSaveFile(target.Write(), out var reread));
+        Assert.Empty(SwitchSaves.Illegalities(reread!.GetBoxSlotAtIndex(0, 0)));
+    }
+
+    [Fact]
+    public void Transfer_ToChosenSlot_RefusedWhenOccupied()
+    {
+        var bd = SwitchSaves.BrilliantDiamond();
+        var scarlet = SwitchSaves.Scarlet();
+        scarlet.SetBoxSlotAtIndex(new PK9 { Species = Pikachu, CurrentLevel = 5 }, 1, 3);
+        var session = OpenPair(bd, scarlet, SwitchSaves.Legal(bd, Chimchar), SwitchSaves.Legal(bd, Chimchar));
+
+        Assert.False(session.TryTransfer(0, 0, 1, 3, out var error));
+        Assert.Equal("Cet emplacement est déjà occupé.", error);
+        Assert.NotNull(session.GetSlot(0, 0));
+
+        Assert.True(session.TryTransfer(0, 0, 1, 4, out error), error);
+        Assert.Equal(Chimchar, session.Target!.GetSlot(1, 4)!.Species);
+    }
+
+    [Fact]
+    public void Transfer_KeepsItemKnownByScarlet()
+    {
+        var bd = SwitchSaves.BrilliantDiamond();
+        var session = OpenPair(bd, SwitchSaves.Scarlet(), Holding(SwitchSaves.Legal(bd, Chimchar), Leftovers));
+
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+
+        Assert.Equal(Leftovers, session.Target!.GetSlot(0, 0)!.HeldItem);
+        Assert.Equal(0, Assert.Single(session.Target.Transfers).ReturnedItem);
+        Assert.False(SaveBag.ReadItems(session.Save!, BagPlace.Bag).ContainsKey(Leftovers));
+    }
+
+    [Fact]
+    public void Transfer_ItemUnknownToScarlet_GoesBackToBag_AndUndoTakesItBack()
+    {
+        var bd = SwitchSaves.BrilliantDiamond();
+        var session = OpenPair(bd, SwitchSaves.Scarlet(), Holding(SwitchSaves.Legal(bd, Chimchar), SuperRepel));
+
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+
+        Assert.Equal(0, session.Target!.GetSlot(0, 0)!.HeldItem);
+        var transfer = Assert.Single(session.Target.Transfers);
+        Assert.Equal(SuperRepel, transfer.ReturnedItem);
+        Assert.Equal(1, SaveBag.ReadItems(session.Save!, BagPlace.Bag)[SuperRepel]);
+
+        Assert.True(session.UndoTransfer(transfer));
+        Assert.Equal(SuperRepel, session.GetSlot(0, 0)!.HeldItem);
+        Assert.Null(session.Target.GetSlot(0, 0));
+        Assert.Empty(session.Target.Transfers);
+        Assert.False(SaveBag.ReadItems(session.Save!, BagPlace.Bag).ContainsKey(SuperRepel));
+        Assert.False(session.HasChanges);
+    }
+
+    [Fact]
+    public void TransferProblem_RefusesEggAndSpeciesAbsentFromScarlet()
+    {
+        var bd = SwitchSaves.BrilliantDiamond();
+        var egg = SwitchSaves.Legal(bd, Chimchar);
+        egg.IsEgg = true;
+        var session = OpenPair(bd, SwitchSaves.Scarlet(), egg, SwitchSaves.Legal(bd, Ponyta), SwitchSaves.Legal(bd, Chimchar));
+
+        Assert.Equal(SaveSession.EggTransferRefusal, session.TransferProblem(0, 0));
+        Assert.Equal("Cette espèce n'existe pas dans ce jeu.", session.TransferProblem(0, 1));
+        Assert.Null(session.TransferProblem(0, 2));
+        Assert.False(session.TryTransfer(0, 1, -1, -1, out var error));
+        Assert.Equal("Cette espèce n'existe pas dans ce jeu.", error);
+        Assert.NotNull(session.GetSlot(0, 1));
+    }
+
+    [Fact]
+    public void OpenTarget_RefusesUnsupportedPairs()
+    {
+        var session = new SaveSession();
+        Assert.True(session.TryLoad(SwitchSaves.File(SwitchSaves.BrilliantDiamond()), "de", out var error), error);
+
+        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Sword()), "epee", out error));
+        Assert.Equal("Le transfert de Diamant Étincelant vers Épée n'est pas encore possible.", error);
+        Assert.Null(session.Target);
+
+        var scarlet = new SaveSession();
+        Assert.True(scarlet.TryLoad(SwitchSaves.File(SwitchSaves.Scarlet()), "ecarlate", out error), error);
+        Assert.False(scarlet.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.BrilliantDiamond(tid: 1)), "de", out error));
+        Assert.Equal("Le transfert de Écarlate vers Diamant Étincelant n'est pas encore possible.", error);
+    }
+
+    [Fact]
+    public void Reset_PutsBothSavesBack_AndCloseTargetWaitsForPendingTransfers()
+    {
+        var bd = SwitchSaves.BrilliantDiamond();
+        var session = OpenPair(bd, SwitchSaves.Scarlet(), SwitchSaves.Legal(bd, Chimchar));
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+        Assert.False(session.CloseTarget());
+
+        session.Reset();
+
+        Assert.Equal(Chimchar, session.GetSlot(0, 0)!.Species);
+        Assert.Null(session.Target!.GetSlot(0, 0));
+        Assert.False(session.HasChanges);
+        Assert.True(session.CloseTarget());
+        Assert.Null(session.Target);
+    }
+
+    // ---------- Validation ----------
+
+    /// <summary>Diamant Étincelant (Ouisticram tenant une Super Repousse) et Écarlate stockées par sacha, ouvertes en paire.</summary>
+    private async Task<(SaveSession Session, int SourceId, int TargetId)> StoredPair()
+    {
+        var bd = SwitchSaves.BrilliantDiamond();
+        bd.SetBoxSlotAtIndex(Holding(SwitchSaves.Legal(bd, Chimchar), SuperRepel), 0, 0);
+        var session = await _db.OpenStoredAsync("sacha", "de.sav", SwitchSaves.File(bd));
+        Assert.True((await _db.StoredSaves().AddAsync("sacha", "ecarlate.sav", SwitchSaves.File(SwitchSaves.Scarlet()))).Ok);
+        int sourceId = _db.StoredSaveId("sacha", "de.sav"), targetId = _db.StoredSaveId("sacha", "ecarlate.sav");
+        Assert.Null(await _db.Bank().OpenTargetAsync("sacha", targetId, session));
+        return (session, sourceId, targetId);
+    }
+
+    [Fact]
+    public async Task Commit_RewritesBothSaves_MarkedModifiedOnServer()
+    {
+        var (session, sourceId, targetId) = await StoredPair();
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+
+        await _db.Bank().CommitAsync("sacha", session);
+
+        Assert.True(SaveUtil.TryGetSaveFile(_db.StoredData(sourceId), out var source));
+        Assert.Equal(0, source!.GetBoxSlotAtIndex(0, 0).Species);
+        Assert.Equal(1, SaveBag.ReadItems(source, BagPlace.Bag)[SuperRepel]);
+        Assert.True(SaveUtil.TryGetSaveFile(_db.StoredData(targetId), out var target));
+        var arrived = target!.GetBoxSlotAtIndex(0, 0);
+        Assert.Equal(Chimchar, arrived.Species);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+
+        await using var db = _db.NewContext();
+        var saves = await db.StoredSaves.Where(s => s.Id == sourceId || s.Id == targetId).ToListAsync();
+        Assert.All(saves, s => Assert.False(s.DownloadedSinceModification));
+        Assert.Equal(2, await db.SaveModifications.CountAsync(m => m.PokemonMoved));
+        Assert.False(session.HasChanges);
+        Assert.Equal(saves.Single(s => s.Id == targetId).Version, session.Target!.StoredVersion);
+    }
+
+    [Fact]
+    public async Task Commit_RefusedWhenTargetChangedMeanwhile()
+    {
+        var (session, sourceId, targetId) = await StoredPair();
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+        await using (var db = _db.NewContext())
+        {
+            await db.StoredSaves.Where(s => s.Id == targetId).ExecuteUpdateAsync(u => u.SetProperty(s => s.Version, s => s.Version + 1));
+        }
+        var before = _db.StoredData(sourceId);
+
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => _db.Bank().CommitAsync("sacha", session));
+
+        Assert.Equal(BankService.ChangedSaveMessage, refused.Message);
+        Assert.Equal(before, _db.StoredData(sourceId));
+        Assert.True(session.HasChanges);
+    }
+
+    [Fact]
+    public async Task OpenTarget_RefusesSaveOfAnotherAccount()
+    {
+        var session = await _db.OpenStoredAsync("sacha", "de.sav", SwitchSaves.File(SwitchSaves.BrilliantDiamond()));
+        Assert.True((await _db.StoredSaves().AddAsync("ondine", "ecarlate.sav", SwitchSaves.File(SwitchSaves.Scarlet("Ondine", 4242)))).Ok);
+
+        var refused = await _db.Bank().OpenTargetAsync("sacha", _db.StoredSaveId("ondine", "ecarlate.sav"), session);
+
+        Assert.Equal(BankService.MissingSaveMessage, refused);
+        Assert.Null(session.Target);
+    }
+}

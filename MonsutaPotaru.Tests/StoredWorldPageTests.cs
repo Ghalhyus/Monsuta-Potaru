@@ -7,7 +7,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Pages avec un monde Minecraft : « Mes sauvegardes » (ajout par zip ou par dossier, mise à jour, suppression) et
-/// « Dépôt / Retrait » (dossier choisi). Le JavaScript qui trie le dossier est simulé : on appelle directement ce que le
+/// « Transfert » (dossier choisi). Le JavaScript qui trie le dossier est simulé : on appelle directement ce que le
 /// composant reçoit (<see cref="WorldFolderPicker.ReceiveAsync"/>, <see cref="WorldFolderPicker.OnWorldRefused"/>).
 /// </summary>
 public sealed class StoredWorldPageTests : PageTestContext

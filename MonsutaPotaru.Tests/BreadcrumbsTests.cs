@@ -9,8 +9,8 @@ public class BreadcrumbsTests
 
     [Theory]
     [InlineData("", "Accueil")]
-    [InlineData("transfert", "Mes Pokémon › Dépôt / Retrait")]
-    [InlineData("banque", "Mes Pokémon › Dépôt / Retrait")]
+    [InlineData("transfert", "Mes Pokémon › Transfert")]
+    [InlineData("banque", "Mes Pokémon › Transfert")]
     [InlineData("groupes", "Mes Pokémon › Mes groupes")]
     [InlineData("collection?tri=numero", "Mes Pokémon › Ma collection")]
     [InlineData("parc", "Mes Pokémon › Parc")]

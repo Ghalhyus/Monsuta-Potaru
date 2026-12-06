@@ -11,7 +11,7 @@
     <Actions>
         <AuthorizeView>
             <Authorized>
-                @* Seulement si « Dépôt / Retrait » est ouvert à ce compte (« Gestion des droits »). *@
+                @* Seulement si « Transfert » est ouvert à ce compte (« Gestion des droits »). *@
                 @if (depositOpen)
                 {
                     <a class="btn btn-primary btn-lg" href="transfert">Déposer ou retirer des Pokémon</a>
@@ -33,7 +33,7 @@
     <ChildContent>
     <ol>
         <li>Récupère ta sauvegarde (émulateur, ou console via un outil de sauvegarde homebrew) et ajoute-la dans « Mes sauvegardes ».</li>
-        <li>Choisis-la dans « Dépôt / Retrait », puis les Pokémon à déposer ou à retirer.</li>
+        <li>Choisis-la dans « Transfert », puis les Pokémon à déposer ou à retirer.</li>
         <li>Clique sur « Valider » : le stockage interne et ta sauvegarde sur le serveur sont mis à jour.</li>
         <li>Télécharge la sauvegarde modifiée et <strong>remplace</strong> celle de ton jeu avant de le relancer.</li>
     </ol>

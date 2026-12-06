@@ -7,7 +7,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Groupes du stockage interne (« Mes groupes ») : création, nom, suppression (Pokémon rendus à « Stockage interne »,
-/// living dex supprimé), déplacement des Pokémon, et leurs effets sur « Dépôt / Retrait », la GTS, la collection et les
+/// living dex supprimé), déplacement des Pokémon, et leurs effets sur « Transfert », la GTS, la collection et les
 /// living dex globaux.
 /// </summary>
 public sealed class StorageGroupServiceTests : IDisposable
@@ -205,7 +205,7 @@ public sealed class StorageGroupServiceTests : IDisposable
         Assert.Equal([inShiny], (await bank.ListAsync("sacha", groupId: shiny)).Select(p => p.Id));
     }
 
-    // ---------- Dépôt / Retrait ----------
+    // ---------- Transfert ----------
 
     [Fact]
     public async Task Commit_PutsEachDepositInItsGroup()

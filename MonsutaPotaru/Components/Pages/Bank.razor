@@ -16,9 +16,9 @@
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
 
-<PageTitle>Dépôt / Retrait</PageTitle>
+<PageTitle>Transfert</PageTitle>
 
-<PageHeader Title="Dépôt / Retrait" Icon="bi-list-nested-nav-menu" />
+<PageHeader Title="Transfert" Icon="bi-list-nested-nav-menu" />
 
 @* Déposer ou retirer déplace un Pokémon à l'intérieur de la collection : sa taille ne change pas. *@
 <CollectionGauge Usage="usage" OnPurchase="OnPurchase" />
@@ -33,10 +33,16 @@
                 @foreach (var detail in messageDetails) { <li>@detail</li> }
             </ul>
         }
-        @if (downloadSaveId is { } downloadId)
+        @if (downloads.Count > 0)
         {
-            <div class="mt-2">
-                <button type="button" class="btn btn-sm btn-primary" @onclick="() => DownloadSave(downloadId)" disabled="@busy">Télécharger</button>
+            @* Après un transfert, les deux sauvegardes modifiées : un bouton chacune, avec son nom. *@
+            <div class="mt-2 d-flex flex-wrap gap-2">
+                @foreach (var download in downloads)
+                {
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="() => DownloadSave(download.Id)" disabled="@busy">
+                        @(downloads.Count == 1 ? "Télécharger" : $"Télécharger « {download.Label} »")
+                    </button>
+                }
             </div>
         }
         <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => message = null"></button>
@@ -62,6 +68,7 @@
             <Help>
                 <p>Glisse un Pokémon, ou toute ta sélection, vers le stockage interne pour le déposer.</p>
                 <p>Glisse-le du stockage interne vers une case pour le retirer.</p>
+                <p>Avec une sauvegarde cible, glisse-le vers ses boîtes pour le transférer.</p>
                 <p>Double-clique sur un Pokémon pour voir sa fiche.</p>
             </Help>
             <ChildContent>
@@ -71,7 +78,7 @@
                 @OpenedSave()
 
                 @* Pendant un glissement depuis le stockage interne, survoler les flèches change de boîte (comme dans les jeux). *@
-                var toDeposit = SelectedSave().Where(p => !Session.IsLocked(p.Box, p.Slot)).ToList();
+                var toMove = SelectedSave().Where(CanLeave).ToList();
                 <div class="box-nav">
                     <button class="btn btn-sm btn-light" @onclick="() => ChangeBox(-1)" @ondragenter="() => DragOverArrow(-1)" aria-label="Boîte précédente">◀</button>
                     <select class="form-select form-select-sm" @bind="currentBox">
@@ -82,10 +89,7 @@
                     </select>
                     <button class="btn btn-sm btn-light" @onclick="() => ChangeBox(1)" @ondragenter="() => DragOverArrow(1)" aria-label="Boîte suivante">▶</button>
                     <button class="btn btn-sm btn-link" @onclick="SelectWholeBox">Tout sélectionner</button>
-                    <button class="btn btn-sm btn-success" title="@($"Déposer la sélection dans « {GroupName(groupId)} »")"
-                            @onclick="() => DepositMany(toDeposit)" disabled="@(busy || toDeposit.Count == 0)">
-                        ⬆ Déposer (@toDeposit.Count)
-                    </button>
+                    @MoveButton(toMove)
                 </div>
 
                 @* Lâcher entre deux cases : à partir de la première case libre de la boîte. *@
@@ -93,25 +97,7 @@
                      @ondrop="() => DropOnSave(-1)">
                     @for (int s = 0; s < Session.SlotCount(currentBox); s++)
                     {
-                        var slot = s;
-                        var pk = SlotAt(currentBox, slot);
-                        var locked = Session.IsLocked(currentBox, slot);
-                        <PokemonSlot Sprite="@pk?.Sprite"
-                                     Title="@(pk?.Label ?? "")"
-                                     Level="@(pk?.Level ?? 0)"
-                                     Shiny="@(pk?.Shiny ?? false)"
-                                     Locked="@locked"
-                                     Pending="@Session.IsPendingSlot(currentBox, slot)"
-                                     Selected="@selectedSaveSlots.Contains((currentBox, slot))"
-                                     OnClick="e => ClickSaveSlot(slot, e)"
-                                     OnDoubleClick="() => ShowCard(pk?.Describe())"
-                                     Draggable="@(!busy)"
-                                     DragCount="@(selectedSaveSlots.Contains((currentBox, slot)) ? toDeposit.Count : 1)"
-                                     Dragging="@(dragSource == DragSource.Save && dragSaveSlots.Contains((currentBox, slot)))"
-                                     DropTarget="@(dragSource == DragSource.Bank && !locked)"
-                                     OnDragStart="() => StartDragFromSave(slot)"
-                                     OnDragEnd="EndDrag"
-                                     OnDrop="() => DropOnSave(slot)" />
+                        @SaveSlot(s, toMove.Count)
                     }
                 </div>
             }
@@ -119,71 +105,28 @@
         </Block>
     </section>
 
-    @* ---------- Stockage interne ---------- *@
+    @* ---------- Stockage interne, ou sauvegarde cible d'un transfert ---------- *@
     @* Toute la colonne sert de zone de dépôt quand on glisse un Pokémon de la sauvegarde. *@
     <section class="col-xl-4 col-lg-6 bank-zone @(dragSource == DragSource.Save ? "drop-active" : "")"
              @ondrop="DropOnBank">
-        <Block Title="Stockage interne" Count="@bankEntries.Count.ToString()">
+        <Block Title="@(Session.Target is null ? "Stockage interne" : "Sauvegarde cible")"
+               Count="@(Session.Target is null ? bankEntries.Count.ToString() : null)">
             <Help>
                 <p>Tes Pokémon déposés sont rangés par groupes.</p>
                 <p>Choisis le groupe affiché : tes dépôts y vont.</p>
                 <p>Crée tes groupes et range tes Pokémon dans <a href="groupes">Mes groupes</a>.</p>
+                <p>Une sauvegarde d'une génération plus récente peut aussi être la cible : ses Pokémon y passent directement.</p>
             </Help>
             <ChildContent>
-            @GroupChoice()
-
-            <input class="form-control form-control-sm mb-2" placeholder="Rechercher (espèce ou surnom)…"
-                   @bind="search" @bind:event="oninput" @bind:after="LoadBank" />
-
-            @if (dragSource == DragSource.Save)
+            @TargetChoice()
+            @if (Session.Target is { } target)
             {
-                <div class="drop-hint">⬆ Lâche ici pour déposer dans « @GroupName(groupId) »</div>
-            }
-
-            @if (bankEntries.Count == 0)
-            {
-                <p class="text-muted">@(groupId is null ? "Le stockage interne est vide." : $"Le groupe « {GroupName(groupId)} » est vide.") Glisse ici un Pokémon de ta sauvegarde, ou sélectionne-le puis « Déposer ».</p>
+                <TransferTargetBoxes @ref="targetBoxes" Target="target" DropActive="@(dragSource == DragSource.Save)"
+                                     OnDrop="DropOnTarget" OnShowCard="ShowCard" />
             }
             else
             {
-                var pageCount = (bankEntries.Count + PageSize - 1) / PageSize;
-                bankPage = Math.Clamp(bankPage, 0, pageCount - 1);
-
-                var toWithdraw = SelectedBank().Where(e => !Session.IsPendingWithdrawal(e.Id) && Incompatibility(e) is null).ToList();
-                <div class="box-nav">
-                    <button class="btn btn-sm btn-light" @onclick="() => bankPage--" disabled="@(bankPage == 0)" aria-label="Page précédente">◀</button>
-                    <span class="small">Page @(bankPage + 1) / @pageCount</span>
-                    <button class="btn btn-sm btn-light" @onclick="() => bankPage++" disabled="@(bankPage >= pageCount - 1)" aria-label="Page suivante">▶</button>
-                    <button class="btn btn-sm btn-link" @onclick="SelectWholeBankPage">Tout sélectionner</button>
-                    <button class="btn btn-sm btn-success"
-                            title="@(Session.IsLoaded ? "Retirer la sélection vers la sauvegarde" : "Choisis d'abord une sauvegarde")"
-                            @onclick="() => WithdrawMany(toWithdraw)" disabled="@(busy || !Session.IsLoaded || toWithdraw.Count == 0)">
-                        ⬇ Retirer (@toWithdraw.Count)
-                    </button>
-                </div>
-
-                <div class="box-grid">
-                    @foreach (var entry in bankEntries.Skip(bankPage * PageSize).Take(PageSize))
-                    {
-                        var e = entry;
-                        @* Incompatible avec la sauvegarde chargée : grisé, ni sélectionnable ni glissable, un clic donne la raison. *@
-                        var problem = Incompatibility(e);
-                        <PokemonSlot Sprite="@PokemonSprites.Url(e)"
-                                     Title="@BankSlotTitle(e, problem)"
-                                     Level="ShownLevel(e)"
-                                     Shiny="ShownShiny(e)"
-                                     Locked="@(problem is not null)"
-                                     Pending="@Session.IsPendingWithdrawal(e.Id)"
-                                     Selected="@selectedBankIds.Contains(e.Id)"
-                                     OnClick="args => ClickBank(e, args)"
-                                     OnDoubleClick="() => ShowCard(BankView(e))"
-                                     Draggable="@(!busy && Session.IsLoaded && !Session.IsPendingWithdrawal(e.Id))"
-                                     DragCount="@(selectedBankIds.Contains(e.Id) ? toWithdraw.Count : 1)"
-                                     Dragging="@(dragSource == DragSource.Bank && dragBankIds.Contains(e.Id))"
-                                     OnDragStart="() => StartDragFromBank(e)"
-                                     OnDragEnd="EndDrag" />
-                    }
-                </div>
+                @StorageContent()
             }
             </ChildContent>
         </Block>
@@ -191,15 +134,27 @@
 
     @* ---------- Modifications en attente ---------- *@
     <section class="col-xl-3">
-        <Block Title="Modifications en attente" Count="@(Session.HasChanges ? (Session.Deposits.Count + Session.Withdrawals.Count).ToString() : null)">
+        <Block Title="Modifications en attente" Count="@(Session.HasChanges ? PendingCount.ToString() : null)">
             <Help>
-                <p>Les Pokémon que tu déposes ou retires apparaissent ici jusqu'à ce que tu valides.</p>
+                <p>Les Pokémon que tu déposes, retires ou transfères apparaissent ici jusqu'à ce que tu valides.</p>
                 <p>Double-clique sur un Pokémon pour voir sa fiche.</p>
             </Help>
             <ChildContent>@PendingChanges()</ChildContent>
         </Block>
     </section>
 </div>
+
+@* ---------- Confirmation d'un transfert entre générations ---------- *@
+@if (confirming && Session.Target is { } confirmTarget)
+{
+    <div class="collection-backdrop" @onclick="() => confirming = false"></div>
+    <div class="collection-dialog transfer-confirm" role="dialog" aria-modal="true" aria-label="Confirmer le transfert">
+        <TransferConfirmation Target="confirmTarget" Source="Session.Save!">
+            <button class="btn btn-primary btn-sm" @onclick="ConfirmTransfer" disabled="@busy">Transférer</button>
+            <button class="btn btn-secondary btn-sm" @onclick="() => confirming = false" disabled="@busy">Annuler</button>
+        </TransferConfirmation>
+    </div>
+}
 
 @* ---------- Fiche du Pokémon double-cliqué ---------- *@
 @if (card is not null)
@@ -219,6 +174,9 @@
 
     /// <summary>Sauvegarde stockée à ouvrir (« ?sauvegarde=12 ») : une actualisation de la page la garde ouverte.</summary>
     [SupplyParameterFromQuery(Name = "sauvegarde")] public int? SaveParam { get; set; }
+
+    /// <summary>Sauvegarde cible d'un transfert entre générations (« ?cible=34 ») ; sans elle, le stockage interne.</summary>
+    [SupplyParameterFromQuery(Name = "cible")] public int? TargetParam { get; set; }
 
     private string userId = "";
     private string userName = ""; // pseudo : dresseur affiché des Pokémon du joueur Minecraft
@@ -243,7 +201,9 @@
     private string? message;
     private string messageClass = "alert-success";
     private List<string> messageDetails = [];
-    private int? downloadSaveId; // sauvegarde qui vient d'être modifiée : bouton « Télécharger » dans le message
+    private readonly List<(int Id, string Label)> downloads = []; // sauvegardes qui viennent d'être modifiées : « Télécharger »
+    private TransferTargetBoxes? targetBoxes; // boîtes de la sauvegarde cible
+    private bool confirming; // fenêtre de confirmation d'un transfert entre générations
 
     /// <summary>Occupation de la collection, que déposer ou retirer ne change pas (achat d'emplacements seulement).</summary>
     private CollectionUsage usage = new(0, CollectionCapacity.DefaultLimit);
@@ -260,21 +220,31 @@
         if (Session.StoredSaveId is not { } open || (SaveParam ?? open) != open)
             return;
         if (!Session.HasChanges)
-            await OpenSave(open, announce: false);
-        if (SaveParam is null && Session.StoredSaveId == open)
-            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("sauvegarde", open), replace: true);
+        {
+            var previousTarget = Session.Target?.StoredSaveId;
+            if (await OpenSave(open, announce: false) && (TargetParam ?? previousTarget) is { } target)
+                await SetTarget(target, announce: false);
+        }
+        if (Session.StoredSaveId == open && (SaveParam is null || TargetParam != Session.Target?.StoredSaveId))
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+                { ["sauvegarde"] = open, ["cible"] = Session.Target?.StoredSaveId }), replace: true);
     }
 
     protected override async Task OnParametersSetAsync()
     {
-        if (SaveParam is not { } wanted || wanted == Session.StoredSaveId)
-            return;
-        if (Session.HasChanges)
+        if (SaveParam is { } wanted && wanted != Session.StoredSaveId)
         {
-            Show("Valide ou annule d'abord les modifications en attente.", isError: true);
-            return;
+            if (Session.HasChanges)
+            {
+                Show("Valide ou annule d'abord les modifications en attente.", isError: true);
+                return;
+            }
+            if (!await OpenSave(wanted, announce: true))
+                return;
         }
-        await OpenSave(wanted, announce: true);
+        // Une cible dans l'adresse (lien, actualisation) : ouverte si rien n'est en attente.
+        if (TargetParam is { } target && target != Session.Target?.StoredSaveId && Session.Save is not null && !Session.HasChanges)
+            await SetTarget(target, announce: false);
     }
 
     private async Task LoadBank()
@@ -287,6 +257,136 @@
 
     /// <summary>Nom d'un groupe (« Stockage interne » pour null, ou s'il a disparu).</summary>
     private string GroupName(int? id) => groups.FirstOrDefault(g => g.Id == id)?.Name ?? StorageGroupService.DefaultName;
+
+    /// <summary>
+    /// Case de la sauvegarde ouverte. Avec une sauvegarde cible, un Pokémon qui ne peut pas y aller est grisé (un clic donne
+    /// la raison) et ne se glisse pas.
+    /// </summary>
+    private RenderFragment SaveSlot(int slot, int moveCount) => __builder =>
+    {
+        var pk = SlotAt(currentBox, slot);
+        var locked = Session.IsLocked(currentBox, slot);
+        var problem = TransferProblemAt((currentBox, slot));
+        var selected = selectedSaveSlots.Contains((currentBox, slot));
+        <PokemonSlot Sprite="@pk?.Sprite"
+                     Title="@((pk?.Label ?? "") + (problem is null ? "" : " — ne peut pas aller dans la sauvegarde cible"))"
+                     Level="@(pk?.Level ?? 0)"
+                     Shiny="@(pk?.Shiny ?? false)"
+                     Locked="@(locked || problem is not null)"
+                     Pending="@Session.IsPendingSlot(currentBox, slot)"
+                     Selected="@selected"
+                     OnClick="e => ClickSaveSlot(slot, e)"
+                     OnDoubleClick="() => ShowCard(pk?.Describe())"
+                     Draggable="@(!busy && problem is null)"
+                     DragCount="@(selected ? moveCount : 1)"
+                     Dragging="@(dragSource == DragSource.Save && dragSaveSlots.Contains((currentBox, slot)))"
+                     DropTarget="@(dragSource == DragSource.Bank && !locked)"
+                     OnDragStart="() => StartDragFromSave(slot)"
+                     OnDragEnd="EndDrag"
+                     OnDrop="() => DropOnSave(slot)" />
+    };
+
+    /// <summary>« Déposer (N) » vers le stockage interne, ou « Transférer (N) » vers la sauvegarde cible.</summary>
+    private RenderFragment MoveButton(List<(int Box, int Slot)> toMove) => __builder =>
+    {
+        if (Session.Target is { } target)
+        {
+            <button class="btn btn-sm btn-success" title="@($"Transférer la sélection vers « {TargetLabel(target)} »")"
+                    @onclick="() => TransferMany(toMove, null)" disabled="@(busy || toMove.Count == 0)">
+                ⇄ Transférer (@toMove.Count)
+            </button>
+            return;
+        }
+        <button class="btn btn-sm btn-success" title="@($"Déposer la sélection dans « {GroupName(groupId)} »")"
+                @onclick="() => DepositMany(toMove)" disabled="@(busy || toMove.Count == 0)">
+            ⬆ Déposer (@toMove.Count)
+        </button>
+    };
+
+    /// <summary>Colonne du milieu quand la cible est le stockage interne : groupe, recherche, Pokémon à retirer.</summary>
+    private RenderFragment StorageContent() => __builder =>
+    {
+        @GroupChoice()
+
+        <input class="form-control form-control-sm mb-2" placeholder="Rechercher (espèce ou surnom)…"
+               @bind="search" @bind:event="oninput" @bind:after="LoadBank" />
+
+        @if (dragSource == DragSource.Save)
+        {
+            <div class="drop-hint">⬆ Lâche ici pour déposer dans « @GroupName(groupId) »</div>
+        }
+
+        @if (bankEntries.Count == 0)
+        {
+            <p class="text-muted">@(groupId is null ? "Le stockage interne est vide." : $"Le groupe « {GroupName(groupId)} » est vide.") Glisse ici un Pokémon de ta sauvegarde, ou sélectionne-le puis « Déposer ».</p>
+            return;
+        }
+        @BankEntries()
+    };
+
+    /// <summary>Pokémon du stockage interne (page affichée), avec « Retirer (N) ».</summary>
+    private RenderFragment BankEntries() => __builder =>
+    {
+        var pageCount = (bankEntries.Count + PageSize - 1) / PageSize;
+        bankPage = Math.Clamp(bankPage, 0, pageCount - 1);
+
+        var toWithdraw = SelectedBank().Where(e => !Session.IsPendingWithdrawal(e.Id) && Incompatibility(e) is null).ToList();
+        <div class="box-nav">
+            <button class="btn btn-sm btn-light" @onclick="() => bankPage--" disabled="@(bankPage == 0)" aria-label="Page précédente">◀</button>
+            <span class="small">Page @(bankPage + 1) / @pageCount</span>
+            <button class="btn btn-sm btn-light" @onclick="() => bankPage++" disabled="@(bankPage >= pageCount - 1)" aria-label="Page suivante">▶</button>
+            <button class="btn btn-sm btn-link" @onclick="SelectWholeBankPage">Tout sélectionner</button>
+            <button class="btn btn-sm btn-success"
+                    title="@(Session.IsLoaded ? "Retirer la sélection vers la sauvegarde" : "Choisis d'abord une sauvegarde")"
+                    @onclick="() => WithdrawMany(toWithdraw)" disabled="@(busy || !Session.IsLoaded || toWithdraw.Count == 0)">
+                ⬇ Retirer (@toWithdraw.Count)
+            </button>
+        </div>
+
+        <div class="box-grid">
+            @foreach (var entry in bankEntries.Skip(bankPage * PageSize).Take(PageSize))
+            {
+                var e = entry;
+                @* Incompatible avec la sauvegarde chargée : grisé, ni sélectionnable ni glissable, un clic donne la raison. *@
+                var problem = Incompatibility(e);
+                <PokemonSlot Sprite="@PokemonSprites.Url(e)"
+                             Title="@BankSlotTitle(e, problem)"
+                             Level="ShownLevel(e)"
+                             Shiny="ShownShiny(e)"
+                             Locked="@(problem is not null)"
+                             Pending="@Session.IsPendingWithdrawal(e.Id)"
+                             Selected="@selectedBankIds.Contains(e.Id)"
+                             OnClick="args => ClickBank(e, args)"
+                             OnDoubleClick="() => ShowCard(BankView(e))"
+                             Draggable="@(!busy && Session.IsLoaded && !Session.IsPendingWithdrawal(e.Id))"
+                             DragCount="@(selectedBankIds.Contains(e.Id) ? toWithdraw.Count : 1)"
+                             Dragging="@(dragSource == DragSource.Bank && dragBankIds.Contains(e.Id))"
+                             OnDragStart="() => StartDragFromBank(e)"
+                             OnDragEnd="EndDrag" />
+            }
+        </div>
+    };
+
+    /// <summary>
+    /// Choix de la cible : « Stockage interne », ou une sauvegarde stockée vers laquelle la sauvegarde ouverte peut
+    /// transférer (8e génération → Écarlate / Violet). Seulement s'il y en a une ; bloqué tant que des modifications sont
+    /// en attente.
+    /// </summary>
+    private RenderFragment TargetChoice() => __builder =>
+    {
+        var choices = TargetChoices();
+        if (choices.Count == 0)
+            return;
+        <label class="form-label small mb-1" for="bank-target">Cible</label>
+        <select id="bank-target" class="form-select form-select-sm mb-2" value="@(Session.Target?.StoredSaveId.ToString() ?? "")"
+                @onchange="ChooseTarget" disabled="@(busy || Session.HasChanges)">
+            <option value="">@StorageGroupService.DefaultName</option>
+            @foreach (var s in choices)
+            {
+                <option value="@s.Id">@s.LabelAndFile (@(GenerationOf(Session.Save!)) → @(s.Generation)G)</option>
+            }
+        </select>
+    };
 
     /// <summary>Choix du groupe affiché (seulement s'il y en a plusieurs) : ses Pokémon, et les dépôts qui suivent y vont.</summary>
     private RenderFragment GroupChoice() => __builder =>
@@ -421,7 +521,22 @@
     private PendingView? WithdrawalView(PendingWithdrawal w) =>
         SlotAt(w.Box, w.Slot) is { } pk ? new(pk, $"→ {BoxName(w.Box)}, case {w.Slot + 1}", () => UndoWithdrawal(w)) : null;
 
-    /// <summary>Colonne de droite : les Pokémon déposés, puis les retirés, et la validation.</summary>
+    /// <summary>
+    /// Pokémon transféré : il se lit dans sa case de la sauvegarde cible, avec les générations (« 8G → 9G ») et sa case.
+    /// </summary>
+    private List<PendingView> TransferViews()
+    {
+        if (Session.Target is not { } target)
+            return [];
+        var generations = $"{GenerationOf(Session.Save!)} → {GenerationOf(target.Save)}";
+        return [.. target.Transfers
+            .Where(t => target.GetSlot(t.Box, t.Slot) is not null)
+            .Select(t => new PendingView(SlotView(target.GetSlot(t.Box, t.Slot)!), $"{generations}, {target.BoxName(t.Box)}, case {t.Slot + 1}", () => UndoTransfer(t)))];
+    }
+
+    private int PendingCount => Session.Deposits.Count + Session.Withdrawals.Count + (Session.Target?.Transfers.Count ?? 0);
+
+    /// <summary>Colonne de droite : les Pokémon déposés, puis les retirés et les transférés, et la validation.</summary>
     private RenderFragment PendingChanges() => __builder =>
     {
         if (!Session.HasChanges)
@@ -431,6 +546,7 @@
         }
         @PendingGroup("⬆ Déposés", Session.Deposits.Select(DepositView).ToList())
         @PendingGroup("⬇ Retirés", Session.Withdrawals.Select(WithdrawalView).OfType<PendingView>().ToList())
+        @PendingGroup("⇄ Transférés", TransferViews())
         @CommitPanel()
     };
 
@@ -464,17 +580,35 @@
         @* Mise en garde : reste affichée (pas dans un « ? »), une phrase courte par ligne *@
         <div class="small text-muted mt-3 mb-2 bank-commit-warning">
             <p class="mb-1">Rien n'est enregistré tant que tu n'as pas validé.</p>
-            <p class="mb-1">La validation modifie @(Session.Minecraft is null ? "ta sauvegarde" : "ton monde") sur le serveur.</p>
-            <p class="mb-1"><strong>@(Session.Minecraft is null
-                ? "Télécharge-la ensuite et remplace celle de ton jeu avant de rejouer."
-                : "Télécharge-le ensuite et, Minecraft fermé, décompresse le zip dans le dossier de ton monde avant de rejouer.")</strong></p>
+            <p class="mb-1">La validation modifie @(CommitWhat()) sur le serveur.</p>
+            <p class="mb-1"><strong>@(CommitAdvice())</strong></p>
             <p class="mb-0">Sinon, tu te retrouves avec des Pokémon en double ou perdus.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <button class="btn btn-primary" @onclick="Commit" disabled="@busy">Valider</button>
+            <button class="btn btn-primary" @onclick="AskCommit" disabled="@busy">Valider</button>
             <button class="btn btn-outline-secondary" @onclick="ResetAll" disabled="@busy">Tout annuler</button>
         </div>
     };
+
+    private bool HasTransfers => Session.Target?.Transfers.Count > 0;
+
+    /// <summary>Ce que la validation réécrit sur le serveur.</summary>
+    private string CommitWhat()
+    {
+        if (HasTransfers)
+            return "tes deux sauvegardes";
+        return Session.Minecraft is null ? "ta sauvegarde" : "ton monde";
+    }
+
+    /// <summary>Ce que le joueur doit faire ensuite, avant de rejouer.</summary>
+    private string CommitAdvice()
+    {
+        if (HasTransfers)
+            return "Télécharge-les ensuite et remplace celles de tes jeux avant de rejouer.";
+        return Session.Minecraft is null
+            ? "Télécharge-la ensuite et remplace celle de ton jeu avant de rejouer."
+            : "Télécharge-le ensuite et, Minecraft fermé, décompresse le zip dans le dossier de ton monde avant de rejouer.";
+    }
 
     // ---------- Fiche ----------
 
@@ -533,7 +667,33 @@
         return (box, index);
     }
 
-    private bool IsMovable((int Box, int Slot) p) => !Session.IsEmpty(p.Box, p.Slot) && !Session.IsLocked(p.Box, p.Slot);
+    private bool IsMovable((int Box, int Slot) p) => !Session.IsEmpty(p.Box, p.Slot) && CanLeave(p);
+
+    /// <summary>Le Pokémon de cette case peut partir : case pas verrouillée et, avec une sauvegarde cible, il peut y aller.</summary>
+    private bool CanLeave((int Box, int Slot) p) => !Session.IsLocked(p.Box, p.Slot) && TransferProblemAt(p) is null;
+
+    private (object? Save, object? Target, int Epoch) transferChecked; // état pour lequel « transferProblems » a été calculé
+    private readonly Dictionary<(int Box, int Slot), string?> transferProblems = [];
+    private int transferEpoch; // augmente à chaque transfert ou annulation : le sac et les cases de la cible ont changé
+
+    /// <summary>
+    /// Pourquoi le Pokémon de cette case ne peut pas aller dans la sauvegarde cible (<see cref="SaveSession.TransferProblem"/>),
+    /// ou null (aussi sans cible). Calculé à la demande, gardé jusqu'au prochain transfert, annulation ou chargement.
+    /// </summary>
+    private string? TransferProblemAt((int Box, int Slot) p)
+    {
+        if (Session.Target is not { } target)
+            return null;
+        var state = ((object?)Session.Save, (object?)target.Save, transferEpoch);
+        if (!Equals(transferChecked, state))
+        {
+            transferProblems.Clear();
+            transferChecked = state;
+        }
+        if (!transferProblems.TryGetValue(p, out var problem))
+            transferProblems[p] = problem = Session.TransferProblem(p.Box, p.Slot);
+        return problem;
+    }
 
     /// <summary>Cases sélectionnées encore occupées, dans l'ordre des boîtes.</summary>
     private List<(int Box, int Slot)> SelectedSave() =>
@@ -549,6 +709,11 @@
     private void ClickSaveSlot(int slot, MouseEventArgs e)
     {
         var pos = (currentBox, slot);
+        if (TransferProblemAt(pos) is { } problem)
+        {
+            Show($"{SlotAt(currentBox, slot)?.Name} : {problem}", isError: true);
+            return;
+        }
         selectedBankIds.Clear();
         bankAnchor = null;
 
@@ -641,7 +806,8 @@
             return;
         }
         if (await OpenSave(id, announce: true))
-            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("sauvegarde", id), replace: true);
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+                { ["sauvegarde"] = id, ["cible"] = null }), replace: true);
     }
 
     /// <summary>Ouvre une sauvegarde stockée (le service vérifie qu'elle est au joueur) ; false avec le refus affiché.</summary>
@@ -729,6 +895,93 @@
             errors);
     }
 
+    // ---------- Transfert entre générations ----------
+
+    /// <summary>« 8G » pour un jeu de 8e génération.</summary>
+    private static string GenerationOf(SaveFile sav) => GenerationTransfer.GenerationLabel(sav);
+
+    /// <summary>« Écarlate — Ghal », comme dans la liste des sauvegardes.</summary>
+    private string TargetLabel(TransferTarget target) =>
+        saves.FirstOrDefault(s => s.Id == target.StoredSaveId)?.Label ?? Info.GameName(target.Save);
+
+    /// <summary>
+    /// Sauvegardes stockées proposées comme cible : celles d'Écarlate / Violet quand la sauvegarde ouverte est de 8e
+    /// génération (<see cref="GenerationTransfer"/>) ; aucune sinon.
+    /// </summary>
+    private List<StoredSaveInfo> TargetChoices()
+    {
+        if (Session.Save is not { } sav || !GenerationTransfer.IsSource(sav))
+            return [];
+        var games = new[] { Info.GameName(GameVersion.SL), Info.GameName(GameVersion.VL) };
+        return [.. saves.Where(s => s.Id != Session.StoredSaveId && s.Generation == 9 && games.Contains(s.GameName))];
+    }
+
+    private async Task ChooseTarget(ChangeEventArgs e)
+    {
+        if (busy || Session.HasChanges)
+            return;
+        int? id = int.TryParse(e.Value?.ToString(), out var value) ? value : null;
+        if (await SetTarget(id, announce: true))
+            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("cible", id), replace: true);
+    }
+
+    /// <summary>Choisit la cible (null : le stockage interne) ; false avec le refus affiché.</summary>
+    private async Task<bool> SetTarget(int? targetId, bool announce)
+    {
+        ClearSelection();
+        transferEpoch++;
+        if (targetId is not { } id)
+        {
+            Session.CloseTarget();
+            if (announce)
+                Show("Cible : le stockage interne.");
+            return true;
+        }
+        if (await BankStore.OpenTargetAsync(userId, id, Session) is { } error)
+        {
+            Show(error, isError: true);
+            return false;
+        }
+        if (announce)
+            Show($"Sauvegarde cible : {TargetLabel(Session.Target!)}. Glisse tes Pokémon vers ses boîtes pour les transférer.");
+        return true;
+    }
+
+    /// <summary>
+    /// Transfère les Pokémon de ces cases vers la sauvegarde cible, dans ses cases libres à partir de <paramref name="from"/>
+    /// (ou de la boîte affichée), en attente de validation.
+    /// </summary>
+    private void TransferMany(IReadOnlyList<(int Box, int Slot)> slots, (int Box, int Slot)? from)
+    {
+        if (Session.Target is not { } target)
+            return;
+        var errors = new List<string>();
+        var placed = new List<(int Box, int Slot)>();
+        var (box, slot) = from ?? (targetBoxes?.CurrentBox ?? 0, 0);
+        foreach (var (b, s) in slots)
+        {
+            var name = SlotAt(b, s)?.Name ?? "?";
+            (box, slot) = target.FindFreeSlot(box, slot);
+            if (box < 0) { errors.Add("Plus aucun emplacement libre dans les boîtes de la sauvegarde cible."); break; }
+            if (Session.TryTransfer(b, s, box, slot, out var error))
+            {
+                placed.Add((box, slot));
+                selectedSaveSlots.Remove((b, s));
+            }
+            else errors.Add($"{name} : {error}");
+        }
+        transferEpoch++;
+
+        if (placed.Count > 0)
+            targetBoxes?.Show(placed[0].Box);
+        var where = placed.Count == 0 ? "" : $"{target.BoxName(placed[0].Box)}, case {placed[0].Slot + 1}";
+        ShowResult(placed.Count,
+            placed.Count == 1
+                ? $"Transfert ajouté aux modifications en attente ({where})."
+                : $"{placed.Count} transferts ajoutés aux modifications en attente (à partir de {where}).",
+            errors);
+    }
+
     // ---------- Glisser-déposer ----------
 
     private enum DragSource { None, Save, Bank }
@@ -747,7 +1000,7 @@
             selectedSaveSlots.Add(pos);
             saveAnchor = pos;
         }
-        dragSaveSlots = SelectedSave().Where(p => !Session.IsLocked(p.Box, p.Slot)).ToList();
+        dragSaveSlots = SelectedSave().Where(CanLeave).ToList();
         dragSource = DragSource.Save;
     }
 
@@ -775,7 +1028,18 @@
     {
         if (dragSource != DragSource.Save) return;
         EndDrag();
-        DepositMany(dragSaveSlots);
+        if (Session.Target is not null)
+            TransferMany(dragSaveSlots, null);
+        else
+            DepositMany(dragSaveSlots);
+    }
+
+    /// <summary>Lâcher sur les boîtes de la cible : à partir de la case visée (ou de la première libre de la boîte).</summary>
+    private void DropOnTarget((int Box, int Slot) at)
+    {
+        if (dragSource != DragSource.Save) return;
+        EndDrag();
+        TransferMany(dragSaveSlots, (at.Box, Math.Max(at.Slot, 0)));
     }
 
     /// <summary>
@@ -799,11 +1063,36 @@
 
     private void UndoWithdrawal(PendingWithdrawal w) => Session.UndoWithdrawal(w);
 
+    private void UndoTransfer(PendingTransfer transfer)
+    {
+        if (!Session.UndoTransfer(transfer))
+            Show("Plus de place dans les boîtes pour remettre ce Pokémon.", isError: true);
+        transferEpoch++;
+    }
+
     private void ResetAll()
     {
         Session.Reset();
+        transferEpoch++;
         ClearSelection();
         Show("Modifications annulées.");
+    }
+
+    /// <summary>« Valider » : avec des transferts entre générations, d'abord la fenêtre de confirmation.</summary>
+    private async Task AskCommit()
+    {
+        if (HasTransfers)
+        {
+            confirming = true;
+            return;
+        }
+        await Commit();
+    }
+
+    private async Task ConfirmTransfer()
+    {
+        confirming = false;
+        await Commit();
     }
 
     private async Task Commit()
@@ -813,21 +1102,32 @@
         busy = true;
         try
         {
+            var targetId = HasTransfers ? Session.Target!.StoredSaveId : (int?)null;
             await BankStore.CommitAsync(userId, Session);
             bankViews.Clear();
             ClearSelection();
+            transferEpoch++;
             await LoadBank();
             saves = await StoredSaves.ListAsync(userId);
-            Show(Session.Minecraft is not null
-                ? "Monde mis à jour sur le serveur. Télécharge-le puis, Minecraft fermé, décompresse le zip dans le dossier de ton monde en remplaçant les fichiers."
-                : "Sauvegarde mise à jour sur le serveur. Télécharge-la et remplace celle de ton jeu avant de rejouer.");
-            downloadSaveId = Session.StoredSaveId;
+            Show(CommitDone(targetId is not null));
+            foreach (var id in new[] { Session.StoredSaveId, targetId }.OfType<int>())
+                downloads.Add((id, saves.FirstOrDefault(s => s.Id == id)?.Label ?? ""));
         }
         catch (Exception ex)
         {
             Show(ex.Message, isError: true);
         }
         finally { busy = false; }
+    }
+
+    /// <summary>Message d'une validation réussie.</summary>
+    private string CommitDone(bool transferred)
+    {
+        if (transferred)
+            return "Sauvegardes mises à jour sur le serveur. Télécharge-les et remplace celles de tes jeux avant de rejouer.";
+        return Session.Minecraft is not null
+            ? "Monde mis à jour sur le serveur. Télécharge-le puis, Minecraft fermé, décompresse le zip dans le dossier de ton monde en remplaçant les fichiers."
+            : "Sauvegarde mise à jour sur le serveur. Télécharge-la et remplace celle de ton jeu avant de rejouer.";
     }
 
     /// <summary>« Télécharger » après une validation : la sauvegarde modifiée (le dossier pokemon pour un monde).</summary>
@@ -853,7 +1153,7 @@
         message = text;
         messageClass = isError ? "alert-danger" : "alert-success";
         messageDetails = details ?? [];
-        downloadSaveId = null;
+        downloads.Clear();
     }
 
     /// <summary>Bilan d'une opération groupée : succès, échec, ou réussite partielle avec la liste des refus.</summary>

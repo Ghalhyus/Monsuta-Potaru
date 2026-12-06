@@ -19,7 +19,7 @@ public sealed class SiteMenusTests : PageTestContext
 
     private static readonly string[][] Pages =
     [
-        ["Ma collection", "Parc", "Dépôt / Retrait", "Mes groupes", "Échange interne"],
+        ["Ma collection", "Parc", "Transfert", "Mes groupes", "Échange interne"],
         ["Banque d'objets", "Transfert d'inventaire"],
         ["Living dex", "Rubans", "Complétion (100 %)"],
         ["Rechercher un joueur", "Amis", "Échange", "GTS", "Combat"],

@@ -20,7 +20,7 @@ public sealed class CollectionGaugeTests : PageTestContext
     [InlineData(96, 100, 0, "bg-danger")]
     [InlineData(100, 100, 0, "bg-danger")]
     [InlineData(120, 100, 0, "bg-danger")] // limite dépassée
-    [InlineData(70, 100, 15, "bg-warning")] // dépôts en attente sur « Dépôt / Retrait » comptés
+    [InlineData(70, 100, 15, "bg-warning")] // dépôts en attente sur « Transfert » comptés
     [InlineData(90, 100, -20, "bg-success")] // retraits en attente
     [InlineData(0, 0, 0, "bg-danger")]
     public void BarColor_DependsOnFilling(int used, int limit, int pending, string expected)

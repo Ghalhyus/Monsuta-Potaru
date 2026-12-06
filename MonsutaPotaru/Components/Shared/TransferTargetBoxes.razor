@@ -1,0 +1,91 @@
+@using PKHeX.Core
+@using MonsutaPotaru.Services
+@inject PokemonInfo Info
+@* Boîtes de la sauvegarde cible d'un transfert entre générations (page « Transfert », colonne du milieu) : on y lâche les
+   Pokémon glissés depuis la sauvegarde ouverte ; une case vide reçoit le premier, les suivants vont dans les cases libres
+   d'après. Les Pokémon déjà transférés (en attente) sont marqués. Survoler les flèches pendant un glissement change de
+   boîte. *@
+
+<div class="d-flex flex-wrap align-items-center gap-2 my-2 small">
+    <span class="badge bg-secondary">@Info.GameName(Target.Save)</span>
+    <span>Dresseur : <strong>@Target.Save.OT</strong> (@Target.Save.DisplayTID.ToString("00000"))</span>
+</div>
+
+<div class="box-nav">
+    <button class="btn btn-sm btn-light" @onclick="() => ChangeBox(-1)" @ondragenter="() => DragOverArrow(-1)" aria-label="Boîte précédente de la cible">◀</button>
+    <select class="form-select form-select-sm" aria-label="Boîte de la cible" @bind="currentBox">
+        @for (int b = 0; b < Target.BoxCount; b++)
+        {
+            <option value="@b">@Target.BoxName(b)</option>
+        }
+    </select>
+    <button class="btn btn-sm btn-light" @onclick="() => ChangeBox(1)" @ondragenter="() => DragOverArrow(1)" aria-label="Boîte suivante de la cible">▶</button>
+</div>
+
+@if (DropActive)
+{
+    <div class="drop-hint">⇄ Lâche dans une case pour transférer</div>
+}
+
+<div class="box-grid transfer-target-grid @(DropActive ? "drop-active" : "")" @ondrop="() => Drop(-1)">
+    @for (int s = 0; s < Target.SlotCount; s++)
+    {
+        var slot = s;
+        var pk = Target.GetSlot(currentBox, slot);
+        var locked = Target.IsLocked(currentBox, slot);
+        <PokemonSlot Sprite="@(pk is null ? null : Sprite(pk))"
+                     Title="@(pk is null ? "" : Label(pk))"
+                     Level="@(pk is null || pk.IsEgg ? 0 : pk.CurrentLevel)"
+                     Shiny="@(pk is { IsShiny: true, IsEgg: false })"
+                     Locked="@locked"
+                     Pending="@Target.IsPendingSlot(currentBox, slot)"
+                     OnDoubleClick="() => OnShowCard.InvokeAsync(pk is null ? null : Info.Describe(pk))"
+                     DropTarget="@(DropActive && Target.IsFree(currentBox, slot))"
+                     OnDrop="() => Drop(slot)" />
+    }
+</div>
+
+@code {
+    /// <summary>La sauvegarde cible.</summary>
+    [Parameter, EditorRequired] public TransferTarget Target { get; set; } = default!;
+
+    /// <summary>Un glissement depuis la sauvegarde ouverte est en cours : les cases libres acceptent le lâcher.</summary>
+    [Parameter] public bool DropActive { get; set; }
+
+    /// <summary>Lâcher : boîte et case visées (case -1 : ailleurs dans la grille, à partir de la première case libre de la boîte).</summary>
+    [Parameter] public EventCallback<(int Box, int Slot)> OnDrop { get; set; }
+
+    /// <summary>Double clic sur une case : la fiche du Pokémon (null pour une case vide).</summary>
+    [Parameter] public EventCallback<PokemonView?> OnShowCard { get; set; }
+
+    private int currentBox;
+
+    /// <summary>Boîte affichée : un transfert par « Transférer (N) » part de ses cases libres.</summary>
+    public int CurrentBox => currentBox;
+
+    /// <summary>Montre cette boîte (la page la choisit après un transfert, pour voir où le Pokémon est arrivé).</summary>
+    public void Show(int box)
+    {
+        currentBox = Math.Clamp(box, 0, Target.BoxCount - 1);
+        StateHasChanged();
+    }
+
+    private void ChangeBox(int delta) => currentBox = (currentBox + delta + Target.BoxCount) % Target.BoxCount;
+
+    private void DragOverArrow(int delta)
+    {
+        if (DropActive)
+            ChangeBox(delta);
+    }
+
+    private Task Drop(int slot)
+    {
+        if (!DropActive)
+            return Task.CompletedTask;
+        return OnDrop.InvokeAsync((currentBox, slot >= 0 && Target.IsFree(currentBox, slot) ? slot : -1));
+    }
+
+    private static string Sprite(PKM pk) => pk.IsEgg ? PokemonSprites.EggUrl : PokemonSprites.Url(pk);
+
+    private string Label(PKM pk) => pk.IsEgg ? PokemonLabel.EggName : $"{Info.Describe(pk).SpeciesName} N.{pk.CurrentLevel}";
+}

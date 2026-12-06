@@ -1,0 +1,242 @@
+using PKHeX.Core;
+
+namespace MonsutaPotaru.Services;
+
+/// <summary>
+/// Pokémon transféré de la sauvegarde ouverte vers la sauvegarde cible, en attente de validation : <see cref="Original"/>
+/// tel qu'il était dans sa case (<see cref="FromBox"/>, <see cref="FromSlot"/>), déjà converti dans la case cible
+/// (<see cref="Box"/>, <see cref="Slot"/>). <see cref="ReturnedItem"/> : objet tenu inconnu du jeu cible, rendu au sac de la
+/// sauvegarde ouverte (0 : aucun).
+/// </summary>
+public sealed record PendingTransfer(PKM Original, int FromBox, int FromSlot, int Box, int Slot, int ReturnedItem);
+
+/// <summary>
+/// Sauvegarde stockée choisie comme cible d'un transfert entre générations dans « Transfert » (à la place du stockage
+/// interne) : ses boîtes en mémoire, avec les Pokémon transférés en attente.
+/// </summary>
+public sealed class TransferTarget
+{
+    private byte[] originalData;
+
+    internal TransferTarget(SaveFile save, int storedSaveId, int version, byte[] data, string fileName)
+    {
+        Save = save;
+        StoredSaveId = storedSaveId;
+        StoredVersion = version;
+        originalData = data;
+        FileName = fileName;
+    }
+
+    public SaveFile Save { get; private set; }
+    public int StoredSaveId { get; }
+
+    /// <summary>Version de la sauvegarde stockée à son ouverture : la validation est refusée si elle a changé.</summary>
+    public int StoredVersion { get; private set; }
+
+    public string FileName { get; }
+    public List<PendingTransfer> Transfers { get; } = [];
+
+    public int BoxCount => Save.BoxCount;
+    public int SlotCount => Save.BoxSlotCount;
+
+    /// <summary>Nom de la boîte donné dans le jeu, sinon « Boîte 3 ».</summary>
+    public string BoxName(int box)
+    {
+        var name = Save is IBoxDetailName named ? named.GetBoxName(box) : "";
+        return string.IsNullOrWhiteSpace(name) ? $"Boîte {box + 1}" : name;
+    }
+
+    public PKM? GetSlot(int box, int slot)
+    {
+        var pk = Save.GetBoxSlotAtIndex(box, slot);
+        return pk.Species == 0 ? null : pk;
+    }
+
+    public bool IsLocked(int box, int slot) => Save.IsBoxSlotLocked(box, slot) || Save.IsBoxSlotOverwriteProtected(box, slot);
+
+    /// <summary>Case libre où poser un Pokémon : vide et pas verrouillée.</summary>
+    public bool IsFree(int box, int slot) => GetSlot(box, slot) is null && !IsLocked(box, slot);
+
+    public bool IsPendingSlot(int box, int slot) => Transfers.Any(t => t.Box == box && t.Slot == slot);
+
+    /// <summary>Première case libre à partir de (<paramref name="fromBox"/>, <paramref name="fromSlot"/>), en revenant au début ; (-1, -1) si tout est plein.</summary>
+    public (int Box, int Slot) FindFreeSlot(int fromBox, int fromSlot)
+    {
+        int total = BoxCount * SlotCount, start = Math.Clamp(fromBox, 0, BoxCount - 1) * SlotCount + Math.Clamp(fromSlot, 0, SlotCount - 1);
+        for (int i = 0; i < total; i++)
+        {
+            int index = (start + i) % total, box = index / SlotCount, slot = index % SlotCount;
+            if (IsFree(box, slot))
+                return (box, slot);
+        }
+        return (-1, -1);
+    }
+
+    /// <summary>La sauvegarde cible modifiée, à stocker.</summary>
+    public byte[] Write() => Save.Write().ToArray();
+
+    internal void Put(PKM pk, int box, int slot) => Save.SetBoxSlotAtIndex(pk, box, slot);
+
+    internal void Clear(int box, int slot) => Save.SetBoxSlotAtIndex(Save.BlankPKM, box, slot);
+
+    /// <summary>Annule tout : la sauvegarde cible est relue telle qu'à son ouverture.</summary>
+    internal void Reset()
+    {
+        Save = SaveSession.ReadGameSave(originalData, FileName) ?? Save;
+        Transfers.Clear();
+    }
+
+    internal void MarkCommitted(byte[] data, int version)
+    {
+        originalData = data;
+        StoredVersion = version;
+        Transfers.Clear();
+    }
+}
+
+/// <summary>
+/// Transfert entre générations dans « Transfert » : la colonne du milieu peut être une autre sauvegarde stockée
+/// (<see cref="Target"/>) au lieu du stockage interne ; un Pokémon y passe directement, converti comme par Pokémon HOME
+/// (<see cref="GenerationTransfer"/>). Son objet tenu le suit si le jeu cible le connaît, sinon il retourne dans le sac de la
+/// sauvegarde ouverte. Les deux sauvegardes sont réécrites ensemble à la validation (<see cref="BankService.CommitAsync"/>).
+/// </summary>
+public sealed partial class SaveSession
+{
+    /// <summary>Sauvegarde cible d'un transfert entre générations ; null quand la cible est le stockage interne.</summary>
+    public TransferTarget? Target { get; private set; }
+
+    /// <summary>Refus d'un œuf : HOME ne prend pas les œufs.</summary>
+    public const string EggTransferRefusal = "Un œuf ne peut pas changer de génération : fais-le éclore d'abord.";
+
+    /// <summary>Sauvegarde de jeu lue par PKHeX (sur une copie : PKHeX écrit dans le tableau), ou null si non reconnue.</summary>
+    internal static SaveFile? ReadGameSave(byte[] data, string fileName) =>
+        SaveUtil.TryGetSaveFile(data.ToArray(), out var sav, fileName) ? sav : null;
+
+    /// <summary>
+    /// Choisit cette sauvegarde stockée comme cible : seulement une sauvegarde de jeu vers laquelle la sauvegarde ouverte
+    /// peut transférer (<see cref="GenerationTransfer.CanTransfer"/>). Refusé avec des transferts en attente.
+    /// </summary>
+    public bool OpenTarget(int storedSaveId, int version, byte[] data, string fileName, out string error)
+    {
+        error = "";
+        if (Save is null)
+            error = "Choisis d'abord ta sauvegarde.";
+        else if (Target?.Transfers.Count > 0)
+            error = "Valide ou annule d'abord les transferts en attente.";
+        else if (storedSaveId == StoredSaveId)
+            error = "Choisis une autre sauvegarde que celle ouverte.";
+        else if (ReadGameSave(data, fileName) is not { } sav)
+            error = "Fichier non reconnu comme une sauvegarde Pokémon.";
+        else if (!GenerationTransfer.CanTransfer(Save, sav))
+            error = $"Le transfert de {Names.GameName(Save)} vers {Names.GameName(sav)} n'est pas encore possible.";
+        else
+            Target = new TransferTarget(sav, storedSaveId, version, data, fileName);
+        return error.Length == 0;
+    }
+
+    /// <summary>Revient au stockage interne comme cible ; refusé avec des transferts en attente.</summary>
+    public bool CloseTarget()
+    {
+        if (Target?.Transfers.Count > 0)
+            return false;
+        Target = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Pourquoi le Pokémon de cette case ne peut pas aller dans la sauvegarde cible (la page le grise), ou null s'il le peut ;
+    /// null aussi sans cible ou pour une case vide. Rien n'est écrit.
+    /// </summary>
+    public string? TransferProblem(int box, int slot)
+    {
+        if (Target is null || GetSlot(box, slot) is not { } pk)
+            return null;
+        if (IsLocked(box, slot))
+            return LockedMessage;
+        return PrepareTransfer(pk, out _, out var error) is null ? error : null;
+    }
+
+    /// <summary>
+    /// Transfère le Pokémon de cette case vers la sauvegarde cible, dans la case indiquée ou la première libre si
+    /// <paramref name="targetBox"/> est négatif (en attente de validation). Un objet tenu inconnu du jeu cible va dans le sac.
+    /// </summary>
+    public bool TryTransfer(int box, int slot, int targetBox, int targetSlot, out string error)
+    {
+        if (Target is not { } target || Save is null) { error = "Choisis d'abord la sauvegarde cible."; return false; }
+        if (GetSlot(box, slot) is not { } pk) { error = "Emplacement vide."; return false; }
+        if (IsLocked(box, slot)) { error = LockedMessage; return false; }
+        if (PrepareTransfer(pk, out var returned, out error) is not { } converted)
+            return false;
+        if (targetBox >= 0 && !target.IsFree(targetBox, targetSlot)) { error = "Cet emplacement est déjà occupé."; return false; }
+        if (targetBox < 0)
+            (targetBox, targetSlot) = target.FindFreeSlot(0, 0);
+        if (targetBox < 0) { error = "Aucun emplacement libre dans les boîtes de la sauvegarde cible."; return false; }
+        if (returned != 0 && SaveBag.Deposit(Save, One(returned), Names.ItemName, Names.GameName(Save)) is { } refused)
+        {
+            error = refused;
+            return false;
+        }
+
+        target.Put(converted, targetBox, targetSlot);
+        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned));
+        Clear(box, slot);
+        return true;
+    }
+
+    /// <summary>Remet un Pokémon transféré dans sa case (ou la première libre), et son objet sur lui. False s'il n'y a plus de place.</summary>
+    public bool UndoTransfer(PendingTransfer transfer)
+    {
+        if (Target is not { } target || Save is null)
+            return false;
+        var (box, slot) = IsEmpty(transfer.FromBox, transfer.FromSlot) ? (transfer.FromBox, transfer.FromSlot) : FirstEmptySlot();
+        if (box < 0)
+            return false;
+        if (transfer.ReturnedItem != 0)
+            SaveBag.Withdraw(Save, One(transfer.ReturnedItem), Names.ItemName); // déposé par ce transfert, en mémoire : toujours là
+        Save.SetBoxSlotAtIndex(transfer.Original, box, slot);
+        target.Clear(transfer.Box, transfer.Slot);
+        target.Transfers.Remove(transfer);
+        return true;
+    }
+
+    private static Dictionary<int, int> One(int item) => new() { [item] = 1 };
+
+    /// <summary>
+    /// Le Pokémon converti pour la sauvegarde cible, ou null avec la raison du refus ; <paramref name="returnedItem"/> : son
+    /// objet, s'il doit retourner dans le sac (le jeu cible ne le connaît pas), à condition que le sac ait la place.
+    /// </summary>
+    private PKM? PrepareTransfer(PKM pk, out int returnedItem, out string error)
+    {
+        returnedItem = 0;
+        if (pk.IsEgg)
+        {
+            error = EggTransferRefusal;
+            return null;
+        }
+        var moving = pk.Clone();
+        if (!GenerationTransfer.KeepsHeldItem(Target!.Save, pk.HeldItem))
+        {
+            returnedItem = pk.HeldItem;
+            moving.HeldItem = 0;
+        }
+        if (PrepareFor(Target.Save, moving, out error) is not { } converted)
+            return null;
+        if (returnedItem != 0 && BagProblem(returnedItem) is { } full)
+        {
+            error = full;
+            return null;
+        }
+        return converted;
+    }
+
+    /// <summary>Pourquoi cet objet ne peut pas retourner dans le sac de la sauvegarde ouverte, ou null s'il le peut.</summary>
+    private string? BagProblem(int item)
+    {
+        var name = Names.ItemName(item);
+        if (!SaveBag.Capacity(Save!).TryGetValue(item, out var max))
+            return $"Son objet ({name}) n'existe pas dans {Names.GameName(Target!.Save)} et ne peut pas revenir dans ton sac.";
+        return SaveBag.ReadItems(Save!, BagPlace.Bag).GetValueOrDefault(item) < max
+            ? null
+            : $"Son objet ({name}) n'existe pas dans {Names.GameName(Target!.Save)} et ton sac en est déjà plein.";
+    }
+}

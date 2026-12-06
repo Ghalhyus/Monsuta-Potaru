@@ -267,6 +267,9 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (pk.IsEgg && to.Generation == 1)
             return null;
         var converted = pk.GetType() == to.PKMType ? pk.Clone() : EntityConverter.ConvertToType(pk, to.PKMType, out _);
+        // Comme HOME (traceur, objet tenu remis) ; refusé si l'objet tenu n'existe pas dans l'autre jeu.
+        if (converted is not null && GenerationTransfer.IsHomeTransfer(pk, to) && !GenerationTransfer.Complete(pk, converted, to))
+            return null;
         if (converted is null || converted.Species > to.MaxSpeciesID
             || converted.Move1 > to.MaxMoveID || converted.Move2 > to.MaxMoveID || converted.Move3 > to.MaxMoveID || converted.Move4 > to.MaxMoveID)
             return null;

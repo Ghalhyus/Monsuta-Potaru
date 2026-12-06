@@ -11,7 +11,7 @@ using MonsutaPotaru.Services;
 namespace MonsutaPotaru.Tests;
 
 /// <summary>
-/// Page « Dépôt / Retrait » : choix d'une sauvegarde stockée (liste où l'on écrit), dépôts et retraits (clics, sélections,
+/// Page « Transfert » : choix d'une sauvegarde stockée (liste où l'on écrit), dépôts et retraits (clics, sélections,
 /// glisser-déposer), validation écrite sur le serveur.
 /// </summary>
 public sealed class BankPageTests : PageTestContext
@@ -60,7 +60,7 @@ public sealed class BankPageTests : PageTestContext
     private static List<string> CardButtons(IRenderedComponent<Bank> cut) =>
         cut.Find(".collection-dialog").QuerySelectorAll("button:not([role=tab])").Select(b => b.TextContent.Trim()).ToList();
 
-    private const string NothingPending = "Les Pokémon que tu déposes ou retires apparaissent ici";
+    private const string NothingPending = "Les Pokémon que tu déposes, retires ou transfères apparaissent ici";
 
     [Fact]
     public async Task WithoutStoredSave_PointsToMySaves_AndNoFileCanBeChosen()

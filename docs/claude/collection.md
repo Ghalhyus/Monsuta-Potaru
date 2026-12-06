@@ -1,6 +1,6 @@
 # Ma collection : colonnes calculées, doublons, mode compact
 
-Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Dépôt / Retrait, sauvegardes stockées, doublons, filtres, mode compact et taille de la collection.
+Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert, sauvegardes stockées, doublons, filtres, mode compact et taille de la collection.
 
 ## Colonnes remplies à l'enregistrement et au démarrage
 - Filtres (`Type1`, `Nature`, `IvHp`... : `PokemonTraits.Fill`) : remplis à l'enregistrement (`BankService.CreateEntry`)
@@ -29,7 +29,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Dépôt / 
   étoile chromatique.
 - Grille (« Ma collection », `CollectionPicker` de la GTS et des rubans) : `BankService.ListItem` rend un `BankListItem`
   sans espèce (vide), niveau 0 (pas de « N. ») ni chromatique ; bulle `BankListItem.Label` (`PokemonLabel.Of`).
-- « Dépôt / Retrait » : cases de la sauvegarde et colonne d'attente par `Bank.SlotView` (`SaveSlotView.IsEgg`), cases du
+- « Transfert » : cases de la sauvegarde et colonne d'attente par `Bank.SlotView` (`SaveSlotView.IsEgg`), cases du
   stockage interne par `BankSlotTitle`, `ShownLevel`, `ShownShiny`.
 - Fiche (`PokemonCard`, pour toutes les pages) : « Œuf », format, légalité, dresseur et jeu d'origine seulement ; ni
   nature, talent, objet ni attaques, et pas d'onglets (ni statistiques ni rubans : `PokemonView.Stats` null). Le
@@ -54,7 +54,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Dépôt / 
 - Une espèce seule n'est jamais « ouverte » (`IsOpen` l'ignore) : sa case est celle de son Pokémon.
 - `PokemonSlot` a pour cela `Count` (pastille du nombre), `Expanded` (`aria-expanded`) et `Class`.
 
-## « Dépôt / Retrait » : sauvegardes stockées seulement
+## « Transfert » : sauvegardes stockées seulement
 - Aucun envoi de fichier : la page ouvre une sauvegarde stockée (`BankService.OpenAsync`, qui revérifie le compte) choisie
   dans `StoredSaveCombobox` (mots tapés cherchés chacun dans « Jeu — Dresseur · fichier », `CompareOptions.IgnoreCase |
   IgnoreNonSpace` ; une option se choisit sur `mousedown` avec `preventDefault`, sinon la perte du focus fermerait la liste
@@ -70,7 +70,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Dépôt / 
   partagent la `SaveSession` ; vérifier sur la page déjà affichée. Double clic sur « Valider » : un intercepteur d'EF
   (`GateBeforeSave`, `TestDatabase.FactoryWith`) bloque la première validation.
 
-## « Dépôt / Retrait » : Pokémon incompatibles grisés
+## « Transfert » : Pokémon incompatibles grisés
 - `Bank.razor` `Incompatibility(entry)` : `SaveSession.WithdrawalProblem` (espèce, conversion, `EvaluateCompatibility`,
   rien d'écrit ; `TryWithdraw` passe par la même méthode `Prepare`). Calculé à la demande pour la page affichée (30 au
   plus), gardé par identifiant tant que `Session.Save` (ou `Session.Minecraft`) est le même objet (`checkedSave` ; `Reset` et un nouveau
@@ -101,7 +101,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Dépôt / 
   « ← Déplacer (N) » et glisser-déposer vers l'autre colonne (`bank-zone drop-active`, `drop-hint`). Même groupe des deux
   côtés : déplacement grisé. Au départ : « Stockage interne » à gauche, le premier groupe à droite ; un groupe créé alors
   que les deux colonnes montrent le même passe à droite.
-- « Dépôt / Retrait » : liste « Groupe » en tête de la colonne du stockage interne (`#bank-group`, seulement s'il y a
+- « Transfert » : liste « Groupe » en tête de la colonne du stockage interne (`#bank-group`, seulement s'il y a
   d'autres groupes) ; les retraits se font depuis le groupe affiché, les dépôts y vont : le groupe est noté sur chaque
   dépôt en attente (`PendingDeposit.GroupId`, `SaveSession.TryDeposit(box, slot, groupId, out error)`), revérifié à la
   validation (`BankService.EnsureGroupsExistAsync` : refus si supprimé ou d'un autre compte). Bulle d'un dépôt en
@@ -113,7 +113,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Dépôt / 
 - Tests : `StorageGroupServiceTests` (service, filtre, validation, living dex), `StorageGroupsPageTests` (pages),
   `MigrationsTests.StorageGroups_LeavesEverythingInTheDefaultGroup`.
 
-## « Dépôt / Retrait » : disposition
+## « Transfert » : disposition
 - Trois colonnes : sauvegarde, stockage interne, modifications en attente (`PendingChanges` : déposés puis retirés, une
   `PokemonSlot` par Pokémon dans `.pending-item`, bouton `.pending-undo` « × » qui annule ; « Valider » / « Tout annuler »
   dessous). Un déposé se lit dans `PendingDeposit` (case d'origine dans le titre), un retiré dans sa case de la sauvegarde.
@@ -124,11 +124,51 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Dépôt / 
   surlignée). Pas de téléchargement du `.pkX` sur cette page (« Ma collection » le propose). bUnit : `DoubleClickAsync`
   ne déclenche que `dblclick`, sans les deux clics.
 
-## Dépôt / Retrait : règles en bref
+## « Transfert » : transfert entre générations (2026-12-06)
+- Page renommée (« Dépôt / Retrait » avant le 2026-12-06) ; adresse `/transfert` et clé de droits `depot-retrait`
+  inchangées (droits déjà réglés gardés). Choix de l'utilisateur (carte Trello « transfert de la 8e génération ») : la
+  colonne du milieu choisit sa **cible**, fidèle à HOME, objet gardé ou rendu au sac, confirmation, même règle partout.
+- **Cible** : liste `#bank-target` en tête de la colonne du milieu, seulement si la sauvegarde ouverte est une source prise
+  en charge (`GenerationTransfer.IsSource` : contextes Gen8, Gen8a, Gen8b) et qu'une sauvegarde Écarlate / Violet est
+  stockée (filtre sur `StoredSaveInfo.GameName`, génération 9 ; Légendes Z-A exclu). Option vide : le stockage interne.
+  Grisée avec des modifications en attente. Dans l'adresse : `?cible=<id>` (gardée à la réouverture de la page ; changer
+  de sauvegarde la retire, `SaveSession.Open` remet `Target` à null).
+- **Session** (`Services/SaveSessionTransfer.cs`, `SaveSession` est `partial`) : `OpenTarget` (refus en français si la
+  paire n'est pas prise en charge, `GenerationTransfer.CanTransfer`), `TransferProblem` (grisage, rien d'écrit),
+  `TryTransfer` (case choisie ou première libre de la cible), `UndoTransfer`, `CloseTarget` (refusé avec des transferts
+  en attente). `TransferTarget` garde la cible en mémoire et ses `PendingTransfer` (original, cases, objet rendu).
+  `Reset` relit les deux sauvegardes. `BankService.OpenTargetAsync` revérifie le compte.
+- **Conversion fidèle à HOME** (`Services/GenerationTransfer.cs`, appelé par `SaveSession.PrepareFor` — retrait, GTS —
+  et `TradeService.ConvertFor` — Échange interne) : `EntityConverter` puis **traceur HOME** (nombre au hasard non nul,
+  gardé s'il y en a déjà un). Le dresseur actuel est noté par PKHeX au rangement (`SetBoxSlotAtIndex`, réglages par
+  défaut). Sans traceur, PKHeX juge illégal un Pokémon légal (`TransferTrackerMissing`). La conversion de PKHeX
+  **retire toujours l'objet tenu** : `GenerationTransfer.Complete` le remet s'il existe dans le jeu
+  (`KeepsHeldItem` : `MaxItemID` et `HeldItems`), sinon refus (« Objet tenu absent de ce jeu : X. ») ; dans
+  « Transfert » vers une sauvegarde, l'objet est d'abord rendu au sac de la source (`SaveBag.Deposit`, refusé si le sac
+  est plein ou ne prend pas cet objet : `SaveBag.Capacity`). Un œuf est refusé (`EggTransferRefusal`). Espèce absente :
+  `SpeciesAbsentRefusal` (aussi quand PKHeX répond `IncompatibleSpecies`, plus de message anglais).
+- **Attaques** (choix de l'utilisateur, 2026-12-06 : « retirer seulement ») : `GenerationTransfer.KeepValidMoves` garde
+  les attaques d'origine valides dans le jeu cible, dans leur ordre, avec leurs PP Plus et PP au maximum ; seules les
+  interdites (absentes du jeu, ou que l'espèce n'y apprend pas) partent. S'il n'en reste aucune : celles de la conversion
+  de PKHeX (dernières apprises par niveau). PKHeX seul remplaçait parfois tout, même des attaques valides.
+- **Page** : la cible remplace le stockage interne par ses boîtes (`Shared/TransferTargetBoxes.razor`, grille
+  `.transfer-target-grid` ; lâcher sur une case libre : à partir d'elle ; ailleurs dans la colonne : à partir de la boîte
+  affichée). Dans la sauvegarde ouverte, « Déposer (N) » devient « ⇄ Transférer (N) » ; les Pokémon qui ne peuvent pas
+  aller dans la cible sont grisés (`TransferProblemAt`, gardé jusqu'au prochain transfert, annulation ou chargement :
+  `transferEpoch`). Colonne de droite : « ⇄ Transférés (N) », titre « 8G → 9G, Boîte 1, case 3 ».
+- **Validation** : « Valider » ouvre `Shared/TransferConfirmation.razor` (sans retour vers la 8G pour l'instant, attaques
+  oubliées, objet rendu), « Transférer » / « Annuler » (`.transfer-confirm .btn-primary` / `.btn-secondary`).
+  `CommitAsync` réécrit les deux sauvegardes dans la même transaction (`LoadForCommitAsync` : refus si l'une a changé),
+  trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
+  Dresseur » » ensuite.
+- Tests : `GenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées
+  (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
+
+## Transfert : règles en bref
 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
 
-1. L'utilisateur choisit une de ses **sauvegardes stockées** (jeu ou monde Minecraft) dans « Dépôt / Retrait »
+1. L'utilisateur choisit une de ses **sauvegardes stockées** (jeu ou monde Minecraft) dans « Transfert »
    (`/transfert?sauvegarde=<id>`), dans une liste où l'on écrit pour filtrer (`Shared/StoredSaveCombobox.razor`). Aucun
    fichier ne s'envoie depuis cette page. `BankService.OpenAsync` revérifie que la sauvegarde est au joueur.
 2. Il dépose / retire des Pokémon (glisser-déposer, ou « Déposer (N) » / « Retirer (N) » dans la barre de chaque boîte),
@@ -148,6 +188,19 @@ même si son numéro existe dans le jeu, forme, attaques, talent ou objets absen
 message en français (`SaveSession.Incompatibilities`, pièges : `docs/claude/pkhex.md`). La page grise d'avance les Pokémon du stockage interne
 incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les mêmes vérifications que `TryWithdraw`) :
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
+
+**Transfert entre générations** (ajouté le 2026-12-06) : depuis une sauvegarde de **8e génération** (Épée, Bouclier,
+Diamant Étincelant, Perle Scintillante, Légendes Arceus), la colonne du milieu peut avoir pour cible une sauvegarde
+**Écarlate / Violet** au lieu du stockage interne. Un Pokémon y passe directement (glisser-déposer ou « Transférer
+(N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un Pokémon légal le reste. Seules
+ses attaques interdites dans Écarlate / Violet partent (s'il n'en reste aucune, il prend ses attaques apprises par
+niveau). Son objet tenu
+le suit si Écarlate / Violet le connaît, sinon il retourne dans le sac de la sauvegarde de départ. Œufs et espèces
+absentes du jeu cible : grisés. « Valider » demande confirmation (sans retour vers la 8e génération pour l'instant), puis
+réécrit les deux sauvegardes ensemble ; deux « Télécharger ». La même conversion sert au retrait du stockage interne, à
+la GTS et à l'Échange interne vers Écarlate / Violet (un objet inconnu y fait refuser le Pokémon). Les autres paires de
+générations gardent la conversion de PKHeX seule, jusqu'à leur tour. Détails : « « Transfert » : transfert entre
+générations ».
 
 ## Fiche d'un Pokémon : règles en bref
 
@@ -195,7 +248,7 @@ Ajouté le 2026-12-04. Le stockage interne se range en **groupes**, sans limite 
 Le joueur crée, renomme et supprime ses groupes (nom unique dans son compte, 40 caractères au plus) ; un groupe supprimé
 rend ses Pokémon à « Stockage interne » et emporte son living dex global. Il déplace ses Pokémon d'un groupe à l'autre
 dans deux colonnes côte à côte (glisser-déposer ou « Déplacer (N) ») : effet immédiat, aucune sauvegarde n'est réécrite.
-« Dépôt / Retrait » dépose dans le groupe affiché et retire depuis lui. « Ma collection », le choix d'un Pokémon de la
+« Transfert » dépose dans le groupe affiché et retire depuis lui. « Ma collection », le choix d'un Pokémon de la
 GTS et des rubans, et le Parc filtrent par groupe ; la GTS récupère dans le groupe choisi. Un living dex global compte un
 seul groupe, et un groupe ne sert qu'à un living dex. Doublons et taille de la collection : tous les groupes comptent.
 Détails : « Groupes du stockage interne ».
@@ -205,19 +258,19 @@ Détails : « Groupes du stockage interne ».
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
 
 `Pages/Saves.razor`, `Services/StoredSaveService.cs`. Les Pokémon d'une sauvegarde stockée (équipe, boîtes, pension...)
-sont dans la collection en **lecture seule** (ni retrait vers un jeu, ni téléchargement `.pkX`) : seul « Dépôt / Retrait »
+sont dans la collection en **lecture seule** (ni retrait vers un jeu, ni téléchargement `.pkX`) : seul « Transfert »
 les déplace, en réécrivant la sauvegarde sur le serveur.
 
 - **Une partie stockée une seule fois sur tout le serveur**, tous comptes confondus : génération + jeu + ID dresseur / ID
   secret + nom du dresseur (`SaveIdentity`) ; dissuasif, pas infaillible. Pas d'ID secret en 1re et 2e génération.
-- « Dépôt / Retrait » ne travaille que sur les sauvegardes stockées : il les réécrit sur le serveur (voir plus haut).
+- « Transfert » ne travaille que sur les sauvegardes stockées : il les réécrit sur le serveur (voir plus haut).
 - Mise à jour avec moins de temps de jeu : confirmation demandée.
 - **Suppression** : « télécharger et supprimer » ou « supprimer sans télécharger », ce second choix refusé par le serveur
   (`StoredSaveService.DeleteWithoutDownloadAsync`) tant qu'une version modifiée sur le serveur n'a pas été téléchargée.
   Une copie est gardée dans `Data/backups/` à chaque fois (non mentionnée au joueur).
 - **Copies de sécurité** : 20 au plus par sauvegarde (`BankService.KeptBackups`), les plus anciennes supprimées à chaque
-  nouvelle. Nom préfixé par la sauvegarde : `s<id>_` (sauvegarde stockée, « Dépôt / Retrait » compris) ; les anciennes
-  `t<empreinte de la partie>_` (fichiers envoyés dans « Dépôt / Retrait » avant qu'il ne prenne que des sauvegardes
+  nouvelle. Nom préfixé par la sauvegarde : `s<id>_` (sauvegarde stockée, « Transfert » compris) ; les anciennes
+  `t<empreinte de la partie>_` (fichiers envoyés dans « Transfert » avant qu'il ne prenne que des sauvegardes
   stockées) et les copies d'avant ce préfixe ne sont jamais purgées.
 - **Nombre** : 100 sauvegardes et mondes stockés par compte au plus (`StoredSaveService.MaxSavesPerAccount`) ; la taille
   de la collection ne compte que les Pokémon, une partie vide passerait sinon toujours.
@@ -248,7 +301,7 @@ Un Pokémon déposé peut réapparaître dans une **vieille copie** de sa sauveg
 Une sauvegarde dont un Pokémon est déjà **ailleurs dans le compte** (stockage interne ou autre sauvegarde stockée ;
 **jamais entre comptes**) est **refusée**, avec 5 noms au plus dans le message : « Mes sauvegardes » (ajout et mise à
 jour ; une mise à jour ne se compare pas à sa version précédente, et le contrôle passe avant la question du temps de jeu),
-la 3DS (`raison` : `Duplicate`). « Dépôt / Retrait » refuse à la validation le dépôt d'un Pokémon déjà au stockage interne
+la 3DS (`raison` : `Duplicate`). « Transfert » refuse à la validation le dépôt d'un Pokémon déjà au stockage interne
 (déposé entre-temps depuis un autre onglet), avant les retraits. Revers acceptés : Pokémon d'événement à PID fixe ou d'échange en jeu, et un
 Pokémon échangé en jeu entre deux parties du même compte (l'« Échange interne » le fait sans ce souci : le Pokémon passe
 d'une sauvegarde à l'autre sur le serveur). Empreinte calculée à l'enregistrement, et au démarrage pour les plus
@@ -292,7 +345,7 @@ dans les cases suivantes ; plusieurs à la fois, pas gardés dans l'adresse. Mar
 reste chargée au défilement : une requête regroupe par espèce (`BankService.GetGroupsAsync`), puis seules les cases
 visibles sont lues (`CollectionFolderLayout`).
 
-**Survol** des cases de « Ma collection » et des boîtes de « Dépôt / Retrait » (`app.css`, sous `.collection-row` :
+**Survol** des cases de « Ma collection » et des boîtes de « Transfert » (`app.css`, sous `.collection-row` :
 `:is(.collection, .box-grid) .slot`) : fond blanc et contour à la couleur du thème (`--bs-primary-rgb`), sauf la case
 choisie et le dossier ouvert (qui gardent leur contour), une case vide, verrouillée ou en cours de glissement. Ailleurs
 (parc, `CollectionPicker`), le survol discret commun à toutes les `.slot`.
