@@ -15,8 +15,10 @@ Deux images données par l'utilisateur, le 2026-12-05, hors dépôt :
 Chaque pixel est de la mer (le bleu de la mer, des routes de mer et du lac), de la terre (le vert, l'ocre... ; le blanc des
 routes et le rouge des villes aussi), ou incertain (le gris des bords), qui prend l'avis de ses voisins, de proche en proche
 (le bord d'une route de mer devient de la mer, celui d'une route de terre de la terre). Les petites eaux fermées (icônes)
-deviennent de la terre ; le Lac Colère est une ellipse lisse, ajoutée à la fin du chemin (sur le modèle, une grande île
-carrée le remplit presque ; sur la carte, le carré du Lac Colère est posé au milieu d'un lac). La Route 27 est
+deviennent de la terre ; l'eau du modèle autour du Lac Colère devient de la terre (sur le modèle, une grande île carrée
+le remplit presque), et le lac est ajouté à la fin du chemin : celui de la carte du Pokématos de HeartGold / SoulSilver
+(completion_hgss_carte.py), décalé pour venir au bout de la Route 43 (LAKE_OUTLINE ; demande de l'utilisateur, le
+2026-12-06 : avant, une ellipse lisse). La Route 27 est
 raccourcie de 3 cases (SPLICE). La suite est celle de la 1re génération
 (completion_gen1_carte.py) : côtes en boucles, simplifiées, restes de moins de 16 pixels laissés. Le chemin SVG sort sur
 la sortie standard, en cases, à recopier dans CompletionMaps.JohtoLand (MonsutaPotaru/Services/Completion/CompletionMap.cs).
@@ -33,8 +35,14 @@ WIDTH = 216  # largeur de la terre tracée, en pixels du modèle (27 cases, au-d
 SPLICE = (23, 3)
 OLD_PIXELS = 40  # pixels de la première image par case de 40 pixels
 TO_OLD = ((1 / 0.904, 0.04 / 0.904), (1 / 0.9, -0.04 / 0.9))  # case du modèle → case de la première image : a * c + b
-LAKE = (15.5, 3.1, 1.95, 1.35)  # Lac Colère : centre (dans l'axe de la Route 43) et demi-axes de l'ellipse de rive à rive, en cases
+LAKE = (15.5, 3.1, 1.95, 1.35)  # Lac Colère : centre (dans l'axe de la Route 43) et demi-axes d'une ellipse de rive à rive, en cases
 LAKE_CLEAR = 1.3  # l'eau du modèle autour du lac (des filets autour de l'île) devient de la terre jusqu'à 1,3 fois l'ellipse
+# Le Lac Colère de la carte du Pokématos de HeartGold / SoulSilver (sa boucle dans CompletionMaps.HgssLand), décalé de
+# (-1 ; -0,9) case : son entrée, en bas, dans l'axe de la Route 43 (x = 15,5), le lac tout entier dans l'ellipse vidée.
+LAKE_OUTLINE = [(16.5, 2.25), (17.375, 2.25), (18, 2.5), (18.625, 3.5), (18.625, 4.125), (18.125, 5.125), (17.75, 5.125),
+                (17.25, 5.625), (16.875, 5.625), (16.875, 5.25), (16.5, 5.125), (16.125, 5.25), (16.125, 5.75), (15.875, 5.75),
+                (14.875, 5.375), (14.5, 4.875), (14.5, 4.125), (14.875, 3.625), (14.875, 2.875), (15.875, 2.875)]
+LAKE_SHIFT = (-1, -0.9)
 SMALL_SEA = 80  # en pixels : en dessous, une eau fermée (bleu d'une icône, cascade des Chutes Tohjo) devient de la terre
 
 
@@ -107,8 +115,8 @@ def enclosed_seas(grid):
 
 def fill_lakes(grid):
     """
-    Les petites eaux fermées en terre, et l'eau du Lac Colère aussi : le lac est ajouté au chemin en ellipse lisse
-    (lake_path), pas pixel par pixel (des marches, demande de l'utilisateur).
+    Les petites eaux fermées en terre, et l'eau du Lac Colère aussi : le lac est ajouté au chemin à part (lake_path), pas
+    pixel par pixel.
     """
     for region in enclosed_seas(grid):
         for x, y in region:
@@ -123,10 +131,9 @@ def fill_lakes(grid):
 
 
 def lake_path():
-    """Le Lac Colère : une ellipse en deux arcs, un trou dans la terre (remplissage « evenodd »)."""
-    cx, cy, rx, ry = LAKE
-    return (f'M {cx - rx:g} {cy:g} A {rx:g} {ry:g} 0 1 0 {cx + rx:g} {cy:g} '
-            f'A {rx:g} {ry:g} 0 1 0 {cx - rx:g} {cy:g} Z')
+    """Le Lac Colère de HeartGold / SoulSilver, décalé : un trou dans la terre (remplissage « evenodd »)."""
+    dx, dy = LAKE_SHIFT
+    return 'M ' + ' L '.join(f'{round(x + dx, 4):g} {round(y + dy, 4):g}' for x, y in LAKE_OUTLINE) + ' Z'
 
 
 def path(loops):

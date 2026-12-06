@@ -89,6 +89,9 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    d'écran de 32 × 32, tuiles sur 4 bits) et **la case de chaque lieu** (`res/town_map/town_map_data.json`, `blocks`) ;
    `outils/completion_gen4_carte.py` (fiche, « Carte de Sinnoh »). Montrer la disposition en **aperçu SVG** (côte, routes,
    villes, pastilles nommées) envoyé à l'utilisateur avant son « go ».
+   HeartGold / SoulSilver : la carte du Pokématos de pokeheartgold (`pgmap_gra_00000010.png` 8 bits,
+   `pgmap_gra_00000011.NSCR` ligne par ligne) et `sLocationSpecs` (`pokegear_map.c`) ; `outils/completion_hgss_carte.py`.
+   Regarder un aperçu soi-même : le servir en local (petit serveur Python) et l'ouvrir dans le navigateur.
    Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
    disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :
    `Trail(nom, …)` (bandes sans texte). Nom de carte au pluriel : `CompletionMap.Title` (« Carte des Îles Sevii »).

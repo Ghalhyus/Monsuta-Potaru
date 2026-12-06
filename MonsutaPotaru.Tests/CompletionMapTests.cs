@@ -22,6 +22,8 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Sevii)] = CompletionMaps.Sevii,
         [nameof(CompletionMaps.Sinnoh)] = CompletionMaps.Sinnoh,
         [nameof(CompletionMaps.PlatinumSinnoh)] = CompletionMaps.PlatinumSinnoh,
+        [nameof(CompletionMaps.HgssJohto)] = CompletionMaps.HgssJohto,
+        [nameof(CompletionMaps.HgssKanto)] = CompletionMaps.HgssKanto,
     };
 
     public static TheoryData<string> MapNames => [.. Maps.Keys];
@@ -179,6 +181,55 @@ public sealed class CompletionMapTests
     }
 
     [Fact]
+    public void HeartGoldSoulSilver_HaveEveryPlaceOfTheTable_EachOnOneMapOnly()
+    {
+        var rows = Gen4CompletionData.HeartGoldSoulSilver;
+        var (johto, kanto) = (CompletionMaps.HgssJohto, CompletionMaps.HgssKanto);
+        var onMap = johto.Zones.Concat(kanto.Zones).Select(z => z.Zone).ToList();
+        var inside = johto.Inside.Concat(kanto.Inside).Select(i => i.Zone).ToList();
+        Assert.Equal(onMap.Count, onMap.Distinct().Count()); // un lieu sur une seule carte
+        Assert.Empty(inside.Intersect(onMap));
+        // Un lieu rangé dans un autre est dans un lieu de sa carte
+        Assert.All(johto.Inside, i => Assert.Contains(johto.Zones, z => z.Zone == i.Parent));
+        Assert.All(kanto.Inside, i => Assert.Contains(kanto.Zones, z => z.Zone == i.Parent));
+        Assert.Empty(rows.Select(r => r.Zone).Distinct().Except(onMap).Except(inside));
+        // Sans objectif : Lavanville et les Routes 16, 22 et 24 de Kanto
+        Assert.Equal(["Lavanville", "Route 16", "Route 22", "Route 24"],
+            onMap.Except(rows.Select(r => kanto.Parent(johto.Parent(r.Zone)))).Order(StringComparer.Ordinal));
+        // Johto : Routes 26, 27, 29 à 48 (les Chenaux 40 et 41), dix villes ; Kanto : Routes 1 à 22, 24, 25 et 28 (pas de
+        // Route 23 en HeartGold / SoulSilver : la forme de la carte d'Or, Argent et Cristal, pas ses lieux), onze villes
+        Assert.Equal([26, 27, .. Enumerable.Range(29, 20)], johto.Zones.Where(z => z.Shape == CompletionMapShape.Route).Select(z => int.Parse(z.Label, CultureInfo.InvariantCulture)).Order());
+        Assert.Equal([.. Enumerable.Range(1, 22), 24, 25, 28], kanto.Zones.Where(z => z.Shape == CompletionMapShape.Route).Select(z => int.Parse(z.Label, CultureInfo.InvariantCulture)).Order());
+        Assert.Equal(10, johto.Zones.Count(z => z.Shape == CompletionMapShape.Town));
+        Assert.Equal(11, kanto.Zones.Count(z => z.Shape == CompletionMapShape.Town));
+        Assert.Equal("Chenal 41", johto.Zones.Single(z => z.Label == "41").Zone);
+        // Les errants là d'où ils partent (choix de l'utilisateur), la Grotte Argentée dans le Mont Argenté
+        Assert.Equal("Rosalia", johto.Parent("Johto"));
+        Assert.Equal("Bourg Palette", kanto.Parent("Kanto"));
+        Assert.Equal("Mont Argenté", kanto.Parent("Grotte Argentée"));
+        Assert.Equal("Zone de Combat", johto.Parent("Atrium de Combat"));
+        // Kanto : la carte d'Or, Argent et Cristal reprise (demande de l'utilisateur) ; les noms des cartes d'Or, Argent et Cristal
+        Assert.Same(CompletionMaps.Gen2Kanto.Land, kanto.Land);
+        Assert.Equal("Chenal 20", kanto.Zones.Single(z => z.Label == "20").Zone);
+        Assert.Equal([("Johto", 1, 1, 26, 18), ("Kanto", 0, 2, 22, 16)], // Johto : la Route 27 raccourcie de 2 cases
+            new[] { johto, kanto }.Select(m => (m.Name, m.Left, m.Top, m.Width, m.Height)));
+    }
+
+    [Fact]
+    public void ZoneSteps_OfHeartGold_ThePeopleAreKinds_TheBuildingsSubPlaces()
+    {
+        var steps = Gen4CompletionData.HeartGoldSoulSilver.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)).ToList();
+        var map = CompletionMaps.HgssJohto;
+        // Rosalia : la ville, puis ses tours, le Sentier Carillon et les errants, une catégorie chacun, dans l'ordre de la carte
+        var ecruteak = CompletionMaps.ZoneSteps(map, steps, "Rosalia").Select(s => s.Zone).Distinct().ToList();
+        Assert.Equal(["Tour Cendrée", "Tour Carillon", "Sentier Carillon", "Johto"], ecruteak.Where(z => map.Inside.Any(i => i.Zone == z)));
+        // Oliville : l'échange avec Jasmine est une nature, pas un sous-lieu
+        Assert.Equal((null, "échange, Jasmine"), CompletionMaps.SplitDetail("échange, Jasmine"));
+        Assert.Equal(("Sylphe SARL", "Pierre Rochard"), CompletionMaps.SplitDetail("Sylphe SARL, Pierre Rochard"));
+        Assert.DoesNotContain(CompletionMaps.ZoneSteps(map, steps, "Oliville"), s => s.Zone == "Échange");
+    }
+
+    [Fact]
     public void ZoneSteps_OfPlatinum_TheRoamersInEterna_TheLostTowerOnRoute209()
     {
         var steps = Gen4CompletionData.Platinum.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)).ToList();
@@ -238,7 +289,9 @@ public sealed class CompletionMapTests
         Assert.Same(CompletionMaps.Sinnoh, Assert.Single(CompletionMaps.For(LivingDexGame.Diamond)));
         Assert.Same(CompletionMaps.Sinnoh, Assert.Single(CompletionMaps.For(LivingDexGame.Pearl)));
         Assert.Same(CompletionMaps.PlatinumSinnoh, Assert.Single(CompletionMaps.For(LivingDexGame.Platinum)));
-        Assert.Empty(CompletionMaps.For(LivingDexGame.HeartGold));
+        foreach (var game in new[] { LivingDexGame.HeartGold, LivingDexGame.SoulSilver })
+            Assert.Equal([CompletionMaps.HgssJohto, CompletionMaps.HgssKanto], CompletionMaps.For(game));
+        Assert.Empty(CompletionMaps.For(LivingDexGame.Black));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
     }
@@ -369,6 +422,8 @@ public sealed class CompletionMapTests
         // Le Parc des Amis, le chemin du Paradis Fleuri
         [nameof(CompletionMaps.Sinnoh)] = ["Route 221", "Route 224"],
         [nameof(CompletionMaps.PlatinumSinnoh)] = ["Route 221", "Route 224"],
+        [nameof(CompletionMaps.HgssJohto)] = ["Route 26"], // vers Kanto, par le haut
+        [nameof(CompletionMaps.HgssKanto)] = ["Route 25"], // la maison de Léo
     };
 
     [Theory]
@@ -481,6 +536,22 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Sinnoh)] = SinnohSpots(("Grotte Ruinemaniac", "Route 214"), ("Grotte Retour", "Route 214")),
         [nameof(CompletionMaps.PlatinumSinnoh)] = SinnohSpots(("Tunnel Ruinemaniac", "Route 214"), ("Ruines Iceberg", "Route 217"),
             ("Ruines Pic Roche", "Route 228"), ("Île Nouvellune", null), ("Paradis Fleuri", null)),
+        [nameof(CompletionMaps.HgssJohto)] = new()
+        {
+            ["Lac Colère"] = "Route 43", ["Antre Noir"] = "Route 31", ["Ruines d'Alpha"] = "Route 32",
+            ["Caves Jumelles"] = "Route 32", ["Bois aux Chênes"] = "Route 34", ["Parc Naturel"] = "Route 35",
+            ["Dôme Pokéathlon"] = "Route 36", ["Zone de Combat"] = "Chenal 40", ["Tourb'Îles"] = "Chenal 41",
+            ["Mont Creuset"] = "Route 42", ["Route de Glace"] = "Route 44", ["Chutes Tohjo"] = "Route 27",
+            ["Portail Falaise"] = "Route 47", ["Grotte Falaise"] = "Route 47", ["Tour Enfouie"] = "Route 47",
+            ["Portail Safari"] = "Route 48",
+            ["Ruines Sinjoh"] = null, ["Aquaria"] = null, // à leur place du Pokématos, sans route
+        },
+        [nameof(CompletionMaps.HgssKanto)] = new()
+        {
+            ["Cave Taupiqueur"] = "Route 2", ["Forêt de Jade"] = "Route 2", ["Mont Sélénite"] = "Route 3",
+            ["Grotte"] = "Route 10", ["Îles Écume"] = "Chenal 20", ["Route Victoire"] = "Route 22", ["Mont Argenté"] = "Route 28",
+            ["Centrale"] = null, // à côté de la Route 10, comme sur la carte d'Or, Argent et Cristal
+        },
     };
 
     /// <summary>

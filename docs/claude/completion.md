@@ -789,11 +789,12 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   deux images : une case du modèle = 0,904 case de 40 pixels de la première en x, 0,9 en y. **Route 27 raccourcie** de 3
   cases (demande de l'utilisateur : la carte était trop allongée, donc petite) : à partir de la case 23, la première image
   est lue 3 cases plus loin (`SPLICE`), là où la côte est droite le long de la route. Les petites eaux fermées (moins de
-  80 pixels : la cascade des Chutes Tohjo) deviennent de la terre. Le **Lac Colère** est une **ellipse lisse** (`LAKE`, en
-  cases), ajoutée à la fin du chemin en deux arcs SVG (`A`), un trou de plus dans la terre (`evenodd`) ; l'eau du modèle
-  autour (des filets autour d'une grande île carrée) devient de la terre jusqu'à 1,3 fois l'ellipse (`LAKE_CLEAR`).
-  Avant (même jour) : l'ellipse peinte pixel par pixel, aux bords en marches, que l'utilisateur a voulus lisses. Le lac
-  est centré sur l'axe de la Route 43 (x = 15,5) ; la pastille du Lac Colère est en son milieu. La côte, comme en
+  80 pixels : la cascade des Chutes Tohjo) deviennent de la terre. Le **Lac Colère** : l'eau du modèle autour (des filets
+  autour d'une grande île carrée) devient de la terre jusqu'à 1,3 fois une ellipse (`LAKE`, `LAKE_CLEAR`), puis le lac est
+  ajouté à la fin du chemin, un trou de plus dans la terre (`evenodd`) : **depuis le 2026-12-06, celui de HeartGold /
+  SoulSilver** (demande de l'utilisateur ; voir « Cartes de Johto et de Kanto (HeartGold, SoulSilver) »), son échancrure
+  dans l'axe de la Route 43 (x = 15,5) ; avant, une ellipse lisse en deux arcs (`A`), et encore avant une ellipse peinte
+  pixel par pixel, aux bords en marches. La pastille du Lac Colère est au milieu du lac. La côte, comme en
   1re génération (boucles, Ramer-Douglas-Peucker).
 - **Villes du modèle en blocs de 2 cases** (Doublonville 3 × 2, Irisia 1 × 2) : nos carrés (1 ou 1,3) sont posés près
   d'eux, d'où des **demi-cases** (`Town`, `H` et `V` prennent des nombres à virgule) ; les routes vont jusque sous le carré.
@@ -989,6 +990,55 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   (1 280 × 900 et 2 293 × 960 : la carte, presque carrée, dépasse un peu de la hauteur de l'écran, comme celle des îles) ;
   la version de Platine vue en passant la complétion de test à Platine dans la base de test (sauvegarde illisible : tout
   en gris), sans sauvegarde de Platine ni de Diamant.
+
+## Cartes de Johto et de Kanto (HeartGold, SoulSilver, 2026-12-06)
+- **Deux cartes** (choix de l'utilisateur, comme Or, Argent et Cristal) : `CompletionMaps.HgssJohto` (« Johto », d'après
+  la carte du Pokématos, `HgssLand`) puis `HgssKanto` (« Kanto », **la forme de la carte de Kanto d'Or, Argent et
+  Cristal**, voir plus bas) ;
+  chaque lieu de la table sur une seule carte : Routes 26, 27, Chutes Tohjo sur Johto ; Route 28, Mont Argenté, Route
+  Victoire, Plateau Indigo sur Kanto.
+- **Modèle : la carte du Pokématos, redessinée d'après pret/pokeheartgold** (téléchargée hors dépôt avec l'accord de
+  l'utilisateur ; crédit dans le README) : `files/application/pokegear/map/pgmap_gra/pgmap_gra_00000010.png` (tuiles en
+  **PNG indexé 8 bits**, sa palette dedans) et `pgmap_gra_00000011.NSCR` (512 × 512 pixels, rangée **ligne par ligne sur
+  64 tuiles**, pas en blocs d'écran comme celle de Platine : sinon des bandes une ligne sur deux) ; Johto et Kanto
+  ensemble dans son coin haut gauche (376 × 160 pixels, 47 × 20 tuiles), le reste sert aux morceaux affichés par-dessus.
+  **Place de chaque lieu** : `sLocationSpecs` de `src/application/pokegear/map/pokegear_map.c` (100 lieux : `mapId`, x, y,
+  largeur, hauteur) ; **une tuile = une case**, la case (x, y) est le pixel (8x, 8y), c'est la case (x, y) des cartes.
+- **Côte** : `outils/completion_hgss_carte.py <dossier>` ; eau = indices 7, 13, 37 à 40 de la palette (mer, routes de mer,
+  icône bleue), gris sombre du bord des routes et des villes (16) incertain, le reste terre ; le cadre du Lac Colère
+  (rectangle de lieu posé sur le lac) rendu à l'eau ; suite de Hoenn (simplifiée à 1 pixel). Johto montrée de la case 1
+  à 27 et de 1 à 19 : **Route 27 raccourcie de 2 cases** (demande de l'utilisateur, comme celle d'Or), la Route 26 en
+  colonne 26 au lieu de 28, la terre coupée au bord ; les Chutes Tohjo au début de la Route 27, nom à droite. **Ce Lac Colère est aussi celui du Johto d'Or, Argent et Cristal** (demande de l'utilisateur, même
+  jour) : sa boucle recopiée, décalée de (−1 ; −0,9) case, son échancrure du bas dans l'axe de la Route 43 (x = 15,5),
+  à la place de l'ellipse (`completion_gen2_carte.LAKE_OUTLINE`, `lake_path`).
+- **Johto** : les villes de plusieurs cases du jeu en carré de 1,3 là où leurs routes passent par son milieu (Mauville et
+  Oliville en demi-case, y = 9,5 : les Routes 31 et 36 sur la ligne 9,5) ; Chenaux 40 et 41 ; les Routes 47 et 48 à l'ouest
+  d'Irisia. Pastilles : Lac Colère (bout de la 43), Antre Noir (31), Ruines d'Alpha et Caves Jumelles (32), Bois aux
+  Chênes (bout de la 34, à côté d'Écorcia), Parc Naturel (35), Dôme Pokéathlon (36), Zone de Combat (bout du Chenal 40 ;
+  l'Atrium de Combat dedans), Tourb'Îles (Chenal 41), Mont Creuset (42), Route de Glace (44), Chutes Tohjo (27), Portail
+  Falaise, Grotte Falaise et Tour Enfouie (47), Portail Safari (bout de la 48) ; **sans route** : Ruines Sinjoh et Aquaria
+  (dans la mer), à leur place du Pokématos. Dans les villes : Tour Chétiflor, Puits Ramoloss, Tour Radio et
+  Doublon-Tunnel, Tour Cendrée, Tour Carillon, Sentier Carillon et les errants « Johto » (Rosalia), Phare, Repaire
+  Rocket, Antre du Dragon. Bout dans le vide : le haut de la Route 26 (vers Kanto).
+- **Kanto : la forme de la carte d'Or, Argent et Cristal** (`HgssKanto = Gen2Kanto with { Zones, Inside }` : même côte,
+  routes et villes sur sa grille ; demande de l'utilisateur, le 2026-12-06 : le premier Kanto, d'après le Pokématos,
+  n'était « pas très beau »), **mais les lieux de HeartGold / SoulSilver seulement** (correction de l'utilisateur : « la
+  forme, pas toutes les zones » ; une première reprise gardait la Route 23 d'Or, grise). Chenaux 19 à 21 ; la Cave
+  Taupiqueur **et** la Forêt de Jade sur la Route 2 (son numéro descendu, `LabelY = 9.35`) ; ni Souterrain ni Route 23 :
+  la **Route 22 monte au Plateau Indigo** (la bande de l'ancienne Route 23), la Route Victoire sur ce coude ; la Centrale à
+  côté de la Route 10 (la Route 10 d'Or est trop courte pour deux pastilles et son numéro). Dans un lieu : Caverne Azurée
+  (Azuria), Grotte Argentée (Mont Argenté), errant « Kanto » (Bourg Palette, chez le Prof. Chen). **Gris** : Lavanville,
+  Routes 16, 22, 24. Bout dans le vide : la Route 25.
+- **Natures** ajoutées à `Kinds` : errant, prêt, Léo, Doyen, Karatéka, Prof. Chen, Pierre Rochard (« Sylphe SARL, Pierre
+  Rochard » : sous-lieu Sylphe SARL), les orbes, avec Arceus, et entières « échange, Jasmine / Major Bob / Pierre / Pierre
+  Rochard », « œuf, Centre Pokémon », « œuf, assistant du Prof. Orme » (sinon « échange » ou « œuf » devenait un
+  sous-lieu). « puzzle » et « salle cachée » (Ruines d'Alpha) restent des sous-lieux.
+- Méthode : aperçus SVG des deux cartes envoyés à l'utilisateur avant son « go » ; pour les regarder soi-même, les servir
+  sur un petit serveur local (`serve.py` avec CORS) et les ouvrir dans le navigateur.
+- Tests : `HeartGoldSoulSilver_HaveEveryPlaceOfTheTable_EachOnOneMapOnly`, `ZoneSteps_OfHeartGold_…`, les théories
+  `Maps_…` ; pages : `Map_HeartGold_JohtoAndKanto` (`heartgold.sav`). Vérifié dans le navigateur sur `heartgold.sav`
+  (1 280 × 900) ; SoulSilver seulement par les tests (même table, mêmes cartes). Le lac du Johto d'Or vu en passant une
+  complétion de test à Argent dans la base de test.
 
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
@@ -1225,7 +1275,8 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   ouverte à la fois) ; **Hoenn** pour Rubis, Saphir et Émeraude (une carte, deux versions : les lieux d'Émeraude en plus
   pour Émeraude ; routes de mer nommées « Chenal ») ; **Kanto et les Îles Sevii** pour Rouge Feu et Vert Feuille (deux
   boutons ; les îles des trois cartes du jeu réunies en une, chemins des îles sans numéro écrit) ; **Sinnoh** pour
-  Diamant, Perle et Platine (une carte, deux versions, comme Hoenn ; lacs dans la terre ; le Mont Couronné, un chemin sans numéro) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  Diamant, Perle et Platine (une carte, deux versions, comme Hoenn ; lacs dans la terre ; le Mont Couronné, un chemin sans numéro) ;
+  **Johto et Kanto** pour HeartGold et SoulSilver (deux boutons, d'après la carte du Pokématos) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,
@@ -1238,7 +1289,8 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   route ou une pastille (fonds marins dans leur chenal, Planque Magma d'Émeraude dans le Sentier Sinuroc, Grotte Atelier
   dans la Zone de Combat) ; quelques pastilles sans route : la Route Victoire, à côté d'Éternara, et les îles. En Sinnoh,
   la rive d'un lac est dans son lac, le Vieux Château dans la Forêt Vestigion, les Colonnes Lances et le Monde
-  Distorsion dans le Mont Couronné, les oiseaux errants de Platine (« Sinnoh ») dans Vestigion.
+  Distorsion dans le Mont Couronné, les oiseaux errants de Platine (« Sinnoh ») dans Vestigion. En HeartGold / SoulSilver,
+  les errants « Johto » à Rosalia, « Kanto » à Bourg Palette, la Grotte Argentée dans le Mont Argenté.
 - **Lieux repliables** (toutes les complétions, sauf le Pokédex qui garde sa grille d'images) : chaque lieu (chapitre ou
   onglet pour All the Mons) est une ligne repliée au départ, avec son avancement et sa barre ; un clic la déplie
   (`?ouverts=0,5`, rangs des lieux de la section, vidé au changement de section) ; **Tout déplier / Tout replier** ; un

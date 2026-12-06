@@ -68,7 +68,8 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 
 /// <summary>
 /// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis,
-/// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh de Diamant, Perle et Platine) : chaque lieu des
+/// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh de Diamant, Perle et Platine ;
+/// Johto et Kanto de HeartGold et SoulSilver) : chaque lieu des
 /// tables colorié selon son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui
 /// n'a pas de lieu).
 /// </summary>
@@ -257,11 +258,13 @@ public static partial class CompletionMaps
     /// Terre de Johto d'Or, Argent et Cristal : la forme de la carte de Johto de HeartGold / SoulSilver (modèle de
     /// l'utilisateur, 174 × 141 pixels, cases de 8 pixels), prolongée à droite de Bourg Geon, le long des Routes 27 et 26,
     /// par la première image de Johto et Kanto (le modèle s'arrête là ; Route 27 raccourcie de 3 cases) ; retracée par
-    /// <c>outils/completion_gen2_carte.py</c>. Le Lac Colère est une ellipse lisse (des arcs), pas un tracé de pixels.
+    /// <c>outils/completion_gen2_carte.py</c>. Le Lac Colère est celui de la carte du Pokématos de HeartGold / SoulSilver
+    /// (<see cref="HgssLand"/>), décalé d'une case à gauche et de 0,9 vers le haut pour venir au bout de la Route 43
+    /// (demande de l'utilisateur ; avant, une ellipse lisse).
     /// </summary>
     private static readonly string[] JohtoLand =
         [
-            // Généré par outils/completion_gen2_carte.py : le continent, les îles, puis le Lac Colère (une ellipse lisse).
+            // Généré par outils/completion_gen2_carte.py : le continent, les îles, puis le Lac Colère (celui de HeartGold).
             "M 0.1875 0.3125 L 0.0625 0.3125 L 0.0625 8.1875 L 1.3125 8.0625 L 1.3125 7.9375 L 3.1875 7.9375 L 3.5625 " +
             "8.1875 L 4.0625 8.1875 L 4.0625 8.3125 L 4.9375 8.5625 L 5.9375 9.9375 L 6.1875 9.9375 L 6.1875 9.4375 L " +
             "6.4375 9.1875 L 6.9375 9.1875 L 6.9375 10.4375 L 7.5625 10.5625 L 8.0625 10.9375 L 7.9375 11.0625 L 7.9375 " +
@@ -278,8 +281,10 @@ public static partial class CompletionMaps
             "L 2.6875 15.3125 L 3.1875 15.0625 L 3.3125 14.6875 L 4.1875 14.0625 L 4.9375 13.9375 L 5.1875 13.5625 L " +
             "5.1875 13.1875 L 5.0625 13.1875 L 5.1875 13.0625 L 5.1875 11.0625 L 5.0625 10.9375 L 3.8125 11.0625 L 3.5625 " +
             "10.8125 L 3.5625 10.5625 L 3.8125 10.4375 L 3.8125 9.8125 L 3.4375 9.3125 Z M 6.5625 12.1875 L 6.1875 " +
-            "12.4375 L 6.1875 12.8125 L 6.5625 12.9375 L 6.9375 12.8125 L 6.9375 12.3125 Z M 13.55 3.1 A 1.95 1.35 0 1 0 " +
-            "17.45 3.1 A 1.95 1.35 0 1 0 13.55 3.1 Z",
+            "12.4375 L 6.1875 12.8125 L 6.5625 12.9375 L 6.9375 12.8125 L 6.9375 12.3125 Z M 15.5 1.35 L 16.375 1.35 L 17 " +
+            "1.6 L 17.625 2.6 L 17.625 3.225 L 17.125 4.225 L 16.75 4.225 L 16.25 4.725 L 15.875 4.725 L 15.875 4.35 L 15.5 " +
+            "4.225 L 15.125 4.35 L 15.125 4.85 L 14.875 4.85 L 13.875 4.475 L 13.5 3.975 L 13.5 3.225 L 13.875 2.725 L " +
+            "13.875 1.975 L 14.875 1.975 Z",
         ];
 
     /// <summary>
@@ -982,9 +987,193 @@ public static partial class CompletionMaps
     ];
 
     /// <summary>
+    /// Contour de Johto de HeartGold et SoulSilver : la terre de la carte du Pokématos (Johto et Kanto ensemble, 47 × 20
+    /// cases de 8 pixels), redessinée au pixel près d'après pret/pokeheartgold par <c>outils/completion_hgss_carte.py</c> ;
+    /// la carte de Johto en montre sa partie (Kanto reprend celle d'Or, Argent et Cristal). Le Lac Colère est un trou
+    /// (<c>evenodd</c>), recopié aussi dans <see cref="JohtoLand"/>.
+    /// </summary>
+    private static readonly string[] HgssLand =
+    [
+        // Généré par outils/completion_hgss_carte.py : Johto et Kanto, les îles, puis le Lac Colère.
+        "M -0.875 -1 L -1 9.25 L 0.375 9.25 L 2.25 8.875 L 4.125 8.875 L 5.875 9.5 L 6.875 10.875 L 7.125 10.875 L " +
+        "7.125 10.375 L 7.375 10.125 L 7.875 10.125 L 7.875 11.375 L 8.5 11.5 L 9 11.875 L 8.875 14 L 10 14.125 L " +
+        "10.125 14.375 L 9.875 15.125 L 9.5 15.375 L 9.75 16.375 L 10.25 16.75 L 10.5 17.25 L 11 17.375 L 11.625 18 L " +
+        "12.5 18.25 L 12.625 18.5 L 13.5 18.375 L 13.75 18 L 14.125 18 L 14.5 17.625 L 14.75 17.625 L 15.25 17.125 L " +
+        "15.375 16.625 L 15.75 16.375 L 15.875 15.875 L 15.125 14.875 L 15.125 14.375 L 15.375 14 L 15.875 14.125 L " +
+        "16 15.125 L 18.125 15.125 L 18.25 16.125 L 19.125 16.375 L 19.75 17 L 20.125 17 L 20.75 16.5 L 20.875 16.125 " +
+        "L 22.625 15.625 L 23 14.875 L 27.375 14.875 L 27.5 15.375 L 27.875 15.625 L 29.5 15.375 L 29.75 15 L 29.75 " +
+        "14.375 L 29.5 14 L 29.125 13.875 L 29.125 13.625 L 28.875 13.625 L 28.875 11.625 L 30.75 12.125 L 31.125 " +
+        "13.75 L 31.75 14.375 L 32.125 14.375 L 32.125 14.125 L 33 14.125 L 33.125 13.75 L 33.375 13.75 L 33.75 13.25 " +
+        "L 33.75 11.5 L 34 10.375 L 34.5 10.5 L 34.625 11.375 L 35.125 11.625 L 35.125 12.625 L 35.125 15.75 L 36.25 " +
+        "15.875 L 36.25 16.25 L 36.875 16.625 L 37.125 16.625 L 37.125 16.125 L 37.875 16.125 L 37.875 16.625 L " +
+        "38.625 16.875 L 39.375 16.875 L 39.875 16.625 L 42.875 16.75 L 43.375 16.5 L 43.625 16.125 L 43.625 14.625 L " +
+        "45 14.625 L 45.625 14.25 L 45.75 13.5 L 45.5 13.25 L 45.5 12.875 L 45.75 12.625 L 45.75 12 L 44.875 11.75 L " +
+        "44.875 10.875 L 45.5 10.75 L 46.25 9.75 L 45.875 7.875 L 45.875 6.5 L 46.125 6.25 L 46.125 5.75 L 45.375 " +
+        "4.875 L 44.875 4.75 L 44.875 4.5 L 45.375 4.375 L 45.75 3.875 L 45.625 3 L 44.75 2.375 L 43.875 2.25 L 43.5 " +
+        "1.75 L 43.375 -1 Z M 16.5 2.25 L 17.375 2.25 L 18 2.5 L 18.625 3.5 L 18.625 4.125 L 18.125 5.125 L 17.75 " +
+        "5.125 L 17.25 5.625 L 16.875 5.625 L 16.875 5.25 L 16.5 5.125 L 16.125 5.25 L 16.125 5.75 L 15.875 5.75 L " +
+        "14.875 5.375 L 14.5 4.875 L 14.5 4.125 L 14.875 3.625 L 14.875 2.875 L 15.875 2.875 Z M 0.75 10 L 0.25 " +
+        "10.375 L -1 10.375 L -1 16.625 L 0.125 16.625 L 0.375 16.375 L 0.875 16.375 L 1.875 15.875 L 2.375 15.875 L " +
+        "3 16.25 L 3.625 16.25 L 4.125 16 L 4.625 15.25 L 6 14.75 L 6.125 12 L 4.75 12 L 4.5 11.75 L 4.5 11.5 L 4.75 " +
+        "11.375 L 4.75 10.75 L 4.375 10.25 Z M 36.5 11.5 L 37.25 11.625 L 37.375 12 L 37.75 12.25 L 38.375 12.125 L " +
+        "38.875 11.625 L 39.875 11.875 L 39.875 13 L 41.125 13.125 L 41.125 13.375 L 40.375 13.625 L 39.875 13.5 L " +
+        "39.75 13.25 L 39.375 13.25 L 38.875 12.75 L 38.125 13 L 37.875 12.625 L 37.25 12.5 L 36.75 12.875 L 36.875 " +
+        "13.5 L 36.5 13.625 L 36.125 14 L 36.125 14.25 L 35.875 14.25 L 35.875 11.75 L 36.25 11.75 Z M 7.5 13.125 L " +
+        "7.125 13.375 L 7.125 13.75 L 7.5 13.875 L 7.875 13.75 L 7.875 13.25 Z M 31.875 16.625 L 31.25 17 L 31 18 L " +
+        "31.625 18.5 L 32.5 18.75 L 33.375 18.375 L 33.375 17.875 L 33.125 17.875 L 33.125 17 L 32.125 16.875 L " +
+        "32.125 16.625 Z M 35.375 17.125 L 35.125 17.25 L 35.125 17.75 L 35.625 17.875 L 35.875 17.75 L 35.875 17.25 " +
+        "Z",
+    ];
+
+    /// <summary>
+    /// Johto de HeartGold et SoulSilver : la carte du Pokématos (modèle redessiné d'après pokeheartgold, les lieux sur leur
+    /// case du jeu : <c>sLocationSpecs</c> de <c>pokegear_map.c</c>), montrée de la case 1 à 27 et de 1 à 19 : d'Irisia et
+    /// des Routes 47 et 48 (à l'ouest, jusqu'au Portail Safari) à la Route 26, la Route 27 raccourcie de 2 cases (la Route
+    /// 26 en colonne 26, pas 28 ; demande de l'utilisateur). Les villes de plusieurs cases du jeu en carré
+    /// de 1,3 là où leurs routes passent par son milieu ; la Zone de Combat au bout du Chenal 40 ; les Ruines Sinjoh et
+    /// l'Aquaria (dans la mer) à leur place du Pokématos, sans route. Dans les villes : leurs tours, le Phare, la Tour
+    /// Radio et le Doublon-Tunnel, le Repaire Rocket, l'Antre du Dragon, et Entei et Raikou errants (« Johto ») à Rosalia,
+    /// d'où ils s'enfuient (choix de l'utilisateur).
+    /// </summary>
+    public static readonly CompletionMap HgssJohto = new("Johto", 1, 1, 26, 18, HgssLand,
+        [
+            Route(26, V(26, 11, 14 + E)), // vers Kanto, par le haut ; deux cases plus à gauche que dans le jeu
+            Route(27, H(22, 26 + Band - Gap, 14)), // raccourcie de 2 cases (demande de l'utilisateur)
+            Route(29, H(18, 21, 14)),
+            Route(30, V(17, 9.5 + E + Gap, 14)),
+            Route(31, H(15.15, 17.9, 9.5)),
+            Route(32, V(14, 10.65, 16 + Band - Gap)),
+            Route(33, H(13, 14 + E, 16)),
+            Route(34, V(11, 13.65, 16.7)), // jusqu'au Bois aux Chênes, à côté d'Écorcia
+            Route(35, V(11, 9.5 + E + Gap, 12.35)) with { LabelY = 11.85 }, // le Parc Naturel au-dessus
+            Route(36, H(11 + Band, 13.85, 9.5)),
+            Route(37, V(12, 8.15, 9.5 + Band - Gap)),
+            Route(38, H(8 + Band, 11.85, 7)),
+            Route(39, V(8, 7 + E + Gap, 9.35)),
+            Sea(40, V(7, 8.55, 12.5 + Band - Gap), H(7 + Band, 7.85, 9.5)), // la Zone de Combat au bout
+            Sea(41, H(6, 7 + E, 12.5), V(7, 12.5 + Band, 13.81)),
+            Route(42, H(13.15, 16, 7)) with { LabelX = 15.3 }, // le Mont Creuset à gauche
+            Route(43, V(16, 3.6, 7)),
+            Route(44, H(17, 19.85, 7)) with { LabelX = 17.6 }, // la Route de Glace à droite
+            Route(45, V(20, 8.15, 12 + E), H(19 + Band, 20 + E, 12)),
+            Route(46, V(19, 12 + E + Gap, 14 + Band - Gap)),
+            Route(47, H(2 + Band, 5, 12.5), V(2, 12.5 + Band, 14.7)),
+            Route(48, V(2, 10.6, 12.5 + Band - Gap)) with { LabelY = 12 }, // le Portail Safari au-dessus
+            Town(BourgGeon, 21, 14, 1, Side.Below),
+            Town(Griotte, 17, 14, 1, Side.Below),
+            Town(Mauville, 14, 9.5, 1.3, Side.AboveRight),
+            Town(Ecorcia, 12, 16, 1, Side.Below),
+            Town(Doublonville, 11, 12.5, 1.3, Side.Left),
+            Town(Rosalia, 12, 7, 1.3, Side.Above),
+            Town(Oliville, 8, 9.5, 1.3, Side.Right),
+            Town(Irisia, 5, 12.5, 1, Side.Below),
+            Town(Acajou, 16, 7, 1, Side.Below),
+            Town(Ebenelle, 20, 7, 1.3, Side.Above),
+            Spot(LacColere, 16.5, 4, Side.Above),
+            Spot("Antre Noir", 17.5, 10, Side.Right),
+            Spot("Ruines d'Alpha", 14.5, 11.6, Side.Right),
+            Spot("Caves Jumelles", 14.5, 15.2, Side.Left),
+            Spot("Bois aux Chênes", 11.5, 16.3, Side.Left),
+            Spot("Parc Naturel", 11.5, 10.85, Side.Below),
+            Spot("Dôme Pokéathlon", 13.25, 10, Side.Below, "end"), // son nom à gauche de Mauville
+            Spot("Zone de Combat", 7.5, 8.95, Side.Left),
+            Spot("Tourb'Îles", 7.5, 13.45, Side.Right),
+            Spot("Mont Creuset", 14.5, 7.5, Side.Below),
+            Spot("Route de Glace", 18.5, 7.5, Side.Below),
+            Spot("Chutes Tohjo", 22.6, 14.5, Side.Above, "start"),
+            Spot("Portail Falaise", 4.4, 13, Side.Above, "end"), // son nom à gauche d'Irisia
+            Spot("Grotte Falaise", 2.5, 13.5, Side.Below),
+            Spot("Tour Enfouie", 2.5, 14.3, Side.Right),
+            Spot("Portail Safari", 2.5, 11, Side.Above),
+            Spot("Ruines Sinjoh", 20.5, 3.5, Side.Above), // sans route, à sa place du Pokématos
+            Spot("Aquaria", 25.5, 17.3, Side.Above), // dans la mer, à sa place du Pokématos
+        ],
+        [
+            ("Tour Chétiflor", Mauville),
+            ("Puits Ramoloss", Ecorcia),
+            ("Tour Radio", Doublonville),
+            ("Doublon-Tunnel", Doublonville),
+            ("Tour Cendrée", Rosalia),
+            ("Tour Carillon", Rosalia),
+            ("Sentier Carillon", Rosalia),
+            ("Johto", Rosalia),
+            ("Phare", Oliville),
+            ("Repaire Rocket", Acajou),
+            ("Antre du Dragon", Ebenelle),
+            ("Atrium de Combat", "Zone de Combat"),
+        ]);
+
+    /// <summary>
+    /// Kanto de HeartGold et SoulSilver : la forme de la carte de Kanto d'Or, Argent et Cristal (demande de l'utilisateur :
+    /// celle du Pokématos n'était « pas très belle »), même côte (<see cref="Gen2Kanto"/>, d'après la carte de Rouge Feu /
+    /// Vert Feuille), routes et villes sur sa grille, mais les lieux de HeartGold et SoulSilver seulement : les Chenaux 19 à
+    /// 21, la Cave Taupiqueur et la Forêt de Jade sur la Route 2, ni Souterrain ni Route 23 (la Route 22 monte au Plateau
+    /// Indigo, la Route Victoire sur ce coude). Dans un lieu : la Caverne Azurée à Azuria, la Grotte Argentée dans le Mont
+    /// Argenté, Latios ou Latias errant (« Kanto ») à Bourg Palette, chez le Prof. Chen (choix de l'utilisateur). Lavanville
+    /// et les Routes 16, 22 et 24 n'ont aucun objectif.
+    /// </summary>
+    public static readonly CompletionMap HgssKanto = Gen2Kanto with
+    {
+        Zones =
+        [
+            Route(1, V(5, 11, 13)),
+            Route(2, V(5, 7, 10)) with { LabelY = 9.35 }, // la Cave Taupiqueur et la Forêt de Jade au-dessus
+            Route(3, H(6, 9 + E, 6), V(9, 5 + Band, 6 + E), H(9 + Band, 10 + E, 5)),
+            Route(4, H(10 + E + Gap, 15, 5)),
+            Route(5, V(15, 6, 8)),
+            Route(6, V(15, 9, 11)),
+            Route(7, H(13, 15, 8)),
+            Route(8, H(16, 19, 8)),
+            Route(9, H(16, 19 + E, 5)),
+            Route(10, V(19, 5 + E + Gap, 8)) with { LabelY = 6.45 }, // la Grotte en dessous
+            Route(11, H(16, 19 + Band - Gap, 11)),
+            Route(12, V(19, 9, 13 + E)),
+            Route(13, H(16 + Band, 19 + Band - Gap, 13)),
+            Route(14, V(16, 13 + E + Gap, 14 + E)),
+            Route(15, H(14, 16 + Band - Gap, 14)),
+            Route(16, H(8 + Band, 12, 8)),
+            Route(17, V(8, 8 + E + Gap, 14 + E)),
+            Route(18, H(8 + E + Gap, 13, 14)),
+            Sea(19, V(13, 15, 16 + E), H(9 + E + Gap, 13 + Band, 16)),
+            Sea(20, H(6, 9 + E, 16)),
+            Sea(21, V(5, 14, 16)),
+            Route(22, H(3 + Band, 5, 10), V(3, 6, 10 + Band)), // jusqu'au Plateau Indigo : pas de Route 23 en HeartGold / SoulSilver
+            Route(24, V(15, 3 + Band, 5)),
+            Route(25, H(15 + E + Gap, 18, 3)),
+            Route(28, H(0.6, 3 + Band - Gap, 10)),
+            Town(Indigo, 3, 5, 1, Side.Above, "start"),
+            Town(Argenta, 5, 6, 1, Side.Above),
+            Town(Azuria, 15, 5, 1.3, Side.AboveRight),
+            Town(Celadopole, 12, 8, 1.3, Side.Below),
+            Town(Safrania, 15, 8, 1.3, Side.AboveRight),
+            Town(Lavanville, 19, 8, 1, Side.BelowLeft),
+            Town(Jadielle, 5, 10, 1, Side.Right),
+            Town(Carmin, 15, 11, 1.3, Side.Left),
+            Town(BourgPalette, 5, 13, 1, Side.Left),
+            Town(Parmanie, 13, 14, 1.3, Side.Above),
+            Town(CramoisIle, 5, 16, 1, Side.Left),
+            Spot("Mont Argenté", 1, 10.5, Side.Above, "start"),
+            Spot("Route Victoire", 3.5, 6.6, Side.Below),
+            Spot("Cave Taupiqueur", 5.5, 7.5, Side.Right),
+            Spot("Forêt de Jade", 5.5, 8.3, Side.Right),
+            Spot("Mont Sélénite", 10.4, 5.5, Side.Above),
+            Spot("Grotte", 19.5, 7.35, Side.Left),
+            Spot("Centrale", 20.3, 7, Side.Above, "start"),
+            Spot("Îles Écume", 9.3, 16.5, Side.Above),
+        ],
+        Inside =
+        [
+            ("Caverne Azurée", Azuria),
+            ("Grotte Argentée", "Mont Argenté"),
+            ("Kanto", BourgPalette),
+        ],
+    };
+
+    /// <summary>
     /// Cartes du jeu, dans l'ordre des boutons : Kanto pour Rouge, Bleu et Jaune ; Johto puis Kanto pour Or, Argent et
     /// Cristal ; Hoenn pour Rubis, Saphir et Émeraude (deux versions) ; Kanto puis les Îles Sevii pour Rouge Feu et Vert
-    /// Feuille ; Sinnoh pour Diamant, Perle et Platine (deux versions) ; aucune pour les autres.
+    /// Feuille ; Sinnoh pour Diamant, Perle et Platine (deux versions) ; Johto puis Kanto pour HeartGold et SoulSilver ;
+    /// aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -995,6 +1184,7 @@ public static partial class CompletionMaps
         LivingDexGame.FireRed or LivingDexGame.LeafGreen => [FireRedKanto, Sevii],
         LivingDexGame.Diamond or LivingDexGame.Pearl => [Sinnoh],
         LivingDexGame.Platinum => [PlatinumSinnoh],
+        LivingDexGame.HeartGold or LivingDexGame.SoulSilver => [HgssJohto, HgssKanto],
         _ => [],
     };
 
@@ -1055,7 +1245,8 @@ public static partial class CompletionMaps
     /// sept jours, des dresseurs qui changent avec le jour, reste avec le lieu ; 3e génération : les Maîtres des capacités,
     /// les billets des distributions, les épreuves de la Maison des Pièges, le Magicarpe acheté et le Vieil Ambre de Rouge
     /// Feu et Vert Feuille ; 4e génération : les errants, ce qui vient après la Ligue, les œufs donnés par Armand et
-    /// Cynthia, la Clé de Voûte, la Gracidée, l'Orbe Platiné, Regigigas, les distributions de Platine).
+    /// Cynthia, la Clé de Voûte, la Gracidée, l'Orbe Platiné, Regigigas, les distributions de Platine ; HeartGold et
+    /// SoulSilver : les personnages qui donnent ou échangent, le Pokémon prêté, les orbes, Arceus).
     /// </summary>
     private static readonly HashSet<string> Kinds = ["caché", "cachés", "cadeau", "échange", "au choix", "premier combat",
         "second combat", "œuf", "distribution", "le vendredi", "chromatique", "errant dans Johto", "GS Ball",
@@ -1063,7 +1254,10 @@ public static partial class CompletionMaps
         "Ticket Éon", "Ticket Mystique", "Ticket Aurora", "Vieille Carte", "acheté", "Vieil Ambre", "errant dans Kanto",
         .. Enumerable.Range(1, 7).Select(n => $"épreuve {n}"),
         "errant dans Sinnoh", "errant, après la Ligue", "après la Ligue", "œuf, Armand", "œuf, Cynthia", "Clé de Voûte",
-        "Gracidée", "Orbe Platiné", "avec Regigigas", "Carte Membre", "Lettre"];
+        "Gracidée", "Orbe Platiné", "avec Regigigas", "Carte Membre", "Lettre",
+        "errant", "prêt", "Léo", "Doyen", "Karatéka", "Prof. Chen", "Pierre Rochard", "Orbe Bleu / Orbe Rouge", "Orbe Jade",
+        "avec Arceus", "échange, Jasmine", "échange, Major Bob", "échange, Pierre", "échange, Pierre Rochard",
+        "œuf, Centre Pokémon", "œuf, assistant du Prof. Orme"];
 
     /// <summary>
     /// Sous-lieu et nature d'une précision : « sous-sol 2, caché » → (sous-sol 2, caché) ; « cadeau » → (rien, cadeau) ;

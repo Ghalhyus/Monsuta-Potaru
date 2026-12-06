@@ -497,6 +497,48 @@ public sealed class CompletionPagesTests : PageTestContext
         Assert.Equal("Restaurant", places[^1]);
     }
 
+    [Fact]
+    public async Task Map_HeartGold_JohtoAndKanto()
+    {
+        var saveId = await StoreReal("sacha", "heartgold.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.HeartGold)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Johto", "Carte de Kanto", "Supprimer cette complétion"],
+            cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Johto");
+        Assert.Contains("carte=johto", Navigation.Uri);
+
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 22 routes et chenaux, 10 villes, 18 pastilles, tous avec des objectifs
+        Assert.Equal("Carte de Johto", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(50, map.FindAll(".completion-map-zone").Count);
+        Assert.Empty(map.FindAll("g.completion-map-zone"));
+        Assert.Equal("41", MapZone(map, "Chenal 41").QuerySelector("text")!.TextContent);
+        // heartgold.sav : le début de Johto (la Route 31 finie, Mauville à moitié, rien encore sur l'Aquaria)
+        Assert.Contains("done", MapZone(map, "Route 31").ClassList);
+        Assert.Contains("half", MapZone(map, "Mauville").ClassList);
+        Assert.Contains("low", MapZone(map, "Aquaria").ClassList);
+
+        // Rosalia : la ville, puis ses tours et les errants, une catégorie chacun
+        Navigation.NavigateTo($"completion/{id}?carte=johto&lieu=rosalia&section=rencontres");
+        var ecruteak = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        ecruteak.WaitForText("Rosalia");
+        Assert.Contains("selected", MapZone(ecruteak, "Rosalia").ClassList);
+        Assert.Equal("Johto", ecruteak.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).Last());
+
+        // Kanto (la forme de la carte d'Or, Argent et Cristal) : 25 routes (dont les Chenaux 19 à 21), 11 villes, 8 pastilles ;
+        // Lavanville et les Routes 16, 22, 24 en gris
+        Navigation.NavigateTo($"completion/{id}?carte=kanto");
+        var kanto = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        kanto.WaitForText("Clique sur un lieu");
+        Assert.Equal(44, kanto.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Route 16 : rien à faire", "Route 22 : rien à faire", "Route 24 : rien à faire", "Lavanville : rien à faire"],
+            kanto.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Throws<InvalidOperationException>(() => MapZone(kanto, "Rosalia")); // sur la carte de Johto
+    }
+
     /// <summary>Noms des jeux des cartes, dans l'ordre affiché.</summary>
     private static List<string> CardGames(IRenderedComponent<CompletionList> cut) =>
         [.. cut.FindAll(".livingdex-card strong").Select(s => s.TextContent)];
