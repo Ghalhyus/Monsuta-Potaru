@@ -180,6 +180,7 @@ public sealed class RealSavesTests : IDisposable
     {
         if (Read(file) is not { } data)
             return;
+        data = WithABoxedPokemon(data, file);
         var saveId = await Store(file, data.ToArray());
         var session = new SaveSession();
         Assert.Null(await _db.Bank().OpenAsync(Owner, saveId, session));
@@ -209,6 +210,19 @@ public sealed class RealSavesTests : IDisposable
         if (back.Generation >= 3)
             Assert.Equal(original, Key(back.GetBoxSlotAtIndex(box, slot)));
         Assert.Empty(await _db.Bank().ListAsync(Owner));
+    }
+
+    /// <summary>
+    /// La sauvegarde, avec au moins un Pokémon en boîte : une partie dont les boîtes sont vides (rubis.sav, équipe seule)
+    /// reçoit une copie du premier Pokémon de son équipe dans la première case, pour que le dépôt ait quelque chose à prendre.
+    /// </summary>
+    private static byte[] WithABoxedPokemon(byte[] data, string file)
+    {
+        var sav = Open(data, file);
+        if (Enumerable.Range(0, sav.BoxCount).SelectMany(sav.GetBoxData).Any(pk => pk.Species != 0))
+            return data;
+        sav.SetBoxSlotAtIndex(sav.PartyData[0].Clone(), 0, 0);
+        return sav.Write().ToArray();
     }
 
     /// <summary>

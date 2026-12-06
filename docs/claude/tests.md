@@ -58,7 +58,7 @@ Pour simuler « j'ai rejoué un peu » et passer la règle anti-copie de « Mes 
 dépôt d'un Pokémon de la sauvegarde stockée puis retour au même emplacement, stockage (tous ses Pokémon dans la collection), argent et PCo lus
 puis paiement d'un achat, retrait de tous les objets du sac et du PC puis dépôt de retour (objets rares, CS et Cristaux Z intacts). Il suffit d'y ajouter un
 fichier pour qu'il soit testé ; sans le dossier, ces tests ne vérifient rien. Actuellement : Rouge, Bleu, Argent (partie
-randomisée : ses Pokémon sont signalés illégaux), Rouge Feu, Vert Feuille (2 parties de 3e génération, pour les combats ; PKHeX les reconnaît toutes deux comme Rouge Feu, `SaveVersion` reconnaît Vert Feuille d'après ses Pokémon), Perle (`perle.sav`, partie à 3 badges ; PKHeX la lit comme
+randomisée : ses Pokémon sont signalés illégaux), Rouge Feu, Vert Feuille (2 parties de 3e génération, pour les combats ; PKHeX les reconnaît toutes deux comme Rouge Feu, `SaveVersion` reconnaît Vert Feuille d'après ses Pokémon), Rubis (`rubis.sav`, début de partie sans badge, 50 minutes ; équipe seule, boîtes vides : le test de dépôt et retrait copie d'abord le premier Pokémon de l'équipe dans la première case, `WithABoxedPokemon`), Perle (`perle.sav`, partie à 3 badges ; PKHeX la lit comme
 « Diamant / Perle »), HeartGold (`heartgold.sav`, une partie de PokéAthlon gagnée), SoulSilver, Noire (`noir.sav`), Noire 2, Y (`y.sav`, partie à 1 badge), Rubis Oméga, Ultra-Soleil, Épée. 4e génération : les blocs
 annexes jamais écrits par le jeu (Tour de Combat, vidéos, Panthéon de Perle...) restent à zéro, sans somme de contrôle
 valide ; PKHeX leur en donne une à l'écriture (et marque toutes les boîtes de SoulSilver comme modifiées) : le fichier

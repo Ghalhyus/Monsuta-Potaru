@@ -208,6 +208,337 @@ public sealed class CompletionPagesTests : PageTestContext
         missing.WaitForText("Cette complétion n'existe plus.");
     }
 
+    /// <summary>Lieu de la carte, par le nom que lisent la bulle et le lecteur d'écran (« Argenta : 1 / 2 objectifs faits »).</summary>
+    private static AngleSharp.Dom.IElement MapZone(IRenderedComponent<CompletionPage> cut, string zone) =>
+        cut.FindAll(".completion-map-zone").Single(z => z.GetAttribute("aria-label")!.StartsWith(zone + " : ", StringComparison.Ordinal));
+
+    [Fact]
+    public async Task Map_ColorsEachPlace_LinksToThePlace()
+    {
+        var id = await RedCompletion();
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Empty(cut.FindAll(".completion-map"));
+        // Sous le titre, la carte à gauche de la suppression
+        Assert.Equal(["Carte de Kanto", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Kanto");
+        Assert.Contains("carte=kanto", Navigation.Uri);
+
+        // Carte ouverte, aucun lieu choisi : la carte seule, pas de sections ni d'étapes
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu pour voir ce qu'il y reste à faire.");
+        Assert.Contains("Clique sur un lieu", map.Find(".completion-map-detail").TextContent);
+        Assert.Empty(map.FindAll(".completion-section"));
+        Assert.Empty(map.FindAll(".completion-chapter"));
+        Assert.Equal("true", map.Button("Toute la partie").GetAttribute("aria-pressed"));
+        // Villes, routes et pastilles des donjons des routes : ceux des villes sont dans leur ville
+        Assert.Equal(43, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(42, map.FindAll("a.completion-map-zone").Count); // Route 7 : rien à faire
+        Assert.DoesNotContain(map.FindAll(".completion-map-zone"), z => z.GetAttribute("aria-label")!.StartsWith("Sylphe SARL", StringComparison.Ordinal));
+        var moon = MapZone(map, "Mont Sélénite");
+        Assert.Contains("spot", moon.ClassList);
+        Assert.NotNull(moon.QuerySelector("circle.completion-map-shape"));
+        Assert.Contains("carte=kanto&lieu=mont-selenite", moon.GetAttribute("href"));
+        Assert.Equal("Mont Sélénite", moon.QuerySelector("text.completion-map-label.spot")!.TextContent);
+
+        // Couleurs : toutes les étapes du lieu, toutes sections confondues (rouge.sav, 4 badges)
+        Assert.Contains("done", MapZone(map, "Route 6").ClassList);
+        Assert.Equal("Route 6 : 6 / 6 objectifs faits", MapZone(map, "Route 6").GetAttribute("aria-label"));
+        Assert.Contains("low", MapZone(map, "Safrania").ClassList); // avec les 51 étapes de la Sylphe SARL
+        Assert.Equal("Safrania : 0 / 69 objectifs faits", MapZone(map, "Safrania").QuerySelector("title")!.TextContent);
+        Assert.Contains("half", MapZone(map, "Argenta").ClassList);
+        Assert.EndsWith("/ 1 objectif fait", MapZone(map, "Plateau Indigo").GetAttribute("aria-label")); // un seul : au singulier
+        var route7 = MapZone(map, "Route 7");
+        Assert.Equal("g", route7.LocalName);
+        Assert.Contains("empty", route7.ClassList);
+        Assert.Equal("Route 7 : rien à faire", route7.GetAttribute("aria-label"));
+        Assert.Contains("carte=kanto&lieu=carmin-sur-mer", MapZone(map, "Carmin sur Mer").GetAttribute("href"));
+        Assert.Empty(map.FindAll(".completion-map-zone.selected"));
+
+        // Toute la partie : la carte se referme, la page habituelle revient
+        await map.Click("Toute la partie");
+        Assert.DoesNotContain("carte=", Navigation.Uri);
+    }
+
+    [Fact]
+    public async Task Map_APlace_ItsSectionsWithoutThePokedex_ItsBuildingsAsCategories()
+    {
+        var id = await RedCompletion();
+        Navigation.NavigateTo($"completion/{id}?carte=1&lieu=safrania&section=pokedex");
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("0 / 69");
+        // À droite de la carte : le lieu, ses sections et ses étapes
+        var detail = cut.Find(".completion-map-layout > .completion-map-detail");
+        Assert.NotNull(cut.Find(".completion-map-layout > .completion-map"));
+        Assert.Equal("Safrania", detail.QuerySelector("h2")!.TextContent);
+        Assert.Contains("0 / 69", cut.Find(".completion-map-zone-head").TextContent);
+        Assert.Equal("location", MapZone(cut, "Safrania").GetAttribute("aria-current"));
+        Assert.Contains("selected", MapZone(cut, "Safrania").ClassList);
+        // Le Pokédex n'a pas de lieu : jamais là, même demandé dans l'adresse (la première section du lieu à la place)
+        Assert.Equal(["Histoire", "Dresseurs", "Objets", "Rencontres uniques"],
+            detail.QuerySelectorAll(".completion-section strong").Select(s => s.TextContent));
+        Assert.Equal("true", cut.FindAll(".completion-section")[0].GetAttribute("aria-pressed"));
+        Assert.Empty(cut.FindAll(".completion-dex"));
+        Assert.NotNull(detail.QuerySelector(".completion-chapters"));
+        // Histoire : l'arène de la ville, puis la Sylphe SARL, une catégorie
+        Assert.Equal(["Arène", "Sylphe SARL"], cut.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent));
+
+        // Dresseurs : ceux de la ville par sous-lieu, puis la Sylphe SARL ; la section reste dans le lieu
+        await cut.Click("Dresseurs");
+        Assert.Contains("lieu=safrania", Navigation.Uri);
+        Assert.Contains("section=dresseurs", Navigation.Uri);
+        Navigation.NavigateTo($"completion/{id}?carte=1&lieu=safrania&section=dresseurs&ouverts=2");
+        var trainers = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        trainers.WaitForText("Sylphe SARL");
+        Assert.Equal(["Dojo", "Arène", "Sylphe SARL"], trainers.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent));
+        // Sylphe SARL ouverte : ses 31 dresseurs, étage par étage, l'étage écrit à côté
+        Assert.Equal(31, trainers.FindAll(".completion-step").Count);
+        Assert.EndsWith("· 1er étage", trainers.FindAll(".completion-step")[0].TextContent.Trim());
+        Assert.EndsWith("· 10e étage", trainers.FindAll(".completion-step")[^1].TextContent.Trim());
+
+        // Un donjon d'une route : sa pastille, ses étapes seulement
+        Navigation.NavigateTo($"completion/{id}?carte=1&lieu=mont-selenite");
+        var moon = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        moon.WaitForText("Mont Sélénite");
+        Assert.Equal("Mont Sélénite", moon.Find(".completion-map-detail h2").TextContent);
+        Assert.Contains("selected", MapZone(moon, "Mont Sélénite").ClassList);
+
+        // Un bâtiment d'une ville n'est pas un lieu de la carte : ignoré dans l'adresse
+        Navigation.NavigateTo($"completion/{id}?carte=1&lieu=sylphe-sarl");
+        var building = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        building.WaitForText("Clique sur un lieu");
+
+        // Un lieu inconnu : ignoré (la carte reste ouverte, sans lieu)
+        Navigation.NavigateTo($"completion/{id}?carte=1&lieu=atlantide");
+        var unknown = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        unknown.WaitForText("Clique sur un lieu");
+        Assert.Empty(unknown.FindAll(".completion-map-zone.selected"));
+    }
+
+    [Fact]
+    public async Task Map_SecondGeneration_JohtoAndKanto_OneButtonEach()
+    {
+        var saveId = await StoreReal("sacha", "argent.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Silver)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        // Deux cartes, Johto puis Kanto, à gauche de la suppression
+        Assert.Equal(["Carte de Johto", "Carte de Kanto", "Supprimer cette complétion"],
+            cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Johto");
+        Assert.Contains("carte=johto", Navigation.Uri);
+
+        // Johto ouverte : son bouton la referme, celui de Kanto reste pour passer à l'autre carte
+        var johto = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        johto.WaitForText("Clique sur un lieu");
+        Assert.Equal("Carte de Johto", johto.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(["Toute la partie", "Carte de Kanto"], johto.FindAll(".completion-map-button").Select(b => b.TextContent.Trim()));
+        Assert.Equal(["true", "false"], johto.FindAll(".completion-map-button").Select(b => b.GetAttribute("aria-pressed")));
+        // 20 routes, 10 villes, 10 pastilles (le Lac Colère compris) ; les bâtiments des villes dans leur ville
+        Assert.Equal(40, johto.FindAll(".completion-map-zone").Count);
+        Assert.Empty(johto.FindAll("g.completion-map-zone")); // tout a un objectif
+        Assert.DoesNotContain(johto.FindAll(".completion-map-zone"), z => z.GetAttribute("aria-label")!.StartsWith("Tour Radio", StringComparison.Ordinal));
+        Assert.Contains("carte=johto&lieu=mont-creuset", MapZone(johto, "Mont Creuset").GetAttribute("href"));
+        Assert.Contains("half", MapZone(johto, "Bourg Geon").ClassList); // argent.sav : au moins la moitié faite
+        Assert.Throws<InvalidOperationException>(() => MapZone(johto, "Argenta")); // Kanto n'est pas sur Johto
+
+        // Kanto : la Route 28 et le Mont Argenté ; Lavanville et cinq routes sans objectif, en gris
+        await johto.Click("Carte de Kanto");
+        Assert.Contains("carte=kanto", Navigation.Uri);
+        var kanto = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        kanto.WaitForText("Clique sur un lieu");
+        Assert.Equal(["Carte de Johto", "Toute la partie"], kanto.FindAll(".completion-map-button").Select(b => b.TextContent.Trim()));
+        Assert.Equal(45, kanto.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Lavanville", "Route 16", "Route 22", "Route 23", "Route 24", "Route 6", "Route 7"],
+            kanto.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")![..z.GetAttribute("aria-label")!.IndexOf(" :", StringComparison.Ordinal)]).Order(StringComparer.Ordinal));
+        Assert.Contains("carte=kanto&lieu=mont-argente", MapZone(kanto, "Mont Argenté").GetAttribute("href"));
+        await kanto.Click("Toute la partie");
+        Assert.DoesNotContain("carte=", Navigation.Uri);
+    }
+
+    [Fact]
+    public async Task Map_SecondGeneration_APlace_OfItsMap_RadioTowerFloorsGoingUp()
+    {
+        var saveId = await StoreReal("sacha", "argent.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Silver)).Id!.Value;
+        // Un lieu sans carte dans l'adresse : la carte qui l'a (Argenta : Kanto)
+        Navigation.NavigateTo($"completion/{id}?lieu=argenta");
+        var pewter = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        pewter.WaitForText("Argenta");
+        Assert.Equal("Carte de Kanto", pewter.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal("Argenta", pewter.Find(".completion-map-detail h2").TextContent);
+
+        // Doublonville, ses dresseurs : la Tour Radio étage par étage, en montant
+        Navigation.NavigateTo($"completion/{id}?carte=johto&lieu=doublonville&section=dresseurs");
+        var goldenrod = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        goldenrod.WaitForText("Doublonville");
+        Assert.Contains("selected", MapZone(goldenrod, "Doublonville").ClassList);
+        var places = goldenrod.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).ToList();
+        Assert.Equal(["Tour Radio, rez-de-chaussée", "Tour Radio, 1er étage", "Tour Radio, 2e étage", "Tour Radio, 3e étage",
+            "Tour Radio, 4e étage"], places.Where(p => p.StartsWith("Tour Radio", StringComparison.Ordinal)));
+
+        // Rosalia, ses objets : la ville, puis la Tour Cendrée et la Tour Ferraille, des catégories
+        Navigation.NavigateTo($"completion/{id}?carte=johto&lieu=rosalia&section=objets");
+        var ecruteak = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        ecruteak.WaitForText("Tour Ferraille");
+        Assert.Equal("Tour Ferraille", ecruteak.FindAll(".completion-chapter-toggle span:last-child")[^1].TextContent);
+    }
+
+    [Fact]
+    public async Task Map_ThirdGeneration_Hoenn_ChenalsAndPlacesInside()
+    {
+        var saveId = await StoreReal("sacha", "rubis.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Ruby)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Hoenn", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Hoenn");
+        Assert.Contains("carte=hoenn", Navigation.Uri);
+
+        // 34 routes et chenaux, 16 villes, 20 pastilles ; le Chenal 122 seul sans objectif (le Mont Mémoria a sa pastille)
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        Assert.Equal("Carte de Hoenn", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(70, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Chenal 122 : rien à faire"], map.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Contains("carte=hoenn&lieu=chenal-128", MapZone(map, "Chenal 128").GetAttribute("href"));
+        Assert.Equal("128", MapZone(map, "Chenal 128").QuerySelector("text")!.TextContent);
+        Assert.Throws<InvalidOperationException>(() => MapZone(map, "Zone de Combat")); // Émeraude seulement
+        Assert.Contains("done", MapZone(map, "Route 101").ClassList); // rubis.sav : le premier Pokémon reçu, rien d'autre
+        Assert.Contains("low", MapZone(map, "Mérouville").ClassList);
+
+        // Nénucrique, ses objets : la ville, puis la Planque, une catégorie, ses sous-sols dans l'ordre
+        Navigation.NavigateTo($"completion/{id}?carte=hoenn&lieu=nenucrique&section=objets");
+        var lilycove = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        lilycove.WaitForText("Nénucrique");
+        Assert.Contains("selected", MapZone(lilycove, "Nénucrique").ClassList);
+        var places = lilycove.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).ToList();
+        Assert.Equal("Nénucrique", places[0]);
+        Assert.Equal("Planque", places[^1]);
+    }
+
+    [Fact]
+    public async Task Map_FireRed_KantoAndTheSeviiIslands()
+    {
+        var saveId = await StoreReal("sacha", "rouge-feu.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.FireRed)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Kanto", "Carte des Îles Sevii", "Supprimer cette complétion"],
+            cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte des Îles Sevii");
+        Assert.Contains("carte=iles-sevii", Navigation.Uri);
+
+        // 17 chemins sans numéro, 7 îles, 8 pastilles, tous avec des objectifs
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        Assert.Equal("Carte des Îles Sevii", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(32, map.FindAll(".completion-map-zone").Count);
+        Assert.Empty(map.FindAll("g.completion-map-zone"));
+        Assert.Contains("carte=iles-sevii&lieu=canyon-sesor", MapZone(map, "Canyon Sesor").GetAttribute("href"));
+        Assert.Equal("", MapZone(map, "Canyon Sesor").QuerySelector("text")!.TextContent); // rien d'écrit sur un chemin
+        Assert.All(map.FindAll(".completion-map-zone"), z => Assert.Contains("low", z.ClassList)); // rouge-feu.sav : rien aux îles
+        Assert.Equal("Île 4 : 0 / 8 objectifs faits", MapZone(map, "Île 4").GetAttribute("aria-label")); // la Grotte de Glace comprise
+
+        // L'Île 4 : la ville, puis la Grotte de Glace, une catégorie
+        Navigation.NavigateTo($"completion/{id}?carte=iles-sevii&lieu=ile-4");
+        var four = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        four.WaitForText("Île 4");
+        Assert.Contains("selected", MapZone(four, "Île 4").ClassList);
+        Assert.Equal("Grotte de Glace", four.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).Last());
+
+        // Kanto : 25 routes (dont les Chenaux 19 à 21), 11 villes, 6 pastilles
+        Navigation.NavigateTo($"completion/{id}?carte=kanto");
+        var kanto = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        kanto.WaitForText("Clique sur un lieu");
+        Assert.Equal(42, kanto.FindAll(".completion-map-zone").Count);
+        Assert.Equal("20", MapZone(kanto, "Chenal 20").QuerySelector("text")!.TextContent);
+        Assert.Empty(kanto.FindAll("g.completion-map-zone"));
+        // rouge-feu.sav : le début du jeu (la Forêt de Jade presque finie)
+        Assert.Contains("half", MapZone(kanto, "Forêt de Jade").ClassList);
+        Assert.Contains("half", MapZone(kanto, "Bourg Palette").ClassList);
+        Assert.Contains("low", MapZone(kanto, "Jadielle").ClassList);
+        Assert.Equal("Carmin sur Mer : 0 / 39 objectifs faits", MapZone(kanto, "Carmin sur Mer").GetAttribute("aria-label")); // L'Océane comprise
+    }
+
+    [Fact]
+    public async Task Map_FourthGeneration_Sinnoh_PlacesInsideTheirTownOrLake()
+    {
+        var saveId = await StoreReal("sacha", "perle.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Pearl)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Sinnoh", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Sinnoh");
+        Assert.Contains("carte=sinnoh", Navigation.Uri);
+
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 30 routes et chenaux, le Mont Couronné (un chemin sans numéro), 18 villes, 18 pastilles (Diamant et Perle), tous avec des objectifs
+        Assert.Equal("Carte de Sinnoh", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(67, map.FindAll(".completion-map-zone").Count);
+        Assert.Empty(map.FindAll("g.completion-map-zone"));
+        Assert.Contains("carte=sinnoh&lieu=chenal-223", MapZone(map, "Chenal 223").GetAttribute("href"));
+        Assert.Equal("223", MapZone(map, "Chenal 223").QuerySelector("text")!.TextContent);
+        Assert.Throws<InvalidOperationException>(() => MapZone(map, "Paradis Fleuri")); // Platine seulement
+        // perle.sav : trois badges, la Route 205 finie, rien encore au Mont Couronné
+        Assert.Contains("done", MapZone(map, "Route 205").ClassList);
+        Assert.Contains("half", MapZone(map, "Vestigion").ClassList);
+        Assert.Contains("low", MapZone(map, "Mont Couronné").ClassList);
+        Assert.Contains("done", MapZone(map, "Café").ClassList);
+
+        // Le Lac Courage, ses dresseurs : le lac, puis le Restaurant, une catégorie
+        Navigation.NavigateTo($"completion/{id}?carte=sinnoh&lieu=lac-courage&section=dresseurs");
+        var valor = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        valor.WaitForText("Lac Courage");
+        Assert.Contains("selected", MapZone(valor, "Lac Courage").ClassList);
+        var places = valor.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).ToList();
+        Assert.Equal("Lac Courage", places[0]);
+        Assert.Equal("Restaurant", places[^1]);
+    }
+
+    [Fact]
+    public async Task Map_HeartGold_JohtoAndKanto()
+    {
+        var saveId = await StoreReal("sacha", "heartgold.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.HeartGold)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Johto", "Carte de Kanto", "Supprimer cette complétion"],
+            cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Johto");
+        Assert.Contains("carte=johto", Navigation.Uri);
+
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 22 routes et chenaux, 10 villes, 18 pastilles, tous avec des objectifs
+        Assert.Equal("Carte de Johto", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(50, map.FindAll(".completion-map-zone").Count);
+        Assert.Empty(map.FindAll("g.completion-map-zone"));
+        Assert.Equal("41", MapZone(map, "Chenal 41").QuerySelector("text")!.TextContent);
+        // heartgold.sav : le début de Johto (la Route 31 finie, Mauville à moitié, rien encore sur l'Aquaria)
+        Assert.Contains("done", MapZone(map, "Route 31").ClassList);
+        Assert.Contains("half", MapZone(map, "Mauville").ClassList);
+        Assert.Contains("low", MapZone(map, "Aquaria").ClassList);
+
+        // Rosalia : la ville, puis ses tours et les errants, une catégorie chacun
+        Navigation.NavigateTo($"completion/{id}?carte=johto&lieu=rosalia&section=rencontres");
+        var ecruteak = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        ecruteak.WaitForText("Rosalia");
+        Assert.Contains("selected", MapZone(ecruteak, "Rosalia").ClassList);
+        Assert.Equal("Johto", ecruteak.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).Last());
+
+        // Kanto (la forme de la carte d'Or, Argent et Cristal) : 25 routes (dont les Chenaux 19 à 21), 11 villes, 8 pastilles ;
+        // Lavanville et les Routes 16, 22, 24 en gris
+        Navigation.NavigateTo($"completion/{id}?carte=kanto");
+        var kanto = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        kanto.WaitForText("Clique sur un lieu");
+        Assert.Equal(44, kanto.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Route 16 : rien à faire", "Route 22 : rien à faire", "Route 24 : rien à faire", "Lavanville : rien à faire"],
+            kanto.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Throws<InvalidOperationException>(() => MapZone(kanto, "Rosalia")); // sur la carte de Johto
+    }
+
     /// <summary>Noms des jeux des cartes, dans l'ordre affiché.</summary>
     private static List<string> CardGames(IRenderedComponent<CompletionList> cut) =>
         [.. cut.FindAll(".livingdex-card strong").Select(s => s.TextContent)];
@@ -629,6 +960,11 @@ public sealed class CompletionPagesTests : PageTestContext
         page.WaitForText("Sauvegarde :");
         Assert.DoesNotContain("rouge.sav", page.Text());
         Assert.False(page.HasButton("Supprimer cette complétion"));
+        // La carte aussi, ses lieux sur la page de la joueuse
+        Navigation.NavigateTo($"joueurs/ondine/completion/{id}?carte=1");
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id).Add(x => x.Pseudo, "ondine"));
+        map.WaitForText("Clique sur un lieu");
+        Assert.Contains($"joueurs/ondine/completion/{id}?carte=kanto&lieu=argenta", MapZone(map, "Argenta").GetAttribute("href"));
 
         var none = Render<CompletionList>(p => p.Add(x => x.Pseudo, "pierre"));
         none.WaitForText("pierre n'a aucune sauvegarde de suivie.");

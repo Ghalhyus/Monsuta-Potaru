@@ -725,6 +725,364 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   avec le tri : un lieu ouvert le reste. Le tri ne touche que les lieux (étapes dans l'ordre de l'aventure) ; pas de tri
   pour le Pokédex. Garde le tri au changement de section.
 
+## Carte de Kanto (Rouge, Bleu, Jaune, 2026-12-04)
+- Bouton **« Carte de Kanto »** (plein, en gras, icône de carte en SVG : `.completion-map-button`) sur la page d'une complétion de Rouge, Bleu ou Jaune, sous le titre, à gauche de
+  « Supprimer cette complétion » (choix de l'utilisateur ; `CompletionMaps.For`, null pour les autres jeux) ; il devient « Toute la partie », qui referme la carte (enlève `carte`, `lieu`, `section`,
+  `ouverts`). Navigation sans `replace` : « Précédent » revient au lieu d'avant. Aussi sur les pages publiques.
+- Dessin (`Services/Completion/CompletionMap.cs`, `CompletionMaps.Kanto` ; rendu `Shared/CompletionMapView.razor`) : SVG
+  à nous. **Forme de la carte de Kanto de HeartGold / SoulSilver** (2026-12-05 : l'utilisateur a donné une image de 192 ×
+  144 pixels « juste pour la forme de la map », pas pour les couleurs ; elle n'est pas dans le dépôt, crédit dans le
+  README). 24 × 18 cases de 8 pixels, **montrées sans deux cases à gauche, en haut et à droite** (demande de
+  l'utilisateur : `Left`, `Top`, 20 × 16 ; le `viewBox` coupe la côte au bord) ; villes et routes placées comme sur ce
+  modèle. Avant (même jour) : la
+  carte de pokered case par case, trouvée trop différente du modèle. **Côte** (`Land`) retracée par
+  `outils/completion_gen1_carte.py <image>` : chaque pixel mer (bleu, ponts clairs de la Piste Cyclable et de la Route 18)
+  ou terre (le reste, bleu des icônes compris), bords suivis en boucles, simplifiés (Ramer-Douglas-Peucker, 0,9 pixel),
+  restes d'icônes de moins de 16 pixels² laissés ; remplissage `evenodd`. Dessinée deux fois (`.completion-map-coast`
+  trait épais, puis
+  `.completion-map-land`) pour n'avoir que la côte. **Style des cartes de la 4e génération** (2026-12-05, demande de
+  l'utilisateur) : couleurs fixes comme une image, mer bleue, plage de sable, herbe verte, unies
+  (vagues et quadrillage retirés le 2026-12-05 à la demande de l'utilisateur) ; chaque lieu dessiné deux fois, un bord sombre
+  (`.completion-map-edge`, qui sert aussi à viser ; couleur du thème au survol et pour le lieu choisi) puis sa couleur ;
+  villes au liseré blanc. Couleurs des lieux fixes aussi (vert foncé `#1f8f45`, pour se détacher de l'herbe ;
+  jaune, rouge ; légende pareille). **Routes** (`Route` : bandes `H` / `V` de 0,62 case au milieu de leurs cases, d'après
+  les tuiles de route de la carte du jeu) : rectangles qui **n'empiètent jamais** sur une autre route (l'utilisateur
+  trouvait qu'elles débordaient les unes sur les autres) : une case de croisement est à une seule route, l'autre s'arrête
+  au bord de sa bande, moins l'écart `Gap` (0,16 : la largeur des bords sombres des deux routes, qui se touchent sans se
+  couvrir ; l'utilisateur voyait encore des routes empiéter) ; test `Kanto_RoutesNeverOverlap_NotEvenTheirDarkEdges`
+  (sans exception). Dessinées d'abord, sous les villes.
+  **Villes** (`Town` : leur case et la taille de leur carré, 1,3 pour Azuria, Céladopole, Safrania, Carmin sur Mer et
+  Parmanie) ; une case par ville (test). **Nom d'une ville collé à son carré** (2026-12-05, demande de l'utilisateur) :
+  `Town` prend un côté (`Side` : au-dessus, en dessous, à gauche, à droite, ou en coin quand les routes prennent les
+  quatre côtés : `AboveRight` pour Azuria et Safrania, `BelowLeft` pour Lavanville), le nom est à 0,12 du bord
+  (`LabelGap`), centré sur le côté (`dominant-baseline: central`), en gras de 0,4 case (Bourg Palette, coincé entre les
+  Routes 1, 21, 17 et le bord, n'avait pas la place en 0,44). Test `Kanto_TownNamesNextToTheirSquare_OnNoRouteTownOrSpot` :
+  nom collé au carré, dans la carte, sur aucune route, ville, pastille ni autre nom (largeur estimée à 0,22 case par
+  lettre, mesurée dans le navigateur).
+  **Donjons et bâtiments** (2026-12-05, l'utilisateur : d'abord tous en pastilles, puis « les zones dans d'autres zones
+  ne doivent pas apparaître sur la map », puis « remets les sous-zones, mais que pour les routes ») : **ceux des routes
+  en pastilles** (`Spot` : cercle de rayon `SpotRadius` 0,28 au liseré blanc, **au milieu de la largeur de sa route**,
+  là où il est dans le jeu, sauf la Centrale, à côté de la Route 10 où est déjà la Grotte (2026-12-05, l'utilisateur :
+  « à part la Centrale, les pastilles doivent se trouver sur la route ») ; nom au survol, au clavier ou choisi, sur le
+  côté donné à `Spot` (comme les villes) ; lieu à part, avec sa couleur et sa page ; **dessinées en dernier**, sinon le
+  nom passait sous la ville suivante) : Route Victoire (Route 23), Forêt de Jade (Route 2), Mont Sélénite (Route 3),
+  Souterrain (Route 5), Grotte (Route 10), Îles Écume (Route 20), Centrale. Le numéro des Routes 5 et 10 est décalé
+  (`with { LabelY = … }`) pour ne pas être sous la pastille. Test `Kanto_SpotsInTheMiddleOfTheirRoute_ButThePowerPlant_TouchingNothingElse` :
+  centre au milieu d'une bande de sa route, entière dans sa longueur, numéro de la route libre, aucune autre route, ville
+  ni pastille touchée, nom dans la carte sans couvrir une ville ni son nom. **Ceux des villes pas sur la carte** : `Inside` (lieu des tables → ville,
+  dans l'ordre de leurs catégories) : Caverne Azurée (Azuria), S.S. Anne (Carmin sur Mer), Tour Pokémon (Lavanville),
+  Repaire Rocket (Céladopole), Parc Safari (Parmanie), Sylphe SARL (Safrania), Manoir Pokémon (Cramois'Île) ; leurs
+  étapes comptent dans la couleur de leur ville (`CompletionMap.Parent`). La Cave Taupiqueur, sans objectif, n'est
+  nulle part. Dessin : routes, villes, pastilles. Nombres
+  écrits avec un point et trois décimales au plus (`CompletionMapZone.Number`, culture invariante).
+- **Couleur** (`CompletionMapArea.Status`, choix de l'utilisateur) : toutes les étapes du lieu, toutes sections
+  confondues **sans le Pokédex** (lieu « Pokédex »), filtre ou pas ; vert tout fait, jaune à partir de la moitié (50 %
+  pile compris), rouge en dessous ; une étape **ratée compte comme pas faite** (le lieu ne redevient jamais vert) ; gris
+  sans objectif (Route 7 : une forme `<g>`, pas un lien). Bulle (`<title>`) et `aria-label` : « Argenta :
+  5 / 8 objectifs faits ». Couleurs fixes (`#1f8f45`, `#ffc61a`, `#e0403a`, gris `#e4e0d2`), lieu choisi entouré de
+  `--bs-primary` (`aria-current="location"`).
+- Adresse : `?carte=kanto` (carte seule, « Clique sur un lieu… » à sa droite ; `?carte=1` reste compris : la première
+  carte du jeu), lieu
+  `?lieu=argenta` (`CompletionMaps.Slug` : minuscules sans accents, tirets ; un lieu inconnu est ignoré). Un lien de lieu
+  vide `section` et `ouverts`.
+- **Numéro d'une route au centre de sa plus longue bande** (calculé par `Route`, texte sombre au liseré blanc,
+  `dominant-baseline: central`), demande de l'utilisateur.
+- **Détail à droite de la carte** (demande de l'utilisateur) : `.completion-map-layout`, grille carte (**40 % de la largeur
+  de l'écran**, `40vw`, demande de l'utilisateur, la moitié étant trop grande ; le détail garde 18rem au moins ; `position: sticky` : elle
+  reste en vue en faisant défiler les étapes) | détail du lieu (`MapZoneDetail` : nom, avancement,
+  puis `Details`) ; l'un sous l'autre sous 1 200 px de large. La page est découpée en fragments (`Details`,
+  `SectionButtons`, `FilterButtons`, `PlaceTools`, `StepList`, `DexGrid`) pour servir aux deux cas et rester sous la
+  complexité de SonarCloud.
+- **Page réduite à un lieu** : `CompletionMaps.ZoneSteps` ; les boutons de section (`CompletionProgress.Of` des étapes du
+  lieu) n'ont que les sections du lieu, jamais le Pokédex (`?section=pokedex` retombe sur la première) ; le total en haut
+  reste celui du jeu. Étapes rangées par **sous-lieu** (choix de l'utilisateur) : la précision est coupée en sous-lieu et
+  nature (`SplitDetail` : « sous-sol 2, caché » → sous-lieu « Sous-sol 2 », précision « caché » ; natures de la 1re
+  génération dans `Kinds` : caché, cachés, cadeau, échange, au choix, premier / second combat), sans sous-lieu : le nom
+  du lieu. Ordre (`VisitRank`, tri stable) : le lieu, les autres sous-lieux dans l'ordre des tables, rez-de-chaussée,
+  étages en montant, sous-sols en descendant. Puis, pour une ville, **une catégorie par donjon ou bâtiment** (choix de
+  l'utilisateur : « des catégories dans la liste »), dans l'ordre d'`Inside`, ses étapes rangées par étage (sinon le
+  rival du 6e étage de la Sylphe passait devant le 1er), leur précision entière (« 2e étage, caché »). Filtre, tri,
+  liste ou grille, Tout déplier : comme d'habitude, sur les catégories.
+- Une autre région plus tard (méthode et choix déjà faits par l'utilisateur : skill `carte-completion`,
+  `.claude/skills/`) : une `CompletionMap` de plus et sa ligne dans `CompletionMaps.For` ; un nouveau mot de
+  nature dans les précisions : l'ajouter à `Kinds`. Tests : `CompletionMapTests` (tous les lieux des deux tables sur la
+  carte, couleurs, sous-lieux ; formes, routes, pastilles et noms : théories sur toutes les cartes, `Maps`),
+  `CompletionPagesTests` (`Map_…`).
+
+## Cartes de Johto et de Kanto (Or, Argent, Cristal, 2026-12-05)
+- **Deux cartes** (choix de l'utilisateur) : `CompletionMaps.For` rend une liste (Kanto pour la 1re génération ; Johto
+  puis Kanto pour la 2e ; vide sinon). Un bouton par carte (« Carte de Johto », « Carte de Kanto ») ; celui de la carte
+  ouverte devient « Toute la partie », l'autre reste pour passer de l'une à l'autre. Carte ouverte : `CompletionMaps.Open`
+  (`?carte=johto|kanto`, `?carte=1` la première ; sans carte connue, celle qui a le lieu de `?lieu=`). Liens des lieux et
+  boutons écrivent le nom de la carte (`Slug(map.Name)`), en 1re génération aussi (`?carte=kanto`).
+- **Modèles** (images hors dépôt, crédits dans le README). Le 2026-12-05, d'abord une seule image pour les deux : la carte
+  de Johto et Kanto de HeartGold / SoulSilver, 2000 × 795 pixels en WebP compressé, coupée en deux, retracée par blocs de
+  5 × 5 pixels. L'utilisateur a trouvé le tracé « très hasardeux » et refait les cartes **une par une**, avec une image
+  nette par carte : **Kanto** d'après la carte de Rouge Feu / Vert Feuille, **Johto** d'après la carte de Johto de
+  HeartGold / SoulSilver. Méthode qui a marché : relever la grille du modèle (les routes passent au milieu des cases),
+  superposer les lieux à l'image pour vérifier, tracer la côte pixel par pixel.
+- **Johto, d'après la carte de Johto de HeartGold / SoulSilver** (174 × 141 pixels) : routes larges de 4 pixels au milieu
+  de cases de 8 pixels, grille décalée d'un demi-pixel en x et de 2,5 pixels en y (case = ((x + 0,5) / 8, (y + 2,5) / 8),
+  relevé sur les colonnes et lignes blanches des routes). **Côte** (`JohtoLand`) retracée par
+  `outils/completion_gen2_carte.py <Johto en PNG> <Johto et Kanto en PNG>` : chaque pixel mer (bleu de la mer, des routes
+  de mer, du lac), terre (vert, ocre... ; blanc des routes et rouge des villes aussi) ou incertain (gris des bords, qui
+  prend l'avis de ses voisins). Le modèle s'arrête juste après Bourg Geon : la terre est **prolongée à droite** (Routes 27
+  et 26, Chutes Tohjo ; choix de l'utilisateur) par la première image (WebP converti en PNG avec le décodeur de Windows,
+  `System.Windows.Media.Imaging.BitmapDecoder` en PowerShell : pas de Pillow sur le poste), recalée par les routes des
+  deux images : une case du modèle = 0,904 case de 40 pixels de la première en x, 0,9 en y. **Route 27 raccourcie** de 3
+  cases (demande de l'utilisateur : la carte était trop allongée, donc petite) : à partir de la case 23, la première image
+  est lue 3 cases plus loin (`SPLICE`), là où la côte est droite le long de la route. Les petites eaux fermées (moins de
+  80 pixels : la cascade des Chutes Tohjo) deviennent de la terre. Le **Lac Colère** : l'eau du modèle autour (des filets
+  autour d'une grande île carrée) devient de la terre jusqu'à 1,3 fois une ellipse (`LAKE`, `LAKE_CLEAR`), puis le lac est
+  ajouté à la fin du chemin, un trou de plus dans la terre (`evenodd`) : **depuis le 2026-12-06, celui de HeartGold /
+  SoulSilver** (demande de l'utilisateur ; voir « Cartes de Johto et de Kanto (HeartGold, SoulSilver) »), son échancrure
+  dans l'axe de la Route 43 (x = 15,5) ; avant, une ellipse lisse en deux arcs (`A`), et encore avant une ellipse peinte
+  pixel par pixel, aux bords en marches. La pastille du Lac Colère est au milieu du lac. La côte, comme en
+  1re génération (boucles, Ramer-Douglas-Peucker).
+- **Villes du modèle en blocs de 2 cases** (Doublonville 3 × 2, Irisia 1 × 2) : nos carrés (1 ou 1,3) sont posés près
+  d'eux, d'où des **demi-cases** (`Town`, `H` et `V` prennent des nombres à virgule) ; les routes vont jusque sous le carré.
+  **Chaque route qui touche une ville passe par le milieu de son carré**, comme en Kanto (demande de l'utilisateur : des
+  routes arrivaient à une demi-case du centre de Rosalia, Mauville, Oliville, Ébènelle et Griotte) : une bande
+  horizontale de la ligne `r` a son axe en `r + 0,5`, une ville en `(x, y)` son milieu en `(x + 0,5, y + 0,5)`. Pour y
+  arriver, Mauville est montée d'une demi-case (Route 31 sur la ligne de la Route 36), les Routes 38 et 39 se sont
+  décalées vers Oliville, la Route 40 vient au milieu d'Oliville. **Oliville est au bord de l'eau** (demande de
+  l'utilisateur) : descendue en (7 ; 9,5), la mer à sa gauche et sous elle, son nom à droite. Test
+  `Maps_RoutesReachingATown_ComeToTheMiddleOfItsSquare` (toutes les cartes). La Route 45 passe au milieu d'Ébènelle
+  (colonne 19,5 : à la colonne 19, son bord touchait celui de la Route 44).
+- **Johto** (`CompletionMaps.Johto`, montrée de la case 3 à 26 et de 1 à 17) : d'Irisia à Bourg Geon comme le modèle, sans
+  la Zone Safari, les Routes 47 et 48 ni le Parc des Combats (HeartGold / SoulSilver seulement : la terre reste, sans
+  lieu), puis les Routes 27 et 26. Le Lac Colère est une **pastille** (un lieu, pas une ville : choix de l'utilisateur,
+  qui en avait d'abord fait un carré), au bout de la Route 43, qui la dépasse un peu comme la Route 28 le Mont Argenté.
+  Pastilles, aux points verts du modèle quand il y en a : Antre Noir (bout de la Route 31), Ruines d'Alpha (haut de la
+  Route 32) et Caves Jumelles (bas de la Route 32), Parc Naturel (Route 35), Bois aux Chênes (au bout de la Route 34,
+  qui tourne vers Écorcia et y arrive : comme sur le modèle, le bois est entre la route et la ville ; avant, Écorcia
+  restait seule), Tourb'Îles (bas de la Route 41), Mont Creuset (Route 42), Route de Glace (bout est de la Route 44),
+  Chutes Tohjo (Route 27). La Route 33 est le petit bout qui va du bas de la Route 32 à Écorcia ; la Route 32
+  descend jusqu'au bord de sa bande (sans ça, un vide entre les deux : correction de l'utilisateur). Test
+  `Maps_EachEndOfARoute_ReachesATownARouteOrASpot` (toutes les cartes) : chaque bout de bande touche une ville, une
+  pastille ou une autre bande, à l'écart des bords près, sauf les bouts connus (`DeadEnds` : Route 25 de Kanto, haut de
+  la Route 26 de Johto). Dans les villes
+  (`Inside`) : Tour Chétiflor (Mauville), Puits Ramoloss (Écorcia), Tour Cendrée et Tour Ferraille (Rosalia), Phare
+  d'Oliville et L'Aquaria (Oliville : le bateau en part), Repaire Rocket (Acajou), Antre du Dragon (Ébènelle).
+- **Kanto** (`CompletionMaps.Gen2Kanto`, cases 0 à 22 et 2 à 18) : d'après la **carte de Kanto de Rouge Feu / Vert
+  Feuille** (second modèle, demande de l'utilisateur ; la carte de Rouge, Bleu et Jaune ne change pas). C'est la carte du
+  jeu (192 × 144 pixels, cases de 8 pixels) agrandie à 1142 × 857 en vrai pixel art : **la même grille de 24 × 18 cases
+  que la carte de la 1re génération**, routes et villes tombant exactement sur les siennes (vérifié en les superposant à
+  l'image) ; elles sont reprises telles quelles. Côte retracée par `outils/completion_gen1_carte.py` (image ramenée à
+  192 × 144 par le milieu de chaque pixel d'origine ; deux bleus rayés de la mer et bleu des routes de mer : mer ; Piste
+  Cyclable et Route 18 beiges rayées : pont sur la mer ; le reste, icônes des villes comprises : terre). En plus : la
+  **Route 28 et le Mont Argenté à gauche de la Route 22** (le modèle n'en a pas ; la carte montre donc ses deux cases de
+  gauche, `Left` 0). Pastilles : Mont Argenté (bout de la Route 28), Route Victoire (Route 23), Cave Taupiqueur (Route 2,
+  à la place de la Forêt de Jade), Mont Sélénite (Route 3), Souterrain (Route 5), Grotte (Route 10), Centrale (à côté de
+  la Route 10, comme en 1re génération), Îles Écume (Route 20). Rien dans les villes. **Gris** : Lavanville, Routes 7,
+  16, 22, 23, 24 (et la Route 6 en Or et Argent : ses dresseurs ne sont qu'en Cristal).
+- Chaque lieu des tables est sur une seule des deux cartes (test) : Routes 26, 27 et Chutes Tohjo sur Johto ; Route 28,
+  Mont Argenté, Route Victoire, Plateau Indigo sur Kanto.
+- **Natures** ajoutées à `Kinds` : œuf, distribution, le vendredi, chromatique, errant dans Johto, GS Ball, et « Fratrie
+  des sept jours » (des dresseurs, pas un endroit : leurs étapes restent avec le lieu).
+- **Bâtiment à étages dans une ville** (`CompletionMaps.Building`) : « Tour Radio, 2e étage » → bâtiment « Tour Radio »,
+  niveau du 2e étage ; tri : rang du sous-lieu, puis premier rang du bâtiment **dans sa section** (la page montre une
+  section à la fois ; sur toutes les sections, le Dojo de Safrania passait derrière l'Arène, vue d'abord dans l'Histoire),
+  puis le niveau (le bâtiment seul, le rez-de-chaussée, les étages, les sous-sols).
+- Tests : `JohtoAndKanto_HaveEveryPlaceOfTheTables_EachOnOneMapOnly`, `For_…`, `Open_…`, les théories `Maps_…` (formes
+  dans la carte, routes sans chevauchement, pastilles au milieu de leur route, noms des villes), `ZoneSteps_OfGoldSilver_…` ;
+  pages : `Map_SecondGeneration_…` (`argent.sav`). Vérifié dans le navigateur sur `argent.sav` (1 280 × 900 et
+  2 293 × 960) ; Or et Cristal seulement par les tests.
+
+## Carte de Hoenn (Rubis, Saphir, Émeraude, 2026-12-05)
+- **Une carte, deux versions** (choix de l'utilisateur) : `CompletionMaps.Hoenn` (Rubis, Saphir) et
+  `CompletionMaps.EmeraldHoenn` (`Hoenn with { Zones, Inside }`), même nom (`?carte=hoenn`), même dessin. Émeraude a en
+  plus : la **Zone de Combat** (pastille au milieu de l'île encadrée en rouge par l'utilisateur sur le modèle ; la Grotte Atelier dedans), la **Tour
+  Mirage** (Route 111), la **Grotte Terra** (Route 118) et la **Grotte Marine** (Chenal 129) (dans le jeu, elles changent
+  de route : place fixe choisie par l'utilisateur), et les îles des distributions (**Roc Nombri, Île Lointaine, Île
+  Aurore**), trois pastilles alignées dans la mer en bas à droite, sous l'île d'Éternara (choix de l'utilisateur). La **Planque Magma**
+  est dans Nénucrique en Rubis / Saphir (la Planque du repaire, Électrode compris), dans le **Sentier Sinuroc** en
+  Émeraude ; la Planque Aqua d'Émeraude et la Planque de Rubis / Saphir dans Nénucrique.
+- **Modèle : la carte de Hoenn de Rubis / Saphir** (2026-12-06, troisième essai ; image de l'utilisateur, hors dépôt,
+  crédit dans le README) : la carte du jeu entière, 256 × 160 pixels en cases de 8 pixels (32 × 20 cases), agrandie à
+  2000 × 1241 en WebP avec un **trait fin autour de chaque pixel d'origine**, le cadre « HOENN » en haut à droite et un
+  cadre rouge ajouté par l'utilisateur autour de l'île de la Zone de Combat. Ses cases sont celles de
+  `sRegionMap_MapSectionLayout` de pokeemerald (`src/data/region_map/region_map_layout.h`, 28 × 15), décalées d'une
+  case à droite et de deux en bas, sans autre décalage : une case de la carte = 8 pixels d'origine. Essais d'avant :
+  l'écran de la carte d'Émeraude (2026-12-05, « moyen » : 240 pixels de large seulement, l'île d'Éternara coupée à
+  droite, côte simplifiée à 0,9 pixel), puis la carte du PokéNav de Rubis Oméga / Saphir Alpha (320 × 210 compressée,
+  « pas assez précis » : côte et proportions). **Côte** (`HoennLand`) retracée par `outils/completion_gen3_carte.py` :
+  traits de la grille retrouvés (creux fins de la luminosité moyenne des lignes et des colonnes : le pas n'est pas
+  constant, 7 à 9 pixels), milieu de chaque pixel d'origine ; mer (bleus : rayé, routes de mer, sombre autour
+  d'Atalanopolis ; le cadre « HOENN » aussi), terre (verts, ocre, beige), incertain (rouge et blanc des icônes, gris de
+  leur bord, bleu plus sombre des icônes des petites villes, cadre rouge), qui prend l'avis de ses voisins
+  (`completion_gen2_carte.settle`) ; petites eaux fermées comblées ; image prolongée de 8 pixels (bords recopiés) ;
+  **simplifiée à 1 pixel** (à 0,5, les marches des pixels se voyaient trop : l'utilisateur l'a demandée « un peu
+  lissée » ; elles deviennent des diagonales). Vérifiée en rastérisant le chemin sur l'image (310 pixels d'écart sur
+  40 960, le long des côtes en marches ; 32 à 0,5). **Montrée en entier** : de la case 0
+  à 32 et de 0 à 19 (proportions du modèle ; avant, recadrée de 1 à 18 et coupée à 30).
+- **Villes** : les villes de deux cases du modèle (Mérouville, Lavandia, Poivressel, Nénucrique, Algatia, Éternara) sont un
+  carré de 1,3 posé là où leurs routes passent par son milieu (Nénucrique et Algatia en demi-case) ; **Clémenti-Ville un
+  dixième de case à droite** (x = 2,1 : son nom, aligné sur le bord gauche du carré, touchait sinon la Route 104 ; le
+  2026-12-05, elle avait été décalée d'une case entière). Routes de mer : `Sea(n, …)`, nommées « Chenal n », numéro écrit
+  dessus. Les zones de mer du modèle (Chenaux 124, 126, 127) deviennent des bandes : le 124 de Nénucrique à Algatia (en
+  Z), le 126 descend du 124 à Atalanopolis puis va au 127, le 125 monte d'Algatia à la Grotte Tréfonds ; le 129 remonte
+  au 128.
+- **Pastilles** : Bois Clémenti (104), Grotte Island (105), Grotte Granite (106), Épave (108), New Lavandia (110),
+  Ruines Désert (111), Sentier Sinuroc, Mont Chimnée et Chemin Ardent (Route 112, qui monte vers le Mont Chimnée), Site
+  Météore (114), Tunnel Mérazon (bout de la 116, au-dessus de Vergazon), Grotte Zénith et Tombeau Antique (120), Parc
+  Safari (121), Mont Mémoria (Chenal 122, gris : aucun objectif), Grotte Tréfonds (125), Caverne Fondmer (128), Pilier
+  Céleste (131) ; **sans route** : Route Victoire, à côté d'Éternara (choix de l'utilisateur), Île du Sud (dans la mer,
+  comme sur le modèle). Le haut de la Route 115 tourne jusqu'au bord de la Route 114, à côté du Site Météore (avant, il s'arrêtait dans le vide : correction de l'utilisateur).
+- **Dans un lieu** (`Inside`) : fonds marins dans leur chenal (une catégorie après les étapes du chenal ; le parent
+  n'est donc pas toujours une ville), Ferry à Poivressel, Grotte Origine à Atalanopolis, plus les planques et la Grotte
+  Atelier (voir plus haut).
+- **Natures** ajoutées à `Kinds` : fossile, errant dans Hoenn, Maître des capacités, femme du Maître des Baies, les
+  billets (Ticket Éon, Mystique, Aurora, Vieille Carte), « épreuve 1 » à « épreuve 7 » (Maison des Pièges : sous-lieu).
+- Tests : `Hoenn_HasEveryPlaceOfTheTables_OnTheMapOrInsideAPlaceOfIt`, `ZoneSteps_OfEmerald_…`, les théories `Maps_…`
+  (les deux versions) ; pages : `Map_ThirdGeneration_…` (`rubis.sav`). Vérifié dans le navigateur sur `rubis.sav`
+  (1 280 × 900 et 2 293 × 960) ; la version d'Émeraude vue en passant la complétion de test à Émeraude dans la base de
+  test (sauvegarde illisible : tout en gris), sans vraie sauvegarde d'Émeraude ni de Saphir.
+
+## Cartes de Kanto et des Îles Sevii (Rouge Feu, Vert Feuille, 2026-12-06)
+- **Deux cartes** (choix de l'utilisateur ; le jeu en a quatre : Kanto, Îles 1-2-3, 4-5, 6-7) : `CompletionMaps.FireRedKanto`
+  (`?carte=kanto`) puis `CompletionMaps.Sevii` (« Îles Sevii », `?carte=iles-sevii`). Bouton et nom de la carte :
+  `CompletionMap.Title` (« Carte de Kanto », « **Carte des** Îles Sevii »). Chaque lieu de la table sur une seule carte.
+- **Modèle : les cartes du jeu, redessinées au pixel près d'après pret/pokefirered** (`graphics/region_map` :
+  `region_map.png`, ses tuiles en PNG indexé 8 bits, indices 0 à 15 ; `region_map.pal`, cinq palettes de 16 couleurs ;
+  les tilemaps `kanto.bin`, `sevii_123.bin`, `sevii_45.bin`, `sevii_67.bin`, 30 × 20 tuiles, 2 octets chacune : numéro sur
+  10 bits, retournements, palette sur 4 bits), téléchargés hors dépôt avec l'accord de l'utilisateur : une image exacte
+  de 240 × 160 pixels, sans compression ni grille à retrouver. Cases du jeu (`src/data/region_map/region_map_layout_*.h`,
+  22 × 15) à partir du pixel (32, 32). L'écran « choisir une carte » du jeu (`switch_map_kanto_sevii_all.bin`) n'est qu'un
+  menu de quatre cadres : il ne donne pas la place réelle des îles.
+- **Kanto** : la même grille et la même côte que `Gen2Kanto` (déjà tracée d'après la carte de Rouge Feu / Vert Feuille :
+  `Land` repris tel quel), montrée comme celle de Rouge, Bleu et Jaune (cases 2 à 22 et 2 à 18 : pas de Route 28) ;
+  routes, villes et pastilles de la 1re génération, avec les noms de la table : **Chenaux 19, 20 et 21** (`Sea`), **Ligue
+  Pokémon** à la place du Plateau Indigo, pas de Souterrain (aucune étape). Pastilles : Route Victoire (23), Forêt de Jade
+  (2), Mont Sélénite (3), Grotte (10), Centrale (à côté de la 10), Îles Écume (Chenal 20). Dans les villes : Caverne
+  Azurée (Azuria), **L'Océane** (le S.S. Anne, Carmin sur Mer), Tour Pokémon, Repaire Rocket, Parc Safari, Sylphe SARL,
+  Manoir Pokémon.
+- **Îles Sevii** : les îles des trois cartes réunies en une par `outils/completion_rfvf_carte.py` : chaque groupe (une
+  boîte en cases du jeu : l'Île 1 avec la Route Tison et la Plage Trésor, l'Île 2, l'Île 3, l'Île 4, le Roc Nombri, l'Île
+  5, l'Île 6, l'Île 7, l'Île Aurore) **déplacé d'un nombre entier de cases**, forme exacte gardée ; disposition proposée
+  en aperçu et validée par l'utilisateur (dans l'ordre des numéros : 1, 2, 3, 4 et 5 en haut, 6 et 7 en bas), 23 × 19
+  cases, plus une case de mer tout autour (25 × 21 : sinon le Mont Braise touche le bord). Couleurs exactes : mer (deux
+  bleus rayés, deux bleus des routes de mer, beige pâle des routes posées sur l'eau), icônes des villes (magenta : avis
+  des voisins), terre ; simplifiée à 1 pixel comme Hoenn ; les points d'arbres dans l'eau (moins de 16 pixels²) laissés.
+  Vérifiée en rastérisant le chemin sur l'image recomposée. Lieux sur leurs cases du jeu, déplacés avec leur groupe.
+- **Chemins sans numéro** (Route Tison, Plage Trésor, Cap Falaise, Pont du Lien, Chemin Île 3, Camp de Vacances,
+  Labyrinthe d'O, Pré de l'Île 5, Mémorial, Île du Lointain, Chemin Vert, Agualcanal, Vallée Ruine, Tour Dresseurs
+  (extérieur), Entrée Canyon, Canyon Sesor, Ruines Tanoby) : `Trail(nom, …)`, des bandes de route **sans rien d'écrit**
+  (choix de l'utilisateur : un nom n'y tient pas), nom au survol. Leurs bouts dans le vide (`DeadEnds`) sont des bouts
+  d'île : plage, cap, port, labyrinthe, pilier, îlot, vallée, tour, ruines.
+- **Pastilles** : Mont Braise (haut de la Route Tison), Source Braise (Route Tison), Bois Baies (bout du Pont du Lien),
+  Grotte Perdue (bout du Camp de Vacances), Entrepôt (Pré de l'Île 5), Forbuissons (Chemin Vert) ; **dans la mer** : Roc
+  Nombri, Île Aurore. Dans une ville : la Grotte de Glace (Île 4, sur la même case). Le Labyrinthe d'O de la table est le
+  Water Labyrinth (Île 5, l'œuf) ; le Dotted Hole et la Caverne Altérée n'ont pas d'étape.
+- **Natures** ajoutées à `Kinds` : acheté (Magicarpe du Centre Pokémon de la Route 4), Vieil Ambre, errant dans Kanto.
+- Tests : `FireRedLeafGreen_HaveEveryPlaceOfTheTable_EachOnOneMapOnly`, `Title_…`, `For_…`, `Open_…`, les théories `Maps_…`
+  (les deux cartes ; sur une route sans numéro, une pastille peut être au centre) ; pages : `Map_FireRed_…`
+  (`rouge-feu.sav`). Vérifié dans le navigateur sur `rouge-feu.sav` (1 280 × 900 et 2 293 × 960 : la carte des îles,
+  plus haute que large, dépasse un peu de l'écran à cette taille) ; Vert Feuille seulement par les tests.
+
+## Carte de Sinnoh (Diamant, Perle, Platine, 2026-12-06)
+- **Une carte, deux versions** (choix de l'utilisateur) : `CompletionMaps.Sinnoh` (Diamant, Perle) et
+  `CompletionMaps.PlatinumSinnoh` (`Sinnoh with { Zones, Inside }`), même nom (`?carte=sinnoh`), même dessin. Diamant /
+  Perle en plus : Grotte Ruinemaniac et Grotte Retour (pastilles de la Route 214), Féli-Télé (Féli-Cité), Centre
+  Commercial de Voilaroc ; Platine en plus : Tunnel Ruinemaniac (Route 214), Ruines Iceberg (Route 217), Ruines Pic Roche
+  (Route 228), Île Nouvellune et Paradis Fleuri (îles sans route) ; dans un lieu : Monde Distorsion (Mont Couronné),
+  Ruines de Fer (Île de Fer), Bâtiment Galaxie de Vestigion et « Sinnoh » (Artikodin, Électhor, Sulfura errants, lâchés par
+  le Prof. Chen : choix de l'utilisateur) dans Vestigion.
+- **Modèle : la carte du jeu de Platine, redessinée d'après pret/pokeplatinum** (téléchargée hors dépôt avec l'accord de
+  l'utilisateur ; crédit dans le README). La carte zoomée de l'écran du bas : `res/graphics/town_map/`
+  `bottom_screen_map_tiles.png` (tuiles en niveaux de gris sur **4 bits** : indices 0 à 15, la palette ne sert pas),
+  `bottom_screen_region_bg_tilemap.NSCR` (la terre, 512 × 512 pixels, 64 × 64 tuiles en **quatre blocs d'écran de 32 × 32**
+  ; en-tête NSCR de 36 octets), `bottom_screen_region_map_tilemap.NSCR` (le calque des lieux du jeu, aligné sur la terre :
+  `graphics.c` fait défiler les deux calques ensemble) ; îles cachées (Île Pleine Lune, Île Nouvellune, Paradis Fleuri) :
+  `hidden_location_bottom_screen.NSCR`, recopiée aux rectangles de `ShowHiddenLocation` (`src/applications/town_map/graphics.c`).
+  **Place de chaque lieu** : `res/town_map/town_map_data.json`, `blocks` (la case `(x, z)` de chaque lieu ou bâtiment du
+  jeu, avec son nom anglais : `route_201`, `jubilife_tv`…) ; la case `(x, z)` occupe les pixels `(16x + 16, 16z + 8)` de la
+  carte zoomée (relevé sur le calque des lieux : la Route 217 en colonne 9, le Mont Couronné en colonne 12) : c'est la
+  case `(x, z)` de la carte, sans décalage. L'écran du haut (`top_screen_*`, 7 pixels par case) est plus petit : pas
+  utilisé. La matrice des cartes du jeu (le nom de chaque case au curseur) est dans la ROM, pas dans le dépôt.
+- **Côte** (`SinnohLand`) : `outils/completion_gen4_carte.py <dossier>` ; indices 11 (mer) et 14 (lacs) = eau, le reste
+  terre (0 et 7 plaine, 4 montagnes) ; petites eaux fermées comblées ; **les lacs restent des trous** (Vérité, Courage,
+  Savoir, l'étang de la Source Adieu) ; simplifiée à 2 pixels (16 pixels par case : le lissage de Hoenn en cases). Montrée
+  de la case 0 à 30 et de 5 à 30 (recadrée sur les lieux : la terre continue au-delà du bord).
+- **Villes** : un carré par ville sur sa case du jeu ; les villes de deux cases du jeu (Féli-Cité, Charbourg, Vestigion,
+  Unionpolis, Voilaroc, Verchamps, Rivamar, Aire de Combat) en carré de 1,3 là où leurs routes passent par son milieu ;
+  Floraville (deux cases en hauteur) en demi-case (y = 19,5) ; les trois Aires de la Zone de Combat et la Ligue Pokémon
+  sont des villes. Féli-Cité, des routes des quatre côtés : nom en coin (`BelowLeft`).
+- **Pastilles** : Lac Vérité (bout ouest de la 201), Entrée Charbourg (203 ; son nom remonté au-dessus des carrés de
+  Féli-Cité et de Charbourg, `with { LabelY = 22.55 }` : sinon il les couvre), Chemin Rocheux (204), Forge Fuego (bout d'un
+  embranchement de la 205), Forêt Vestigion et Les Éoliennes (205), Grotte Revêche (206), Café (210), Manoir
+  Pokémon (212), Grand Lac (213), Lac Courage (bout de la 214, la 213 repart dessous), Lac Savoir (217, nom à gauche de
+  Frimapic), Route Victoire (Chenal 223, sous la Ligue), Mont Abrupt (bout de la 227) ; **dans la mer** : Île de Fer, Île
+  Pleine Lune (et Île Nouvellune, Paradis Fleuri en Platine). Bouts de route sans rien (`DeadEnds`) : Route 221 (Parc
+  des Amis), Route 224 (vers le Paradis Fleuri). Chenaux : 220, 223, 226, 230.
+- **Mont Couronné : un chemin sans numéro** (`Trail`, comme aux Îles Sevii ; demande de l'utilisateur, d'après la carte du
+  jeu : d'abord une pastille entre les Routes 207 et 208, la Route 216 n'était alors reliée à rien), sur ses cases du
+  jeu : colonne 12 du bout de la Route 216 à la ligne 19, puis colonne 11 jusqu'aux Routes 207 et 208, qui s'arrêtent de
+  part et d'autre ; la Route 211 le traverse (deux bandes, coupées au bord du chemin).
+- **Dans un lieu** (`SinnohInside`) : rives des lacs dans leur lac, le Restaurant au Lac Courage, Vieux Château (Forêt
+  Vestigion), Colonnes Lances (Mont Couronné), École de Dresseurs (Féli-Cité), Mine Charbourg, Fleuriste et Pré Floraville
+  (Floraville), Boutique de Vélo (Vestigion), Ruines Bonville, Square Paisible (Unionpolis), QG Galaxie (Voilaroc), Grand
+  Marais (Verchamps), Temple Frimapic, Parc des Combats (Aire de Combat).
+- **Natures** ajoutées à `Kinds` : errant dans Sinnoh, « errant, après la Ligue », après la Ligue, « œuf, Armand »,
+  « œuf, Cynthia » (entières : sinon « œuf » devenait un sous-lieu), Clé de Voûte (la Tour Perdue reste un sous-lieu de
+  la Route 209), Gracidée, Orbe Platiné, avec Regigigas, Carte Membre, Lettre.
+- Méthode : aperçu SVG de la disposition (côte, routes, villes, pastilles avec leurs noms) envoyé à l'utilisateur avant
+  de coder (rastérisé aussi en PNG pour le juger soi-même : le navigateur ne capture pas un fichier local).
+- Tests : `Sinnoh_HasEveryPlaceOfTheTables_OnTheMapOrInsideAPlaceOfIt`, `ZoneSteps_OfPlatinum_…`, les théories `Maps_…`
+  (les deux versions) ; pages : `Map_FourthGeneration_…` (`perle.sav`). Vérifié dans le navigateur sur `perle.sav`
+  (1 280 × 900 et 2 293 × 960 : la carte, presque carrée, dépasse un peu de la hauteur de l'écran, comme celle des îles) ;
+  la version de Platine vue en passant la complétion de test à Platine dans la base de test (sauvegarde illisible : tout
+  en gris), sans sauvegarde de Platine ni de Diamant.
+
+## Cartes de Johto et de Kanto (HeartGold, SoulSilver, 2026-12-06)
+- **Deux cartes** (choix de l'utilisateur, comme Or, Argent et Cristal) : `CompletionMaps.HgssJohto` (« Johto », d'après
+  la carte du Pokématos, `HgssLand`) puis `HgssKanto` (« Kanto », **la forme de la carte de Kanto d'Or, Argent et
+  Cristal**, voir plus bas) ;
+  chaque lieu de la table sur une seule carte : Routes 26, 27, Chutes Tohjo sur Johto ; Route 28, Mont Argenté, Route
+  Victoire, Plateau Indigo sur Kanto.
+- **Modèle : la carte du Pokématos, redessinée d'après pret/pokeheartgold** (téléchargée hors dépôt avec l'accord de
+  l'utilisateur ; crédit dans le README) : `files/application/pokegear/map/pgmap_gra/pgmap_gra_00000010.png` (tuiles en
+  **PNG indexé 8 bits**, sa palette dedans) et `pgmap_gra_00000011.NSCR` (512 × 512 pixels, rangée **ligne par ligne sur
+  64 tuiles**, pas en blocs d'écran comme celle de Platine : sinon des bandes une ligne sur deux) ; Johto et Kanto
+  ensemble dans son coin haut gauche (376 × 160 pixels, 47 × 20 tuiles), le reste sert aux morceaux affichés par-dessus.
+  **Place de chaque lieu** : `sLocationSpecs` de `src/application/pokegear/map/pokegear_map.c` (100 lieux : `mapId`, x, y,
+  largeur, hauteur) ; **une tuile = une case**, la case (x, y) est le pixel (8x, 8y), c'est la case (x, y) des cartes.
+- **Côte** : `outils/completion_hgss_carte.py <dossier>` ; eau = indices 7, 13, 37 à 40 de la palette (mer, routes de mer,
+  icône bleue), gris sombre du bord des routes et des villes (16) incertain, le reste terre ; le cadre du Lac Colère
+  (rectangle de lieu posé sur le lac) rendu à l'eau ; suite de Hoenn (simplifiée à 1 pixel). Johto montrée de la case 1
+  à 27 et de 1 à 19 : **Route 27 raccourcie de 2 cases** (demande de l'utilisateur, comme celle d'Or), la Route 26 en
+  colonne 26 au lieu de 28, la terre coupée au bord ; les Chutes Tohjo au début de la Route 27, nom à droite. **Ce Lac Colère est aussi celui du Johto d'Or, Argent et Cristal** (demande de l'utilisateur, même
+  jour) : sa boucle recopiée, décalée de (−1 ; −0,9) case, son échancrure du bas dans l'axe de la Route 43 (x = 15,5),
+  à la place de l'ellipse (`completion_gen2_carte.LAKE_OUTLINE`, `lake_path`).
+- **Johto** : les villes de plusieurs cases du jeu en carré de 1,3 là où leurs routes passent par son milieu (Mauville et
+  Oliville en demi-case, y = 9,5 : les Routes 31 et 36 sur la ligne 9,5) ; Chenaux 40 et 41 ; les Routes 47 et 48 à l'ouest
+  d'Irisia. Pastilles : Lac Colère (bout de la 43), Antre Noir (31), Ruines d'Alpha et Caves Jumelles (32), Bois aux
+  Chênes (bout de la 34, à côté d'Écorcia), Parc Naturel (35), Dôme Pokéathlon (36), Zone de Combat (bout du Chenal 40 ;
+  l'Atrium de Combat dedans), Tourb'Îles (Chenal 41), Mont Creuset (42), Route de Glace (44), Chutes Tohjo (27), Portail
+  Falaise, Grotte Falaise et Tour Enfouie (47), Portail Safari (bout de la 48) ; **sans route** : Ruines Sinjoh et Aquaria
+  (dans la mer), à leur place du Pokématos. Dans les villes : Tour Chétiflor, Puits Ramoloss, Tour Radio et
+  Doublon-Tunnel, Tour Cendrée, Tour Carillon, Sentier Carillon et les errants « Johto » (Rosalia), Phare, Repaire
+  Rocket, Antre du Dragon. Bout dans le vide : le haut de la Route 26 (vers Kanto).
+- **Kanto : la forme de la carte d'Or, Argent et Cristal** (`HgssKanto = Gen2Kanto with { Zones, Inside }` : même côte,
+  routes et villes sur sa grille ; demande de l'utilisateur, le 2026-12-06 : le premier Kanto, d'après le Pokématos,
+  n'était « pas très beau »), **mais les lieux de HeartGold / SoulSilver seulement** (correction de l'utilisateur : « la
+  forme, pas toutes les zones » ; une première reprise gardait la Route 23 d'Or, grise). Chenaux 19 à 21 ; la Cave
+  Taupiqueur **et** la Forêt de Jade sur la Route 2 (son numéro descendu, `LabelY = 9.35`) ; ni Souterrain ni Route 23 :
+  la **Route 22 monte au Plateau Indigo** (la bande de l'ancienne Route 23), la Route Victoire sur ce coude ; la Centrale à
+  côté de la Route 10 (la Route 10 d'Or est trop courte pour deux pastilles et son numéro). Dans un lieu : Caverne Azurée
+  (Azuria), Grotte Argentée (Mont Argenté), errant « Kanto » (Bourg Palette, chez le Prof. Chen). **Gris** : Lavanville,
+  Routes 16, 22, 24. Bout dans le vide : la Route 25.
+- **Natures** ajoutées à `Kinds` : errant, prêt, Léo, Doyen, Karatéka, Prof. Chen, Pierre Rochard (« Sylphe SARL, Pierre
+  Rochard » : sous-lieu Sylphe SARL), les orbes, avec Arceus, et entières « échange, Jasmine / Major Bob / Pierre / Pierre
+  Rochard », « œuf, Centre Pokémon », « œuf, assistant du Prof. Orme » (sinon « échange » ou « œuf » devenait un
+  sous-lieu). « puzzle » et « salle cachée » (Ruines d'Alpha) restent des sous-lieux.
+- Méthode : aperçus SVG des deux cartes envoyés à l'utilisateur avant son « go » ; pour les regarder soi-même, les servir
+  sur un petit serveur local (`serve.py` avec CORS) et les ouvrir dans le navigateur.
+- Tests : `HeartGoldSoulSilver_HaveEveryPlaceOfTheTable_EachOnOneMapOnly`, `ZoneSteps_OfHeartGold_…`, les théories
+  `Maps_…` ; pages : `Map_HeartGold_JohtoAndKanto` (`heartgold.sav`). Vérifié dans le navigateur sur `heartgold.sav`
+  (1 280 × 900) ; SoulSilver seulement par les tests (même table, mêmes cartes). Le lac du Johto d'Or vu en passant une
+  complétion de test à Argent dans la base de test.
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -961,6 +1319,26 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   par onglet ; quête ou succès caché pas encore fait : « Quête cachée » / « Succès caché ». **Titres seulement**, jamais
   les descriptions (licence du modpack), en français quand le modpack ou le mod les traduit, sinon en anglais. Tables
   relevées sur All the Mons 2.1.0 : une quête ou un succès ajouté par une mise à jour est ignoré jusqu'au prochain relevé.
+- **Cartes** : Kanto pour Rouge, Bleu et Jaune ; **Johto et Kanto** pour Or, Argent et Cristal (deux boutons, une carte
+  ouverte à la fois) ; **Hoenn** pour Rubis, Saphir et Émeraude (une carte, deux versions : les lieux d'Émeraude en plus
+  pour Émeraude ; routes de mer nommées « Chenal ») ; **Kanto et les Îles Sevii** pour Rouge Feu et Vert Feuille (deux
+  boutons ; les îles des trois cartes du jeu réunies en une, chemins des îles sans numéro écrit) ; **Sinnoh** pour
+  Diamant, Perle et Platine (une carte, deux versions, comme Hoenn ; lacs dans la terre ; le Mont Couronné, un chemin sans numéro) ;
+  **Johto et Kanto** pour HeartGold et SoulSilver (deux boutons, d'après la carte du Pokématos) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
+  adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
+  au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,
+  jaune à partir de la moitié, rouge en dessous, gris sans objectif, toutes sections sauf le Pokédex, une étape ratée
+  comptant comme pas faite. Un clic (`?lieu=argenta`) montre à droite de la carte la page réduite au lieu : ses sections
+  seulement, jamais le Pokédex, étapes rangées par sous-lieu (étages dans l'ordre de la visite), la nature (« caché »,
+  « cadeau ») restant à côté de l'étape, puis, pour une ville, une catégorie par donjon ou bâtiment (Sylphe SARL dans
+  Safrania), qui n'est pas sur la carte (ses étapes comptent dans la couleur de la ville). Un bâtiment à étages écrit dans
+  la précision (« Tour Radio, 2e étage ») : ses étages à la suite, en montant. En Hoenn, un lieu peut aussi être dans une
+  route ou une pastille (fonds marins dans leur chenal, Planque Magma d'Émeraude dans le Sentier Sinuroc, Grotte Atelier
+  dans la Zone de Combat) ; quelques pastilles sans route : la Route Victoire, à côté d'Éternara, et les îles. En Sinnoh,
+  la rive d'un lac est dans son lac, le Vieux Château dans la Forêt Vestigion, les Colonnes Lances et le Monde
+  Distorsion dans le Mont Couronné, les oiseaux errants de Platine (« Sinnoh ») dans Vestigion. En HeartGold / SoulSilver,
+  les errants « Johto » à Rosalia, « Kanto » à Bourg Palette, la Grotte Argentée dans le Mont Argenté.
 - **Lieux repliables** (toutes les complétions, sauf le Pokédex qui garde sa grille d'images) : chaque lieu (chapitre ou
   onglet pour All the Mons) est une ligne repliée au départ, avec son avancement et sa barre ; un clic la déplie
   (`?ouverts=0,5`, rangs des lieux de la section, vidé au changement de section) ; **Tout déplier / Tout replier** ; un

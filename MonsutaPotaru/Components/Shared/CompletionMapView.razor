@@ -1,0 +1,120 @@
+@using MonsutaPotaru.Services
+
+@* Carte d'une complétion (Kanto pour Rouge, Bleu et Jaune) : chaque lieu colorié selon son avancement, toutes sections
+   confondues sans le Pokédex (vert : tout fait ; jaune : au moins la moitié ; rouge : moins de la moitié ; gris : rien à
+   faire). Un lieu est un lien vers la page réduite à ce lieu ; bulle : son nom et « fait / total ». *@
+<figure class="completion-map">
+    <svg viewBox="@ViewBox" role="group" aria-label="@Map.Title">
+        @* Mer et herbe unies, sans vagues ni quadrillage (demande de l'utilisateur). *@
+        <rect class="completion-map-sea" x="@Map.Left" y="@Map.Top" width="@Map.Width" height="@Map.Height" />
+        @* La terre deux fois : la plage (un trait épais, dont le remplissage cache la moitié intérieure : il ne reste que la
+           côte), puis l'herbe. *@
+        @foreach (var land in Map.Land)
+        {
+            <path class="completion-map-coast" d="@land" />
+        }
+        @foreach (var land in Map.Land)
+        {
+            <path class="completion-map-land" d="@land" />
+        }
+        @foreach (var area in CompletionMaps.Areas(Map, Steps))
+        {
+            @Zone(area)
+        }
+    </svg>
+    <figcaption class="completion-map-legend small">
+        <span><span class="completion-map-key done"></span>Terminé</span>
+        <span><span class="completion-map-key half"></span>Au moins la moitié</span>
+        <span><span class="completion-map-key low"></span>Moins de la moitié</span>
+        <span><span class="completion-map-key empty"></span>Rien à faire</span>
+    </figcaption>
+</figure>
+
+@code {
+    /// <summary>Un lieu : un lien s'il a des objectifs, sinon sa forme grise, qui ne se clique pas.</summary>
+    private RenderFragment Zone(CompletionMapArea area) => __builder =>
+    {
+        var title = Title(area);
+        if (area.Status == CompletionMapStatus.Empty)
+        {
+            <g class="@ZoneClass(area)" aria-label="@title"><title>@title</title>@Shape(area.Zone)</g>
+        }
+        else
+        {
+            <a href="@Href(area.Zone)" class="@ZoneClass(area)" aria-label="@title"
+               aria-current="@(area.Zone == Selected ? "location" : null)"><title>@title</title>@Shape(area.Zone)</a>
+        }
+    };
+
+    /// <summary>
+    /// Forme du lieu et son nom, comme sur les cartes de la 4e génération : un bord sombre (<c>completion-map-edge</c>, qui
+    /// sert aussi à viser), puis la couleur du lieu. Une ville : son carré au liseré blanc (les grandes villes débordent un
+    /// peu de leur case), son nom collé à côté ; une route : ses bandes, son numéro au centre ; un donjon ou un bâtiment
+    /// d'une route : sa pastille au liseré blanc, son nom au survol.
+    /// </summary>
+    private static RenderFragment Shape(CompletionMapZone zone) => __builder =>
+    {
+        <g>
+            @Outline(zone)
+            <text class="completion-map-label @zone.Shape.ToString().ToLowerInvariant()" x="@N(zone.LabelX)"
+                  y="@N(zone.LabelY)" text-anchor="@zone.Anchor">@zone.Label</text>
+        </g>
+    };
+
+    /// <summary>Bord sombre puis couleur du lieu, selon sa forme.</summary>
+    private static RenderFragment Outline(CompletionMapZone zone) => __builder =>
+    {
+        var p = zone.Points;
+        switch (zone.Shape)
+        {
+            case CompletionMapShape.Town:
+                var x = p[0] + (1 - p[2]) / 2;
+                var y = p[1] + (1 - p[2]) / 2;
+                <rect class="completion-map-edge" x="@N(x)" y="@N(y)" width="@N(p[2])" height="@N(p[2])" rx="0.14" />
+                <rect class="completion-map-shape" x="@N(x)" y="@N(y)" width="@N(p[2])" height="@N(p[2])" rx="0.14" />
+                break;
+            case CompletionMapShape.Spot:
+                <circle class="completion-map-edge" cx="@N(p[0])" cy="@N(p[1])" r="@N(CompletionMapZone.SpotRadius)" />
+                <circle class="completion-map-shape" cx="@N(p[0])" cy="@N(p[1])" r="@N(CompletionMapZone.SpotRadius)" />
+                break;
+            default:
+                <path class="completion-map-edge" d="@zone.Path" />
+                <path class="completion-map-shape" d="@zone.Path" />
+                break;
+        }
+    };
+
+    [Parameter, EditorRequired] public CompletionMap Map { get; set; } = default!;
+
+    /// <summary>Toutes les étapes de la complétion (le Pokédex est laissé de côté).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<CompletionStep> Steps { get; set; } = [];
+
+    /// <summary>Lieu choisi : entouré.</summary>
+    [Parameter] public CompletionMapZone? Selected { get; set; }
+
+    /// <summary>Adresse de la page réduite à un lieu.</summary>
+    [Parameter, EditorRequired] public Func<CompletionMapZone, string> Href { get; set; } = default!;
+
+    /// <summary>La partie montrée de la carte (le contour de la terre peut en déborder : il est coupé au bord).</summary>
+    private string ViewBox => $"{Map.Left} {Map.Top} {Map.Width} {Map.Height}";
+
+    private static string N(double value) => CompletionMapZone.Number(value);
+
+    private string ZoneClass(CompletionMapArea area) =>
+        $"completion-map-zone {area.Zone.Shape.ToString().ToLowerInvariant()} {StatusClass(area.Status)}{(area.Zone == Selected ? " selected" : "")}";
+
+    private static string StatusClass(CompletionMapStatus status) => status switch
+    {
+        CompletionMapStatus.Done => "done",
+        CompletionMapStatus.Half => "half",
+        CompletionMapStatus.Low => "low",
+        _ => "empty",
+    };
+
+    /// <summary>Bulle et nom lu : « Argenta : 5 / 8 objectifs faits », « Route 7 : rien à faire ».</summary>
+    private static string Title(CompletionMapArea area) => area.Total == 0
+        ? $"{area.Zone.Zone} : rien à faire"
+        : $"{area.Zone.Zone} : {area.Done} / {area.Total} {Objectives(area.Total)}";
+
+    private static string Objectives(int total) => total == 1 ? "objectif fait" : "objectifs faits";
+}

@@ -33,7 +33,7 @@ Avec de vraies sauvegardes (`MonsutaPotaru.Tests/Sauvegardes/`, passées par `Re
 
 - **1re génération** : Rouge, Bleu
 - **2e génération** : Argent
-- **3e génération** : Rouge Feu, Vert Feuille
+- **3e génération** : Rubis, Rouge Feu, Vert Feuille
 - **4e génération** : Perle, HeartGold, SoulSilver (Platine par la sauvegarde d'exemple)
 - **5e génération** : Noire, Noire 2
 - **6e génération** : Y, Rubis Oméga
@@ -85,6 +85,7 @@ Monsuta Potaru s'appuie sur le travail d'autres projets.
 | [FlagsEditorEXPlugin](https://github.com/fattard/FlagsEditorEXPlugin) (fattard) | Listes des drapeaux de la 5e à la 9e génération | GPL-3.0 |
 | [pk3DS](https://github.com/kwsch/pk3DS) (Kaphotics) | Formats de la 3DS consultés, aucun code repris | GPL-3.0 |
 | ROM des cartouches de l'utilisateur (Noire, Blanche 2, X, Rubis Oméga, Soleil, Lune, Ultra-Soleil, Ultra-Lune) | Dresseurs, scripts et lieux des jeux sans désassemblage (seules les tables générées sont dans le projet) | Données © Nintendo |
+| Cartes de Kanto, de Johto et de Johto et Kanto de HeartGold / SoulSilver, carte de Kanto de Rouge Feu / Vert Feuille, carte de Hoenn de Rubis / Saphir (images données par l'utilisateur) ; cartes des Îles Sevii de Rouge Feu / Vert Feuille (redessinées d'après les graphismes de pokefirered) ; carte de Sinnoh de Platine (redessinée d'après les graphismes et les cases des lieux de pokeplatinum) ; carte du Pokématos de HeartGold / SoulSilver (redessinée d'après les graphismes et les cases des lieux de pokeheartgold) | Forme des cartes de la complétion (Kanto de la 1re génération et Johto d'après HeartGold / SoulSilver ; Kanto de la 2e génération et de Rouge Feu / Vert Feuille d'après Rouge Feu / Vert Feuille ; Hoenn d'après Rubis / Saphir ; Îles Sevii ; Sinnoh de Diamant, Perle et Platine ; Johto de HeartGold / SoulSilver et Lac Colère de Johto) : côte retracée en contour simplifié, place des lieux (images non copiées) | Données © Nintendo |
 | Check-lists de l'utilisateur (d'après [Pokébip](https://www.pokebip.com), Eternia et Bulbapedia) | Étapes, rencontres et quêtes retenues de la 2e à la 9e génération | Consultées, textes réécrits |
 | [Pokébip](https://www.pokebip.com/page/jeux-video/pokemon-heartgold-soulsilver/guide-pokeathlon/salles-musee), « Salles du musée » | Trophées du PokéAthlon d'HG / SS et leurs seuils | Consultée, textes réécrits |
 | [Pokébip](https://www.pokebip.com/page/jeux-video/pokemon-x-y/medailles), « Médailles » (X / Y et Rubis Oméga / Saphir Alpha) | Noms et conditions des médailles du PGL | Consultée, textes réécrits |
