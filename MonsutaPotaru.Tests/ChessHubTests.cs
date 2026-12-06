@@ -323,31 +323,33 @@ public sealed class ChessHubTests : IDisposable
     }
 
     [Fact]
-    public void PublicGame_IsJoinedOnceByItsCode()
+    public void PrivateGame_IsJoinedOnceByItsCode()
     {
-        Assert.Null(_hub.CreatePublic(Sacha, 45).Session); // temps trafiqué
-        var (session, message) = _hub.CreatePublic(Sacha, 60);
+        Assert.Null(_hub.CreateWithCode(Sacha, 45, false).Session); // temps trafiqué
+        var (session, message) = _hub.CreateWithCode(Sacha, 60, false);
         Assert.NotNull(session);
         var code = session.Code!;
         Assert.Equal(ChessHub.CodeLength, code.Length);
         Assert.All(code, c => Assert.Contains(c, ChessHub.CodeAlphabet));
         Assert.Contains($"donne le code {ChessHub.FormatCode(code)}", message);
-        Assert.True(session.IsPublic);
+        Assert.True(session.HasCode);
+        Assert.False(session.IsPublic); // privée : seulement par son code
         Assert.Same(session, _hub.Active("sacha"));
         Assert.False(session.Involves("")); // pas encore d'adversaire
-        Assert.Equal("Tu as déjà une partie en cours.", _hub.CreatePublic(Sacha, 60).Message);
-        Assert.Empty(_hub.Incoming("ondine")); // une partie publique n'est l'invitation de personne
+        Assert.Equal("Tu as déjà une partie en cours.", _hub.CreateWithCode(Sacha, 60, false).Message);
+        Assert.Empty(_hub.Incoming("ondine")); // une partie à code n'est l'invitation de personne
+        Assert.Empty(_hub.PublicGames("ondine")); // privée : pas dans la liste
 
         // Code mal tapé, trop court, ou son propre code
-        Assert.Equal("Le code a 8 caractères : vérifie-le.", _hub.JoinPublic("ABC", Ondine).Error);
+        Assert.Equal("Le code a 8 caractères : vérifie-le.", _hub.JoinWithCode("ABC", Ondine).Error);
         var other = code[0] == 'A' ? "B" + code[1..] : "A" + code[1..];
-        Assert.Contains("Aucune partie n'attend avec ce code", _hub.JoinPublic(other, Ondine).Error);
-        Assert.Equal("C'est ta propre partie : donne ce code à ton adversaire.", _hub.JoinPublic(code, Sacha).Error);
+        Assert.Contains("Aucune partie n'attend avec ce code", _hub.JoinWithCode(other, Ondine).Error);
+        Assert.Equal("C'est ta propre partie : donne ce code à ton adversaire.", _hub.JoinWithCode(code, Sacha).Error);
 
         // Saisi en minuscules, avec un tiret et des espaces : rejoint ; l'invité joue les noirs
         var guestId = ChessHub.NewGuestId();
         var typed = $" {code[..4].ToLowerInvariant()}-{code[4..]} ";
-        var (joined, error) = _hub.JoinPublic(typed, new ChessParty(guestId, "Léo (invité)"));
+        var (joined, error) = _hub.JoinWithCode(typed, new ChessParty(guestId, "Léo (invité)"));
         Assert.Null(error);
         Assert.Same(session, joined);
         Assert.Equal((ChessStage.TeamChoice, "Léo (invité)"), (session.Stage, session.Guest.Pseudo));
@@ -355,25 +357,103 @@ public sealed class ChessHubTests : IDisposable
         Assert.Same(session, _hub.Active(guestId));
 
         // Une seule fois
-        Assert.Contains("Aucune partie n'attend avec ce code", _hub.JoinPublic(code, Ondine).Error);
+        Assert.Contains("Aucune partie n'attend avec ce code", _hub.JoinWithCode(code, Ondine).Error);
         Assert.Null(_hub.ChooseTeam(session, guestId, "feu"));
         Assert.Null(_hub.ChooseTeam(session, "sacha", "psy"));
         Assert.Equal(ChessStage.Playing, session.Stage);
     }
 
     [Fact]
-    public void PublicGame_Expires_AndBusyPlayersCannotJoin()
+    public void CodeGame_Expires_AndBusyPlayersCannotJoin()
     {
         var (busy, _) = _hub.Request(Pierre, Ondine, 60);
         Assert.Null(_hub.Accept(busy!, "ondine"));
-        var (session, _) = _hub.CreatePublic(Sacha, 60);
-        Assert.Equal("Tu as déjà une partie en cours.", _hub.JoinPublic(session!.Code, Ondine).Error);
+        var (session, _) = _hub.CreateWithCode(Sacha, 60, false);
+        Assert.Equal("Tu as déjà une partie en cours.", _hub.JoinWithCode(session!.Code, Ondine).Error);
 
         _time.Now += ChessHub.RequestLifetime;
         _hub.Tick();
         Assert.Equal((ChessStage.Cancelled, "Personne n'a rejoint la partie à temps : le code a expiré."), (session.Stage, session.Notice));
-        Assert.Contains("Aucune partie n'attend avec ce code", _hub.JoinPublic(session.Code, new ChessParty(ChessHub.NewGuestId(), "Léo (invité)")).Error);
+        Assert.Contains("Aucune partie n'attend avec ce code", _hub.JoinWithCode(session.Code, new ChessParty(ChessHub.NewGuestId(), "Léo (invité)")).Error);
         Assert.Null(_hub.Active("sacha"));
+    }
+
+    [Fact]
+    public void PublicGame_IsListed_ThenJoinedOnceFromTheList()
+    {
+        var changes = 0;
+        _hub.PublicGamesChanged += () => changes++;
+        var (session, message) = _hub.CreateWithCode(Sacha, 120, true);
+        Assert.NotNull(session);
+        Assert.True(session.IsPublic);
+        Assert.Contains("dans la liste des parties publiques", message);
+        Assert.Contains(ChessHub.FormatCode(session.Code!), message);
+        Assert.Equal(1, changes);
+
+        // Dans la liste des autres, pas dans la sienne ; une invitation à un ami n'y est jamais
+        Assert.Same(session, _hub.PublicGames("ondine").Single());
+        Assert.Empty(_hub.PublicGames("sacha"));
+        Assert.NotNull(_hub.Request(Pierre, new ChessParty("regis", "Régis"), 60).Session);
+        Assert.Same(session, _hub.PublicGames("ondine").Single());
+
+        // Refusés : sans compte (il passe par le code), sa propre partie, un joueur déjà occupé, un identifiant inconnu
+        Assert.Equal("Connecte-toi pour rejoindre une partie publique, ou saisis son code.",
+            _hub.JoinPublic(session.Id, new ChessParty(ChessHub.NewGuestId(), "Léo (invité)")).Error);
+        Assert.Equal("C'est ta propre partie.", _hub.JoinPublic(session.Id, Sacha).Error);
+        Assert.Equal("Tu as déjà une partie en cours.", _hub.JoinPublic(session.Id, Pierre).Error);
+        Assert.Contains("n'attend plus d'adversaire", _hub.JoinPublic(Guid.NewGuid(), Ondine).Error);
+
+        // Ondine la rejoint : choix des équipes, et la partie quitte la liste
+        var (joined, error) = _hub.JoinPublic(session.Id, Ondine);
+        Assert.Null(error);
+        Assert.Same(session, joined);
+        Assert.Equal((ChessStage.TeamChoice, "Ondine", ChessColor.Black), (session.Stage, session.Guest.Pseudo, session.ColorOf("ondine")));
+        Assert.True(session.Accepted);
+        Assert.Empty(_hub.PublicGames("regis"));
+        Assert.Equal(2, changes);
+
+        // Une seule fois, ni par la liste ni par le code
+        Assert.Contains("n'attend plus d'adversaire", _hub.JoinPublic(session.Id, new ChessParty("regis", "Régis")).Error);
+        Assert.Contains("Aucune partie n'attend avec ce code", _hub.JoinWithCode(session.Code, new ChessParty("regis", "Régis")).Error);
+
+        // Annulée une fois rejointe : elle n'était plus dans la liste, la liste ne bouge pas
+        _hub.Leave(session, "sacha");
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public void PublicGame_StillJoinsByItsCode_EvenWithoutAccount()
+    {
+        var session = _hub.CreateWithCode(Sacha, 60, true).Session!;
+        var guestId = ChessHub.NewGuestId();
+        Assert.Same(session, _hub.JoinWithCode(session.Code, new ChessParty(guestId, "Léo (invité)")).Session);
+        Assert.Equal("Léo (invité)", session.Guest.Pseudo);
+        Assert.Empty(_hub.PublicGames("ondine"));
+    }
+
+    [Fact]
+    public void PublicGame_LeavesTheList_WhenCancelledOrExpired()
+    {
+        var changes = 0;
+        _hub.PublicGamesChanged += () => changes++;
+        var cancelled = _hub.CreateWithCode(Sacha, 60, true).Session!;
+        _hub.Leave(cancelled, "sacha");
+        Assert.Empty(_hub.PublicGames("ondine"));
+        Assert.Equal(2, changes);
+        Assert.Contains("n'attend plus d'adversaire", _hub.JoinPublic(cancelled.Id, Ondine).Error);
+
+        var expired = _hub.CreateWithCode(Sacha, 60, true).Session!;
+        _time.Now += ChessHub.RequestLifetime;
+        _hub.Tick();
+        Assert.Equal("Personne n'a rejoint la partie à temps : le code a expiré.", expired.Notice);
+        Assert.Empty(_hub.PublicGames("ondine"));
+        Assert.Equal(4, changes);
+
+        // Une partie privée qui expire ne touche pas à la liste
+        _hub.CreateWithCode(Sacha, 60, false);
+        _time.Now += ChessHub.RequestLifetime;
+        _hub.Tick();
+        Assert.Equal(4, changes);
     }
 
     [Fact]
@@ -453,14 +533,14 @@ public sealed class ChessHubTests : IDisposable
         _hub.Leave(refused!, "ondine");
         Assert.Null(_hub.Rematch(refused!, "sacha").Session);
 
-        var (waiting, _) = _hub.CreatePublic(Sacha, 60);
+        var (waiting, _) = _hub.CreateWithCode(Sacha, 60, false);
         _hub.Leave(waiting!, "sacha"); // personne n'avait rejoint
         Assert.Null(_hub.Rematch(waiting!, "sacha").Session);
 
         // Partie publique contre un invité sans compte : revanche possible, l'invité prend les blancs
         var guestId = ChessHub.NewGuestId();
-        var open = _hub.CreatePublic(Sacha, 120).Session!;
-        Assert.Null(_hub.JoinPublic(open.Code, new ChessParty(guestId, "Léo (invité)")).Error);
+        var open = _hub.CreateWithCode(Sacha, 120, false).Session!;
+        Assert.Null(_hub.JoinWithCode(open.Code, new ChessParty(guestId, "Léo (invité)")).Error);
         _hub.Leave(open, guestId); // parti pendant le choix des équipes
         var (rematch, message) = _hub.Rematch(open, "sacha");
         Assert.Equal("Invitation envoyée à Léo (invité) : en attente de sa réponse.", message);
@@ -532,8 +612,8 @@ public sealed class ChessHubTests : IDisposable
 
         // Partie publique contre un invité sans compte : comptée pour l'hôte (l'invité n'a pas de statistiques)
         var guestId = ChessHub.NewGuestId();
-        var open = _hub.CreatePublic(Sacha, 60).Session!;
-        Assert.Null(_hub.JoinPublic(open.Code, new ChessParty(guestId, "Léo (invité)")).Error);
+        var open = _hub.CreateWithCode(Sacha, 60, false).Session!;
+        Assert.Null(_hub.JoinWithCode(open.Code, new ChessParty(guestId, "Léo (invité)")).Error);
         Assert.Null(_hub.ChooseTeam(open, guestId, "feu"));
         Assert.Null(_hub.ChooseTeam(open, "sacha", "psy"));
         // Tarsal (Psy) mange Salamèche (Feu) : une pièce prise par les blancs

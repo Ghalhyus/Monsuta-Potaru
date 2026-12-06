@@ -96,21 +96,27 @@ public static class ChessTiming
 /// <summary>
 /// Une partie (<see cref="ChessHub"/>) : l'hôte (<see cref="Host"/>, qui a invité un ami ou créé une partie publique) joue
 /// les blancs, son adversaire (<see cref="Guest"/>) les noirs ; pour une revanche, les couleurs s'inversent : celui qui
-/// invite (<see cref="Inviter"/>) peut alors être l'adversaire. Une partie publique (<see cref="Code"/>) n'a pas encore
-/// d'adversaire tant que personne n'a saisi son code. Les deux pages s'abonnent à <see cref="Changed"/> et lisent la partie
+/// invite (<see cref="Inviter"/>) peut alors être l'adversaire. Une partie à code (<see cref="Code"/>) n'a pas encore
+/// d'adversaire tant que personne n'a saisi son code (ou, publique, ne l'a choisie dans la liste). Les deux pages s'abonnent à <see cref="Changed"/> et lisent la partie
 /// par les méthodes de la session (verrou : l'autre joueur et le minuteur la changent sur d'autres fils).
 /// </summary>
-public sealed class ChessSession(ChessParty host, ChessParty guest, int moveSeconds, DateTime createdAt, string? code = null)
+public sealed class ChessSession(ChessParty host, ChessParty guest, int moveSeconds, DateTime createdAt, string? code = null,
+    bool isPublic = false)
 {
     internal readonly object Gate = new();
 
     public Guid Id { get; } = Guid.NewGuid();
     public ChessParty Host { get; } = host;
-    /// <summary>L'adversaire ; pour une partie publique, personne (identifiant vide) jusqu'à la saisie du code.</summary>
+    /// <summary>L'adversaire ; pour une partie à code, personne (identifiant vide) jusqu'à ce qu'on la rejoigne.</summary>
     public ChessParty Guest { get; internal set; } = guest;
-    /// <summary>Code d'une partie publique (8 caractères, <see cref="ChessHub.CodeAlphabet"/>) ; null pour une invitation.</summary>
+    /// <summary>Code d'une partie créée par « Créer une partie » (8 caractères, <see cref="ChessHub.CodeAlphabet"/>) ; null pour une invitation.</summary>
     public string? Code { get; } = code;
-    public bool IsPublic => Code is not null;
+    public bool HasCode => Code is not null;
+    /// <summary>
+    /// Partie publique : dans la liste « Parties publiques » des joueurs connectés (<see cref="ChessHub.PublicGames"/>)
+    /// tant que personne ne l'a rejointe ; privée (faux) : seulement par son code. Une invitation à un ami n'est jamais publique.
+    /// </summary>
+    public bool IsPublic { get; } = isPublic && code is not null;
     /// <summary>Temps pour jouer un coup, en secondes (choisi par l'hôte).</summary>
     public int MoveSeconds { get; } = moveSeconds;
     public DateTime CreatedAt { get; } = createdAt;
@@ -288,8 +294,8 @@ public sealed record ChessOptions(IReadOnlyList<ChessTarget> Targets, IReadOnlyL
 
 /// <summary>
 /// Parties d'échecs Pokémon en direct (Mini-jeux → Échecs), en mémoire : un redémarrage du serveur les arrête. Un joueur
-/// ne joue qu'une partie à la fois. Une invitation (à un ami) ou une partie publique (rejointe par son code, avec ou sans
-/// compte) vaut <see cref="RequestLifetime"/>, tant que son auteur reste sur la page ; puis chacun choisit une équipe sans
+/// ne joue qu'une partie à la fois. Une invitation (à un ami) ou une partie à code (rejointe par son code, avec ou sans
+/// compte ; publique, aussi depuis la liste des parties publiques, avec un compte) vaut <see cref="RequestLifetime"/>, tant que son auteur reste sur la page ; puis chacun choisit une équipe sans
 /// voir celle de l'autre (la même : chacun la garde ou en change, <see cref="KeepTeam"/>), et la partie commence. Chaque coup est vérifié ici
 /// (<see cref="ChessGame"/>) ; un joueur qui ne joue pas dans le temps choisi par l'hôte perd (<see cref="Tick"/>), comme
 /// celui qui abandonne ou quitte la page.
@@ -331,6 +337,9 @@ public sealed class ChessHub : IDisposable
     /// <summary>Invitations reçues ou annulées pour ce compte (pastille du menu, liste de la page).</summary>
     public event Action<string>? RequestsChanged;
 
+    /// <summary>La liste des parties publiques a changé (créée, rejointe, annulée, expirée) : les pages la relisent.</summary>
+    public event Action? PublicGamesChanged;
+
     /// <summary>Partie terminée (victoire, défaite ou nulle) : pour les statistiques.</summary>
     public event Action<ChessSession>? Finished;
 
@@ -348,6 +357,16 @@ public sealed class ChessHub : IDisposable
     {
         lock (gate)
             return sessions.Where(s => s.Stage == ChessStage.Requested && s.Invitee.UserId == userId).ToList();
+    }
+
+    /// <summary>
+    /// Parties publiques qui attendent un adversaire (les plus anciennes d'abord), sauf celle de ce joueur : la liste
+    /// « Parties publiques » de la page.
+    /// </summary>
+    public List<ChessSession> PublicGames(string userId)
+    {
+        lock (gate)
+            return sessions.Where(s => s.Stage == ChessStage.Requested && s.IsPublic && !s.IsHost(userId)).OrderBy(s => s.CreatedAt).ToList();
     }
 
     /// <summary>Identifiant d'un invité sans compte, tiré par le serveur pour la durée de sa page.</summary>
@@ -450,10 +469,11 @@ public sealed class ChessHub : IDisposable
         sessions.FirstOrDefault(s => s.Stage == ChessStage.Requested && s.RematchOf == previous.Id && s.Invitee.UserId == userId);
 
     /// <summary>
-    /// Crée une partie publique : un code de <see cref="CodeLength"/> caractères, à donner à l'adversaire (avec ou sans
-    /// compte), qui le saisit dans sa page (<see cref="JoinPublic"/>). Le temps par coup vient du navigateur.
+    /// « Créer une partie » : un code de <see cref="CodeLength"/> caractères, à donner à l'adversaire (avec ou sans
+    /// compte), qui le saisit dans sa page (<see cref="JoinWithCode"/>) ; publique, elle est aussi dans la liste des
+    /// parties publiques (<see cref="PublicGames"/>, <see cref="JoinPublic"/>). Le temps par coup vient du navigateur.
     /// </summary>
-    public (ChessSession? Session, string Message) CreatePublic(ChessParty host, int moveSeconds)
+    public (ChessSession? Session, string Message) CreateWithCode(ChessParty host, int moveSeconds, bool isPublic)
     {
         if (!ChessTiming.MoveSeconds.Contains(moveSeconds))
             return (null, "Ce temps par coup n'est pas proposé.");
@@ -466,17 +486,20 @@ public sealed class ChessHub : IDisposable
             do
                 code = RandomNumberGenerator.GetString(CodeAlphabet, CodeLength);
             while (sessions.Any(s => s.Code == code));
-            session = new ChessSession(host, new ChessParty("", ""), moveSeconds, Now, code);
+            session = new ChessSession(host, new ChessParty("", ""), moveSeconds, Now, code, isPublic);
             sessions.Add(session);
         }
-        return (session, $"Partie publique créée : donne le code {FormatCode(session.Code!)} à ton adversaire.");
+        if (!isPublic)
+            return (session, $"Partie privée créée : donne le code {FormatCode(session.Code!)} à ton adversaire.");
+        PublicGamesChanged?.Invoke();
+        return (session, $"Partie publique créée : elle est dans la liste des parties publiques ; tu peux aussi donner le code {FormatCode(session.Code!)}.");
     }
 
     /// <summary>
-    /// Rejoint la partie publique de ce code (saisi dans le navigateur : l'appelant limite les essais par adresse IP,
-    /// <see cref="AccountLimiter.TryChessCode"/>) : les deux joueurs passent au choix de leur équipe.
+    /// Rejoint la partie de ce code, publique ou privée (saisi dans le navigateur : l'appelant limite les essais par
+    /// adresse IP, <see cref="AccountLimiter.TryChessCode"/>) : les deux joueurs passent au choix de leur équipe.
     /// </summary>
-    public (ChessSession? Session, string? Error) JoinPublic(string? code, ChessParty player)
+    public (ChessSession? Session, string? Error) JoinWithCode(string? code, ChessParty player)
     {
         var key = NormalizeCode(code);
         if (key.Length != CodeLength)
@@ -491,15 +514,51 @@ public sealed class ChessHub : IDisposable
                 return (null, "C'est ta propre partie : donne ce code à ton adversaire.");
             if (Busy(player.UserId))
                 return (null, AlreadyPlaying);
-            lock (found.Gate)
-            {
-                found.Guest = player;
-                found.Stage = ChessStage.TeamChoice;
-                found.Accepted = true;
-                found.Notice = null;
-            }
+            Seat(found, player);
         }
+        return Joined(found);
+    }
+
+    /// <summary>
+    /// Rejoint une partie publique choisie dans la liste (identifiant venu du navigateur : revérifié). Avec un compte
+    /// seulement : un visiteur sans compte ne voit pas la liste, il rejoint par un code.
+    /// </summary>
+    public (ChessSession? Session, string? Error) JoinPublic(Guid sessionId, ChessParty player)
+    {
+        if (MiniGamePlay.AccountOrNull(player.UserId) is null)
+            return (null, "Connecte-toi pour rejoindre une partie publique, ou saisis son code.");
+        ChessSession? found;
+        lock (gate)
+        {
+            found = sessions.FirstOrDefault(s => s.Id == sessionId && s.Stage == ChessStage.Requested && s.IsPublic);
+            if (found is null)
+                return (null, "Cette partie n'attend plus d'adversaire : quelqu'un l'a rejointe, ou elle a été annulée.");
+            if (found.Host.UserId == player.UserId)
+                return (null, "C'est ta propre partie.");
+            if (Busy(player.UserId))
+                return (null, AlreadyPlaying);
+            Seat(found, player);
+        }
+        return Joined(found);
+    }
+
+    /// <summary>L'adversaire prend la place libre d'une partie à code (sous le verrou du hub).</summary>
+    private static void Seat(ChessSession found, ChessParty player)
+    {
+        lock (found.Gate)
+        {
+            found.Guest = player;
+            found.Stage = ChessStage.TeamChoice;
+            found.Accepted = true;
+            found.Notice = null;
+        }
+    }
+
+    private (ChessSession? Session, string? Error) Joined(ChessSession found)
+    {
         found.Notify();
+        if (found.IsPublic)
+            PublicGamesChanged?.Invoke();
         return (found, null);
     }
 
@@ -724,6 +783,8 @@ public sealed class ChessHub : IDisposable
         }
         session.Notify();
         RequestsChanged?.Invoke(session.Invitee.UserId);
+        if (session.IsPublic && !session.Accepted)
+            PublicGamesChanged?.Invoke();
     }
 
     /// <summary>Chaque seconde : invitations expirées, et joueur qui n'a pas joué à temps (défaite).</summary>
@@ -738,7 +799,7 @@ public sealed class ChessHub : IDisposable
             foreach (var s in expired)
             {
                 s.Stage = ChessStage.Cancelled;
-                s.Notice = s.IsPublic
+                s.Notice = s.HasCode
                     ? "Personne n'a rejoint la partie à temps : le code a expiré."
                     : $"{s.Invitee.Pseudo} n'a pas répondu à temps : l'invitation a expiré.";
                 sessions.Remove(s);
@@ -757,6 +818,8 @@ public sealed class ChessHub : IDisposable
             s.Notify();
             RequestsChanged?.Invoke(s.Invitee.UserId);
         }
+        if (expired.Any(s => s.IsPublic))
+            PublicGamesChanged?.Invoke();
         foreach (var (s, userId) in late)
             ForceLoss(s, userId, ChessEnd.Timeout, $"Temps écoulé ! {s.Me(userId).Pseudo} n'a pas joué à temps et perd la partie.");
     }

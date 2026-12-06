@@ -172,11 +172,13 @@ pièces », bouton « Types », place d'« Abandonner », cases « Désactiver l
   `SelectedPiece_…` (Gallame Combat ×2 contre les Caninos d'Hisui Roche), `ChessHubTests.Options_Preview…` (Salamèche ×2
   contre les Lippouti).
 
-## Partie publique (demandée le 2026-11-22)
-- Bouton « Créer une partie publique » dans « Nouvelle partie » (même sans ami ; le temps par coup est en premier dans la
-  rangée). `ChessHub.CreatePublic` : code de 8 caractères (`CodeAlphabet`, sans 0, O, 1, I, L), unique parmi les parties,
-  `Guest` vide (`ChessParty("", "")` ; `Involves("")` toujours faux) jusqu'à `JoinPublic`, qui le remplace (verrou du
-  hub puis de la session). Vaut `RequestLifetime` (expiration par `Tick`, message « le code a expiré ») ; une fois.
+## Partie à code (demandée le 2026-11-22 sous le nom « partie publique »)
+- « Créer une partie » dans « Nouvelle partie » (même sans ami ; le temps par coup est en premier dans la rangée, puis
+  « Partie privée / Partie publique », voir plus bas). `ChessHub.CreateWithCode` : code de 8 caractères (`CodeAlphabet`,
+  sans 0, O, 1, I, L), unique parmi les parties, `Guest` vide (`ChessParty("", "")` ; `Involves("")` toujours faux)
+  jusqu'à `JoinWithCode` ou `JoinPublic`, qui le remplacent (`Seat`, verrou du hub puis de la session). `HasCode` (ancien
+  `IsPublic`) : partie à code, privée ou publique. Vaut `RequestLifetime` (expiration par `Tick`, message « le code a
+  expiré ») ; une fois.
 - Choix de l'utilisateur : **lien à partager** (`?code=`, `[SupplyParameterFromQuery]`, code déjà rempli ; « Copier le
   code » / « Copier le lien » par `navigator.clipboard.writeText`, message de repli si la copie est refusée) et **lien
   sur la connexion** (sans compte ; d'abord aussi un bouton sur l'accueil, retiré le 2026-11-23 à sa demande) ; l'invité **tape un prénom** (`ChessHub.GuestPseudo` : 2 à 20 caractères,
@@ -195,6 +197,29 @@ pièces », bouton « Types », place d'« Abandonner », cases « Désactiver l
   `SiteTests` (page ouverte sans compte, code du lien rempli, lien de la connexion, plus de bouton sur l'accueil).
 - Piège de test : la page de l'hôte a un `NavigationLock` (quitter annule la partie) ; un `NavigateTo` vers le lien avec
   sa page ouverte est refusé (`confirm` faux dans bUnit). Créer alors la partie par le hub.
+
+## Partie privée ou publique (demandée le 2026-12-05 ; mêmes choix au cache-cache, `cache-cache.md`)
+- Demande : à la création, partie **privée** (visible de l'hôte seul tant qu'il n'invite personne) ou **publique**
+  (rejointe par n'importe qui) ; une liste des parties publiques dans chaque mini-jeu ; les invitations ne changent pas.
+- Choix de l'utilisateur : liste déroulante « Partie privée / Partie publique » à côté de « Créer une partie »
+  (**privée par défaut**) ; l'ancienne « partie publique » est devenue la partie privée (code seulement) ; **le code
+  reste** pour les deux (donner le code = inviter ; invités sans compte compris) ; « Inviter » un ami inchangé (jamais
+  publique) ; la liste n'est montrée **qu'aux joueurs connectés** (un visiteur garde le code).
+- `ChessSession.IsPublic` (paramètre `isPublic`, toujours faux sans code). `ChessHub.PublicGames(userId)` : `Requested`,
+  publiques, pas celles de ce joueur, les plus anciennes d'abord. `JoinPublic(Guid, ChessParty)` revérifie tout (compte :
+  `MiniGamePlay.AccountOrNull`, partie toujours en attente et publique, pas la sienne, joueur libre) ; pas de limite
+  d'essais (rien à deviner). Le joueur venu de la liste joue les noirs, comme avec le code.
+- Événement `PublicGamesChanged` (sans argument : la page relit `PublicGames`) : création publique, partie publique
+  rejointe (code ou liste, `Joined`), annulée avant d'être rejointe (`Leave`, `!Accepted`), expirée (`Tick`). La page s'y
+  abonne avec un compte seulement, se désabonne dans `DisposeAsync`.
+- Page : bloc « Parties publiques » **en dernier**, après « Rejoindre une partie » (demandé le 2026-12-06 ; d'abord
+  entre « Invitations reçues » et « Nouvelle partie »), toujours affiché (phrase vide
+  « Aucune partie publique pour l'instant… ») ; une ligne par partie : pseudo de l'hôte, temps par coup, heure
+  d'expiration, bouton « Rejoindre ». En attente, l'hôte voit « Partie privée » ou « Partie publique » en titre (et pour
+  la publique : « Ta partie est dans la liste des parties publiques… Tu peux aussi donner ce code. »).
+- Tests : `ChessHubTests` (`PublicGame_IsListed_ThenJoinedOnceFromTheList`, `PublicGame_StillJoinsByItsCode_EvenWithoutAccount`,
+  `PublicGame_LeavesTheList_WhenCancelledOrExpired`, privée absente de la liste), `ChessPageTests`
+  (`PublicGame_ListedLive_AndJoinedFromTheList`, `PublicGame_CancelledByItsHost_LeavesTheListLive`, pas de liste sans compte).
 
 ## Règles (`ChessGame`)
 - Cases 0 à 63 = 8 × rangée + colonne, a1 = 0. Une pièce = `ChessUnit` (numéro fixe toute la partie : echecs.js anime
@@ -503,11 +528,15 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   Donjon chromatique : ordinaires sur le plateau). Pas encore d'équipe faite par les joueurs.
 - **Déroulé** (`Services/Chess/ChessHub.cs`, singleton en mémoire, comme les combats) : l'hôte invite un ami (choisi dans
   sa liste lue sur le serveur) et choisit le **temps par coup** (30 s à 10 min, `ChessTiming.MoveSeconds`, revérifié) ;
-  invitation valable 10 minutes ; l'ami accepte. Ou **partie publique** (`ChessHub.CreatePublic`) : un code de 8
+  invitation valable 10 minutes ; l'ami accepte. Ou **« Créer une partie »**, **privée** (par défaut) ou **publique**
+  (`ChessHub.CreateWithCode`) : un code de 8
   caractères (sans 0, O, 1, I ni L ; `RandomNumberGenerator`), valable 10 minutes et une seule fois, donné à l'adversaire
-  (code ou lien `?code=`), qui le saisit dans la page (`JoinPublic`), **avec ou sans compte** : la page n'exige plus de
+  (code ou lien `?code=`), qui le saisit dans la page (`JoinWithCode`), **avec ou sans compte** ; publique, elle est
+  aussi dans le bloc **« Parties publiques »** des joueurs connectés (`ChessHub.PublicGames`, en direct par
+  `PublicGamesChanged`), qui la rejoignent d'un clic (`JoinPublic`, identifiant revérifié : publique, en attente, compte
+  obligatoire). L'invitation d'un ami n'est jamais publique. La page n'exige pas de
   connexion, mais sans compte elle ne montre que « Rejoindre une partie » (code et prénom de 2 à 20 caractères, affiché
-  « Léo (invité) », identifiant d'invité tiré par le serveur pour la durée de la page). Essais de codes : 10 par minute
+  « Léo (invité) », identifiant d'invité tiré par le serveur pour la durée de la page ; pas de liste publique). Essais de codes : 10 par minute
   et par adresse IP (`AccountLimiter.TryChessCode`, IP lue par App.razor et transmise en paramètre protégé). Partie
   contre un invité : comptée pour l'hôte seulement. Puis chacun choisit son équipe (il peut en changer tant que l'autre n'a pas choisi la sienne, voir « Équipes ») ; l'hôte joue les blancs. Une
   partie à la fois par joueur. Temps dépassé (`ChessHub.Tick`, il ne court qu'après les animations : `ChessTiming.Playback`),

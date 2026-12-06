@@ -78,11 +78,11 @@ public sealed class HideSeekHubTests : IDisposable
         Assert.Equal(ChessHub.CodeLength, session.Code.Length);
 
         // Seul l'hôte règle la partie ; une valeur trafiquée est refusée
-        Assert.Null(HideSeekHub.UpdateSettings(session, "sacha", new HideSeekSettings(Rounds: 3)));
+        Assert.Null(_hub.UpdateSettings(session, "sacha", new HideSeekSettings(Rounds: 3)));
         Assert.Equal(3, session.Snapshot("ondine").Settings.Rounds);
-        Assert.Equal("Un tour dure de 15 secondes à 5 minutes.", HideSeekHub.UpdateSettings(session, "sacha", new HideSeekSettings(RoundSeconds: 999)));
-        Assert.Equal("Le décompte dure de 3 à 10 secondes.", HideSeekHub.UpdateSettings(session, "sacha", new HideSeekSettings(CountdownSeconds: 2)));
-        Assert.NotNull(HideSeekHub.UpdateSettings(session, "ondine", new HideSeekSettings()));
+        Assert.Equal("Un tour dure de 15 secondes à 5 minutes.", _hub.UpdateSettings(session, "sacha", new HideSeekSettings(RoundSeconds: 999)));
+        Assert.Equal("Le décompte dure de 3 à 10 secondes.", _hub.UpdateSettings(session, "sacha", new HideSeekSettings(CountdownSeconds: 2)));
+        Assert.NotNull(_hub.UpdateSettings(session, "ondine", new HideSeekSettings()));
 
         // Invitation : reçue, puis acceptée ; refusée par un autre
         var notified = new List<string>();
@@ -305,5 +305,113 @@ public sealed class HideSeekHubTests : IDisposable
         Assert.Null(_hub.RematchOffer(session, "ondine"));
         Assert.Equal(["Sacha", "Ondine"], again.Snapshot("sacha").Players.Select(p => p.Pseudo));
         Assert.Equal(session.Id, again.RematchOf);
+    }
+
+    [Fact]
+    public void PublicGame_IsListed_AndJoinedFromTheList()
+    {
+        var changes = 0;
+        _hub.PublicGamesChanged += () => changes++;
+        var settings = new HideSeekSettings(Rounds: 3, Public: true);
+        var session = _hub.Create(Sacha, settings).Session!;
+        Assert.Equal(1, changes);
+        var listed = _hub.PublicGames("ondine").Single();
+        Assert.Equal((session, "Sacha", settings, 1), (listed.Session, listed.Host, listed.Settings, listed.Players));
+        Assert.Empty(_hub.PublicGames("sacha")); // pas sa propre partie
+
+        // Une partie privée n'est pas dans la liste, ni rejointe depuis elle
+        var hidden = _hub.Create(Pierre, new HideSeekSettings()).Session!;
+        Assert.Equal(1, changes);
+        Assert.Same(session, _hub.PublicGames("ondine").Single().Session);
+        Assert.Equal("Cette partie n'est plus ouverte : elle a été lancée, annulée ou rendue privée.", _hub.JoinPublic(hidden.Id, Ondine).Error);
+
+        // Sans compte : par le code seulement ; déjà dans une partie : refusé
+        Assert.Equal("Connecte-toi pour rejoindre une partie publique, ou saisis son code.",
+            _hub.JoinPublic(session.Id, new HideSeekParty(ChessHub.NewGuestId(), "Léo (invité)")).Error);
+        Assert.Equal("Tu es déjà dans cette partie.", _hub.JoinPublic(session.Id, Sacha).Error);
+        Assert.Equal("Tu as déjà une partie de cache-cache en cours.", _hub.JoinPublic(session.Id, Pierre).Error);
+
+        // Ondine entre (son invitation tombe) : la ligne compte deux joueurs, elle ne la voit plus
+        Assert.True(_hub.Invite(session, "sacha", Ondine).Ok);
+        var requests = new List<string>();
+        _hub.RequestsChanged += requests.Add;
+        Assert.Same(session, _hub.JoinPublic(session.Id, Ondine).Session);
+        Assert.Equal(["ondine"], requests);
+        Assert.Empty(_hub.Incoming("ondine"));
+        Assert.Equal(["Sacha", "Ondine"], session.Snapshot("sacha").Players.Select(p => p.Pseudo));
+        Assert.Empty(_hub.PublicGames("ondine"));
+        Assert.Equal(2, _hub.PublicGames("regis").Single().Players);
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public void PublicGame_HostSwitchesIt_PlayersAlreadyInStay()
+    {
+        var changes = 0;
+        _hub.PublicGamesChanged += () => changes++;
+        var session = _hub.Create(Sacha, new HideSeekSettings()).Session!;
+        Assert.Empty(_hub.PublicGames("ondine"));
+
+        // Seul l'hôte la rend publique (un réglage comme les autres)
+        Assert.NotNull(_hub.UpdateSettings(session, "ondine", new HideSeekSettings(Public: true)));
+        Assert.Null(_hub.UpdateSettings(session, "sacha", new HideSeekSettings(Public: true)));
+        Assert.Equal(1, changes);
+        Assert.Null(_hub.JoinPublic(session.Id, Ondine).Error);
+
+        // Repassée en privée : Ondine reste, Pierre ne peut plus entrer depuis la liste, mais toujours par le code
+        Assert.Null(_hub.UpdateSettings(session, "sacha", new HideSeekSettings()));
+        Assert.Equal(3, changes);
+        Assert.Empty(_hub.PublicGames("pierre"));
+        Assert.True(session.IsPlayer("ondine"));
+        Assert.Equal("Cette partie n'est plus ouverte : elle a été lancée, annulée ou rendue privée.", _hub.JoinPublic(session.Id, Pierre).Error);
+        Assert.Null(_hub.JoinWithCode(session.Code, Pierre).Error);
+
+        // Un réglage changé dans une partie restée privée ne touche pas à la liste
+        Assert.Null(_hub.UpdateSettings(session, "sacha", new HideSeekSettings(Rounds: 2)));
+        Assert.Equal(3, changes);
+    }
+
+    [Fact]
+    public void PublicGame_LeavesTheList_WhenFullStartedCancelledOrExpired()
+    {
+        var settings = new HideSeekSettings(Rounds: 1, RoundSeconds: 15, Count: 20, Landscape: ParkLandscape.Forest, Public: true);
+        var session = _hub.Create(Sacha, settings).Session!;
+        for (var i = 1; i < HideSeekHub.MaxPlayers; i++)
+            Assert.Null(_hub.JoinPublic(session.Id, new HideSeekParty($"joueur{i}", $"Joueur {i}")).Error);
+        Assert.Empty(_hub.PublicGames("ondine")); // complète
+        Assert.Equal("La partie est complète (8 joueurs).", _hub.JoinPublic(session.Id, Ondine).Error);
+
+        // Un joueur ressort : la place revient ; lancée : elle quitte la liste
+        _hub.Leave(session, "joueur7");
+        Assert.Single(_hub.PublicGames("ondine"));
+        Assert.Null(_hub.Start(session, "sacha", settings, session.PlayersNow(), Rounds(settings)));
+        Assert.Empty(_hub.PublicGames("ondine"));
+        Assert.Equal("Cette partie n'est plus ouverte : elle a été lancée, annulée ou rendue privée.", _hub.JoinPublic(session.Id, Ondine).Error);
+
+        // Annulée par l'hôte, ou fermée faute d'être lancée à temps
+        var cancelled = _hub.Create(Pierre, settings).Session!;
+        Assert.Single(_hub.PublicGames("ondine"));
+        _hub.Leave(cancelled, "pierre");
+        Assert.Empty(_hub.PublicGames("ondine"));
+        var expired = _hub.Create(Pierre, settings).Session!;
+        var changes = 0;
+        _hub.PublicGamesChanged += () => changes++;
+        _time.Now += HideSeekHub.LobbyLifetime;
+        _hub.Tick();
+        Assert.Equal(HideSeekStage.Cancelled, expired.Stage);
+        Assert.Empty(_hub.PublicGames("ondine"));
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void Rematch_KeepsThePublicSetting()
+    {
+        var settings = new HideSeekSettings(Rounds: 1, RoundSeconds: 15, Count: 20, Landscape: ParkLandscape.Forest, Public: true);
+        var session = Playing(settings);
+        Wait(TimeSpan.FromSeconds(15));
+        Wait(HideSeekTiming.Reveal);
+        var again = _hub.Rematch(session, "sacha").Session!;
+        Assert.True(again.Snapshot("sacha").Settings.Public);
+        Assert.Same(again, _hub.PublicGames("regis").Single().Session);
     }
 }

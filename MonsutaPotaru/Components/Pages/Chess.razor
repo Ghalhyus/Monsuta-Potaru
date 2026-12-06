@@ -11,9 +11,10 @@
 
 <PageTitle>Échecs</PageTitle>
 
-@* Mini-jeux → Échecs : échecs Pokémon en direct (règles : ChessGame). L'hôte invite un ami, ou crée une partie publique
-   dont il donne le code (8 caractères) ; l'ami accepte, ou l'adversaire saisit le code : avec un compte, ou sans (page
-   ouverte à tous, mais un visiteur sans compte n'y voit que « Rejoindre une partie », sous un prénom) ; chacun prend une
+@* Mini-jeux → Échecs : échecs Pokémon en direct (règles : ChessGame). L'hôte invite un ami, ou crée une partie (privée
+   ou publique) dont il donne le code (8 caractères) ; l'ami accepte, ou l'adversaire saisit le code : avec un compte, ou
+   sans (page ouverte à tous, mais un visiteur sans compte n'y voit que « Rejoindre une partie », sous un prénom) ; une
+   partie publique est aussi dans la liste « Parties publiques » des joueurs connectés, qui la rejoignent d'un clic ; chacun prend une
    équipe sans voir celle de l'autre (la même : chacun la garde ou en change, sans voir la décision de l'autre) ; l'hôte joue les blancs. Le plateau est dessiné
    et animé par wwwroot/js/echecs.js (Phaser, pixel art) : il signale les clics sur les cases, la page décide (coups permis
    relus dans ChessHub) et lui fait jouer chaque coup (marche, attaque, blessure, K.O. sur le côté). Les Pokémon au repos
@@ -46,11 +47,11 @@ else
     var other = s.Other(userId);
     var preparing = s.Stage is ChessStage.Requested or ChessStage.TeamChoice;
     @* Avant la partie : titre et bouton dans l'en-tête du bloc ; pendant la partie : dans la colonne à côté du plateau *@
-    var waitingPublic = s.IsPublic && s.Stage == ChessStage.Requested;
-    string? title = (preparing, waitingPublic) switch
+    var waitingOpponent = s.HasCode && s.Stage == ChessStage.Requested;
+    string? title = (preparing, waitingOpponent) switch
     {
         (false, _) => null,
-        (_, true) => "Partie publique",
+        (_, true) => s.IsPublic ? "Partie publique" : "Partie privée",
         _ => $"Partie contre {other.Pseudo}",
     };
     <Block Title="@title" Class="chess-block" Actions="@(preparing ? CancelActions : null)">
@@ -61,10 +62,17 @@ else
             }
             @switch (s.Stage)
             {
-                case ChessStage.Requested when waitingPublic:
-                    @* Partie publique : le code à donner à l'adversaire, ou le lien qui le contient *@
+                case ChessStage.Requested when waitingOpponent:
+                    @* Partie créée : le code à donner à l'adversaire, ou le lien qui le contient ; publique, aussi dans la liste *@
                     <div class="mb-2">
-                        Donne ce code à ton adversaire.
+                        @if (s.IsPublic)
+                        {
+                            <span class="chess-public-note">Ta partie est dans la liste des parties publiques : n'importe quel joueur connecté peut la rejoindre. Tu peux aussi donner ce code.</span>
+                        }
+                        else
+                        {
+                            <span>Donne ce code à ton adversaire.</span>
+                        }
                         <HelpTip Label="Aide : code de la partie">
                             <p>Ton adversaire peut jouer avec ou sans compte.</p>
                             <p>Il saisit le code dans la page des échecs.</p>
@@ -373,7 +381,7 @@ else
         </Block>
     }
 
-    @* ---------- Nouvelle partie : le temps par coup, puis un ami à inviter ou une partie publique ---------- *@
+    @* ---------- Nouvelle partie : le temps par coup, puis un ami à inviter, ou une partie privée ou publique ---------- *@
     <Block Title="Nouvelle partie">
         <Help>@Rules</Help>
         <ChildContent>
@@ -401,10 +409,18 @@ else
                         </select>
                         <button type="button" class="btn btn-primary chess-invite" disabled="@(friendId.Length == 0)" @onclick="Invite">Inviter</button>
                     }
-                    <button type="button" class="btn btn-outline-primary chess-public" @onclick="CreatePublic">Créer une partie publique</button>
-                    <HelpTip Label="Aide : partie publique">
+                    <select class="form-select chess-visibility" aria-label="Partie privée ou publique" value="@(createPublic ? "public" : "private")"
+                            @onchange="VisibilityChosen">
+                        <option value="private">Partie privée</option>
+                        <option value="public">Partie publique</option>
+                    </select>
+                    <button type="button" class="btn btn-outline-primary chess-create" @onclick="CreateGame">Créer une partie</button>
+                    <HelpTip Label="Aide : créer une partie">
                         <p>Tu obtiens un code à donner à ton adversaire.</p>
                         <p>Il peut jouer même sans compte.</p>
+                        <p>Privée : seuls ceux qui ont le code peuvent la rejoindre.</p>
+                        <p>Publique : elle est aussi dans la liste des parties publiques.</p>
+                        <p>N'importe quel joueur connecté peut alors la rejoindre.</p>
                     </HelpTip>
                 </div>
                 @if (friends.Count == 0)
@@ -419,6 +435,9 @@ else
     {
         @JoinBlock
     }
+
+    @* ---------- Parties publiques des autres, en dernier ---------- *@
+    @PublicGamesBlock
 }
 
 @code {
@@ -439,6 +458,7 @@ else
     private List<FriendEntry>? friends;
     private string friendId = "";
     private int moveSeconds = ChessTiming.DefaultMoveSeconds;
+    private bool createPublic; // « Créer une partie » : privée par défaut
     private bool busy;
     private string? message;
     private bool messageIsError;
@@ -513,6 +533,7 @@ else
         Hub.RequestsChanged += OnRequestsChanged;
         if (!signedIn)
             return;
+        Hub.PublicGamesChanged += OnPublicGamesChanged;
         var preferences = await PreferenceStore.SortsAsync(userId);
         idleAnimated = preferences.ChessIdle;
         contrast = preferences.ChessContrast;
@@ -675,7 +696,12 @@ else
             InvokeAsync(StateHasChanged);
     }
 
+    /// <summary>Une partie publique créée, rejointe, annulée ou expirée : la liste se redessine.</summary>
+    private void OnPublicGamesChanged() => InvokeAsync(StateHasChanged);
+
     // ---------- Avant la partie ----------
+
+    private void VisibilityChosen(ChangeEventArgs e) => createPublic = e.Value?.ToString() == "public";
 
     private void TimeChosen(ChangeEventArgs e)
     {
@@ -701,12 +727,12 @@ else
             Join(created);
     }
 
-    /// <summary>Partie publique : un code à donner à l'adversaire (seulement avec un compte).</summary>
-    private void CreatePublic()
+    /// <summary>« Créer une partie » (seulement avec un compte) : un code à donner à l'adversaire ; publique, aussi dans la liste.</summary>
+    private void CreateGame()
     {
         if (!signedIn)
             return;
-        var (created, text) = Hub.CreatePublic(new ChessParty(userId, pseudo), moveSeconds);
+        var (created, text) = Hub.CreateWithCode(new ChessParty(userId, pseudo), moveSeconds, createPublic);
         message = created is null ? text : null; // le code s'affiche dans le bloc de la partie
         messageIsError = created is null;
         if (created is not null)
@@ -733,7 +759,7 @@ else
             joinError = AccountLimiter.TooManyChessCodesMessage;
             return;
         }
-        var (joined, error) = Hub.JoinPublic(joinCode, player);
+        var (joined, error) = Hub.JoinWithCode(joinCode, player);
         if (joined is null)
         {
             joinError = error;
@@ -745,7 +771,21 @@ else
         Join(joined);
     }
 
-    /// <summary>Lien d'une partie publique, le code déjà rempli.</summary>
+    /// <summary>Rejoint une partie de la liste « Parties publiques » (revérifiée par le hub : peut-être déjà prise).</summary>
+    private void JoinListed(ChessSession listed)
+    {
+        var (joined, error) = Hub.JoinPublic(listed.Id, new ChessParty(userId, pseudo));
+        if (joined is null)
+        {
+            message = error;
+            messageIsError = true;
+            return;
+        }
+        message = null;
+        Join(joined);
+    }
+
+    /// <summary>Lien d'une partie, le code déjà rempli.</summary>
     private string JoinLink(string code) => Navigation.ToAbsoluteUri($"mini-jeux/echecs?code={code}").ToString();
 
     private async Task Copy(string text, bool link)
@@ -1345,7 +1385,7 @@ else
             <li>Un roi n'est en échec que si une pièce adverse peut vraiment le manger.</li>
             <li>Un pion au bout du plateau prend la place d'un Pokémon K.O. de son équipe (pas d'un pion).</li>
             <li>Sans K.O., il attend.</li>
-            <li>Celui qui invite, ou qui crée la partie publique, joue les blancs.</li>
+            <li>Celui qui invite, ou qui crée la partie, joue les blancs.</li>
             <li>Passé le temps par coup, ou en quittant la page, on perd.</li>
             <li>À la fin, « Recommencer » propose une autre partie au même adversaire.</li>
             <li>Même temps par coup, couleurs inversées.</li>
@@ -1353,15 +1393,15 @@ else
     };
 
     /// <summary>
-    /// « Rejoindre une partie » : le code d'une partie publique et, sans compte, un prénom. Bouton et non formulaire : un
+    /// « Rejoindre une partie » : le code d'une partie (privée ou publique) et, sans compte, un prénom. Bouton et non formulaire : un
     /// formulaire envoyé avant que la page soit interactive partirait au serveur sans être attendu.
     /// </summary>
     private RenderFragment JoinBlock => __builder =>
     {
         <Block Title="Rejoindre une partie">
             <Help>
-                <p>Quelqu'un a créé une partie publique ?</p>
-                <p>Saisis le code qu'il t'a donné@(signedIn ? "" : ", et ton prénom").</p>
+                <p>Quelqu'un a créé une partie et t'a donné son code ?</p>
+                <p>Saisis-le ici@(signedIn ? "" : ", avec ton prénom").</p>
                 @Rules
             </Help>
             <ChildContent>
@@ -1384,6 +1424,44 @@ else
                     <p class="small text-muted mt-2 mb-0">
                         Tu as un compte ? <a href="@LoginLink">Connecte-toi</a> pour jouer sous ton pseudo.
                     </p>
+                }
+            </ChildContent>
+        </Block>
+    };
+
+    /// <summary>
+    /// « Parties publiques » (joueurs connectés) : celles des autres qui attendent un adversaire, mises à jour en direct
+    /// (<see cref="ChessHub.PublicGamesChanged"/>), à rejoindre d'un clic.
+    /// </summary>
+    private RenderFragment PublicGamesBlock => __builder =>
+    {
+        var games = Hub.PublicGames(userId);
+        <Block Title="Parties publiques" Flush="@(games.Count > 0)">
+            <Help>
+                <p>Les parties que d'autres joueurs ont créées en « Partie publique » et qui attendent un adversaire.</p>
+                <p>Rejoins-en une : tu joueras les noirs.</p>
+                <p>La liste se met à jour toute seule.</p>
+            </Help>
+            <ChildContent>
+                @if (games.Count == 0)
+                {
+                    <p class="text-muted mb-0 chess-public-empty">Aucune partie publique pour l'instant : crée la tienne dans « Nouvelle partie », en « Partie publique ».</p>
+                }
+                else
+                {
+                    <div class="list-group chess-public-games">
+                        @foreach (var game in games)
+                        {
+                            var g = game;
+                            <div class="list-group-item d-flex flex-wrap align-items-center gap-2 chess-public-game">
+                                <span>
+                                    <strong>@g.Host.Pseudo</strong> · @ChessTiming.Label(g.MoveSeconds) par coup
+                                    <span class="d-block small text-muted">Jusqu'à @g.ExpiresAt.ToLocalTime().ToString("HH:mm").</span>
+                                </span>
+                                <button type="button" class="btn btn-sm btn-primary chess-public-join" @onclick="() => JoinListed(g)">Rejoindre</button>
+                            </div>
+                        }
+                    </div>
                 }
             </ChildContent>
         </Block>
@@ -1473,6 +1551,7 @@ else
         if (clock is not null)
             await clock.DisposeAsync();
         Hub.RequestsChanged -= OnRequestsChanged;
+        Hub.PublicGamesChanged -= OnPublicGamesChanged;
         if (session is not null)
             session.Changed -= OnSessionChanged;
         if (interactive)

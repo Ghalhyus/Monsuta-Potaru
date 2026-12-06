@@ -44,7 +44,8 @@ public sealed record HideSeekSettings(
     int Count = HideSeekSettings.DefaultCount,
     int CountdownSeconds = HideSeekSettings.DefaultCountdown,
     HideSeekMood Mood = HideSeekMood.All,
-    bool FillWithRandom = true)
+    bool FillWithRandom = true,
+    bool Public = false)
 {
     public const int MinRounds = 1, MaxRounds = 30, DefaultRounds = 5;
     public const int MinSeconds = 15, MaxSeconds = 300, DefaultSeconds = 60;

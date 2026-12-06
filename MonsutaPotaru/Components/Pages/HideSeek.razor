@@ -15,7 +15,7 @@
 
 @* Mini-jeux → Cache-cache : « Où est Charlie ? » avec des Pokémon, de 2 à 8 joueurs en direct (règles : HideSeekHub). L'hôte
    crée une salle d'attente, y choisit les réglages, invite des amis ou donne le code (8 caractères : avec ou sans compte),
-   puis lance la partie. À chaque tour, un parc (wwwroot/js/parc.js, sans nom au survol) et ses Pokémon tirés par
+   puis lance la partie ; publique, elle est aussi dans la liste « Parties publiques » des joueurs connectés. À chaque tour, un parc (wwwroot/js/parc.js, sans nom au survol) et ses Pokémon tirés par
    HideSeekDraw ; la cible est annoncée par son image et son nom. Le premier qui clique dessus marque un point ; un mauvais
    clic bloque 3 secondes. Le parc reste caché pendant la préparation du tour (chacun le charge), et la cible est montrée à
    la fin. Quitter la page pendant la partie demande confirmation (l'hôte qui part l'arrête pour tous). *@
@@ -98,12 +98,22 @@ else
         <Help>
             <p>Crée une salle d'attente.</p>
             <p>Tu y choisis les réglages, puis tu invites tes amis ou tu donnes le code de la partie.</p>
+            <p>Publique, elle apparaît dans la liste des parties publiques.</p>
             <p>On peut jouer sans compte.</p>
             <p>Tu lances ensuite la partie.</p>
             @Rules
         </Help>
         <ChildContent>
-            <button type="button" class="btn btn-primary hide-seek-create" @onclick="Create">Créer une partie</button>
+            <div class="chess-new">
+                @VisibilitySelect("hide-seek-new-visibility", createPublic, NewVisibilityChosen)
+                <button type="button" class="btn btn-primary hide-seek-create" @onclick="Create">Créer une partie</button>
+                <HelpTip Label="Aide : créer une partie">
+                    <p>Privée : seuls tes amis invités et ceux qui ont le code peuvent entrer.</p>
+                    <p>Publique : elle est aussi dans la liste des parties publiques.</p>
+                    <p>N'importe quel joueur connecté peut alors la rejoindre.</p>
+                    <p>Tu peux changer d'avis dans la salle d'attente.</p>
+                </HelpTip>
+            </div>
         </ChildContent>
     </Block>
 
@@ -111,6 +121,8 @@ else
     {
         @JoinBlock
     }
+
+    @PublicGamesBlock
 }
 
 @code {
@@ -138,6 +150,7 @@ else
     private string friendId = "";
     private string? message;
     private bool messageIsError;
+    private bool createPublic; // « Nouvelle partie » : privée par défaut (modifiable ensuite dans la salle d'attente)
     private bool busy;
     private string? poolInfo; // salle d'attente, chez l'hôte : combien de Pokémon différents le choix peut donner
     private bool poolTooSmall;
@@ -177,6 +190,7 @@ else
         Hub.RequestsChanged += OnRequestsChanged;
         if (!signedIn)
             return;
+        Hub.PublicGamesChanged += OnPublicGamesChanged;
         if (Hub.Active(userId) is { } active) // page rechargée pendant une partie : on la reprend où elle en est
             await Join(active);
         friends = (await FriendStore.ListAsync(userId)).Friends.ToList();
@@ -217,13 +231,16 @@ else
             InvokeAsync(StateHasChanged);
     }
 
+    /// <summary>Une partie publique créée, changée, rejointe, lancée, annulée ou expirée : la liste se redessine.</summary>
+    private void OnPublicGamesChanged() => InvokeAsync(StateHasChanged);
+
     // ---------- Salle d'attente ----------
 
     private async Task Create()
     {
         if (!signedIn)
             return;
-        var (created, error) = Hub.Create(new HideSeekParty(userId, pseudo), new HideSeekSettings());
+        var (created, error) = Hub.Create(new HideSeekParty(userId, pseudo), new HideSeekSettings(Public: createPublic));
         if (created is null)
         {
             Show(error!, true);
@@ -277,6 +294,19 @@ else
         await Join(joined);
     }
 
+    /// <summary>Entre dans une partie de la liste « Parties publiques » (revérifiée par le hub : peut-être pleine ou lancée).</summary>
+    private async Task JoinListed(HideSeekSession listed)
+    {
+        var (joined, error) = Hub.JoinPublic(listed.Id, new HideSeekParty(userId, pseudo));
+        if (joined is null)
+        {
+            Show(error!, true);
+            return;
+        }
+        message = null;
+        await Join(joined);
+    }
+
     private void Invite()
     {
         // L'ami est cherché dans la liste lue sur le serveur : une valeur trafiquée de la liste déroulante ne trouve personne
@@ -294,7 +324,7 @@ else
         if (session is null || snapshot is null)
             return;
         var settings = change(snapshot.Settings);
-        if (HideSeekHub.UpdateSettings(session, userId, settings) is { } error)
+        if (Hub.UpdateSettings(session, userId, settings) is { } error)
         {
             Show(error, true);
             snapshot = session.Snapshot(userId); // les champs reprennent les réglages en cours
@@ -315,6 +345,17 @@ else
 
     private Task NicknamedChanged(ChangeEventArgs e) =>
         ChangeSettings(s => s with { NicknamedOnly = e.Value is true || (e.Value is string text && bool.TryParse(text, out var on) && on) });
+
+    private Task PublicChanged(ChangeEventArgs e) => ChangeSettings(s => s with { Public = IsPublicChoice(e) });
+
+    /// <summary>« Partie publique » choisie dans la liste (valeur venue du navigateur : autre chose vaut privée).</summary>
+    private static bool IsPublicChoice(ChangeEventArgs e) => e.Value?.ToString() == "public";
+
+    private Task NewVisibilityChosen(ChangeEventArgs e)
+    {
+        createPublic = IsPublicChoice(e);
+        return Task.CompletedTask;
+    }
 
     private Task FillChanged(ChangeEventArgs e) =>
         ChangeSettings(s => s with { FillWithRandom = e.Value is true || (e.Value is string text && bool.TryParse(text, out var on) && on) });
@@ -665,6 +706,7 @@ else
         if (clock is not null)
             await clock.DisposeAsync();
         Hub.RequestsChanged -= OnRequestsChanged;
+        Hub.PublicGamesChanged -= OnPublicGamesChanged;
         if (session is not null)
             session.Changed -= OnSessionChanged;
         if (interactive)
@@ -712,6 +754,7 @@ else
             <ChildContent>
                 <div class="hide-seek-lobby-grid">
                     <section>
+                        @LobbyVisibility(shown.Settings, host)
                         @LobbyCode(s)
                         @LobbyPlayers(shown)
                         @if (host && friends is { } list)
@@ -736,6 +779,39 @@ else
                 @LobbyStart(s, shown, host)
             </ChildContent>
         </Block>
+    };
+
+    /// <summary>
+    /// Salle d'attente : partie privée ou publique (dans la liste des parties publiques), une case chez l'hôte, une phrase
+    /// chez les autres.
+    /// </summary>
+    private RenderFragment LobbyVisibility(HideSeekSettings settings, bool host) => __builder =>
+    {
+        @if (host)
+        {
+            <div class="chess-new mb-3">
+                @VisibilitySelect("hide-seek-public", settings.Public, PublicChanged)
+                <HelpTip Label="Aide : partie privée ou publique">
+                    <p>Publique : ta partie est dans la liste des parties publiques.</p>
+                    <p>N'importe quel joueur connecté peut alors la rejoindre.</p>
+                    <p>Privée : seuls tes amis invités et ceux qui ont le code peuvent entrer.</p>
+                    <p>Tu peux changer d'avis tant que la partie n'est pas lancée : ceux qui sont déjà entrés restent.</p>
+                </HelpTip>
+            </div>
+        }
+        else
+        {
+            <p class="small text-muted hide-seek-visibility">@(settings.Public ? "Partie publique : n'importe quel joueur connecté peut la rejoindre depuis la liste." : "Partie privée : sur invitation ou avec le code.")</p>
+        }
+    };
+
+    /// <summary>Liste « Partie privée / Partie publique » (comme aux échecs), à la création et dans la salle d'attente.</summary>
+    private RenderFragment VisibilitySelect(string cssClass, bool isPublic, Func<ChangeEventArgs, Task> changed) => __builder =>
+    {
+        <select class="form-select @cssClass" aria-label="Partie privée ou publique" value="@(isPublic ? "public" : "private")" @onchange="changed">
+            <option value="private">Partie privée</option>
+            <option value="public">Partie publique</option>
+        </select>
     };
 
     /// <summary>Salle d'attente : le code de la partie, à copier, et l'heure où la salle ferme.</summary>
@@ -1110,6 +1186,44 @@ else
             <li>Quitter la partie la fait perdre.</li>
             <li>Si l'hôte la quitte, elle s'arrête pour tous.</li>
         </ul>
+    };
+
+    /// <summary>
+    /// « Parties publiques » (joueurs connectés) : les salles d'attente publiques des autres où il reste de la place, mises
+    /// à jour en direct (<see cref="HideSeekHub.PublicGamesChanged"/>), à rejoindre d'un clic.
+    /// </summary>
+    private RenderFragment PublicGamesBlock => __builder =>
+    {
+        var games = Hub.PublicGames(userId);
+        <Block Title="Parties publiques" Flush="@(games.Count > 0)">
+            <Help>
+                <p>Les salles d'attente que d'autres joueurs ont rendues publiques, où il reste de la place.</p>
+                <p>Rejoins-en une : l'hôte lance la partie quand il veut.</p>
+                <p>La liste se met à jour toute seule.</p>
+            </Help>
+            <ChildContent>
+                @if (games.Count == 0)
+                {
+                    <p class="text-muted mb-0 hide-seek-public-empty">Aucune partie publique pour l'instant : crée la tienne dans « Nouvelle partie », en « Partie publique ».</p>
+                }
+                else
+                {
+                    <div class="list-group hide-seek-public-games">
+                        @foreach (var game in games)
+                        {
+                            var g = game;
+                            <div class="list-group-item d-flex flex-wrap align-items-center gap-2 hide-seek-public-game">
+                                <span>
+                                    <strong>@g.Host</strong> · @SettingsLine(g.Settings) · @(g.Settings.Landscape is null ? "parc au hasard à chaque tour" : g.Settings.LandscapeName)
+                                    <span class="d-block small text-muted">@g.Players / @HideSeekHub.MaxPlayers joueurs · jusqu'à @g.Session.ExpiresAt.ToLocalTime().ToString("HH:mm").</span>
+                                </span>
+                                <button type="button" class="btn btn-sm btn-primary hide-seek-public-join" @onclick="() => JoinListed(g.Session)">Rejoindre</button>
+                            </div>
+                        }
+                    </div>
+                }
+            </ChildContent>
+        </Block>
     };
 
     /// <summary>« Rejoindre une partie » : le code et, sans compte, un prénom.</summary>

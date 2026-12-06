@@ -571,12 +571,14 @@ public sealed class ChessPageTests : PageTestContext
         Assert.True((await preferences.SortsAsync("sacha")).ChessIdle);
     }
 
-    /// <summary>Sacha crée une partie publique (sans ami) ; rend son code.</summary>
-    private static async Task<string> CreatePublic(IRenderedComponent<Chess> sacha)
+    /// <summary>Sacha crée une partie (sans ami), privée ou publique ; rend son code.</summary>
+    private static async Task<string> CreateGame(IRenderedComponent<Chess> sacha, bool isPublic = false)
     {
         sacha.WaitForText("Nouvelle partie");
-        await sacha.Click("Créer une partie publique");
-        sacha.WaitForText("Donne ce code à ton adversaire");
+        if (isPublic)
+            await sacha.ChangeOn("select.chess-visibility", "public");
+        await sacha.Click("Créer une partie");
+        sacha.WaitForText(isPublic ? "Tu peux aussi donner ce code." : "Donne ce code à ton adversaire");
         var code = ChessHub.NormalizeCode(sacha.Find(".chess-code").TextContent);
         Assert.Equal(ChessHub.CodeLength, code.Length);
         return code;
@@ -650,7 +652,7 @@ public sealed class ChessPageTests : PageTestContext
     public async Task Rematch_AgainstAGuestWithoutAccount()
     {
         var sacha = Render<Chess>();
-        var code = await CreatePublic(sacha);
+        var code = await CreateGame(sacha);
         var guest = RenderAnonymous<Chess>();
         await guest.ChangeOn("input.chess-guest-name", "Léo");
         await guest.ChangeOn("input.chess-code-input", code);
@@ -680,13 +682,13 @@ public sealed class ChessPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task PublicGame_JoinedWithoutAccount()
+    public async Task PrivateGame_JoinedWithoutAccount()
     {
         var sacha = Render<Chess>();
-        sacha.WaitForText("Pour inviter un ami, ajoute-en dans Amis."); // pas d'ami : la partie publique reste possible
+        sacha.WaitForText("Pour inviter un ami, ajoute-en dans Amis."); // pas d'ami : on peut quand même créer une partie
         await sacha.ChangeOn("select.chess-time", "60");
-        var code = await CreatePublic(sacha);
-        sacha.WaitForText("Partie publique");
+        var code = await CreateGame(sacha);
+        sacha.WaitForText("Partie privée");
         sacha.WaitForText("1 min par coup");
 
         // Le lien, le code déjà rempli, copié dans le presse-papiers
@@ -700,7 +702,8 @@ public sealed class ChessPageTests : PageTestContext
         var guest = RenderAnonymous<Chess>();
         guest.WaitForText("Rejoindre une partie");
         Assert.DoesNotContain("Nouvelle partie", guest.Text());
-        Assert.Empty(guest.FindAll("button.chess-public"));
+        Assert.Empty(guest.FindAll("button.chess-create"));
+        Assert.DoesNotContain("Parties publiques", guest.Text()); // la liste : avec un compte seulement
         Assert.Contains("Connecte-toi", guest.Text());
         await guest.ChangeOn("input.chess-code-input", code.ToLowerInvariant());
         await guest.Click("Rejoindre");
@@ -742,10 +745,10 @@ public sealed class ChessPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task PublicGame_JoinedByLink_AndCodeTriesAreLimited()
+    public async Task CodeGame_JoinedByLink_AndCodeTriesAreLimited()
     {
         // Partie créée sans la page de Sacha : sa page bloquerait la navigation vers le lien (quitter annule la partie)
-        var session = Services.GetRequiredService<ChessHub>().CreatePublic(new ChessParty("sacha", "sacha"), 120).Session!;
+        var session = Services.GetRequiredService<ChessHub>().CreateWithCode(new ChessParty("sacha", "sacha"), 120, false).Session!;
         var code = session.Code!;
 
         // Ondine, connectée, ouvre le lien : le code est rempli, sans prénom à donner
@@ -770,5 +773,48 @@ public sealed class ChessPageTests : PageTestContext
         }
         await guest.Click("Rejoindre");
         guest.WaitForText(AccountLimiter.TooManyChessCodesMessage);
+    }
+
+    [Fact]
+    public async Task PublicGame_ListedLive_AndJoinedFromTheList()
+    {
+        // Ondine a la page ouverte : rien dans la liste
+        var ondine = RenderAs<Chess>("ondine");
+        ondine.WaitForText("Aucune partie publique pour l'instant");
+
+        // Une partie privée n'y arrive pas ; la partie publique de Sacha, si, sans recharger la page
+        var hub = Services.GetRequiredService<ChessHub>();
+        var hidden = hub.CreateWithCode(new ChessParty("pierre", "pierre"), 60, false).Session!;
+        var sacha = Render<Chess>();
+        await sacha.ChangeOn("select.chess-time", "300");
+        await CreateGame(sacha, true);
+        sacha.WaitForText("Partie publique");
+        Assert.Contains("Ta partie est dans la liste des parties publiques", sacha.Text());
+        ondine.WaitForAssertion(() => Assert.StartsWith("sacha · 5 min par coup Jusqu'à ",
+            PageTestExtensions.Normalize(ondine.Find(".chess-public-game").TextContent).Trim()));
+        Assert.Single(ondine.FindAll(".chess-public-game"));
+        Assert.Equal("Parties publiques", ondine.FindAll("section.block").Last().QuerySelector("h2")!.TextContent.Trim()); // en dernier
+        Assert.DoesNotContain("pierre", ondine.Find(".chess-public-games").TextContent);
+        hub.Leave(hidden, "pierre");
+
+        // Ondine la rejoint d'un clic : les deux passent au choix des équipes, Ondine joue les noirs
+        await ondine.ClickOn(".chess-public-join");
+        ondine.WaitForText("Partie contre sacha");
+        ondine.WaitForText("Tu joues les noirs · 5 min par coup");
+        sacha.WaitForText("Partie contre ondine");
+        Assert.Empty(hub.PublicGames("pierre"));
+        await DisposeComponentsAsync();
+    }
+
+    [Fact]
+    public async Task PublicGame_CancelledByItsHost_LeavesTheListLive()
+    {
+        var ondine = RenderAs<Chess>("ondine");
+        var sacha = Render<Chess>();
+        await CreateGame(sacha, true);
+        ondine.WaitForAssertion(() => Assert.Single(ondine.FindAll(".chess-public-game")));
+        await sacha.Click("Annuler la partie");
+        ondine.WaitForText("Aucune partie publique pour l'instant");
+        await DisposeComponentsAsync();
     }
 }

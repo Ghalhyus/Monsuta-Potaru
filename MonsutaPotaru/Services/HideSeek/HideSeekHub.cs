@@ -44,9 +44,13 @@ public sealed record HideSeekSnapshot(
     int RoundNumber, HideSeekPhase Phase, HideSeekRound? Round, HideSeekMon? Target, int? TargetId, string? FoundBy,
     DateTime? StartsAt, DateTime? Deadline, DateTime? RevealUntil, DateTime? BlockedUntil, string? Notice);
 
+/// <summary>Une ligne de la liste des parties publiques : la salle d'attente, son hôte, ses réglages, ses joueurs.</summary>
+public sealed record HideSeekPublicGame(HideSeekSession Session, string Host, HideSeekSettings Settings, int Players);
+
 /// <summary>
 /// Une partie (<see cref="HideSeekHub"/>) : l'hôte choisit les réglages dans la salle d'attente, invite des amis ou donne
-/// le code (8 caractères, <see cref="ChessHub.CodeAlphabet"/>) à d'autres joueurs, avec ou sans compte, puis la lance. Les
+/// le code (8 caractères, <see cref="ChessHub.CodeAlphabet"/>) à d'autres joueurs, avec ou sans compte, puis la lance ;
+/// publique (<see cref="HideSeekSettings.Public"/>), elle est aussi dans la liste des parties publiques. Les
 /// pages s'abonnent à <see cref="Changed"/> et lisent la partie par <see cref="Snapshot"/> (verrou : les autres joueurs et
 /// le minuteur la changent sur d'autres fils).
 /// </summary>
@@ -136,6 +140,7 @@ public sealed class HideSeekHub : IDisposable
 
     private const string AlreadyPlaying = "Tu as déjà une partie de cache-cache en cours.";
     private const string Full = "La partie est complète (8 joueurs).";
+    private const string NoLongerPublic = "Cette partie n'est plus ouverte : elle a été lancée, annulée ou rendue privée.";
 
     private readonly Lock gate = new();
     private readonly List<HideSeekSession> sessions = [];
@@ -154,6 +159,12 @@ public sealed class HideSeekHub : IDisposable
 
     /// <summary>Invitations reçues ou retirées pour ce compte (pastille du menu, liste de la page).</summary>
     public event Action<string>? RequestsChanged;
+
+    /// <summary>
+    /// La liste des parties publiques a changé (créée, rendue publique ou privée, réglages, joueurs, lancée, annulée,
+    /// expirée) : les pages la relisent.
+    /// </summary>
+    public event Action? PublicGamesChanged;
 
     /// <summary>Partie terminée (tous les tours joués, ou plus qu'un joueur) : pour les statistiques.</summary>
     public event Action<HideSeekSession>? Finished;
@@ -180,6 +191,34 @@ public sealed class HideSeekHub : IDisposable
             return sessions.Where(s => s.Stage == HideSeekStage.Lobby && s.Invited.Any(p => p.UserId == userId)).ToList();
     }
 
+    /// <summary>
+    /// Salles d'attente publiques où il reste de la place (les plus anciennes d'abord), sauf celle où est ce joueur : la
+    /// liste « Parties publiques » de la page.
+    /// </summary>
+    public List<HideSeekPublicGame> PublicGames(string userId)
+    {
+        List<HideSeekPublicGame> games = [];
+        lock (gate)
+        {
+            foreach (var s in sessions.OrderBy(s => s.CreatedAt))
+            {
+                lock (s.Gate)
+                {
+                    if (s.Stage == HideSeekStage.Lobby && s.Settings.Public && !s.IsPlayer(userId) && s.Players.Count < MaxPlayers)
+                        games.Add(new HideSeekPublicGame(s, s.Host.Pseudo, s.Settings, s.Players.Count));
+                }
+            }
+        }
+        return games;
+    }
+
+    /// <summary>Prévient les pages si cette partie est (ou vient d'être) dans la liste des parties publiques.</summary>
+    private void PublicChanged(bool listed)
+    {
+        if (listed)
+            PublicGamesChanged?.Invoke();
+    }
+
     /// <summary>Crée une salle d'attente : l'hôte y règle la partie, invite des amis ou donne le code.</summary>
     public (HideSeekSession? Session, string? Error) Create(HideSeekParty host, HideSeekSettings settings)
     {
@@ -193,6 +232,7 @@ public sealed class HideSeekHub : IDisposable
             session = new HideSeekSession(host, settings, Now, NewCode());
             sessions.Add(session);
         }
+        PublicChanged(settings.Public);
         return (session, null);
     }
 
@@ -205,18 +245,24 @@ public sealed class HideSeekHub : IDisposable
         return code;
     }
 
-    /// <summary>L'hôte change les réglages (venus du navigateur : revérifiés), dans la salle d'attente. Message d'erreur, ou null.</summary>
-    public static string? UpdateSettings(HideSeekSession session, string userId, HideSeekSettings settings)
+    /// <summary>
+    /// L'hôte change les réglages (venus du navigateur : revérifiés), dans la salle d'attente, dont « Partie publique ».
+    /// Message d'erreur, ou null.
+    /// </summary>
+    public string? UpdateSettings(HideSeekSession session, string userId, HideSeekSettings settings)
     {
         if (settings.Error is { } error)
             return error;
+        bool wasPublic;
         lock (session.Gate)
         {
             if (session.Stage != HideSeekStage.Lobby || !session.IsHost(userId))
                 return "Seul l'hôte règle la partie, avant de la lancer.";
+            wasPublic = session.Settings.Public;
             session.Settings = settings;
         }
         session.Notify();
+        PublicChanged(wasPublic || settings.Public);
         return null;
     }
 
@@ -265,6 +311,7 @@ public sealed class HideSeekHub : IDisposable
         }
         session.Notify();
         RequestsChanged?.Invoke(userId);
+        PublicChanged(session.Settings.Public);
         return null;
     }
 
@@ -278,27 +325,70 @@ public sealed class HideSeekHub : IDisposable
         if (key.Length != ChessHub.CodeLength)
             return (null, $"Le code a {ChessHub.CodeLength} caractères : vérifie-le.");
         HideSeekSession? found;
-        var wasInvited = false;
+        (string? Error, bool WasInvited) entry;
         lock (gate)
         {
             found = sessions.FirstOrDefault(s => s.Stage == HideSeekStage.Lobby && s.Code == key);
             if (found is null)
                 return (null, "Aucune partie n'attend avec ce code : vérifie-le, ou demande un nouveau code.");
-            if (found.IsPlayer(player.UserId))
-                return (null, found.IsHost(player.UserId) ? "C'est ta propre partie : donne ce code aux autres joueurs." : "Tu es déjà dans cette partie.");
-            if (ActiveLocked(player.UserId) is not null)
-                return (null, AlreadyPlaying);
-            lock (found.Gate)
-            {
-                if (found.Players.Count >= MaxPlayers)
-                    return (null, Full);
-                wasInvited = found.Invited.RemoveAll(p => p.UserId == player.UserId) > 0;
-                found.Players.Add(player);
-            }
+            if (found.IsHost(player.UserId))
+                return (null, "C'est ta propre partie : donne ce code aux autres joueurs.");
+            entry = Enter(found, player, false);
         }
+        return Entered(found, player, entry);
+    }
+
+    /// <summary>
+    /// Entre dans une salle d'attente publique choisie dans la liste (identifiant venu du navigateur : revérifié). Avec un
+    /// compte seulement : un visiteur sans compte ne voit pas la liste, il entre par un code.
+    /// </summary>
+    public (HideSeekSession? Session, string? Error) JoinPublic(Guid sessionId, HideSeekParty player)
+    {
+        if (player.IsGuest)
+            return (null, "Connecte-toi pour rejoindre une partie publique, ou saisis son code.");
+        HideSeekSession? found;
+        (string? Error, bool WasInvited) entry;
+        lock (gate)
+        {
+            found = sessions.FirstOrDefault(s => s.Id == sessionId && s.Stage == HideSeekStage.Lobby);
+            if (found is null)
+                return (null, NoLongerPublic);
+            entry = Enter(found, player, true);
+        }
+        return Entered(found, player, entry);
+    }
+
+    /// <summary>
+    /// Le joueur entre dans la salle d'attente trouvée par son code ou dans la liste (<paramref name="mustBePublic"/>),
+    /// sous le verrou du hub : message d'erreur, ou null, et s'il était invité.
+    /// </summary>
+    private (string? Error, bool WasInvited) Enter(HideSeekSession found, HideSeekParty player, bool mustBePublic)
+    {
+        if (found.IsPlayer(player.UserId))
+            return ("Tu es déjà dans cette partie.", false);
+        if (ActiveLocked(player.UserId) is not null)
+            return (AlreadyPlaying, false);
+        lock (found.Gate)
+        {
+            if (mustBePublic && !found.Settings.Public)
+                return (NoLongerPublic, false);
+            if (found.Players.Count >= MaxPlayers)
+                return (Full, false);
+            var wasInvited = found.Invited.RemoveAll(p => p.UserId == player.UserId) > 0;
+            found.Players.Add(player);
+            return (null, wasInvited);
+        }
+    }
+
+    /// <summary>Après <see cref="Enter"/>, verrou rendu : les pages des joueurs, son invitation retirée, la liste publique.</summary>
+    private (HideSeekSession? Session, string? Error) Entered(HideSeekSession found, HideSeekParty player, (string? Error, bool WasInvited) entry)
+    {
+        if (entry.Error is { } error)
+            return (null, error);
         found.Notify();
-        if (wasInvited)
+        if (entry.WasInvited)
             RequestsChanged?.Invoke(player.UserId);
+        PublicChanged(found.Settings.Public);
         return (found, null);
     }
 
@@ -335,6 +425,7 @@ public sealed class HideSeekHub : IDisposable
         session.Notify();
         foreach (var p in dropped)
             RequestsChanged?.Invoke(p.UserId);
+        PublicChanged(settings.Public);
         return null;
     }
 
@@ -406,6 +497,7 @@ public sealed class HideSeekHub : IDisposable
     public void Leave(HideSeekSession session, string userId, string? reason = null)
     {
         var finished = false;
+        bool listed;
         List<string> notified = [];
         lock (gate)
         {
@@ -413,6 +505,7 @@ public sealed class HideSeekHub : IDisposable
             {
                 if (session.IsOver)
                     return;
+                listed = session.Stage == HideSeekStage.Lobby && session.Settings.Public;
                 var pseudo = session.PseudoOf(userId);
                 var invited = session.Invited.FirstOrDefault(p => p.UserId == userId);
                 if (invited is not null)
@@ -457,6 +550,7 @@ public sealed class HideSeekHub : IDisposable
         session.Notify();
         foreach (var user in notified)
             RequestsChanged?.Invoke(user);
+        PublicChanged(listed);
     }
 
     private void End(HideSeekSession session)
@@ -490,6 +584,7 @@ public sealed class HideSeekHub : IDisposable
         }
         foreach (var p in others)
             RequestsChanged?.Invoke(p.UserId);
+        PublicChanged(session.Settings.Public); // mêmes réglages : une partie publique le reste
         previous.Notify(); // les autres écrans de fin voient la proposition
         if (others.Count == 0)
             return (session, "Nouvelle partie créée avec les mêmes réglages.");
@@ -514,6 +609,7 @@ public sealed class HideSeekHub : IDisposable
         List<HideSeekSession> changed = [];
         List<HideSeekSession> finished = [];
         List<string> notified = [];
+        var publicClosed = false;
         lock (gate)
         {
             foreach (var s in sessions.ToList())
@@ -528,6 +624,7 @@ public sealed class HideSeekHub : IDisposable
                         s.Invited.Clear();
                         sessions.Remove(s);
                         changed.Add(s);
+                        publicClosed |= s.Settings.Public;
                     }
                     else if (s.Stage == HideSeekStage.Playing && Advance(s, now) is { } step)
                     {
@@ -544,6 +641,7 @@ public sealed class HideSeekHub : IDisposable
             s.Notify();
         foreach (var user in notified)
             RequestsChanged?.Invoke(user);
+        PublicChanged(publicClosed);
     }
 
     /// <summary>Fait avancer le tour en cours ; null : rien n'a changé, vrai : la partie vient de finir.</summary>

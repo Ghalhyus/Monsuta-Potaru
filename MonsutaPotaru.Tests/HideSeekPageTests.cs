@@ -260,4 +260,59 @@ public sealed class HideSeekPageTests : PageTestContext
         await sacha.Click("Annuler la partie");
         Assert.Null(_hub.Active("sacha"));
     }
+
+    [Fact]
+    public async Task PublicGame_ListedLive_JoinedFromTheList_ThenMadePrivate()
+    {
+        var ondine = RenderAs<HideSeek>("ondine");
+        var pierre = RenderAs<HideSeek>("pierre");
+        ondine.WaitForText("Aucune partie publique pour l'instant");
+
+        // Créée privée (par défaut) : pas dans la liste ; rendue publique par l'hôte : elle y arrive en direct
+        var sacha = Render<HideSeek>();
+        await sacha.Click("Créer une partie");
+        sacha.WaitForText("Salle d'attente");
+        Assert.False(Shown.Settings.Public);
+        Assert.Empty(ondine.FindAll(".hide-seek-public-game"));
+        await sacha.ChangeOn("select.hide-seek-public", "public");
+        Assert.True(Shown.Settings.Public);
+        ondine.WaitForAssertion(() => Assert.StartsWith(
+            "sacha · 5 tours, 1 min par tour, 40 Pokémon · parc au hasard à chaque tour 1 / 8 joueurs · jusqu'à ",
+            PageTestExtensions.Normalize(ondine.Find(".hide-seek-public-game").TextContent).Trim()));
+
+        // Ondine entre d'un clic ; Pierre voit la place prise
+        await ondine.ClickOn(".hide-seek-public-join");
+        ondine.WaitForText("En attente du lancement de la partie par sacha");
+        Assert.Contains("Partie publique : n'importe quel joueur connecté peut la rejoindre depuis la liste.", ondine.Text());
+        sacha.WaitForText("Joueurs (2 / 8)");
+        pierre.WaitForAssertion(() => Assert.Contains("2 / 8 joueurs", pierre.Find(".hide-seek-public-game").TextContent));
+
+        // Repassée en privée : Ondine reste, la partie quitte la liste de Pierre
+        await sacha.ChangeOn("select.hide-seek-public", "private");
+        pierre.WaitForText("Aucune partie publique pour l'instant");
+        ondine.WaitForText("Partie privée : sur invitation ou avec le code.");
+        Assert.Contains("Joueurs (2 / 8)", sacha.Text());
+
+        // La liste est le dernier bloc de la page
+        Assert.Equal("Parties publiques", pierre.FindAll("section.block").Last().QuerySelector("h2")!.TextContent.Trim());
+
+        // Sans compte : pas de liste
+        var guest = RenderAnonymous<HideSeek>();
+        guest.WaitForText("Rejoindre une partie");
+        Assert.DoesNotContain("Parties publiques", guest.Text());
+        await DisposeComponentsAsync();
+    }
+
+    [Fact]
+    public async Task PublicGame_ChosenWhenCreating()
+    {
+        var ondine = RenderAs<HideSeek>("ondine");
+        var sacha = Render<HideSeek>();
+        await sacha.ChangeOn("select.hide-seek-new-visibility", "public");
+        await sacha.Click("Créer une partie");
+        sacha.WaitForText("Salle d'attente");
+        Assert.True(Shown.Settings.Public);
+        ondine.WaitForAssertion(() => Assert.Single(ondine.FindAll(".hide-seek-public-game")));
+        await DisposeComponentsAsync();
+    }
 }

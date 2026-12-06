@@ -86,6 +86,28 @@ Réponses à mes questions :
   n'y en a pas assez** (`FillWithRandom`, cochée par défaut) ; décochée : **moins de Pokémon, même carte** (choix de
   l'utilisateur : la carte reste celle du nombre réglé, `MapSize`). Case masquée avec des Pokémon aléatoires (sans effet).
 
+## Partie publique (demandée le 2026-12-05 ; mêmes choix aux échecs, `echecs.md`, « Partie privée ou publique »)
+- Choix de l'utilisateur : **réglage de la salle d'attente** (`HideSeekSettings.Public`, faux par défaut). D'abord une
+  case ; le 2026-12-06, à sa demande, « le même fonctionnement que les échecs » : liste « Partie privée / Partie
+  publique » (`VisibilitySelect`, valeurs `private` / `public`) à côté de « Créer une partie » (`createPublic`, passé à
+  `Create`) **et** en haut de la colonne du code de la salle, chez l'hôte ; chez les autres, une phrase (« Partie publique : … » ou
+  « Partie privée : sur invitation ou avec le code. »). Comme c'est un réglage, `Start` refuse si l'hôte l'a changé
+  entre-temps, et `Rematch` le garde. Liste pour les **joueurs connectés** seulement.
+- `HideSeekHub.PublicGames(userId)` → `HideSeekPublicGame(Session, Host, Settings, Players)` : salles `Lobby` publiques
+  où il reste de la place, sauf celle où est ce joueur, les plus anciennes d'abord (lu sous le verrou de chaque session).
+  `JoinPublic(Guid, HideSeekParty)` : compte obligatoire (`IsGuest`), salle toujours en attente et publique (revérifié
+  sous son verrou, `Enter(…, mustBePublic)`) ; s'il était invité, son invitation tombe (comme avec le code). `JoinWithCode`
+  et `JoinPublic` partagent `Enter` (sous le verrou du hub) puis `Entered` (pages prévenues, verrou rendu).
+- `UpdateSettings` n'est plus statique (il lance l'événement). `PublicGamesChanged` : création publique, réglages changés
+  d'une salle publique (ou qui vient de cesser de l'être : la ligne résume les réglages), joueur entré ou sorti, lancement,
+  annulation, salle expirée, « Recommencer » publique.
+- Page : bloc « Parties publiques » **en dernier** (demandé le 2026-12-06 ; d'abord avant « Nouvelle partie »), après
+  « Rejoindre une partie » : pseudo de l'hôte, `SettingsLine`, parc, « 3 / 8 joueurs »,
+  heure de fermeture, bouton « Rejoindre ».
+- Tests : `HideSeekHubTests` (`PublicGame_IsListed_AndJoinedFromTheList`, `PublicGame_HostSwitchesIt_PlayersAlreadyInStay`,
+  `PublicGame_LeavesTheList_WhenFullStartedCancelledOrExpired`, `Rematch_KeepsThePublicSetting`), `HideSeekPageTests`
+  (`PublicGame_ListedLive_JoinedFromTheList_ThenMadePrivate`, le bloc en dernier ; `PublicGame_ChosenWhenCreating`).
+
 ## Tirage (`HideSeekDraw`)
 - Paysage du tour, puis la cible (une clé au hasard, puis un Pokémon au hasard de cette clé : un Pikachu en 10 exemplaires
   n'a pas plus de chances), puis les leurres : d'abord le reste du pool (une clé chacun), ensuite les aléatoires (sauf
@@ -142,8 +164,12 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 
 - « Où est Charlie ? » avec des Pokémon, **de 2 à 8 joueurs** en direct (`Services/HideSeek/HideSeekHub.cs`, singleton en
   mémoire). L'hôte crée une **salle d'attente** (15 minutes), y choisit les réglages, invite des amis ou donne le **code**
-  (8 caractères, lien `?code=`, comme les parties publiques des échecs : invités sans compte compris, essais limités par
-  adresse IP), puis lance la partie. Une partie à la fois par joueur.
+  (8 caractères, lien `?code=`, comme les parties à code des échecs : invités sans compte compris, essais limités par
+  adresse IP), puis lance la partie. Liste **« Partie privée / Partie publique »** comme aux échecs, à côté de « Créer
+  une partie » puis dans la salle d'attente (réglage de l'hôte, privée par défaut, modifiable jusqu'au lancement, gardée
+  par « Recommencer ») : la salle est alors dans le bloc **« Parties publiques »** des joueurs
+  connectés (tant qu'il reste de la place), qui y entrent d'un clic ; repassée en privée, ceux déjà entrés restent. Les
+  invitations et le code ne changent pas. Une partie à la fois par joueur.
 - **Réglages** (revérifiés par le serveur, `HideSeekSettings`) : 1 à 30 tours (5), 15 s à 5 min par tour (1 min), 20 à 80
   Pokémon (40 ; la carte suit : 20 par taille de parc), décompte de 3 à 10 s (5), Pokémon de la collection de l'hôte, de **tous les joueurs** qui
   ont un compte, ou **aléatoires** (hors collection) ; surnommés seulement (pas avec les aléatoires) ; un paysage de parc,

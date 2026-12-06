@@ -80,7 +80,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
   demande refusée ou expirée ; **tout est à rechoisir** (Pokémon de l'échange, équipes) ; échecs : **couleurs
   inversées**, invité sans compte compris.
 - Hubs : `Rematch(précédente, …)` crée une demande ordinaire marquée `RematchOf` (id de la précédente) ; `Accepted`
-  (posé par `Accept`, et `JoinPublic` aux échecs) dit si l'on peut recommencer ; `RematchOffer(précédente, joueur)` trouve
+  (posé par `Accept`, et `JoinWithCode` / `JoinPublic` aux échecs) dit si l'on peut recommencer ; `RematchOffer(précédente, joueur)` trouve
   la proposition reçue (affichée sur l'écran de fin, relue à chaque `RequestsChanged`). Si l'autre a déjà proposé,
   `Rematch` **accepte** sa demande (message vide) : deux clics croisés ne font pas deux demandes.
 - Échange et combat : la page relit la paire par `SavePairsAsync` (amitié, sauvegardes encore là ; libellés à jour) avant
