@@ -64,7 +64,8 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 }
 
 /// <summary>
-/// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal) : chaque lieu des
+/// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis,
+/// Saphir et Émeraude) : chaque lieu des
 /// tables colorié selon son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui
 /// n'a pas de lieu).
 /// </summary>
@@ -420,14 +421,218 @@ public static partial class CompletionMaps
         ],
         []);
 
+    private const string BourgEnVol = "Bourg-en-Vol", Rosyeres = "Rosyères", Clementi = "Clémenti-Ville", Merouville = "Mérouville";
+    private const string Myokara = "Village Myokara", Poivressel = "Poivressel", Lavandia = "Lavandia", Vergazon = "Vergazon";
+    private const string Vermilava = "Vermilava", Autequia = "Autéquia", Cimetronelle = "Cimetronelle", Nenucrique = "Nénucrique";
+    private const string Algatia = "Algatia", Atalanopolis = "Atalanopolis", Pacifiville = "Pacifiville", Eternara = "Éternara";
+    private const string SentierSinuroc = "Sentier Sinuroc", ZoneDeCombat = "Zone de Combat";
+
+    /// <summary>Un chenal (une route de mer de Hoenn) : une route nommée « Chenal 105 », son numéro écrit dessus.</summary>
+    private static CompletionMapZone Sea(int number, params double[][] bands) => Route(number, bands) with { Zone = $"Chenal {number}" };
+
+    /// <summary>
+    /// Contour de Hoenn : la terre de la carte de Hoenn de Rubis / Saphir (modèle de l'utilisateur, la carte du jeu entière,
+    /// 256 × 160 pixels en cases de 8 pixels : 32 × 20 cases), retracée par <c>outils/completion_gen3_carte.py</c>.
+    /// </summary>
+    private static readonly string[] HoennLand =
+    [
+        // Généré par outils/completion_gen3_carte.py d'après la carte de Rubis / Saphir : le continent et les îles.
+        "M 7.125 -1 L 7 0.125 L 6.75 0.25 L 6.75 0.5 L 6.25 0.5 L 6.125 0.125 L 5.75 0.25 L 5.75 0.5 L 5.25 0.375 L 5 " +
+        "0.625 L 5 1.125 L 4.75 1.25 L 4.75 1.5 L 4.125 1.25 L 4 1.625 L 3.625 1.625 L 3.25 2 L 2.125 2 L 2 2.625 L " +
+        "1.25 2.875 L 1.375 3.375 L 1 3.5 L 1 3.875 L 1.25 3.875 L 1 4.125 L 1 7.125 L 0.75 7.25 L 0.75 7.5 L 0.25 " +
+        "7.375 L 0.125 7.625 L -1 7.625 L -1 8 L 0.25 8 L 0.5 8.25 L 0.375 8.625 L -1 8.5 L -1 8.75 L 0.125 8.75 L " +
+        "0.125 9 L -1 9 L -1 9.25 L 0.125 9.25 L 0.25 9.5 L 0.5 9.5 L 0.625 10.125 L 1 10.5 L 1 10.875 L 1.375 11.25 " +
+        "L 2.125 11.375 L 2 12 L 2.375 12 L 2.375 12.375 L 2.625 12.25 L 2.75 12.5 L 3.375 12.5 L 3.5 12.75 L 4 " +
+        "12.875 L 4 13.125 L 3.625 13.125 L 3.375 13.375 L 3.25 14 L 3.75 14.5 L 4.5 14.375 L 5 14 L 5 14.375 L 4.75 " +
+        "14.375 L 4.75 14.625 L 4.5 14.625 L 4.375 15 L 5.25 15.75 L 6.75 15.625 L 6.75 15.375 L 7 15.25 L 7 14.375 L " +
+        "6.75 14.375 L 6.5 13.875 L 6.875 13.875 L 7 13.375 L 7.5 13.375 L 7.75 13.25 L 7.75 13 L 8 13 L 8 13.375 L " +
+        "7.75 13.375 L 7.75 13.625 L 7.5 13.625 L 7.25 14.125 L 7.25 14.5 L 7.625 14.75 L 8.625 14.625 L 8.75 14.375 " +
+        "L 9 14.375 L 9 14 L 10 14 L 10 13.5 L 10.25 13.5 L 10.375 13.75 L 11 13.75 L 11 13 L 10.625 12.75 L 10 12.75 " +
+        "L 10 11 L 10.75 10.875 L 10.75 10.5 L 10.375 10.125 L 9.75 10.125 L 10 10 L 10 9.5 L 10.25 9.75 L 10.875 " +
+        "9.875 L 11 9.5 L 10.625 9.125 L 10.125 9.25 L 10.125 9 L 12 9 L 12 9.25 L 12.375 9.625 L 12.875 9.625 L " +
+        "13.375 10.25 L 14 10.25 L 14 10 L 14.625 10.125 L 14.125 10.5 L 14.375 11 L 15 10.875 L 14.75 10.625 L 14.75 " +
+        "10.25 L 15 10.375 L 15 10.625 L 15.5 10.625 L 15.75 10.125 L 16.875 9.875 L 17 9.375 L 17.375 9.25 L 17.875 " +
+        "9.25 L 18.25 9.75 L 19.625 9.75 L 19.75 9.25 L 20.125 9.125 L 20.125 8.75 L 19.875 8.75 L 19.625 8.375 L " +
+        "20.125 8 L 20.375 7.5 L 20.375 6.75 L 20.125 6.75 L 20.125 6.5 L 19.5 6.5 L 19.125 6.75 L 19.125 6.5 L 18.75 " +
+        "6.375 L 18.75 6.625 L 18.375 6.75 L 18.375 7 L 18.625 7.125 L 17.75 7.875 L 17.125 7.875 L 16.625 7.375 L " +
+        "16.25 7.375 L 16 6.625 L 16.5 6.25 L 16.875 6.5 L 17.375 6.5 L 18.75 6.25 L 18.75 6 L 19.75 6 L 20.125 6.125 " +
+        "L 20.125 6.375 L 20.625 6.5 L 20.625 6.75 L 21.125 6.75 L 21.125 6.5 L 21.375 6.5 L 21.5 6.125 L 21 5.875 L " +
+        "21 5.125 L 20.625 4.75 L 20.25 4.75 L 20.125 4.25 L 19.875 4.25 L 19.5 3.625 L 18.625 3.375 L 18.25 3.875 L " +
+        "18 3.625 L 18.125 3 L 17.625 2.5 L 16.875 2.5 L 16.75 2.25 L 16.375 2.25 L 16.125 2 L 15 2 L 14.875 1.75 L " +
+        "14.375 1.625 L 12.625 1.625 L 12.25 2 L 11 2 L 10.875 1.75 L 10.375 1.625 L 8.875 1.625 L 8.375 1 L 8 1 L 8 " +
+        "0.75 L 7.5 0.5 L 7.5 0.25 L 7.25 0.125 Z M 17.375 6.625 L 17 6.875 L 17 7.375 L 17.25 7.625 L 17.625 7.625 L " +
+        "18 7.5 L 18 6.875 Z M 25.5 6.625 L 24.75 7 L 24.75 7.375 L 25.25 7.75 L 25.125 8 L 26.375 8 L 27.125 8 L " +
+        "27.125 6.875 L 26.375 6.625 Z M 22.25 8.25 L 21.5 9.125 L 21.5 10 L 21.75 10.25 L 21.75 10.625 L 23 10.625 L " +
+        "23.5 10.375 L 23.5 10 L 23.875 9.75 L 23.875 9.25 L 23.25 8.5 Z M 8.25 9 L 9 9 L 9 9.5 L 8.25 9.75 L 7.875 " +
+        "10.25 L 7.875 10.625 L 7.375 11 L 7 11 L 7 11.375 L 6.5 11.5 L 6.5 11.125 L 6.75 11.125 L 6.625 10.625 L " +
+        "7.125 10.5 L 7.375 10 L 8 9.625 Z M 27.375 9 L 27.125 9.125 L 27.125 9.625 L 27.625 9.875 L 27.625 10.75 L " +
+        "28 11 L 28 11.25 L 27.5 11 L 27.25 11.875 L 28 11.875 L 27.875 12.875 L 28.5 12.75 L 29.625 13.25 L 30 " +
+        "13.625 L 29.875 14 L 30.375 14 L 30.5 13.75 L 30.625 13.875 L 31.125 13.875 L 31.125 12.625 L 30.75 12.5 L " +
+        "30.875 12.875 L 30.625 12.875 L 30.375 12.625 L 30.5 12.25 L 30.125 12.25 L 30 12 L 29.75 12 L 29.75 12.25 L " +
+        "30 12.375 L 30 12.625 L 29.75 12.625 L 29.5 12.375 L 29.625 11.875 L 29.125 11.25 L 29 10.125 L 28.75 10.125 " +
+        "L 28.75 9.75 L 28.375 9.25 L 28.125 9.25 L 28 9 Z M 11.375 9.25 L 11.125 9.375 L 11.125 9.625 L 11.375 9.75 " +
+        "L 11.25 10.125 L 11.625 10.625 L 11.125 10.875 L 11.125 11.25 L 11.5 11.5 L 11.625 12.125 L 12.75 12.25 L 13 " +
+        "11.875 L 14 11.375 L 14 10.75 L 13 10.75 L 12.875 10.5 L 12.625 10.5 L 12.375 10 L 12 10 L 11.625 9.25 Z M " +
+        "18.25 11.125 L 18.25 11.625 L 18.5 11.875 L 18.875 11.875 L 19.125 11.5 L 18.875 11.5 L 18.875 11.25 Z M " +
+        "21.5 11.125 L 21.125 11.375 L 21.125 11.75 L 21.375 12 L 21.75 12 L 22.125 11.875 L 22.125 11.25 Z M 18.5 " +
+        "13.125 L 18.125 13.375 L 18 14.125 L 18.375 14.25 L 18.25 14 L 18.5 14 L 18.625 14.25 L 18.375 14.375 L " +
+        "18.375 14.625 L 18.875 14.75 L 19 15.125 L 19.5 15.25 L 19.875 15.625 L 19.75 16 L 20 16 L 20.875 15.75 L " +
+        "21.125 15 L 20.875 15 L 20.625 14.625 L 19.625 14.125 L 19.125 14.125 L 18.875 13.75 L 18.875 13.25 Z M " +
+        "23.625 14.125 L 23.25 14.375 L 23.25 14.625 L 23 14.625 L 23.125 15.375 L 23.625 15.5 L 23.75 15.125 L 24.25 " +
+        "15.125 L 24.25 14.75 L 24 14.75 L 24 14.25 Z M 25.375 14.125 L 25.375 14.75 L 26.125 14.875 L 26.125 15.125 " +
+        "L 25.375 15 L 25.75 15.875 L 26 16 L 26.375 16 L 26.5 15.75 L 27 15.625 L 27.125 14.75 L 26.75 14.5 L 26 " +
+        "14.5 L 25.875 14.25 Z M 21.375 15.125 L 21.375 15.625 L 21.875 15.875 L 22.125 15.75 L 22.125 15.5 Z M 1.875 " +
+        "16.125 L 1.25 16.375 L 1.125 16.75 L 1.375 17 L 1.75 17 L 2 17.5 L 2.5 17.25 L 2.625 17.625 L 3.75 17.625 L " +
+        "3.5 17.375 L 3.5 17.125 L 3.75 17.125 L 3.875 17.5 L 4.625 17.75 L 5.5 17.75 L 5.5 17.5 L 5.75 17.375 L 5.5 " +
+        "17 L 5 17 L 4.75 16.625 L 4.25 16.375 L 3.875 16.375 L 3.75 16.75 L 3.125 17 L 3 16.375 L 2.5 16.5 Z M 28.5 " +
+        "16.125 L 28.125 16.375 L 28.125 16.625 L 28.375 17 L 28.75 17 L 29.125 16.875 L 29.125 16.25 Z M 13.375 " +
+        "16.25 L 13.125 16.375 L 13.125 16.625 L 13.375 16.875 L 13.75 16.875 L 14 16.5 Z M 9.5 17.125 L 9.125 17.375 " +
+        "L 9 18 L 9.375 18 L 9.375 18.25 L 9.625 18.25 L 10.125 18.75 L 10.5 18.75 L 11 18.125 L 11 17.75 L 10.625 " +
+        "17.25 L 10.125 17.375 L 10.375 17.875 L 10 18 L 10 17.5 Z",
+    ];
+
+    /// <summary>
+    /// Lieux de Hoenn communs à Rubis, Saphir et Émeraude, placés sur la grille de la carte de Rubis / Saphir (celle de
+    /// <c>sRegionMap_MapSectionLayout</c> de pokeemerald, décalée d'une case à droite et de deux en bas) : villes, routes et
+    /// chenaux en bandes qui n'empiètent jamais les uns sur les autres, pastilles des donjons des routes. Les villes de deux
+    /// cases du modèle (Mérouville, Lavandia, Poivressel, Nénucrique, Algatia, Éternara) sont un carré de 1,3 posé là où
+    /// leurs routes passent par son milieu. Le haut de la Route 115 tourne jusqu'à la Route 114, au Site Météore.
+    /// </summary>
+    private static readonly CompletionMapZone[] HoennZones =
+    [
+        Route(101, V(5, 12, 13)),
+        Route(102, H(3, 5, 11)),
+        Route(103, V(5, 10 + Band, 11), H(5 + Band, 9 + Band - Gap, 10)),
+        Route(104, V(1, 8, 11 + E), H(1 + Band, 2.1, 11)) with { LabelY = 10.6 }, // le Bois Clémenti au-dessus
+        Sea(105, V(1, 11 + E + Gap, 15 + Band - Gap)),
+        Sea(106, H(1 + Band, 3 + E, 15), V(3, 15 + Band, 16)),
+        Sea(107, H(4, 7, 16)),
+        Sea(108, H(7 + Gap, 9 + Band - Gap, 16)) with { LabelX = 8.55 }, // l'Épave à gauche
+        Sea(109, V(9, 13, 16 + E)),
+        Route(110, V(9, 9, 12)),
+        Route(111, V(9, 2 + Band, 8)),
+        Route(112, H(7, 9 + Band - Gap, 5), V(8, 3, 5 + Band)) with { LabelX = 8.5, LabelY = 5.5 }, // jusqu'au Mont Chimnée
+        Route(113, H(5, 9 + Band - Gap, 2)),
+        Route(114, H(2 + Band, 4, 2), V(2, 2 + Band, 4 + E)),
+        Route(115, V(1, 4 + Band, 7), H(1 + Band, 2 + Band - Gap, 4)), // tourne vers la Route 114, au Site Météore
+        Route(116, H(2, 5 + E, 7)),
+        Route(117, H(6, 9, 8)),
+        Route(118, H(10, 13, 8)),
+        Route(119, H(12 + Band, 13, 2), V(12, 2 + Band, 8 + Band - Gap)),
+        Route(120, H(14, 14 + E, 2), V(14, 2 + Band, 5 + E)) with { LabelY = 4.47 }, // entre ses deux pastilles
+        Route(121, H(14 + E + Gap, 19.5, 5)) with { LabelX = 16 }, // le Parc Safari à droite
+        Sea(122, V(17, 5 + E + Gap, 8 + Band - Gap)) with { LabelY = 6.45 }, // le Mont Mémoria en dessous
+        Route(123, H(13 + Gap, 17 + E, 8)),
+        Sea(124, H(20.5, 24 + E, 5), V(24, 5 + Band, 7 + E), H(24 + Band, 25.5, 7)),
+        Sea(125, V(25.5, 5, 7)) with { LabelY = 6.25 }, // la Grotte Tréfonds au bout
+        Sea(126, V(22, 5 + E + Gap, 9), H(23, 25.5 + Band - Gap, 9)),
+        Sea(127, V(25.5, 8, 11 + Band - Gap)),
+        Sea(128, H(25.5 + Band, 28, 11)) with { LabelX = 27.2 }, // la Caverne Fondmer à gauche
+        Sea(129, H(25 + Gap, 26.5 + E, 12), V(26.5, 11 + E + Gap, 12 + Band)),
+        Sea(130, H(22 + Gap, 25, 12)),
+        Sea(131, H(19, 22, 12)),
+        Sea(132, H(16 + Gap, 18, 12)),
+        Sea(133, H(13 + Gap, 16, 12)),
+        Sea(134, H(10, 13, 12)),
+        Town(Autequia, 4, 2, 1, Side.Above),
+        Town(Cimetronelle, 13, 2, 1.3, Side.Above),
+        Town(Vermilava, 6, 5, 1, Side.Left),
+        Town(Nenucrique, 19.5, 5, 1.3, Side.Above),
+        Town(Merouville, 1, 7, 1.3, Side.AboveRight),
+        Town(Algatia, 25.5, 7, 1.3, Side.Right),
+        Town(Vergazon, 5, 8, 1, Side.Left),
+        Town(Lavandia, 9, 8, 1.3, Side.AboveRight),
+        Town(Atalanopolis, 22, 9, 1.3, Side.Below),
+        Town(Clementi, 2.1, 11, 1.3, Side.Above, "start"), // un dixième de case à droite : son nom ne touche pas la Route 104
+        Town(Rosyeres, 5, 11, 1, Side.Right),
+        Town(Eternara, 28, 11, 1.3, Side.Above),
+        Town(Poivressel, 9, 12, 1.3, Side.Left),
+        Town(Pacifiville, 18, 12, 1, Side.Above),
+        Town(BourgEnVol, 5, 13, 1, Side.Below),
+        Town(Myokara, 3, 16, 1, Side.Below),
+        Spot("Bois Clémenti", 1.5, 9.4, Side.Right),
+        Spot("Grotte Island", 1.5, 14.4, Side.Below),
+        Spot("Grotte Granite", 3.3, 15.5, Side.Right),
+        Spot("Épave", 7.55, 16.5, Side.Above),
+        Spot("New Lavandia", 9.5, 9.62, Side.Right),
+        Spot("Ruines Désert", 9.5, 6.6, Side.Left),
+        Spot("Mont Chimnée", 8.5, 3.4, Side.Left),
+        Spot("Chemin Ardent", 8.5, 4.45, Side.Left),
+        Spot(SentierSinuroc, 7.5, 5.5, Side.Below, "start"),
+        Spot("Site Météore", 2.5, 4.4, Side.Right),
+        Spot("Tunnel Mérazon", 5.44, 7.5, Side.Right), // au bout de la Route 116, au-dessus de Vergazon
+        Spot("Grotte Zénith", 14.5, 3.55, Side.Right),
+        Spot("Tombeau Antique", 14.5, 5.4, Side.Left),
+        Spot("Parc Safari", 17.5, 5.5, Side.Above),
+        Spot("Mont Mémoria", 17.5, 7.25, Side.Right),
+        Spot("Grotte Tréfonds", 26, 5.36, Side.Above),
+        Spot("Caverne Fondmer", 26.2, 11.5, Side.Left),
+        Spot("Pilier Céleste", 19.7, 12.5, Side.Below, "start"),
+        Spot("Route Victoire", 28.5, 9.6, Side.Above), // à côté d'Éternara (choix de l'utilisateur), sans route
+        Spot("Île du Sud", 13.5, 16.5, Side.Above), // dans la mer, comme sur le modèle
+    ];
+
+    /// <summary>
+    /// Hoenn de Rubis et Saphir : la forme de la carte de Hoenn de Rubis / Saphir (modèle de l'utilisateur, le 2026-12-06),
+    /// montrée en entier, de la case 0 à 32 et de 0 à 19. Les lieux communs aux trois jeux (<see cref="HoennZones"/>) ;
+    /// dans un lieu : les fonds marins dans leur chenal, le Ferry à Poivressel, la Planque (Aqua ou Magma selon le jeu, la
+    /// même carte) à Nénucrique, la Grotte Origine à Atalanopolis. Le Chenal 122 n'a aucun objectif.
+    /// </summary>
+    public static readonly CompletionMap Hoenn = new("Hoenn", 0, 0, 32, 19, HoennLand, HoennZones,
+        [
+            ("Fond marin (Chenal 124)", "Chenal 124"),
+            ("Fond marin (Chenal 126)", "Chenal 126"),
+            ("Fond marin (Chenal 127)", "Chenal 127"),
+            ("Fond marin (Chenal 128)", "Chenal 128"),
+            ("Ferry", Poivressel),
+            ("Planque", Nenucrique),
+            ("Planque Magma", Nenucrique),
+            ("Grotte Origine", Atalanopolis),
+        ]);
+
+    /// <summary>
+    /// Hoenn d'Émeraude : le même dessin que <see cref="Hoenn"/>, avec les lieux d'Émeraude seulement (choix de
+    /// l'utilisateur : une carte, deux versions) : la Zone de Combat (sur l'île que l'utilisateur a encadrée sur le
+    /// modèle ; la Grotte Atelier dedans), la Tour Mirage (Route 111), la Grotte Terra (Route 118) et la Grotte Marine
+    /// (Chenal 129), qui changent de route dans le jeu, et les îles des distributions, alignées dans un coin de mer. La
+    /// Planque Magma est au Sentier Sinuroc, la Planque Aqua à Nénucrique.
+    /// </summary>
+    public static readonly CompletionMap EmeraldHoenn = Hoenn with
+    {
+        Zones =
+        [
+            .. HoennZones,
+            Spot("Tour Mirage", 9.5, 3.4, Side.Right),
+            Spot("Grotte Terra", 10.75, 8.5, Side.Below, "start"),
+            Spot("Grotte Marine", 25.55, 12.5, Side.Below),
+            Spot(ZoneDeCombat, 23.6, 14.7, Side.Above), // l'île encadrée par l'utilisateur sur le modèle
+            Spot("Roc Nombri", 28.4, 18.3, Side.Above),
+            Spot("Île Lointaine", 29.4, 18.3, Side.Above),
+            Spot("Île Aurore", 30.4, 18.3, Side.Above),
+        ],
+        Inside =
+        [
+            ("Fond marin (Chenal 124)", "Chenal 124"),
+            ("Fond marin (Chenal 126)", "Chenal 126"),
+            ("Fond marin (Chenal 127)", "Chenal 127"),
+            ("Fond marin (Chenal 128)", "Chenal 128"),
+            ("Ferry", Poivressel),
+            ("Planque Aqua", Nenucrique),
+            ("Planque Magma", SentierSinuroc),
+            ("Grotte Atelier", ZoneDeCombat),
+        ],
+    };
+
     /// <summary>
     /// Cartes du jeu, dans l'ordre des boutons : Kanto pour Rouge, Bleu et Jaune ; Johto puis Kanto pour Or, Argent et
-    /// Cristal ; aucune pour les autres.
+    /// Cristal ; Hoenn pour Rubis, Saphir et Émeraude (deux versions) ; aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
         LivingDexGame.Red or LivingDexGame.Blue or LivingDexGame.Yellow => [Kanto],
         LivingDexGame.Gold or LivingDexGame.Silver or LivingDexGame.Crystal => [Johto, Gen2Kanto],
+        LivingDexGame.Ruby or LivingDexGame.Sapphire => [Hoenn],
+        LivingDexGame.Emerald => [EmeraldHoenn],
         _ => [],
     };
 
@@ -485,11 +690,13 @@ public static partial class CompletionMaps
 
     /// <summary>
     /// Natures d'une étape écrites dans sa précision, qui ne sont pas des sous-lieux (1re et 2e générations : la Fratrie des
-    /// sept jours, des dresseurs qui changent avec le jour, reste avec le lieu).
+    /// sept jours, des dresseurs qui changent avec le jour, reste avec le lieu ; 3e génération : les Maîtres des capacités,
+    /// les billets des distributions, les épreuves de la Maison des Pièges).
     /// </summary>
     private static readonly HashSet<string> Kinds = ["caché", "cachés", "cadeau", "échange", "au choix", "premier combat",
         "second combat", "œuf", "distribution", "le vendredi", "chromatique", "errant dans Johto", "GS Ball",
-        "Fratrie des sept jours"];
+        "Fratrie des sept jours", "fossile", "errant dans Hoenn", "Maître des capacités", "femme du Maître des Baies",
+        "Ticket Éon", "Ticket Mystique", "Ticket Aurora", "Vieille Carte", .. Enumerable.Range(1, 7).Select(n => $"épreuve {n}")];
 
     /// <summary>
     /// Sous-lieu et nature d'une précision : « sous-sol 2, caché » → (sous-sol 2, caché) ; « cadeau » → (rien, cadeau) ;

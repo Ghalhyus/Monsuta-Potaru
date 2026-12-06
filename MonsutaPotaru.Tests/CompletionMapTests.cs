@@ -5,8 +5,8 @@ using MonsutaPotaru.Services;
 namespace MonsutaPotaru.Tests;
 
 /// <summary>
-/// Cartes des complétions : Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal. Lieux, formes, couleurs,
-/// étapes d'un lieu, adresses.
+/// Cartes des complétions : Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis, Saphir
+/// et Émeraude. Lieux, formes, couleurs, étapes d'un lieu, adresses.
 /// </summary>
 public sealed class CompletionMapTests
 {
@@ -16,6 +16,8 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Kanto)] = CompletionMaps.Kanto,
         [nameof(CompletionMaps.Johto)] = CompletionMaps.Johto,
         [nameof(CompletionMaps.Gen2Kanto)] = CompletionMaps.Gen2Kanto,
+        [nameof(CompletionMaps.Hoenn)] = CompletionMaps.Hoenn,
+        [nameof(CompletionMaps.EmeraldHoenn)] = CompletionMaps.EmeraldHoenn,
     };
 
     public static TheoryData<string> MapNames => [.. Maps.Keys];
@@ -75,6 +77,55 @@ public sealed class CompletionMapTests
         Assert.Contains(kanto.Zones, z => z.Zone == "Plateau Indigo");
     }
 
+    [Theory]
+    [InlineData(nameof(Gen3CompletionData.RubySapphire))]
+    [InlineData(nameof(Gen3CompletionData.Emerald))]
+    public void Hoenn_HasEveryPlaceOfTheTables_OnTheMapOrInsideAPlaceOfIt(string table)
+    {
+        var emerald = table == nameof(Gen3CompletionData.Emerald);
+        var (rows, map) = emerald ? (Gen3CompletionData.Emerald, CompletionMaps.EmeraldHoenn) : (Gen3CompletionData.RubySapphire, CompletionMaps.Hoenn);
+        var onMap = map.Zones.Select(z => z.Zone).ToList();
+        var inside = map.Inside.Select(i => i.Zone).ToList();
+        Assert.Equal(onMap.Count, onMap.Distinct().Count());
+        Assert.Empty(inside.Intersect(onMap));
+        Assert.Empty(rows.Select(r => r.Zone).Distinct().Except(onMap).Except(inside));
+        // 16 villes, 34 routes et chenaux (101 à 134)
+        Assert.Equal(16, map.Zones.Count(z => z.Shape == CompletionMapShape.Town));
+        Assert.Equal(Enumerable.Range(101, 34), map.Zones.Where(z => z.Shape == CompletionMapShape.Route).Select(z => int.Parse(z.Label, CultureInfo.InvariantCulture)).Order());
+        Assert.Equal("Chenal 105", map.Zones.Single(z => z.Label == "105").Zone); // les routes de mer
+        Assert.Equal("Route 110", map.Zones.Single(z => z.Label == "110").Zone);
+        // Sans objectif : le Chenal 122 seulement (le Mont Mémoria, dessus, a sa pastille)
+        Assert.Equal(["Chenal 122"], onMap.Except(rows.Select(r => map.Parent(r.Zone))));
+        // Les fonds marins dans leur chenal ; la Planque Magma à Nénucrique en Rubis et Saphir, au Sentier Sinuroc en Émeraude
+        Assert.Equal("Chenal 126", map.Parent("Fond marin (Chenal 126)"));
+        Assert.Equal(emerald ? "Sentier Sinuroc" : "Nénucrique", map.Parent("Planque Magma"));
+        Assert.Equal(emerald, onMap.Contains("Zone de Combat"));
+        Assert.Equal(emerald, onMap.Contains("Tour Mirage"));
+        if (emerald)
+            Assert.Equal("Zone de Combat", map.Parent("Grotte Atelier"));
+        // Même dessin, même nom (?carte=hoenn)
+        Assert.Equal(("Hoenn", 0, 0, 32, 19), (map.Name, map.Left, map.Top, map.Width, map.Height));
+        Assert.Same(CompletionMaps.Hoenn.Land, map.Land);
+    }
+
+    [Fact]
+    public void ZoneSteps_OfEmerald_ThePlacesInsideAfterTheirRouteOrSpot()
+    {
+        var steps = Gen3CompletionData.Emerald.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)).ToList();
+        var map = CompletionMaps.EmeraldHoenn;
+        // Le Chenal 128 : ses étapes, puis celles de son fond marin, une catégorie
+        var route = CompletionMaps.ZoneSteps(map, steps, "Chenal 128");
+        Assert.Equal("Fond marin (Chenal 128)", route[^1].Zone);
+        Assert.Equal("Chenal 128", route[0].Zone);
+        // Le Sentier Sinuroc : la Planque Magma après lui, étages dans l'ordre (rez-de-chaussée, puis 3e étage)
+        var pass = CompletionMaps.ZoneSteps(map, steps, "Sentier Sinuroc").Where(s => s.Zone == "Planque Magma")
+            .Select(s => CompletionMaps.SplitDetail(s.Detail).Place).Distinct().ToList();
+        Assert.True(pass.IndexOf("rez-de-chaussée") < pass.IndexOf("3e étage"), string.Join(", ", pass));
+        // La Maison des Pièges : un sous-lieu, ses épreuves des natures
+        var trickHouse = CompletionMaps.ZoneSteps(map, steps, "Route 110").Where(s => s.Zone == "Maison des Pièges").ToList();
+        Assert.Equal(Enumerable.Range(1, 7).Select(n => $"épreuve {n}"), trickHouse.Select(s => s.Detail).Distinct());
+    }
+
     [Fact]
     public void For_KantoForRedBlueAndYellow_JohtoThenKantoForGoldSilverAndCrystal()
     {
@@ -82,6 +133,10 @@ public sealed class CompletionMapTests
             Assert.Same(CompletionMaps.Kanto, Assert.Single(CompletionMaps.For(game)));
         foreach (var game in new[] { LivingDexGame.Gold, LivingDexGame.Silver, LivingDexGame.Crystal })
             Assert.Equal([CompletionMaps.Johto, CompletionMaps.Gen2Kanto], CompletionMaps.For(game));
+        Assert.Same(CompletionMaps.Hoenn, Assert.Single(CompletionMaps.For(LivingDexGame.Ruby)));
+        Assert.Same(CompletionMaps.Hoenn, Assert.Single(CompletionMaps.For(LivingDexGame.Sapphire)));
+        Assert.Same(CompletionMaps.EmeraldHoenn, Assert.Single(CompletionMaps.For(LivingDexGame.Emerald)));
+        Assert.Empty(CompletionMaps.For(LivingDexGame.FireRed));
         Assert.Empty(CompletionMaps.For(LivingDexGame.HeartGold));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
@@ -199,6 +254,8 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Kanto)] = ["Route 25"], // la maison de Léo, au bout
         [nameof(CompletionMaps.Johto)] = ["Route 26"], // vers Kanto, par le haut
         [nameof(CompletionMaps.Gen2Kanto)] = ["Route 25"],
+        [nameof(CompletionMaps.Hoenn)] = [],
+        [nameof(CompletionMaps.EmeraldHoenn)] = [],
     };
 
     [Theory]
@@ -292,7 +349,32 @@ public sealed class CompletionMapTests
             ["Mont Sélénite"] = "Route 3", ["Souterrain"] = "Route 5", ["Grotte"] = "Route 10", ["Îles Écume"] = "Route 20",
             ["Centrale"] = null, // à côté de la Route 10, comme en 1re génération (même grille)
         },
+        [nameof(CompletionMaps.Hoenn)] = HoennSpots(),
+        [nameof(CompletionMaps.EmeraldHoenn)] = HoennSpots(("Tour Mirage", "Route 111"), ("Grotte Terra", "Route 118"),
+            ("Grotte Marine", "Chenal 129"), ("Zone de Combat", null), ("Roc Nombri", null), ("Île Lointaine", null),
+            ("Île Aurore", null)),
     };
+
+    /// <summary>
+    /// Pastilles de Hoenn : celles de Rubis et Saphir, plus celles d'Émeraude (<paramref name="more"/>). Sans route : la
+    /// Route Victoire, à côté d'Éternara (choix de l'utilisateur), et les îles dans la mer.
+    /// </summary>
+    private static Dictionary<string, string?> HoennSpots(params (string Spot, string? Route)[] more)
+    {
+        var spots = new Dictionary<string, string?>
+        {
+            ["Bois Clémenti"] = "Route 104", ["Grotte Island"] = "Chenal 105", ["Grotte Granite"] = "Chenal 106",
+            ["Épave"] = "Chenal 108", ["New Lavandia"] = "Route 110", ["Ruines Désert"] = "Route 111",
+            ["Mont Chimnée"] = "Route 112", ["Chemin Ardent"] = "Route 112", ["Sentier Sinuroc"] = "Route 112",
+            ["Site Météore"] = "Route 114", ["Tunnel Mérazon"] = "Route 116", ["Grotte Zénith"] = "Route 120",
+            ["Tombeau Antique"] = "Route 120", ["Parc Safari"] = "Route 121", ["Mont Mémoria"] = "Chenal 122",
+            ["Grotte Tréfonds"] = "Chenal 125", ["Caverne Fondmer"] = "Chenal 128", ["Pilier Céleste"] = "Chenal 131",
+            ["Route Victoire"] = null, ["Île du Sud"] = null,
+        };
+        foreach (var (spot, route) in more)
+            spots[spot] = route;
+        return spots;
+    }
 
     [Theory]
     [MemberData(nameof(MapNames))]
@@ -446,6 +528,13 @@ public sealed class CompletionMapTests
     [InlineData("chromatique", "Argenta", "chromatique")]
     [InlineData("errant dans Johto", "Argenta", "errant dans Johto")]
     [InlineData("Fratrie des sept jours", "Argenta", "Fratrie des sept jours")]
+    [InlineData("Devon SARL, fossile", "Devon SARL", "fossile")] // 3e génération
+    [InlineData("errant dans Hoenn", "Argenta", "errant dans Hoenn")]
+    [InlineData("Maître des capacités", "Argenta", "Maître des capacités")]
+    [InlineData("femme du Maître des Baies", "Argenta", "femme du Maître des Baies")]
+    [InlineData("Ticket Éon", "Argenta", "Ticket Éon")]
+    [InlineData("Maison des Pièges, épreuve 7", "Maison des Pièges", "épreuve 7")]
+    [InlineData("maison de Pierre Rochard, cadeau", "Maison de Pierre Rochard", "cadeau")]
     public void ZoneSteps_TheKindOfAStepStaysItsDetail(string detail, string subPlace, string? kind)
     {
         var step = Assert.Single(CompletionMaps.ZoneSteps(CompletionMaps.Kanto, [Step("Argenta", detail)], "Argenta"));

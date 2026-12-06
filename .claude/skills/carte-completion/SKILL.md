@@ -75,6 +75,13 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    `Left`, `Top`, `Width`, `Height` : la partie montrée. Une case de croisement est à une seule route. Relever les
    positions sur des morceaux agrandis de l'image avec la grille des cases dessinée par-dessus ; une demi-case
    (`Town`, `H`, `V` prennent des nombres à virgule) quand une route de mer ou une ville côtière tombe sinon sur la côte.
+   Hoenn, trois essais (fiche, « Carte de Hoenn ») : l'utilisateur veut une **côte précise au pixel** et **les
+   proportions du modèle** (carte montrée en entier, rien de coupé) ; une image petite ou compressée ne suffit pas :
+   demander tout de suite la plus grande image nette possible. Carte d'un jeu de pret : le tableau
+   `src/data/region_map/region_map_layout.h` de pokeemerald (`curl` sur GitHub) donne la case exacte de chaque lieu.
+   Méthode qui a marché : écrire les lieux, puis les dessiner par-dessus l'image agrandie (petit script Python qui lit
+   les appels `Route`, `Town`, `Spot` en texte) et corriger ce qui s'écarte des routes et des villes du modèle.
+   Routes de mer de Hoenn : `Sea(n, …)` (« Chenal n ») ; un lieu `Inside` peut avoir une route ou une pastille pour parent.
 4. **Tests** (copier ceux de Kanto pour la région) : tous les lieux des tables sur la carte ou dans `Inside`, formes dans
    la carte, routes sans chevauchement, pastilles au milieu de leur route sans rien toucher, noms des villes collés et
    libres, statuts, `ZoneSteps`, adresses. Les messages d'échec nomment la collision (« Le nom de Safrania couvre

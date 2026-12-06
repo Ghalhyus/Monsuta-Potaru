@@ -845,6 +845,56 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   pages : `Map_SecondGeneration_…` (`argent.sav`). Vérifié dans le navigateur sur `argent.sav` (1 280 × 900 et
   2 293 × 960) ; Or et Cristal seulement par les tests.
 
+## Carte de Hoenn (Rubis, Saphir, Émeraude, 2026-12-05)
+- **Une carte, deux versions** (choix de l'utilisateur) : `CompletionMaps.Hoenn` (Rubis, Saphir) et
+  `CompletionMaps.EmeraldHoenn` (`Hoenn with { Zones, Inside }`), même nom (`?carte=hoenn`), même dessin. Émeraude a en
+  plus : la **Zone de Combat** (pastille au milieu de l'île encadrée en rouge par l'utilisateur sur le modèle ; la Grotte Atelier dedans), la **Tour
+  Mirage** (Route 111), la **Grotte Terra** (Route 118) et la **Grotte Marine** (Chenal 129) (dans le jeu, elles changent
+  de route : place fixe choisie par l'utilisateur), et les îles des distributions (**Roc Nombri, Île Lointaine, Île
+  Aurore**), trois pastilles alignées dans la mer en bas à droite, sous l'île d'Éternara (choix de l'utilisateur). La **Planque Magma**
+  est dans Nénucrique en Rubis / Saphir (la Planque du repaire, Électrode compris), dans le **Sentier Sinuroc** en
+  Émeraude ; la Planque Aqua d'Émeraude et la Planque de Rubis / Saphir dans Nénucrique.
+- **Modèle : la carte de Hoenn de Rubis / Saphir** (2026-12-06, troisième essai ; image de l'utilisateur, hors dépôt,
+  crédit dans le README) : la carte du jeu entière, 256 × 160 pixels en cases de 8 pixels (32 × 20 cases), agrandie à
+  2000 × 1241 en WebP avec un **trait fin autour de chaque pixel d'origine**, le cadre « HOENN » en haut à droite et un
+  cadre rouge ajouté par l'utilisateur autour de l'île de la Zone de Combat. Ses cases sont celles de
+  `sRegionMap_MapSectionLayout` de pokeemerald (`src/data/region_map/region_map_layout.h`, 28 × 15), décalées d'une
+  case à droite et de deux en bas, sans autre décalage : une case de la carte = 8 pixels d'origine. Essais d'avant :
+  l'écran de la carte d'Émeraude (2026-12-05, « moyen » : 240 pixels de large seulement, l'île d'Éternara coupée à
+  droite, côte simplifiée à 0,9 pixel), puis la carte du PokéNav de Rubis Oméga / Saphir Alpha (320 × 210 compressée,
+  « pas assez précis » : côte et proportions). **Côte** (`HoennLand`) retracée par `outils/completion_gen3_carte.py` :
+  traits de la grille retrouvés (creux fins de la luminosité moyenne des lignes et des colonnes : le pas n'est pas
+  constant, 7 à 9 pixels), milieu de chaque pixel d'origine ; mer (bleus : rayé, routes de mer, sombre autour
+  d'Atalanopolis ; le cadre « HOENN » aussi), terre (verts, ocre, beige), incertain (rouge et blanc des icônes, gris de
+  leur bord, bleu plus sombre des icônes des petites villes, cadre rouge), qui prend l'avis de ses voisins
+  (`completion_gen2_carte.settle`) ; petites eaux fermées comblées ; image prolongée de 8 pixels (bords recopiés) ;
+  **simplifiée à 1 pixel** (à 0,5, les marches des pixels se voyaient trop : l'utilisateur l'a demandée « un peu
+  lissée » ; elles deviennent des diagonales). Vérifiée en rastérisant le chemin sur l'image (310 pixels d'écart sur
+  40 960, le long des côtes en marches ; 32 à 0,5). **Montrée en entier** : de la case 0
+  à 32 et de 0 à 19 (proportions du modèle ; avant, recadrée de 1 à 18 et coupée à 30).
+- **Villes** : les villes de deux cases du modèle (Mérouville, Lavandia, Poivressel, Nénucrique, Algatia, Éternara) sont un
+  carré de 1,3 posé là où leurs routes passent par son milieu (Nénucrique et Algatia en demi-case) ; **Clémenti-Ville un
+  dixième de case à droite** (x = 2,1 : son nom, aligné sur le bord gauche du carré, touchait sinon la Route 104 ; le
+  2026-12-05, elle avait été décalée d'une case entière). Routes de mer : `Sea(n, …)`, nommées « Chenal n », numéro écrit
+  dessus. Les zones de mer du modèle (Chenaux 124, 126, 127) deviennent des bandes : le 124 de Nénucrique à Algatia (en
+  Z), le 126 descend du 124 à Atalanopolis puis va au 127, le 125 monte d'Algatia à la Grotte Tréfonds ; le 129 remonte
+  au 128.
+- **Pastilles** : Bois Clémenti (104), Grotte Island (105), Grotte Granite (106), Épave (108), New Lavandia (110),
+  Ruines Désert (111), Sentier Sinuroc, Mont Chimnée et Chemin Ardent (Route 112, qui monte vers le Mont Chimnée), Site
+  Météore (114), Tunnel Mérazon (bout de la 116, au-dessus de Vergazon), Grotte Zénith et Tombeau Antique (120), Parc
+  Safari (121), Mont Mémoria (Chenal 122, gris : aucun objectif), Grotte Tréfonds (125), Caverne Fondmer (128), Pilier
+  Céleste (131) ; **sans route** : Route Victoire, à côté d'Éternara (choix de l'utilisateur), Île du Sud (dans la mer,
+  comme sur le modèle). Le haut de la Route 115 tourne jusqu'au bord de la Route 114, à côté du Site Météore (avant, il s'arrêtait dans le vide : correction de l'utilisateur).
+- **Dans un lieu** (`Inside`) : fonds marins dans leur chenal (une catégorie après les étapes du chenal ; le parent
+  n'est donc pas toujours une ville), Ferry à Poivressel, Grotte Origine à Atalanopolis, plus les planques et la Grotte
+  Atelier (voir plus haut).
+- **Natures** ajoutées à `Kinds` : fossile, errant dans Hoenn, Maître des capacités, femme du Maître des Baies, les
+  billets (Ticket Éon, Mystique, Aurora, Vieille Carte), « épreuve 1 » à « épreuve 7 » (Maison des Pièges : sous-lieu).
+- Tests : `Hoenn_HasEveryPlaceOfTheTables_OnTheMapOrInsideAPlaceOfIt`, `ZoneSteps_OfEmerald_…`, les théories `Maps_…`
+  (les deux versions) ; pages : `Map_ThirdGeneration_…` (`rubis.sav`). Vérifié dans le navigateur sur `rubis.sav`
+  (1 280 × 900 et 2 293 × 960) ; la version d'Émeraude vue en passant la complétion de test à Émeraude dans la base de
+  test (sauvegarde illisible : tout en gris), sans vraie sauvegarde d'Émeraude ni de Saphir.
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1077,7 +1127,8 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   les descriptions (licence du modpack), en français quand le modpack ou le mod les traduit, sinon en anglais. Tables
   relevées sur All the Mons 2.1.0 : une quête ou un succès ajouté par une mise à jour est ignoré jusqu'au prochain relevé.
 - **Cartes** : Kanto pour Rouge, Bleu et Jaune ; **Johto et Kanto** pour Or, Argent et Cristal (deux boutons, une carte
-  ouverte à la fois) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  ouverte à la fois) ; **Hoenn** pour Rubis, Saphir et Émeraude (une carte, deux versions : les lieux d'Émeraude en plus
+  pour Émeraude ; routes de mer nommées « Chenal ») ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,
@@ -1086,7 +1137,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   seulement, jamais le Pokédex, étapes rangées par sous-lieu (étages dans l'ordre de la visite), la nature (« caché »,
   « cadeau ») restant à côté de l'étape, puis, pour une ville, une catégorie par donjon ou bâtiment (Sylphe SARL dans
   Safrania), qui n'est pas sur la carte (ses étapes comptent dans la couleur de la ville). Un bâtiment à étages écrit dans
-  la précision (« Tour Radio, 2e étage ») : ses étages à la suite, en montant.
+  la précision (« Tour Radio, 2e étage ») : ses étages à la suite, en montant. En Hoenn, un lieu peut aussi être dans une
+  route ou une pastille (fonds marins dans leur chenal, Planque Magma d'Émeraude dans le Sentier Sinuroc, Grotte Atelier
+  dans la Zone de Combat) ; quelques pastilles sans route : la Route Victoire, à côté d'Éternara, et les îles.
 - **Lieux repliables** (toutes les complétions, sauf le Pokédex qui garde sa grille d'images) : chaque lieu (chapitre ou
   onglet pour All the Mons) est une ligne repliée au départ, avec son avancement et sa barre ; un clic la déplie
   (`?ouverts=0,5`, rangs des lieux de la section, vidé au changement de section) ; **Tout déplier / Tout replier** ; un

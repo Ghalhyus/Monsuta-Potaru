@@ -384,6 +384,39 @@ public sealed class CompletionPagesTests : PageTestContext
         Assert.Equal("Tour Ferraille", ecruteak.FindAll(".completion-chapter-toggle span:last-child")[^1].TextContent);
     }
 
+    [Fact]
+    public async Task Map_ThirdGeneration_Hoenn_ChenalsAndPlacesInside()
+    {
+        var saveId = await StoreReal("sacha", "rubis.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Ruby)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Hoenn", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Hoenn");
+        Assert.Contains("carte=hoenn", Navigation.Uri);
+
+        // 34 routes et chenaux, 16 villes, 20 pastilles ; le Chenal 122 seul sans objectif (le Mont Mémoria a sa pastille)
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        Assert.Equal("Carte de Hoenn", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(70, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Chenal 122 : rien à faire"], map.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Contains("carte=hoenn&lieu=chenal-128", MapZone(map, "Chenal 128").GetAttribute("href"));
+        Assert.Equal("128", MapZone(map, "Chenal 128").QuerySelector("text")!.TextContent);
+        Assert.Throws<InvalidOperationException>(() => MapZone(map, "Zone de Combat")); // Émeraude seulement
+        Assert.Contains("done", MapZone(map, "Route 101").ClassList); // rubis.sav : le premier Pokémon reçu, rien d'autre
+        Assert.Contains("low", MapZone(map, "Mérouville").ClassList);
+
+        // Nénucrique, ses objets : la ville, puis la Planque, une catégorie, ses sous-sols dans l'ordre
+        Navigation.NavigateTo($"completion/{id}?carte=hoenn&lieu=nenucrique&section=objets");
+        var lilycove = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        lilycove.WaitForText("Nénucrique");
+        Assert.Contains("selected", MapZone(lilycove, "Nénucrique").ClassList);
+        var places = lilycove.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).ToList();
+        Assert.Equal("Nénucrique", places[0]);
+        Assert.Equal("Planque", places[^1]);
+    }
+
     /// <summary>Noms des jeux des cartes, dans l'ordre affiché.</summary>
     private static List<string> CardGames(IRenderedComponent<CompletionList> cut) =>
         [.. cut.FindAll(".livingdex-card strong").Select(s => s.TextContent)];
