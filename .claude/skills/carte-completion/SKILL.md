@@ -85,6 +85,10 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    **Jeu désassemblé par pret** (Rouge Feu / Vert Feuille, 2026-12-06) : mieux qu'une image, redessiner la carte du jeu
    au pixel près depuis `graphics/region_map` (tuiles `region_map.png`, palettes `.pal`, tilemaps `.bin`) : demander
    l'accord de télécharger ces fichiers (noms et tailles), hors dépôt ; `outils/completion_rfvf_carte.py` le fait.
+   4e génération (Sinnoh, 2026-12-06) : pokeplatinum a la carte zoomée (`res/graphics/town_map/`, tilemaps NSCR en blocs
+   d'écran de 32 × 32, tuiles sur 4 bits) et **la case de chaque lieu** (`res/town_map/town_map_data.json`, `blocks`) ;
+   `outils/completion_gen4_carte.py` (fiche, « Carte de Sinnoh »). Montrer la disposition en **aperçu SVG** (côte, routes,
+   villes, pastilles nommées) envoyé à l'utilisateur avant son « go ».
    Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
    disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :
    `Trail(nom, …)` (bandes sans texte). Nom de carte au pluriel : `CompletionMap.Title` (« Carte des Îles Sevii »).

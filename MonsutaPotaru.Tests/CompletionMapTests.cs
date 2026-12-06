@@ -20,6 +20,8 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.EmeraldHoenn)] = CompletionMaps.EmeraldHoenn,
         [nameof(CompletionMaps.FireRedKanto)] = CompletionMaps.FireRedKanto,
         [nameof(CompletionMaps.Sevii)] = CompletionMaps.Sevii,
+        [nameof(CompletionMaps.Sinnoh)] = CompletionMaps.Sinnoh,
+        [nameof(CompletionMaps.PlatinumSinnoh)] = CompletionMaps.PlatinumSinnoh,
     };
 
     public static TheoryData<string> MapNames => [.. Maps.Keys];
@@ -141,12 +143,66 @@ public sealed class CompletionMapTests
         Assert.Equal(("Îles Sevii", 0, 0, 25, 21), (sevii.Name, sevii.Left, sevii.Top, sevii.Width, sevii.Height));
     }
 
+    [Theory]
+    [InlineData(nameof(Gen4CompletionData.DiamondPearl))]
+    [InlineData(nameof(Gen4CompletionData.Platinum))]
+    public void Sinnoh_HasEveryPlaceOfTheTables_OnTheMapOrInsideAPlaceOfIt(string table)
+    {
+        var platinum = table == nameof(Gen4CompletionData.Platinum);
+        var (rows, map) = platinum ? (Gen4CompletionData.Platinum, CompletionMaps.PlatinumSinnoh) : (Gen4CompletionData.DiamondPearl, CompletionMaps.Sinnoh);
+        var onMap = map.Zones.Select(z => z.Zone).ToList();
+        var inside = map.Inside.Select(i => i.Zone).ToList();
+        Assert.Equal(onMap.Count, onMap.Distinct().Count());
+        Assert.Empty(inside.Intersect(onMap));
+        Assert.All(map.Inside, i => Assert.Contains(i.Parent, onMap)); // dans un lieu de la carte
+        Assert.Empty(rows.Select(r => r.Zone).Distinct().Except(onMap).Except(inside));
+        // Chaque lieu de la carte a des objectifs ; aucun lieu de la carte n'est d'un autre jeu
+        Assert.Empty(onMap.Except(rows.Select(r => map.Parent(r.Zone))));
+        // 18 villes (la Ligue Pokémon et les trois Aires de la Zone de Combat comprises), Routes 201 à 230 dont 4 chenaux
+        Assert.Equal(18, map.Zones.Count(z => z.Shape == CompletionMapShape.Town));
+        Assert.Equal(Enumerable.Range(201, 30), map.Zones.Where(z => z.Shape == CompletionMapShape.Route && z.Label.Length > 0).Select(z => int.Parse(z.Label, CultureInfo.InvariantCulture)).Order());
+        // Le Mont Couronné : un chemin sans numéro (demande de l'utilisateur), pas une pastille
+        Assert.Equal(("", CompletionMapShape.Route), map.Zones.Where(z => z.Zone == "Mont Couronné").Select(z => (z.Label, z.Shape)).Single());
+        Assert.Equal(["Chenal 220", "Chenal 223", "Chenal 226", "Chenal 230"], map.Zones.Where(z => z.Zone.StartsWith("Chenal", StringComparison.Ordinal)).Select(z => z.Zone));
+        // Les rives dans leur lac, les errants de Platine à Vestigion (choix de l'utilisateur), le Monde Distorsion dans le
+        // Mont Couronné
+        Assert.Equal("Lac Courage", map.Parent("Rive Lac Courage"));
+        Assert.Equal("Lac Courage", map.Parent("Restaurant"));
+        Assert.Equal("Mont Couronné", map.Parent("Colonnes Lances"));
+        Assert.Equal(platinum ? "Vestigion" : "Sinnoh", map.Parent("Sinnoh"));
+        Assert.Equal(platinum ? "Mont Couronné" : "Monde Distorsion", map.Parent("Monde Distorsion"));
+        Assert.Equal(!platinum, onMap.Contains("Grotte Retour"));
+        Assert.Equal(platinum, onMap.Contains("Paradis Fleuri"));
+        // Même dessin, même nom (?carte=sinnoh)
+        Assert.Equal(("Sinnoh", 0, 5, 30, 25), (map.Name, map.Left, map.Top, map.Width, map.Height));
+        Assert.Same(CompletionMaps.Sinnoh.Land, map.Land);
+    }
+
+    [Fact]
+    public void ZoneSteps_OfPlatinum_TheRoamersInEterna_TheLostTowerOnRoute209()
+    {
+        var steps = Gen4CompletionData.Platinum.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)).ToList();
+        var map = CompletionMaps.PlatinumSinnoh;
+        // Vestigion : la ville, puis ses bâtiments et les errants, une catégorie chacun, dans l'ordre de la carte
+        var eterna = CompletionMaps.ZoneSteps(map, steps, "Vestigion").Select(s => s.Zone).Distinct().ToList();
+        Assert.Equal(["Boutique de Vélo", "Bâtiment Galaxie de Vestigion", "Sinnoh"], eterna.Where(z => map.Inside.Any(i => i.Zone == z)));
+        Assert.Equal("errant, après la Ligue", CompletionMaps.ZoneSteps(map, steps, "Vestigion").First(s => s.Zone == "Sinnoh").Detail);
+        // Route 209 : la Tour Perdue, un sous-lieu, la Clé de Voûte une nature ; les étages en montant
+        var route = CompletionMaps.ZoneSteps(map, steps, "Route 209");
+        Assert.Equal("Clé de Voûte", route.Single(s => s.Zone == "Tour Perdue").Detail);
+        var floors = route.Select(s => s.Zone).Distinct().ToList();
+        Assert.True(floors.IndexOf("1er étage") < floors.IndexOf("4e étage"), string.Join(", ", floors));
+        // Les œufs d'Armand et de Cynthia : des natures, pas des sous-lieux
+        Assert.Equal((null, "œuf, Armand"), CompletionMaps.SplitDetail("œuf, Armand"));
+    }
+
     [Fact]
     public void Title_DeKanto_DesIlesSevii()
     {
         Assert.Equal("Carte de Kanto", CompletionMaps.FireRedKanto.Title);
         Assert.Equal("Carte des Îles Sevii", CompletionMaps.Sevii.Title);
         Assert.Equal("Carte de Hoenn", CompletionMaps.Hoenn.Title);
+        Assert.Equal("Carte de Sinnoh", CompletionMaps.PlatinumSinnoh.Title);
     }
 
     [Fact]
@@ -179,6 +235,9 @@ public sealed class CompletionMapTests
         Assert.Same(CompletionMaps.EmeraldHoenn, Assert.Single(CompletionMaps.For(LivingDexGame.Emerald)));
         foreach (var game in new[] { LivingDexGame.FireRed, LivingDexGame.LeafGreen })
             Assert.Equal([CompletionMaps.FireRedKanto, CompletionMaps.Sevii], CompletionMaps.For(game));
+        Assert.Same(CompletionMaps.Sinnoh, Assert.Single(CompletionMaps.For(LivingDexGame.Diamond)));
+        Assert.Same(CompletionMaps.Sinnoh, Assert.Single(CompletionMaps.For(LivingDexGame.Pearl)));
+        Assert.Same(CompletionMaps.PlatinumSinnoh, Assert.Single(CompletionMaps.For(LivingDexGame.Platinum)));
         Assert.Empty(CompletionMaps.For(LivingDexGame.HeartGold));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
@@ -307,6 +366,9 @@ public sealed class CompletionMapTests
         // Les bouts des îles : plage, cap, port, labyrinthe, pilier, îlot, vallée, tour, ruines (aux deux bouts)
         [nameof(CompletionMaps.Sevii)] = ["Plage Trésor", "Cap Falaise", "Chemin Île 3", "Labyrinthe d'O", "Mémorial",
             "Île du Lointain", "Vallée Ruine", "Tour Dresseurs (extérieur)", "Ruines Tanoby", "Ruines Tanoby"],
+        // Le Parc des Amis, le chemin du Paradis Fleuri
+        [nameof(CompletionMaps.Sinnoh)] = ["Route 221", "Route 224"],
+        [nameof(CompletionMaps.PlatinumSinnoh)] = ["Route 221", "Route 224"],
     };
 
     [Theory]
@@ -416,7 +478,30 @@ public sealed class CompletionMapTests
             ["Grotte Perdue"] = "Camp de Vacances", ["Entrepôt"] = "Pré de l'Île 5", ["Forbuissons"] = "Chemin Vert",
             ["Roc Nombri"] = null, ["Île Aurore"] = null, // des îles seules, dans la mer
         },
+        [nameof(CompletionMaps.Sinnoh)] = SinnohSpots(("Grotte Ruinemaniac", "Route 214"), ("Grotte Retour", "Route 214")),
+        [nameof(CompletionMaps.PlatinumSinnoh)] = SinnohSpots(("Tunnel Ruinemaniac", "Route 214"), ("Ruines Iceberg", "Route 217"),
+            ("Ruines Pic Roche", "Route 228"), ("Île Nouvellune", null), ("Paradis Fleuri", null)),
     };
+
+    /// <summary>
+    /// Pastilles de Sinnoh : celles des trois jeux, plus celles de Diamant et Perle ou de Platine (<paramref name="more"/>).
+    /// Sans route : les îles, dans la mer.
+    /// </summary>
+    private static Dictionary<string, string?> SinnohSpots(params (string Spot, string? Route)[] more)
+    {
+        var spots = new Dictionary<string, string?>
+        {
+            ["Lac Vérité"] = "Route 201", ["Entrée Charbourg"] = "Route 203", ["Chemin Rocheux"] = "Route 204",
+            ["Forge Fuego"] = "Route 205", ["Forêt Vestigion"] = "Route 205", ["Les Éoliennes"] = "Route 205",
+            ["Grotte Revêche"] = "Route 206", ["Café"] = "Route 210",
+            ["Manoir Pokémon"] = "Route 212", ["Grand Lac"] = "Route 213", ["Lac Courage"] = "Route 214",
+            ["Lac Savoir"] = "Route 217", ["Route Victoire"] = "Chenal 223", ["Mont Abrupt"] = "Route 227",
+            ["Île de Fer"] = null, ["Île Pleine Lune"] = null,
+        };
+        foreach (var (spot, route) in more)
+            spots[spot] = route;
+        return spots;
+    }
 
     /// <summary>
     /// Pastilles de Hoenn : celles de Rubis et Saphir, plus celles d'Émeraude (<paramref name="more"/>). Sans route : la

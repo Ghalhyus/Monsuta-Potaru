@@ -936,6 +936,60 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   (`rouge-feu.sav`). Vérifié dans le navigateur sur `rouge-feu.sav` (1 280 × 900 et 2 293 × 960 : la carte des îles,
   plus haute que large, dépasse un peu de l'écran à cette taille) ; Vert Feuille seulement par les tests.
 
+## Carte de Sinnoh (Diamant, Perle, Platine, 2026-12-06)
+- **Une carte, deux versions** (choix de l'utilisateur) : `CompletionMaps.Sinnoh` (Diamant, Perle) et
+  `CompletionMaps.PlatinumSinnoh` (`Sinnoh with { Zones, Inside }`), même nom (`?carte=sinnoh`), même dessin. Diamant /
+  Perle en plus : Grotte Ruinemaniac et Grotte Retour (pastilles de la Route 214), Féli-Télé (Féli-Cité), Centre
+  Commercial de Voilaroc ; Platine en plus : Tunnel Ruinemaniac (Route 214), Ruines Iceberg (Route 217), Ruines Pic Roche
+  (Route 228), Île Nouvellune et Paradis Fleuri (îles sans route) ; dans un lieu : Monde Distorsion (Mont Couronné),
+  Ruines de Fer (Île de Fer), Bâtiment Galaxie de Vestigion et « Sinnoh » (Artikodin, Électhor, Sulfura errants, lâchés par
+  le Prof. Chen : choix de l'utilisateur) dans Vestigion.
+- **Modèle : la carte du jeu de Platine, redessinée d'après pret/pokeplatinum** (téléchargée hors dépôt avec l'accord de
+  l'utilisateur ; crédit dans le README). La carte zoomée de l'écran du bas : `res/graphics/town_map/`
+  `bottom_screen_map_tiles.png` (tuiles en niveaux de gris sur **4 bits** : indices 0 à 15, la palette ne sert pas),
+  `bottom_screen_region_bg_tilemap.NSCR` (la terre, 512 × 512 pixels, 64 × 64 tuiles en **quatre blocs d'écran de 32 × 32**
+  ; en-tête NSCR de 36 octets), `bottom_screen_region_map_tilemap.NSCR` (le calque des lieux du jeu, aligné sur la terre :
+  `graphics.c` fait défiler les deux calques ensemble) ; îles cachées (Île Pleine Lune, Île Nouvellune, Paradis Fleuri) :
+  `hidden_location_bottom_screen.NSCR`, recopiée aux rectangles de `ShowHiddenLocation` (`src/applications/town_map/graphics.c`).
+  **Place de chaque lieu** : `res/town_map/town_map_data.json`, `blocks` (la case `(x, z)` de chaque lieu ou bâtiment du
+  jeu, avec son nom anglais : `route_201`, `jubilife_tv`…) ; la case `(x, z)` occupe les pixels `(16x + 16, 16z + 8)` de la
+  carte zoomée (relevé sur le calque des lieux : la Route 217 en colonne 9, le Mont Couronné en colonne 12) : c'est la
+  case `(x, z)` de la carte, sans décalage. L'écran du haut (`top_screen_*`, 7 pixels par case) est plus petit : pas
+  utilisé. La matrice des cartes du jeu (le nom de chaque case au curseur) est dans la ROM, pas dans le dépôt.
+- **Côte** (`SinnohLand`) : `outils/completion_gen4_carte.py <dossier>` ; indices 11 (mer) et 14 (lacs) = eau, le reste
+  terre (0 et 7 plaine, 4 montagnes) ; petites eaux fermées comblées ; **les lacs restent des trous** (Vérité, Courage,
+  Savoir, l'étang de la Source Adieu) ; simplifiée à 2 pixels (16 pixels par case : le lissage de Hoenn en cases). Montrée
+  de la case 0 à 30 et de 5 à 30 (recadrée sur les lieux : la terre continue au-delà du bord).
+- **Villes** : un carré par ville sur sa case du jeu ; les villes de deux cases du jeu (Féli-Cité, Charbourg, Vestigion,
+  Unionpolis, Voilaroc, Verchamps, Rivamar, Aire de Combat) en carré de 1,3 là où leurs routes passent par son milieu ;
+  Floraville (deux cases en hauteur) en demi-case (y = 19,5) ; les trois Aires de la Zone de Combat et la Ligue Pokémon
+  sont des villes. Féli-Cité, des routes des quatre côtés : nom en coin (`BelowLeft`).
+- **Pastilles** : Lac Vérité (bout ouest de la 201), Entrée Charbourg (203 ; son nom remonté au-dessus des carrés de
+  Féli-Cité et de Charbourg, `with { LabelY = 22.55 }` : sinon il les couvre), Chemin Rocheux (204), Forge Fuego (bout d'un
+  embranchement de la 205), Forêt Vestigion et Les Éoliennes (205), Grotte Revêche (206), Café (210), Manoir
+  Pokémon (212), Grand Lac (213), Lac Courage (bout de la 214, la 213 repart dessous), Lac Savoir (217, nom à gauche de
+  Frimapic), Route Victoire (Chenal 223, sous la Ligue), Mont Abrupt (bout de la 227) ; **dans la mer** : Île de Fer, Île
+  Pleine Lune (et Île Nouvellune, Paradis Fleuri en Platine). Bouts de route sans rien (`DeadEnds`) : Route 221 (Parc
+  des Amis), Route 224 (vers le Paradis Fleuri). Chenaux : 220, 223, 226, 230.
+- **Mont Couronné : un chemin sans numéro** (`Trail`, comme aux Îles Sevii ; demande de l'utilisateur, d'après la carte du
+  jeu : d'abord une pastille entre les Routes 207 et 208, la Route 216 n'était alors reliée à rien), sur ses cases du
+  jeu : colonne 12 du bout de la Route 216 à la ligne 19, puis colonne 11 jusqu'aux Routes 207 et 208, qui s'arrêtent de
+  part et d'autre ; la Route 211 le traverse (deux bandes, coupées au bord du chemin).
+- **Dans un lieu** (`SinnohInside`) : rives des lacs dans leur lac, le Restaurant au Lac Courage, Vieux Château (Forêt
+  Vestigion), Colonnes Lances (Mont Couronné), École de Dresseurs (Féli-Cité), Mine Charbourg, Fleuriste et Pré Floraville
+  (Floraville), Boutique de Vélo (Vestigion), Ruines Bonville, Square Paisible (Unionpolis), QG Galaxie (Voilaroc), Grand
+  Marais (Verchamps), Temple Frimapic, Parc des Combats (Aire de Combat).
+- **Natures** ajoutées à `Kinds` : errant dans Sinnoh, « errant, après la Ligue », après la Ligue, « œuf, Armand »,
+  « œuf, Cynthia » (entières : sinon « œuf » devenait un sous-lieu), Clé de Voûte (la Tour Perdue reste un sous-lieu de
+  la Route 209), Gracidée, Orbe Platiné, avec Regigigas, Carte Membre, Lettre.
+- Méthode : aperçu SVG de la disposition (côte, routes, villes, pastilles avec leurs noms) envoyé à l'utilisateur avant
+  de coder (rastérisé aussi en PNG pour le juger soi-même : le navigateur ne capture pas un fichier local).
+- Tests : `Sinnoh_HasEveryPlaceOfTheTables_OnTheMapOrInsideAPlaceOfIt`, `ZoneSteps_OfPlatinum_…`, les théories `Maps_…`
+  (les deux versions) ; pages : `Map_FourthGeneration_…` (`perle.sav`). Vérifié dans le navigateur sur `perle.sav`
+  (1 280 × 900 et 2 293 × 960 : la carte, presque carrée, dépasse un peu de la hauteur de l'écran, comme celle des îles) ;
+  la version de Platine vue en passant la complétion de test à Platine dans la base de test (sauvegarde illisible : tout
+  en gris), sans sauvegarde de Platine ni de Diamant.
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1170,7 +1224,8 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
 - **Cartes** : Kanto pour Rouge, Bleu et Jaune ; **Johto et Kanto** pour Or, Argent et Cristal (deux boutons, une carte
   ouverte à la fois) ; **Hoenn** pour Rubis, Saphir et Émeraude (une carte, deux versions : les lieux d'Émeraude en plus
   pour Émeraude ; routes de mer nommées « Chenal ») ; **Kanto et les Îles Sevii** pour Rouge Feu et Vert Feuille (deux
-  boutons ; les îles des trois cartes du jeu réunies en une, chemins des îles sans numéro écrit) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  boutons ; les îles des trois cartes du jeu réunies en une, chemins des îles sans numéro écrit) ; **Sinnoh** pour
+  Diamant, Perle et Platine (une carte, deux versions, comme Hoenn ; lacs dans la terre ; le Mont Couronné, un chemin sans numéro) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,
@@ -1181,7 +1236,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   Safrania), qui n'est pas sur la carte (ses étapes comptent dans la couleur de la ville). Un bâtiment à étages écrit dans
   la précision (« Tour Radio, 2e étage ») : ses étages à la suite, en montant. En Hoenn, un lieu peut aussi être dans une
   route ou une pastille (fonds marins dans leur chenal, Planque Magma d'Émeraude dans le Sentier Sinuroc, Grotte Atelier
-  dans la Zone de Combat) ; quelques pastilles sans route : la Route Victoire, à côté d'Éternara, et les îles.
+  dans la Zone de Combat) ; quelques pastilles sans route : la Route Victoire, à côté d'Éternara, et les îles. En Sinnoh,
+  la rive d'un lac est dans son lac, le Vieux Château dans la Forêt Vestigion, les Colonnes Lances et le Monde
+  Distorsion dans le Mont Couronné, les oiseaux errants de Platine (« Sinnoh ») dans Vestigion.
 - **Lieux repliables** (toutes les complétions, sauf le Pokédex qui garde sa grille d'images) : chaque lieu (chapitre ou
   onglet pour All the Mons) est une ligne repliée au départ, avec son avancement et sa barre ; un clic la déplie
   (`?ouverts=0,5`, rangs des lieux de la section, vidé au changement de section) ; **Tout déplier / Tout replier** ; un

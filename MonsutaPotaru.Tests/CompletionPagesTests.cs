@@ -461,6 +461,42 @@ public sealed class CompletionPagesTests : PageTestContext
         Assert.Equal("Carmin sur Mer : 0 / 39 objectifs faits", MapZone(kanto, "Carmin sur Mer").GetAttribute("aria-label")); // L'Océane comprise
     }
 
+    [Fact]
+    public async Task Map_FourthGeneration_Sinnoh_PlacesInsideTheirTownOrLake()
+    {
+        var saveId = await StoreReal("sacha", "perle.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Pearl)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Sinnoh", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Sinnoh");
+        Assert.Contains("carte=sinnoh", Navigation.Uri);
+
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 30 routes et chenaux, le Mont Couronné (un chemin sans numéro), 18 villes, 18 pastilles (Diamant et Perle), tous avec des objectifs
+        Assert.Equal("Carte de Sinnoh", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(67, map.FindAll(".completion-map-zone").Count);
+        Assert.Empty(map.FindAll("g.completion-map-zone"));
+        Assert.Contains("carte=sinnoh&lieu=chenal-223", MapZone(map, "Chenal 223").GetAttribute("href"));
+        Assert.Equal("223", MapZone(map, "Chenal 223").QuerySelector("text")!.TextContent);
+        Assert.Throws<InvalidOperationException>(() => MapZone(map, "Paradis Fleuri")); // Platine seulement
+        // perle.sav : trois badges, la Route 205 finie, rien encore au Mont Couronné
+        Assert.Contains("done", MapZone(map, "Route 205").ClassList);
+        Assert.Contains("half", MapZone(map, "Vestigion").ClassList);
+        Assert.Contains("low", MapZone(map, "Mont Couronné").ClassList);
+        Assert.Contains("done", MapZone(map, "Café").ClassList);
+
+        // Le Lac Courage, ses dresseurs : le lac, puis le Restaurant, une catégorie
+        Navigation.NavigateTo($"completion/{id}?carte=sinnoh&lieu=lac-courage&section=dresseurs");
+        var valor = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        valor.WaitForText("Lac Courage");
+        Assert.Contains("selected", MapZone(valor, "Lac Courage").ClassList);
+        var places = valor.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).ToList();
+        Assert.Equal("Lac Courage", places[0]);
+        Assert.Equal("Restaurant", places[^1]);
+    }
+
     /// <summary>Noms des jeux des cartes, dans l'ordre affiché.</summary>
     private static List<string> CardGames(IRenderedComponent<CompletionList> cut) =>
         [.. cut.FindAll(".livingdex-card strong").Select(s => s.TextContent)];

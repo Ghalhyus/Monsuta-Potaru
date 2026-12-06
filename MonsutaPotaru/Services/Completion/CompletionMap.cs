@@ -68,7 +68,7 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 
 /// <summary>
 /// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis,
-/// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille) : chaque lieu des
+/// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh de Diamant, Perle et Platine) : chaque lieu des
 /// tables colorié selon son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui
 /// n'a pas de lieu).
 /// </summary>
@@ -780,10 +780,211 @@ public static partial class CompletionMaps
             ("Grotte de Glace", Ile4),
         ]);
 
+    private const string Bonaugure = "Bonaugure", Littorella = "Littorella", FeliCite = "Féli-Cité", Joliberges = "Joliberges";
+    private const string Charbourg = "Charbourg", Floraville = "Floraville", Vestigion = "Vestigion", Celestia = "Célestia";
+    private const string Bonville = "Bonville", Unionpolis = "Unionpolis", Voilaroc = "Voilaroc", Verchamps = "Verchamps";
+    private const string Frimapic = "Frimapic", AireDeCombat = "Aire de Combat", LacVerite = "Lac Vérité";
+    private const string LacCourage = "Lac Courage", LacSavoir = "Lac Savoir", ForetVestigion = "Forêt Vestigion";
+    private const string MontCouronne = "Mont Couronné", IleDeFer = "Île de Fer";
+
+    /// <summary>
+    /// Contour de Sinnoh : la terre de la carte zoomée du jeu (l'écran du bas de la Carte de Platine, 512 × 512 pixels, 16
+    /// pixels par case), redessinée au pixel près d'après pret/pokeplatinum, îles cachées comprises (Île Pleine Lune, Île
+    /// Nouvellune, Paradis Fleuri), par <c>outils/completion_gen4_carte.py</c>. Les lacs sont des trous (<c>evenodd</c>).
+    /// </summary>
+    private static readonly string[] SinnohLand =
+    [
+        // Généré par outils/completion_gen4_carte.py : le continent, la Zone de Combat, les îles, puis les lacs.
+        "M 6 -0.5 L 5.75 5.1875 L 5.4375 5.875 L 6.1875 9 L 5.9375 13.125 L 5.4375 13.5625 L 5.4375 14.9375 L 5 " +
+        "15.6875 L 5 16.4375 L 3.25 17.9375 L 3.25 18.5625 L 3.75 19.4375 L 3.75 19.9375 L 3.4375 20.4375 L 3.75 " +
+        "21.8125 L 3.3125 22.25 L 2.8125 22.5 L 1.8125 22.5 L 0.5 21.1875 L 0.5 20.875 L 0.0625 20.5 L 0.0625 20.1875 " +
+        "L -1 19.1875 L -1 28.0625 L 0.25 26.8125 L 0.5625 26.8125 L 1.0625 27.3125 L 1.0625 28.125 L 1.5625 28.5625 " +
+        "L 1.5625 29 L 2.25 29.3125 L 2.25 29.5625 L 1.875 29.875 L 2.5 30 L 3.375 28.9375 L 3.9375 28.9375 L 5.125 " +
+        "27.75 L 9.375 29.875 L 11.0625 31.5 L 14.875 31.5 L 16.6875 29.5625 L 19.375 26.8125 L 19.6875 26.8125 L " +
+        "23.5 24.875 L 25.5625 24.875 L 26.3125 25.5 L 27.5625 24.1875 L 27.875 24.1875 L 28.625 23.4375 L 28.625 " +
+        "23.125 L 26.8125 22.875 L 25.8125 23.0625 L 25 20.8125 L 24.3125 20.125 L 24.3125 19 L 25.0625 16.4375 L " +
+        "24.5625 16.3125 L 22.875 17.8125 L 21.875 17.8125 L 21 16.9375 L 21 16.25 L 20.1875 17 L 19.9375 17 L " +
+        "19.8125 16.5 L 20.3125 16.25 L 20 15.875 L 19.1875 15.625 L 19.4375 16.3125 L 19.0625 16.0625 L 18.625 " +
+        "16.125 L 18.25 15.5625 L 18.6875 15.3125 L 16.875 14.75 L 13.4375 9.8125 L 10 -0.5 Z M 19.5 -0.5 L 19.875 " +
+        "1.125 L 19.75 4.3125 L 19.25 5.1875 L 19.3125 5.8125 L 19.125 6.3125 L 19.375 7.875 L 18.5625 11 L 19.1875 " +
+        "13.5625 L 20.0625 14.4375 L 20.5 14.4375 L 20.6875 14.0625 L 20.6875 11.875 L 21.3125 11.3125 L 21.3125 " +
+        "10.625 L 22.25 9.6875 L 22.6875 9.6875 L 23.8125 10.8125 L 24.3125 11.75 L 24 13.6875 L 24.25 14.9375 L " +
+        "24.6875 15.625 L 24.875 15.625 L 25 15.25 L 25.3125 15.25 L 25.5625 14.9375 L 26.1875 14.6875 L 26.5625 " +
+        "14.3125 L 26.5625 14 L 26.25 13.75 L 25.625 12.5 L 24.9375 8.0625 L 24.9375 6.5 L 24.625 6.25 L 24.625 5.75 " +
+        "L 23.9375 5.125 L 22.625 2.375 L 22.4375 -0.5 Z M 28.625 5.5625 L 27.9375 5.875 L 27.5625 6.5625 L 27.5625 " +
+        "7.375 L 28.125 7.3125 L 29.25 6.1875 L 29.25 5.5625 Z M 9.25 6.3125 L 9.9375 6.3125 L 10.25 6.625 L 10.25 " +
+        "7.375 L 9.875 7.6875 L 8.875 7.6875 L 8.875 7 Z M 1.1875 7.5625 L 0.75 7.9375 L 0.75 8.6875 L 1 8.9375 L " +
+        "1.375 8.9375 L 1.6875 9.3125 L 2 9.3125 L 2.4375 9 L 2.4375 8.6875 L 1.75 7.5625 Z M 3.8125 7.5625 L 3.1875 " +
+        "8.4375 L 3.0625 9 L 3.375 9.3125 L 3.9375 9.1875 L 4.8125 8.6875 L 4.8125 7.9375 L 4.4375 7.5625 Z M 4.6875 " +
+        "11.5 L 4.4375 11.6875 L 4.625 11.875 L 4.875 11.6875 L 4.875 11.5 Z M 5.4375 11.6875 L 5.3125 11.9375 L 5.5 " +
+        "11.9375 L 5.625 11.6875 Z M 31 13.5625 L 29.8125 14.75 L 29.4375 14.75 L 28.0625 16.1875 L 27.625 16.1875 L " +
+        "27.3125 16.5625 L 26.625 16.5625 L 25.9375 17.25 L 25.9375 18.3125 L 26.125 18.4375 L 26.25 18.625 L 26.9375 " +
+        "18.625 L 27.5625 17.9375 L 28 17.9375 L 28.3125 17.5625 L 28.6875 17.5625 L 30.3125 15.875 L 31 15.5625 Z M " +
+        "3.1875 14.875 L 2.9375 15.0625 L 2.6875 16.375 L 3.5625 16.0625 L 4.375 15.375 L 4.375 15.1875 L 4.1875 15 Z " +
+        "M 20.5625 17.3125 L 20.875 17.3125 L 20.875 18 L 20.5 18.3125 L 20.1875 18.125 L 20.1875 17.6875 Z M 24.375 " +
+        "20.875 L 24.5625 20.9375 L 24.5625 21.75 L 24.25 22.125 L 24.0625 21.9375 L 24.0625 21.1875 Z M 21.1875 " +
+        "22.6875 L 21.875 22.6875 L 22.375 23.1875 L 22.375 23.5 L 22 23.8125 L 21.875 24.3125 L 21.1875 24.4375 L " +
+        "20.8125 24.0625 L 20.8125 23.0625 Z M 1.5625 25.375 L 2.25 25.375 L 2.875 26 L 2.875 26.8125 L 2.4375 27.125 " +
+        "L 1.875 27.125 L 1.125 26.75 L 1.125 25.8125 Z",
+    ];
+
+    /// <summary>
+    /// Lieux de Sinnoh communs à Diamant, Perle et Platine, chacun sur sa case du jeu (<c>town_map_data.json</c> de
+    /// pokeplatinum : une case de la carte = une case de la carte du jeu) : villes, routes et chenaux en bandes qui
+    /// n'empiètent jamais les uns sur les autres, pastilles des donjons des routes ; les villes de deux cases du jeu
+    /// (Féli-Cité, Charbourg, Vestigion, Unionpolis, Voilaroc, Verchamps, Rivamar, Aire de Combat) sont un carré de 1,3
+    /// posé là où leurs routes passent par son milieu. Le Mont Couronné est un chemin sans numéro sur ses cases du jeu
+    /// (demande de l'utilisateur : la Route 216 n'était reliée à rien), de la Route 216 aux Routes 207 et 208, la Route 211
+    /// le traversant ; les îles sont des pastilles dans la mer.
+    /// </summary>
+    private static readonly CompletionMapZone[] SinnohZones =
+    [
+        Route(201, H(2.1, 5, 26), V(3, 26 + Band, 27)), // du Lac Vérité à Littorella, Bonaugure en dessous
+        Route(202, V(5, 24, 26)),
+        Route(203, H(6, 9, 23)) with { LabelX = 6.85 }, // l'Entrée Charbourg à droite
+        Route(204, V(5, 20.5, 23)) with { LabelY = 21 }, // le Chemin Rocheux en dessous
+        // De Floraville aux Éoliennes, la Forge Fuego au bout de son embranchement, puis par la Forêt Vestigion à Vestigion
+        Route(205, H(6, 7.9, 19.5), V(6, 16 + Band, 19.5 + Band), H(5.1, 6 + Band, 18), H(6 + Band, 9, 16)),
+        Route(206, V(9, 17, 22 + Band - Gap)),
+        Route(207, V(9, 22 + Band, 23), H(9 + Band, 11 + Band - Gap, 22)),
+        Route(208, H(11 + E + Gap, 14, 22)),
+        Route(209, H(15, 17 + E, 22), V(17, 21, 22 + E)),
+        Route(210, H(15, 17 + E, 16), V(17, 16 + Band, 20)),
+        Route(211, H(10, 12 + Band - Gap, 16), H(12 + E + Gap, 14, 16)), // à travers le Mont Couronné
+        Route(212, V(14, 23, 26 + E), H(14 + Band, 18, 26)) with { LabelX = 16.1, LabelY = 26.5 }, // le Manoir Pokémon au-dessus
+        Route(213, H(19, 22 + E, 26), V(22, 23.9 + Gap, 26 + E)) with { LabelX = 20.2 }, // le Grand Lac à droite
+        Route(214, V(22, 19, 23.9)),
+        Route(215, H(17 + E + Gap, 22, 18)),
+        Route(216, H(9 + E + Gap, 12 + Band - Gap, 12)),
+        Route(217, V(9, 7 + Band, 12 + E), H(9 + Band, 11, 7)),
+        Route(218, H(2, 5, 23)),
+        Route(219, V(5, 27, 28 + E)),
+        Sea(220, H(5 + E + Gap, 7, 28)),
+        Route(221, H(7 + Gap, 9.3, 28)), // jusqu'au Parc des Amis
+        Route(222, H(22 + E + Gap, 26, 24)),
+        Sea(223, V(26, 18, 24)),
+        Route(224, H(27, 28 + E, 17), V(28, 14.6, 17 + Band)), // vers le Paradis Fleuri
+        Route(225, V(19, 10 + Band, 13), H(19 + Band, 20, 10)),
+        Sea(226, H(21, 24 + E, 10)),
+        Route(227, V(23, 7.1, 10 + Band - Gap)),
+        Route(228, V(24, 10 + E + Gap, 13 + Band - Gap)) with { LabelY = 12.55 }, // les Ruines Pic Roche au-dessus (Platine)
+        Route(229, H(24 + Gap, 25 + E, 13), V(25, 13 + Band, 14)),
+        Sea(230, H(20, 24, 13)),
+        // Le Mont Couronné, du bout de la Route 216 jusqu'aux Routes 207 et 208 : la colonne 12, puis la 11 (cases du jeu)
+        Trail(MontCouronne, V(12, 12 + Band, 19 + E), H(11 + Band, 12 + E, 19), V(11, 19 + Band, 22 + E)),
+        Town(Bonaugure, 3, 27, 1, Side.Below),
+        Town(Littorella, 5, 26, 1, Side.Right),
+        Town(FeliCite, 5, 23, 1.3, Side.BelowLeft), // des routes des quatre côtés
+        Town(Joliberges, 1, 23, 1, Side.Below),
+        Town(Charbourg, 9, 23, 1.3, Side.Below),
+        Town(Floraville, 5, 19.5, 1, Side.Left),
+        Town(Vestigion, 9, 16, 1.3, Side.Above),
+        Town(Celestia, 14, 16, 1, Side.Above),
+        Town(Bonville, 17, 20, 1, Side.Right),
+        Town(Unionpolis, 14, 22, 1.3, Side.Above),
+        Town(Voilaroc, 22, 18, 1.3, Side.Right),
+        Town(Verchamps, 18, 26, 1.3, Side.Below),
+        Town("Rivamar", 26, 24, 1.3, Side.Below),
+        Town(Ligue, 26, 17, 1, Side.Left),
+        Town(Frimapic, 11, 7, 1, Side.Right),
+        Town(AireDeCombat, 19, 13, 1.3, Side.Left),
+        Town("Aire de Survie", 20, 10, 1, Side.Above),
+        Town("Aire de Détente", 25, 14, 1, Side.Below),
+        Spot(LacVerite, 2.5, 26.5, Side.Left),
+        Spot("Entrée Charbourg", 8, 23.5, Side.Above) with { LabelY = 22.55 }, // au-dessus des carrés de Féli-Cité et de Charbourg
+        Spot("Chemin Rocheux", 5.5, 22.1, Side.Right),
+        Spot("Forge Fuego", 5.5, 18.5, Side.Left),
+        Spot(ForetVestigion, 6.5, 17.2, Side.Left),
+        Spot("Les Éoliennes", 7.5, 20, Side.Right),
+        Spot("Grotte Revêche", 9.5, 18.5, Side.Right),
+        Spot("Café", 17.5, 17.35, Side.Left),
+        Spot("Manoir Pokémon", 14.5, 24.5, Side.Right),
+        Spot("Grand Lac", 21.4, 26.5, Side.Below),
+        Spot(LacCourage, 22.5, 23.5, Side.Left),
+        Spot(LacSavoir, 10.3, 7.5, Side.Above, "end"), // son nom à gauche de Frimapic
+        Spot("Route Victoire", 26.5, 18.8, Side.Right),
+        Spot("Mont Abrupt", 23.5, 7.5, Side.Above),
+        Spot(IleDeFer, 3.5, 15.5, Side.Above), // dans la mer
+        Spot("Île Pleine Lune", 1.5, 8.5, Side.Above),
+    ];
+
+    /// <summary>
+    /// Sinnoh de Diamant et Perle : la carte du jeu de Platine (même dessin pour les trois jeux, choix de l'utilisateur :
+    /// une carte, deux versions), montrée de la case 0 à 30 et de 5 à 30 (recadrée sur les lieux). Les lieux communs aux
+    /// trois jeux (<see cref="SinnohZones"/>), la Grotte Ruinemaniac et la Grotte Retour (Route 214) ; dans un lieu : la
+    /// Rive de chaque lac dans son lac, le Vieux Château dans la Forêt Vestigion, les Colonnes Lances dans le Mont Couronné,
+    /// les bâtiments des villes dans leur ville.
+    /// </summary>
+    public static readonly CompletionMap Sinnoh = new("Sinnoh", 0, 5, 30, 25, SinnohLand,
+        [
+            .. SinnohZones,
+            Spot("Grotte Ruinemaniac", 22.5, 20, Side.Right),
+            Spot("Grotte Retour", 22.5, 22.6, Side.Right),
+        ],
+        [
+            .. SinnohInside(),
+            ("Féli-Télé", FeliCite),
+            ("Centre Commercial de Voilaroc", Voilaroc),
+        ]);
+
+    /// <summary>
+    /// Sinnoh de Platine : le même dessin que <see cref="Sinnoh"/>, avec les lieux de Platine seulement : le Tunnel
+    /// Ruinemaniac (Route 214), les ruines de Regigigas (Ruines Iceberg sur la Route 217, Ruines Pic Roche sur la Route 228,
+    /// Ruines de Fer dans l'Île de Fer), l'Île Nouvellune et le Paradis Fleuri (des îles, sans route) ; dans un lieu : le
+    /// Monde Distorsion dans le Mont Couronné, le Bâtiment Galaxie de Vestigion et les oiseaux légendaires errants
+    /// (« Sinnoh », lâchés par le Prof. Chen à Vestigion : choix de l'utilisateur) dans Vestigion.
+    /// </summary>
+    public static readonly CompletionMap PlatinumSinnoh = Sinnoh with
+    {
+        Zones =
+        [
+            .. SinnohZones,
+            Spot("Tunnel Ruinemaniac", 22.5, 20, Side.Right),
+            Spot("Ruines Iceberg", 9.5, 9, Side.Left),
+            Spot("Ruines Pic Roche", 24.5, 11.5, Side.Right),
+            Spot("Île Nouvellune", 4, 8.5, Side.Below),
+            Spot("Paradis Fleuri", 28.5, 6.5, Side.Left),
+        ],
+        Inside =
+        [
+            .. SinnohInside(),
+            ("Monde Distorsion", MontCouronne),
+            ("Ruines de Fer", IleDeFer),
+            ("Bâtiment Galaxie de Vestigion", Vestigion),
+            ("Sinnoh", Vestigion),
+        ],
+    };
+
+    /// <summary>
+    /// Lieux des tables de Diamant, Perle et Platine qui sont dans un autre : les rives des lacs dans leur lac, le Vieux
+    /// Château dans la Forêt Vestigion, les Colonnes Lances dans le Mont Couronné, le Restaurant au Lac Courage, les
+    /// bâtiments et jardins des villes dans leur ville (le Grand Marais à Verchamps, le Parc des Combats à l'Aire de Combat).
+    /// </summary>
+    private static (string Zone, string Parent)[] SinnohInside() =>
+    [
+        ("Rive Lac Vérité", LacVerite),
+        ("École de Dresseurs", FeliCite),
+        ("Mine Charbourg", Charbourg),
+        ("Fleuriste", Floraville),
+        ("Pré Floraville", Floraville),
+        ("Vieux Château", ForetVestigion),
+        ("Boutique de Vélo", Vestigion),
+        ("Colonnes Lances", MontCouronne),
+        ("Ruines Bonville", Bonville),
+        ("Square Paisible", Unionpolis),
+        ("QG Galaxie", Voilaroc),
+        ("Grand Marais", Verchamps),
+        ("Rive Lac Courage", LacCourage),
+        ("Restaurant", LacCourage),
+        ("Rive Lac Savoir", LacSavoir),
+        ("Temple Frimapic", Frimapic),
+        ("Parc des Combats", AireDeCombat),
+    ];
+
     /// <summary>
     /// Cartes du jeu, dans l'ordre des boutons : Kanto pour Rouge, Bleu et Jaune ; Johto puis Kanto pour Or, Argent et
     /// Cristal ; Hoenn pour Rubis, Saphir et Émeraude (deux versions) ; Kanto puis les Îles Sevii pour Rouge Feu et Vert
-    /// Feuille ; aucune pour les autres.
+    /// Feuille ; Sinnoh pour Diamant, Perle et Platine (deux versions) ; aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -792,6 +993,8 @@ public static partial class CompletionMaps
         LivingDexGame.Ruby or LivingDexGame.Sapphire => [Hoenn],
         LivingDexGame.Emerald => [EmeraldHoenn],
         LivingDexGame.FireRed or LivingDexGame.LeafGreen => [FireRedKanto, Sevii],
+        LivingDexGame.Diamond or LivingDexGame.Pearl => [Sinnoh],
+        LivingDexGame.Platinum => [PlatinumSinnoh],
         _ => [],
     };
 
@@ -851,13 +1054,16 @@ public static partial class CompletionMaps
     /// Natures d'une étape écrites dans sa précision, qui ne sont pas des sous-lieux (1re et 2e générations : la Fratrie des
     /// sept jours, des dresseurs qui changent avec le jour, reste avec le lieu ; 3e génération : les Maîtres des capacités,
     /// les billets des distributions, les épreuves de la Maison des Pièges, le Magicarpe acheté et le Vieil Ambre de Rouge
-    /// Feu et Vert Feuille).
+    /// Feu et Vert Feuille ; 4e génération : les errants, ce qui vient après la Ligue, les œufs donnés par Armand et
+    /// Cynthia, la Clé de Voûte, la Gracidée, l'Orbe Platiné, Regigigas, les distributions de Platine).
     /// </summary>
     private static readonly HashSet<string> Kinds = ["caché", "cachés", "cadeau", "échange", "au choix", "premier combat",
         "second combat", "œuf", "distribution", "le vendredi", "chromatique", "errant dans Johto", "GS Ball",
         "Fratrie des sept jours", "fossile", "errant dans Hoenn", "Maître des capacités", "femme du Maître des Baies",
         "Ticket Éon", "Ticket Mystique", "Ticket Aurora", "Vieille Carte", "acheté", "Vieil Ambre", "errant dans Kanto",
-        .. Enumerable.Range(1, 7).Select(n => $"épreuve {n}")];
+        .. Enumerable.Range(1, 7).Select(n => $"épreuve {n}"),
+        "errant dans Sinnoh", "errant, après la Ligue", "après la Ligue", "œuf, Armand", "œuf, Cynthia", "Clé de Voûte",
+        "Gracidée", "Orbe Platiné", "avec Regigigas", "Carte Membre", "Lettre"];
 
     /// <summary>
     /// Sous-lieu et nature d'une précision : « sous-sol 2, caché » → (sous-sol 2, caché) ; « cadeau » → (rien, cadeau) ;
