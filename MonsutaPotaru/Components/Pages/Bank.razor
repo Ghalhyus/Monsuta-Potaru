@@ -369,7 +369,7 @@
 
     /// <summary>
     /// Choix de la cible : « Stockage interne », ou une sauvegarde stockée vers laquelle la sauvegarde ouverte peut
-    /// transférer (7G → 8G, 8G → Écarlate / Violet). Seulement s'il y en a une ; bloqué tant que des modifications sont
+    /// transférer (7G → 8G ou Écarlate / Violet, 8G → Écarlate / Violet). Seulement s'il y en a une ; bloqué tant que des modifications sont
     /// en attente.
     /// </summary>
     private RenderFragment TargetChoice() => __builder =>
@@ -906,7 +906,7 @@
 
     /// <summary>
     /// Sauvegardes stockées proposées comme cible : celles des jeux où les Pokémon de la sauvegarde ouverte peuvent aller
-    /// (<see cref="GenerationTransfer.TargetVersions"/> : 8e génération depuis la 7e, Écarlate / Violet depuis la 8e),
+    /// (<see cref="GenerationTransfer.TargetVersions"/> : 8e génération et Écarlate / Violet depuis la 7e, Écarlate / Violet depuis la 8e),
     /// reconnues à leur nom de jeu ; aucune sinon.
     /// </summary>
     private List<StoredSaveInfo> TargetChoices()

@@ -11,13 +11,17 @@ namespace MonsutaPotaru.Services;
 /// <para>
 /// Pris en charge pour l'instant (<see cref="Routes"/>) : la 7e génération (Soleil, Lune, Ultra-Soleil, Ultra-Lune, par
 /// Pokémon Bank ; Let's Go Pikachu / Évoli) vers la 8e (Épée / Bouclier, Diamant Étincelant / Perle Scintillante,
-/// Légendes Arceus), et la 8e vers Écarlate / Violet. Les autres conversions restent celles de PKHeX seul, jusqu'à leur tour.
+/// Légendes Arceus) et vers Écarlate / Violet, et la 8e vers Écarlate / Violet. Les autres conversions restent celles de PKHeX seul, jusqu'à leur tour.
 /// </para>
 /// </summary>
 public static class GenerationTransfer
 {
-    /// <summary>Jeux de la 8e génération reliés à HOME : Épée / Bouclier, Légendes Arceus, Diamant Étincelant / Perle Scintillante.</summary>
-    private static readonly EntityContext[] Gen8Games = [EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b];
+    /// <summary>
+    /// Jeux d'arrivée depuis la 7e génération : la 8e (Épée / Bouclier, Légendes Arceus, Diamant Étincelant / Perle
+    /// Scintillante) et Écarlate / Violet.
+    /// </summary>
+    private static readonly EntityContext[] FromGen7 =
+        [EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9];
 
     /// <summary>
     /// Transferts pris en charge : contexte du jeu d'origine → contextes des jeux d'arrivée. Écarlate / Violet seulement en
@@ -25,8 +29,8 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
-        [EntityContext.Gen7] = Gen8Games,
-        [EntityContext.Gen7b] = Gen8Games,
+        [EntityContext.Gen7] = FromGen7,
+        [EntityContext.Gen7b] = FromGen7,
         [EntityContext.Gen8] = [EntityContext.Gen9],
         [EntityContext.Gen8a] = [EntityContext.Gen9],
         [EntityContext.Gen8b] = [EntityContext.Gen9],

@@ -33,7 +33,8 @@ avec 6 Pokémon, le 1er tenant une Super Repousse, le 2e des Restes ; Écarlate 
 `MONSUTA_POTARU_SWITCH_OUT=dossier dotnet test --filter WriteSwitchSamples` écrit `exemple-epee.sav`,
 `exemple-diamant-etincelant.sav`, `exemple-legendes-arceus.sav`, `exemple-ecarlate.sav` (ignorés par Git), et pour la
 7e génération `exemple-ultra-soleil.sav` (la vraie Ultra-Soleil, dresseur Cayt, 6 Pokémon légaux en tête de la boîte 1,
-le 1er tenant une Flûte Noire, absente de la 8e génération, le 2e des Restes) et `exemple-lets-go.sav` (6 Pokémon, sans
+le 1er tenant une Flûte Noire, absente de la 8e et de la 9e génération, le 2e des Restes ; Froussardine, absent
+d'Écarlate) et `exemple-lets-go.sav` (6 Pokémon, sans
 objet tenu : le jeu n'en a pas).
 
 **7e génération pour les transferts** (2026-12-06, même fichier) : `SwitchSaves.LetsGo()` (Let's Go vide : pied « BEEF »,

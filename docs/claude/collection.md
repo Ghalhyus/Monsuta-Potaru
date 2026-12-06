@@ -131,8 +131,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   Carte suivante (2026-12-06, « 7G ») : 7G → 8G d'abord (puis 7G → 9G, une génération cible à la fois, validée et
   commitée par l'utilisateur entre deux) ; sources Soleil, Lune, Ultra-Soleil, Ultra-Lune **et** Let's Go ; cibles les
   trois jeux de 8G (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus) ; un Pokémon jugé illégal
-  par PKHeX passe quand même (voir `pkhex.md`, région de la console 3DS).
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen8, Gen8a, Gen8b ;
+  par PKHeX passe quand même (voir `pkhex.md`, région de la console 3DS). 7G → 8G commité le 2026-12-06, puis 7G → 9G
+  (Écarlate / Violet, mêmes règles) ajouté le même jour.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen8, Gen8a, Gen8b, Gen9 ;
   Gen8, Gen8a, Gen8b → Gen9 (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Une nouvelle paire : une ligne dans
   `Routes` (et `TargetGames` pour une nouvelle cible), puis ses tests.
 - **Cible** : liste `#bank-target` en tête de la colonne du milieu, seulement si une sauvegarde stockée est d'un jeu où
@@ -199,7 +200,7 @@ ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionne
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
 sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **7e génération**
 (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go Pikachu / Évoli) vers la **8e** (Épée / Bouclier, Diamant Étincelant /
-Perle Scintillante, Légendes Arceus), et depuis la **8e** vers **Écarlate / Violet**. Un Pokémon y passe directement
+Perle Scintillante, Légendes Arceus) et vers **Écarlate / Violet**, et depuis la **8e** vers **Écarlate / Violet**. Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu
 cible partent (s'il n'en reste aucune, il prend ses attaques apprises par niveau). Son objet tenu le suit si le jeu

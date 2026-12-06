@@ -6,14 +6,14 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Transferts fait comme Pokémon HOME : de la 8e génération (Épée, Diamant Étincelant, Légendes Arceus) vers Écarlate /
-/// Violet, et de la 7e (Ultra-Soleil, Let's Go) vers la 8e. Le Pokémon arrive légal pour PKHeX (traceur HOME, dresseur
+/// Violet, et de la 7e (Ultra-Soleil, Let's Go) vers la 8e et vers Écarlate / Violet. Le Pokémon arrive légal pour PKHeX (traceur HOME, dresseur
 /// actuel). Retrait du stockage interne, sauvegarde cible de « Transfert » (objet tenu gardé ou rendu au sac), validation
 /// qui réécrit les deux sauvegardes. Sauvegardes fabriquées : <see cref="SwitchSaves"/>.
 /// </summary>
 public sealed class GenerationTransferTests : IDisposable
 {
     private const int SuperRepel = 76, Leftovers = 234, BlackFlute = 68;
-    private const ushort Chimchar = 390, Skwovet = 819, Pikachu = 25, Ponyta = 77, Rowlet = 722, Rattata = 19;
+    private const ushort Chimchar = 390, Skwovet = 819, Pikachu = 25, Ponyta = 77, Rowlet = 722, Rattata = 19, Wishiwashi = 746;
 
     private readonly TestDatabase _db = new("sacha", "ondine");
 
@@ -27,13 +27,14 @@ public sealed class GenerationTransferTests : IDisposable
         _ => (SwitchSaves.BrilliantDiamond(), Chimchar),
     };
 
-    /// <summary>Une sauvegarde de ce jeu : sources de la 7e génération, cibles de la 8e.</summary>
+    /// <summary>Une sauvegarde de ce jeu : sources de la 7e génération, cibles de la 8e et de la 9e.</summary>
     private static SaveFile Game(string game) => game switch
     {
         "Ultra-Soleil" => SwitchSaves.UltraSun(),
         "Let's Go" => SwitchSaves.LetsGo(),
         "Épée" => SwitchSaves.Sword(),
         "Diamant Étincelant" => SwitchSaves.BrilliantDiamond(),
+        "Écarlate" => SwitchSaves.Scarlet(),
         _ => SwitchSaves.Arceus(),
     };
 
@@ -58,7 +59,7 @@ public sealed class GenerationTransferTests : IDisposable
             ("exemple-epee.sav", SwitchSaves.Sword(), [819, 831, 821, 843, 133, 25]),
             ("exemple-diamant-etincelant.sav", SwitchSaves.BrilliantDiamond(), [390, 393, 387, 77, 396, 399]),
             ("exemple-legendes-arceus.sav", SwitchSaves.Arceus(), [25, 399, 403, 722, 155, 501]),
-            ("exemple-ultra-soleil.sav", SwitchSaves.UltraSun(), [25, 446, 722, 731, 133, 37]),
+            ("exemple-ultra-soleil.sav", SwitchSaves.UltraSun(), [25, 446, 722, 731, 133, 746]),
             ("exemple-lets-go.sav", SwitchSaves.LetsGo(), [25, 133, 1, 4, 7, 19]),
         };
         foreach (var (file, save, species) in samples)
@@ -210,7 +211,9 @@ public sealed class GenerationTransferTests : IDisposable
     [InlineData("Let's Go", "Épée")]
     [InlineData("Let's Go", "Diamant Étincelant")]
     [InlineData("Let's Go", "Légendes Arceus")]
-    public void Withdrawal_FromGen7IntoGen8_StaysLegal(string from, string to)
+    [InlineData("Ultra-Soleil", "Écarlate")]
+    [InlineData("Let's Go", "Écarlate")]
+    public void Withdrawal_FromGen7IntoNewerGame_StaysLegal(string from, string to)
     {
         var pk = SwitchSaves.Legal(Game(from), Pikachu);
         var target = Game(to);
@@ -251,13 +254,18 @@ public sealed class GenerationTransferTests : IDisposable
     }
 
     [Fact]
-    public void Withdrawal_IntoScarletFromUltraSun_NotYetLikeHome()
+    public void Withdrawal_FromUltraSunIntoScarlet_ItemAndSpeciesRules()
     {
-        // 7G → 9G viendra à son tour : en attendant, la conversion de PKHeX seule (sans traceur).
-        var converted = SaveSession.PrepareFor(SwitchSaves.Scarlet(), SwitchSaves.Legal(SwitchSaves.UltraSun(), Pikachu), out var error);
+        var us = SwitchSaves.UltraSun();
+        var kept = SaveSession.PrepareFor(SwitchSaves.Scarlet(), Holding(SwitchSaves.Legal(us, Pikachu), Leftovers), out var error);
+        Assert.True(kept is not null, error);
+        Assert.Equal(Leftovers, kept.HeldItem);
+        Assert.NotEqual(0ul, ((IHomeTrack)kept).Tracker);
 
-        Assert.True(converted is not null, error);
-        Assert.Equal(0ul, ((IHomeTrack)converted).Tracker);
+        Assert.Null(SaveSession.PrepareFor(SwitchSaves.Scarlet(), Holding(SwitchSaves.Legal(us, Pikachu), BlackFlute), out error));
+        Assert.Equal("Objet tenu absent de ce jeu : Flûte Noire.", error);
+        Assert.Null(SaveSession.PrepareFor(SwitchSaves.Scarlet(), SwitchSaves.Legal(us, Wishiwashi), out error));
+        Assert.Equal(SaveSession.SpeciesAbsentRefusal, error);
     }
 
     [Fact]
@@ -334,7 +342,9 @@ public sealed class GenerationTransferTests : IDisposable
     [InlineData("Let's Go", "Épée")]
     [InlineData("Let's Go", "Diamant Étincelant")]
     [InlineData("Let's Go", "Légendes Arceus")]
-    public void Transfer_FromGen7IntoGen8Box_Legal(string from, string to)
+    [InlineData("Ultra-Soleil", "Écarlate")]
+    [InlineData("Let's Go", "Écarlate")]
+    public void Transfer_FromGen7IntoNewerGameBox_Legal(string from, string to)
     {
         var source = Game(from);
         var session = OpenPair(source, Game(to), SwitchSaves.Legal(source, Pikachu));
@@ -457,11 +467,9 @@ public sealed class GenerationTransferTests : IDisposable
         Assert.False(scarlet.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.BrilliantDiamond(tid: 1)), "de", out error));
         Assert.Equal("Le transfert d'Écarlate vers Diamant Étincelant n'est pas encore possible.", error);
 
-        // 7G : vers la 8e génération seulement pour l'instant.
+        // 7G : pas entre jeux de la 7e génération.
         var ultraSun = new SaveSession();
         Assert.True(ultraSun.TryLoad(SwitchSaves.File(SwitchSaves.UltraSun()), "us", out error), error);
-        Assert.False(ultraSun.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Scarlet()), "ecarlate", out error));
-        Assert.Equal("Le transfert d'Ultra-Soleil vers Écarlate n'est pas encore possible.", error);
         Assert.False(ultraSun.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.LetsGo()), "lgpe", out error));
         Assert.Equal("Le transfert d'Ultra-Soleil vers Let's Go, Pikachu n'est pas encore possible.", error);
     }

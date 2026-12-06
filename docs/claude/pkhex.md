@@ -27,7 +27,7 @@ Pour les sacs, objets et CT : `inventaire.md`.
   alors illégal un Pokémon légal (`TransferTrackerMissing`, plus `TransferHandlerFlagRequired` tant qu'il n'est pas rangé
   dans une sauvegarde : `SetBoxSlotAtIndex` note le dresseur actuel). Pour 8G → Écarlate / Violet, `GenerationTransfer`
   pose le traceur et remet l'objet (voir `collection.md`, « Transfert entre générations ») ; de même pour 7G → 8G
-  (PK7 / PB7 → PK8, PB8, PA8, depuis le 2026-12-06). Ses **attaques** ne suivent pas de règle régulière : parfois seules les
+  et 7G → 9G (PK7 / PB7 → PK8, PB8, PA8, PK9, depuis le 2026-12-06). Ses **attaques** ne suivent pas de règle régulière : parfois seules les
   interdites partent (Rongourmand), parfois tout le jeu est remplacé par les dernières attaques apprises par niveau, même
   valides (Pikachu d'Épée perdait Vive-Attaque). `GenerationTransfer.KeepValidMoves` refait le tri : la validité de
   chaque attaque se lit dans `new LegalityAnalysis(pk).Info.Moves[i].Valid`, sur le Pokémon converti avec ses attaques

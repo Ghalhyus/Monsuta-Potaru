@@ -9,7 +9,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Page « Transfert », transfert entre générations : choix d'une sauvegarde cible à la place du stockage interne (Écarlate
-/// depuis la 8e génération, la 8e depuis la 7e), Pokémon glissés ou « Transférer (N) », Pokémon grisés,
+/// depuis la 8e génération, la 8e et Écarlate depuis la 7e), Pokémon glissés ou « Transférer (N) », Pokémon grisés,
 /// confirmation, validation qui réécrit les deux sauvegardes. Sauvegardes Switch fabriquées : <see cref="SwitchSaves"/>.
 /// </summary>
 public sealed class TransferPageTests : PageTestContext
@@ -71,7 +71,7 @@ public sealed class TransferPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task TargetChoice_FromUltraSun_TheThreeEighthGenerationGames()
+    public async Task TargetChoice_FromUltraSun_EighthGenerationGamesAndScarlet()
     {
         var us = SwitchSaves.UltraSun();
         us.SetBoxSlotAtIndex(SwitchSaves.Legal(us, 722), 0, 0); // Brindibou : absent de Diamant Étincelant
@@ -86,7 +86,7 @@ public sealed class TransferPageTests : PageTestContext
 
         var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToHashSet();
         Assert.Equal(["Stockage interne", "Épée — Ghal · epee.sav (7G → 8G)", "Diamant Étincelant — Ghal · de.sav (7G → 8G)",
-            "Légendes: Arceus — Ghal · pla.sav (7G → 8G)"], options);
+            "Légendes: Arceus — Ghal · pla.sav (7G → 8G)", "Écarlate — Ghal · ecarlate.sav (7G → 9G)"], options);
 
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "de.sav"));
         cut.WaitForText("Sauvegarde cible : Diamant Étincelant — Ghal.");

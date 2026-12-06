@@ -367,7 +367,7 @@ public sealed partial class SaveSession
 
     /// <summary>
     /// Conversion de PKHeX vers le format de <paramref name="sav"/>, ou null avec la raison du refus. Transfert pris en
-    /// charge vers une génération plus récente (7G → 8G, 8G → 9G) : fait comme HOME (<see cref="GenerationTransfer.Complete"/>), refusé si l'objet tenu n'existe
+    /// charge vers une génération plus récente (7G → 8G ou 9G, 8G → 9G) : fait comme HOME (<see cref="GenerationTransfer.Complete"/>), refusé si l'objet tenu n'existe
     /// pas dans le jeu (la conversion le perdrait).
     /// </summary>
     private static PKM? Convert(SaveFile sav, PKM pk, out string error)
