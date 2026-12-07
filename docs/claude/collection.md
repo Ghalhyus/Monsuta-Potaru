@@ -138,9 +138,15 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   le fait) ; Pikachu Cosplay refusé (comme la vraie Pokémon Bank) ; illégaux de départ acceptés ; objet et attaques : même
   règle. 6G → 7G commité le 2026-12-07, puis 6G → 8G (les trois jeux de 8G, mêmes règles que 7G → 8G : traceur
   HOME) ajouté le même jour, commité, puis 6G → 9G (Écarlate / Violet seulement, mêmes règles) le même jour.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 et Gen7b →
+  Carte suivante (2026-12-07, « 5G ») : 5G → 6G d'abord (puis 5G → 7G, 8G, 9G, même cycle) ; sources Noire, Blanche,
+  Noire 2, Blanche 2 ; cibles X, Y, Rubis Oméga, Saphir Alpha ; **objet tenu gardé** (choix de l'utilisateur : le vrai
+  Poké Transporter le renvoie au sac) ; attaques : même règle ; œufs grisés.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen5 → Gen6 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 et Gen7b →
   Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → Gen9 (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Une nouvelle
   paire : une ligne dans `Routes` (et `TargetGames` pour une nouvelle cible), puis ses tests.
+- **5G → 6G, comme Poké Transporter puis Pokémon Bank** : pas de traceur HOME (PK6 n'en a pas). La conversion de PKHeX
+  retire l'objet tenu, `GenerationTransfer.Complete` le remet (tous les objets tenus de la 5G existent en 6G) ; attaques
+  gardées (les CS comprises, comme le vrai Transporter). Les vrais Pokémon de Noire et Noire 2 arrivent tous légaux.
 - **6G → 7G, comme Pokémon Bank** : pas de traceur HOME (PK7 n'en a pas), PKHeX garde l'objet et les attaques ; le
   Pokémon reste légal. Pikachu Cosplay : `CosplayPikachuRefusal` (PKHeX répond `IncompatibleForm`, traduit par
   `SaveSession.ConversionRefusal`). **Vers Let's Go** (`GenerationTransfer.Unofficial`, `ArrivesIllegal`) : seules les
@@ -182,7 +188,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `CommitAsync` réécrit les deux sauvegardes dans la même transaction (`LoadForCommitAsync` : refus si l'une a changé),
   trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
   Dresseur » » ensuite.
-- Tests : `GenerationTransferTests` et `Gen6TransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS
+- Tests : `GenerationTransferTests`, `Gen6TransferTests` et `Gen5TransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -211,7 +217,9 @@ incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les 
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
 
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
-sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **6e génération** (X, Y,
+sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **5e génération**
+(Noire, Blanche, Noire 2, Blanche 2) vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha, comme par Poké Transporter et
+Pokémon Bank : sans traceur HOME, objet tenu gardé), depuis la **6e génération** (X, Y,
 Rubis Oméga, Saphir Alpha) vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, comme par Pokémon Bank : sans
 traceur HOME ; et Let's Go, que le vrai jeu n'accepte pas : le Pokémon y arrive illégal, la confirmation le dit, il garde
 les attaques que son espèce apprend dans Let's Go ; Pikachu Cosplay refusé), vers la **8e** et vers **Écarlate / Violet**

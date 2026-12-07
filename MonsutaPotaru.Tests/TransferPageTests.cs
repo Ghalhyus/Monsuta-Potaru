@@ -9,7 +9,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Page « Transfert », transfert entre générations : choix d'une sauvegarde cible à la place du stockage interne (Écarlate
-/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y), Pokémon glissés ou « Transférer (N) »,
+/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e depuis Noire), Pokémon glissés ou « Transférer (N) »,
 /// Pokémon grisés, confirmation (avertissement d'une arrivée illégale vers Let's Go), validation qui réécrit les deux
 /// sauvegardes. Sauvegardes fabriquées ou vraies : <see cref="SwitchSaves"/>.
 /// </summary>
@@ -271,5 +271,60 @@ public sealed class TransferPageTests : PageTestContext
         again.WaitForAssertion(() => Assert.Equal(30, TargetSlots(again).Count));
         Assert.Equal(targetId.ToString(), again.Find("#bank-target").GetAttribute("value"));
         Assert.EndsWith($"cible={targetId}", navigation.Uri);
+    }
+
+    [Fact]
+    public async Task FromBlack_SixthGenerationTargets_ItemKept_RewritesBothSaves()
+    {
+        // Noire (5G) : X / Y et Rubis Oméga / Saphir Alpha seulement, comme par Poké Transporter ; objet tenu gardé (choix de l'utilisateur).
+        const ushort patrat = 504;
+        const int leftovers = 234;
+        var black = SwitchSaves.Black();
+        var pk = SwitchSaves.Legal(black, patrat);
+        pk.HeldItem = leftovers;
+        pk.RefreshChecksum();
+        black.SetBoxSlotAtIndex(pk, 0, 0);
+        Assert.True((await StoredSaves.AddAsync("sacha", "noir.sav", black.Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "n2.sav", SwitchSaves.Black2().Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "y.sav", SwitchSaves.Y().Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "ro.sav", SwitchSaves.OmegaRuby().Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "us.sav", SwitchSaves.UltraSun().Write().ToArray())).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "noir.sav");
+        cut.WaitForText("Sauvegarde ouverte : Noire");
+
+        // Ni Noire 2 (même génération) ni Ultra-Soleil (pas encore) : les deux jeux de la 6e génération.
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Equal(3, options.Count);
+        Assert.Equal("Stockage interne", options[0]);
+        Assert.Matches(@"^Y — .+ · y\.sav \(5G → 6G\)$", options[1]);
+        Assert.Matches(@"^Rubis Oméga — .+ · ro\.sav \(5G → 6G\)$", options[2]);
+
+        var targetId = Db.StoredSaveId("sacha", "y.sav");
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Y");
+        Assert.DoesNotContain("locked", SaveSlots(cut)[0].ClassList);
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+
+        await cut.Click("Valider");
+        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        Assert.Contains("Transférer 1 Pokémon vers Y ?", dialog);
+        Assert.Contains("il ne pourra plus revenir dans un jeu de 5G", dialog);
+        Assert.Contains("Ratentif", dialog);
+        Assert.Contains("Arrive tel quel.", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal"));
+
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var y));
+        var arrived = Assert.Single(y!.BoxData, p => p.Species == patrat && p.HeldItem == leftovers);
+        Assert.IsType<PK6>(arrived);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", "noir.sav")), out var reread));
+        Assert.Equal(0, reread!.GetBoxSlotAtIndex(0, 0).Species);
+        Assert.Single(cut.Buttons("Télécharger « Y — " + y.OT + " »"));
     }
 }

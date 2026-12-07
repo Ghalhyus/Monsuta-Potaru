@@ -49,6 +49,10 @@ relisent les vraies `y.sav` (dresseur Rapture, Pokémon légaux) et `rubis-omega
 illégaux : même région de console que l'Ultra-Soleil ; Pikachu Cosplay, forme 1, case 21 de la boîte 1). Tests :
 `Gen6TransferTests`.
 
+**5e génération pour les transferts** (2026-12-07, même fichier) : `SwitchSaves.Black()` et `SwitchSaves.Black2()`
+relisent les vraies `noir.sav` (jeu « Noire », dresseur Ghal) et `noire-2.sav` (dresseur David), aux Pokémon tous légaux
+(81 et 66, équipe comprise). Tests : `Gen5TransferTests`.
+
 `exemple-platine.sav` est une sauvegarde Platine (dresseur Lucas, 50 000 ₽) avec 50 Pokémon légaux d'espèces différentes,
 tirés des vraies rencontres du jeu, et dans le sac 62 Pokéballs (Poké, Super, Hyper, Master, Luxe et Honor Ball),
 26 médicaments (Potion, Super Potion, Total Soin, Rappel, Huile, Super Bonbon), 23 baies (Ceriz, Oran, Prine,

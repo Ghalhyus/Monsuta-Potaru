@@ -9,7 +9,9 @@ namespace MonsutaPotaru.Services;
 /// sans lequel PKHeX juge illégal un Pokémon venu d'un autre jeu. Le dresseur actuel (celui de la sauvegarde d'arrivée)
 /// est noté par PKHeX quand le Pokémon est rangé dans la sauvegarde (<c>SetBoxSlotAtIndex</c>, réglages par défaut).
 /// <para>
-/// Pris en charge pour l'instant (<see cref="Routes"/>) : la 6e génération (X / Y, Rubis Oméga / Saphir Alpha) vers la 7e
+/// Pris en charge pour l'instant (<see cref="Routes"/>) : la 5e génération (Noire / Blanche, Noire 2 / Blanche 2) vers la 6e
+/// (X / Y, Rubis Oméga / Saphir Alpha, par Poké Transporter et Pokémon Bank, objet tenu gardé : choix de l'utilisateur) ;
+/// la 6e génération (X / Y, Rubis Oméga / Saphir Alpha) vers la 7e
 /// (Soleil / Lune / Ultra par Pokémon Bank, et Let's Go, que le vrai jeu n'accepte pas : <see cref="ArrivesIllegal"/>),
 /// vers la 8e et vers Écarlate / Violet (par Pokémon Bank puis HOME) ;
 /// la 7e (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go Pikachu / Évoli) vers la 8e (Épée / Bouclier, Diamant
@@ -32,6 +34,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
+        [EntityContext.Gen5] = [EntityContext.Gen6],
         [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen7] = FromGen7,
         [EntityContext.Gen7b] = FromGen7,
@@ -49,6 +52,7 @@ public static class GenerationTransfer
     /// <summary>Versions de chaque jeu d'arrivée, pour reconnaître les sauvegardes stockées par leur nom de jeu.</summary>
     private static readonly Dictionary<EntityContext, GameVersion[]> TargetGames = new()
     {
+        [EntityContext.Gen6] = [GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS],
         [EntityContext.Gen7] = [GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM],
         [EntityContext.Gen7b] = [GameVersion.GP, GameVersion.GE],
         [EntityContext.Gen8] = [GameVersion.SW, GameVersion.SH],
@@ -99,7 +103,8 @@ public static class GenerationTransfer
 
     /// <summary>
     /// Termine un transfert après la conversion de PKHeX (<paramref name="converted"/>, venu de <paramref name="original"/>) :
-    /// traceur HOME, et l'objet tenu remis, la conversion le retirant parfois. False si cet objet n'existe pas dans le jeu :
+    /// traceur HOME, et l'objet tenu remis, la conversion le retirant parfois (toujours depuis la 5e génération ; le vrai
+    /// Poké Transporter le renvoie au sac, l'utilisateur a choisi de le garder). False si cet objet n'existe pas dans le jeu :
     /// le Pokémon ne peut pas y aller avec lui (« Transfert » le rend d'abord au sac).
     /// </summary>
     public static bool Complete(PKM original, PKM converted, SaveFile to)

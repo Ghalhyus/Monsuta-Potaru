@@ -91,6 +91,12 @@ internal static class SwitchSaves
     /// </summary>
     internal static SaveFile OmegaRuby() => Real("rubis-omega.sav");
 
+    /// <summary>La vraie sauvegarde Noire de l'utilisateur (<c>Sauvegardes/noir.sav</c>) : ses 81 Pokémon sont légaux.</summary>
+    internal static SaveFile Black() => Real("noir.sav");
+
+    /// <summary>La vraie sauvegarde Noire 2 de l'utilisateur (<c>Sauvegardes/noire-2.sav</c>) : ses 66 Pokémon sont légaux.</summary>
+    internal static SaveFile Black2() => Real("noire-2.sav");
+
     /// <summary>Une vraie sauvegarde 3DS de <c>Sauvegardes</c>, relue à chaque appel (une sauvegarde 3DS vide de PKHeX n'est pas reconnue une fois écrite).</summary>
     private static SaveFile Real(string file)
     {
