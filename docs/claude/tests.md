@@ -41,8 +41,13 @@ objet tenu : le jeu n'en a pas).
 numéro de bloc 0x13, et les 7 pointeurs d'équipe de `PokeListHeader` mis à 1001, « case vide », sinon la 1re case de la
 boîte 1 est protégée) ; `SwitchSaves.UltraSun()` relit la vraie `Sauvegardes/ultra-soleil.sav` (une sauvegarde 3DS vide
 de PKHeX n'est pas reconnue une fois écrite). Ses Pokémon sont tous jugés illégaux par PKHeX (`GeoHardwareInvalid` :
-console des Amériques, pays France, réglage de l'émulateur) ; `SwitchSaves.Legal` règle la région de la console des PK7
-fabriqués sur l'Europe.
+console des Amériques, pays France, réglage de l'émulateur) ; `SwitchSaves.Legal` règle la région de la console des PK6
+et PK7 fabriqués sur l'Europe.
+
+**6e génération pour les transferts** (2026-12-07, même fichier) : `SwitchSaves.Y()` et `SwitchSaves.OmegaRuby()`
+relisent les vraies `y.sav` (dresseur Rapture, Pokémon légaux) et `rubis-omega.sav` (dresseur Ghalhyus, Pokémon jugés
+illégaux : même région de console que l'Ultra-Soleil ; Pikachu Cosplay, forme 1, case 21 de la boîte 1). Tests :
+`Gen6TransferTests`.
 
 `exemple-platine.sav` est une sauvegarde Platine (dresseur Lucas, 50 000 ₽) avec 50 Pokémon légaux d'espèces différentes,
 tirés des vraies rencontres du jeu, et dans le sac 62 Pokéballs (Poké, Super, Hyper, Master, Luxe et Honor Ball),

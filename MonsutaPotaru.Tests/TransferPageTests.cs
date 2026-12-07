@@ -9,8 +9,9 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Page « Transfert », transfert entre générations : choix d'une sauvegarde cible à la place du stockage interne (Écarlate
-/// depuis la 8e génération, la 8e et Écarlate depuis la 7e), Pokémon glissés ou « Transférer (N) », Pokémon grisés,
-/// confirmation, validation qui réécrit les deux sauvegardes. Sauvegardes Switch fabriquées : <see cref="SwitchSaves"/>.
+/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y), Pokémon glissés ou « Transférer (N) »,
+/// Pokémon grisés, confirmation (avertissement d'une arrivée illégale vers Let's Go), validation qui réécrit les deux
+/// sauvegardes. Sauvegardes fabriquées ou vraies : <see cref="SwitchSaves"/>.
 /// </summary>
 public sealed class TransferPageTests : PageTestContext
 {
@@ -93,6 +94,64 @@ public sealed class TransferPageTests : PageTestContext
         Assert.Contains("locked", SaveSlots(cut)[0].ClassList);
         await SaveSlots(cut)[0].ClickAsync(new());
         cut.WaitForText($"Brindibou : {SaveSession.SpeciesAbsentRefusal}");
+    }
+
+    [Fact]
+    public async Task FromY_SeventhGenerationTargets_LetsGoWarnsOfIllegalArrival()
+    {
+        // Y (6G) : Soleil / Lune / Ultra et Let's Go (choix de l'utilisateur, aucun vrai jeu ne le fait).
+        var y = SwitchSaves.Y();
+        y.SetBoxSlotAtIndex(SwitchSaves.Legal(y, 653), 0, 0); // Feunnec : absent de Let's Go
+        var pikachu = SwitchSaves.Legal(y, 25);
+        pikachu.HeldItem = 234; // Restes : Let's Go n'a pas d'objet tenu
+        pikachu.RefreshChecksum();
+        y.SetBoxSlotAtIndex(pikachu, 0, 1);
+        Assert.True((await StoredSaves.AddAsync("sacha", "y.sav", y.Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "us.sav", SwitchSaves.UltraSun().Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "lgpe.sav", SwitchSaves.File(SwitchSaves.LetsGo()))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "epee.sav", SwitchSaves.File(SwitchSaves.Sword()))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "y.sav");
+        cut.WaitForText("Sauvegarde ouverte : Y");
+
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        // Épée (8G) n'est pas proposée : la 6G n'y va pas encore. Dresseur de la vraie Ultra-Soleil : Cayt.
+        Assert.Equal(["Stockage interne", "Ultra-Soleil — Cayt · us.sav (6G → 7G)", "Let's Go, Pikachu — Ghal · lgpe.sav (6G → 7G)"], options);
+
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
+        cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");
+        Assert.Contains("locked", SaveSlots(cut)[0].ClassList);
+        await SaveSlots(cut)[1].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+
+        await cut.Click("Valider");
+        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        Assert.Contains("il ne pourra plus revenir dans un jeu de 6G", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO. PKHeX jugera ce Pokémon illégal à l'arrivée.", dialog);
+        Assert.Contains("Objet rendu à ton sac : Restes", dialog);
+    }
+
+    [Fact]
+    public async Task FromY_IntoUltraSun_NoIllegalWarning()
+    {
+        var y = SwitchSaves.Y();
+        y.SetBoxSlotAtIndex(SwitchSaves.Legal(y, 25), 0, 0);
+        Assert.True((await StoredSaves.AddAsync("sacha", "y.sav", y.Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "us.sav", SwitchSaves.UltraSun().Write().ToArray())).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "y.sav");
+        cut.WaitForText("Sauvegarde ouverte : Y");
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", "us.sav"));
+        cut.WaitForText("Sauvegarde cible : Ultra-Soleil — Cayt.");
+
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+
+        Assert.Contains("Arrive tel quel.", cut.Find(".transfer-confirm").TextContent);
+        Assert.Empty(cut.FindAll(".transfer-illegal"));
     }
 
     [Fact]

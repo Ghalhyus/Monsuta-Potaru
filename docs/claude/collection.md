@@ -133,9 +133,21 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   trois jeux de 8G (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus) ; un Pokémon jugé illégal
   par PKHeX passe quand même (voir `pkhex.md`, région de la console 3DS). 7G → 8G commité le 2026-12-06, puis 7G → 9G
   (Écarlate / Violet, mêmes règles) ajouté le même jour.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen8, Gen8a, Gen8b, Gen9 ;
-  Gen8, Gen8a, Gen8b → Gen9 (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Une nouvelle paire : une ligne dans
-  `Routes` (et `TargetGames` pour une nouvelle cible), puis ses tests.
+  Carte suivante (2026-12-07, « 6G ») : 6G → 7G d'abord (puis 6G → 8G, 6G → 9G, même cycle) ; sources X, Y, Rubis Oméga,
+  Saphir Alpha ; cibles Soleil, Lune, Ultra-Soleil, Ultra-Lune **et Let's Go** (choix de l'utilisateur, aucun vrai jeu ne
+  le fait) ; Pikachu Cosplay refusé (comme la vraie Pokémon Bank) ; illégaux de départ acceptés ; objet et attaques : même
+  règle.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen6 → Gen7, Gen7b ; Gen7 et Gen7b →
+  Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → Gen9 (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Une nouvelle
+  paire : une ligne dans `Routes` (et `TargetGames` pour une nouvelle cible), puis ses tests.
+- **6G → 7G, comme Pokémon Bank** : pas de traceur HOME (PK7 n'en a pas), PKHeX garde l'objet et les attaques ; le
+  Pokémon reste légal. Pikachu Cosplay : `CosplayPikachuRefusal` (PKHeX répond `IncompatibleForm`, traduit par
+  `SaveSession.ConversionRefusal`). **Vers Let's Go** (`GenerationTransfer.Unofficial`, `ArrivesIllegal`) : seules les
+  espèces de Let's Go, toutes illégales pour PKHeX à l'arrivée (Ball, Evolution) ; pas d'objet tenu dans ce jeu (rendu au
+  sac de la source, ou retrait refusé depuis le stockage interne) ; attaques gardées : celles que l'espèce apprend dans
+  Let's Go (`LearnableMoves`, l'analyse de légalité rejetant tout), sinon les dernières apprises par niveau
+  (`SetLevelUpMoves` : PKHeX n'en laisse aucune). La confirmation l'annonce (`.transfer-illegal`, « Transfert impossible
+  dans le vrai jeu »).
 - **Cible** : liste `#bank-target` en tête de la colonne du milieu, seulement si une sauvegarde stockée est d'un jeu où
   vont les Pokémon de la sauvegarde ouverte (`GenerationTransfer.TargetVersions`, comparé à `StoredSaveInfo.GameName`).
   Options « Épée — Ghal · epee.sav (7G → 8G) ». Option vide : le stockage interne.
@@ -169,7 +181,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `CommitAsync` réécrit les deux sauvegardes dans la même transaction (`LoadForCommitAsync` : refus si l'une a changé),
   trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
   Dresseur » » ensuite.
-- Tests : `GenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées
+- Tests : `GenerationTransferTests` et `Gen6TransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -198,7 +210,10 @@ incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les 
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
 
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
-sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **7e génération**
+sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **6e génération** (X, Y,
+Rubis Oméga, Saphir Alpha) vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, comme par Pokémon Bank : sans
+traceur HOME ; et Let's Go, que le vrai jeu n'accepte pas : le Pokémon y arrive illégal, la confirmation le dit, il garde
+les attaques que son espèce apprend dans Let's Go ; Pikachu Cosplay refusé), depuis la **7e génération**
 (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go Pikachu / Évoli) vers la **8e** (Épée / Bouclier, Diamant Étincelant /
 Perle Scintillante, Légendes Arceus) et vers **Écarlate / Violet**, et depuis la **8e** vers **Écarlate / Violet**. Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un

@@ -11,8 +11,9 @@ namespace MonsutaPotaru.Tests;
 /// versions du jeu. On type donc chaque bloc d'après sa taille, et un bloc de bourrage (clé inconnue du jeu) amène le
 /// fichier à une de ces tailles. Diamant Étincelant / Perle Scintillante, de taille fixe, n'en a pas besoin.
 /// <para>
-/// Pour les transferts depuis la 7e génération : Let's Go (vide, avec les repères que SaveUtil cherche) et la vraie
-/// sauvegarde Ultra-Soleil de l'utilisateur (une sauvegarde 3DS vide de PKHeX n'est pas reconnue une fois écrite).
+/// Pour les transferts depuis la 6e et la 7e génération : Let's Go (vide, avec les repères que SaveUtil cherche) et les
+/// vraies sauvegardes Y, Rubis Oméga et Ultra-Soleil de l'utilisateur (une sauvegarde 3DS vide de PKHeX n'est pas reconnue
+/// une fois écrite).
 /// </para>
 /// Fiche : <c>docs/claude/tests.md</c>, « Sauvegardes Switch fabriquées ».
 /// </summary>
@@ -79,10 +80,22 @@ internal static class SwitchSaves
     /// chaque appel. Ses propres Pokémon sont jugés illégaux par PKHeX (région de la console : Amériques, pays : France) ;
     /// <see cref="Legal"/> en fabrique de légaux.
     /// </summary>
-    internal static SaveFile UltraSun()
+    internal static SaveFile UltraSun() => Real("ultra-soleil.sav");
+
+    /// <summary>La vraie sauvegarde Y de l'utilisateur (<c>Sauvegardes/y.sav</c>) : ses Pokémon sont légaux.</summary>
+    internal static SaveFile Y() => Real("y.sav");
+
+    /// <summary>
+    /// La vraie sauvegarde Rubis Oméga de l'utilisateur (<c>Sauvegardes/rubis-omega.sav</c>) : ses Pokémon sont jugés
+    /// illégaux par PKHeX (région de la console : Amériques, pays : France), et la case 21 de la boîte 1 a un Pikachu Cosplay.
+    /// </summary>
+    internal static SaveFile OmegaRuby() => Real("rubis-omega.sav");
+
+    /// <summary>Une vraie sauvegarde 3DS de <c>Sauvegardes</c>, relue à chaque appel (une sauvegarde 3DS vide de PKHeX n'est pas reconnue une fois écrite).</summary>
+    private static SaveFile Real(string file)
     {
-        var data = System.IO.File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Sauvegardes", "ultra-soleil.sav"));
-        Assert.True(SaveUtil.TryGetSaveFile(data, out var sav, "ultra-soleil.sav"));
+        var data = System.IO.File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Sauvegardes", file));
+        Assert.True(SaveUtil.TryGetSaveFile(data, out var sav, file));
         return sav!;
     }
 
@@ -106,8 +119,8 @@ internal static class SwitchSaves
         var encounter = EncounterMovesetGenerator.GenerateEncounters(blank, sav, ReadOnlyMemory<ushort>.Empty, sav.Version)
             .First(e => e.Species == species && e.Form == form && e is not MysteryGift);
         var pk = encounter.ConvertToPKM(sav);
-        if (pk is PK7 ultraSun)
-            ultraSun.ConsoleRegion = 2; // Europe, avec le pays de la sauvegarde (France) : sinon GeoHardwareInvalid
+        if (pk is PK6 or PK7)
+            ((IGeoTrack)pk).ConsoleRegion = 2; // Europe, avec le pays de la sauvegarde (France) : sinon GeoHardwareInvalid
         pk.RefreshChecksum();
         Assert.True(new LegalityAnalysis(pk).Valid, $"Pokémon de départ illégal : {species}.");
         return pk;

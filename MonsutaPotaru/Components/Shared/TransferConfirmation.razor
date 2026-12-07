@@ -2,7 +2,8 @@
 @using MonsutaPotaru.Services
 @inject PokemonInfo Info
 @* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
-   Pokémon (attaques oubliées, objet rendu au sac), et l'avertissement sans retour. Les boutons viennent de la page. *@
+   Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour, et l'arrivée illégale d'un transfert
+   qu'aucun vrai jeu ne fait (6G → Let's Go). Les boutons viennent de la page. *@
 
 <div class="card">
     <div class="card-body">
@@ -12,6 +13,13 @@
             <strong>Sans retour pour l'instant :</strong> @(Target.Transfers.Count == 1 ? "il ne pourra plus revenir" : "ils ne pourront plus revenir")
             dans un jeu de @GenerationTransfer.GenerationLabel(Source).
         </p>
+        @if (GenerationTransfer.ArrivesIllegal(Source, Target.Save))
+        {
+            <p class="mb-2 transfer-illegal">
+                <strong>Transfert impossible dans le vrai jeu :</strong> @Info.GameName(Target.Save) ne reçoit que des Pokémon
+                de Pokémon GO. PKHeX jugera @(Target.Transfers.Count == 1 ? "ce Pokémon illégal" : "ces Pokémon illégaux") à l'arrivée.
+            </p>
+        }
 
         <ul class="list-unstyled transfer-confirm-list">
             @foreach (var transfer in Target.Transfers)

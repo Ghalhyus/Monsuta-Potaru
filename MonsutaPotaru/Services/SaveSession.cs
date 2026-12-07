@@ -367,8 +367,8 @@ public sealed partial class SaveSession
 
     /// <summary>
     /// Conversion de PKHeX vers le format de <paramref name="sav"/>, ou null avec la raison du refus. Transfert pris en
-    /// charge vers une génération plus récente (7G → 8G ou 9G, 8G → 9G) : fait comme HOME (<see cref="GenerationTransfer.Complete"/>), refusé si l'objet tenu n'existe
-    /// pas dans le jeu (la conversion le perdrait).
+    /// charge vers une génération plus récente (6G → 7G, 7G → 8G ou 9G, 8G → 9G) : fait comme Pokémon Bank ou HOME
+    /// (<see cref="GenerationTransfer.Complete"/>), refusé si l'objet tenu n'existe pas dans le jeu (la conversion le perdrait).
     /// </summary>
     private static PKM? Convert(SaveFile sav, PKM pk, out string error)
     {
@@ -376,12 +376,10 @@ public sealed partial class SaveSession
         var converted = EntityConverter.ConvertToType(pk, sav.PKMType, out var result);
         if (converted is null || !result.IsSuccess)
         {
-            error = result == EntityConverterResult.IncompatibleSpecies
-                ? SpeciesAbsentRefusal
-                : $"Conversion {pk.Extension.ToUpperInvariant()} → {sav.BlankPKM.Extension.ToUpperInvariant()} impossible ({result}).";
+            error = ConversionRefusal(pk, sav, result);
             return null;
         }
-        if (GenerationTransfer.IsHomeTransfer(pk, sav) && !GenerationTransfer.Complete(pk, converted, sav))
+        if (GenerationTransfer.IsSupportedTransfer(pk, sav) && !GenerationTransfer.Complete(pk, converted, sav))
         {
             error = $"Objet tenu absent de ce jeu : {Names.ItemName(pk.HeldItem)}.";
             return null;
@@ -389,8 +387,26 @@ public sealed partial class SaveSession
         return converted;
     }
 
+    /// <summary>
+    /// Pourquoi PKHeX n'a pas pu convertir, en français : espèce ou forme absente (un Pikachu Cosplay de la 6e génération a
+    /// les numéros de forme des Pikachu à casquette de la 7e : PKHeX le refuse), sinon le code de PKHeX.
+    /// </summary>
+    private static string ConversionRefusal(PKM pk, SaveFile sav, EntityConverterResult result) => result switch
+    {
+        EntityConverterResult.IncompatibleSpecies => SpeciesAbsentRefusal,
+        EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pikachu, Form: not 0, Context: EntityContext.Gen6 } => CosplayPikachuRefusal,
+        EntityConverterResult.IncompatibleForm => FormAbsentRefusal,
+        _ => $"Conversion {pk.Extension.ToUpperInvariant()} → {sav.BlankPKM.Extension.ToUpperInvariant()} impossible ({result}).",
+    };
+
     /// <summary>Refus d'une espèce que le jeu n'a pas (même si son numéro y existe).</summary>
     public const string SpeciesAbsentRefusal = "Cette espèce n'existe pas dans ce jeu.";
+
+    /// <summary>Refus d'un Pikachu Cosplay de Rubis Oméga / Saphir Alpha, que la vraie Pokémon Bank refuse aussi.</summary>
+    public const string CosplayPikachuRefusal = "Un Pikachu Cosplay ne peut pas quitter Rubis Oméga / Saphir Alpha.";
+
+    /// <summary>Refus d'une forme que le jeu n'a pas.</summary>
+    private const string FormAbsentRefusal = "Cette forme n'existe pas dans ce jeu.";
 
     /// <summary>Noms français des objets, capacités et talents cités dans les refus.</summary>
     private static readonly PokemonInfo Names = new();
@@ -408,7 +424,7 @@ public sealed partial class SaveSession
 
         var problems = new List<string>();
         if (!IsFormInGame(sav, pk))
-            problems.Add("Cette forme n'existe pas dans ce jeu.");
+            problems.Add(FormAbsentRefusal);
         var held = (ushort)pk.HeldItem;
         if (sav.Generation > 1 && held != 0 && (held > sav.MaxItemID || !sav.HeldItems.Contains(held)))
             problems.Add($"Objet tenu absent de ce jeu : {Names.ItemName(held)}.");

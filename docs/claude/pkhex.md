@@ -32,6 +32,14 @@ Pour les sacs, objets et CT : `inventaire.md`.
   valides (Pikachu d'Épée perdait Vive-Attaque). `GenerationTransfer.KeepValidMoves` refait le tri : la validité de
   chaque attaque se lit dans `new LegalityAnalysis(pk).Info.Moves[i].Valid`, sur le Pokémon converti avec ses attaques
   d'origine.
+- **6G → 7G** (2026-12-07) : PK6 → PK7 garde l'objet et les attaques, et le Pokémon reste légal sans traceur (Pokémon
+  Bank n'en met pas : PK7 n'est pas `IHomeTrack`). Un **Pikachu Cosplay** (formes 1 à 6 de Rubis Oméga / Saphir Alpha)
+  fait répondre `IncompatibleForm` (en 7G, ces numéros sont les Pikachu à casquette) : `SaveSession.ConversionRefusal`
+  le dit en français. **PK6 → PB7** (Let's Go, choix de l'utilisateur, aucun vrai jeu) : la conversion laisse le Pokémon
+  **sans aucune attaque**, et l'analyse de légalité rejette tout (Ball, Evolution), attaques comprises ; les attaques
+  gardées se lisent donc dans `GameData.GetLearnSource(version).GetAllMoves` (ce que l'espèce apprend dans le jeu, sans
+  regarder son origine), et s'il n'en reste aucune, `SetEncounterMoves` donne les dernières apprises par niveau. Let's Go
+  n'a aucun objet tenu (`HeldItems` vide).
 - Une espèce absente du jeu cible fait répondre `IncompatibleSpecies` à `EntityConverter` : `SaveSession.Convert` le
   traduit en « Cette espèce n'existe pas dans ce jeu. ». Une espèce au-delà de `MaxSpeciesID` d'un jeu de 8e génération
   ou plus (Brindibou vers Diamant Étincelant, 493 espèces) a le même refus, et non « n'existe pas dans cette génération ».
