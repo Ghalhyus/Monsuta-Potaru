@@ -40,6 +40,10 @@ Pour les sacs, objets et CT : `inventaire.md`.
   gardées se lisent donc dans `GameData.GetLearnSource(version).GetAllMoves` (ce que l'espèce apprend dans le jeu, sans
   regarder son origine), et s'il n'en reste aucune, `SetEncounterMoves` donne les dernières apprises par niveau. Let's Go
   n'a aucun objet tenu (`HeldItems` vide).
+- **6G → 8G** (2026-12-07) : PK6 → PK8, PB8, PA8 avec le traceur HOME : toute espèce présente dans le jeu cible arrive
+  légale (vraies `y.sav` et `rubis-omega.sav`) ; les Pokémon de Rubis Oméga, illégaux en 6G par la région de la
+  console, deviennent légaux en 8G (pas de contrôle de région). Les illégaux vus en essai étaient tous d'espèces absentes
+  du jeu (`TransferBad`, `EncConditionBadSpecies`), grisées par `SaveSession.Incompatibilities`.
 - Une espèce absente du jeu cible fait répondre `IncompatibleSpecies` à `EntityConverter` : `SaveSession.Convert` le
   traduit en « Cette espèce n'existe pas dans ce jeu. ». Une espèce au-delà de `MaxSpeciesID` d'un jeu de 8e génération
   ou plus (Brindibou vers Diamant Étincelant, 493 espèces) a le même refus, et non « n'existe pas dans cette génération ».

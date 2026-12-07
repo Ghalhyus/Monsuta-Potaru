@@ -7,7 +7,9 @@ namespace MonsutaPotaru.Tests;
 /// Transferts de la 6e génération (X / Y, Rubis Oméga / Saphir Alpha) vers la 7e : Soleil / Lune / Ultra, comme par
 /// Pokémon Bank (pas de traceur HOME, objet tenu gardé), et Let's Go (choix de l'utilisateur, aucun vrai jeu ne le fait :
 /// tout y arrive illégal pour PKHeX, l'objet retourne au sac, seules les attaques que l'espèce apprend dans Let's Go
-/// restent). Vraies sauvegardes de l'utilisateur : <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c>.
+/// restent) ; et vers la 8e (Épée, Diamant Étincelant, Légendes Arceus), comme par Pokémon Bank puis HOME (traceur HOME).
+/// Vraies sauvegardes de l'utilisateur : <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c> ; sauvegardes
+/// Switch fabriquées : <see cref="SwitchSaves"/>.
 /// </summary>
 public sealed class Gen6TransferTests : IDisposable
 {
@@ -22,12 +24,15 @@ public sealed class Gen6TransferTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    /// <summary>Une sauvegarde de ce jeu : sources de la 6e génération, cibles de la 7e.</summary>
+    /// <summary>Une sauvegarde de ce jeu : sources de la 6e génération, cibles de la 7e et de la 8e.</summary>
     private static SaveFile Game(string game) => game switch
     {
         "Y" => SwitchSaves.Y(),
         "Rubis Oméga" => SwitchSaves.OmegaRuby(),
         "Ultra-Soleil" => SwitchSaves.UltraSun(),
+        "Épée" => SwitchSaves.Sword(),
+        "Diamant Étincelant" => SwitchSaves.BrilliantDiamond(),
+        "Légendes Arceus" => SwitchSaves.Arceus(),
         _ => SwitchSaves.LetsGo(),
     };
 
@@ -64,9 +69,13 @@ public sealed class Gen6TransferTests : IDisposable
     // ---------- Paires ----------
 
     [Fact]
-    public void TargetVersions_FromGen6_AreSunMoonUltraAndLetsGo()
+    public void TargetVersions_FromGen6_AreSeventhAndEighthGenerationGames()
     {
-        var expected = new[] { GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE };
+        var expected = new[]
+        {
+            GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE,
+            GameVersion.SW, GameVersion.SH, GameVersion.BD, GameVersion.SP, GameVersion.PLA,
+        };
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(SwitchSaves.Y()).Order());
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(SwitchSaves.OmegaRuby()).Order());
@@ -78,9 +87,9 @@ public sealed class Gen6TransferTests : IDisposable
         var session = new SaveSession();
         Assert.True(session.TryLoad(SwitchSaves.File(SwitchSaves.Y()), "y", out var error), error);
 
-        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Sword()), "epee", out error));
-        Assert.Equal("Le transfert d'Y vers Épée n'est pas encore possible.", error);
-        Assert.True(session.OpenTarget(3, 1, SwitchSaves.File(SwitchSaves.UltraSun()), "us", out error), error);
+        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Scarlet()), "ecarlate", out error));
+        Assert.Equal("Le transfert d'Y vers Écarlate n'est pas encore possible.", error);
+        Assert.True(session.OpenTarget(3, 1, SwitchSaves.File(SwitchSaves.Sword()), "epee", out error), error);
     }
 
     [Fact]
@@ -150,6 +159,8 @@ public sealed class Gen6TransferTests : IDisposable
     [Theory]
     [InlineData("Ultra-Soleil")]
     [InlineData("Let's Go")]
+    [InlineData("Épée")]
+    [InlineData("Diamant Étincelant")]
     public void TransferProblem_CosplayPikachu_GreyedInFrench(string target)
     {
         var session = OpenPair(SwitchSaves.OmegaRuby(), Game(target));
@@ -167,6 +178,96 @@ public sealed class Gen6TransferTests : IDisposable
 
         Assert.NotNull(converted);
         Assert.IsType<PK7>(converted);
+        Assert.Equal(Leftovers, converted.HeldItem);
+    }
+
+    // ---------- Vers la 8e génération (Pokémon Bank puis HOME) ----------
+
+    [Theory]
+    [InlineData("Y", "Épée")]
+    [InlineData("Y", "Diamant Étincelant")]
+    [InlineData("Y", "Légendes Arceus")]
+    [InlineData("Rubis Oméga", "Épée")]
+    [InlineData("Rubis Oméga", "Diamant Étincelant")]
+    [InlineData("Rubis Oméga", "Légendes Arceus")]
+    public void Withdrawal_FromGen6IntoGen8_StaysLegal_WithHomeTracker(string from, string to)
+    {
+        var pk = SwitchSaves.Legal(Game(from), Pikachu);
+        var target = Game(to);
+
+        var converted = SaveSession.PrepareFor(target, pk, out var error);
+        Assert.True(converted is not null, error);
+        target.SetBoxSlotAtIndex(converted, 0, 0);
+
+        var arrived = target.GetBoxSlotAtIndex(0, 0);
+        Assert.Equal(target.PKMType, arrived.GetType());
+        Assert.Equal(Pikachu, arrived.Species);
+        Assert.NotEqual(0ul, ((IHomeTrack)arrived).Tracker);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+    }
+
+    [Theory]
+    [InlineData("Épée")]
+    [InlineData("Diamant Étincelant")]
+    [InlineData("Légendes Arceus")]
+    public void Transfer_FromYIntoGen8Box_Legal_AbsentSpeciesGreyed(string game)
+    {
+        // Feunnec (6G) n'est dans aucun jeu de la 8e génération.
+        var y = SwitchSaves.Y();
+        var session = OpenPair(y, Game(game), SwitchSaves.Legal(y, Fennekin), SwitchSaves.Legal(y, Pikachu));
+
+        Assert.Equal(SaveSession.SpeciesAbsentRefusal, session.TransferProblem(0, 0));
+        Assert.Null(session.TransferProblem(0, 1));
+        Assert.True(session.TryTransfer(0, 1, -1, -1, out var error), error);
+
+        var arrived = session.Target!.GetSlot(0, 0)!;
+        Assert.Equal(Pikachu, arrived.Species);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+        Assert.True(SaveUtil.TryGetSaveFile(session.Target.Write(), out var reread));
+        Assert.Empty(SwitchSaves.Illegalities(reread!.GetBoxSlotAtIndex(0, 0)));
+    }
+
+    [Fact]
+    public void Transfer_FromY_ItemKeptInSword_BackToBagForArceus()
+    {
+        // Légendes Arceus n'a pas d'objet tenu : les Restes retournent dans le sac de Y.
+        var sword = OpenPair(SwitchSaves.Y(), SwitchSaves.Sword(), Holding(YPikachu(ThunderShock), Leftovers));
+        Assert.True(sword.TryTransfer(0, 0, -1, -1, out var error), error);
+        Assert.Equal(Leftovers, sword.Target!.GetSlot(0, 0)!.HeldItem);
+        Assert.Equal(0, sword.Target.Transfers[0].ReturnedItem);
+
+        var y = SwitchSaves.Y();
+        var before = SaveBag.ReadItems(y, BagPlace.Bag).GetValueOrDefault(Leftovers);
+        var arceus = OpenPair(y, SwitchSaves.Arceus(), Holding(YPikachu(ThunderShock), Leftovers));
+        Assert.True(arceus.TryTransfer(0, 0, -1, -1, out error), error);
+        Assert.Equal(0, arceus.Target!.GetSlot(0, 0)!.HeldItem);
+        Assert.Equal(Leftovers, arceus.Target.Transfers[0].ReturnedItem);
+        Assert.Equal(before + 1, SaveBag.ReadItems(arceus.Save!, BagPlace.Bag)[Leftovers]);
+    }
+
+    [Fact]
+    public void Transfer_FromOmegaRubyIntoSword_IllegalRealPokemonPassesAnyway()
+    {
+        // Pikachu (boîte 3, case 4) : les vrais Pokémon de Rubis Oméga sont illégaux pour PKHeX (région de la console).
+        var session = OpenPair(SwitchSaves.OmegaRuby(), SwitchSaves.Sword());
+        var original = session.GetSlot(2, 3)!;
+        Assert.Equal(Pikachu, original.Species);
+        Assert.NotEmpty(SwitchSaves.Illegalities(original));
+
+        Assert.Null(session.TransferProblem(2, 3));
+        Assert.True(session.TryTransfer(2, 3, -1, -1, out var error), error);
+        Assert.Equal(Pikachu, session.Target!.GetSlot(0, 0)!.Species);
+        Assert.NotEqual(0ul, ((IHomeTrack)session.Target.GetSlot(0, 0)!).Tracker);
+    }
+
+    [Fact]
+    public void InternalTrade_FromYIntoSword_GetsTrackerAndItem()
+    {
+        var converted = TradeService.ConvertFor(Holding(SwitchSaves.Legal(SwitchSaves.Y(), Pikachu), Leftovers), SwitchSaves.Sword());
+
+        Assert.NotNull(converted);
+        Assert.IsType<PK8>(converted);
+        Assert.NotEqual(0ul, ((IHomeTrack)converted).Tracker);
         Assert.Equal(Leftovers, converted.HeldItem);
     }
 
@@ -234,6 +335,8 @@ public sealed class Gen6TransferTests : IDisposable
     [Theory]
     [InlineData("Ultra-Soleil", "us.sav")]
     [InlineData("Let's Go", "lgpe.sav")]
+    [InlineData("Épée", "epee.sav")]
+    [InlineData("Légendes Arceus", "pla.sav")]
     public async Task Commit_FromY_RewritesBothSaves(string game, string file)
     {
         var y = SwitchSaves.Y();
@@ -253,8 +356,8 @@ public sealed class Gen6TransferTests : IDisposable
         Assert.True(SaveUtil.TryGetSaveFile(_db.StoredData(targetId), out var target));
         var arrived = target!.GetBoxSlotAtIndex(transfer.Box, transfer.Slot);
         Assert.Equal(Pikachu, arrived.Species);
-        // Ultra-Soleil garde les Restes ; Let's Go n'a pas d'objet tenu : ils reviennent dans le sac de Y.
-        var returned = game == "Let's Go" ? 1 : 0;
+        // Ultra-Soleil et Épée gardent les Restes ; Let's Go et Légendes Arceus n'ont pas d'objet tenu : ils reviennent dans le sac de Y.
+        var returned = game is "Let's Go" or "Légendes Arceus" ? 1 : 0;
         Assert.Equal(Leftovers * (1 - returned), arrived.HeldItem);
         Assert.Equal(leftovers + returned, SaveBag.ReadItems(source, BagPlace.Bag).GetValueOrDefault(Leftovers));
     }

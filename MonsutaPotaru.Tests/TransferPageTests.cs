@@ -99,7 +99,7 @@ public sealed class TransferPageTests : PageTestContext
     [Fact]
     public async Task FromY_SeventhGenerationTargets_LetsGoWarnsOfIllegalArrival()
     {
-        // Y (6G) : Soleil / Lune / Ultra et Let's Go (choix de l'utilisateur, aucun vrai jeu ne le fait).
+        // Y (6G) : Soleil / Lune / Ultra et Let's Go (choix de l'utilisateur, aucun vrai jeu ne le fait), et la 8e génération.
         var y = SwitchSaves.Y();
         y.SetBoxSlotAtIndex(SwitchSaves.Legal(y, 653), 0, 0); // Feunnec : absent de Let's Go
         var pikachu = SwitchSaves.Legal(y, 25);
@@ -110,13 +110,15 @@ public sealed class TransferPageTests : PageTestContext
         Assert.True((await StoredSaves.AddAsync("sacha", "us.sav", SwitchSaves.UltraSun().Write().ToArray())).Ok);
         Assert.True((await StoredSaves.AddAsync("sacha", "lgpe.sav", SwitchSaves.File(SwitchSaves.LetsGo()))).Ok);
         Assert.True((await StoredSaves.AddAsync("sacha", "epee.sav", SwitchSaves.File(SwitchSaves.Sword()))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "ecarlate.sav", SwitchSaves.File(SwitchSaves.Scarlet()))).Ok);
         var cut = Render<Bank>();
         await Choose(cut, "y.sav");
         cut.WaitForText("Sauvegarde ouverte : Y");
 
         var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
-        // Épée (8G) n'est pas proposée : la 6G n'y va pas encore. Dresseur de la vraie Ultra-Soleil : Cayt.
-        Assert.Equal(["Stockage interne", "Ultra-Soleil — Cayt · us.sav (6G → 7G)", "Let's Go, Pikachu — Ghal · lgpe.sav (6G → 7G)"], options);
+        // Écarlate (9G) n'est pas proposée : la 6G n'y va pas encore. Dresseur de la vraie Ultra-Soleil : Cayt.
+        Assert.Equal(["Stockage interne", "Ultra-Soleil — Cayt · us.sav (6G → 7G)", "Let's Go, Pikachu — Ghal · lgpe.sav (6G → 7G)",
+            "Épée — Ghal · epee.sav (6G → 8G)"], options);
 
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
         cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");

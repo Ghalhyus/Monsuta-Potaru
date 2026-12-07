@@ -10,7 +10,8 @@ namespace MonsutaPotaru.Services;
 /// est noté par PKHeX quand le Pokémon est rangé dans la sauvegarde (<c>SetBoxSlotAtIndex</c>, réglages par défaut).
 /// <para>
 /// Pris en charge pour l'instant (<see cref="Routes"/>) : la 6e génération (X / Y, Rubis Oméga / Saphir Alpha) vers la 7e
-/// (Soleil / Lune / Ultra par Pokémon Bank, et Let's Go, que le vrai jeu n'accepte pas : <see cref="ArrivesIllegal"/>) ;
+/// (Soleil / Lune / Ultra par Pokémon Bank, et Let's Go, que le vrai jeu n'accepte pas : <see cref="ArrivesIllegal"/>) et
+/// vers la 8e (par Pokémon Bank puis HOME) ;
 /// la 7e (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go Pikachu / Évoli) vers la 8e (Épée / Bouclier, Diamant
 /// Étincelant / Perle Scintillante, Légendes Arceus) et vers Écarlate / Violet ; la 8e vers Écarlate / Violet. Les autres
 /// conversions restent celles de PKHeX seul, jusqu'à leur tour.
@@ -31,7 +32,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
-        [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b],
+        [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
         [EntityContext.Gen7] = FromGen7,
         [EntityContext.Gen7b] = FromGen7,
         [EntityContext.Gen8] = [EntityContext.Gen9],

@@ -136,8 +136,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   Carte suivante (2026-12-07, « 6G ») : 6G → 7G d'abord (puis 6G → 8G, 6G → 9G, même cycle) ; sources X, Y, Rubis Oméga,
   Saphir Alpha ; cibles Soleil, Lune, Ultra-Soleil, Ultra-Lune **et Let's Go** (choix de l'utilisateur, aucun vrai jeu ne
   le fait) ; Pikachu Cosplay refusé (comme la vraie Pokémon Bank) ; illégaux de départ acceptés ; objet et attaques : même
-  règle.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen6 → Gen7, Gen7b ; Gen7 et Gen7b →
+  règle. 6G → 7G commité le 2026-12-07, puis 6G → 8G (les trois jeux de 8G, mêmes règles que 7G → 8G : traceur
+  HOME) ajouté le même jour.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b ; Gen7 et Gen7b →
   Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → Gen9 (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Une nouvelle
   paire : une ligne dans `Routes` (et `TargetGames` pour une nouvelle cible), puis ses tests.
 - **6G → 7G, comme Pokémon Bank** : pas de traceur HOME (PK7 n'en a pas), PKHeX garde l'objet et les attaques ; le
@@ -213,7 +214,8 @@ ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionne
 sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **6e génération** (X, Y,
 Rubis Oméga, Saphir Alpha) vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, comme par Pokémon Bank : sans
 traceur HOME ; et Let's Go, que le vrai jeu n'accepte pas : le Pokémon y arrive illégal, la confirmation le dit, il garde
-les attaques que son espèce apprend dans Let's Go ; Pikachu Cosplay refusé), depuis la **7e génération**
+les attaques que son espèce apprend dans Let's Go ; Pikachu Cosplay refusé) et vers la **8e** (comme ci-dessous pour
+la 7e, par Pokémon Bank puis HOME), depuis la **7e génération**
 (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go Pikachu / Évoli) vers la **8e** (Épée / Bouclier, Diamant Étincelant /
 Perle Scintillante, Légendes Arceus) et vers **Écarlate / Violet**, et depuis la **8e** vers **Écarlate / Violet**. Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
