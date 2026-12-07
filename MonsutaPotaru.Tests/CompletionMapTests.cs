@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
 
@@ -6,7 +6,8 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Cartes des complétions : Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis, Saphir
-/// et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille. Lieux, formes, couleurs, étapes d'un lieu, adresses.
+/// et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh ; Johto et Kanto de HeartGold et SoulSilver ;
+/// Unys de Noire et Blanche, de Noire 2 et Blanche 2. Lieux, formes, couleurs, étapes d'un lieu, adresses.
 /// </summary>
 public sealed class CompletionMapTests
 {
@@ -24,6 +25,10 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.PlatinumSinnoh)] = CompletionMaps.PlatinumSinnoh,
         [nameof(CompletionMaps.HgssJohto)] = CompletionMaps.HgssJohto,
         [nameof(CompletionMaps.HgssKanto)] = CompletionMaps.HgssKanto,
+        [nameof(CompletionMaps.Unova)] = CompletionMaps.Unova,
+        [nameof(CompletionMaps.WhiteUnova)] = CompletionMaps.WhiteUnova,
+        [nameof(CompletionMaps.Unova2)] = CompletionMaps.Unova2,
+        [nameof(CompletionMaps.WhiteUnova2)] = CompletionMaps.WhiteUnova2,
     };
 
     public static TheoryData<string> MapNames => [.. Maps.Keys];
@@ -180,6 +185,108 @@ public sealed class CompletionMapTests
         Assert.Same(CompletionMaps.Sinnoh.Land, map.Land);
     }
 
+    [Theory]
+    [InlineData(nameof(Gen5CompletionData.Black))]
+    [InlineData(nameof(Gen5CompletionData.White))]
+    public void Unova_HasEveryPlaceOfTheTable_OnTheMapOrInsideAPlaceOfIt(string table)
+    {
+        var white = table == nameof(Gen5CompletionData.White);
+        var (rows, map) = white ? (Gen5CompletionData.White, CompletionMaps.WhiteUnova) : (Gen5CompletionData.Black, CompletionMaps.Unova);
+        var onMap = map.Zones.Select(z => z.Zone).ToList();
+        var inside = map.Inside.Select(i => i.Zone).ToList();
+        Assert.Equal(onMap.Count, onMap.Distinct().Count());
+        Assert.Empty(inside.Intersect(onMap));
+        Assert.All(map.Inside, i => Assert.Contains(i.Parent, onMap)); // dans un lieu de la carte
+        Assert.Empty(rows.Select(r => r.Zone).Distinct().Except(onMap).Except(inside));
+        // Sans objectif : Arabelle, le Pont Sagiciel et le Pont Yoneuve (des chemins gris, pour relier les routes)
+        Assert.Equal(["Arabelle", "Pont Sagiciel", "Pont Yoneuve"], onMap.Except(rows.Select(r => map.Parent(r.Zone))).Order(StringComparer.Ordinal));
+        // 15 villes (la Ligue Pokémon et Rotombourg comprises), Routes 1 à 18 dont le Chenal 17 ; ponts et Forêt d'Empoigne :
+        // des chemins sans numéro (choix de l'utilisateur)
+        Assert.Equal(15, map.Zones.Count(z => z.Shape == CompletionMapShape.Town));
+        Assert.Equal(Enumerable.Range(1, 18), map.Zones.Where(z => z.Shape == CompletionMapShape.Route && z.Label.Length > 0).Select(z => int.Parse(z.Label, CultureInfo.InvariantCulture)).Order());
+        Assert.Equal("Chenal 17", map.Zones.Single(z => z.Label == "17").Zone);
+        Assert.Equal(["Pont Sagiciel", "Forêt d'Empoigne", "Pont Yoneuve", "Pont Ferroviaire", "Pont du Hameau", "Pont de l'Inconnu"],
+            map.Zones.Where(z => z.Shape == CompletionMapShape.Route && z.Label.Length == 0).Select(z => z.Zone));
+        // Ville Noire dans Noire, la Forêt Blanche dans Blanche, au même carré
+        var town = map.Zones.Single(z => z.Zone == (white ? "Forêt Blanche" : "Ville Noire"));
+        Assert.Equal([23.0, 11, 1], town.Points);
+        Assert.DoesNotContain(white ? "Ville Noire" : "Forêt Blanche", onMap);
+        // Les errants là où on les lâche, le Château Enfoui dans le désert, les bâtiments des villes dans leur ville
+        Assert.Equal("Route 7", map.Parent("Unys"));
+        Assert.Equal("Désert Délassant", map.Parent("Château Enfoui"));
+        Assert.Equal("Méanville", map.Parent("Métro de Combat"));
+        Assert.Equal("Ligue Pokémon", map.Parent("Château de N"));
+        // Même dessin, même nom (?carte=unys), montré en entier
+        Assert.Equal(("Unys", 0, 0, 32, 21), (map.Name, map.Left, map.Top, map.Width, map.Height));
+        Assert.Same(CompletionMaps.Unova.Land, map.Land);
+    }
+
+    [Theory]
+    [InlineData(nameof(Gen5CompletionData.Black2))]
+    [InlineData(nameof(Gen5CompletionData.White2))]
+    public void Unova2_HasEveryPlaceOfTheTable_ButTheMedals(string table)
+    {
+        var white = table == nameof(Gen5CompletionData.White2);
+        var (rows, map) = white ? (Gen5CompletionData.White2, CompletionMaps.WhiteUnova2) : (Gen5CompletionData.Black2, CompletionMaps.Unova2);
+        var onMap = map.Zones.Select(z => z.Zone).ToList();
+        var inside = map.Inside.Select(i => i.Zone).ToList();
+        Assert.Equal(onMap.Count, onMap.Distinct().Count());
+        Assert.Empty(inside.Intersect(onMap));
+        Assert.All(map.Inside, i => Assert.Contains(i.Parent, onMap)); // dans un lieu de la carte
+        // Les médailles ne sont sur aucune carte (choix de l'utilisateur) : comme le Pokédex, seulement dans toute la partie
+        Assert.Equal(["Médailles"], rows.Select(r => r.Zone).Distinct().Except(onMap).Except(inside));
+        Assert.Equal("Médailles", map.Parent("Médailles"));
+        // Sans objectif : le Pont Ferroviaire seulement
+        Assert.Equal(["Pont Ferroviaire"], onMap.Except(rows.Select(r => map.Parent(r.Zone))));
+        // 20 villes (Pavonnay, Amaillide, Ondes-sur-Mer, Arpentières, Papeloa en plus), Routes 1 à 23 sans la 10 (Chenaux 17
+        // et 21) ; chemins sans numéro : les ponts, la Forêt d'Empoigne, la Route Bardane, le Mont Renenvers, l'Aquatube
+        Assert.Equal(20, map.Zones.Count(z => z.Shape == CompletionMapShape.Town));
+        Assert.Equal([.. Enumerable.Range(1, 9), .. Enumerable.Range(11, 13)], map.Zones.Where(z => z.Shape == CompletionMapShape.Route && z.Label.Length > 0).Select(z => int.Parse(z.Label, CultureInfo.InvariantCulture)).Order());
+        Assert.Equal("Chenal 21", map.Zones.Single(z => z.Label == "21").Zone);
+        Assert.Equal(["Pont Sagiciel", "Forêt d'Empoigne", "Pont Yoneuve", "Pont Ferroviaire", "Pont du Hameau", "Pont de l'Inconnu",
+            "Route Bardane", "Mont Renenvers", "Aquatube"], map.Zones.Where(z => z.Shape == CompletionMapShape.Route && z.Label.Length == 0).Select(z => z.Zone));
+        Assert.Equal([23.0, 11, 1], map.Zones.Single(z => z.Zone == (white ? "Forêt Blanche" : "Ville Noire")).Points);
+        // Les lieux rangés dans un autre lieu
+        Assert.Equal("Ondes-sur-Mer", map.Parent("Z.I. d'Ondes-sur-Mer"));
+        Assert.Equal("Route Bardane", map.Parent("Ruines Enfouies"));
+        Assert.Equal("Pont Sagiciel", map.Parent("Porte de Pont"));
+        // Même nom que la carte de Noire et Blanche (?carte=unys), son propre dessin, montré en entier
+        Assert.Equal(("Unys", 0, 0, 32, 21), (map.Name, map.Left, map.Top, map.Width, map.Height));
+        Assert.Same(CompletionMaps.Unova2.Land, map.Land);
+        Assert.NotEqual(CompletionMaps.Unova.Land, map.Land);
+    }
+
+    [Fact]
+    public void ZoneSteps_OfBlack2_TheHarbourAndTheComplexInVirbank_TheKinds()
+    {
+        var steps = Gen5CompletionData.Black2.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)).ToList();
+        var map = CompletionMaps.Unova2;
+        // Ondes-sur-Mer : la ville, puis le port et la Z.I., une catégorie chacun
+        var virbank = CompletionMaps.ZoneSteps(map, steps, "Ondes-sur-Mer").Select(s => s.Zone).Distinct().ToList();
+        Assert.Equal("Ondes-sur-Mer", virbank[0]);
+        Assert.Equal(["Ondes-sur-Mer (port)", "Z.I. d'Ondes-sur-Mer"], virbank.Where(z => map.Inside.Any(i => i.Zone == z)));
+        // Des natures, pas des sous-lieux : le Goyah chromatique, la Sage Carmine, les jours, le fossile d'Aloé
+        foreach (var kind in new[] { "Goyah, chromatique", "Sage Carmine", "le lundi", "le jeudi", "fossile, Aloé" })
+            Assert.Equal((null, kind), CompletionMaps.SplitDetail(kind));
+        Assert.Equal(("Arène", "cadeau"), CompletionMaps.SplitDetail("Arène, cadeau"));
+    }
+
+    [Fact]
+    public void ZoneSteps_OfBlack_TheBuildingsOfNimbasa_TheKindsOfUnova()
+    {
+        var steps = Gen5CompletionData.Black.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)).ToList();
+        var map = CompletionMaps.Unova;
+        // Méanville : la ville (l'Arène, le Music-Hall de la ville en sous-lieux), puis le Music-Hall et le Métro de Combat
+        var nimbasa = CompletionMaps.ZoneSteps(map, steps, "Méanville").Select(s => s.Zone).Distinct().ToList();
+        Assert.Equal("Méanville", nimbasa[0]);
+        Assert.Contains("Arène", nimbasa);
+        Assert.Equal(["Music-Hall", "Métro de Combat"], nimbasa.Where(z => map.Inside.Any(i => i.Zone == z)));
+        // Les parures, le Pass Liberté, le Bonbon Rage, les objets déguisés, l'achat : des natures, pas des sous-lieux
+        foreach (var kind in new[] { "parure", "Pass Liberté", "Bonbon Rage", "déguisé en objet", "achat" })
+            Assert.Equal((null, kind), CompletionMaps.SplitDetail(kind));
+        Assert.Equal(["Désert Délassant", "Château Enfoui"], CompletionMaps.ZoneSteps(map, steps, "Désert Délassant").Select(s => s.Zone).Distinct());
+    }
+
     [Fact]
     public void HeartGoldSoulSilver_HaveEveryPlaceOfTheTable_EachOnOneMapOnly()
     {
@@ -254,6 +361,7 @@ public sealed class CompletionMapTests
         Assert.Equal("Carte des Îles Sevii", CompletionMaps.Sevii.Title);
         Assert.Equal("Carte de Hoenn", CompletionMaps.Hoenn.Title);
         Assert.Equal("Carte de Sinnoh", CompletionMaps.PlatinumSinnoh.Title);
+        Assert.Equal("Carte d'Unys", CompletionMaps.WhiteUnova.Title); // élision devant une voyelle
     }
 
     [Fact]
@@ -291,7 +399,11 @@ public sealed class CompletionMapTests
         Assert.Same(CompletionMaps.PlatinumSinnoh, Assert.Single(CompletionMaps.For(LivingDexGame.Platinum)));
         foreach (var game in new[] { LivingDexGame.HeartGold, LivingDexGame.SoulSilver })
             Assert.Equal([CompletionMaps.HgssJohto, CompletionMaps.HgssKanto], CompletionMaps.For(game));
-        Assert.Empty(CompletionMaps.For(LivingDexGame.Black));
+        Assert.Same(CompletionMaps.Unova, Assert.Single(CompletionMaps.For(LivingDexGame.Black)));
+        Assert.Same(CompletionMaps.WhiteUnova, Assert.Single(CompletionMaps.For(LivingDexGame.White)));
+        Assert.Same(CompletionMaps.Unova2, Assert.Single(CompletionMaps.For(LivingDexGame.Black2)));
+        Assert.Same(CompletionMaps.WhiteUnova2, Assert.Single(CompletionMaps.For(LivingDexGame.White2)));
+        Assert.Empty(CompletionMaps.For(LivingDexGame.X));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
     }
@@ -424,6 +536,10 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.PlatinumSinnoh)] = ["Route 221", "Route 224"],
         [nameof(CompletionMaps.HgssJohto)] = ["Route 26"], // vers Kanto, par le haut
         [nameof(CompletionMaps.HgssKanto)] = ["Route 25"], // la maison de Léo
+        [nameof(CompletionMaps.Unova)] = ["Route 18"], // une île, au bout du Chenal 17
+        [nameof(CompletionMaps.WhiteUnova)] = ["Route 18"],
+        [nameof(CompletionMaps.Unova2)] = ["Route 18"],
+        [nameof(CompletionMaps.WhiteUnova2)] = ["Route 18"],
     };
 
     [Theory]
@@ -552,6 +668,35 @@ public sealed class CompletionMapTests
             ["Grotte"] = "Route 10", ["Îles Écume"] = "Chenal 20", ["Route Victoire"] = "Route 22", ["Mont Argenté"] = "Route 28",
             ["Centrale"] = null, // à côté de la Route 10, comme sur la carte d'Or, Argent et Cristal
         },
+        [nameof(CompletionMaps.Unova)] = UnovaSpots(),
+        [nameof(CompletionMaps.WhiteUnova)] = UnovaSpots(),
+        [nameof(CompletionMaps.Unova2)] = Unova2Spots(),
+        [nameof(CompletionMaps.WhiteUnova2)] = Unova2Spots(),
+    };
+
+    /// <summary>
+    /// Pastilles d'Unys de Noire 2 et Blanche 2 : le Mont Foré sur la Route Bardane, la Grotte Cyclopéenne et la Route
+    /// Victoire sur les Routes 22 et 23, le Manoir de l'Étrange sur le Mont Renenvers. Sans route : le Chemin Enfoui, la Baie
+    /// Vaguelone, la Frégate Plasma et la Réserve Naturelle.
+    /// </summary>
+    private static Dictionary<string, string?> Unova2Spots() => new()
+    {
+        ["Veine Souterraine"] = "Route 3", ["Désert Délassant"] = "Route 4", ["Grotte Électrolithe"] = "Route 6",
+        ["Grotte Parsemille"] = "Route 6", ["Tour des Cieux"] = "Route 7", ["Mont Foré"] = "Route Bardane",
+        ["Tourbière Flocombe"] = "Route 8", ["Centre Commercial"] = "Route 9", ["Route Victoire"] = "Route 23",
+        ["Grotte Cyclopéenne"] = "Route 22", ["Autel Abondance"] = "Route 14", ["Bois des Illusions"] = "Route 16",
+        ["Labo P2"] = "Chenal 17", ["Grotte Littorale"] = "Chenal 21", ["Manoir de l'Étrange"] = "Mont Renenvers",
+        ["Chemin Enfoui"] = null, ["Baie Vaguelone"] = null, ["Frégate Plasma"] = null, ["Réserve Naturelle"] = null,
+    };
+
+    /// <summary>Pastilles d'Unys (les mêmes dans Noire et Blanche). Sans route : l'Île Liberté et la Baie Vaguelone, dans la mer.</summary>
+    private static Dictionary<string, string?> UnovaSpots() => new()
+    {
+        ["Veine Souterraine"] = "Route 3", ["Désert Délassant"] = "Route 4", ["Grotte Électrolithe"] = "Route 6",
+        ["Grotte Parsemille"] = "Route 6", ["Tour des Cieux"] = "Route 7", ["Mont Foré"] = "Route 7",
+        ["Tourbière Flocombe"] = "Route 8", ["Antre d'Entraînement"] = "Route 9", ["Centre Commercial"] = "Route 9",
+        ["Route Victoire"] = "Route 10", ["Grotte Cyclopéenne"] = "Route 13", ["Autel Abondance"] = "Route 14",
+        ["Bois des Illusions"] = "Route 16", ["Labo P2"] = "Chenal 17", ["Île Liberté"] = null, ["Baie Vaguelone"] = null,
     };
 
     /// <summary>

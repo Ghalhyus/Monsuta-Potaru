@@ -1040,6 +1040,82 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   (1 280 × 900) ; SoulSilver seulement par les tests (même table, mêmes cartes). Le lac du Johto d'Or vu en passant une
   complétion de test à Argent dans la base de test.
 
+## Carte d'Unys (Noire, Blanche, 2026-12-07)
+- **Une carte, deux versions** (choix de l'utilisateur) : `CompletionMaps.Unova` (Noire, avec Ville Noire) et
+  `CompletionMaps.WhiteUnova` (`Unova with { Zones }`, la Forêt Blanche au même carré : 23 ; 11), même nom (« Unys »,
+  `?carte=unys`), même dessin. Titre **« Carte d'Unys »** : `CompletionMap.Title` élide devant une voyelle. Noire 2 /
+  Blanche 2 : leur propre carte, voir « Carte d'Unys (Noire 2, Blanche 2) ».
+- **Modèle : la carte du jeu, lue dans la ROM de Noire de l'utilisateur** (pas de désassemblage de Noir / Blanc ; la même
+  cartouche que pour les tables, `completion_gen5_rom.py` ; hors dépôt, crédit dans le README). Trouvée le 2026-12-07 :
+  l'archive **a/0/8/5** (celle que pokebw2 appelle `ARCID_TOWNMAP_GRA` en Noir 2 / Blanc 2, `townmap_grh.c` : deux
+  calques en 256 couleurs qui zooment ensemble) : palette étendue 0 (16 palettes de 256), tuiles 7 + tilemap 16 = le
+  **fond peint** (256 × 168 pixels utiles), tuiles 5 + tilemap 17 = le calque des routes et des lieux (pour comparer). Les
+  pistes qui n'ont rien donné : chercher les plus grands écrans de la ROM par couleurs, les textures 3D.
+  **Place de chaque lieu** : archive **a/0/8/6**, la table des lieux de la carte (61 lieux de 27 nombres de 16 bits :
+  zone, rayon, x, y en pixels…, comme `townmap_data.h` de pokebw2) ; nom par l'en-tête de la zone (a/0/1/2, octet 26 &
+  0x3FF → textes 89). **Une case = 8 pixels** : le lieu (x, y) est au milieu de la case (x / 8, y / 8) ; carte montrée en
+  entier, 32 × 21 cases.
+- **Côte** (`UnovaLand`) : `outils/completion_bw_carte.py <ROM> [--lieux]` ; eau = les bleus ; les traits sombres des
+  ponts posés sur une rivière rendus à l'eau ; les petites eaux fermées (reflets bleus des montagnes, anneau d'Heylink)
+  comblées. Demandes de l'utilisateur sur l'aperçu : **rivières un peu plus larges** (l'eau fine, que l'ouverture 3 × 3
+  efface, élargie d'un pixel de chaque côté) et **côte lissée** là où elle était en dents de scie (vote des 25 voisins,
+  deux passes, puis tracé simplifié à 1 pixel et angles arrondis par deux passes de Chaikin ; les sommets sur les bords
+  recopiés restent, sinon les coins de la carte s'arrondissaient). Résultat jugé « parfait » par l'utilisateur.
+- **Disposition** : le centre de chaque ville est sa place du jeu, arrondie pour aligner routes et villes (anneau du haut
+  sur l'axe 5,5, anneau du bas sur l'axe 11,5) ; les diagonales du calque des routes deviennent des coudes. **Chaque route
+  relie ses villes** (correction de l'utilisateur : la Route 6, la Route 7 et le Pont Sagiciel s'arrêtaient à une pastille
+  avant la ville) ; la **Route 6 part de la gauche de Port Yoneuve** (demande de l'utilisateur), puis monte à Parsemille.
+  **Chemins sans numéro** (`Trail`) : Pont Sagiciel et Pont Yoneuve (gris, aucun objectif, pour relier les routes), Pont
+  Ferroviaire, Pont du Hameau, Pont de l'Inconnu, et la **Forêt d'Empoigne** (du Pont Sagiciel à Maillard : d'abord
+  proposée en pastille, elle devait relier le pont à la ville). Gris : Arabelle et les deux ponts. Rotombourg (le train
+  seulement) n'a pas de route ; la Route 18 (une île) s'arrête au bout du Chenal 17 (`DeadEnds`).
+- **Pastilles** : Veine Souterraine (Route 3), Désert Délassant (Route 4), Grotte Électrolithe et Grotte Parsemille
+  (Route 6), Tour des Cieux et Mont Foré (Route 7, le Mont Foré contre Flocombe), Tourbière Flocombe (Route 8), Antre
+  d'Entraînement et Centre Commercial (Route 9), Route Victoire (Route 10, avant la Ligue), Grotte Cyclopéenne (bout d'une
+  branche de la Route 13), Autel Abondance (Route 14), Bois des Illusions (bout d'une branche de la Route 16), Labo P2
+  (Chenal 17) ; **dans la mer** : Île Liberté, Baie Vaguelone. **Dans un lieu** : Vestiges du Rêve (Ogoesse), Music-Hall
+  et Métro de Combat (Méanville), Hangar Frigorifique (Port Yoneuve), Tour Dragospire (Flocombe), Château de N et Palais
+  de N (Ligue Pokémon), Château Enfoui (Désert Délassant), Espace Guide (Grotte Parsemille), Ruines des Abysses (Baie
+  Vaguelone), errants « Unys » (Route 7, où on les lâche). Simple, Double, Multi (Métro de Combat) restent des sous-lieux.
+- **Natures** ajoutées à `Kinds` : Pass Liberté, Bonbon Rage, déguisé en objet, achat, parure.
+- Tests : `Unova_HasEveryPlaceOfTheTable_OnTheMapOrInsideAPlaceOfIt` (Noire et Blanche), `ZoneSteps_OfBlack_…`, `Title_…`,
+  `For_…`, les théories `Maps_…` (les deux versions) ; pages : `Map_FifthGeneration_…` (`noir.sav`). Vérifié dans le
+  navigateur sur `noir.sav` (1 280 × 900 et 2 293 × 960) ; Blanche seulement par les tests.
+
+## Carte d'Unys (Noire 2, Blanche 2, 2026-12-07)
+- **Une carte, deux versions**, comme Noire / Blanche : `CompletionMaps.Unova2` (Noire 2, Ville Noire) et
+  `CompletionMaps.WhiteUnova2` (la Forêt Blanche au même carré), même nom que celle de Noire / Blanche (« Unys »,
+  `?carte=unys`), mais son propre dessin (`Unova2Land`).
+- **Modèle : la carte du jeu, lue dans la ROM de Blanche 2 de l'utilisateur** (code IRDF ; celle de Noire 2 donne le même
+  tracé) par `outils/completion_bw_carte.py` (`ARCHIVES` : fond a/0/8/4, lieux a/0/8/5 avec 85 lieux, noms au fichier de
+  textes 109 ; un numéro d'archive plus tôt que Noir / Blanc, comme le dit pokebw2 : `ARCID_TOWNMAP_GRA` 84). Le fond peint
+  est celui de Noir / Blanc, changé sur environ 2 400 pixels (sud-ouest : Pavonnay, Amaillide, Ondes-sur-Mer ; est :
+  Papeloa) ; même traitement (rivières élargies, côte lissée). Les lieux communs gardent leur place de Noir / Blanc.
+- **Code partagé** : `UnovaRoutes`, `UnovaTowns`, `UnovaSpots` (communs aux quatre jeux), `UnovaInside()` ; puis
+  `BlackWhiteZones(ville)` et `Black2White2Zones(ville)` (la ville de la version en paramètre). Vaguelone y est à part :
+  nom à gauche en Noir / Blanc, en dessous à gauche en Noir 2 / Blanc 2 (le Mont Renenvers arrive à sa gauche).
+- **Différences avec Noir / Blanc** : plus de Route 10 (la Ligue par les Routes 22 et 23 depuis Papeloa : la Grotte
+  Cyclopéenne sur la 22, la Route Victoire sur la 23) ; au sud-ouest, Routes 19 et 20 (Pavonnay, Amaillide,
+  Ondes-sur-Mer : reliées au reste par le bateau, qui n'est pas dessiné) ; Chenal 21 de Papeloa à la Grotte Littorale
+  (qui mène à la Baie Vaguelone) ; **chemins sans numéro** en plus : Route Bardane (Port Yoneuve → Flocombe, le Mont Foré
+  dessus, à sa place du jeu), Mont Renenvers (Arpentières → Vaguelone, le Manoir de l'Étrange « au pied du mont »,
+  Poképédia), Aquatube (Vaguelone → Papeloa, par la droite) ; pastilles sans route : Chemin Enfoui (du PWT aux Égouts de
+  Volucité), Frégate Plasma (à sa place du jeu), **Réserve Naturelle** (on n'y va qu'en volant : un îlot dans la mer,
+  choix de l'utilisateur). Gris : le Pont Ferroviaire. Bout dans le vide : la Route 18.
+- **Dans un lieu** (en plus de `UnovaInside()`) : port et Z.I. à Ondes-sur-Mer, Ranch à Amaillide, Quai Prime et Égouts à
+  Volucité, PWT à Port Yoneuve, Ruines Enfouies dans la Route Bardane, Bureau d'Étude des Saisons dans la Route 6, Porte
+  de Pont dans le Pont Sagiciel.
+- **Les médailles** (lieu « Médailles », 254 étapes) ne sont sur **aucune carte** (choix de l'utilisateur) : comme le
+  Pokédex, elles ne comptent que dans « Toute la partie » (`Areas` ignore un lieu qui n'est ni sur la carte ni dans
+  `Inside`).
+- **Natures** ajoutées à `Kinds` : « Goyah, chromatique », Sage Carmine, le lundi, le jeudi, « fossile, Aloé ».
+- Sources des liaisons (Bulbapedia refuse les lectures automatiques : Poképédia) : Grotte Littorale entre la Baie
+  Vaguelone et le Chenal 21, Aquatube entre Vaguelone et Papeloa, Chemin Enfoui du PWT aux Égouts de Volucité (et vers le
+  Château Enfoui), Route Bardane entre Port Yoneuve et le Mont Foré.
+- Tests : `Unova2_HasEveryPlaceOfTheTable_ButTheMedals` (Noire 2 et Blanche 2), `ZoneSteps_OfBlack2_…`, `For_…`, les
+  théories `Maps_…` (les deux versions) ; pages : `Map_FifthGeneration_Unova2_…` (`noire-2.sav`). Vérifié dans le
+  navigateur sur `noire-2.sav` (1 280 × 900 et 2 293 × 960) ; Blanche 2 seulement par les tests.
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1276,7 +1352,10 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   pour Émeraude ; routes de mer nommées « Chenal ») ; **Kanto et les Îles Sevii** pour Rouge Feu et Vert Feuille (deux
   boutons ; les îles des trois cartes du jeu réunies en une, chemins des îles sans numéro écrit) ; **Sinnoh** pour
   Diamant, Perle et Platine (une carte, deux versions, comme Hoenn ; lacs dans la terre ; le Mont Couronné, un chemin sans numéro) ;
-  **Johto et Kanto** pour HeartGold et SoulSilver (deux boutons, d'après la carte du Pokématos) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  **Johto et Kanto** pour HeartGold et SoulSilver (deux boutons, d'après la carte du Pokématos) ; **Unys** pour Noire et
+  Blanche, et pour Noire 2 et Blanche 2 (une carte par paire, deux versions chacune : Ville Noire ou Forêt Blanche au même
+  carré ; « Carte d'Unys », `?carte=unys` ; ponts et Forêt d'Empoigne en chemins sans numéro ; en Noire 2 / Blanche 2, les
+  médailles sur aucune carte) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,
@@ -1290,7 +1369,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   dans la Zone de Combat) ; quelques pastilles sans route : la Route Victoire, à côté d'Éternara, et les îles. En Sinnoh,
   la rive d'un lac est dans son lac, le Vieux Château dans la Forêt Vestigion, les Colonnes Lances et le Monde
   Distorsion dans le Mont Couronné, les oiseaux errants de Platine (« Sinnoh ») dans Vestigion. En HeartGold / SoulSilver,
-  les errants « Johto » à Rosalia, « Kanto » à Bourg Palette, la Grotte Argentée dans le Mont Argenté.
+  les errants « Johto » à Rosalia, « Kanto » à Bourg Palette, la Grotte Argentée dans le Mont Argenté. En Unys, les
+  errants « Unys » sur la Route 7, le Château Enfoui dans le Désert Délassant, l'Espace Guide dans la Grotte Parsemille,
+  les Ruines des Abysses dans la Baie Vaguelone.
 - **Lieux repliables** (toutes les complétions, sauf le Pokédex qui garde sa grille d'images) : chaque lieu (chapitre ou
   onglet pour All the Mons) est une ligne repliée au départ, avec son avancement et sa barre ; un clic la déplie
   (`?ouverts=0,5`, rangs des lieux de la section, vidé au changement de section) ; **Tout déplier / Tout replier** ; un

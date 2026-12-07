@@ -92,6 +92,15 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    HeartGold / SoulSilver : la carte du Pokématos de pokeheartgold (`pgmap_gra_00000010.png` 8 bits,
    `pgmap_gra_00000011.NSCR` ligne par ligne) et `sLocationSpecs` (`pokegear_map.c`) ; `outils/completion_hgss_carte.py`.
    Regarder un aperçu soi-même : le servir en local (petit serveur Python) et l'ouvrir dans le navigateur.
+   **Noir / Blanc et Noir 2 / Blanc 2** (Unys, 2026-12-07) : pas de désassemblage, mais la carte est dans la ROM de
+   l'utilisateur (archive a/0/8/5, a/0/8/4 en Noir 2 / Blanc 2 : fond peint 256 × 168, tuiles 8 bits en palette étendue ;
+   table des lieux a/0/8/6, a/0/8/5 en Noir 2 / Blanc 2, en pixels : une case = 8 pixels) ; `outils/completion_bw_carte.py` (fiche, « Carte d'Unys »). Pour trouver la carte d'un autre jeu DS : les
+   en-têtes de pokebw2 (`include/app/town_map/`) donnent l'archive et les numéros des fichiers, plus vite qu'une
+   recherche à l'aveugle dans les écrans de la ROM. L'utilisateur a demandé une côte **lissée** (pas de dents de scie) et
+   des rivières un peu plus larges ; **chaque route doit arriver à une ville** (pas seulement à une pastille), et une route
+   part du côté de la ville où elle part dans le jeu. Un lieu des tables qui n'est pas un endroit (les médailles de Noir 2 /
+   Blanc 2) : demander s'il va hors carte. Bulbapedia refuse les lectures automatiques : Poképédia pour savoir ce qu'un
+   lieu relie.
    Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
    disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :
    `Trail(nom, …)` (bandes sans texte). Nom de carte au pluriel : `CompletionMap.Title` (« Carte des Îles Sevii »).

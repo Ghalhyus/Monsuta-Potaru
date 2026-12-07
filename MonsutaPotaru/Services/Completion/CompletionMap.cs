@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using MonsutaPotaru.Data;
@@ -62,14 +62,19 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
     /// <summary>Lieu de la carte d'un lieu des tables : le sien, ou celui qui le contient (Sylphe SARL → Safrania).</summary>
     public string Parent(string zone) => Inside.FirstOrDefault(i => i.Zone == zone).Parent ?? zone;
 
-    /// <summary>Titre du bouton et de la carte : « Carte de Kanto », « Carte des Îles Sevii ».</summary>
-    public string Title => Name.StartsWith("Îles ", StringComparison.Ordinal) ? $"Carte des {Name}" : $"Carte de {Name}";
+    /// <summary>Titre du bouton et de la carte : « Carte de Kanto », « Carte des Îles Sevii », « Carte d'Unys ».</summary>
+    public string Title => Name switch
+    {
+        _ when Name.StartsWith("Îles ", StringComparison.Ordinal) => $"Carte des {Name}",
+        _ when "AEIOUYÉÎ".Contains(Name[0], StringComparison.Ordinal) => $"Carte d'{Name}",
+        _ => $"Carte de {Name}",
+    };
 }
 
 /// <summary>
 /// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis,
 /// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh de Diamant, Perle et Platine ;
-/// Johto et Kanto de HeartGold et SoulSilver) : chaque lieu des
+/// Johto et Kanto de HeartGold et SoulSilver ; Unys de Noire et Blanche, de Noire 2 et Blanche 2) : chaque lieu des
 /// tables colorié selon son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui
 /// n'a pas de lieu).
 /// </summary>
@@ -78,6 +83,7 @@ public static partial class CompletionMaps
     private const string BourgPalette = "Bourg Palette", Jadielle = "Jadielle", Argenta = "Argenta", Azuria = "Azuria";
     private const string Lavanville = "Lavanville", Carmin = "Carmin sur Mer", Celadopole = "Céladopole", Parmanie = "Parmanie";
     private const string CramoisIle = "Cramois'Île", Safrania = "Safrania", Indigo = "Plateau Indigo";
+    private const string RouteVictoire = "Route Victoire";
 
     /// <summary>Bords d'une bande de route dans sa case : la bande fait 0,62 case de large, au milieu.</summary>
     private const double Band = 0.19, E = 1 - Band;
@@ -87,6 +93,9 @@ public static partial class CompletionMaps
     /// (<c>stroke-width</c> 0,16 de <c>.completion-map-edge</c>, moitié dehors chacune) ; les bords se touchent sans se couvrir.
     /// </summary>
     private const double Gap = 0.16;
+
+    /// <summary>Alignements d'un nom (<c>text-anchor</c> du SVG) : sur le bord gauche ou sur le bord droit.</summary>
+    private const string Start = "start", End = "end";
 
     /// <summary>Écart entre le carré d'une ville et son nom.</summary>
     private const double LabelGap = 0.12;
@@ -106,15 +115,15 @@ public static partial class CompletionMaps
     private static CompletionMapZone Town(string zone, double x, double y, double size, Side side, string anchor = "middle")
     {
         var (left, top) = (x + (1 - size) / 2, y + (1 - size) / 2);
-        var horizontal = anchor switch { "start" => left, "end" => left + size, _ => x + 0.5 };
+        var horizontal = anchor switch { Start => left, End => left + size, _ => x + 0.5 };
         var (labelX, labelY, labelAnchor) = side switch
         {
             Side.Above => (horizontal, top - LabelGap - LabelHalf, anchor),
             Side.Below => (horizontal, top + size + LabelGap + LabelHalf, anchor),
-            Side.Left => (left - LabelGap, y + 0.5, "end"),
-            Side.AboveRight => (left + size, top - LabelGap - LabelHalf, "start"),
-            Side.BelowLeft => (left, top + size + LabelGap + LabelHalf, "end"),
-            _ => (left + size + LabelGap, y + 0.5, "start"),
+            Side.Left => (left - LabelGap, y + 0.5, End),
+            Side.AboveRight => (left + size, top - LabelGap - LabelHalf, Start),
+            Side.BelowLeft => (left, top + size + LabelGap + LabelHalf, End),
+            _ => (left + size + LabelGap, y + 0.5, Start),
         };
         return new(zone, CompletionMapShape.Town, [x, y, size], zone, labelX, labelY, labelAnchor);
     }
@@ -127,13 +136,13 @@ public static partial class CompletionMaps
     private static CompletionMapZone Spot(string zone, double x, double y, Side side, string anchor = "middle")
     {
         const double R = CompletionMapZone.SpotRadius, Gap = 0.1, Half = 0.16; // police de 0,32 case
-        var horizontal = anchor == "start" ? x - R : x;
+        var horizontal = anchor == Start ? x - R : x;
         var (labelX, labelY, labelAnchor) = side switch
         {
             Side.Above => (horizontal, y - R - Gap - Half, anchor),
             Side.Below => (horizontal, y + R + Gap + Half, anchor),
-            Side.Left => (x - R - Gap, y, "end"),
-            _ => (x + R + Gap, y, "start"),
+            Side.Left => (x - R - Gap, y, End),
+            _ => (x + R + Gap, y, Start),
         };
         return new(zone, CompletionMapShape.Spot, [x, y], zone, labelX, labelY, labelAnchor);
     }
@@ -217,7 +226,7 @@ public static partial class CompletionMaps
             // Les villes : leur case, la taille de leur carré (les grandes villes un peu plus grandes), le côté de leur nom.
             // Le nom à côté du carré, sans toucher une route, une pastille ni le nom d'une autre ville ; en coin quand les
             // routes prennent les quatre côtés.
-            Town(Indigo, 3, 5, 1, Side.Above, "start"),
+            Town(Indigo, 3, 5, 1, Side.Above, Start),
             Town(Argenta, 5, 6, 1, Side.Above),
             Town(Azuria, 15, 5, 1.3, Side.AboveRight), // la Route 24 au-dessus
             Town(Celadopole, 12, 8, 1.3, Side.Below),
@@ -231,12 +240,12 @@ public static partial class CompletionMaps
             // Les donjons et bâtiments des routes, dessinés en dernier (leur nom, au survol, passe sur le reste) : une
             // pastille au milieu de leur route, là où ils sont dans le jeu, sans couvrir son numéro ni toucher une autre
             // route ou une ville ; la Centrale à côté de la Route 10 (choix de l'utilisateur), la Grotte étant déjà dessus.
-            Spot("Route Victoire", 3.5, 6.6, Side.Below),
+            Spot(RouteVictoire, 3.5, 6.6, Side.Below),
             Spot("Forêt de Jade", 5.5, 7.7, Side.Right),
             Spot("Mont Sélénite", 10.4, 5.5, Side.Above),
             Spot("Souterrain", 15.5, 6.6, Side.Left),
             Spot("Grotte", 19.5, 7.35, Side.Left),
-            Spot("Centrale", 20.3, 7, Side.Above, "start"),
+            Spot("Centrale", 20.3, 7, Side.Above, Start),
             Spot("Îles Écume", 9.3, 16.5, Side.Above),
         ],
         [
@@ -337,7 +346,7 @@ public static partial class CompletionMaps
             Spot("Bois aux Chênes", 11, 15.5, Side.Left),
             Spot("Tourb'Îles", 6.5, 12.45, Side.Right),
             Spot("Mont Creuset", 13.5, 6.5, Side.Above),
-            Spot("Route de Glace", 18.8, 6.5, Side.Below, "end"),
+            Spot("Route de Glace", 18.8, 6.5, Side.Below, End),
             Spot("Chutes Tohjo", 23.4, 13.5, Side.Above),
         ],
         [
@@ -407,7 +416,7 @@ public static partial class CompletionMaps
             Route(24, V(15, 3 + Band, 5)),
             Route(25, H(15 + E + Gap, 18, 3)),
             Route(28, H(0.6, 3 + Band - Gap, 10)),
-            Town(Indigo, 3, 5, 1, Side.Above, "start"),
+            Town(Indigo, 3, 5, 1, Side.Above, Start),
             Town(Argenta, 5, 6, 1, Side.Above),
             Town(Azuria, 15, 5, 1.3, Side.AboveRight),
             Town(Celadopole, 12, 8, 1.3, Side.Below),
@@ -418,13 +427,13 @@ public static partial class CompletionMaps
             Town(BourgPalette, 5, 13, 1, Side.Left),
             Town(Parmanie, 13, 14, 1.3, Side.Above),
             Town(CramoisIle, 5, 16, 1, Side.Left),
-            Spot("Mont Argenté", 1, 10.5, Side.Above, "start"),
-            Spot("Route Victoire", 3.5, 6.6, Side.Below),
+            Spot("Mont Argenté", 1, 10.5, Side.Above, Start),
+            Spot(RouteVictoire, 3.5, 6.6, Side.Below),
             Spot("Cave Taupiqueur", 5.5, 7.7, Side.Right),
             Spot("Mont Sélénite", 10.4, 5.5, Side.Above),
             Spot("Souterrain", 15.5, 6.6, Side.Left),
             Spot("Grotte", 19.5, 7.35, Side.Left),
-            Spot("Centrale", 20.3, 7, Side.Above, "start"),
+            Spot("Centrale", 20.3, 7, Side.Above, Start),
             Spot("Îles Écume", 9.3, 16.5, Side.Above),
         ],
         []);
@@ -551,7 +560,7 @@ public static partial class CompletionMaps
         Town(Vergazon, 5, 8, 1, Side.Left),
         Town(Lavandia, 9, 8, 1.3, Side.AboveRight),
         Town(Atalanopolis, 22, 9, 1.3, Side.Below),
-        Town(Clementi, 2.1, 11, 1.3, Side.Above, "start"), // un dixième de case à droite : son nom ne touche pas la Route 104
+        Town(Clementi, 2.1, 11, 1.3, Side.Above, Start), // un dixième de case à droite : son nom ne touche pas la Route 104
         Town(Rosyeres, 5, 11, 1, Side.Right),
         Town(Eternara, 28, 11, 1.3, Side.Above),
         Town(Poivressel, 9, 12, 1.3, Side.Left),
@@ -566,7 +575,7 @@ public static partial class CompletionMaps
         Spot("Ruines Désert", 9.5, 6.6, Side.Left),
         Spot("Mont Chimnée", 8.5, 3.4, Side.Left),
         Spot("Chemin Ardent", 8.5, 4.45, Side.Left),
-        Spot(SentierSinuroc, 7.5, 5.5, Side.Below, "start"),
+        Spot(SentierSinuroc, 7.5, 5.5, Side.Below, Start),
         Spot("Site Météore", 2.5, 4.4, Side.Right),
         Spot("Tunnel Mérazon", 5.44, 7.5, Side.Right), // au bout de la Route 116, au-dessus de Vergazon
         Spot("Grotte Zénith", 14.5, 3.55, Side.Right),
@@ -575,8 +584,8 @@ public static partial class CompletionMaps
         Spot("Mont Mémoria", 17.5, 7.25, Side.Right),
         Spot("Grotte Tréfonds", 26, 5.36, Side.Above),
         Spot("Caverne Fondmer", 26.2, 11.5, Side.Left),
-        Spot("Pilier Céleste", 19.7, 12.5, Side.Below, "start"),
-        Spot("Route Victoire", 28.5, 9.6, Side.Above), // à côté d'Éternara (choix de l'utilisateur), sans route
+        Spot("Pilier Céleste", 19.7, 12.5, Side.Below, Start),
+        Spot(RouteVictoire, 28.5, 9.6, Side.Above), // à côté d'Éternara (choix de l'utilisateur), sans route
         Spot("Île du Sud", 13.5, 16.5, Side.Above), // dans la mer, comme sur le modèle
     ];
 
@@ -611,7 +620,7 @@ public static partial class CompletionMaps
         [
             .. HoennZones,
             Spot("Tour Mirage", 9.5, 3.4, Side.Right),
-            Spot("Grotte Terra", 10.75, 8.5, Side.Below, "start"),
+            Spot("Grotte Terra", 10.75, 8.5, Side.Below, Start),
             Spot("Grotte Marine", 25.55, 12.5, Side.Below),
             Spot(ZoneDeCombat, 23.6, 14.7, Side.Above), // l'île encadrée par l'utilisateur sur le modèle
             Spot("Roc Nombri", 28.4, 18.3, Side.Above),
@@ -674,7 +683,7 @@ public static partial class CompletionMaps
             Route(23, V(3, 6, 10 + Band - Gap)),
             Route(24, V(15, 3 + Band, 5)),
             Route(25, H(15 + E + Gap, 18, 3)),
-            Town(Ligue, 3, 5, 1, Side.Above, "start"),
+            Town(Ligue, 3, 5, 1, Side.Above, Start),
             Town(Argenta, 5, 6, 1, Side.Above),
             Town(Azuria, 15, 5, 1.3, Side.AboveRight),
             Town(Celadopole, 12, 8, 1.3, Side.Below),
@@ -685,11 +694,11 @@ public static partial class CompletionMaps
             Town(BourgPalette, 5, 13, 1, Side.Left),
             Town(Parmanie, 13, 14, 1.3, Side.Above),
             Town(CramoisIle, 5, 16, 1, Side.Left),
-            Spot("Route Victoire", 3.5, 6.6, Side.Below),
+            Spot(RouteVictoire, 3.5, 6.6, Side.Below),
             Spot("Forêt de Jade", 5.5, 7.7, Side.Right),
             Spot("Mont Sélénite", 10.4, 5.5, Side.Above),
             Spot("Grotte", 19.5, 7.35, Side.Left),
-            Spot("Centrale", 20.3, 7, Side.Above, "start"),
+            Spot("Centrale", 20.3, 7, Side.Above, Start),
             Spot("Îles Écume", 9.3, 16.5, Side.Above),
         ],
         [
@@ -906,8 +915,8 @@ public static partial class CompletionMaps
         Spot("Manoir Pokémon", 14.5, 24.5, Side.Right),
         Spot("Grand Lac", 21.4, 26.5, Side.Below),
         Spot(LacCourage, 22.5, 23.5, Side.Left),
-        Spot(LacSavoir, 10.3, 7.5, Side.Above, "end"), // son nom à gauche de Frimapic
-        Spot("Route Victoire", 26.5, 18.8, Side.Right),
+        Spot(LacSavoir, 10.3, 7.5, Side.Above, End), // son nom à gauche de Frimapic
+        Spot(RouteVictoire, 26.5, 18.8, Side.Right),
         Spot("Mont Abrupt", 23.5, 7.5, Side.Above),
         Spot(IleDeFer, 3.5, 15.5, Side.Above), // dans la mer
         Spot("Île Pleine Lune", 1.5, 8.5, Side.Above),
@@ -1075,13 +1084,13 @@ public static partial class CompletionMaps
             Spot("Caves Jumelles", 14.5, 15.2, Side.Left),
             Spot("Bois aux Chênes", 11.5, 16.3, Side.Left),
             Spot("Parc Naturel", 11.5, 10.85, Side.Below),
-            Spot("Dôme Pokéathlon", 13.25, 10, Side.Below, "end"), // son nom à gauche de Mauville
+            Spot("Dôme Pokéathlon", 13.25, 10, Side.Below, End), // son nom à gauche de Mauville
             Spot("Zone de Combat", 7.5, 8.95, Side.Left),
             Spot("Tourb'Îles", 7.5, 13.45, Side.Right),
             Spot("Mont Creuset", 14.5, 7.5, Side.Below),
             Spot("Route de Glace", 18.5, 7.5, Side.Below),
-            Spot("Chutes Tohjo", 22.6, 14.5, Side.Above, "start"),
-            Spot("Portail Falaise", 4.4, 13, Side.Above, "end"), // son nom à gauche d'Irisia
+            Spot("Chutes Tohjo", 22.6, 14.5, Side.Above, Start),
+            Spot("Portail Falaise", 4.4, 13, Side.Above, End), // son nom à gauche d'Irisia
             Spot("Grotte Falaise", 2.5, 13.5, Side.Below),
             Spot("Tour Enfouie", 2.5, 14.3, Side.Right),
             Spot("Portail Safari", 2.5, 11, Side.Above),
@@ -1141,7 +1150,7 @@ public static partial class CompletionMaps
             Route(24, V(15, 3 + Band, 5)),
             Route(25, H(15 + E + Gap, 18, 3)),
             Route(28, H(0.6, 3 + Band - Gap, 10)),
-            Town(Indigo, 3, 5, 1, Side.Above, "start"),
+            Town(Indigo, 3, 5, 1, Side.Above, Start),
             Town(Argenta, 5, 6, 1, Side.Above),
             Town(Azuria, 15, 5, 1.3, Side.AboveRight),
             Town(Celadopole, 12, 8, 1.3, Side.Below),
@@ -1152,13 +1161,13 @@ public static partial class CompletionMaps
             Town(BourgPalette, 5, 13, 1, Side.Left),
             Town(Parmanie, 13, 14, 1.3, Side.Above),
             Town(CramoisIle, 5, 16, 1, Side.Left),
-            Spot("Mont Argenté", 1, 10.5, Side.Above, "start"),
-            Spot("Route Victoire", 3.5, 6.6, Side.Below),
+            Spot("Mont Argenté", 1, 10.5, Side.Above, Start),
+            Spot(RouteVictoire, 3.5, 6.6, Side.Below),
             Spot("Cave Taupiqueur", 5.5, 7.5, Side.Right),
             Spot("Forêt de Jade", 5.5, 8.3, Side.Right),
             Spot("Mont Sélénite", 10.4, 5.5, Side.Above),
             Spot("Grotte", 19.5, 7.35, Side.Left),
-            Spot("Centrale", 20.3, 7, Side.Above, "start"),
+            Spot("Centrale", 20.3, 7, Side.Above, Start),
             Spot("Îles Écume", 9.3, 16.5, Side.Above),
         ],
         Inside =
@@ -1169,11 +1178,451 @@ public static partial class CompletionMaps
         ],
     };
 
+    private const string Renouet = "Renouet", Ogoesse = "Ogoesse", Maillard = "Maillard", Volucite = "Volucité";
+    private const string Meanville = "Méanville", PortYoneuve = "Port Yoneuve", Parsemille = "Parsemille";
+    private const string Flocombe = "Flocombe", Janusia = "Janusia", Entrelasque = "Entrelasque", Vaguelone = "Vaguelone";
+    private const string DesertDelassant = "Désert Délassant", GrotteParsemille = "Grotte Parsemille";
+    private const string BaieVaguelone = "Baie Vaguelone", VilleNoire = "Ville Noire", ForetBlanche = "Forêt Blanche";
+    private const string PontSagiciel = "Pont Sagiciel", MontFore = "Mont Foré", GrotteCyclopeenne = "Grotte Cyclopéenne";
+    private const string OndesSurMer = "Ondes-sur-Mer", Amaillide = "Amaillide", RouteBardane = "Route Bardane";
+
+    /// <summary>
+    /// Contour d'Unys de Noir et Blanc : le fond peint de la carte du jeu (256 × 168 pixels, cases de 8 pixels), lu dans la
+    /// ROM de Noire de l'utilisateur par <c>outils/completion_bw_carte.py</c> (pas de désassemblage pour Noir / Blanc) ;
+    /// rivières élargies et côte lissée (demandes de l'utilisateur).
+    /// </summary>
+    private static readonly string[] UnovaLand =
+    [
+        // Généré par outils/completion_bw_carte.py : Unys, puis les îlots.
+        "M -0.875 -1 L -1 22 L 1.625 22 L 1.625 21.062 L 1.766 20.805 L 1.906 20.703 L 2.094 20.672 L 2.258 " +
+        "20.648 L 2.398 20.633 L 2.516 20.625 L 2.609 20.625 L 2.68 20.711 L 2.727 20.883 L 2.75 21.227 L " +
+        "2.75 22 L 3.875 22 L 3.805 20.734 L 3.805 20.141 L 3.852 19.797 L 3.938 19.562 L 4.062 19.438 L " +
+        "4.203 19.328 L 4.359 19.234 L 4.531 19.156 L 4.719 19.094 L 4.898 19.008 L 5.07 18.898 L 5.234 " +
+        "18.766 L 5.391 18.609 L 5.516 18.445 L 5.609 18.273 L 5.672 18.094 L 5.703 17.906 L 5.75 17.766 L " +
+        "5.812 17.672 L 5.891 17.625 L 5.984 17.625 L 6.055 17.641 L 6.102 17.672 L 6.125 17.719 L 6.125 " +
+        "17.781 L 6.141 17.836 L 6.172 17.883 L 6.219 17.922 L 6.281 17.953 L 6.359 17.977 L 6.453 17.992 L " +
+        "6.562 18 L 6.688 18 L 6.797 17.984 L 6.891 17.953 L 6.969 17.906 L 7.031 17.844 L 7.148 17.797 L " +
+        "7.32 17.766 L 7.547 17.75 L 7.828 17.75 L 8.078 17.734 L 8.297 17.703 L 8.484 17.656 L 8.641 17.594 " +
+        "L 8.789 17.453 L 8.93 17.234 L 9.062 16.938 L 9.188 16.562 L 9.312 16.266 L 9.438 16.047 L 9.562 " +
+        "15.906 L 9.688 15.844 L 9.805 15.766 L 9.914 15.672 L 10.016 15.562 L 10.109 15.438 L 10.227 15.328 " +
+        "L 10.367 15.234 L 10.531 15.156 L 10.719 15.094 L 10.883 15.016 L 11.023 14.922 L 11.141 14.812 L " +
+        "11.234 14.688 L 11.305 14.539 L 11.352 14.367 L 11.375 14.172 L 11.375 13.953 L 11.359 13.773 L " +
+        "11.328 13.633 L 11.281 13.531 L 11.219 13.469 L 11.156 13.328 L 11.094 13.109 L 11.031 12.812 L " +
+        "10.969 12.438 L 10.961 12.141 L 11.008 11.922 L 11.109 11.781 L 11.266 11.719 L 11.406 11.641 L " +
+        "11.531 11.547 L 11.641 11.438 L 11.734 11.312 L 11.805 11.188 L 11.852 11.062 L 11.875 10.938 L " +
+        "11.875 10.812 L 11.852 10.688 L 11.805 10.562 L 11.734 10.438 L 11.641 10.312 L 11.57 10.195 L " +
+        "11.523 10.086 L 11.5 9.984 L 11.5 9.891 L 11.547 9.758 L 11.641 9.586 L 11.781 9.375 L 11.969 9.125 " +
+        "L 12.094 8.875 L 12.156 8.625 L 12.156 8.375 L 12.094 8.125 L 12.094 7.898 L 12.156 7.695 L 12.281 " +
+        "7.516 L 12.469 7.359 L 12.609 7.227 L 12.703 7.117 L 12.75 7.031 L 12.75 6.969 L 12.773 6.898 L " +
+        "12.82 6.82 L 12.891 6.734 L 12.984 6.641 L 13.055 6.531 L 13.102 6.406 L 13.125 6.266 L 13.125 6.109 " +
+        "L 13.094 5.945 L 13.031 5.773 L 12.938 5.594 L 12.812 5.406 L 12.719 5.227 L 12.656 5.055 L 12.625 " +
+        "4.891 L 12.625 4.734 L 12.594 4.562 L 12.531 4.375 L 12.438 4.172 L 12.312 3.953 L 12.234 3.688 L " +
+        "12.203 3.375 L 12.219 3.016 L 12.281 2.609 L 12.281 2.242 L 12.219 1.914 L 12.094 1.625 L 11.906 " +
+        "1.375 L 11.766 1.062 L 11.672 0.688 L 11.625 0.125 L 11.625 -1 Z",
+        "M 12.25 -1 L 12.18 -0.156 L 12.195 0.305 L 12.273 0.664 L 12.406 1.016 L 12.594 1.359 L 12.727 1.734 " +
+        "L 12.805 2.141 L 12.828 2.578 L 12.797 3.047 L 12.805 3.43 L 12.852 3.727 L 12.938 3.938 L 13.062 " +
+        "4.062 L 13.156 4.188 L 13.219 4.312 L 13.25 4.438 L 13.25 4.562 L 13.305 4.742 L 13.414 4.977 L " +
+        "13.578 5.266 L 13.797 5.609 L 13.961 5.898 L 14.07 6.133 L 14.125 6.312 L 14.125 6.438 L 14.109 " +
+        "6.539 L 14.078 6.617 L 14.031 6.672 L 13.969 6.703 L 13.922 6.797 L 13.891 6.953 L 13.875 7.172 L " +
+        "13.875 7.453 L 13.859 7.664 L 13.828 7.805 L 13.781 7.875 L 13.719 7.875 L 13.625 7.938 L 13.5 8.062 " +
+        "L 13.344 8.25 L 13.156 8.5 L 13.023 8.781 L 12.945 9.094 L 12.922 9.438 L 12.953 9.812 L 12.961 " +
+        "10.109 L 12.945 10.328 L 12.906 10.469 L 12.844 10.531 L 12.805 10.641 L 12.789 10.797 L 12.797 11 L " +
+        "12.828 11.25 L 12.891 11.477 L 12.984 11.68 L 13.109 11.859 L 13.266 12.016 L 13.383 12.148 L 13.461 " +
+        "12.258 L 13.5 12.344 L 13.5 12.406 L 13.531 12.469 L 13.594 12.531 L 13.688 12.594 L 13.812 12.656 L " +
+        "13.906 12.734 L 13.969 12.828 L 14 12.938 L 14 13.062 L 13.977 13.18 L 13.93 13.289 L 13.859 13.391 " +
+        "L 13.766 13.484 L 13.695 13.742 L 13.648 14.164 L 13.625 14.75 L 13.625 15.5 L 13.641 16.078 L " +
+        "13.672 16.484 L 13.719 16.719 L 13.781 16.781 L 13.828 16.883 L 13.859 17.023 L 13.875 17.203 L " +
+        "13.875 17.422 L 13.891 17.602 L 13.922 17.742 L 13.969 17.844 L 14.031 17.906 L 14.078 18.016 L " +
+        "14.109 18.172 L 14.125 18.375 L 14.125 18.625 L 14.148 18.828 L 14.195 18.984 L 14.266 19.094 L " +
+        "14.359 19.156 L 14.453 19.164 L 14.547 19.117 L 14.641 19.016 L 14.734 18.859 L 14.828 18.742 L " +
+        "14.922 18.664 L 15.016 18.625 L 15.109 18.625 L 15.18 18.711 L 15.227 18.883 L 15.25 19.141 L 15.25 " +
+        "19.484 L 15.266 19.758 L 15.297 19.961 L 15.344 20.094 L 15.406 20.156 L 15.477 20.188 L 15.555 " +
+        "20.188 L 15.641 20.156 L 15.734 20.094 L 15.805 19.984 L 15.852 19.828 L 15.875 19.625 L 15.875 " +
+        "19.375 L 15.898 19.188 L 15.945 19.062 L 16.016 19 L 16.109 19 L 16.188 19.07 L 16.25 19.211 L " +
+        "16.297 19.422 L 16.328 19.703 L 16.375 19.938 L 16.438 20.125 L 16.516 20.266 L 16.609 20.359 L " +
+        "16.711 20.422 L 16.82 20.453 L 16.938 20.453 L 17.062 20.422 L 17.164 20.344 L 17.242 20.219 L " +
+        "17.297 20.047 L 17.328 19.828 L 17.367 19.648 L 17.414 19.508 L 17.469 19.406 L 17.531 19.344 L " +
+        "17.594 19.305 L 17.656 19.289 L 17.719 19.297 L 17.781 19.328 L 17.859 19.383 L 17.953 19.461 L " +
+        "18.062 19.562 L 18.188 19.688 L 18.297 19.766 L 18.391 19.797 L 18.469 19.781 L 18.531 19.719 L " +
+        "18.578 19.617 L 18.609 19.477 L 18.625 19.297 L 18.625 19.078 L 18.656 18.883 L 18.719 18.711 L " +
+        "18.812 18.562 L 18.938 18.438 L 19.109 18.344 L 19.328 18.281 L 19.594 18.25 L 19.906 18.25 L 20.141 " +
+        "18.234 L 20.297 18.203 L 20.375 18.156 L 20.375 18.094 L 20.352 18.031 L 20.305 17.969 L 20.234 " +
+        "17.906 L 20.141 17.844 L 20.07 17.766 L 20.023 17.672 L 20 17.562 L 20 17.438 L 20.016 17.336 L " +
+        "20.047 17.258 L 20.094 17.203 L 20.156 17.172 L 20.219 17.102 L 20.281 16.992 L 20.344 16.844 L " +
+        "20.406 16.656 L 20.469 16.508 L 20.531 16.398 L 20.594 16.328 L 20.656 16.297 L 20.734 16.211 L " +
+        "20.828 16.07 L 20.938 15.875 L 21.062 15.625 L 21.148 15.297 L 21.195 14.891 L 21.203 14.406 L " +
+        "21.172 13.844 L 21.102 13.398 L 20.992 13.07 L 20.844 12.859 L 20.656 12.766 L 20.516 12.664 L " +
+        "20.422 12.555 L 20.375 12.438 L 20.375 12.312 L 20.398 12.203 L 20.445 12.109 L 20.516 12.031 L " +
+        "20.609 11.969 L 20.68 11.883 L 20.727 11.773 L 20.75 11.641 L 20.75 11.484 L 20.734 11.297 L 20.703 " +
+        "11.078 L 20.656 10.828 L 20.594 10.547 L 20.516 10.305 L 20.422 10.102 L 20.312 9.938 L 20.188 9.812 " +
+        "L 20.102 9.594 L 20.055 9.281 L 20.047 8.875 L 20.078 8.375 L 20.086 7.984 L 20.07 7.703 L 20.031 " +
+        "7.531 L 19.969 7.469 L 19.922 7.398 L 19.891 7.32 L 19.875 7.234 L 19.875 7.141 L 19.891 7.055 L " +
+        "19.922 6.977 L 19.969 6.906 L 20.031 6.844 L 20.078 6.766 L 20.109 6.672 L 20.125 6.562 L 20.125 " +
+        "6.438 L 20.062 6.297 L 19.938 6.141 L 19.75 5.969 L 19.5 5.781 L 19.258 5.625 L 19.023 5.5 L 18.797 " +
+        "5.406 L 18.578 5.344 L 18.391 5.25 L 18.234 5.125 L 18.109 4.969 L 18.016 4.781 L 17.93 4.633 L " +
+        "17.852 4.523 L 17.781 4.453 L 17.719 4.422 L 17.672 4.062 L 17.641 3.375 L 17.625 2.023 L 17.625 -1 " +
+        "Z",
+        "M 18.375 -1 L 18.375 -0.086 L 18.352 0.359 L 18.305 0.641 L 18.234 0.859 L 18.141 1.016 L 18.078 " +
+        "1.305 L 18.047 1.727 L 18.047 2.281 L 18.078 2.969 L 18.141 3.531 L 18.234 3.969 L 18.359 4.281 L " +
+        "18.516 4.469 L 18.695 4.633 L 18.898 4.773 L 19.125 4.891 L 19.375 4.984 L 19.594 5.086 L 19.781 " +
+        "5.195 L 19.938 5.312 L 20.062 5.438 L 20.219 5.547 L 20.406 5.641 L 20.625 5.719 L 20.875 5.781 L " +
+        "21.055 5.898 L 21.164 6.07 L 21.203 6.297 L 21.172 6.578 L 21.172 6.828 L 21.203 7.047 L 21.266 " +
+        "7.234 L 21.359 7.391 L 21.43 7.57 L 21.477 7.773 L 21.5 8 L 21.5 8.25 L 21.477 8.477 L 21.43 8.68 L " +
+        "21.359 8.859 L 21.266 9.016 L 21.195 9.211 L 21.148 9.445 L 21.125 9.719 L 21.125 10.031 L 21.141 " +
+        "10.305 L 21.172 10.539 L 21.219 10.734 L 21.281 10.891 L 21.398 11.07 L 21.57 11.273 L 21.797 11.5 L " +
+        "22.078 11.75 L 22.305 11.984 L 22.477 12.203 L 22.594 12.406 L 22.656 12.594 L 22.727 12.758 L " +
+        "22.805 12.898 L 22.891 13.016 L 22.984 13.109 L 23.086 13.188 L 23.195 13.25 L 23.312 13.297 L " +
+        "23.438 13.328 L 23.555 13.383 L 23.664 13.461 L 23.766 13.562 L 23.859 13.688 L 23.922 13.812 L " +
+        "23.953 13.938 L 23.953 14.062 L 23.922 14.188 L 23.859 14.32 L 23.766 14.461 L 23.641 14.609 L " +
+        "23.484 14.766 L 23.367 14.945 L 23.289 15.148 L 23.25 15.375 L 23.25 15.625 L 23.273 15.844 L 23.32 " +
+        "16.031 L 23.391 16.188 L 23.484 16.312 L 23.562 16.461 L 23.625 16.633 L 23.672 16.828 L 23.703 " +
+        "17.047 L 23.773 17.25 L 23.883 17.438 L 24.031 17.609 L 24.219 17.766 L 24.453 17.891 L 24.734 " +
+        "17.984 L 25.062 18.047 L 25.438 18.078 L 25.766 18.211 L 26.047 18.445 L 26.281 18.781 L 26.469 " +
+        "19.219 L 26.641 19.562 L 26.797 19.812 L 26.938 19.969 L 27.062 20.031 L 27.172 20.102 L 27.266 " +
+        "20.18 L 27.344 20.266 L 27.406 20.359 L 27.492 20.438 L 27.602 20.5 L 27.734 20.547 L 27.891 20.578 " +
+        "L 28.008 20.688 L 28.086 20.875 L 28.125 21.227 L 28.125 22 L 29.125 22 L 29.125 21.062 L 29.195 " +
+        "20.828 L 29.266 20.75 L 29.359 20.75 L 29.445 20.734 L 29.523 20.703 L 29.594 20.656 L 29.656 20.594 " +
+        "L 29.703 20.516 L 29.734 20.422 L 29.75 20.312 L 29.75 20.188 L 29.766 20.094 L 29.797 20.031 L " +
+        "29.844 20 L 29.906 20 L 29.977 19.969 L 30.055 19.906 L 30.141 19.812 L 30.234 19.688 L 30.297 " +
+        "19.516 L 30.328 19.297 L 30.328 19.031 L 30.297 18.719 L 30.281 18.445 L 30.281 18.211 L 30.297 " +
+        "18.016 L 30.328 17.859 L 30.367 17.734 L 30.414 17.641 L 30.469 17.578 L 30.531 17.547 L 30.602 " +
+        "17.516 L 30.68 17.484 L 30.766 17.453 L 30.859 17.422 L 30.945 17.375 L 31.023 17.312 L 31.094 " +
+        "17.234 L 31.156 17.141 L 31.203 16.992 L 31.234 16.789 L 31.25 16.531 L 31.25 16.219 L 31.227 15.945 " +
+        "L 31.18 15.711 L 31.109 15.516 L 31.016 15.359 L 30.945 15.203 L 30.898 15.047 L 30.875 14.891 L " +
+        "30.875 14.734 L 30.859 14.602 L 30.828 14.492 L 30.781 14.406 L 30.719 14.344 L 30.625 14.297 L 30.5 " +
+        "14.266 L 30.344 14.25 L 30.156 14.25 L 30 14.227 L 29.875 14.18 L 29.781 14.109 L 29.719 14.016 L " +
+        "29.625 13.953 L 29.5 13.922 L 29.344 13.922 L 29.156 13.953 L 29.016 13.961 L 28.922 13.945 L 28.875 " +
+        "13.906 L 28.875 13.844 L 28.836 13.766 L 28.758 13.672 L 28.641 13.562 L 28.484 13.438 L 28.336 " +
+        "13.273 L 28.195 13.07 L 28.062 12.828 L 27.938 12.547 L 27.828 12.328 L 27.734 12.172 L 27.656 " +
+        "12.078 L 27.594 12.047 L 27.547 11.992 L 27.516 11.914 L 27.5 11.812 L 27.5 11.688 L 27.523 11.578 L " +
+        "27.57 11.484 L 27.641 11.406 L 27.734 11.344 L 27.859 11.133 L 28.016 10.773 L 28.203 10.266 L " +
+        "28.422 9.609 L 28.625 9.078 L 28.812 8.672 L 28.984 8.391 L 29.141 8.234 L 29.266 8.078 L 29.359 " +
+        "7.922 L 29.422 7.766 L 29.453 7.609 L 29.523 7.492 L 29.633 7.414 L 29.781 7.375 L 29.969 7.375 L " +
+        "30.125 7.336 L 30.25 7.258 L 30.344 7.141 L 30.406 6.984 L 30.492 6.836 L 30.602 6.695 L 30.734 " +
+        "6.562 L 30.891 6.438 L 31.016 6.281 L 31.109 6.094 L 31.172 5.875 L 31.203 5.625 L 31.336 5.43 L " +
+        "31.57 5.289 L 32.016 5.195 L 33 5.125 L 33 -1 Z",
+        "M 9.219 18.219 L 9.156 18.18 L 9.094 18.164 L 9.031 18.172 L 8.969 18.203 L 8.922 18.266 L 8.891 " +
+        "18.359 L 8.875 18.484 L 8.875 18.641 L 8.891 18.766 L 8.922 18.859 L 8.969 18.922 L 9.031 18.953 L " +
+        "9.094 18.969 L 9.156 18.969 L 9.219 18.953 L 9.281 18.922 L 9.328 18.867 L 9.359 18.789 L 9.375 " +
+        "18.688 L 9.375 18.562 L 9.359 18.453 L 9.328 18.359 L 9.281 18.281 Z",
+    ];
+
+    /// <summary>
+    /// Routes d'Unys communes à Noir / Blanc et à Noir 2 / Blanc 2, à leur place de la carte du jeu (table des lieux de la
+    /// ROM, en cases). Les routes en bandes droites (les diagonales du jeu deviennent des coudes) ; les ponts et la Forêt
+    /// d'Empoigne sont des chemins sans numéro (choix de l'utilisateur), gris quand ils n'ont aucun objectif ; la Route 6
+    /// part de la gauche de Port Yoneuve (demande de l'utilisateur) ; la Route 18 (une île) s'arrête au bout du Chenal 17.
+    /// </summary>
+    private static readonly CompletionMapZone[] UnovaRoutes =
+    [
+        Route(1, V(28.5, 17.75, 19.25)),
+        Route(2, V(28.5, 15.25, 16.75)),
+        Route(3, H(26, 28.5, 14.25)),
+        Route(4, V(16, 12.15, 15.6)),
+        Route(5, H(12.6, 15.85, 11)),
+        Route(6, H(4.5 + Band, 8.85, 11), V(4.5, 9, 11 + E)), // de la gauche de Port Yoneuve, puis vers Parsemille
+        Route(7, V(4.5, 5 + Band, 8), H(4.5 + Band, 9, 5)),
+        Route(8, H(10, 11.6, 5)) with { LabelX = 10.4 }, // la Tourbière Flocombe à droite
+        Route(9, H(12.96, 15.85, 5)) with { LabelX = 13.3 }, // le Centre Commercial (et l'Antre d'Entraînement) à droite
+        Route(11, H(17.15, 19.2, 5)),
+        Route(12, H(20.76, 23, 5)),
+        Route(14, V(27.5, 9, 11 + E), H(24, 27.5 + Band, 11)) with { LabelX = 26.7 }, // l'Autel Abondance à gauche
+        Route(15, H(21.06, 23, 11)),
+        Route(16, H(17.15, 19.3, 11), V(17.75, 9.69, 11 + Band)), // le Bois des Illusions au bout de sa branche
+        Sea(17, H(26.16, 28.5, 19.25)) with { LabelX = 26.9 }, // le Labo P2 à droite
+        Route(18, H(24.5, 26, 19.25)),
+        Trail(PontSagiciel, H(17.15, 25 + Band - Gap, 15.75)),
+        Trail("Forêt d'Empoigne", V(25, 15.25, 15.75 + E)),
+        Trail("Pont Yoneuve", H(10.15, 12.44, 11)),
+        Trail("Pont Ferroviaire", H(11.76, 12.8, 5)),
+        Trail("Pont du Hameau", H(19.36, 20.6, 5)),
+        Trail("Pont de l'Inconnu", H(19.46, 20.9, 11)),
+    ];
+
+    /// <summary>
+    /// Villes d'Unys communes aux quatre jeux (Vaguelone à part : son nom change de côté en Noir 2 / Blanc 2, le Mont
+    /// Renenvers arrivant à sa gauche). Le centre d'une ville est sa place du jeu, arrondie pour que les routes passent par
+    /// son milieu ; Rotombourg, où l'on ne va qu'en train, n'a pas de route.
+    /// </summary>
+    private static readonly CompletionMapZone[] UnovaTowns =
+    [
+        Town(Renouet, 28.5, 19.25, 1, Side.Right),
+        Town("Arabelle", 28.5, 16.75, 1, Side.Right),
+        Town(Ogoesse, 28.5, 14.25, 1, Side.Right),
+        Town(Maillard, 25, 14.25, 1, Side.Above),
+        Town(Volucite, 16, 15.75, 1.3, Side.Below),
+        Town(Meanville, 16, 11, 1.3, Side.Above),
+        Town(PortYoneuve, 9, 11, 1.3, Side.Below),
+        Town(Parsemille, 4.5, 8, 1, Side.Left),
+        Town(Flocombe, 9, 5, 1, Side.Above),
+        Town(Janusia, 16, 5, 1.3, Side.Below),
+        Town(Ligue, 21, 1.5, 1, Side.Above),
+        Town(Entrelasque, 23, 5, 1, Side.Below),
+        Town("Rotombourg", 0.5, 3.25, 1, Side.Below, Start),
+    ];
+
+    /// <summary>
+    /// Donjons et bâtiments des routes d'Unys communs aux quatre jeux (pastilles, dessinées après les villes) ; la Baie
+    /// Vaguelone, sans route, dans la mer.
+    /// </summary>
+    private static readonly CompletionMapZone[] UnovaSpots =
+    [
+        Spot("Veine Souterraine", 26.55, 14.75, Side.Below) with { LabelY = 15.62 }, // sous les carrés de Maillard et d'Ogoesse
+        Spot(DesertDelassant, 16.5, 14.8, Side.Left),
+        Spot("Grotte Électrolithe", 5, 10.1, Side.Right),
+        Spot(GrotteParsemille, 7.9, 11.5, Side.Below, End),
+        Spot("Tour des Cieux", 6, 5.5, Side.Above),
+        Spot("Tourbière Flocombe", 11.1, 5.5, Side.Below, Start),
+        Spot("Centre Commercial", 15, 5.5, Side.Below, End),
+        Spot("Autel Abondance", 25.3, 11.5, Side.Below, Start),
+        Spot("Bois des Illusions", 18.25, 10.05, Side.Above),
+        Spot("Labo P2", 27.9, 19.75, Side.Below, End),
+        Spot(BaieVaguelone, 30.6, 9.6, Side.Below, End),
+    ];
+
+    /// <summary>
+    /// Lieux d'Unys de Noir et Blanc, avec la ville de la version (<paramref name="blackOrWhite"/> : Ville Noire ou Forêt
+    /// Blanche, au même carré) : la Route 10 de Janusia à la Ligue, la Route 13 et sa branche vers la Grotte Cyclopéenne ;
+    /// le Mont Foré sur la Route 7, contre Flocombe ; l'Antre d'Entraînement sur la Route 9 ; l'Île Liberté dans la mer.
+    /// </summary>
+    private static CompletionMapZone[] BlackWhiteZones(string blackOrWhite) =>
+    [
+        .. UnovaRoutes,
+        Route(10, V(16, 1.5 + Band, 4.85), H(16 + Band, 21, 1.5)),
+        Route(13, H(24, 27.5 + E, 5), V(27.5, 5 + Band, 8), V(25, 3.39, 5 + Band)), // la Grotte Cyclopéenne au bout de sa branche
+        .. UnovaTowns,
+        Town(Vaguelone, 27.5, 8, 1, Side.Left),
+        Town(blackOrWhite, 23, 11, 1, Side.Below),
+        .. UnovaSpots,
+        Spot(MontFore, 8.3, 5.5, Side.Below, End),
+        Spot("Antre d'Entraînement", 14.1, 5.5, Side.Above, End),
+        Spot(RouteVictoire, 20.3, 2, Side.Below, End),
+        Spot(GrotteCyclopeenne, 25.5, 3.75, Side.Above),
+        Spot("Île Liberté", 9.25, 18.1, Side.Below), // dans la mer
+    ];
+
+    /// <summary>
+    /// Lieux d'Unys de Noir 2 et Blanc 2, avec la ville de la version (<paramref name="blackOrWhite"/>) : plus de Route 10,
+    /// la Ligue par les Routes 22 et 23 depuis Papeloa (Grotte Cyclopéenne sur la 22, Route Victoire sur la 23) ; au
+    /// sud-ouest, Pavonnay, Amaillide et Ondes-sur-Mer (Routes 19 et 20, reliées au reste par le bateau, pas dessiné) ;
+    /// Arpentières, au bout du Mont Renenvers (un chemin depuis Vaguelone, le Manoir de l'Étrange à son pied) ; l'Aquatube,
+    /// un chemin de Vaguelone à Papeloa, et le Chenal 21 jusqu'à la Grotte Littorale ; la Route Bardane, un chemin de Port
+    /// Yoneuve à Flocombe, le Mont Foré dessus. Sans route : le Chemin Enfoui (du PWT aux Égouts de Volucité), la Frégate
+    /// Plasma à sa place du jeu, la Réserve Naturelle (on n'y va qu'en volant ; choix de l'utilisateur : un îlot).
+    /// </summary>
+    private static CompletionMapZone[] Black2White2Zones(string blackOrWhite) =>
+    [
+        .. UnovaRoutes,
+        Route(13, H(24, 27.5 + E, 5), V(27.5, 5 + Band, 8)),
+        Route(19, V(1.5, 15.5 + Band, 18.75), H(1.5 + Band, 4, 15.5)),
+        Route(20, H(5, 7.85, 15.5)),
+        Sea(21, V(29, 5, 7)) with { LabelY = 5.6 }, // la Grotte Littorale au bout
+        Route(22, H(24 + Band, 29, 4)) with { LabelX = 27.6 }, // la Grotte Cyclopéenne à gauche
+        Route(23, H(22, 24 + E, 1.5), V(24, 1.5 + Band, 4 + Band - Gap)) with { LabelX = 24 }, // la Route Victoire à gauche
+        Trail(RouteBardane, V(9, 6, 10.85)),
+        Trail("Mont Renenvers", H(24, 27.5, 8)),
+        Trail("Aquatube", H(28.5, 30.5 + E, 8), V(30.5, 4 + Band, 8 + E), H(30, 30.5 + Band, 4)),
+        .. UnovaTowns,
+        Town(Vaguelone, 27.5, 8, 1, Side.BelowLeft), // le Mont Renenvers à gauche, l'Aquatube à droite
+        Town("Pavonnay", 1.5, 18.75, 1, Side.Right),
+        Town(Amaillide, 4, 15.5, 1, Side.Above),
+        Town(OndesSurMer, 8, 15.5, 1.3, Side.Below),
+        Town("Arpentières", 23, 8, 1, Side.Left),
+        Town("Papeloa", 29, 4, 1, Side.Above),
+        Town(blackOrWhite, 23, 11, 1, Side.Below),
+        .. UnovaSpots,
+        Spot(MontFore, 9.5, 6.9, Side.Right),
+        Spot(RouteVictoire, 22.75, 2, Side.Below, Start),
+        Spot(GrotteCyclopeenne, 26, 4.5, Side.Above),
+        Spot("Grotte Littorale", 29.5, 6.6, Side.Left),
+        Spot("Manoir de l'Étrange", 25.4, 8.5, Side.Above) with { LabelY = 7.55 }, // au-dessus des carrés d'Arpentières et de Vaguelone
+        Spot("Chemin Enfoui", 13.1, 14.75, Side.Below),
+        Spot("Frégate Plasma", 27.75, 18.875, Side.Above, End),
+        Spot("Réserve Naturelle", 12.5, 19.8, Side.Above), // dans la mer
+    ];
+
+    /// <summary>
+    /// Lieux des tables d'Unys rangés dans un autre, communs aux quatre jeux : les bâtiments et donjons des villes dans leur
+    /// ville (les Vestiges du Rêve à Ogoesse, le Music-Hall et le Métro de Combat à Méanville, la Tour Dragospire à
+    /// Flocombe, le Palais de N à la Ligue), le Château Enfoui dans le Désert Délassant, l'Espace Guide dans la Grotte
+    /// Parsemille, les Ruines des Abysses dans la Baie Vaguelone.
+    /// </summary>
+    private static (string Zone, string Parent)[] UnovaInside() =>
+    [
+        ("Vestiges du Rêve", Ogoesse),
+        ("Music-Hall", Meanville),
+        ("Métro de Combat", Meanville),
+        ("Tour Dragospire", Flocombe),
+        ("Palais de N", Ligue),
+        ("Château Enfoui", DesertDelassant),
+        ("Espace Guide", GrotteParsemille),
+        ("Ruines des Abysses", BaieVaguelone),
+    ];
+
+    /// <summary>
+    /// Unys de Noire : la carte du jeu (même dessin pour Noir et Blanc, choix de l'utilisateur : une carte, deux versions),
+    /// montrée en entier (32 × 21 cases), avec Ville Noire. Dans un lieu, en plus des lieux communs
+    /// (<see cref="UnovaInside"/>) : le Hangar Frigorifique à Port Yoneuve, le Château de N à la Ligue, Boréas et Fulguris
+    /// errants (« Unys ») sur la Route 7, où on les lâche.
+    /// </summary>
+    public static readonly CompletionMap Unova = new("Unys", 0, 0, 32, 21, UnovaLand, BlackWhiteZones(VilleNoire),
+        [.. UnovaInside(), ("Hangar Frigorifique", PortYoneuve), ("Château de N", Ligue), ("Unys", "Route 7")]);
+
+    /// <summary>Unys de Blanche : le même dessin que <see cref="Unova"/>, la Forêt Blanche à la place de Ville Noire.</summary>
+    public static readonly CompletionMap WhiteUnova = Unova with { Zones = BlackWhiteZones(ForetBlanche) };
+
+    /// <summary>
+    /// Contour d'Unys de Noir 2 et Blanc 2 : le fond peint de la carte du jeu, lu dans la ROM de Blanche 2 de l'utilisateur
+    /// par <c>outils/completion_bw_carte.py</c> (celui de Noir / Blanc, changé au sud-ouest et à l'est), même traitement que
+    /// <see cref="UnovaLand"/>.
+    /// </summary>
+    private static readonly string[] Unova2Land =
+    [
+        // Généré par outils/completion_bw_carte.py : Unys, puis les îlots.
+        "M -0.875 -1 L -1 22 L 1.875 22 L 1.875 21.062 L 1.969 20.805 L 2.062 20.703 L 2.188 20.672 L 2.305 " +
+        "20.648 L 2.414 20.633 L 2.516 20.625 L 2.609 20.625 L 2.68 20.711 L 2.727 20.883 L 2.75 21.227 L " +
+        "2.75 22 L 3.875 22 L 3.805 20.734 L 3.805 20.141 L 3.852 19.797 L 3.938 19.562 L 4.062 19.438 L " +
+        "4.203 19.328 L 4.359 19.234 L 4.531 19.156 L 4.719 19.094 L 4.898 19.008 L 5.07 18.898 L 5.234 " +
+        "18.766 L 5.391 18.609 L 5.516 18.445 L 5.609 18.273 L 5.672 18.094 L 5.703 17.906 L 5.75 17.766 L " +
+        "5.812 17.672 L 5.891 17.625 L 5.984 17.625 L 6.055 17.641 L 6.102 17.672 L 6.125 17.719 L 6.125 " +
+        "17.781 L 6.141 17.836 L 6.172 17.883 L 6.219 17.922 L 6.281 17.953 L 6.359 17.977 L 6.453 17.992 L " +
+        "6.562 18 L 6.688 18 L 6.797 17.984 L 6.891 17.953 L 6.969 17.906 L 7.031 17.844 L 7.148 17.797 L " +
+        "7.32 17.766 L 7.547 17.75 L 7.828 17.75 L 8.078 17.734 L 8.297 17.703 L 8.484 17.656 L 8.641 17.594 " +
+        "L 8.789 17.453 L 8.93 17.234 L 9.062 16.938 L 9.188 16.562 L 9.312 16.266 L 9.438 16.047 L 9.562 " +
+        "15.906 L 9.688 15.844 L 9.805 15.766 L 9.914 15.672 L 10.016 15.562 L 10.109 15.438 L 10.227 15.328 " +
+        "L 10.367 15.234 L 10.531 15.156 L 10.719 15.094 L 10.883 15.016 L 11.023 14.922 L 11.141 14.812 L " +
+        "11.234 14.688 L 11.305 14.539 L 11.352 14.367 L 11.375 14.172 L 11.375 13.953 L 11.359 13.773 L " +
+        "11.328 13.633 L 11.281 13.531 L 11.219 13.469 L 11.156 13.328 L 11.094 13.109 L 11.031 12.812 L " +
+        "10.969 12.438 L 10.961 12.141 L 11.008 11.922 L 11.109 11.781 L 11.266 11.719 L 11.406 11.641 L " +
+        "11.531 11.547 L 11.641 11.438 L 11.734 11.312 L 11.805 11.188 L 11.852 11.062 L 11.875 10.938 L " +
+        "11.875 10.812 L 11.852 10.688 L 11.805 10.562 L 11.734 10.438 L 11.641 10.312 L 11.57 10.195 L " +
+        "11.523 10.086 L 11.5 9.984 L 11.5 9.891 L 11.547 9.758 L 11.641 9.586 L 11.781 9.375 L 11.969 9.125 " +
+        "L 12.094 8.875 L 12.156 8.625 L 12.156 8.375 L 12.094 8.125 L 12.094 7.898 L 12.156 7.695 L 12.281 " +
+        "7.516 L 12.469 7.359 L 12.609 7.227 L 12.703 7.117 L 12.75 7.031 L 12.75 6.969 L 12.773 6.898 L " +
+        "12.82 6.82 L 12.891 6.734 L 12.984 6.641 L 13.055 6.531 L 13.102 6.406 L 13.125 6.266 L 13.125 6.109 " +
+        "L 13.094 5.945 L 13.031 5.773 L 12.938 5.594 L 12.812 5.406 L 12.719 5.227 L 12.656 5.055 L 12.625 " +
+        "4.891 L 12.625 4.734 L 12.594 4.562 L 12.531 4.375 L 12.438 4.172 L 12.312 3.953 L 12.234 3.688 L " +
+        "12.203 3.375 L 12.219 3.016 L 12.281 2.609 L 12.281 2.242 L 12.219 1.914 L 12.094 1.625 L 11.906 " +
+        "1.375 L 11.766 1.062 L 11.672 0.688 L 11.625 0.125 L 11.625 -1 Z",
+        "M 12.25 -1 L 12.18 -0.156 L 12.195 0.305 L 12.273 0.664 L 12.406 1.016 L 12.594 1.359 L 12.727 1.734 " +
+        "L 12.805 2.141 L 12.828 2.578 L 12.797 3.047 L 12.805 3.43 L 12.852 3.727 L 12.938 3.938 L 13.062 " +
+        "4.062 L 13.156 4.188 L 13.219 4.312 L 13.25 4.438 L 13.25 4.562 L 13.305 4.742 L 13.414 4.977 L " +
+        "13.578 5.266 L 13.797 5.609 L 13.961 5.898 L 14.07 6.133 L 14.125 6.312 L 14.125 6.438 L 14.109 " +
+        "6.539 L 14.078 6.617 L 14.031 6.672 L 13.969 6.703 L 13.922 6.797 L 13.891 6.953 L 13.875 7.172 L " +
+        "13.875 7.453 L 13.859 7.664 L 13.828 7.805 L 13.781 7.875 L 13.719 7.875 L 13.625 7.938 L 13.5 8.062 " +
+        "L 13.344 8.25 L 13.156 8.5 L 13.023 8.781 L 12.945 9.094 L 12.922 9.438 L 12.953 9.812 L 12.961 " +
+        "10.109 L 12.945 10.328 L 12.906 10.469 L 12.844 10.531 L 12.805 10.641 L 12.789 10.797 L 12.797 11 L " +
+        "12.828 11.25 L 12.891 11.477 L 12.984 11.68 L 13.109 11.859 L 13.266 12.016 L 13.383 12.148 L 13.461 " +
+        "12.258 L 13.5 12.344 L 13.5 12.406 L 13.531 12.469 L 13.594 12.531 L 13.688 12.594 L 13.812 12.656 L " +
+        "13.906 12.734 L 13.969 12.828 L 14 12.938 L 14 13.062 L 13.977 13.18 L 13.93 13.289 L 13.859 13.391 " +
+        "L 13.766 13.484 L 13.695 13.742 L 13.648 14.164 L 13.625 14.75 L 13.625 15.5 L 13.641 16.078 L " +
+        "13.672 16.484 L 13.719 16.719 L 13.781 16.781 L 13.828 16.883 L 13.859 17.023 L 13.875 17.203 L " +
+        "13.875 17.422 L 13.891 17.602 L 13.922 17.742 L 13.969 17.844 L 14.031 17.906 L 14.078 18.016 L " +
+        "14.109 18.172 L 14.125 18.375 L 14.125 18.625 L 14.148 18.828 L 14.195 18.984 L 14.266 19.094 L " +
+        "14.359 19.156 L 14.453 19.164 L 14.547 19.117 L 14.641 19.016 L 14.734 18.859 L 14.828 18.742 L " +
+        "14.922 18.664 L 15.016 18.625 L 15.109 18.625 L 15.18 18.711 L 15.227 18.883 L 15.25 19.141 L 15.25 " +
+        "19.484 L 15.266 19.758 L 15.297 19.961 L 15.344 20.094 L 15.406 20.156 L 15.477 20.188 L 15.555 " +
+        "20.188 L 15.641 20.156 L 15.734 20.094 L 15.805 19.984 L 15.852 19.828 L 15.875 19.625 L 15.875 " +
+        "19.375 L 15.898 19.188 L 15.945 19.062 L 16.016 19 L 16.109 19 L 16.188 19.07 L 16.25 19.211 L " +
+        "16.297 19.422 L 16.328 19.703 L 16.375 19.938 L 16.438 20.125 L 16.516 20.266 L 16.609 20.359 L " +
+        "16.711 20.422 L 16.82 20.453 L 16.938 20.453 L 17.062 20.422 L 17.164 20.344 L 17.242 20.219 L " +
+        "17.297 20.047 L 17.328 19.828 L 17.367 19.648 L 17.414 19.508 L 17.469 19.406 L 17.531 19.344 L " +
+        "17.594 19.305 L 17.656 19.289 L 17.719 19.297 L 17.781 19.328 L 17.859 19.383 L 17.953 19.461 L " +
+        "18.062 19.562 L 18.188 19.688 L 18.297 19.766 L 18.391 19.797 L 18.469 19.781 L 18.531 19.719 L " +
+        "18.578 19.617 L 18.609 19.477 L 18.625 19.297 L 18.625 19.078 L 18.656 18.883 L 18.719 18.711 L " +
+        "18.812 18.562 L 18.938 18.438 L 19.109 18.344 L 19.328 18.281 L 19.594 18.25 L 19.906 18.25 L 20.141 " +
+        "18.234 L 20.297 18.203 L 20.375 18.156 L 20.375 18.094 L 20.352 18.031 L 20.305 17.969 L 20.234 " +
+        "17.906 L 20.141 17.844 L 20.07 17.766 L 20.023 17.672 L 20 17.562 L 20 17.438 L 20.016 17.336 L " +
+        "20.047 17.258 L 20.094 17.203 L 20.156 17.172 L 20.219 17.102 L 20.281 16.992 L 20.344 16.844 L " +
+        "20.406 16.656 L 20.469 16.508 L 20.531 16.398 L 20.594 16.328 L 20.656 16.297 L 20.734 16.211 L " +
+        "20.828 16.07 L 20.938 15.875 L 21.062 15.625 L 21.148 15.297 L 21.195 14.891 L 21.203 14.406 L " +
+        "21.172 13.844 L 21.102 13.398 L 20.992 13.07 L 20.844 12.859 L 20.656 12.766 L 20.516 12.664 L " +
+        "20.422 12.555 L 20.375 12.438 L 20.375 12.312 L 20.398 12.203 L 20.445 12.109 L 20.516 12.031 L " +
+        "20.609 11.969 L 20.68 11.883 L 20.727 11.773 L 20.75 11.641 L 20.75 11.484 L 20.734 11.297 L 20.703 " +
+        "11.078 L 20.656 10.828 L 20.594 10.547 L 20.516 10.305 L 20.422 10.102 L 20.312 9.938 L 20.188 9.812 " +
+        "L 20.102 9.594 L 20.055 9.281 L 20.047 8.875 L 20.078 8.375 L 20.086 7.984 L 20.07 7.703 L 20.031 " +
+        "7.531 L 19.969 7.469 L 19.922 7.398 L 19.891 7.32 L 19.875 7.234 L 19.875 7.141 L 19.891 7.055 L " +
+        "19.922 6.977 L 19.969 6.906 L 20.031 6.844 L 20.078 6.766 L 20.109 6.672 L 20.125 6.562 L 20.125 " +
+        "6.438 L 20.062 6.297 L 19.938 6.141 L 19.75 5.969 L 19.5 5.781 L 19.258 5.625 L 19.023 5.5 L 18.797 " +
+        "5.406 L 18.578 5.344 L 18.391 5.25 L 18.234 5.125 L 18.109 4.969 L 18.016 4.781 L 17.93 4.633 L " +
+        "17.852 4.523 L 17.781 4.453 L 17.719 4.422 L 17.672 4.062 L 17.641 3.375 L 17.625 2.023 L 17.625 -1 " +
+        "Z",
+        "M 18.375 -1 L 18.375 -0.086 L 18.352 0.359 L 18.305 0.641 L 18.234 0.859 L 18.141 1.016 L 18.078 " +
+        "1.305 L 18.047 1.727 L 18.047 2.281 L 18.078 2.969 L 18.141 3.531 L 18.234 3.969 L 18.359 4.281 L " +
+        "18.516 4.469 L 18.695 4.633 L 18.898 4.773 L 19.125 4.891 L 19.375 4.984 L 19.594 5.086 L 19.781 " +
+        "5.195 L 19.938 5.312 L 20.062 5.438 L 20.219 5.547 L 20.406 5.641 L 20.625 5.719 L 20.875 5.781 L " +
+        "21.055 5.898 L 21.164 6.07 L 21.203 6.297 L 21.172 6.578 L 21.172 6.828 L 21.203 7.047 L 21.266 " +
+        "7.234 L 21.359 7.391 L 21.43 7.57 L 21.477 7.773 L 21.5 8 L 21.5 8.25 L 21.477 8.477 L 21.43 8.68 L " +
+        "21.359 8.859 L 21.266 9.016 L 21.195 9.211 L 21.148 9.445 L 21.125 9.719 L 21.125 10.031 L 21.141 " +
+        "10.305 L 21.172 10.539 L 21.219 10.734 L 21.281 10.891 L 21.398 11.07 L 21.57 11.273 L 21.797 11.5 L " +
+        "22.078 11.75 L 22.305 11.984 L 22.477 12.203 L 22.594 12.406 L 22.656 12.594 L 22.727 12.758 L " +
+        "22.805 12.898 L 22.891 13.016 L 22.984 13.109 L 23.086 13.188 L 23.195 13.25 L 23.312 13.297 L " +
+        "23.438 13.328 L 23.555 13.383 L 23.664 13.461 L 23.766 13.562 L 23.859 13.688 L 23.922 13.812 L " +
+        "23.953 13.938 L 23.953 14.062 L 23.922 14.188 L 23.859 14.32 L 23.766 14.461 L 23.641 14.609 L " +
+        "23.484 14.766 L 23.367 14.945 L 23.289 15.148 L 23.25 15.375 L 23.25 15.625 L 23.273 15.844 L 23.32 " +
+        "16.031 L 23.391 16.188 L 23.484 16.312 L 23.562 16.461 L 23.625 16.633 L 23.672 16.828 L 23.703 " +
+        "17.047 L 23.781 17.258 L 23.906 17.461 L 24.078 17.656 L 24.297 17.844 L 24.547 17.977 L 24.828 " +
+        "18.055 L 25.141 18.078 L 25.484 18.047 L 25.844 18.055 L 26.219 18.102 L 26.609 18.188 L 27.016 " +
+        "18.312 L 27.359 18.445 L 27.641 18.586 L 27.859 18.734 L 28.016 18.891 L 28.133 19.102 L 28.211 " +
+        "19.367 L 28.25 19.688 L 28.25 20.062 L 28.266 20.352 L 28.297 20.555 L 28.344 20.672 L 28.406 20.703 " +
+        "L 28.453 20.805 L 28.5 21.062 L 28.5 22 L 29.125 22 L 29.125 21.062 L 29.195 20.828 L 29.266 20.75 L " +
+        "29.359 20.75 L 29.445 20.734 L 29.523 20.703 L 29.594 20.656 L 29.656 20.594 L 29.703 20.516 L " +
+        "29.734 20.422 L 29.75 20.312 L 29.75 20.188 L 29.766 20.094 L 29.797 20.031 L 29.844 20 L 29.906 20 " +
+        "L 29.977 19.969 L 30.055 19.906 L 30.141 19.812 L 30.234 19.688 L 30.297 19.516 L 30.328 19.297 L " +
+        "30.328 19.031 L 30.297 18.719 L 30.289 18.445 L 30.305 18.211 L 30.344 18.016 L 30.406 17.859 L " +
+        "30.484 17.727 L 30.578 17.617 L 30.688 17.531 L 30.812 17.469 L 30.922 17.398 L 31.016 17.32 L " +
+        "31.094 17.234 L 31.156 17.141 L 31.203 16.992 L 31.234 16.789 L 31.25 16.531 L 31.25 16.219 L 31.227 " +
+        "15.945 L 31.18 15.711 L 31.109 15.516 L 31.016 15.359 L 30.945 15.203 L 30.898 15.047 L 30.875 " +
+        "14.891 L 30.875 14.734 L 30.859 14.602 L 30.828 14.492 L 30.781 14.406 L 30.719 14.344 L 30.625 " +
+        "14.297 L 30.5 14.266 L 30.344 14.25 L 30.156 14.25 L 30 14.227 L 29.875 14.18 L 29.781 14.109 L " +
+        "29.719 14.016 L 29.625 13.953 L 29.5 13.922 L 29.344 13.922 L 29.156 13.953 L 29.016 13.961 L 28.922 " +
+        "13.945 L 28.875 13.906 L 28.875 13.844 L 28.836 13.766 L 28.758 13.672 L 28.641 13.562 L 28.484 " +
+        "13.438 L 28.336 13.273 L 28.195 13.07 L 28.062 12.828 L 27.938 12.547 L 27.828 12.328 L 27.734 " +
+        "12.172 L 27.656 12.078 L 27.594 12.047 L 27.547 11.992 L 27.516 11.914 L 27.5 11.812 L 27.5 11.688 L " +
+        "27.523 11.578 L 27.57 11.484 L 27.641 11.406 L 27.734 11.344 L 27.828 11.211 L 27.922 11.008 L " +
+        "28.016 10.734 L 28.109 10.391 L 28.195 10.117 L 28.273 9.914 L 28.344 9.781 L 28.406 9.719 L 28.484 " +
+        "9.453 L 28.578 8.984 L 28.688 8.312 L 28.812 7.438 L 28.922 6.75 L 29.016 6.25 L 29.094 5.938 L " +
+        "29.156 5.812 L 29.227 5.703 L 29.305 5.609 L 29.391 5.531 L 29.484 5.469 L 29.562 5.391 L 29.625 " +
+        "5.297 L 29.672 5.188 L 29.703 5.062 L 29.773 4.93 L 29.883 4.789 L 30.031 4.641 L 30.219 4.484 L " +
+        "30.383 4.305 L 30.523 4.102 L 30.641 3.875 L 30.734 3.625 L 30.852 3.398 L 30.992 3.195 L 31.156 " +
+        "3.016 L 31.344 2.859 L 31.492 2.711 L 31.602 2.57 L 31.672 2.438 L 31.703 2.312 L 31.805 2.219 L " +
+        "32.062 2.125 L 33 2.125 L 33 -1 Z",
+        "M 9.219 18.219 L 9.156 18.18 L 9.094 18.164 L 9.031 18.172 L 8.969 18.203 L 8.922 18.266 L 8.891 " +
+        "18.359 L 8.875 18.484 L 8.875 18.641 L 8.891 18.766 L 8.922 18.859 L 8.969 18.922 L 9.031 18.953 L " +
+        "9.094 18.969 L 9.156 18.969 L 9.219 18.953 L 9.281 18.922 L 9.328 18.867 L 9.359 18.789 L 9.375 " +
+        "18.688 L 9.375 18.562 L 9.359 18.453 L 9.328 18.359 L 9.281 18.281 Z",
+    ];
+
+    /// <summary>
+    /// Unys de Noire 2 : la carte du jeu de Noir 2 / Blanc 2 (<see cref="Unova2Land"/>), même nom que celle de Noir et
+    /// Blanc (« Unys »), avec Ville Noire. Dans un lieu, en plus des lieux communs (<see cref="UnovaInside"/>) : le port et la
+    /// Z.I. à Ondes-sur-Mer, le Ranch à Amaillide, le Quai Prime et les Égouts à Volucité, le PWT à Port Yoneuve, les Ruines
+    /// Enfouies dans la Route Bardane, le Bureau d'Étude des Saisons dans la Route 6, la Porte de Pont dans le Pont Sagiciel.
+    /// Les médailles (lieu « Médailles ») ne sont sur aucune carte (choix de l'utilisateur) : comme le Pokédex, elles ne
+    /// comptent que dans « Toute la partie ».
+    /// </summary>
+    public static readonly CompletionMap Unova2 = new("Unys", 0, 0, 32, 21, Unova2Land, Black2White2Zones(VilleNoire),
+        [
+            .. UnovaInside(),
+            ("Ondes-sur-Mer (port)", OndesSurMer),
+            ("Z.I. d'Ondes-sur-Mer", OndesSurMer),
+            ("Ranch d'Amaillide", Amaillide),
+            ("Volucité (Quai Prime)", Volucite),
+            ("Égouts de Volucité", Volucite),
+            ("PWT", PortYoneuve),
+            ("Ruines Enfouies", RouteBardane),
+            ("Route 6 (Bureau d'Étude des Saisons)", "Route 6"),
+            ("Porte de Pont", PontSagiciel),
+        ]);
+
+    /// <summary>Unys de Blanche 2 : le même dessin que <see cref="Unova2"/>, la Forêt Blanche à la place de Ville Noire.</summary>
+    public static readonly CompletionMap WhiteUnova2 = Unova2 with { Zones = Black2White2Zones(ForetBlanche) };
+
     /// <summary>
     /// Cartes du jeu, dans l'ordre des boutons : Kanto pour Rouge, Bleu et Jaune ; Johto puis Kanto pour Or, Argent et
     /// Cristal ; Hoenn pour Rubis, Saphir et Émeraude (deux versions) ; Kanto puis les Îles Sevii pour Rouge Feu et Vert
     /// Feuille ; Sinnoh pour Diamant, Perle et Platine (deux versions) ; Johto puis Kanto pour HeartGold et SoulSilver ;
-    /// aucune pour les autres.
+    /// Unys pour Noire et Blanche, et pour Noire 2 et Blanche 2 (deux versions chacun) ; aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -1185,6 +1634,10 @@ public static partial class CompletionMaps
         LivingDexGame.Diamond or LivingDexGame.Pearl => [Sinnoh],
         LivingDexGame.Platinum => [PlatinumSinnoh],
         LivingDexGame.HeartGold or LivingDexGame.SoulSilver => [HgssJohto, HgssKanto],
+        LivingDexGame.Black => [Unova],
+        LivingDexGame.White => [WhiteUnova],
+        LivingDexGame.Black2 => [Unova2],
+        LivingDexGame.White2 => [WhiteUnova2],
         _ => [],
     };
 
@@ -1257,7 +1710,9 @@ public static partial class CompletionMaps
         "Gracidée", "Orbe Platiné", "avec Regigigas", "Carte Membre", "Lettre",
         "errant", "prêt", "Léo", "Doyen", "Karatéka", "Prof. Chen", "Pierre Rochard", "Orbe Bleu / Orbe Rouge", "Orbe Jade",
         "avec Arceus", "échange, Jasmine", "échange, Major Bob", "échange, Pierre", "échange, Pierre Rochard",
-        "œuf, Centre Pokémon", "œuf, assistant du Prof. Orme"];
+        "œuf, Centre Pokémon", "œuf, assistant du Prof. Orme",
+        "Pass Liberté", "Bonbon Rage", "déguisé en objet", "achat", "parure", "Goyah, chromatique", "Sage Carmine", "le lundi",
+        "le jeudi", "fossile, Aloé"];
 
     /// <summary>
     /// Sous-lieu et nature d'une précision : « sous-sol 2, caché » → (sous-sol 2, caché) ; « cadeau » → (rien, cadeau) ;
