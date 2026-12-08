@@ -450,154 +450,282 @@ public static partial class CompletionMaps
     private static CompletionMapZone Sea(int number, params double[][] bands) => Route(number, bands) with { Zone = $"Chenal {number}" };
 
     /// <summary>
-    /// Contour de Hoenn : la terre de la carte de Hoenn de Rubis / Saphir (modèle de l'utilisateur, la carte du jeu entière,
-    /// 256 × 160 pixels en cases de 8 pixels : 32 × 20 cases), retracée par <c>outils/completion_gen3_carte.py</c>.
+    /// Contour de Hoenn, le même pour Rubis, Saphir, Émeraude, Rubis Oméga et Saphir Alpha : la carte du PokéNav de Rubis
+    /// Oméga (380 × 270 pixels, cases de 11 pixels à partir du pixel (1, 5)), lue dans la ROM de l'utilisateur par
+    /// <c>outils/completion_xy_carte.py</c>, côte lissée comme celles d'Unys et de Kalos (demande de l'utilisateur, le
+    /// 2026-12-08 : « bien mieux » que la carte de Rubis / Saphir, qui servait avant à la 3e génération).
     /// </summary>
     private static readonly string[] HoennLand =
     [
-        // Généré par outils/completion_gen3_carte.py d'après la carte de Rubis / Saphir : le continent et les îles.
-        "M 7.125 -1 L 7 0.125 L 6.75 0.25 L 6.75 0.5 L 6.25 0.5 L 6.125 0.125 L 5.75 0.25 L 5.75 0.5 L 5.25 0.375 L 5 " +
-        "0.625 L 5 1.125 L 4.75 1.25 L 4.75 1.5 L 4.125 1.25 L 4 1.625 L 3.625 1.625 L 3.25 2 L 2.125 2 L 2 2.625 L " +
-        "1.25 2.875 L 1.375 3.375 L 1 3.5 L 1 3.875 L 1.25 3.875 L 1 4.125 L 1 7.125 L 0.75 7.25 L 0.75 7.5 L 0.25 " +
-        "7.375 L 0.125 7.625 L -1 7.625 L -1 8 L 0.25 8 L 0.5 8.25 L 0.375 8.625 L -1 8.5 L -1 8.75 L 0.125 8.75 L " +
-        "0.125 9 L -1 9 L -1 9.25 L 0.125 9.25 L 0.25 9.5 L 0.5 9.5 L 0.625 10.125 L 1 10.5 L 1 10.875 L 1.375 11.25 " +
-        "L 2.125 11.375 L 2 12 L 2.375 12 L 2.375 12.375 L 2.625 12.25 L 2.75 12.5 L 3.375 12.5 L 3.5 12.75 L 4 " +
-        "12.875 L 4 13.125 L 3.625 13.125 L 3.375 13.375 L 3.25 14 L 3.75 14.5 L 4.5 14.375 L 5 14 L 5 14.375 L 4.75 " +
-        "14.375 L 4.75 14.625 L 4.5 14.625 L 4.375 15 L 5.25 15.75 L 6.75 15.625 L 6.75 15.375 L 7 15.25 L 7 14.375 L " +
-        "6.75 14.375 L 6.5 13.875 L 6.875 13.875 L 7 13.375 L 7.5 13.375 L 7.75 13.25 L 7.75 13 L 8 13 L 8 13.375 L " +
-        "7.75 13.375 L 7.75 13.625 L 7.5 13.625 L 7.25 14.125 L 7.25 14.5 L 7.625 14.75 L 8.625 14.625 L 8.75 14.375 " +
-        "L 9 14.375 L 9 14 L 10 14 L 10 13.5 L 10.25 13.5 L 10.375 13.75 L 11 13.75 L 11 13 L 10.625 12.75 L 10 12.75 " +
-        "L 10 11 L 10.75 10.875 L 10.75 10.5 L 10.375 10.125 L 9.75 10.125 L 10 10 L 10 9.5 L 10.25 9.75 L 10.875 " +
-        "9.875 L 11 9.5 L 10.625 9.125 L 10.125 9.25 L 10.125 9 L 12 9 L 12 9.25 L 12.375 9.625 L 12.875 9.625 L " +
-        "13.375 10.25 L 14 10.25 L 14 10 L 14.625 10.125 L 14.125 10.5 L 14.375 11 L 15 10.875 L 14.75 10.625 L 14.75 " +
-        "10.25 L 15 10.375 L 15 10.625 L 15.5 10.625 L 15.75 10.125 L 16.875 9.875 L 17 9.375 L 17.375 9.25 L 17.875 " +
-        "9.25 L 18.25 9.75 L 19.625 9.75 L 19.75 9.25 L 20.125 9.125 L 20.125 8.75 L 19.875 8.75 L 19.625 8.375 L " +
-        "20.125 8 L 20.375 7.5 L 20.375 6.75 L 20.125 6.75 L 20.125 6.5 L 19.5 6.5 L 19.125 6.75 L 19.125 6.5 L 18.75 " +
-        "6.375 L 18.75 6.625 L 18.375 6.75 L 18.375 7 L 18.625 7.125 L 17.75 7.875 L 17.125 7.875 L 16.625 7.375 L " +
-        "16.25 7.375 L 16 6.625 L 16.5 6.25 L 16.875 6.5 L 17.375 6.5 L 18.75 6.25 L 18.75 6 L 19.75 6 L 20.125 6.125 " +
-        "L 20.125 6.375 L 20.625 6.5 L 20.625 6.75 L 21.125 6.75 L 21.125 6.5 L 21.375 6.5 L 21.5 6.125 L 21 5.875 L " +
-        "21 5.125 L 20.625 4.75 L 20.25 4.75 L 20.125 4.25 L 19.875 4.25 L 19.5 3.625 L 18.625 3.375 L 18.25 3.875 L " +
-        "18 3.625 L 18.125 3 L 17.625 2.5 L 16.875 2.5 L 16.75 2.25 L 16.375 2.25 L 16.125 2 L 15 2 L 14.875 1.75 L " +
-        "14.375 1.625 L 12.625 1.625 L 12.25 2 L 11 2 L 10.875 1.75 L 10.375 1.625 L 8.875 1.625 L 8.375 1 L 8 1 L 8 " +
-        "0.75 L 7.5 0.5 L 7.5 0.25 L 7.25 0.125 Z M 17.375 6.625 L 17 6.875 L 17 7.375 L 17.25 7.625 L 17.625 7.625 L " +
-        "18 7.5 L 18 6.875 Z M 25.5 6.625 L 24.75 7 L 24.75 7.375 L 25.25 7.75 L 25.125 8 L 26.375 8 L 27.125 8 L " +
-        "27.125 6.875 L 26.375 6.625 Z M 22.25 8.25 L 21.5 9.125 L 21.5 10 L 21.75 10.25 L 21.75 10.625 L 23 10.625 L " +
-        "23.5 10.375 L 23.5 10 L 23.875 9.75 L 23.875 9.25 L 23.25 8.5 Z M 8.25 9 L 9 9 L 9 9.5 L 8.25 9.75 L 7.875 " +
-        "10.25 L 7.875 10.625 L 7.375 11 L 7 11 L 7 11.375 L 6.5 11.5 L 6.5 11.125 L 6.75 11.125 L 6.625 10.625 L " +
-        "7.125 10.5 L 7.375 10 L 8 9.625 Z M 27.375 9 L 27.125 9.125 L 27.125 9.625 L 27.625 9.875 L 27.625 10.75 L " +
-        "28 11 L 28 11.25 L 27.5 11 L 27.25 11.875 L 28 11.875 L 27.875 12.875 L 28.5 12.75 L 29.625 13.25 L 30 " +
-        "13.625 L 29.875 14 L 30.375 14 L 30.5 13.75 L 30.625 13.875 L 31.125 13.875 L 31.125 12.625 L 30.75 12.5 L " +
-        "30.875 12.875 L 30.625 12.875 L 30.375 12.625 L 30.5 12.25 L 30.125 12.25 L 30 12 L 29.75 12 L 29.75 12.25 L " +
-        "30 12.375 L 30 12.625 L 29.75 12.625 L 29.5 12.375 L 29.625 11.875 L 29.125 11.25 L 29 10.125 L 28.75 10.125 " +
-        "L 28.75 9.75 L 28.375 9.25 L 28.125 9.25 L 28 9 Z M 11.375 9.25 L 11.125 9.375 L 11.125 9.625 L 11.375 9.75 " +
-        "L 11.25 10.125 L 11.625 10.625 L 11.125 10.875 L 11.125 11.25 L 11.5 11.5 L 11.625 12.125 L 12.75 12.25 L 13 " +
-        "11.875 L 14 11.375 L 14 10.75 L 13 10.75 L 12.875 10.5 L 12.625 10.5 L 12.375 10 L 12 10 L 11.625 9.25 Z M " +
-        "18.25 11.125 L 18.25 11.625 L 18.5 11.875 L 18.875 11.875 L 19.125 11.5 L 18.875 11.5 L 18.875 11.25 Z M " +
-        "21.5 11.125 L 21.125 11.375 L 21.125 11.75 L 21.375 12 L 21.75 12 L 22.125 11.875 L 22.125 11.25 Z M 18.5 " +
-        "13.125 L 18.125 13.375 L 18 14.125 L 18.375 14.25 L 18.25 14 L 18.5 14 L 18.625 14.25 L 18.375 14.375 L " +
-        "18.375 14.625 L 18.875 14.75 L 19 15.125 L 19.5 15.25 L 19.875 15.625 L 19.75 16 L 20 16 L 20.875 15.75 L " +
-        "21.125 15 L 20.875 15 L 20.625 14.625 L 19.625 14.125 L 19.125 14.125 L 18.875 13.75 L 18.875 13.25 Z M " +
-        "23.625 14.125 L 23.25 14.375 L 23.25 14.625 L 23 14.625 L 23.125 15.375 L 23.625 15.5 L 23.75 15.125 L 24.25 " +
-        "15.125 L 24.25 14.75 L 24 14.75 L 24 14.25 Z M 25.375 14.125 L 25.375 14.75 L 26.125 14.875 L 26.125 15.125 " +
-        "L 25.375 15 L 25.75 15.875 L 26 16 L 26.375 16 L 26.5 15.75 L 27 15.625 L 27.125 14.75 L 26.75 14.5 L 26 " +
-        "14.5 L 25.875 14.25 Z M 21.375 15.125 L 21.375 15.625 L 21.875 15.875 L 22.125 15.75 L 22.125 15.5 Z M 1.875 " +
-        "16.125 L 1.25 16.375 L 1.125 16.75 L 1.375 17 L 1.75 17 L 2 17.5 L 2.5 17.25 L 2.625 17.625 L 3.75 17.625 L " +
-        "3.5 17.375 L 3.5 17.125 L 3.75 17.125 L 3.875 17.5 L 4.625 17.75 L 5.5 17.75 L 5.5 17.5 L 5.75 17.375 L 5.5 " +
-        "17 L 5 17 L 4.75 16.625 L 4.25 16.375 L 3.875 16.375 L 3.75 16.75 L 3.125 17 L 3 16.375 L 2.5 16.5 Z M 28.5 " +
-        "16.125 L 28.125 16.375 L 28.125 16.625 L 28.375 17 L 28.75 17 L 29.125 16.875 L 29.125 16.25 Z M 13.375 " +
-        "16.25 L 13.125 16.375 L 13.125 16.625 L 13.375 16.875 L 13.75 16.875 L 14 16.5 Z M 9.5 17.125 L 9.125 17.375 " +
-        "L 9 18 L 9.375 18 L 9.375 18.25 L 9.625 18.25 L 10.125 18.75 L 10.5 18.75 L 11 18.125 L 11 17.75 L 10.625 " +
-        "17.25 L 10.125 17.375 L 10.375 17.875 L 10 18 L 10 17.5 Z",
+        // Généré par outils/completion_xy_carte.py : Hoenn, puis les îles.
+        "M 8.966 2.364 L 8.812 2.386 L 8.665 2.432 L 8.523 2.5 L 8.386 2.591 L 8.222 2.67 L 8.028 2.739 L " +
+        "7.807 2.795 L 7.557 2.841 L 7.33 2.915 L 7.125 3.017 L 6.943 3.148 L 6.784 3.307 L 6.597 3.438 L " +
+        "6.381 3.54 L 6.136 3.614 L 5.864 3.659 L 5.648 3.71 L 5.489 3.767 L 5.386 3.83 L 5.341 3.898 L 5.284 " +
+        "3.955 L 5.216 4 L 5.136 4.034 L 5.045 4.057 L 4.949 4.114 L 4.847 4.205 L 4.739 4.33 L 4.625 4.489 L " +
+        "4.494 4.608 L 4.347 4.688 L 4.182 4.727 L 4 4.727 L 3.83 4.75 L 3.67 4.795 L 3.523 4.864 L 3.386 " +
+        "4.955 L 3.278 5.102 L 3.199 5.307 L 3.148 5.568 L 3.125 5.886 L 3.142 6.176 L 3.199 6.438 L 3.295 " +
+        "6.67 L 3.432 6.875 L 3.534 7.062 L 3.602 7.233 L 3.636 7.386 L 3.636 7.523 L 3.619 7.648 L 3.585 " +
+        "7.761 L 3.534 7.864 L 3.466 7.955 L 3.403 8.085 L 3.347 8.256 L 3.295 8.466 L 3.25 8.716 L 3.199 " +
+        "8.915 L 3.142 9.062 L 3.08 9.159 L 3.011 9.205 L 2.955 9.261 L 2.909 9.33 L 2.875 9.409 L 2.852 9.5 " +
+        "L 2.795 9.591 L 2.705 9.682 L 2.58 9.773 L 2.42 9.864 L 2.29 9.949 L 2.188 10.028 L 2.114 10.102 L " +
+        "2.068 10.17 L 2.034 10.239 L 2.011 10.307 L 2 10.375 L 2 10.443 L 2.011 10.506 L 2.034 10.562 L " +
+        "2.068 10.614 L 2.114 10.659 L 2.148 10.71 L 2.17 10.767 L 2.182 10.83 L 2.182 10.898 L 2.17 10.96 L " +
+        "2.148 11.017 L 2.114 11.068 L 2.068 11.114 L 2.04 11.21 L 2.028 11.358 L 2.034 11.557 L 2.057 11.807 " +
+        "L 2.148 12.068 L 2.307 12.341 L 2.534 12.625 L 2.83 12.92 L 3.131 13.165 L 3.438 13.358 L 3.75 13.5 " +
+        "L 4.068 13.591 L 4.347 13.705 L 4.585 13.841 L 4.784 14 L 4.943 14.182 L 5.062 14.381 L 5.142 14.597 " +
+        "L 5.182 14.83 L 5.182 15.08 L 5.21 15.295 L 5.267 15.477 L 5.352 15.625 L 5.466 15.739 L 5.591 " +
+        "15.835 L 5.727 15.915 L 5.875 15.977 L 6.034 16.023 L 6.165 16.085 L 6.267 16.165 L 6.341 16.261 L " +
+        "6.386 16.375 L 6.472 16.506 L 6.597 16.653 L 6.761 16.818 L 6.966 17 L 7.165 17.136 L 7.358 17.227 L " +
+        "7.545 17.273 L 7.727 17.273 L 7.881 17.261 L 8.006 17.239 L 8.102 17.205 L 8.17 17.159 L 8.244 " +
+        "17.125 L 8.324 17.102 L 8.409 17.091 L 8.5 17.091 L 8.597 17.057 L 8.699 16.989 L 8.807 16.886 L " +
+        "8.92 16.75 L 9.023 16.597 L 9.114 16.426 L 9.193 16.239 L 9.261 16.034 L 9.324 15.875 L 9.381 15.761 " +
+        "L 9.432 15.693 L 9.477 15.67 L 9.54 15.659 L 9.619 15.659 L 9.716 15.67 L 9.83 15.693 L 9.989 15.767 " +
+        "L 10.193 15.892 L 10.443 16.068 L 10.739 16.295 L 10.994 16.466 L 11.21 16.58 L 11.386 16.636 L " +
+        "11.523 16.636 L 11.642 16.619 L 11.744 16.585 L 11.83 16.534 L 11.898 16.466 L 11.96 16.358 L 12.017 " +
+        "16.21 L 12.068 16.023 L 12.114 15.795 L 12.216 15.557 L 12.375 15.307 L 12.591 15.045 L 12.864 " +
+        "14.773 L 13.097 14.574 L 13.29 14.449 L 13.443 14.398 L 13.557 14.42 L 13.648 14.466 L 13.716 14.534 " +
+        "L 13.761 14.625 L 13.784 14.739 L 13.818 14.841 L 13.864 14.932 L 13.92 15.011 L 13.989 15.08 L " +
+        "14.085 15.125 L 14.21 15.148 L 14.364 15.148 L 14.545 15.125 L 14.71 15.08 L 14.858 15.011 L 14.989 " +
+        "14.92 L 15.102 14.807 L 15.199 14.722 L 15.278 14.665 L 15.341 14.636 L 15.386 14.636 L 15.466 " +
+        "14.619 L 15.58 14.585 L 15.727 14.534 L 15.909 14.466 L 16.057 14.398 L 16.17 14.33 L 16.25 14.261 L " +
+        "16.295 14.193 L 16.324 14.119 L 16.335 14.04 L 16.33 13.955 L 16.307 13.864 L 16.25 13.773 L 16.159 " +
+        "13.682 L 16.034 13.591 L 15.875 13.5 L 15.756 13.409 L 15.676 13.318 L 15.636 13.227 L 15.636 13.136 " +
+        "L 15.648 13.062 L 15.67 13.006 L 15.705 12.966 L 15.75 12.943 L 15.847 12.92 L 15.994 12.898 L " +
+        "16.193 12.875 L 16.443 12.852 L 16.659 12.869 L 16.841 12.926 L 16.989 13.023 L 17.102 13.159 L " +
+        "17.216 13.267 L 17.33 13.347 L 17.443 13.398 L 17.557 13.42 L 17.693 13.398 L 17.852 13.33 L 18.034 " +
+        "13.216 L 18.239 13.057 L 18.438 12.92 L 18.631 12.807 L 18.818 12.716 L 19 12.648 L 19.176 12.551 L " +
+        "19.347 12.426 L 19.511 12.273 L 19.67 12.091 L 19.841 12 L 20.023 12 L 20.216 12.091 L 20.42 12.273 " +
+        "L 20.602 12.409 L 20.761 12.5 L 20.898 12.545 L 21.011 12.545 L 21.131 12.517 L 21.256 12.46 L " +
+        "21.386 12.375 L 21.523 12.261 L 21.659 12.165 L 21.795 12.085 L 21.932 12.023 L 22.068 11.977 L " +
+        "22.182 11.909 L 22.273 11.818 L 22.341 11.705 L 22.386 11.568 L 22.438 11.46 L 22.494 11.381 L " +
+        "22.557 11.33 L 22.625 11.307 L 22.688 11.273 L 22.744 11.227 L 22.795 11.17 L 22.841 11.102 L 22.864 " +
+        "10.977 L 22.864 10.795 L 22.841 10.557 L 22.795 10.261 L 22.744 10.023 L 22.688 9.841 L 22.625 9.716 " +
+        "L 22.557 9.648 L 22.5 9.574 L 22.455 9.494 L 22.42 9.409 L 22.398 9.318 L 22.409 9.222 L 22.455 " +
+        "9.119 L 22.534 9.011 L 22.648 8.898 L 22.784 8.807 L 22.943 8.739 L 23.125 8.693 L 23.33 8.67 L 23.5 " +
+        "8.631 L 23.636 8.574 L 23.739 8.5 L 23.807 8.409 L 23.858 8.301 L 23.892 8.176 L 23.909 8.034 L " +
+        "23.909 7.875 L 23.875 7.722 L 23.807 7.574 L 23.705 7.432 L 23.568 7.295 L 23.426 7.182 L 23.278 " +
+        "7.091 L 23.125 7.023 L 22.966 6.977 L 22.773 6.869 L 22.545 6.699 L 22.284 6.466 L 21.989 6.17 L " +
+        "21.716 5.949 L 21.466 5.801 L 21.239 5.727 L 21.034 5.727 L 20.852 5.682 L 20.693 5.591 L 20.557 " +
+        "5.455 L 20.443 5.273 L 20.33 5.136 L 20.216 5.045 L 20.102 5 L 19.989 5 L 19.881 4.983 L 19.778 " +
+        "4.949 L 19.682 4.898 L 19.591 4.83 L 19.477 4.778 L 19.341 4.744 L 19.182 4.727 L 19 4.727 L 18.847 " +
+        "4.71 L 18.722 4.676 L 18.625 4.625 L 18.557 4.557 L 18.472 4.5 L 18.369 4.455 L 18.25 4.42 L 18.114 " +
+        "4.398 L 17.983 4.358 L 17.858 4.301 L 17.739 4.227 L 17.625 4.136 L 17.494 4.068 L 17.347 4.023 L " +
+        "17.182 4 L 17 4 L 16.841 3.983 L 16.705 3.949 L 16.591 3.898 L 16.5 3.83 L 16.381 3.778 L 16.233 " +
+        "3.744 L 16.057 3.727 L 15.852 3.727 L 15.688 3.716 L 15.562 3.693 L 15.477 3.659 L 15.432 3.614 L " +
+        "15.352 3.58 L 15.239 3.557 L 15.091 3.545 L 14.909 3.545 L 14.739 3.585 L 14.58 3.665 L 14.432 3.784 " +
+        "L 14.295 3.943 L 14.136 4.062 L 13.955 4.142 L 13.75 4.182 L 13.523 4.182 L 13.312 4.159 L 13.119 " +
+        "4.114 L 12.943 4.045 L 12.784 3.955 L 12.591 3.898 L 12.364 3.875 L 12.102 3.886 L 11.807 3.932 L " +
+        "11.557 3.943 L 11.352 3.92 L 11.193 3.864 L 11.08 3.773 L 10.989 3.688 L 10.92 3.608 L 10.875 3.534 " +
+        "L 10.852 3.466 L 10.801 3.403 L 10.722 3.347 L 10.614 3.295 L 10.477 3.25 L 10.358 3.188 L 10.256 " +
+        "3.108 L 10.17 3.011 L 10.102 2.898 L 10.028 2.807 L 9.949 2.739 L 9.864 2.693 L 9.773 2.67 L 9.688 " +
+        "2.636 L 9.608 2.591 L 9.534 2.534 L 9.466 2.466 L 9.375 2.415 L 9.261 2.381 L 9.125 2.364 Z",
+        "M 28.307 8.364 L 27.977 8.381 L 27.705 8.415 L 27.489 8.466 L 27.33 8.534 L 27.199 8.608 L 27.097 " +
+        "8.688 L 27.023 8.773 L 26.977 8.864 L 26.994 8.983 L 27.074 9.131 L 27.216 9.307 L 27.42 9.511 L " +
+        "27.648 9.665 L 27.898 9.767 L 28.17 9.818 L 28.466 9.818 L 28.722 9.807 L 28.938 9.784 L 29.114 9.75 " +
+        "L 29.25 9.705 L 29.369 9.653 L 29.472 9.597 L 29.557 9.534 L 29.625 9.466 L 29.665 9.364 L 29.676 " +
+        "9.227 L 29.659 9.057 L 29.614 8.852 L 29.562 8.688 L 29.506 8.562 L 29.443 8.477 L 29.375 8.432 L " +
+        "29.227 8.398 L 29 8.375 L 28.693 8.364 Z",
+        "M 18.659 9.114 L 18.835 9.017 L 19.142 8.96 L 19.58 8.943 L 20.148 8.966 L 20.58 9.006 L 20.875 " +
+        "9.062 L 21.034 9.136 L 21.057 9.227 L 21.045 9.33 L 21 9.443 L 20.92 9.568 L 20.807 9.705 L 20.693 " +
+        "9.824 L 20.58 9.926 L 20.466 10.011 L 20.352 10.08 L 20.216 10.131 L 20.057 10.165 L 19.875 10.182 L " +
+        "19.67 10.182 L 19.489 10.17 L 19.33 10.148 L 19.193 10.114 L 19.08 10.068 L 18.972 10 L 18.869 9.909 " +
+        "L 18.773 9.795 L 18.682 9.659 L 18.625 9.523 L 18.602 9.386 L 18.614 9.25 Z",
+        "M 25.136 10.727 L 24.989 10.795 L 24.784 10.932 L 24.523 11.136 L 24.205 11.409 L 23.96 11.659 L " +
+        "23.79 11.886 L 23.693 12.091 L 23.67 12.273 L 23.705 12.46 L 23.795 12.653 L 23.943 12.852 L 24.148 " +
+        "13.057 L 24.347 13.216 L 24.54 13.33 L 24.727 13.398 L 24.909 13.42 L 25.085 13.42 L 25.256 13.398 L " +
+        "25.42 13.352 L 25.58 13.284 L 25.699 13.222 L 25.778 13.165 L 25.818 13.114 L 25.818 13.068 L 25.858 " +
+        "13 L 25.938 12.909 L 26.057 12.795 L 26.216 12.659 L 26.341 12.523 L 26.432 12.386 L 26.489 12.25 L " +
+        "26.511 12.114 L 26.455 11.938 L 26.318 11.722 L 26.102 11.466 L 25.807 11.17 L 25.562 10.949 L " +
+        "25.369 10.801 L 25.227 10.727 Z",
+        "M 30.17 11.636 L 30.062 11.653 L 29.96 11.688 L 29.864 11.739 L 29.773 11.807 L 29.705 11.903 L " +
+        "29.659 12.028 L 29.636 12.182 L 29.636 12.364 L 29.659 12.54 L 29.705 12.71 L 29.773 12.875 L 29.864 " +
+        "13.034 L 29.92 13.222 L 29.943 13.438 L 29.932 13.682 L 29.886 13.955 L 29.869 14.182 L 29.881 " +
+        "14.364 L 29.92 14.5 L 29.989 14.591 L 30.045 14.722 L 30.091 14.892 L 30.125 15.102 L 30.148 15.352 " +
+        "L 30.256 15.557 L 30.449 15.716 L 30.727 15.83 L 31.091 15.898 L 31.403 16.006 L 31.665 16.153 L " +
+        "31.875 16.341 L 32.034 16.568 L 32.193 16.744 L 32.352 16.869 L 32.511 16.943 L 32.67 16.966 L " +
+        "32.807 16.983 L 32.92 16.994 L 33.011 17 L 33.08 17 L 33.148 16.983 L 33.216 16.949 L 33.284 16.898 " +
+        "L 33.352 16.83 L 33.403 16.75 L 33.438 16.659 L 33.455 16.557 L 33.455 16.443 L 33.438 16.335 L " +
+        "33.403 16.233 L 33.352 16.136 L 33.284 16.045 L 33.227 15.926 L 33.182 15.778 L 33.148 15.602 L " +
+        "33.125 15.398 L 33.091 15.233 L 33.045 15.108 L 32.989 15.023 L 32.92 14.977 L 32.847 14.943 L " +
+        "32.767 14.92 L 32.682 14.909 L 32.591 14.909 L 32.511 14.898 L 32.443 14.875 L 32.386 14.841 L " +
+        "32.341 14.795 L 32.307 14.739 L 32.284 14.67 L 32.273 14.591 L 32.273 14.5 L 32.244 14.398 L 32.188 " +
+        "14.284 L 32.102 14.159 L 31.989 14.023 L 31.903 13.869 L 31.847 13.699 L 31.818 13.511 L 31.818 " +
+        "13.307 L 31.807 13.136 L 31.784 13 L 31.75 12.898 L 31.705 12.83 L 31.648 12.767 L 31.58 12.71 L " +
+        "31.5 12.659 L 31.409 12.614 L 31.335 12.557 L 31.278 12.489 L 31.239 12.409 L 31.216 12.318 L 31.153 " +
+        "12.216 L 31.051 12.102 L 30.909 11.977 L 30.727 11.841 L 30.562 11.739 L 30.415 11.67 L 30.284 " +
+        "11.636 Z",
+        "M 21.034 13.841 L 20.864 13.744 L 20.727 13.688 L 20.625 13.67 L 20.557 13.693 L 20.5 13.75 L 20.455 " +
+        "13.841 L 20.42 13.966 L 20.398 14.125 L 20.403 14.267 L 20.438 14.392 L 20.5 14.5 L 20.591 14.591 L " +
+        "20.688 14.659 L 20.79 14.705 L 20.898 14.727 L 21.011 14.727 L 21.119 14.71 L 21.222 14.676 L 21.318 " +
+        "14.625 L 21.409 14.557 L 21.477 14.489 L 21.523 14.42 L 21.545 14.352 L 21.545 14.284 L 21.494 " +
+        "14.199 L 21.392 14.097 L 21.239 13.977 Z",
+        "M 24.261 14.068 L 24.142 14.057 L 24.017 14.08 L 23.886 14.136 L 23.75 14.227 L 23.648 14.324 L " +
+        "23.58 14.426 L 23.545 14.534 L 23.545 14.648 L 23.58 14.75 L 23.648 14.841 L 23.75 14.92 L 23.886 " +
+        "14.989 L 24.006 15.034 L 24.108 15.057 L 24.193 15.057 L 24.261 15.034 L 24.33 14.994 L 24.398 " +
+        "14.938 L 24.466 14.864 L 24.534 14.773 L 24.58 14.676 L 24.602 14.574 L 24.602 14.466 L 24.58 14.352 " +
+        "L 24.534 14.256 L 24.466 14.176 L 24.375 14.114 Z",
+        "M 21.023 15.943 L 20.875 15.955 L 20.716 16 L 20.545 16.08 L 20.364 16.193 L 20.227 16.301 L 20.136 " +
+        "16.403 L 20.091 16.5 L 20.091 16.591 L 20.216 16.795 L 20.466 17.114 L 20.841 17.545 L 21.341 18.091 " +
+        "L 21.756 18.5 L 22.085 18.773 L 22.33 18.909 L 22.489 18.909 L 22.636 18.881 L 22.773 18.824 L " +
+        "22.898 18.739 L 23.011 18.625 L 23.119 18.54 L 23.222 18.483 L 23.318 18.455 L 23.409 18.455 L " +
+        "23.483 18.466 L 23.54 18.489 L 23.58 18.523 L 23.602 18.568 L 23.636 18.619 L 23.682 18.676 L 23.739 " +
+        "18.739 L 23.807 18.807 L 23.881 18.858 L 23.96 18.892 L 24.045 18.909 L 24.136 18.909 L 24.222 " +
+        "18.892 L 24.301 18.858 L 24.375 18.807 L 24.443 18.739 L 24.494 18.67 L 24.528 18.602 L 24.545 " +
+        "18.534 L 24.545 18.466 L 24.523 18.392 L 24.477 18.312 L 24.409 18.227 L 24.318 18.136 L 24.205 " +
+        "18.062 L 24.068 18.006 L 23.909 17.966 L 23.727 17.943 L 23.557 17.886 L 23.398 17.795 L 23.25 17.67 " +
+        "L 23.114 17.511 L 22.989 17.386 L 22.875 17.295 L 22.773 17.239 L 22.682 17.216 L 22.597 17.182 L " +
+        "22.517 17.136 L 22.443 17.08 L 22.375 17.011 L 22.29 16.955 L 22.188 16.909 L 22.068 16.875 L 21.932 " +
+        "16.852 L 21.824 16.807 L 21.744 16.739 L 21.693 16.648 L 21.67 16.534 L 21.636 16.426 L 21.591 " +
+        "16.324 L 21.534 16.227 L 21.466 16.136 L 21.381 16.062 L 21.278 16.006 L 21.159 15.966 Z",
+        "M 26.102 16.727 L 26.034 16.733 L 25.966 16.744 L 25.898 16.761 L 25.83 16.784 L 25.75 16.841 L " +
+        "25.659 16.932 L 25.557 17.057 L 25.443 17.216 L 25.358 17.369 L 25.301 17.517 L 25.273 17.659 L " +
+        "25.273 17.795 L 25.284 17.92 L 25.307 18.034 L 25.341 18.136 L 25.386 18.227 L 25.438 18.307 L " +
+        "25.494 18.375 L 25.557 18.432 L 25.625 18.477 L 25.688 18.506 L 25.744 18.517 L 25.795 18.511 L " +
+        "25.841 18.489 L 25.886 18.472 L 25.932 18.46 L 25.977 18.455 L 26.023 18.455 L 26.097 18.415 L " +
+        "26.199 18.335 L 26.33 18.216 L 26.489 18.057 L 26.597 17.886 L 26.653 17.705 L 26.659 17.511 L " +
+        "26.614 17.307 L 26.562 17.136 L 26.506 17 L 26.443 16.898 L 26.375 16.83 L 26.307 16.778 L 26.239 " +
+        "16.744 L 26.17 16.727 Z",
+        "M 5.045 18.489 L 4.932 18.5 L 4.795 18.545 L 4.636 18.625 L 4.455 18.739 L 4.273 18.83 L 4.091 " +
+        "18.898 L 3.909 18.943 L 3.727 18.966 L 3.568 19.017 L 3.432 19.097 L 3.318 19.205 L 3.227 19.341 L " +
+        "3.165 19.466 L 3.131 19.58 L 3.125 19.682 L 3.148 19.773 L 3.216 19.869 L 3.33 19.972 L 3.489 20.08 " +
+        "L 3.693 20.193 L 3.875 20.278 L 4.034 20.335 L 4.17 20.364 L 4.284 20.364 L 4.381 20.375 L 4.46 " +
+        "20.398 L 4.523 20.432 L 4.568 20.477 L 4.688 20.506 L 4.881 20.517 L 5.148 20.511 L 5.489 20.489 L " +
+        "5.761 20.483 L 5.966 20.494 L 6.102 20.523 L 6.17 20.568 L 6.244 20.625 L 6.324 20.693 L 6.409 " +
+        "20.773 L 6.5 20.864 L 6.614 20.926 L 6.75 20.96 L 6.909 20.966 L 7.091 20.943 L 7.244 20.915 L 7.369 " +
+        "20.881 L 7.466 20.841 L 7.534 20.795 L 7.597 20.739 L 7.653 20.67 L 7.705 20.591 L 7.75 20.5 L 7.778 " +
+        "20.409 L 7.79 20.318 L 7.784 20.227 L 7.761 20.136 L 7.716 20.057 L 7.648 19.989 L 7.557 19.932 L " +
+        "7.443 19.886 L 7.335 19.824 L 7.233 19.744 L 7.136 19.648 L 7.045 19.534 L 6.966 19.449 L 6.898 " +
+        "19.392 L 6.841 19.364 L 6.795 19.364 L 6.739 19.341 L 6.67 19.295 L 6.591 19.227 L 6.5 19.136 L " +
+        "6.386 19.062 L 6.25 19.006 L 6.091 18.966 L 5.909 18.943 L 5.75 18.903 L 5.614 18.847 L 5.5 18.773 L " +
+        "5.409 18.682 L 5.318 18.608 L 5.227 18.551 L 5.136 18.511 Z",
+        "M 15.864 18.943 L 15.767 18.949 L 15.665 18.983 L 15.557 19.045 L 15.443 19.136 L 15.358 19.216 L " +
+        "15.301 19.284 L 15.273 19.341 L 15.273 19.386 L 15.29 19.443 L 15.324 19.511 L 15.375 19.591 L " +
+        "15.443 19.682 L 15.511 19.756 L 15.58 19.812 L 15.648 19.852 L 15.716 19.875 L 15.784 19.892 L " +
+        "15.852 19.903 L 15.92 19.909 L 15.989 19.909 L 16.051 19.898 L 16.108 19.875 L 16.159 19.841 L " +
+        "16.205 19.795 L 16.239 19.733 L 16.261 19.653 L 16.273 19.557 L 16.273 19.443 L 16.261 19.341 L " +
+        "16.239 19.25 L 16.205 19.17 L 16.159 19.102 L 16.102 19.045 L 16.034 19 L 15.955 18.966 Z",
+        "M 12.057 20.034 L 11.784 20.023 L 11.58 20.023 L 11.443 20.034 L 11.375 20.057 L 11.307 20.102 L " +
+        "11.239 20.17 L 11.17 20.261 L 11.102 20.375 L 11.057 20.489 L 11.034 20.602 L 11.034 20.716 L 11.057 " +
+        "20.83 L 11.119 20.966 L 11.222 21.125 L 11.364 21.307 L 11.545 21.511 L 11.705 21.676 L 11.841 " +
+        "21.801 L 11.955 21.886 L 12.045 21.932 L 12.148 21.955 L 12.261 21.955 L 12.386 21.932 L 12.523 " +
+        "21.886 L 12.67 21.801 L 12.83 21.676 L 13 21.511 L 13.182 21.307 L 13.312 21.119 L 13.392 20.949 L " +
+        "13.42 20.795 L 13.398 20.659 L 13.352 20.534 L 13.284 20.42 L 13.193 20.318 L 13.08 20.227 L 12.909 " +
+        "20.153 L 12.682 20.097 L 12.398 20.057 Z",
     ];
 
     /// <summary>
-    /// Lieux de Hoenn communs à Rubis, Saphir et Émeraude, placés sur la grille de la carte de Rubis / Saphir (celle de
-    /// <c>sRegionMap_MapSectionLayout</c> de pokeemerald, décalée d'une case à droite et de deux en bas) : villes, routes et
-    /// chenaux en bandes qui n'empiètent jamais les uns sur les autres, pastilles des donjons des routes. Les villes de deux
-    /// cases du modèle (Mérouville, Lavandia, Poivressel, Nénucrique, Algatia, Éternara) sont un carré de 1,3 posé là où
-    /// leurs routes passent par son milieu. Le haut de la Route 115 tourne jusqu'à la Route 114, au Site Météore.
+    /// Routes et chenaux de Hoenn, communs aux cinq jeux, à leur place de la carte du PokéNav (calque de la ROM, en cases :
+    /// la grille de la carte de Rubis / Saphir, celle de <c>sRegionMap_MapSectionLayout</c> de pokeemerald, avec un peu plus
+    /// de place au sud), en bandes qui n'empiètent jamais les unes sur les autres. Le haut de la Route 115 tourne jusqu'à la
+    /// Route 114, au Site Météore ; le Chenal 122 passe dans le lac du Mont Mémoria (aucun objectif).
     /// </summary>
-    private static readonly CompletionMapZone[] HoennZones =
+    private static readonly CompletionMapZone[] HoennRoutes =
     [
-        Route(101, V(5, 12, 13)),
-        Route(102, H(3, 5, 11)),
-        Route(103, V(5, 10 + Band, 11), H(5 + Band, 9 + Band - Gap, 10)),
-        Route(104, V(1, 8, 11 + E), H(1 + Band, 2.1, 11)) with { LabelY = 10.6 }, // le Bois Clémenti au-dessus
-        Sea(105, V(1, 11 + E + Gap, 15 + Band - Gap)),
-        Sea(106, H(1 + Band, 3 + E, 15), V(3, 15 + Band, 16)),
-        Sea(107, H(4, 7, 16)),
-        Sea(108, H(7 + Gap, 9 + Band - Gap, 16)) with { LabelX = 8.55 }, // l'Épave à gauche
-        Sea(109, V(9, 13, 16 + E)),
-        Route(110, V(9, 9, 12)),
-        Route(111, V(9, 2 + Band, 8)),
-        Route(112, H(7, 9 + Band - Gap, 5), V(8, 3, 5 + Band)) with { LabelX = 8.5, LabelY = 5.5 }, // jusqu'au Mont Chimnée
-        Route(113, H(5, 9 + Band - Gap, 2)),
-        Route(114, H(2 + Band, 4, 2), V(2, 2 + Band, 4 + E)),
-        Route(115, V(1, 4 + Band, 7), H(1 + Band, 2 + Band - Gap, 4)), // tourne vers la Route 114, au Site Météore
-        Route(116, H(2, 5 + E, 7)),
-        Route(117, H(6, 9, 8)),
-        Route(118, H(10, 13, 8)),
-        Route(119, H(12 + Band, 13, 2), V(12, 2 + Band, 8 + Band - Gap)),
-        Route(120, H(14, 14 + E, 2), V(14, 2 + Band, 5 + E)) with { LabelY = 4.47 }, // entre ses deux pastilles
-        Route(121, H(14 + E + Gap, 19.5, 5)) with { LabelX = 16 }, // le Parc Safari à droite
-        Sea(122, V(17, 5 + E + Gap, 8 + Band - Gap)) with { LabelY = 6.45 }, // le Mont Mémoria en dessous
-        Route(123, H(13 + Gap, 17 + E, 8)),
-        Sea(124, H(20.5, 24 + E, 5), V(24, 5 + Band, 7 + E), H(24 + Band, 25.5, 7)),
-        Sea(125, V(25.5, 5, 7)) with { LabelY = 6.25 }, // la Grotte Tréfonds au bout
-        Sea(126, V(22, 5 + E + Gap, 9), H(23, 25.5 + Band - Gap, 9)),
-        Sea(127, V(25.5, 8, 11 + Band - Gap)),
-        Sea(128, H(25.5 + Band, 28, 11)) with { LabelX = 27.2 }, // la Caverne Fondmer à gauche
-        Sea(129, H(25 + Gap, 26.5 + E, 12), V(26.5, 11 + E + Gap, 12 + Band)),
-        Sea(130, H(22 + Gap, 25, 12)),
-        Sea(131, H(19, 22, 12)),
-        Sea(132, H(16 + Gap, 18, 12)),
-        Sea(133, H(13 + Gap, 16, 12)),
-        Sea(134, H(10, 13, 12)),
-        Town(Autequia, 4, 2, 1, Side.Above),
-        Town(Cimetronelle, 13, 2, 1.3, Side.Above),
-        Town(Vermilava, 6, 5, 1, Side.Left),
-        Town(Nenucrique, 19.5, 5, 1.3, Side.Above),
-        Town(Merouville, 1, 7, 1.3, Side.AboveRight),
-        Town(Algatia, 25.5, 7, 1.3, Side.Right),
-        Town(Vergazon, 5, 8, 1, Side.Left),
-        Town(Lavandia, 9, 8, 1.3, Side.AboveRight),
-        Town(Atalanopolis, 22, 9, 1.3, Side.Below),
-        Town(Clementi, 2.1, 11, 1.3, Side.Above, Start), // un dixième de case à droite : son nom ne touche pas la Route 104
-        Town(Rosyeres, 5, 11, 1, Side.Right),
-        Town(Eternara, 28, 11, 1.3, Side.Above),
-        Town(Poivressel, 9, 12, 1.3, Side.Left),
-        Town(Pacifiville, 18, 12, 1, Side.Above),
-        Town(BourgEnVol, 5, 13, 1, Side.Below),
-        Town(Myokara, 3, 16, 1, Side.Below),
-        Spot("Bois Clémenti", 1.5, 9.4, Side.Right),
-        Spot("Grotte Island", 1.5, 14.4, Side.Below),
-        Spot("Grotte Granite", 3.3, 15.5, Side.Right),
-        Spot("Épave", 7.55, 16.5, Side.Above),
-        Spot("New Lavandia", 9.5, 9.62, Side.Right),
-        Spot("Ruines Désert", 9.5, 6.6, Side.Left),
-        Spot("Mont Chimnée", 8.5, 3.4, Side.Left),
-        Spot("Chemin Ardent", 8.5, 4.45, Side.Left),
-        Spot(SentierSinuroc, 7.5, 5.5, Side.Below, Start),
-        Spot("Site Météore", 2.5, 4.4, Side.Right),
-        Spot("Tunnel Mérazon", 5.44, 7.5, Side.Right), // au bout de la Route 116, au-dessus de Vergazon
-        Spot("Grotte Zénith", 14.5, 3.55, Side.Right),
-        Spot("Tombeau Antique", 14.5, 5.4, Side.Left),
-        Spot("Parc Safari", 17.5, 5.5, Side.Above),
-        Spot("Mont Mémoria", 17.5, 7.25, Side.Right),
-        Spot("Grotte Tréfonds", 26, 5.36, Side.Above),
-        Spot("Caverne Fondmer", 26.2, 11.5, Side.Left),
-        Spot("Pilier Céleste", 19.7, 12.5, Side.Below, Start),
-        Spot(RouteVictoire, 28.5, 9.6, Side.Above), // à côté d'Éternara (choix de l'utilisateur), sans route
-        Spot("Île du Sud", 13.5, 16.5, Side.Above), // dans la mer, comme sur le modèle
+        Route(101, V(7, 15, 16)),
+        Route(102, H(5, 7, 14)),
+        Route(103, V(7, 13 + Band, 14), H(7 + Band, 11 + Band - Gap, 13)),
+        Route(104, V(3, 10.15, 14 + E), H(3 + Band, 4, 14)) with { LabelY = 13 }, // le Bois Clémenti au-dessus
+        Sea(105, V(3, 14 + E + Gap, 18 + Band - Gap)) with { LabelY = 17.4 }, // la Grotte Island (de l'Îlot) au-dessus
+        Sea(106, H(3 + Band, 4.5 + E, 18), V(4.5, 18 + Band, 19)) with { LabelX = 4.85 }, // la Grotte Granite à gauche
+        Sea(107, H(5.5, 8.5, 19)),
+        Sea(108, H(8.5 + Gap, 11 + Band - Gap, 19)) with { LabelX = 9.2 }, // l'Épave (Lavandia Sea) à droite
+        Sea(109, V(11, 16.15, 19 + E)),
+        Route(110, V(11, 11.15, 14.85)),
+        Route(111, V(11, 4 + Band, 9.85)),
+        Route(112, H(9, 11 + Band - Gap, 8), V(10, 6, 8 + Band)) with { LabelX = 10.5, LabelY = 8.5 }, // jusqu'au Mont Chimnée
+        Route(113, H(7, 11 + Band - Gap, 4)),
+        Route(114, H(4 + Band, 6, 4), V(4, 4 + Band, 6 + E)) with { LabelY = 6.1 }, // le Site Météore au-dessus
+        Route(115, V(3, 6 + Band, 8.85), H(3 + Band, 4 + Band - Gap, 6)), // tourne vers la Route 114
+        Route(116, H(4.15, 7.9, 9)), // le Tunnel Mérazon au bout
+        Route(117, H(8, 10.85, 10)),
+        Route(118, H(12.15, 15, 10)),
+        Route(119, H(14 + Band, 15, 4), V(14, 4 + Band, 10 + Band - Gap)),
+        Route(120, H(16, 16 + E, 4), V(16, 4 + Band, 7 + E)) with { LabelY = 5.9 }, // entre ses deux pastilles
+        Route(121, H(16 + E + Gap, 22.35, 7)) with { LabelX = 20.8 }, // le Parc Safari à gauche
+        Sea(122, V(19, 7 + E + Gap, 10 + Band - Gap)) with { LabelY = 8.4 }, // le Mont Mémoria en dessous
+        Route(123, H(15 + Gap, 19 + E, 10)),
+        Sea(124, H(23.65, 24.6 + E, 7), V(24.6, 7 + Band, 8.6 + E), H(24.6 + Band, 27.65, 8.6)),
+        Sea(125, V(27.8, 6.2, 8.45)), // la Grotte Tréfonds au bout
+        Sea(126, V(24.6, 8.6 + E + Gap, 11.45), H(25.75, 27.8 + Band - Gap, 11.6)),
+        Sea(127, V(27.8, 9.75, 14 + Band - Gap)),
+        Sea(128, H(27.8 + Band, 30.35, 14)) with { LabelX = 29.8 }, // la Caverne Fondmer à gauche
+        Sea(129, H(28 + Gap, 29 + E, 15), V(29, 14 + E + Gap, 15 + Band)) with { LabelX = 29.45 }, // la Grotte Marine d'Émeraude à gauche
+        Sea(130, H(25 + Gap, 28, 15)),
+        Sea(131, H(22, 25, 15)) with { LabelX = 24.4 }, // le Pilier Céleste à gauche
+        Sea(132, H(18 + Gap, 21, 15)),
+        Sea(133, H(15 + Gap, 18, 15)),
+        Sea(134, H(12.15, 15, 15)),
     ];
 
     /// <summary>
-    /// Hoenn de Rubis et Saphir : la forme de la carte de Hoenn de Rubis / Saphir (modèle de l'utilisateur, le 2026-12-06),
-    /// montrée en entier, de la case 0 à 32 et de 0 à 19. Les lieux communs aux trois jeux (<see cref="HoennZones"/>) ;
-    /// dans un lieu : les fonds marins dans leur chenal, le Ferry à Poivressel, la Planque (Aqua ou Magma selon le jeu, la
-    /// même carte) à Nénucrique, la Grotte Origine à Atalanopolis. Le Chenal 122 n'a aucun objectif.
+    /// Villes de Hoenn communes aux cinq jeux, Myokara sous le nom de ses tables (<paramref name="myokara"/> : « Village
+    /// Myokara » en 3e génération). Les grandes villes (Mérouville, Lavandia, Poivressel, Nénucrique, Algatia, Atalanopolis,
+    /// Éternara) sont un carré de 1,3 posé là où leurs routes passent par son milieu.
     /// </summary>
-    public static readonly CompletionMap Hoenn = new("Hoenn", 0, 0, 32, 19, HoennLand, HoennZones,
+    private static CompletionMapZone[] HoennTowns(string myokara) =>
+    [
+        Town(BourgEnVol, 7, 16, 1, Side.Below),
+        Town(Rosyeres, 7, 14, 1, Side.Right),
+        Town(Clementi, 4, 14, 1, Side.Above, Start),
+        Town(Merouville, 3, 9, 1.3, Side.Left),
+        Town(Autequia, 6, 4, 1, Side.Above),
+        Town(Vergazon, 7, 10, 1, Side.Below),
+        Town(Vermilava, 8, 8, 1, Side.Left),
+        Town(Lavandia, 11, 10, 1.3, Side.AboveRight),
+        Town(Poivressel, 11, 15, 1.3, Side.Left),
+        Town(myokara, 4.5, 19, 1, Side.Below),
+        Town(Cimetronelle, 15, 4, 1, Side.Above),
+        Town(Nenucrique, 22.5, 7, 1.3, Side.Above),
+        Town(Algatia, 27.8, 8.6, 1.3, Side.Right),
+        Town(Atalanopolis, 24.6, 11.6, 1.3, Side.Below),
+        Town(Pacifiville, 21, 15, 1, Side.Above),
+        Town(Eternara, 30.5, 14, 1.3, Side.Right),
+    ];
+
+    /// <summary>Donjons et bâtiments des routes de Hoenn communs aux cinq jeux (pastilles) ; l'Île du Sud sur son île.</summary>
+    private static readonly CompletionMapZone[] HoennSpots =
+    [
+        Spot("Bois Clémenti", 3.5, 11.6, Side.Right),
+        Spot("Grotte Granite", 3.85, 18.5, Side.Left),
+        Spot("Tunnel Mérazon", 7.5, 9.5, Side.Left), // au bout de la Route 116, au-dessus de Vergazon
+        Spot("Site Météore", 4.5, 5, Side.Left),
+        Spot("Mont Chimnée", 10.5, 6.4, Side.Left),
+        Spot("Chemin Ardent", 10.5, 7.45, Side.Left),
+        Spot(SentierSinuroc, 9.5, 8.5, Side.Below, Start),
+        Spot("New Lavandia", 11.5, 12, Side.Right),
+        Spot("Ruines Désert", 11.5, 6, Side.Right),
+        Spot("Tombeau Antique", 16.5, 5.2, Side.Right),
+        Spot("Grotte Zénith", 16.5, 6.6, Side.Right),
+        Spot("Parc Safari", 18, 7.5, Side.Above),
+        Spot("Mont Mémoria", 19.5, 9.3, Side.Right),
+        Spot("Grotte Tréfonds", 28.3, 6.6, Side.Above),
+        Spot("Caverne Fondmer", 28.9, 14.5, Side.Above),
+        Spot("Pilier Céleste", 23.5, 15.5, Side.Below),
+        Spot("Île du Sud", 15.77, 19.42, Side.Above), // sur son île
+    ];
+
+    /// <summary>
+    /// Lieux de Hoenn de Rubis, Saphir et Émeraude : les lieux communs aux cinq jeux, la Grotte Island (Chenal 105) et
+    /// l'Épave (Chenal 108) ; la Route Victoire, une pastille sans route au nord de l'île d'Éternara (choix de
+    /// l'utilisateur : pas de Ligue Pokémon dans les tables de la 3e génération).
+    /// </summary>
+    private static readonly CompletionMapZone[] Gen3HoennZones =
+    [
+        .. HoennRoutes,
+        .. HoennTowns(Myokara),
+        .. HoennSpots,
+        Spot("Grotte Island", 3.5, 16.5, Side.Right),
+        Spot("Épave", 10.2, 19.5, Side.Below),
+        Spot(RouteVictoire, 31, 12.3, Side.Above), // au nord d'Éternara, sans route
+    ];
+
+    /// <summary>
+    /// Hoenn de Rubis et Saphir : la carte du PokéNav de Rubis Oméga (demande de l'utilisateur, le 2026-12-08), montrée de la
+    /// case 0 à 34 et de 1 à 23 (sans la marge vide du jeu). Dans un lieu : les fonds marins dans leur chenal, le Ferry à
+    /// Poivressel, la Planque (Aqua ou Magma selon le jeu, la même carte) à Nénucrique, la Grotte Origine à Atalanopolis.
+    /// Le Chenal 122 n'a aucun objectif.
+    /// </summary>
+    public static readonly CompletionMap Hoenn = new("Hoenn", 0, 1, 34, 22, HoennLand, Gen3HoennZones,
         [
             ("Fond marin (Chenal 124)", "Chenal 124"),
             ("Fond marin (Chenal 126)", "Chenal 126"),
@@ -610,24 +738,24 @@ public static partial class CompletionMaps
         ]);
 
     /// <summary>
-    /// Hoenn d'Émeraude : le même dessin que <see cref="Hoenn"/>, avec les lieux d'Émeraude seulement (choix de
-    /// l'utilisateur : une carte, deux versions) : la Zone de Combat (sur l'île que l'utilisateur a encadrée sur le
-    /// modèle ; la Grotte Atelier dedans), la Tour Mirage (Route 111), la Grotte Terra (Route 118) et la Grotte Marine
-    /// (Chenal 129), qui changent de route dans le jeu, et les îles des distributions, alignées dans un coin de mer. La
+    /// Hoenn d'Émeraude : le même dessin que <see cref="Hoenn"/>, avec les lieux d'Émeraude en plus (choix de l'utilisateur :
+    /// une carte, deux versions) : la Tour Mirage (Route 111), la Grotte Terra (Route 118) et la Grotte Marine (Chenal 129),
+    /// qui changent de route dans le jeu (place fixe choisie par l'utilisateur) ; la Zone de Combat sur l'île au sud-est
+    /// d'Atalanopolis (la Grotte Atelier dedans) ; les îles des distributions alignées dans la mer, sous l'île d'Éternara. La
     /// Planque Magma est au Sentier Sinuroc, la Planque Aqua à Nénucrique.
     /// </summary>
     public static readonly CompletionMap EmeraldHoenn = Hoenn with
     {
         Zones =
         [
-            .. HoennZones,
-            Spot("Tour Mirage", 9.5, 3.4, Side.Right),
-            Spot("Grotte Terra", 10.75, 8.5, Side.Below, Start),
-            Spot("Grotte Marine", 25.55, 12.5, Side.Below),
-            Spot(ZoneDeCombat, 23.6, 14.7, Side.Above), // l'île encadrée par l'utilisateur sur le modèle
-            Spot("Roc Nombri", 28.4, 18.3, Side.Above),
-            Spot("Île Lointaine", 29.4, 18.3, Side.Above),
-            Spot("Île Aurore", 30.4, 18.3, Side.Above),
+            .. Gen3HoennZones,
+            Spot("Tour Mirage", 11.5, 4.9, Side.Right),
+            Spot("Grotte Terra", 14.3, 10.5, Side.Below),
+            Spot("Grotte Marine", 28.55, 15.5, Side.Below),
+            Spot(ZoneDeCombat, 26, 17.6, Side.Below),
+            Spot("Roc Nombri", 30.5, 18.6, Side.Above),
+            Spot("Île Lointaine", 31.5, 18.6, Side.Above),
+            Spot("Île Aurore", 32.5, 18.6, Side.Above),
         ],
         Inside =
         [
@@ -1796,172 +1924,8 @@ public static partial class CompletionMaps
     private const string MyokaraRosa = "Myokara", AtollDeCombat = "Atoll de Combat";
 
     /// <summary>
-    /// Contour de Hoenn de Rubis Oméga et Saphir Alpha : la carte du PokéNav (380 × 270 pixels, cases de 11 pixels à partir
-    /// du pixel (1, 5)), lue dans la ROM de Rubis Oméga de l'utilisateur par <c>outils/completion_xy_carte.py</c> (choix de
-    /// l'utilisateur : la carte de ces jeux, pas celle de Rubis / Saphir) ; côte lissée comme celles d'Unys et de Kalos.
-    /// </summary>
-    private static readonly string[] OrasHoennLand =
-    [
-        // Généré par outils/completion_xy_carte.py : Hoenn, puis les îles.
-        "M 8.966 2.364 L 8.812 2.386 L 8.665 2.432 L 8.523 2.5 L 8.386 2.591 L 8.222 2.67 L 8.028 2.739 L " +
-        "7.807 2.795 L 7.557 2.841 L 7.33 2.915 L 7.125 3.017 L 6.943 3.148 L 6.784 3.307 L 6.597 3.438 L " +
-        "6.381 3.54 L 6.136 3.614 L 5.864 3.659 L 5.648 3.71 L 5.489 3.767 L 5.386 3.83 L 5.341 3.898 L 5.284 " +
-        "3.955 L 5.216 4 L 5.136 4.034 L 5.045 4.057 L 4.949 4.114 L 4.847 4.205 L 4.739 4.33 L 4.625 4.489 L " +
-        "4.494 4.608 L 4.347 4.688 L 4.182 4.727 L 4 4.727 L 3.83 4.75 L 3.67 4.795 L 3.523 4.864 L 3.386 " +
-        "4.955 L 3.278 5.102 L 3.199 5.307 L 3.148 5.568 L 3.125 5.886 L 3.142 6.176 L 3.199 6.438 L 3.295 " +
-        "6.67 L 3.432 6.875 L 3.534 7.062 L 3.602 7.233 L 3.636 7.386 L 3.636 7.523 L 3.619 7.648 L 3.585 " +
-        "7.761 L 3.534 7.864 L 3.466 7.955 L 3.403 8.085 L 3.347 8.256 L 3.295 8.466 L 3.25 8.716 L 3.199 " +
-        "8.915 L 3.142 9.062 L 3.08 9.159 L 3.011 9.205 L 2.955 9.261 L 2.909 9.33 L 2.875 9.409 L 2.852 9.5 " +
-        "L 2.795 9.591 L 2.705 9.682 L 2.58 9.773 L 2.42 9.864 L 2.29 9.949 L 2.188 10.028 L 2.114 10.102 L " +
-        "2.068 10.17 L 2.034 10.239 L 2.011 10.307 L 2 10.375 L 2 10.443 L 2.011 10.506 L 2.034 10.562 L " +
-        "2.068 10.614 L 2.114 10.659 L 2.148 10.71 L 2.17 10.767 L 2.182 10.83 L 2.182 10.898 L 2.17 10.96 L " +
-        "2.148 11.017 L 2.114 11.068 L 2.068 11.114 L 2.04 11.21 L 2.028 11.358 L 2.034 11.557 L 2.057 11.807 " +
-        "L 2.148 12.068 L 2.307 12.341 L 2.534 12.625 L 2.83 12.92 L 3.131 13.165 L 3.438 13.358 L 3.75 13.5 " +
-        "L 4.068 13.591 L 4.347 13.705 L 4.585 13.841 L 4.784 14 L 4.943 14.182 L 5.062 14.381 L 5.142 14.597 " +
-        "L 5.182 14.83 L 5.182 15.08 L 5.21 15.295 L 5.267 15.477 L 5.352 15.625 L 5.466 15.739 L 5.591 " +
-        "15.835 L 5.727 15.915 L 5.875 15.977 L 6.034 16.023 L 6.165 16.085 L 6.267 16.165 L 6.341 16.261 L " +
-        "6.386 16.375 L 6.472 16.506 L 6.597 16.653 L 6.761 16.818 L 6.966 17 L 7.165 17.136 L 7.358 17.227 L " +
-        "7.545 17.273 L 7.727 17.273 L 7.881 17.261 L 8.006 17.239 L 8.102 17.205 L 8.17 17.159 L 8.244 " +
-        "17.125 L 8.324 17.102 L 8.409 17.091 L 8.5 17.091 L 8.597 17.057 L 8.699 16.989 L 8.807 16.886 L " +
-        "8.92 16.75 L 9.023 16.597 L 9.114 16.426 L 9.193 16.239 L 9.261 16.034 L 9.324 15.875 L 9.381 15.761 " +
-        "L 9.432 15.693 L 9.477 15.67 L 9.54 15.659 L 9.619 15.659 L 9.716 15.67 L 9.83 15.693 L 9.989 15.767 " +
-        "L 10.193 15.892 L 10.443 16.068 L 10.739 16.295 L 10.994 16.466 L 11.21 16.58 L 11.386 16.636 L " +
-        "11.523 16.636 L 11.642 16.619 L 11.744 16.585 L 11.83 16.534 L 11.898 16.466 L 11.96 16.358 L 12.017 " +
-        "16.21 L 12.068 16.023 L 12.114 15.795 L 12.216 15.557 L 12.375 15.307 L 12.591 15.045 L 12.864 " +
-        "14.773 L 13.097 14.574 L 13.29 14.449 L 13.443 14.398 L 13.557 14.42 L 13.648 14.466 L 13.716 14.534 " +
-        "L 13.761 14.625 L 13.784 14.739 L 13.818 14.841 L 13.864 14.932 L 13.92 15.011 L 13.989 15.08 L " +
-        "14.085 15.125 L 14.21 15.148 L 14.364 15.148 L 14.545 15.125 L 14.71 15.08 L 14.858 15.011 L 14.989 " +
-        "14.92 L 15.102 14.807 L 15.199 14.722 L 15.278 14.665 L 15.341 14.636 L 15.386 14.636 L 15.466 " +
-        "14.619 L 15.58 14.585 L 15.727 14.534 L 15.909 14.466 L 16.057 14.398 L 16.17 14.33 L 16.25 14.261 L " +
-        "16.295 14.193 L 16.324 14.119 L 16.335 14.04 L 16.33 13.955 L 16.307 13.864 L 16.25 13.773 L 16.159 " +
-        "13.682 L 16.034 13.591 L 15.875 13.5 L 15.756 13.409 L 15.676 13.318 L 15.636 13.227 L 15.636 13.136 " +
-        "L 15.648 13.062 L 15.67 13.006 L 15.705 12.966 L 15.75 12.943 L 15.847 12.92 L 15.994 12.898 L " +
-        "16.193 12.875 L 16.443 12.852 L 16.659 12.869 L 16.841 12.926 L 16.989 13.023 L 17.102 13.159 L " +
-        "17.216 13.267 L 17.33 13.347 L 17.443 13.398 L 17.557 13.42 L 17.693 13.398 L 17.852 13.33 L 18.034 " +
-        "13.216 L 18.239 13.057 L 18.438 12.92 L 18.631 12.807 L 18.818 12.716 L 19 12.648 L 19.176 12.551 L " +
-        "19.347 12.426 L 19.511 12.273 L 19.67 12.091 L 19.841 12 L 20.023 12 L 20.216 12.091 L 20.42 12.273 " +
-        "L 20.602 12.409 L 20.761 12.5 L 20.898 12.545 L 21.011 12.545 L 21.131 12.517 L 21.256 12.46 L " +
-        "21.386 12.375 L 21.523 12.261 L 21.659 12.165 L 21.795 12.085 L 21.932 12.023 L 22.068 11.977 L " +
-        "22.182 11.909 L 22.273 11.818 L 22.341 11.705 L 22.386 11.568 L 22.438 11.46 L 22.494 11.381 L " +
-        "22.557 11.33 L 22.625 11.307 L 22.688 11.273 L 22.744 11.227 L 22.795 11.17 L 22.841 11.102 L 22.864 " +
-        "10.977 L 22.864 10.795 L 22.841 10.557 L 22.795 10.261 L 22.744 10.023 L 22.688 9.841 L 22.625 9.716 " +
-        "L 22.557 9.648 L 22.5 9.574 L 22.455 9.494 L 22.42 9.409 L 22.398 9.318 L 22.409 9.222 L 22.455 " +
-        "9.119 L 22.534 9.011 L 22.648 8.898 L 22.784 8.807 L 22.943 8.739 L 23.125 8.693 L 23.33 8.67 L 23.5 " +
-        "8.631 L 23.636 8.574 L 23.739 8.5 L 23.807 8.409 L 23.858 8.301 L 23.892 8.176 L 23.909 8.034 L " +
-        "23.909 7.875 L 23.875 7.722 L 23.807 7.574 L 23.705 7.432 L 23.568 7.295 L 23.426 7.182 L 23.278 " +
-        "7.091 L 23.125 7.023 L 22.966 6.977 L 22.773 6.869 L 22.545 6.699 L 22.284 6.466 L 21.989 6.17 L " +
-        "21.716 5.949 L 21.466 5.801 L 21.239 5.727 L 21.034 5.727 L 20.852 5.682 L 20.693 5.591 L 20.557 " +
-        "5.455 L 20.443 5.273 L 20.33 5.136 L 20.216 5.045 L 20.102 5 L 19.989 5 L 19.881 4.983 L 19.778 " +
-        "4.949 L 19.682 4.898 L 19.591 4.83 L 19.477 4.778 L 19.341 4.744 L 19.182 4.727 L 19 4.727 L 18.847 " +
-        "4.71 L 18.722 4.676 L 18.625 4.625 L 18.557 4.557 L 18.472 4.5 L 18.369 4.455 L 18.25 4.42 L 18.114 " +
-        "4.398 L 17.983 4.358 L 17.858 4.301 L 17.739 4.227 L 17.625 4.136 L 17.494 4.068 L 17.347 4.023 L " +
-        "17.182 4 L 17 4 L 16.841 3.983 L 16.705 3.949 L 16.591 3.898 L 16.5 3.83 L 16.381 3.778 L 16.233 " +
-        "3.744 L 16.057 3.727 L 15.852 3.727 L 15.688 3.716 L 15.562 3.693 L 15.477 3.659 L 15.432 3.614 L " +
-        "15.352 3.58 L 15.239 3.557 L 15.091 3.545 L 14.909 3.545 L 14.739 3.585 L 14.58 3.665 L 14.432 3.784 " +
-        "L 14.295 3.943 L 14.136 4.062 L 13.955 4.142 L 13.75 4.182 L 13.523 4.182 L 13.312 4.159 L 13.119 " +
-        "4.114 L 12.943 4.045 L 12.784 3.955 L 12.591 3.898 L 12.364 3.875 L 12.102 3.886 L 11.807 3.932 L " +
-        "11.557 3.943 L 11.352 3.92 L 11.193 3.864 L 11.08 3.773 L 10.989 3.688 L 10.92 3.608 L 10.875 3.534 " +
-        "L 10.852 3.466 L 10.801 3.403 L 10.722 3.347 L 10.614 3.295 L 10.477 3.25 L 10.358 3.188 L 10.256 " +
-        "3.108 L 10.17 3.011 L 10.102 2.898 L 10.028 2.807 L 9.949 2.739 L 9.864 2.693 L 9.773 2.67 L 9.688 " +
-        "2.636 L 9.608 2.591 L 9.534 2.534 L 9.466 2.466 L 9.375 2.415 L 9.261 2.381 L 9.125 2.364 Z",
-        "M 28.307 8.364 L 27.977 8.381 L 27.705 8.415 L 27.489 8.466 L 27.33 8.534 L 27.199 8.608 L 27.097 " +
-        "8.688 L 27.023 8.773 L 26.977 8.864 L 26.994 8.983 L 27.074 9.131 L 27.216 9.307 L 27.42 9.511 L " +
-        "27.648 9.665 L 27.898 9.767 L 28.17 9.818 L 28.466 9.818 L 28.722 9.807 L 28.938 9.784 L 29.114 9.75 " +
-        "L 29.25 9.705 L 29.369 9.653 L 29.472 9.597 L 29.557 9.534 L 29.625 9.466 L 29.665 9.364 L 29.676 " +
-        "9.227 L 29.659 9.057 L 29.614 8.852 L 29.562 8.688 L 29.506 8.562 L 29.443 8.477 L 29.375 8.432 L " +
-        "29.227 8.398 L 29 8.375 L 28.693 8.364 Z",
-        "M 18.659 9.114 L 18.835 9.017 L 19.142 8.96 L 19.58 8.943 L 20.148 8.966 L 20.58 9.006 L 20.875 " +
-        "9.062 L 21.034 9.136 L 21.057 9.227 L 21.045 9.33 L 21 9.443 L 20.92 9.568 L 20.807 9.705 L 20.693 " +
-        "9.824 L 20.58 9.926 L 20.466 10.011 L 20.352 10.08 L 20.216 10.131 L 20.057 10.165 L 19.875 10.182 L " +
-        "19.67 10.182 L 19.489 10.17 L 19.33 10.148 L 19.193 10.114 L 19.08 10.068 L 18.972 10 L 18.869 9.909 " +
-        "L 18.773 9.795 L 18.682 9.659 L 18.625 9.523 L 18.602 9.386 L 18.614 9.25 Z",
-        "M 25.136 10.727 L 24.989 10.795 L 24.784 10.932 L 24.523 11.136 L 24.205 11.409 L 23.96 11.659 L " +
-        "23.79 11.886 L 23.693 12.091 L 23.67 12.273 L 23.705 12.46 L 23.795 12.653 L 23.943 12.852 L 24.148 " +
-        "13.057 L 24.347 13.216 L 24.54 13.33 L 24.727 13.398 L 24.909 13.42 L 25.085 13.42 L 25.256 13.398 L " +
-        "25.42 13.352 L 25.58 13.284 L 25.699 13.222 L 25.778 13.165 L 25.818 13.114 L 25.818 13.068 L 25.858 " +
-        "13 L 25.938 12.909 L 26.057 12.795 L 26.216 12.659 L 26.341 12.523 L 26.432 12.386 L 26.489 12.25 L " +
-        "26.511 12.114 L 26.455 11.938 L 26.318 11.722 L 26.102 11.466 L 25.807 11.17 L 25.562 10.949 L " +
-        "25.369 10.801 L 25.227 10.727 Z",
-        "M 30.17 11.636 L 30.062 11.653 L 29.96 11.688 L 29.864 11.739 L 29.773 11.807 L 29.705 11.903 L " +
-        "29.659 12.028 L 29.636 12.182 L 29.636 12.364 L 29.659 12.54 L 29.705 12.71 L 29.773 12.875 L 29.864 " +
-        "13.034 L 29.92 13.222 L 29.943 13.438 L 29.932 13.682 L 29.886 13.955 L 29.869 14.182 L 29.881 " +
-        "14.364 L 29.92 14.5 L 29.989 14.591 L 30.045 14.722 L 30.091 14.892 L 30.125 15.102 L 30.148 15.352 " +
-        "L 30.256 15.557 L 30.449 15.716 L 30.727 15.83 L 31.091 15.898 L 31.403 16.006 L 31.665 16.153 L " +
-        "31.875 16.341 L 32.034 16.568 L 32.193 16.744 L 32.352 16.869 L 32.511 16.943 L 32.67 16.966 L " +
-        "32.807 16.983 L 32.92 16.994 L 33.011 17 L 33.08 17 L 33.148 16.983 L 33.216 16.949 L 33.284 16.898 " +
-        "L 33.352 16.83 L 33.403 16.75 L 33.438 16.659 L 33.455 16.557 L 33.455 16.443 L 33.438 16.335 L " +
-        "33.403 16.233 L 33.352 16.136 L 33.284 16.045 L 33.227 15.926 L 33.182 15.778 L 33.148 15.602 L " +
-        "33.125 15.398 L 33.091 15.233 L 33.045 15.108 L 32.989 15.023 L 32.92 14.977 L 32.847 14.943 L " +
-        "32.767 14.92 L 32.682 14.909 L 32.591 14.909 L 32.511 14.898 L 32.443 14.875 L 32.386 14.841 L " +
-        "32.341 14.795 L 32.307 14.739 L 32.284 14.67 L 32.273 14.591 L 32.273 14.5 L 32.244 14.398 L 32.188 " +
-        "14.284 L 32.102 14.159 L 31.989 14.023 L 31.903 13.869 L 31.847 13.699 L 31.818 13.511 L 31.818 " +
-        "13.307 L 31.807 13.136 L 31.784 13 L 31.75 12.898 L 31.705 12.83 L 31.648 12.767 L 31.58 12.71 L " +
-        "31.5 12.659 L 31.409 12.614 L 31.335 12.557 L 31.278 12.489 L 31.239 12.409 L 31.216 12.318 L 31.153 " +
-        "12.216 L 31.051 12.102 L 30.909 11.977 L 30.727 11.841 L 30.562 11.739 L 30.415 11.67 L 30.284 " +
-        "11.636 Z",
-        "M 21.034 13.841 L 20.864 13.744 L 20.727 13.688 L 20.625 13.67 L 20.557 13.693 L 20.5 13.75 L 20.455 " +
-        "13.841 L 20.42 13.966 L 20.398 14.125 L 20.403 14.267 L 20.438 14.392 L 20.5 14.5 L 20.591 14.591 L " +
-        "20.688 14.659 L 20.79 14.705 L 20.898 14.727 L 21.011 14.727 L 21.119 14.71 L 21.222 14.676 L 21.318 " +
-        "14.625 L 21.409 14.557 L 21.477 14.489 L 21.523 14.42 L 21.545 14.352 L 21.545 14.284 L 21.494 " +
-        "14.199 L 21.392 14.097 L 21.239 13.977 Z",
-        "M 24.261 14.068 L 24.142 14.057 L 24.017 14.08 L 23.886 14.136 L 23.75 14.227 L 23.648 14.324 L " +
-        "23.58 14.426 L 23.545 14.534 L 23.545 14.648 L 23.58 14.75 L 23.648 14.841 L 23.75 14.92 L 23.886 " +
-        "14.989 L 24.006 15.034 L 24.108 15.057 L 24.193 15.057 L 24.261 15.034 L 24.33 14.994 L 24.398 " +
-        "14.938 L 24.466 14.864 L 24.534 14.773 L 24.58 14.676 L 24.602 14.574 L 24.602 14.466 L 24.58 14.352 " +
-        "L 24.534 14.256 L 24.466 14.176 L 24.375 14.114 Z",
-        "M 21.023 15.943 L 20.875 15.955 L 20.716 16 L 20.545 16.08 L 20.364 16.193 L 20.227 16.301 L 20.136 " +
-        "16.403 L 20.091 16.5 L 20.091 16.591 L 20.216 16.795 L 20.466 17.114 L 20.841 17.545 L 21.341 18.091 " +
-        "L 21.756 18.5 L 22.085 18.773 L 22.33 18.909 L 22.489 18.909 L 22.636 18.881 L 22.773 18.824 L " +
-        "22.898 18.739 L 23.011 18.625 L 23.119 18.54 L 23.222 18.483 L 23.318 18.455 L 23.409 18.455 L " +
-        "23.483 18.466 L 23.54 18.489 L 23.58 18.523 L 23.602 18.568 L 23.636 18.619 L 23.682 18.676 L 23.739 " +
-        "18.739 L 23.807 18.807 L 23.881 18.858 L 23.96 18.892 L 24.045 18.909 L 24.136 18.909 L 24.222 " +
-        "18.892 L 24.301 18.858 L 24.375 18.807 L 24.443 18.739 L 24.494 18.67 L 24.528 18.602 L 24.545 " +
-        "18.534 L 24.545 18.466 L 24.523 18.392 L 24.477 18.312 L 24.409 18.227 L 24.318 18.136 L 24.205 " +
-        "18.062 L 24.068 18.006 L 23.909 17.966 L 23.727 17.943 L 23.557 17.886 L 23.398 17.795 L 23.25 17.67 " +
-        "L 23.114 17.511 L 22.989 17.386 L 22.875 17.295 L 22.773 17.239 L 22.682 17.216 L 22.597 17.182 L " +
-        "22.517 17.136 L 22.443 17.08 L 22.375 17.011 L 22.29 16.955 L 22.188 16.909 L 22.068 16.875 L 21.932 " +
-        "16.852 L 21.824 16.807 L 21.744 16.739 L 21.693 16.648 L 21.67 16.534 L 21.636 16.426 L 21.591 " +
-        "16.324 L 21.534 16.227 L 21.466 16.136 L 21.381 16.062 L 21.278 16.006 L 21.159 15.966 Z",
-        "M 26.102 16.727 L 26.034 16.733 L 25.966 16.744 L 25.898 16.761 L 25.83 16.784 L 25.75 16.841 L " +
-        "25.659 16.932 L 25.557 17.057 L 25.443 17.216 L 25.358 17.369 L 25.301 17.517 L 25.273 17.659 L " +
-        "25.273 17.795 L 25.284 17.92 L 25.307 18.034 L 25.341 18.136 L 25.386 18.227 L 25.438 18.307 L " +
-        "25.494 18.375 L 25.557 18.432 L 25.625 18.477 L 25.688 18.506 L 25.744 18.517 L 25.795 18.511 L " +
-        "25.841 18.489 L 25.886 18.472 L 25.932 18.46 L 25.977 18.455 L 26.023 18.455 L 26.097 18.415 L " +
-        "26.199 18.335 L 26.33 18.216 L 26.489 18.057 L 26.597 17.886 L 26.653 17.705 L 26.659 17.511 L " +
-        "26.614 17.307 L 26.562 17.136 L 26.506 17 L 26.443 16.898 L 26.375 16.83 L 26.307 16.778 L 26.239 " +
-        "16.744 L 26.17 16.727 Z",
-        "M 5.045 18.489 L 4.932 18.5 L 4.795 18.545 L 4.636 18.625 L 4.455 18.739 L 4.273 18.83 L 4.091 " +
-        "18.898 L 3.909 18.943 L 3.727 18.966 L 3.568 19.017 L 3.432 19.097 L 3.318 19.205 L 3.227 19.341 L " +
-        "3.165 19.466 L 3.131 19.58 L 3.125 19.682 L 3.148 19.773 L 3.216 19.869 L 3.33 19.972 L 3.489 20.08 " +
-        "L 3.693 20.193 L 3.875 20.278 L 4.034 20.335 L 4.17 20.364 L 4.284 20.364 L 4.381 20.375 L 4.46 " +
-        "20.398 L 4.523 20.432 L 4.568 20.477 L 4.688 20.506 L 4.881 20.517 L 5.148 20.511 L 5.489 20.489 L " +
-        "5.761 20.483 L 5.966 20.494 L 6.102 20.523 L 6.17 20.568 L 6.244 20.625 L 6.324 20.693 L 6.409 " +
-        "20.773 L 6.5 20.864 L 6.614 20.926 L 6.75 20.96 L 6.909 20.966 L 7.091 20.943 L 7.244 20.915 L 7.369 " +
-        "20.881 L 7.466 20.841 L 7.534 20.795 L 7.597 20.739 L 7.653 20.67 L 7.705 20.591 L 7.75 20.5 L 7.778 " +
-        "20.409 L 7.79 20.318 L 7.784 20.227 L 7.761 20.136 L 7.716 20.057 L 7.648 19.989 L 7.557 19.932 L " +
-        "7.443 19.886 L 7.335 19.824 L 7.233 19.744 L 7.136 19.648 L 7.045 19.534 L 6.966 19.449 L 6.898 " +
-        "19.392 L 6.841 19.364 L 6.795 19.364 L 6.739 19.341 L 6.67 19.295 L 6.591 19.227 L 6.5 19.136 L " +
-        "6.386 19.062 L 6.25 19.006 L 6.091 18.966 L 5.909 18.943 L 5.75 18.903 L 5.614 18.847 L 5.5 18.773 L " +
-        "5.409 18.682 L 5.318 18.608 L 5.227 18.551 L 5.136 18.511 Z",
-        "M 15.864 18.943 L 15.767 18.949 L 15.665 18.983 L 15.557 19.045 L 15.443 19.136 L 15.358 19.216 L " +
-        "15.301 19.284 L 15.273 19.341 L 15.273 19.386 L 15.29 19.443 L 15.324 19.511 L 15.375 19.591 L " +
-        "15.443 19.682 L 15.511 19.756 L 15.58 19.812 L 15.648 19.852 L 15.716 19.875 L 15.784 19.892 L " +
-        "15.852 19.903 L 15.92 19.909 L 15.989 19.909 L 16.051 19.898 L 16.108 19.875 L 16.159 19.841 L " +
-        "16.205 19.795 L 16.239 19.733 L 16.261 19.653 L 16.273 19.557 L 16.273 19.443 L 16.261 19.341 L " +
-        "16.239 19.25 L 16.205 19.17 L 16.159 19.102 L 16.102 19.045 L 16.034 19 L 15.955 18.966 Z",
-        "M 12.057 20.034 L 11.784 20.023 L 11.58 20.023 L 11.443 20.034 L 11.375 20.057 L 11.307 20.102 L " +
-        "11.239 20.17 L 11.17 20.261 L 11.102 20.375 L 11.057 20.489 L 11.034 20.602 L 11.034 20.716 L 11.057 " +
-        "20.83 L 11.119 20.966 L 11.222 21.125 L 11.364 21.307 L 11.545 21.511 L 11.705 21.676 L 11.841 " +
-        "21.801 L 11.955 21.886 L 12.045 21.932 L 12.148 21.955 L 12.261 21.955 L 12.386 21.932 L 12.523 " +
-        "21.886 L 12.67 21.801 L 12.83 21.676 L 13 21.511 L 13.182 21.307 L 13.312 21.119 L 13.392 20.949 L " +
-        "13.42 20.795 L 13.398 20.659 L 13.352 20.534 L 13.284 20.42 L 13.193 20.318 L 13.08 20.227 L 12.909 " +
-        "20.153 L 12.682 20.097 L 12.398 20.057 Z",
-    ];
-
-    /// <summary>
-    /// Lieux de Hoenn de Rubis Oméga et Saphir Alpha, à leur place de la carte du PokéNav (calque de la ROM, en cases : la
-    /// grille de la carte de Rubis / Saphir, avec un peu plus de place au sud). Mêmes formes que <see cref="HoennZones"/> ;
-    /// en plus : la Ligue Pokémon au nord de l'île d'Éternara, la Route Victoire, un chemin sans numéro entre les deux ; le
+    /// Lieux de Hoenn de Rubis Oméga et Saphir Alpha : les routes, villes et pastilles communes aux cinq jeux
+    /// (<see cref="HoennRoutes"/>, <see cref="HoennTowns"/>, <see cref="HoennSpots"/>) ; en plus : la Ligue Pokémon au nord de l'île d'Éternara, la Route Victoire, un chemin sans numéro entre les deux ; le
     /// Chenal 122 dans le lac du Mont Mémoria ; Lavandia Sea sur le Chenal 108 (à la place de l'Épave), le Centre Météo sur
     /// la Route 119 ; l'Atoll de Combat sur l'île au sud-est d'Atalanopolis ; les dix lieux des mirages (on y va en volant
     /// sur Latios ou Latias) en une rangée de pastilles dans la mer, en bas à droite (choix de l'utilisateur). Rosyères et
@@ -1969,80 +1933,15 @@ public static partial class CompletionMaps
     /// </summary>
     private static readonly CompletionMapZone[] OrasHoennZones =
     [
-        Route(101, V(7, 15, 16)),
-        Route(102, H(5, 7, 14)),
-        Route(103, V(7, 13 + Band, 14), H(7 + Band, 11 + Band - Gap, 13)),
-        Route(104, V(3, 10.15, 14 + E), H(3 + Band, 4, 14)) with { LabelY = 13 }, // le Bois Clémenti au-dessus
-        Sea(105, V(3, 14 + E + Gap, 18 + Band - Gap)) with { LabelY = 17.4 }, // la Grotte de l'Îlot au-dessus
-        Sea(106, H(3 + Band, 4.5 + E, 18), V(4.5, 18 + Band, 19)) with { LabelX = 4.85 }, // la Grotte Granite à gauche
-        Sea(107, H(5.5, 8.5, 19)),
-        Sea(108, H(8.5 + Gap, 11 + Band - Gap, 19)) with { LabelX = 9.2 }, // Lavandia Sea à droite
-        Sea(109, V(11, 16.15, 19 + E)),
-        Route(110, V(11, 11.15, 14.85)),
-        Route(111, V(11, 4 + Band, 9.85)),
-        Route(112, H(9, 11 + Band - Gap, 8), V(10, 6, 8 + Band)) with { LabelX = 10.5, LabelY = 8.5 }, // jusqu'au Mont Chimnée
-        Route(113, H(7, 11 + Band - Gap, 4)),
-        Route(114, H(4 + Band, 6, 4), V(4, 4 + Band, 6 + E)) with { LabelY = 6.1 }, // le Site Météore au-dessus
-        Route(115, V(3, 6 + Band, 8.85), H(3 + Band, 4 + Band - Gap, 6)), // tourne vers la Route 114
-        Route(116, H(4.15, 7.9, 9)), // le Tunnel Mérazon au bout
-        Route(117, H(8, 10.85, 10)),
-        Route(118, H(12.15, 15, 10)),
-        Route(119, H(14 + Band, 15, 4), V(14, 4 + Band, 10 + Band - Gap)),
-        Route(120, H(16, 16 + E, 4), V(16, 4 + Band, 7 + E)) with { LabelY = 5.9 }, // entre ses deux pastilles
-        Route(121, H(16 + E + Gap, 22.35, 7)) with { LabelX = 20.8 }, // le Parc Safari à gauche
-        Sea(122, V(19, 7 + E + Gap, 10 + Band - Gap)) with { LabelY = 8.4 }, // le Mont Mémoria en dessous
-        Route(123, H(15 + Gap, 19 + E, 10)),
-        Sea(124, H(23.65, 24.6 + E, 7), V(24.6, 7 + Band, 8.6 + E), H(24.6 + Band, 27.65, 8.6)),
-        Sea(125, V(27.8, 6.2, 8.45)), // la Grotte Tréfonds au bout
-        Sea(126, V(24.6, 8.6 + E + Gap, 11.45), H(25.75, 27.8 + Band - Gap, 11.6)),
-        Sea(127, V(27.8, 9.75, 14 + Band - Gap)),
-        Sea(128, H(27.8 + Band, 30.35, 14)) with { LabelX = 29.8 }, // la Caverne Fondmer à gauche
-        Sea(129, H(28 + Gap, 29 + E, 15), V(29, 14 + E + Gap, 15 + Band)),
-        Sea(130, H(25 + Gap, 28, 15)),
-        Sea(131, H(22, 25, 15)) with { LabelX = 24.4 }, // le Pilier Céleste à gauche
-        Sea(132, H(18 + Gap, 21, 15)),
-        Sea(133, H(15 + Gap, 18, 15)),
-        Sea(134, H(12.15, 15, 15)),
+        .. HoennRoutes,
         Trail(RouteVictoire, V(30.5, 12.7, 13.85)),
-        Town(BourgEnVol, 7, 16, 1, Side.Below),
-        Town(Rosyeres, 7, 14, 1, Side.Right),
-        Town(Clementi, 4, 14, 1, Side.Above, Start),
-        Town(Merouville, 3, 9, 1.3, Side.Left),
-        Town(Autequia, 6, 4, 1, Side.Above),
-        Town(Vergazon, 7, 10, 1, Side.Below),
-        Town(Vermilava, 8, 8, 1, Side.Left),
-        Town(Lavandia, 11, 10, 1.3, Side.AboveRight),
-        Town(Poivressel, 11, 15, 1.3, Side.Left),
-        Town(MyokaraRosa, 4.5, 19, 1, Side.Below),
-        Town(Cimetronelle, 15, 4, 1, Side.Above),
-        Town(Nenucrique, 22.5, 7, 1.3, Side.Above),
-        Town(Algatia, 27.8, 8.6, 1.3, Side.Right),
-        Town(Atalanopolis, 24.6, 11.6, 1.3, Side.Below),
-        Town(Pacifiville, 21, 15, 1, Side.Above),
-        Town(Eternara, 30.5, 14, 1.3, Side.Right),
+        .. HoennTowns(MyokaraRosa),
         Town(Ligue, 30.5, 11.7, 1, Side.Above),
-        Spot("Bois Clémenti", 3.5, 11.6, Side.Right),
+        .. HoennSpots,
         Spot("Grotte de l'Îlot", 3.5, 16.5, Side.Right),
-        Spot("Grotte Granite", 3.85, 18.5, Side.Left),
         Spot("Lavandia Sea", 10.2, 19.5, Side.Below),
-        Spot("Tunnel Mérazon", 7.5, 9.5, Side.Left), // au bout de la Route 116, au-dessus de Vergazon
-        Spot("Site Météore", 4.5, 5, Side.Left),
-        Spot("Mont Chimnée", 10.5, 6.4, Side.Left),
-        Spot("Chemin Ardent", 10.5, 7.45, Side.Left),
-        Spot(SentierSinuroc, 9.5, 8.5, Side.Below, Start),
-        Spot("New Lavandia", 11.5, 12, Side.Right),
-        Spot("Ruines Désert", 11.5, 6, Side.Right),
         Spot("Centre Météo", 14.5, 6, Side.Right),
-        Spot("Tombeau Antique", 16.5, 5.2, Side.Right),
-        Spot("Grotte Zénith", 16.5, 6.6, Side.Right),
-        Spot("Parc Safari", 18, 7.5, Side.Above),
-        Spot("Mont Mémoria", 19.5, 9.3, Side.Right),
-        Spot("Grotte Tréfonds", 28.3, 6.6, Side.Above),
-        Spot("Caverne Fondmer", 28.9, 14.5, Side.Above),
-        Spot("Pilier Céleste", 23.5, 15.5, Side.Below),
-        Spot("Île du Sud", 15.77, 19.42, Side.Above), // sur son île
         Spot(AtollDeCombat, 26, 17.6, Side.Below), // sur son île
-        // Les mirages, en rangée dans la mer (choix de l'utilisateur)
         Spot("Île Mirage", 24.5, 21.6, Side.Above),
         Spot("Forêt Mirage", 25.5, 21.6, Side.Above),
         Spot("Grotte Mirage", 26.5, 21.6, Side.Above),
@@ -2082,12 +1981,12 @@ public static partial class CompletionMaps
     ];
 
     /// <summary>
-    /// Hoenn de Rubis Oméga : la carte du PokéNav de ces jeux (choix de l'utilisateur ; même nom que celle de Rubis, Saphir
-    /// et Émeraude, « Hoenn »), montrée de la case 0 à 34 et de 1 à 23 (sans la marge vide du jeu). Sur aucune carte (choix
+    /// Hoenn de Rubis Oméga : la carte du PokéNav de ces jeux (choix de l'utilisateur ; même dessin et même nom que celle de
+    /// Rubis, Saphir et Émeraude, « Hoenn »), montrée de la case 0 à 34 et de 1 à 23 (sans la marge vide du jeu). Sur aucune carte (choix
     /// de l'utilisateur ; seulement dans toute la partie) : « Hoenn » (l'Épisode Delta, les distributions), l'Espace, le
     /// Grand Envol, le Super Training et les Salles Concours Live.
     /// </summary>
-    public static readonly CompletionMap OmegaRubyHoenn = new("Hoenn", 0, 1, 34, 22, OrasHoennLand, OrasHoennZones,
+    public static readonly CompletionMap OmegaRubyHoenn = new("Hoenn", 0, 1, 34, 22, HoennLand, OrasHoennZones,
         OrasHoennInside("Planque Magma"));
 
     /// <summary>Hoenn de Saphir Alpha : le même dessin et les mêmes lieux, la Planque Aqua au Sentier Sinuroc.</summary>

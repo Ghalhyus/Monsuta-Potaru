@@ -847,6 +847,14 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   2 293 × 960) ; Or et Cristal seulement par les tests.
 
 ## Carte de Hoenn (Rubis, Saphir, Émeraude, 2026-12-05)
+- **Depuis le 2026-12-08, le dessin de Rubis Oméga / Saphir Alpha** (demande de l'utilisateur : « il est bien mieux ») :
+  la carte du PokéNav (`HoennLand`, voir « Carte de Hoenn (Rubis Oméga, Saphir Alpha) »), montrée de la case 0 à 34 et de
+  1 à 23. Les lieux communs aux cinq jeux sont partagés (`HoennRoutes`, `HoennTowns(myokara)` : « Village Myokara » en 3e
+  génération, `HoennSpots`) ; la 3e génération y ajoute la Grotte Island et l'Épave (aux places de la Grotte de l'Îlot et
+  de Lavandia Sea) et la **Route Victoire**, une pastille sans route au nord de l'île d'Éternara (pas de Ligue Pokémon
+  dans ses tables). Émeraude : Tour Mirage (Route 111), Grotte Terra (Route 118), Grotte Marine (Chenal 129, numéro décalé
+  à droite), Zone de Combat à la place de l'Atoll de Combat, îles des distributions en rangée sous l'île d'Éternara. Le
+  reste de cette section (modèle de Rubis / Saphir, `completion_gen3_carte.py`, places) décrit l'ancien dessin.
 - **Une carte, deux versions** (choix de l'utilisateur) : `CompletionMaps.Hoenn` (Rubis, Saphir) et
   `CompletionMaps.EmeraldHoenn` (`Hoenn with { Zones, Inside }`), même nom (`?carte=hoenn`), même dessin. Émeraude a en
   plus : la **Zone de Combat** (pastille au milieu de l'île encadrée en rouge par l'utilisateur sur le modèle ; la Grotte Atelier dedans), la **Tour
@@ -1157,8 +1165,8 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
 
 ## Carte de Hoenn (Rubis Oméga, Saphir Alpha, 2026-12-08)
 - **Une carte, deux versions** : `CompletionMaps.OmegaRubyHoenn` et `AlphaSapphireHoenn` (`with { Inside }`), même nom que
-  la carte de Rubis, Saphir et Émeraude (« Hoenn », `?carte=hoenn`, « Carte de Hoenn »), mais **son propre dessin**
-  (`OrasHoennLand`). Seule différence : la planque du Sentier Sinuroc (Planque Magma en Rubis Oméga, Planque Aqua en
+  la carte de Rubis, Saphir et Émeraude (« Hoenn », `?carte=hoenn`, « Carte de Hoenn ») et, depuis le 2026-12-08, le même dessin
+  (`HoennLand` : celui de ces jeux, repris pour la 3e génération à la demande de l'utilisateur). Seule différence : la planque du Sentier Sinuroc (Planque Magma en Rubis Oméga, Planque Aqua en
   Saphir Alpha) ; la Planque Aqua/Magma de l'histoire est à Nénucrique.
 - **Modèle : la carte du PokéNav, lue dans la ROM de Rubis Oméga** (choix de l'utilisateur, plutôt que de reprendre le
   dessin de Rubis / Saphir ; il avait trouvé « pas assez précise » une capture de 320 × 210 de cette carte, mais la
@@ -1423,7 +1431,8 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   relevées sur All the Mons 2.1.0 : une quête ou un succès ajouté par une mise à jour est ignoré jusqu'au prochain relevé.
 - **Cartes** : Kanto pour Rouge, Bleu et Jaune ; **Johto et Kanto** pour Or, Argent et Cristal (deux boutons, une carte
   ouverte à la fois) ; **Hoenn** pour Rubis, Saphir et Émeraude (une carte, deux versions : les lieux d'Émeraude en plus
-  pour Émeraude ; routes de mer nommées « Chenal ») ; **Kanto et les Îles Sevii** pour Rouge Feu et Vert Feuille (deux
+  pour Émeraude ; routes de mer nommées « Chenal » ; le dessin de la carte du PokéNav de Rubis Oméga, comme pour Rubis
+  Oméga et Saphir Alpha) ; **Kanto et les Îles Sevii** pour Rouge Feu et Vert Feuille (deux
   boutons ; les îles des trois cartes du jeu réunies en une, chemins des îles sans numéro écrit) ; **Sinnoh** pour
   Diamant, Perle et Platine (une carte, deux versions, comme Hoenn ; lacs dans la terre ; le Mont Couronné, un chemin sans numéro) ;
   **Johto et Kanto** pour HeartGold et SoulSilver (deux boutons, d'après la carte du Pokématos) ; **Unys** pour Noire et
@@ -1431,7 +1440,7 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   carré ; « Carte d'Unys », `?carte=unys` ; ponts et Forêt d'Empoigne en chemins sans numéro ; en Noire 2 / Blanche 2, les
   médailles sur aucune carte) ; **Kalos** pour X et Y (une carte, mêmes lieux ; Illumis en grand carré de 2 cases ; la
   Route Victoire, un chemin sans numéro ; « Kalos », les Hôtels de Kalos et le Super Training sur aucune carte) ; **Hoenn**
-  pour Rubis Oméga et Saphir Alpha (la carte du PokéNav du jeu, deux versions ; la Ligue Pokémon à part d'Éternara ; les
+  pour Rubis Oméga et Saphir Alpha (la carte du PokéNav du jeu, la même que pour Rubis, Saphir et Émeraude, deux versions ; la Ligue Pokémon à part d'Éternara ; les
   mirages en rangée dans la mer ; « Hoenn », l'Espace, le Grand Envol, le Super Training et les Salles Concours Live sur
   aucune carte) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes

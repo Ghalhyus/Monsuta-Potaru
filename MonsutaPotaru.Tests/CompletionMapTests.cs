@@ -117,8 +117,8 @@ public sealed class CompletionMapTests
         Assert.Equal(emerald, onMap.Contains("Tour Mirage"));
         if (emerald)
             Assert.Equal("Zone de Combat", map.Parent("Grotte Atelier"));
-        // Même dessin, même nom (?carte=hoenn)
-        Assert.Equal(("Hoenn", 0, 0, 32, 19), (map.Name, map.Left, map.Top, map.Width, map.Height));
+        // Même dessin, même nom (?carte=hoenn) : la carte du PokéNav de Rubis Oméga (demande de l'utilisateur), sans sa marge vide
+        Assert.Equal(("Hoenn", 0, 1, 34, 22), (map.Name, map.Left, map.Top, map.Width, map.Height));
         Assert.Same(CompletionMaps.Hoenn.Land, map.Land);
     }
 
@@ -398,10 +398,9 @@ public sealed class CompletionMapTests
         Assert.Equal("Nénucrique", map.Parent("Planque Aqua/Magma"));
         Assert.Equal("Atoll de Combat", map.Parent("Maison de Combat"));
         Assert.Equal("Poivressel", map.Parent("Le Marina"));
-        // Même nom que la carte de Rubis, Saphir et Émeraude (?carte=hoenn), le dessin de la carte du PokéNav
+        // Même nom et même dessin (la carte du PokéNav) que la carte de Rubis, Saphir et Émeraude (?carte=hoenn)
         Assert.Equal(("Hoenn", 0, 1, 34, 22), (map.Name, map.Left, map.Top, map.Width, map.Height));
-        Assert.Same(CompletionMaps.OmegaRubyHoenn.Land, map.Land);
-        Assert.NotEqual(CompletionMaps.Hoenn.Land, map.Land);
+        Assert.Same(CompletionMaps.Hoenn.Land, map.Land);
     }
 
     [Fact]
