@@ -890,6 +890,14 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   2 293 × 960) ; Or et Cristal seulement par les tests.
 
 ## Carte de Hoenn (Rubis, Saphir, Émeraude, 2026-12-05)
+- **Depuis le 2026-12-08, le dessin de Rubis Oméga / Saphir Alpha** (demande de l'utilisateur : « il est bien mieux ») :
+  la carte du PokéNav (`HoennLand`, voir « Carte de Hoenn (Rubis Oméga, Saphir Alpha) »), montrée de la case 0 à 34 et de
+  1 à 23. Les lieux communs aux cinq jeux sont partagés (`HoennRoutes`, `HoennTowns(myokara)` : « Village Myokara » en 3e
+  génération, `HoennSpots`) ; la 3e génération y ajoute la Grotte Island et l'Épave (aux places de la Grotte de l'Îlot et
+  de Lavandia Sea) et la **Route Victoire**, une pastille sans route au nord de l'île d'Éternara (pas de Ligue Pokémon
+  dans ses tables). Émeraude : Tour Mirage (Route 111), Grotte Terra (Route 118), Grotte Marine (Chenal 129, numéro décalé
+  à droite), Zone de Combat à la place de l'Atoll de Combat, îles des distributions en rangée sous l'île d'Éternara. Le
+  reste de cette section (modèle de Rubis / Saphir, `completion_gen3_carte.py`, places) décrit l'ancien dessin.
 - **Une carte, deux versions** (choix de l'utilisateur) : `CompletionMaps.Hoenn` (Rubis, Saphir) et
   `CompletionMaps.EmeraldHoenn` (`Hoenn with { Zones, Inside }`), même nom (`?carte=hoenn`), même dessin. Émeraude a en
   plus : la **Zone de Combat** (pastille au milieu de l'île encadrée en rouge par l'utilisateur sur le modèle ; la Grotte Atelier dedans), la **Tour
@@ -1082,6 +1090,156 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   `Maps_…` ; pages : `Map_HeartGold_JohtoAndKanto` (`heartgold.sav`). Vérifié dans le navigateur sur `heartgold.sav`
   (1 280 × 900) ; SoulSilver seulement par les tests (même table, mêmes cartes). Le lac du Johto d'Or vu en passant une
   complétion de test à Argent dans la base de test.
+
+## Carte d'Unys (Noire, Blanche, 2026-12-07)
+- **Une carte, deux versions** (choix de l'utilisateur) : `CompletionMaps.Unova` (Noire, avec Ville Noire) et
+  `CompletionMaps.WhiteUnova` (`Unova with { Zones }`, la Forêt Blanche au même carré : 23 ; 11), même nom (« Unys »,
+  `?carte=unys`), même dessin. Titre **« Carte d'Unys »** : `CompletionMap.Title` élide devant une voyelle. Noire 2 /
+  Blanche 2 : leur propre carte, voir « Carte d'Unys (Noire 2, Blanche 2) ».
+- **Modèle : la carte du jeu, lue dans la ROM de Noire de l'utilisateur** (pas de désassemblage de Noir / Blanc ; la même
+  cartouche que pour les tables, `completion_gen5_rom.py` ; hors dépôt, crédit dans le README). Trouvée le 2026-12-07 :
+  l'archive **a/0/8/5** (celle que pokebw2 appelle `ARCID_TOWNMAP_GRA` en Noir 2 / Blanc 2, `townmap_grh.c` : deux
+  calques en 256 couleurs qui zooment ensemble) : palette étendue 0 (16 palettes de 256), tuiles 7 + tilemap 16 = le
+  **fond peint** (256 × 168 pixels utiles), tuiles 5 + tilemap 17 = le calque des routes et des lieux (pour comparer). Les
+  pistes qui n'ont rien donné : chercher les plus grands écrans de la ROM par couleurs, les textures 3D.
+  **Place de chaque lieu** : archive **a/0/8/6**, la table des lieux de la carte (61 lieux de 27 nombres de 16 bits :
+  zone, rayon, x, y en pixels…, comme `townmap_data.h` de pokebw2) ; nom par l'en-tête de la zone (a/0/1/2, octet 26 &
+  0x3FF → textes 89). **Une case = 8 pixels** : le lieu (x, y) est au milieu de la case (x / 8, y / 8) ; carte montrée en
+  entier, 32 × 21 cases.
+- **Côte** (`UnovaLand`) : `outils/completion_bw_carte.py <ROM> [--lieux]` ; eau = les bleus ; les traits sombres des
+  ponts posés sur une rivière rendus à l'eau ; les petites eaux fermées (reflets bleus des montagnes, anneau d'Heylink)
+  comblées. Demandes de l'utilisateur sur l'aperçu : **rivières un peu plus larges** (l'eau fine, que l'ouverture 3 × 3
+  efface, élargie d'un pixel de chaque côté) et **côte lissée** là où elle était en dents de scie (vote des 25 voisins,
+  deux passes, puis tracé simplifié à 1 pixel et angles arrondis par deux passes de Chaikin ; les sommets sur les bords
+  recopiés restent, sinon les coins de la carte s'arrondissaient). Résultat jugé « parfait » par l'utilisateur.
+- **Disposition** : le centre de chaque ville est sa place du jeu, arrondie pour aligner routes et villes (anneau du haut
+  sur l'axe 5,5, anneau du bas sur l'axe 11,5) ; les diagonales du calque des routes deviennent des coudes. **Chaque route
+  relie ses villes** (correction de l'utilisateur : la Route 6, la Route 7 et le Pont Sagiciel s'arrêtaient à une pastille
+  avant la ville) ; la **Route 6 part de la gauche de Port Yoneuve** (demande de l'utilisateur), puis monte à Parsemille.
+  **Chemins sans numéro** (`Trail`) : Pont Sagiciel et Pont Yoneuve (gris, aucun objectif, pour relier les routes), Pont
+  Ferroviaire, Pont du Hameau, Pont de l'Inconnu, et la **Forêt d'Empoigne** (du Pont Sagiciel à Maillard : d'abord
+  proposée en pastille, elle devait relier le pont à la ville). Gris : Arabelle et les deux ponts. Rotombourg (le train
+  seulement) n'a pas de route ; la Route 18 (une île) s'arrête au bout du Chenal 17 (`DeadEnds`).
+- **Pastilles** : Veine Souterraine (Route 3), Désert Délassant (Route 4), Grotte Électrolithe et Grotte Parsemille
+  (Route 6), Tour des Cieux et Mont Foré (Route 7, le Mont Foré contre Flocombe), Tourbière Flocombe (Route 8), Antre
+  d'Entraînement et Centre Commercial (Route 9), Route Victoire (Route 10, avant la Ligue), Grotte Cyclopéenne (bout d'une
+  branche de la Route 13), Autel Abondance (Route 14), Bois des Illusions (bout d'une branche de la Route 16), Labo P2
+  (Chenal 17) ; **dans la mer** : Île Liberté, Baie Vaguelone. **Dans un lieu** : Vestiges du Rêve (Ogoesse), Music-Hall
+  et Métro de Combat (Méanville), Hangar Frigorifique (Port Yoneuve), Tour Dragospire (Flocombe), Château de N et Palais
+  de N (Ligue Pokémon), Château Enfoui (Désert Délassant), Espace Guide (Grotte Parsemille), Ruines des Abysses (Baie
+  Vaguelone), errants « Unys » (Route 7, où on les lâche). Simple, Double, Multi (Métro de Combat) restent des sous-lieux.
+- **Natures** ajoutées à `Kinds` : Pass Liberté, Bonbon Rage, déguisé en objet, achat, parure.
+- Tests : `Unova_HasEveryPlaceOfTheTable_OnTheMapOrInsideAPlaceOfIt` (Noire et Blanche), `ZoneSteps_OfBlack_…`, `Title_…`,
+  `For_…`, les théories `Maps_…` (les deux versions) ; pages : `Map_FifthGeneration_…` (`noir.sav`). Vérifié dans le
+  navigateur sur `noir.sav` (1 280 × 900 et 2 293 × 960) ; Blanche seulement par les tests.
+
+## Carte d'Unys (Noire 2, Blanche 2, 2026-12-07)
+- **Une carte, deux versions**, comme Noire / Blanche : `CompletionMaps.Unova2` (Noire 2, Ville Noire) et
+  `CompletionMaps.WhiteUnova2` (la Forêt Blanche au même carré), même nom que celle de Noire / Blanche (« Unys »,
+  `?carte=unys`), mais son propre dessin (`Unova2Land`).
+- **Modèle : la carte du jeu, lue dans la ROM de Blanche 2 de l'utilisateur** (code IRDF ; celle de Noire 2 donne le même
+  tracé) par `outils/completion_bw_carte.py` (`ARCHIVES` : fond a/0/8/4, lieux a/0/8/5 avec 85 lieux, noms au fichier de
+  textes 109 ; un numéro d'archive plus tôt que Noir / Blanc, comme le dit pokebw2 : `ARCID_TOWNMAP_GRA` 84). Le fond peint
+  est celui de Noir / Blanc, changé sur environ 2 400 pixels (sud-ouest : Pavonnay, Amaillide, Ondes-sur-Mer ; est :
+  Papeloa) ; même traitement (rivières élargies, côte lissée). Les lieux communs gardent leur place de Noir / Blanc.
+- **Code partagé** : `UnovaRoutes`, `UnovaTowns`, `UnovaSpots` (communs aux quatre jeux), `UnovaInside()` ; puis
+  `BlackWhiteZones(ville)` et `Black2White2Zones(ville)` (la ville de la version en paramètre). Vaguelone y est à part :
+  nom à gauche en Noir / Blanc, en dessous à gauche en Noir 2 / Blanc 2 (le Mont Renenvers arrive à sa gauche).
+- **Différences avec Noir / Blanc** : plus de Route 10 (la Ligue par les Routes 22 et 23 depuis Papeloa : la Grotte
+  Cyclopéenne sur la 22, la Route Victoire sur la 23) ; au sud-ouest, Routes 19 et 20 (Pavonnay, Amaillide,
+  Ondes-sur-Mer : reliées au reste par le bateau, qui n'est pas dessiné) ; Chenal 21 de Papeloa à la Grotte Littorale
+  (qui mène à la Baie Vaguelone) ; **chemins sans numéro** en plus : Route Bardane (Port Yoneuve → Flocombe, le Mont Foré
+  dessus, à sa place du jeu), Mont Renenvers (Arpentières → Vaguelone, le Manoir de l'Étrange « au pied du mont »,
+  Poképédia), Aquatube (Vaguelone → Papeloa, par la droite) ; pastilles sans route : Chemin Enfoui (du PWT aux Égouts de
+  Volucité), Frégate Plasma (à sa place du jeu), **Réserve Naturelle** (on n'y va qu'en volant : un îlot dans la mer,
+  choix de l'utilisateur). Gris : le Pont Ferroviaire. Bout dans le vide : la Route 18.
+- **Dans un lieu** (en plus de `UnovaInside()`) : port et Z.I. à Ondes-sur-Mer, Ranch à Amaillide, Quai Prime et Égouts à
+  Volucité, PWT à Port Yoneuve, Ruines Enfouies dans la Route Bardane, Bureau d'Étude des Saisons dans la Route 6, Porte
+  de Pont dans le Pont Sagiciel.
+- **Les médailles** (lieu « Médailles », 254 étapes) ne sont sur **aucune carte** (choix de l'utilisateur) : comme le
+  Pokédex, elles ne comptent que dans « Toute la partie » (`Areas` ignore un lieu qui n'est ni sur la carte ni dans
+  `Inside`).
+- **Natures** ajoutées à `Kinds` : « Goyah, chromatique », Sage Carmine, le lundi, le jeudi, « fossile, Aloé ».
+- Sources des liaisons (Bulbapedia refuse les lectures automatiques : Poképédia) : Grotte Littorale entre la Baie
+  Vaguelone et le Chenal 21, Aquatube entre Vaguelone et Papeloa, Chemin Enfoui du PWT aux Égouts de Volucité (et vers le
+  Château Enfoui), Route Bardane entre Port Yoneuve et le Mont Foré.
+- Tests : `Unova2_HasEveryPlaceOfTheTable_ButTheMedals` (Noire 2 et Blanche 2), `ZoneSteps_OfBlack2_…`, `For_…`, les
+  théories `Maps_…` (les deux versions) ; pages : `Map_FifthGeneration_Unova2_…` (`noire-2.sav`). Vérifié dans le
+  navigateur sur `noire-2.sav` (1 280 × 900 et 2 293 × 960) ; Blanche 2 seulement par les tests.
+
+## Carte de Kalos (X, Y, 2026-12-08)
+- **Une carte pour X et Y** : `CompletionMaps.Kalos` (« Kalos », `?carte=kalos`, « Carte de Kalos »), mêmes lieux dans
+  les deux versions (les tables de X et de Y ont les mêmes 74 lieux).
+- **Modèle : la carte du jeu, lue dans la ROM de X de l'utilisateur** (déchiffrée, hors dépôt, crédit dans le README) par
+  `outils/completion_xy_carte.py <ROM> [--lieux]`, avec `completion_gen6_rom.py` (`RomFS`, `garc`, `lz11`) : archive GARC
+  **a/0/6/9**, membre 0, une archive **darc** (noms en UTF-16) ; `townmap_bg1.bclim` = le fond, **320 × 210 pixels en
+  ETC1** (format 10 ; blocs de 4 × 4 pixels rangés par tuiles de 8 × 8 ; largeur, hauteur et format dans le bloc `imag`,
+  à la fin) ; `townmap_lower.bclyt` = le calque : chaque volet `bnd1` est un lieu ou un morceau de route, en (x, y) depuis
+  le centre, y vers le haut → pixel (x + 160, 105 − y). Les noms des volets sont des numéros en base 36 : les lieux ont
+  été reconnus d'après les routes que décrit Poképédia (icône de 12 × 12 : une ville ; 10 × 10 : un donjon). **Une case =
+  10 pixels** : carte montrée en entier, 32 × 21 cases.
+- **Côte** (`KalosLand`) : les routes et les icônes sont **peintes sur le fond** ; les pixels gris, sombres ou orange (et
+  2 pixels autour : sinon l'icône de la Baie Azur devenait un îlot) prennent l'avis de leurs voisins sûrs, de proche en
+  proche ; puis petites eaux fermées comblées et lissage d'Unys (`completion_bw_carte.py`). **Pas de rivières** : la carte
+  n'a que des ruisseaux d'un pixel, que la compression ETC1 casse en morceaux (les détecteurs prenaient aussi les ombres du
+  relief) ; l'utilisateur avait demandé « comme Unys », prévenu sur l'aperçu.
+- **Disposition** : lieux à leur place du calque, diagonales en coudes. **Illumis** (cinq routes) : un **grand carré de 2
+  cases** (choix de l'utilisateur) ; Routes 4 (bas), 14 (haut), 16 (droite) par le milieu, Routes 5 et 13 sur la moitié
+  basse et la moitié haute du côté gauche (exception du test « milieu du carré » : `Beside`). La Route 7 va de Fort-Vanitas
+  à Relifac-le-Haut, la Route 8 descend de Relifac à Roche-sur-Gliffe. **Route Victoire** : un chemin sans numéro de la
+  jonction des Routes 21 et 22 à la Ligue (choix de l'utilisateur). Gris : Bourg Croquis et la Route 1 (aucune étape).
+  Batisques (TMV) sans route.
+- **Pastilles** : Forêt de Neuvartault (Route 2), Palais Chaydeuvre (bout de la 6), Cave Connecterre (7), Grotte
+  Étincelante (bout de la 9), Grotte Miroitante (11), Centrale de Kalos (13, posée sur la route), Hôtel Désolation (16),
+  Caverne Gelée (17), Grotte Coda (18), Village Pokémon (bout de la 20), Chambre Néant (bout d'une branche de la 22) ;
+  sans route : Usine de Poké Balls, Baie Azur (dans la mer). **Dans un lieu** : les « Arène de … » dans leur ville ; le
+  labo, le Labo Platane, la gare du TMV, les Labos Lysandre et le Repaire Team Flare à Illumis ; Tour Maîtrise
+  (Yantreizh), Fort de Vanitas, les portes de Roche-sur-Gliffe et de Port Tempères, le cadran solaire (Flusselles), Grotte
+  Inconnue (Village Pokémon), Château de Combat (Route 7), Maison de Combat (Batisques). **Sur aucune carte** (choix de
+  l'utilisateur, seulement dans « Toute la partie ») : « Kalos » (errants, distributions), Hôtels de Kalos, Super Training.
+- **Natures** ajoutées à `Kinds` : Méga-Gemme (seule, avec l'heure « 20h-21h » ou la personne : rival, Lucario, Prof.
+  Platane ou Joyau d'Illumis, Tarsal de Dianthéa, distribution), Champion / Championne (CT données), les heures du cadran
+  (4h-11h…), starter de Kanto, Cornélia, les prix (« 10 000 P », « 48 PCo »). `SplitDetail` prend maintenant **la nature
+  la plus longue** (première virgule dont la suite est une nature) : « Arène, 20h-21h, Méga-Gemme » → (Arène, 20h-21h,
+  Méga-Gemme).
+- Tests : `Kalos_HasEveryPlaceOfTheTable_ButKalosTheHotelsAndSuperTraining` (X et Y), `ZoneSteps_OfX_…`, `Title_…`,
+  `For_…`, les théories `Maps_…` ; pages : `Map_SixthGeneration_Kalos_PlacesInsideIllumis` (`y.sav`). Vérifié dans le
+  navigateur sur `y.sav` (1 280 × 900 et 2 293 × 960).
+
+## Carte de Hoenn (Rubis Oméga, Saphir Alpha, 2026-12-08)
+- **Une carte, deux versions** : `CompletionMaps.OmegaRubyHoenn` et `AlphaSapphireHoenn` (`with { Inside }`), même nom que
+  la carte de Rubis, Saphir et Émeraude (« Hoenn », `?carte=hoenn`, « Carte de Hoenn ») et, depuis le 2026-12-08, le même dessin
+  (`HoennLand` : celui de ces jeux, repris pour la 3e génération à la demande de l'utilisateur). Seule différence : la planque du Sentier Sinuroc (Planque Magma en Rubis Oméga, Planque Aqua en
+  Saphir Alpha) ; la Planque Aqua/Magma de l'histoire est à Nénucrique.
+- **Modèle : la carte du PokéNav, lue dans la ROM de Rubis Oméga** (choix de l'utilisateur, plutôt que de reprendre le
+  dessin de Rubis / Saphir ; il avait trouvé « pas assez précise » une capture de 320 × 210 de cette carte, mais la
+  texture de la ROM est entière) : `outils/completion_xy_carte.py` (le jeu reconnu à ses fichiers, `MAPS`) ; GARC
+  **a/0/6/7**, darc ; `poke_navi_map.bclim`, **380 × 270 pixels en ETC1, sans icônes peintes** (routes en bandes plus
+  claires, côte cernée d'un trait blanc, deviné comme les icônes de Kalos) ; calque `map_lower.bclyt` : volets depuis le
+  centre de la carte, pixel (x + 190, 135 − y). **Une case = 11 pixels à partir du pixel (1, 5)** : la grille des volets
+  est celle de la carte de Rubis / Saphir (`HoennZones`), avec une ou deux lignes de plus au sud ; l'outil coupe l'image
+  de ces pixels, la case (0, 0) de la carte est donc celle du jeu. La carte va de la case 0 à 34 et de 1 à 23 (sans la
+  marge vide du jeu). Trouvée en cherchant les grandes textures des darc de la ROM (pas de fichier « townmap » comme en
+  X / Y ; a/0/7/0 `BG01` est un autre écran).
+- **Disposition** : formes de `HoennZones`, recalées sur les volets. En plus : la **Ligue Pokémon**, une ville au nord de
+  l'île d'Éternara, et la **Route Victoire**, un chemin sans numéro entre les deux ; le **Chenal 122** dans le lac, le
+  Mont Mémoria sur son île ; Lavandia Sea (Chenal 108, à la place de l'Épave), Centre Météo (Route 119), Grotte de
+  l'Îlot (Chenal 105) ; l'**Atoll de Combat** sur l'île au sud-est d'Atalanopolis (un point de vol du calque, pas vérifié
+  dans le jeu) ; les **dix lieux des mirages** (Île, Forêt, Grotte et Mont Mirage, Forêt Impénétrable, Grotte Oubliée, Île
+  de l'Arc, Grotte Évanescente, Gouffre Informe, Plaine sans Nom) en une rangée de pastilles dans la mer, en bas à droite
+  (choix de l'utilisateur). Gris : Rosyères et le Chenal 122.
+- **Dans un lieu** : le labo et les arènes dans leur ville, la Faille à Myokara, Le Marina (le bateau) à Poivressel, la
+  Grotte Origine à Atalanopolis, la Maison des Pièges sur la Route 110, le Désert sur la Route 111, le Sanctuaire dans le
+  Chenal 134, la Maison de Combat dans l'Atoll de Combat. **Sur aucune carte** (choix de l'utilisateur) : « Hoenn »
+  (l'Épisode Delta, les distributions), l'Espace, le Grand Envol, le Super Training, les Salles Concours Live.
+- **Natures** ajoutées à `Kinds` : les Méga-Gemmes données (Beladonis, Delta, Pierre Rochard…, « marée basse »), Champions,
+  Flûte Éon, « après New Lavandia », « au-dessus de Myokara », mirage, nuages noirs, premier concours, les starters des
+  autres régions, « invisible » (et ses variantes). Avec la nature la plus longue de `SplitDetail`, « Piste Cyclable,
+  Méga-Gemme » garde son sous-lieu.
+- Tests : `OrasHoenn_HasEveryPlaceOfTheTable_…` (Rubis Oméga et Saphir Alpha), `ZoneSteps_OfOmegaRuby_…`, `Title_…`,
+  `For_…`, les théories `Maps_…` (les deux versions ; `Mirages` est une propriété : `SpotRoutes`, déclaré avant, en a
+  besoin) ; pages : `Map_SixthGeneration_OmegaRubyHoenn_…` (`rubis-omega.sav`). Vérifié dans le navigateur sur
+  `rubis-omega.sav` (1 280 × 900 et 2 293 × 960) ; Saphir Alpha seulement par les tests.
 
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
@@ -1321,10 +1479,18 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   relevées sur All the Mons 2.1.0 : une quête ou un succès ajouté par une mise à jour est ignoré jusqu'au prochain relevé.
 - **Cartes** : Kanto pour Rouge, Bleu et Jaune ; **Johto et Kanto** pour Or, Argent et Cristal (deux boutons, une carte
   ouverte à la fois) ; **Hoenn** pour Rubis, Saphir et Émeraude (une carte, deux versions : les lieux d'Émeraude en plus
-  pour Émeraude ; routes de mer nommées « Chenal ») ; **Kanto et les Îles Sevii** pour Rouge Feu et Vert Feuille (deux
+  pour Émeraude ; routes de mer nommées « Chenal » ; le dessin de la carte du PokéNav de Rubis Oméga, comme pour Rubis
+  Oméga et Saphir Alpha) ; **Kanto et les Îles Sevii** pour Rouge Feu et Vert Feuille (deux
   boutons ; les îles des trois cartes du jeu réunies en une, chemins des îles sans numéro écrit) ; **Sinnoh** pour
   Diamant, Perle et Platine (une carte, deux versions, comme Hoenn ; lacs dans la terre ; le Mont Couronné, un chemin sans numéro) ;
-  **Johto et Kanto** pour HeartGold et SoulSilver (deux boutons, d'après la carte du Pokématos) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  **Johto et Kanto** pour HeartGold et SoulSilver (deux boutons, d'après la carte du Pokématos) ; **Unys** pour Noire et
+  Blanche, et pour Noire 2 et Blanche 2 (une carte par paire, deux versions chacune : Ville Noire ou Forêt Blanche au même
+  carré ; « Carte d'Unys », `?carte=unys` ; ponts et Forêt d'Empoigne en chemins sans numéro ; en Noire 2 / Blanche 2, les
+  médailles sur aucune carte) ; **Kalos** pour X et Y (une carte, mêmes lieux ; Illumis en grand carré de 2 cases ; la
+  Route Victoire, un chemin sans numéro ; « Kalos », les Hôtels de Kalos et le Super Training sur aucune carte) ; **Hoenn**
+  pour Rubis Oméga et Saphir Alpha (la carte du PokéNav du jeu, la même que pour Rubis, Saphir et Émeraude, deux versions ; la Ligue Pokémon à part d'Éternara ; les
+  mirages en rangée dans la mer ; « Hoenn », l'Espace, le Grand Envol, le Super Training et les Salles Concours Live sur
+  aucune carte) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,
@@ -1338,7 +1504,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   dans la Zone de Combat) ; quelques pastilles sans route : la Route Victoire, à côté d'Éternara, et les îles. En Sinnoh,
   la rive d'un lac est dans son lac, le Vieux Château dans la Forêt Vestigion, les Colonnes Lances et le Monde
   Distorsion dans le Mont Couronné, les oiseaux errants de Platine (« Sinnoh ») dans Vestigion. En HeartGold / SoulSilver,
-  les errants « Johto » à Rosalia, « Kanto » à Bourg Palette, la Grotte Argentée dans le Mont Argenté.
+  les errants « Johto » à Rosalia, « Kanto » à Bourg Palette, la Grotte Argentée dans le Mont Argenté. En Unys, les
+  errants « Unys » sur la Route 7, le Château Enfoui dans le Désert Délassant, l'Espace Guide dans la Grotte Parsemille,
+  les Ruines des Abysses dans la Baie Vaguelone.
 - **Lieux repliables** (toutes les complétions, sauf le Pokédex qui garde sa grille d'images) : chaque lieu (chapitre ou
   onglet pour All the Mons) est une ligne repliée au départ, avec son avancement et sa barre ; un clic la déplie
   (`?ouverts=0,5`, rangs des lieux de la section, vidé au changement de section) ; **Tout déplier / Tout replier** ; un

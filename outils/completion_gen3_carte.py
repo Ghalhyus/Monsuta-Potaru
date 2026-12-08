@@ -18,8 +18,11 @@ de proche en proche (completion_gen2_carte.settle) ; le bleu des icônes des pet
 fermées (le bleu des icônes des petites villes) deviennent de la terre. L'image est prolongée de quelques pixels de chaque
 côté (bords recopiés) : la terre coupée par le bord de l'image continue jusqu'au bord de la carte. La suite est celle de
 la 1re génération (completion_gen1_carte.py), simplifiée à un pixel près (à 0,5, les marches des pixels se voyaient trop : demande de l'utilisateur) :
-le chemin SVG sort sur la sortie standard, en cases, à recopier dans CompletionMaps.HoennLand
-(MonsutaPotaru/Services/Completion/CompletionMap.cs).
+le chemin SVG sort sur la sortie standard, en cases.
+
+Ce tracé ne sert plus depuis le 2026-12-08 : Rubis, Saphir et Émeraude ont pris la carte du PokéNav de Rubis Oméga
+(CompletionMaps.HoennLand, par completion_xy_carte.py ; demande de l'utilisateur). Le script reste pour ses fonctions
+(padded, PAD, CELL), dont se servent completion_bw_carte.py et completion_xy_carte.py.
 """
 import sys
 

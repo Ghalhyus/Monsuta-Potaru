@@ -1,4 +1,4 @@
-using Bunit;
+﻿using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MonsutaPotaru.Components.Pages;
@@ -495,6 +495,137 @@ public sealed class CompletionPagesTests : PageTestContext
         var places = valor.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).ToList();
         Assert.Equal("Lac Courage", places[0]);
         Assert.Equal("Restaurant", places[^1]);
+    }
+
+    [Fact]
+    public async Task Map_FifthGeneration_Unova_BuildingsInsideTheirTown()
+    {
+        var saveId = await StoreReal("sacha", "noir.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Black)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte d'Unys", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte d'Unys");
+        Assert.Contains("carte=unys", Navigation.Uri);
+
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 18 routes (dont le Chenal 17), 6 chemins sans numéro (les ponts, la Forêt d'Empoigne), 15 villes, 16 pastilles ;
+        // Arabelle, le Pont Sagiciel et le Pont Yoneuve en gris
+        Assert.Equal("Carte d'Unys", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(55, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Pont Sagiciel : rien à faire", "Pont Yoneuve : rien à faire", "Arabelle : rien à faire"],
+            map.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Contains("carte=unys&lieu=chenal-17", MapZone(map, "Chenal 17").GetAttribute("href"));
+        Assert.Equal("", MapZone(map, "Pont du Hameau").QuerySelector("text")!.TextContent); // rien d'écrit sur un chemin
+        Assert.Throws<InvalidOperationException>(() => MapZone(map, "Forêt Blanche")); // Blanche seulement
+        // noir.sav : la Ligue battue, l'après-Ligue à peine commencé
+        Assert.Contains("done", MapZone(map, "Volucité").ClassList);
+        Assert.Contains("half", MapZone(map, "Ligue Pokémon").ClassList);
+        Assert.Contains("low", MapZone(map, "Ville Noire").ClassList);
+        Assert.Equal("Méanville : 31 / 145 objectifs faits", MapZone(map, "Méanville").GetAttribute("aria-label")); // les parures du Music-Hall comprises
+
+        // Méanville, ses quêtes : la ville, puis le Music-Hall et le Métro de Combat, une catégorie chacun
+        Navigation.NavigateTo($"completion/{id}?carte=unys&lieu=meanville&section=quetes");
+        var nimbasa = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        nimbasa.WaitForText("Méanville");
+        Assert.Contains("selected", MapZone(nimbasa, "Méanville").ClassList);
+        Assert.Equal(["Music-Hall", "Métro de Combat"], nimbasa.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).TakeLast(2));
+    }
+
+    [Fact]
+    public async Task Map_FifthGeneration_Unova2_TheNewTownsOfTheSouthWest()
+    {
+        var saveId = await StoreReal("sacha", "noire-2.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Black2)).Id!.Value;
+        Navigation.NavigateTo($"completion/{id}?carte=unys");
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 22 routes (dont les Chenaux 17 et 21), 9 chemins sans numéro, 20 villes, 19 pastilles ; le Pont Ferroviaire en gris
+        Assert.Equal("Carte d'Unys", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(70, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Pont Ferroviaire : rien à faire"], map.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Throws<InvalidOperationException>(() => MapZone(map, "Route 10")); // plus de Route 10 en Noire 2 / Blanche 2
+        Assert.Equal("", MapZone(map, "Aquatube").QuerySelector("text")!.TextContent); // un chemin sans numéro
+        // noire-2.sav : le sud-ouest commencé, rien encore à Papeloa ni sur la Route Bardane
+        Assert.Contains("half", MapZone(map, "Ondes-sur-Mer").ClassList);
+        Assert.Contains("done", MapZone(map, "Grotte Parsemille").ClassList);
+        Assert.Contains("low", MapZone(map, "Papeloa").ClassList);
+        Assert.Equal("Route Bardane : 0 / 24 objectifs faits", MapZone(map, "Route Bardane").GetAttribute("aria-label")); // les Ruines Enfouies comprises
+
+        // Ondes-sur-Mer : la ville, puis le port et la Z.I., une catégorie chacun (l'histoire et les objets)
+        Navigation.NavigateTo($"completion/{id}?carte=unys&lieu=ondes-sur-mer&section=objets");
+        var virbank = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        virbank.WaitForText("Ondes-sur-Mer");
+        Assert.Contains("selected", MapZone(virbank, "Ondes-sur-Mer").ClassList);
+        Assert.Equal("Z.I. d'Ondes-sur-Mer", virbank.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).Last());
+    }
+
+    [Fact]
+    public async Task Map_SixthGeneration_Kalos_PlacesInsideIllumis()
+    {
+        var saveId = await StoreReal("sacha", "y.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Y)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Kalos", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Kalos");
+        Assert.Contains("carte=kalos", Navigation.Uri);
+
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 22 routes et la Route Victoire (un chemin sans numéro), 17 villes, 13 pastilles ; Bourg Croquis et la Route 1 en gris
+        Assert.Equal("Carte de Kalos", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(53, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Route 1 : rien à faire", "Bourg Croquis : rien à faire"], map.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Equal("", MapZone(map, "Route Victoire").QuerySelector("text")!.TextContent);
+        Assert.Contains("carte=kalos&lieu=illumis", MapZone(map, "Illumis").GetAttribute("href"));
+        // y.sav : le début de l'aventure (Quarellis fini, Neuvartault à moitié, rien encore à Relifac-le-Haut)
+        Assert.Contains("done", MapZone(map, "Quarellis").ClassList);
+        Assert.Contains("half", MapZone(map, "Neuvartault").ClassList);
+        Assert.Contains("low", MapZone(map, "Relifac-le-Haut").ClassList);
+        Assert.Equal("Illumis : 8 / 56 objectifs faits", MapZone(map, "Illumis").GetAttribute("aria-label")); // le labo, la gare et les Labos Lysandre compris
+
+        // Illumis, son histoire : la ville, puis le labo, la gare, les Labos Lysandre et le repaire, une catégorie chacun
+        Navigation.NavigateTo($"completion/{id}?carte=kalos&lieu=illumis&section=histoire");
+        var lumiose = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        lumiose.WaitForText("Illumis");
+        Assert.Contains("selected", MapZone(lumiose, "Illumis").ClassList);
+        Assert.Equal(["Illumis (labo)", "Labo Platane", "Gare du TMV (Illumis)", "Labos Lysandre", "Repaire Team Flare"],
+            lumiose.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).TakeLast(5));
+    }
+
+    [Fact]
+    public async Task Map_SixthGeneration_OmegaRubyHoenn_TheMiragesInTheSea()
+    {
+        var saveId = await StoreReal("sacha", "rubis-omega.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.OmegaRuby)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Hoenn", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Hoenn");
+        Assert.Contains("carte=hoenn", Navigation.Uri);
+
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 34 routes et chenaux, la Route Victoire (un chemin sans numéro), 17 villes, 31 pastilles (dont les dix mirages) ;
+        // le Chenal 122 et Rosyères en gris
+        Assert.Equal("Carte de Hoenn", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(83, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Chenal 122 : rien à faire", "Rosyères : rien à faire"], map.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Contains("carte=hoenn&lieu=plaine-sans-nom", MapZone(map, "Plaine sans Nom").GetAttribute("href"));
+        // rubis-omega.sav : la Ligue battue, l'après-Ligue commencé
+        Assert.Contains("done", MapZone(map, "Route Victoire").ClassList);
+        Assert.Contains("half", MapZone(map, "Atalanopolis").ClassList);
+        Assert.Contains("low", MapZone(map, "Pacifiville").ClassList);
+        Assert.Equal("Sentier Sinuroc : 22 / 37 objectifs faits", MapZone(map, "Sentier Sinuroc").GetAttribute("aria-label")); // la Planque Magma comprise
+
+        // Atalanopolis, ses objets : la ville, puis son arène et la Grotte Origine, une catégorie chacune
+        Navigation.NavigateTo($"completion/{id}?carte=hoenn&lieu=atalanopolis&section=objets");
+        var sootopolis = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        sootopolis.WaitForText("Atalanopolis");
+        Assert.Contains("selected", MapZone(sootopolis, "Atalanopolis").ClassList);
+        Assert.Equal("Grotte Origine", sootopolis.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).Last());
     }
 
     [Fact]
