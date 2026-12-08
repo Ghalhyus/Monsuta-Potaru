@@ -11,7 +11,8 @@ namespace MonsutaPotaru.Services;
 /// <para>
 /// Pris en charge pour l'instant (<see cref="Routes"/>) : la 5e génération (Noire / Blanche, Noire 2 / Blanche 2) vers la 6e
 /// (X / Y, Rubis Oméga / Saphir Alpha) et la 7e (Soleil / Lune / Ultra, et Let's Go, que le vrai jeu n'accepte pas), par
-/// Poké Transporter et Pokémon Bank, objet tenu gardé (choix de l'utilisateur), et vers la 8e (par Pokémon Bank puis HOME) ;
+/// Poké Transporter et Pokémon Bank, objet tenu gardé (choix de l'utilisateur), et vers la 8e et Écarlate / Violet (par
+/// Pokémon Bank puis HOME) ;
 /// la 6e génération (X / Y, Rubis Oméga / Saphir Alpha) vers la 7e
 /// (Soleil / Lune / Ultra par Pokémon Bank, et Let's Go, que le vrai jeu n'accepte pas : <see cref="ArrivesIllegal"/>),
 /// vers la 8e et vers Écarlate / Violet (par Pokémon Bank puis HOME) ;
@@ -23,7 +24,7 @@ namespace MonsutaPotaru.Services;
 public static class GenerationTransfer
 {
     /// <summary>
-    /// Jeux d'arrivée par HOME, depuis la 7e génération et la 6e : la 8e (Épée / Bouclier, Légendes Arceus, Diamant
+    /// Jeux d'arrivée par HOME, depuis la 7e génération, la 6e et la 5e : la 8e (Épée / Bouclier, Légendes Arceus, Diamant
     /// Étincelant / Perle Scintillante) et Écarlate / Violet.
     /// </summary>
     private static readonly EntityContext[] FromGen7 =
@@ -35,8 +36,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
-        [EntityContext.Gen5] =
-            [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
+        [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen7] = FromGen7,
         [EntityContext.Gen7b] = FromGen7,
