@@ -10,7 +10,8 @@ namespace MonsutaPotaru.Services;
 /// est noté par PKHeX quand le Pokémon est rangé dans la sauvegarde (<c>SetBoxSlotAtIndex</c>, réglages par défaut).
 /// <para>
 /// Pris en charge pour l'instant (<see cref="Routes"/>) : la 5e génération (Noire / Blanche, Noire 2 / Blanche 2) vers la 6e
-/// (X / Y, Rubis Oméga / Saphir Alpha, par Poké Transporter et Pokémon Bank, objet tenu gardé : choix de l'utilisateur) ;
+/// (X / Y, Rubis Oméga / Saphir Alpha) et la 7e (Soleil / Lune / Ultra, et Let's Go, que le vrai jeu n'accepte pas), par
+/// Poké Transporter et Pokémon Bank, objet tenu gardé (choix de l'utilisateur) ;
 /// la 6e génération (X / Y, Rubis Oméga / Saphir Alpha) vers la 7e
 /// (Soleil / Lune / Ultra par Pokémon Bank, et Let's Go, que le vrai jeu n'accepte pas : <see cref="ArrivesIllegal"/>),
 /// vers la 8e et vers Écarlate / Violet (par Pokémon Bank puis HOME) ;
@@ -34,7 +35,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
-        [EntityContext.Gen5] = [EntityContext.Gen6],
+        [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b],
         [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen7] = FromGen7,
         [EntityContext.Gen7b] = FromGen7,
@@ -44,10 +45,11 @@ public static class GenerationTransfer
     };
 
     /// <summary>
-    /// Transferts voulus par l'utilisateur qu'aucun vrai jeu ne fait (6G → Let's Go, qui ne reçoit que de Pokémon GO) : le
-    /// Pokémon arrive illégal pour PKHeX, et ses attaques gardées sont celles que l'espèce apprend dans le jeu d'arrivée.
+    /// Transferts voulus par l'utilisateur qu'aucun vrai jeu ne fait (5G ou 6G → Let's Go, qui ne reçoit que de Pokémon GO) :
+    /// le Pokémon arrive illégal pour PKHeX, et ses attaques gardées sont celles que l'espèce apprend dans le jeu d'arrivée.
     /// </summary>
-    private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial = [(EntityContext.Gen6, EntityContext.Gen7b)];
+    private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
+        [(EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b)];
 
     /// <summary>Versions de chaque jeu d'arrivée, pour reconnaître les sauvegardes stockées par leur nom de jeu.</summary>
     private static readonly Dictionary<EntityContext, GameVersion[]> TargetGames = new()
@@ -72,7 +74,7 @@ public static class GenerationTransfer
 
     /// <summary>
     /// Les Pokémon de <paramref name="from"/> arrivent illégaux pour PKHeX dans <paramref name="to"/> : aucun vrai jeu ne
-    /// fait ce transfert (6G → Let's Go). La confirmation de « Transfert » le dit.
+    /// fait ce transfert (5G ou 6G → Let's Go). La confirmation de « Transfert » le dit.
     /// </summary>
     public static bool ArrivesIllegal(SaveFile from, SaveFile to) => Unofficial.Contains((from.Context, to.Context));
 
