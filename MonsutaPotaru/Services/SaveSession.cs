@@ -342,7 +342,14 @@ public sealed partial class SaveSession
     /// Le Pokémon au format de <paramref name="sav"/> (converti au besoin), ou null avec la raison du refus : les règles d'un
     /// retrait du stockage interne (aussi celles de la boîte de réception de la GTS).
     /// </summary>
-    internal static PKM? PrepareFor(SaveFile sav, PKM pk, out string error)
+    internal static PKM? PrepareFor(SaveFile sav, PKM pk, out string error) => PrepareFor(sav, pk, transfer: false, out error);
+
+    /// <summary>
+    /// Comme <see cref="PrepareFor(SaveFile, PKM, out string)"/> ; avec <paramref name="transfer"/> (page « Transfert »,
+    /// sauvegarde vers sauvegarde), un Pokémon déjà au format du jeu suit aussi les règles de HOME
+    /// (<see cref="GenerationTransfer.Finish"/> : attaques interdites retirées, traceur), sans toucher à l'original.
+    /// </summary>
+    private static PKM? PrepareFor(SaveFile sav, PKM pk, bool transfer, out string error)
     {
         error = "";
         if (pk.Species > sav.MaxSpeciesID)
@@ -352,7 +359,7 @@ public sealed partial class SaveSession
             return null;
         }
 
-        var converted = pk.GetType() == sav.PKMType ? pk : Convert(sav, pk, out error);
+        var converted = pk.GetType() == sav.PKMType ? SameFormat(sav, pk, transfer) : Convert(sav, pk, out error);
         if (converted is null)
             return null;
 
@@ -363,6 +370,20 @@ public sealed partial class SaveSession
             return null;
         }
         return converted;
+    }
+
+    /// <summary>
+    /// Un Pokémon déjà au format de <paramref name="sav"/> : tel quel, moins les attaques que le jeu n'a pas (une copie :
+    /// Lame Pangéenne d'un Groudon de Rubis Oméga vers Y) ; au transfert de la page « Transfert », une copie suit les
+    /// règles de HOME (choix de l'utilisateur, 2026-12-08 : Noire → Noire 2, Épée → Bouclier…).
+    /// </summary>
+    private static PKM SameFormat(SaveFile sav, PKM pk, bool transfer)
+    {
+        if (!transfer)
+            return GenerationTransfer.WithoutAbsentMoves(pk, sav);
+        var copy = pk.Clone();
+        GenerationTransfer.Finish(pk, copy, sav);
+        return copy;
     }
 
     /// <summary>

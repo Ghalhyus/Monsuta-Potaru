@@ -224,11 +224,15 @@ public class SaveSessionTests
         // Un cristal Z (Normazélite) ne se tient pas dans Épée / Bouclier (la conversion d'un PK7 l'enlève déjà)
         Assert.Null(SaveSession.PrepareFor(new SAV8SWSH(), new PK8 { Species = 25, CurrentLevel = 20, Move1 = 33, HeldItem = 776 }, out var error));
         Assert.Equal($"Objet tenu absent de ce jeu : {names.ItemName(776)}.", error);
-        // Une capacité et un talent de Écarlate / Violet, au-delà de ceux d'Épée / Bouclier
+        // Un talent d'Écarlate / Violet, au-delà de ceux d'Épée / Bouclier ; la capacité d'Écarlate / Violet est seulement
+        // oubliée (choix de l'utilisateur, 2026-12-08 : une attaque absente du jeu ne bloque pas le Pokémon).
         var pk8 = new PK8 { Species = 25, CurrentLevel = 20, Move1 = 33, Move2 = 900, Ability = 300 };
         Assert.Null(SaveSession.PrepareFor(new SAV8SWSH(), pk8, out error));
-        Assert.Equal($"Capacité absente de ce jeu : {names.MoveName(900)}. Talent absent de ce jeu : {names.AbilityName(300)}.", error);
+        Assert.Equal($"Talent absent de ce jeu : {names.AbilityName(300)}.", error);
         Assert.DoesNotContain("n°", error); // de vrais noms
+        pk8.Ability = 9;
+        Assert.Equal(33, Assert.IsType<PK8>(SaveSession.PrepareFor(new SAV8SWSH(), pk8, out error)).Move1);
+        Assert.Equal(0, SaveSession.PrepareFor(new SAV8SWSH(), pk8, out _)!.Move2);
     }
 
     [Fact]

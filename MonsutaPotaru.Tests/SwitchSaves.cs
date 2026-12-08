@@ -97,6 +97,13 @@ internal static class SwitchSaves
     /// <summary>La vraie sauvegarde Noire 2 de l'utilisateur (<c>Sauvegardes/noire-2.sav</c>) : ses 66 Pokémon sont légaux.</summary>
     internal static SaveFile Black2() => Real("noire-2.sav");
 
+    /// <summary>
+    /// Une vraie sauvegarde de la 1re à la 4e génération (<c>Sauvegardes/rouge.sav</c>, <c>bleu.sav</c> : Rouge / Bleu ;
+    /// <c>argent.sav</c> : Or / Argent ; <c>rubis.sav</c> : Rubis / Saphir, boîtes vides ; <c>rouge-feu.sav</c>,
+    /// <c>vert-feuille.sav</c> : Rouge Feu ; <c>perle.sav</c> : Diamant / Perle ; <c>heartgold.sav</c>, <c>soulsilver.sav</c>).
+    /// </summary>
+    internal static SaveFile Old(string file) => Real(file);
+
     /// <summary>Une vraie sauvegarde 3DS de <c>Sauvegardes</c>, relue à chaque appel (une sauvegarde 3DS vide de PKHeX n'est pas reconnue une fois écrite).</summary>
     private static SaveFile Real(string file)
     {

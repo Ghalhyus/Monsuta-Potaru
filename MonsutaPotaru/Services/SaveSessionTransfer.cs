@@ -223,7 +223,7 @@ public sealed partial class SaveSession
             returnedItem = pk.HeldItem;
             moving.HeldItem = 0;
         }
-        if (PrepareFor(Target.Save, moving, out error) is not { } converted)
+        if (PrepareFor(Target.Save, moving, transfer: true, out error) is not { } converted)
             return null;
         if (returnedItem != 0 && BagProblem(returnedItem) is { } full)
         {

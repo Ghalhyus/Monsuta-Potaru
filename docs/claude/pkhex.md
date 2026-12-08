@@ -32,6 +32,13 @@ Pour les sacs, objets et CT : `inventaire.md`.
   valides (Pikachu d'Épée perdait Vive-Attaque). `GenerationTransfer.KeepValidMoves` refait le tri : la validité de
   chaque attaque se lit dans `new LegalityAnalysis(pk).Info.Moves[i].Valid`, sur le Pokémon converti avec ses attaques
   d'origine.
+- **Analyse de légalité et jeu d'arrivée** : `LegalityAnalysis` juge le Pokémon seul. Lame Pangéenne (619) est valide sur
+  un Groudon de Rubis Oméga, même rangé dans Y (dont la dernière attaque est 617). Vérifier aussi `move <= sav.MaxMoveID`.
+- **Même génération** (vérifié le 2026-12-08, PKHeX 26.10.18) : **PB7 → PK7 n'existe pas** (`NoTransferRoute` : Let's Go
+  ne va que vers HOME), PK7 → PB7 oui. Entre PK8, PB8 et PA8, la conversion marche dans tous les sens et le Pokémon arrive
+  légal avec le traceur, **sauf** PB8 / PA8 → PK8 rangé chez **le même dresseur** (même nom, TID et SID) :
+  `TransferHandlerFlagRequired` (PKHeX ne note un dresseur actuel qu'en cas d'échange). Dans les tests, prendre une cible
+  à un autre dresseur (`SwitchSaves.Sword(tid: 1)`) ; un vrai cas passerait illégal (règle : les illégaux passent).
 - **5G → 6G** (2026-12-07) : PK5 → PK6 **retire toujours l'objet tenu** (comme le vrai Poké Transporter, qui le renvoie au
   sac) mais garde les attaques ; le Pokémon reste légal, objet remis compris (les 147 Pokémon de `noir.sav` et
   `noire-2.sav`, vers Y et Rubis Oméga). `GenerationTransfer.Complete` remet l'objet (choix de l'utilisateur). De même

@@ -65,10 +65,11 @@ public sealed class Gen5TransferTests
     [Theory]
     [InlineData("Noire")]
     [InlineData("Noire 2")]
-    public void TargetVersions_FromGen5_AreSixthToEighthGenerationGamesAndScarletViolet(string game)
+    public void TargetVersions_FromGen5_AreFifthToEighthGenerationGamesAndScarletViolet(string game)
     {
         GameVersion[] expected =
         [
+            GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2,
             GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
             GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE,
             GameVersion.SW, GameVersion.SH, GameVersion.BD, GameVersion.SP, GameVersion.PLA, GameVersion.SL, GameVersion.VL,
@@ -81,13 +82,13 @@ public sealed class Gen5TransferTests
     }
 
     [Fact]
-    public void OpenTarget_FromBlack_NewerGenerationsOnly()
+    public void OpenTarget_FromBlack_SameAndNewerGenerations()
     {
         var session = new SaveSession();
         Assert.True(session.TryLoad(SwitchSaves.File(SwitchSaves.Black()), "noir", out var error), error);
 
-        Assert.False(session.OpenTarget(3, 1, SwitchSaves.File(SwitchSaves.Black2()), "n2", out error));
-        Assert.Equal("Le transfert de Noire vers Noire 2 n'est pas encore possible.", error);
+        Assert.True(session.OpenTarget(3, 1, SwitchSaves.File(SwitchSaves.Black2()), "n2", out error), error);
+        Assert.True(session.CloseTarget());
         Assert.True(session.OpenTarget(4, 1, SwitchSaves.File(SwitchSaves.Y()), "y", out error), error);
         Assert.True(session.CloseTarget());
         Assert.True(session.OpenTarget(5, 1, SwitchSaves.File(SwitchSaves.UltraSun()), "us", out error), error);

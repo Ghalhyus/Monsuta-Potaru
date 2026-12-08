@@ -71,10 +71,11 @@ public sealed class Gen6TransferTests : IDisposable
     // ---------- Paires ----------
 
     [Fact]
-    public void TargetVersions_FromGen6_AreSeventhEighthGenerationGamesAndScarletViolet()
+    public void TargetVersions_FromGen6_AreSixthToEighthGenerationGamesAndScarletViolet()
     {
         var expected = new[]
         {
+            GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
             GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE,
             GameVersion.SW, GameVersion.SH, GameVersion.BD, GameVersion.SP, GameVersion.PLA, GameVersion.SL, GameVersion.VL,
         };
@@ -84,13 +85,15 @@ public sealed class Gen6TransferTests : IDisposable
     }
 
     [Fact]
-    public void OpenTarget_FromY_RefusesSameGeneration()
+    public void OpenTarget_FromY_SameGenerationAccepted_OlderRefused()
     {
         var session = new SaveSession();
         Assert.True(session.TryLoad(SwitchSaves.File(SwitchSaves.Y()), "y", out var error), error);
 
-        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.OmegaRuby()), "ro", out error));
-        Assert.Equal("Le transfert d'Y vers Rubis Oméga n'est pas encore possible.", error);
+        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Black()), "noir", out error));
+        Assert.Equal("Le transfert d'Y vers Noire n'est pas encore possible.", error);
+        Assert.True(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.OmegaRuby()), "ro", out error), error);
+        Assert.True(session.CloseTarget());
         Assert.True(session.OpenTarget(3, 1, SwitchSaves.File(SwitchSaves.Scarlet()), "ecarlate", out error), error);
     }
 

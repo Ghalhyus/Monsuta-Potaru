@@ -117,9 +117,10 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Sauvegarde ouverte : Y");
 
         var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
-        // Rubis Oméga (même génération) n'est pas proposée. Dresseur de la vraie Ultra-Soleil : Cayt.
+        // Rubis Oméga (même génération) aussi. Dresseur de la vraie Ultra-Soleil : Cayt.
         Assert.Equal(["Stockage interne", "Ultra-Soleil — Cayt · us.sav (6G → 7G)", "Let's Go, Pikachu — Ghal · lgpe.sav (6G → 7G)",
-            "Épée — Ghal · epee.sav (6G → 8G)", "Écarlate — Ghal · ecarlate.sav (6G → 9G)"], options);
+            "Épée — Ghal · epee.sav (6G → 8G)", "Écarlate — Ghal · ecarlate.sav (6G → 9G)"], options.Take(5));
+        Assert.Matches(@"^Rubis Oméga — .+ · ro\.sav \(6G → 6G\)$", Assert.Single(options.Skip(5)));
 
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
         cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");
@@ -295,15 +296,16 @@ public sealed class TransferPageTests : PageTestContext
         await Choose(cut, "noir.sav");
         cut.WaitForText("Sauvegarde ouverte : Noire");
 
-        // Pas Noire 2 (même génération) : les jeux de la 6e génération à Écarlate.
+        // Noire 2 (même génération), puis les jeux de la 6e génération à Écarlate.
         var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
-        Assert.Equal(6, options.Count);
+        Assert.Equal(7, options.Count);
         Assert.Equal("Stockage interne", options[0]);
-        Assert.Matches(@"^Y — .+ · y\.sav \(5G → 6G\)$", options[1]);
-        Assert.Matches(@"^Rubis Oméga — .+ · ro\.sav \(5G → 6G\)$", options[2]);
-        Assert.Equal("Ultra-Soleil — Cayt · us.sav (5G → 7G)", options[3]);
-        Assert.Equal("Épée — Ghal · epee.sav (5G → 8G)", options[4]);
-        Assert.Equal("Écarlate — Ghal · ecarlate.sav (5G → 9G)", options[5]);
+        Assert.Matches(@"^Noire 2 — .+ · n2\.sav \(5G → 5G\)$", options[1]);
+        Assert.Matches(@"^Y — .+ · y\.sav \(5G → 6G\)$", options[2]);
+        Assert.Matches(@"^Rubis Oméga — .+ · ro\.sav \(5G → 6G\)$", options[3]);
+        Assert.Equal("Ultra-Soleil — Cayt · us.sav (5G → 7G)", options[4]);
+        Assert.Equal("Épée — Ghal · epee.sav (5G → 8G)", options[5]);
+        Assert.Equal("Écarlate — Ghal · ecarlate.sav (5G → 9G)", options[6]);
 
         var targetId = Db.StoredSaveId("sacha", "y.sav");
         await ChooseTarget(cut, targetId);
@@ -364,5 +366,70 @@ public sealed class TransferPageTests : PageTestContext
         Assert.Contains("il ne pourra plus revenir dans un jeu de 5G", dialog);
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
         Assert.Contains($"Objet rendu à ton sac : {info.ItemName(moving.HeldItem)}", dialog);
+    }
+
+    [Fact]
+    public async Task FromBlack_IntoBlack2_SameGeneration_IllegalMoveForgotten_NoReturnWarning()
+    {
+        // Même génération, même format : règles de HOME (attaque interdite retirée), retour possible.
+        const ushort patrat = 504, tackle = 33, hydroPump = 56;
+        var black = SwitchSaves.Black();
+        var pk = SwitchSaves.Legal(black, patrat);
+        pk.SetMoves([tackle, hydroPump]);
+        pk.HealPP();
+        pk.RefreshChecksum();
+        black.SetBoxSlotAtIndex(pk, 0, 0);
+        Assert.True((await StoredSaves.AddAsync("sacha", "noir.sav", black.Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "n2.sav", SwitchSaves.Black2().Write().ToArray())).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "noir.sav");
+        cut.WaitForText("Sauvegarde ouverte : Noire");
+        var targetId = Db.StoredSaveId("sacha", "n2.sav");
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Noire 2");
+
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        Assert.Contains("5G → 5G", cut.Find(".pending-item").InnerHtml);
+        await cut.Click("Valider");
+
+        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        Assert.Contains("Transférer 1 Pokémon vers Noire 2 ?", dialog);
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Attaques oubliées : Hydrocanon", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal"));
+
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var black2));
+        var arrived = Assert.Single(black2!.BoxData, p => p.Species == patrat && p.PID == pk.PID);
+        Assert.Equal(tackle, arrived.Move1);
+        Assert.Equal(0, arrived.Move2);
+    }
+
+    [Fact]
+    public async Task FromUltraSun_IntoLetsGo_SameGeneration_NoReturnToUltraSun_WarnsOfIllegalArrival()
+    {
+        var us = SwitchSaves.UltraSun();
+        us.SetBoxSlotAtIndex(SwitchSaves.Legal(us, 25), 0, 0);
+        Assert.True((await StoredSaves.AddAsync("sacha", "us.sav", us.Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "lgpe.sav", SwitchSaves.File(SwitchSaves.LetsGo()))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "us.sav");
+        cut.WaitForText("Sauvegarde ouverte : Ultra-Soleil");
+
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Equal(["Stockage interne", "Let's Go, Pikachu — Ghal · lgpe.sav (7G → 7G)"], options);
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
+        cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+
+        await cut.Click("Valider");
+        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        Assert.Contains("Sans retour pour l'instant : il ne pourra plus revenir dans Ultra-Soleil.", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
     }
 }

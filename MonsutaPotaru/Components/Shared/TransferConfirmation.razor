@@ -2,17 +2,21 @@
 @using MonsutaPotaru.Services
 @inject PokemonInfo Info
 @* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
-   Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour, et l'arrivée illégale d'un transfert
-   qu'aucun vrai jeu ne fait (5G ou 6G → Let's Go). Les boutons viennent de la page. *@
+   Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour (absent quand le chemin inverse existe :
+   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (5G, 6G ou 7G → Let's Go). Les
+   boutons viennent de la page. *@
 
 <div class="card">
     <div class="card-body">
         <h2 class="h5">Transférer @Count(Target.Transfers.Count) vers @Info.GameName(Target.Save) ?</h2>
 
-        <p class="mb-2">
-            <strong>Sans retour pour l'instant :</strong> @(Target.Transfers.Count == 1 ? "il ne pourra plus revenir" : "ils ne pourront plus revenir")
-            dans un jeu de @GenerationTransfer.GenerationLabel(Source).
-        </p>
+        @if (!GenerationTransfer.CanTransfer(Target.Save, Source))
+        {
+            <p class="mb-2">
+                <strong>Sans retour pour l'instant :</strong> @(Target.Transfers.Count == 1 ? "il ne pourra plus revenir" : "ils ne pourront plus revenir")
+                dans @Origin().
+            </p>
+        }
         @if (GenerationTransfer.ArrivesIllegal(Source, Target.Save))
         {
             <p class="mb-2 transfer-illegal">
@@ -45,6 +49,14 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private static string Count(int count) => count == 1 ? "1 Pokémon" : $"{count} Pokémon";
+
+    /// <summary>
+    /// Où le Pokémon ne pourra plus revenir : « un jeu de 6G », ou le jeu de départ dans la même génération (Ultra-Soleil →
+    /// Let's Go : PKHeX ne sait pas faire le chemin inverse).
+    /// </summary>
+    private string Origin() => Source.Generation == Target.Save.Generation
+        ? Info.GameName(Source)
+        : $"un jeu de {GenerationTransfer.GenerationLabel(Source)}";
 
     /// <summary>Un Pokémon : son nom, puis ce qui change à l'arrivée (rien à dire : « Arrive tel quel »).</summary>
     private RenderFragment Line(PendingTransfer transfer) => __builder =>
