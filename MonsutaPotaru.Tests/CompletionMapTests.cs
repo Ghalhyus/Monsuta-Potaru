@@ -7,7 +7,7 @@ namespace MonsutaPotaru.Tests;
 /// <summary>
 /// Cartes des complétions : Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis, Saphir
 /// et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh ; Johto et Kanto de HeartGold et SoulSilver ;
-/// Unys de Noire et Blanche, de Noire 2 et Blanche 2. Lieux, formes, couleurs, étapes d'un lieu, adresses.
+/// Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y. Lieux, formes, couleurs, étapes d'un lieu, adresses.
 /// </summary>
 public sealed class CompletionMapTests
 {
@@ -29,6 +29,7 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.WhiteUnova)] = CompletionMaps.WhiteUnova,
         [nameof(CompletionMaps.Unova2)] = CompletionMaps.Unova2,
         [nameof(CompletionMaps.WhiteUnova2)] = CompletionMaps.WhiteUnova2,
+        [nameof(CompletionMaps.Kalos)] = CompletionMaps.Kalos,
     };
 
     public static TheoryData<string> MapNames => [.. Maps.Keys];
@@ -362,6 +363,64 @@ public sealed class CompletionMapTests
         Assert.Equal("Carte de Hoenn", CompletionMaps.Hoenn.Title);
         Assert.Equal("Carte de Sinnoh", CompletionMaps.PlatinumSinnoh.Title);
         Assert.Equal("Carte d'Unys", CompletionMaps.WhiteUnova.Title); // élision devant une voyelle
+        Assert.Equal("Carte de Kalos", CompletionMaps.Kalos.Title);
+    }
+
+    [Theory]
+    [InlineData(nameof(Gen6CompletionData.X))]
+    [InlineData(nameof(Gen6CompletionData.Y))]
+    public void Kalos_HasEveryPlaceOfTheTable_ButKalosTheHotelsAndSuperTraining(string table)
+    {
+        var rows = table == nameof(Gen6CompletionData.Y) ? Gen6CompletionData.Y : Gen6CompletionData.X;
+        var map = CompletionMaps.Kalos;
+        var onMap = map.Zones.Select(z => z.Zone).ToList();
+        var inside = map.Inside.Select(i => i.Zone).ToList();
+        Assert.Equal(onMap.Count, onMap.Distinct().Count());
+        Assert.Empty(inside.Intersect(onMap));
+        Assert.All(map.Inside, i => Assert.Contains(i.Parent, onMap)); // dans un lieu de la carte
+        // Sur aucune carte (choix de l'utilisateur) : les errants et distributions (« Kalos »), les hôtels, le Super Training
+        Assert.Equal(["Hôtels de Kalos", "Kalos", "Super Training"],
+            rows.Select(r => r.Zone).Distinct().Except(onMap).Except(inside).Order(StringComparer.Ordinal));
+        // Sans objectif : Bourg Croquis et la Route 1
+        Assert.Equal(["Bourg Croquis", "Route 1"], onMap.Except(rows.Select(r => map.Parent(r.Zone))).Order(StringComparer.Ordinal));
+        // 17 villes (la Ligue Pokémon et Batisques comprises), Routes 1 à 22, la Route Victoire : un chemin sans numéro
+        Assert.Equal(17, map.Zones.Count(z => z.Shape == CompletionMapShape.Town));
+        Assert.Equal(Enumerable.Range(1, 22), map.Zones.Where(z => z.Shape == CompletionMapShape.Route && z.Label.Length > 0).Select(z => int.Parse(z.Label, CultureInfo.InvariantCulture)).Order());
+        Assert.Equal(["Route Victoire"], map.Zones.Where(z => z.Shape == CompletionMapShape.Route && z.Label.Length == 0).Select(z => z.Zone));
+        // Illumis : un grand carré (cinq routes y arrivent)
+        Assert.Equal([16.0, 7.6, 2], map.Zones.Single(z => z.Zone == "Illumis").Points);
+        Assert.Equal("Illumis", map.Parent("Repaire Team Flare"));
+        Assert.Equal("Yantreizh", map.Parent("Tour Maîtrise"));
+        Assert.Equal("Route 7", map.Parent("Château de Combat"));
+        Assert.Equal("Batisques", map.Parent("Maison de Combat"));
+        // La carte du jeu montrée en entier (?carte=kalos)
+        Assert.Equal(("Kalos", 0, 0, 32, 21), (map.Name, map.Left, map.Top, map.Width, map.Height));
+    }
+
+    [Fact]
+    public void ZoneSteps_OfX_TheGymAndBuildingsOfIllumis_TheKindsOfKalos()
+    {
+        var steps = Gen6CompletionData.X.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)).ToList();
+        var map = CompletionMaps.Kalos;
+        // Illumis : la ville et ses sous-lieux (Arène, boutique…), puis le labo, la gare, les Labos Lysandre, le repaire
+        var lumiose = CompletionMaps.ZoneSteps(map, steps, "Illumis").Select(s => s.Zone).Distinct().ToList();
+        Assert.Equal("Illumis", lumiose[0]);
+        Assert.Contains("Arène", lumiose);
+        Assert.Equal(["Illumis (labo)", "Labo Platane", "Gare du TMV (Illumis)", "Labos Lysandre", "Repaire Team Flare"],
+            lumiose.Where(z => map.Inside.Any(i => i.Zone == z)));
+        // Relifac-le-Haut : la ville, ses sous-lieux (l'Arène, l'hôtel par étages), puis son arène (un lieu des tables)
+        var cyllage = CompletionMaps.ZoneSteps(map, steps, "Relifac-le-Haut").Select(s => s.Zone).Distinct().ToList();
+        Assert.Equal("Relifac-le-Haut", cyllage[0]);
+        Assert.True(cyllage.IndexOf("Hôtel, rez-de-chaussée") < cyllage.IndexOf("Hôtel, 1er étage"), string.Join(", ", cyllage));
+        Assert.Equal("Arène de Relifac-le-Haut", cyllage[^1]);
+        // Des natures, pas des sous-lieux : les Méga-Gemmes, les champions, les heures, les prix
+        foreach (var kind in new[] { "20h-21h, Méga-Gemme", "Champion", "Championne", "4h-11h", "Prof. Platane ou Joyau d'Illumis, Méga-Gemme" })
+            Assert.Equal((null, kind), CompletionMaps.SplitDetail(kind));
+        Assert.Equal(("Boutique", "50 000 P"), CompletionMaps.SplitDetail("Boutique, 50 000 P"));
+        Assert.Equal(("Maison de Combat", "48 PCo"), CompletionMaps.SplitDetail("Maison de Combat, 48 PCo"));
+        // La nature la plus longue : l'heure avec la Méga-Gemme
+        Assert.Equal(("Arène", "20h-21h, Méga-Gemme"), CompletionMaps.SplitDetail("Arène, 20h-21h, Méga-Gemme"));
+        Assert.Equal(("Tour Radio, 2e étage", "caché"), CompletionMaps.SplitDetail("Tour Radio, 2e étage, caché"));
     }
 
     [Fact]
@@ -403,7 +462,9 @@ public sealed class CompletionMapTests
         Assert.Same(CompletionMaps.WhiteUnova, Assert.Single(CompletionMaps.For(LivingDexGame.White)));
         Assert.Same(CompletionMaps.Unova2, Assert.Single(CompletionMaps.For(LivingDexGame.Black2)));
         Assert.Same(CompletionMaps.WhiteUnova2, Assert.Single(CompletionMaps.For(LivingDexGame.White2)));
-        Assert.Empty(CompletionMaps.For(LivingDexGame.X));
+        Assert.Same(CompletionMaps.Kalos, Assert.Single(CompletionMaps.For(LivingDexGame.X)));
+        Assert.Same(CompletionMaps.Kalos, Assert.Single(CompletionMaps.For(LivingDexGame.Y)));
+        Assert.Empty(CompletionMaps.For(LivingDexGame.OmegaRuby));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
     }
@@ -512,12 +573,18 @@ public sealed class CompletionMapTests
                 {
                     reached++;
                     var off = b[2] > b[3] ? b[1] + b[3] / 2 - cy : b[0] + b[2] / 2 - cx;
-                    Assert.True(Math.Abs(off) < 1e-9, $"{route.Zone} arrive à {off:0.##} case du milieu de {town.Zone}");
+                    Assert.True(Math.Abs(Math.Abs(off) - Beside(town.Zone, route.Zone)) < 1e-9, $"{route.Zone} arrive à {off:0.##} case du milieu de {town.Zone}");
                 }
         }
         // Les Îles Sevii ont peu de chemins, l'Île 4 aucun
         Assert.True(reached >= (name == nameof(CompletionMaps.Sevii) ? 10 : 20), $"{reached} routes arrivent à une ville");
     }
+
+    /// <summary>
+    /// Écart voulu entre une route et le milieu du carré de sa ville : aucun, sauf à Illumis (cinq routes, choix de
+    /// l'utilisateur), où les Routes 5 et 13 arrivent sur la moitié basse et la moitié haute de son côté gauche.
+    /// </summary>
+    private static double Beside(string town, string route) => town == "Illumis" && route is "Route 5" or "Route 13" ? 0.5 : 0;
 
     /// <summary>Bouts de route qui ne mènent à rien sur la carte, carte par carte.</summary>
     private static readonly Dictionary<string, string[]> DeadEnds = new()
@@ -540,6 +607,7 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.WhiteUnova)] = ["Route 18"],
         [nameof(CompletionMaps.Unova2)] = ["Route 18"],
         [nameof(CompletionMaps.WhiteUnova2)] = ["Route 18"],
+        [nameof(CompletionMaps.Kalos)] = [],
     };
 
     [Theory]
@@ -672,6 +740,13 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.WhiteUnova)] = UnovaSpots(),
         [nameof(CompletionMaps.Unova2)] = Unova2Spots(),
         [nameof(CompletionMaps.WhiteUnova2)] = Unova2Spots(),
+        [nameof(CompletionMaps.Kalos)] = new()
+        {
+            ["Forêt de Neuvartault"] = "Route 2", ["Palais Chaydeuvre"] = "Route 6", ["Cave Connecterre"] = "Route 7",
+            ["Grotte Étincelante"] = "Route 9", ["Grotte Miroitante"] = "Route 11", ["Centrale de Kalos"] = "Route 13",
+            ["Hôtel Désolation"] = "Route 16", ["Caverne Gelée"] = "Route 17", ["Grotte Coda"] = "Route 18",
+            ["Village Pokémon"] = "Route 20", ["Chambre Néant"] = "Route 22", ["Usine de Poké Balls"] = null, ["Baie Azur"] = null,
+        },
     };
 
     /// <summary>

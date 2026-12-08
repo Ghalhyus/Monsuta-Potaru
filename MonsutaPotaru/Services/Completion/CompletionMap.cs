@@ -74,7 +74,8 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 /// <summary>
 /// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis,
 /// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh de Diamant, Perle et Platine ;
-/// Johto et Kanto de HeartGold et SoulSilver ; Unys de Noire et Blanche, de Noire 2 et Blanche 2) : chaque lieu des
+/// Johto et Kanto de HeartGold et SoulSilver ; Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y) :
+/// chaque lieu des
 /// tables colorié selon son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui
 /// n'a pas de lieu).
 /// </summary>
@@ -1618,11 +1619,185 @@ public static partial class CompletionMaps
     /// <summary>Unys de Blanche 2 : le même dessin que <see cref="Unova2"/>, la Forêt Blanche à la place de Ville Noire.</summary>
     public static readonly CompletionMap WhiteUnova2 = Unova2 with { Zones = Black2White2Zones(ForetBlanche) };
 
+    private const string Neuvartault = "Neuvartault", Illumis = "Illumis", FortVanitas = "Fort-Vanitas";
+    private const string Relifac = "Relifac-le-Haut", RocheSurGliffe = "Roche-sur-Gliffe", Yantreizh = "Yantreizh";
+    private const string PortTemperes = "Port Tempères", Romant = "Romant-sous-Bois", Flusselles = "Flusselles";
+    private const string Auffrac = "Auffrac-les-Congères", Batisques = "Batisques", VillagePokemon = "Village Pokémon";
+
+    /// <summary>
+    /// Contour de Kalos de X et Y : le fond de la carte du jeu (320 × 210 pixels, cases de 10 pixels), lu dans la ROM de X
+    /// de l'utilisateur par <c>outils/completion_xy_carte.py</c> (pas de désassemblage pour X / Y) ; côte lissée comme celle
+    /// d'Unys, sans rivières (la carte du jeu n'a que des ruisseaux d'un pixel).
+    /// </summary>
+    private static readonly string[] KalosLand =
+    [
+        // Généré par outils/completion_xy_carte.py : Kalos, puis l'île du sud-est.
+        "M 15.7 -0.8 L 15.644 -0.125 L 15.6 0.212 L 15.55 0.438 L 15.488 0.625 L 15.412 0.775 L 15.344 0.894 " +
+        "L 15.281 0.981 L 15.225 1.038 L 15.175 1.062 L 15.131 1.106 L 15.094 1.169 L 15.062 1.25 L 15.037 " +
+        "1.35 L 14.969 1.462 L 14.856 1.587 L 14.7 1.725 L 14.5 1.875 L 14.35 2.013 L 14.25 2.138 L 14.2 2.25 " +
+        "L 14.2 2.35 L 14.238 2.462 L 14.312 2.587 L 14.425 2.725 L 14.575 2.875 L 14.681 3.025 L 14.744 " +
+        "3.175 L 14.762 3.325 L 14.738 3.475 L 14.656 3.619 L 14.519 3.756 L 14.325 3.888 L 14.075 4.013 L " +
+        "13.863 4.106 L 13.688 4.169 L 13.55 4.2 L 13.45 4.2 L 13.363 4.213 L 13.287 4.237 L 13.225 4.275 L " +
+        "13.175 4.325 L 13.1 4.362 L 13 4.388 L 12.875 4.4 L 12.725 4.4 L 12.55 4.431 L 12.35 4.494 L 12.125 " +
+        "4.588 L 11.875 4.713 L 11.669 4.831 L 11.506 4.944 L 11.387 5.05 L 11.312 5.15 L 11.244 5.281 L " +
+        "11.181 5.444 L 11.125 5.638 L 11.075 5.862 L 11.05 6.044 L 11.05 6.181 L 11.075 6.275 L 11.125 6.325 " +
+        "L 11.2 6.369 L 11.3 6.406 L 11.425 6.438 L 11.575 6.463 L 11.731 6.519 L 11.894 6.606 L 12.062 6.725 " +
+        "L 12.238 6.875 L 12.363 7.062 L 12.438 7.287 L 12.463 7.55 L 12.438 7.85 L 12.394 8.075 L 12.331 " +
+        "8.225 L 12.25 8.3 L 12.15 8.3 L 12.031 8.256 L 11.894 8.169 L 11.738 8.037 L 11.562 7.862 L 11.394 " +
+        "7.731 L 11.231 7.644 L 11.075 7.6 L 10.925 7.6 L 10.794 7.581 L 10.681 7.544 L 10.588 7.487 L 10.512 " +
+        "7.412 L 10.412 7.344 L 10.287 7.281 L 10.137 7.225 L 9.963 7.175 L 9.825 7.119 L 9.725 7.056 L 9.662 " +
+        "6.987 L 9.637 6.912 L 9.6 6.844 L 9.55 6.781 L 9.488 6.725 L 9.412 6.675 L 9.331 6.65 L 9.244 6.65 L " +
+        "9.15 6.675 L 9.05 6.725 L 8.938 6.763 L 8.812 6.787 L 8.675 6.8 L 8.525 6.8 L 8.4 6.794 L 8.3 6.781 " +
+        "L 8.225 6.763 L 8.175 6.737 L 8.125 6.681 L 8.075 6.594 L 8.025 6.475 L 7.975 6.325 L 7.881 6.213 L " +
+        "7.744 6.138 L 7.562 6.1 L 7.338 6.1 L 7.138 6.062 L 6.963 5.987 L 6.812 5.875 L 6.688 5.725 L 6.569 " +
+        "5.6 L 6.456 5.5 L 6.35 5.425 L 6.25 5.375 L 6.131 5.338 L 5.994 5.312 L 5.838 5.3 L 5.662 5.3 L " +
+        "5.506 5.312 L 5.369 5.338 L 5.25 5.375 L 5.15 5.425 L 5.062 5.531 L 4.987 5.694 L 4.925 5.912 L " +
+        "4.875 6.188 L 4.862 6.4 L 4.888 6.55 L 4.95 6.638 L 5.05 6.662 L 5.15 6.669 L 5.25 6.656 L 5.35 " +
+        "6.625 L 5.45 6.575 L 5.581 6.544 L 5.744 6.531 L 5.938 6.537 L 6.162 6.562 L 6.35 6.594 L 6.5 6.631 " +
+        "L 6.612 6.675 L 6.688 6.725 L 6.744 6.781 L 6.781 6.844 L 6.8 6.912 L 6.8 6.987 L 6.769 7.056 L " +
+        "6.706 7.119 L 6.612 7.175 L 6.487 7.225 L 6.394 7.312 L 6.331 7.438 L 6.3 7.6 L 6.3 7.8 L 6.287 " +
+        "7.963 L 6.263 8.088 L 6.225 8.175 L 6.175 8.225 L 6.106 8.269 L 6.019 8.306 L 5.912 8.338 L 5.787 " +
+        "8.363 L 5.669 8.4 L 5.556 8.45 L 5.45 8.512 L 5.35 8.588 L 5.244 8.644 L 5.131 8.681 L 5.013 8.7 L " +
+        "4.888 8.7 L 4.713 8.613 L 4.487 8.438 L 4.213 8.175 L 3.888 7.825 L 3.625 7.556 L 3.425 7.369 L " +
+        "3.288 7.263 L 3.212 7.237 L 3.138 7.231 L 3.062 7.244 L 2.987 7.275 L 2.913 7.325 L 2.85 7.381 L 2.8 " +
+        "7.444 L 2.763 7.513 L 2.737 7.588 L 2.681 7.65 L 2.594 7.7 L 2.475 7.737 L 2.325 7.763 L 2.15 7.812 " +
+        "L 1.95 7.888 L 1.725 7.987 L 1.475 8.113 L 1.262 8.231 L 1.087 8.344 L 0.95 8.45 L 0.85 8.55 L 0.775 " +
+        "8.65 L 0.725 8.75 L 0.7 8.85 L 0.7 8.95 L 0.713 9.037 L 0.738 9.113 L 0.775 9.175 L 0.825 9.225 L " +
+        "0.856 9.3 L 0.869 9.4 L 0.863 9.525 L 0.838 9.675 L 0.838 9.825 L 0.863 9.975 L 0.912 10.125 L 0.988 " +
+        "10.275 L 1.069 10.412 L 1.156 10.537 L 1.25 10.65 L 1.35 10.75 L 1.469 10.838 L 1.606 10.912 L 1.762 " +
+        "10.975 L 1.938 11.025 L 2.119 11.012 L 2.306 10.938 L 2.5 10.8 L 2.7 10.6 L 2.844 10.419 L 2.931 " +
+        "10.256 L 2.962 10.113 L 2.938 9.988 L 2.888 9.863 L 2.812 9.738 L 2.712 9.613 L 2.587 9.488 L 2.5 " +
+        "9.369 L 2.45 9.256 L 2.438 9.15 L 2.462 9.05 L 2.519 8.944 L 2.606 8.831 L 2.725 8.713 L 2.875 8.588 " +
+        "L 3.038 8.5 L 3.212 8.45 L 3.4 8.438 L 3.6 8.463 L 3.781 8.519 L 3.944 8.606 L 4.088 8.725 L 4.213 " +
+        "8.875 L 4.3 9.05 L 4.35 9.25 L 4.362 9.475 L 4.338 9.725 L 4.35 9.963 L 4.4 10.188 L 4.487 10.4 L " +
+        "4.612 10.6 L 4.713 10.781 L 4.787 10.944 L 4.838 11.088 L 4.862 11.213 L 4.938 11.356 L 5.062 11.519 " +
+        "L 5.237 11.7 L 5.463 11.9 L 5.65 12.1 L 5.8 12.3 L 5.912 12.5 L 5.987 12.7 L 6.094 12.881 L 6.231 " +
+        "13.044 L 6.4 13.188 L 6.6 13.312 L 6.781 13.469 L 6.944 13.656 L 7.088 13.875 L 7.213 14.125 L 7.306 " +
+        "14.331 L 7.369 14.494 L 7.4 14.613 L 7.4 14.688 L 7.419 14.756 L 7.456 14.819 L 7.513 14.875 L 7.588 " +
+        "14.925 L 7.669 14.963 L 7.756 14.988 L 7.85 15 L 7.95 15 L 8.037 15.012 L 8.113 15.037 L 8.175 " +
+        "15.075 L 8.225 15.125 L 8.3 15.162 L 8.4 15.188 L 8.525 15.2 L 8.675 15.2 L 8.806 15.219 L 8.919 " +
+        "15.256 L 9.012 15.312 L 9.088 15.387 L 9.131 15.469 L 9.144 15.556 L 9.125 15.65 L 9.075 15.75 L " +
+        "9.006 15.831 L 8.919 15.894 L 8.812 15.938 L 8.688 15.963 L 8.588 16.05 L 8.512 16.2 L 8.463 16.413 " +
+        "L 8.438 16.688 L 8.369 16.981 L 8.256 17.294 L 8.1 17.625 L 7.9 17.975 L 7.756 18.288 L 7.669 18.562 " +
+        "L 7.638 18.8 L 7.662 19 L 7.731 19.15 L 7.844 19.25 L 8 19.3 L 8.2 19.3 L 8.387 19.294 L 8.562 " +
+        "19.281 L 8.725 19.262 L 8.875 19.238 L 9.012 19.238 L 9.137 19.262 L 9.25 19.312 L 9.35 19.387 L " +
+        "9.425 19.462 L 9.475 19.538 L 9.5 19.613 L 9.5 19.688 L 9.463 19.762 L 9.387 19.837 L 9.275 19.913 L " +
+        "9.125 19.988 L 9.006 20.056 L 8.919 20.119 L 8.863 20.175 L 8.838 20.225 L 8.819 20.288 L 8.806 " +
+        "20.363 L 8.8 20.45 L 8.8 20.55 L 8.787 20.637 L 8.762 20.712 L 8.725 20.775 L 8.675 20.825 L 8.637 " +
+        "20.919 L 8.6 21.125 L 8.6 21.8 L 32.8 21.8 L 32.8 -0.8 L 18.2 -0.8 L 18.2 -0.013 L 18.188 0.338 L " +
+        "18.163 0.512 L 18.125 0.6 L 18.075 0.6 L 18.012 0.569 L 17.938 0.506 L 17.85 0.412 L 17.75 0.287 L " +
+        "17.675 0.138 L 17.6 -0.125 L 17.6 -0.8 Z",
+        "M 3.688 10.713 L 3.575 10.669 L 3.475 10.656 L 3.388 10.675 L 3.312 10.725 L 3.256 10.781 L 3.219 " +
+        "10.844 L 3.2 10.912 L 3.2 10.988 L 3.181 11.069 L 3.144 11.156 L 3.087 11.25 L 3.013 11.35 L 2.956 " +
+        "11.45 L 2.919 11.55 L 2.9 11.65 L 2.9 11.75 L 2.944 11.856 L 3.031 11.969 L 3.163 12.088 L 3.337 " +
+        "12.213 L 3.494 12.306 L 3.631 12.369 L 3.75 12.4 L 3.85 12.4 L 3.938 12.35 L 4.013 12.25 L 4.075 " +
+        "12.1 L 4.125 11.9 L 4.15 11.706 L 4.15 11.519 L 4.125 11.338 L 4.075 11.162 L 4.006 11.012 L 3.919 " +
+        "10.887 L 3.812 10.787 Z",
+    ];
+
+    /// <summary>
+    /// Lieux de Kalos, à leur place de la carte du jeu (calque de la ROM, en cases). Les routes en bandes droites (les
+    /// diagonales du jeu deviennent des coudes) ; Illumis, au croisement de cinq routes, est un grand carré de 2 cases
+    /// (choix de l'utilisateur) : les Routes 5 et 13 arrivent sur la moitié basse et la moitié haute de son côté gauche. La
+    /// Route Victoire est un chemin sans numéro, de la jonction des Routes 21 et 22 à la Ligue (choix de l'utilisateur). La
+    /// Route 7 va jusqu'à Relifac-le-Haut, la Route 8 en descend vers Roche-sur-Gliffe. Sans route : Batisques (on y va en
+    /// TMV), l'Usine de Poké Balls et la Baie Azur (dans la mer).
+    /// </summary>
+    private static readonly CompletionMapZone[] KalosZones =
+    [
+        Route(1, V(20.7, 16.1, 17.5)),
+        Route(2, V(20.7, 13.36, 15.1)) with { LabelY = 14.75 }, // la Forêt de Neuvartault au-dessus
+        Route(3, V(20.7, 12.2, 13.2)),
+        Route(4, H(16 + Band, 20.7, 11.2), V(16, 9.1, 11.2 + E)),
+        Route(5, H(13.6, 14.4 + E, 11.6), V(14.4, 8.1 + Band, 11.6 + E), H(14.4 + Band, 15.5, 8.1)),
+        Route(6, H(9, 12.6 + E, 8.9), V(12.6, 8.9 + Band, 11.6)), // le Palais Chaydeuvre au bout
+        Route(7, H(6.25, 12.6, 11.6)),
+        Route(8, V(5.1, 12.75, 15.4 + E), H(5.1 + Band, 6.7, 15.4)),
+        Route(9, H(7.7, 11.9, 15.4)), // la Grotte Étincelante au bout
+        Route(10, H(2.4 + Band, 4.95, 11.6), V(2.4, 10.5, 11.6 + E)),
+        Route(11, V(2.4, 7.1 + Band, 9.5), H(2.4 + Band, 4.3, 7.1)),
+        Route(12, H(5.3, 10.5 + Band, 7.1), V(10.5, 6.8, 7.1 + E)),
+        Route(13, H(11.5, 13.5 + E, 5.8), V(13.5, 5.8 + Band, 7.1 + E), H(13.5 + Band, 15.5, 7.1)) with { LabelX = 13.35 }, // la Centrale à gauche
+        Route(14, V(16, 3, 7.1)),
+        Route(15, H(17, 21.5 + E, 2), V(21.5, 2 + Band, 5.8)),
+        Route(16, H(17.5, 21.5 + E, 7.6), V(21.5, 6.8, 7.6 + Band)) with { LabelX = 20.6 }, // l'Hôtel Désolation à gauche
+        Route(17, H(22.5, 27.6 + E, 5.8), V(27.6, 5.8 + Band, 7.5)),
+        Route(18, H(28.6, 31, 7.5), V(29.3, 7.5 + Band, 9.1)),
+        Route(19, V(29.3, 10.1, 11.2 + E), H(27.6, 29.3 + Band, 11.2)),
+        Route(20, V(26.6, 12.2, 16.1)), // le Village Pokémon au bout
+        Route(21, H(23 + E + Gap, 26.6, 11.2)),
+        Route(22, H(21.7, 23 + Band - Gap, 11.2), V(21.9, 11.2 + Band, 13.25)) with { LabelX = 22.37, LabelY = 11.7 }, // la Chambre Néant au bout de sa branche
+        Trail(RouteVictoire, V(23, 9.7, 11.2 + E)),
+        Town("Bourg Croquis", 20.7, 17.5, 1, Side.Right),
+        Town("Quarellis", 20.7, 15.1, 1, Side.Right),
+        Town(Neuvartault, 20.7, 11.2, 1, Side.Above),
+        Town(Illumis, 16, 7.6, 2, Side.AboveRight),
+        Town(FortVanitas, 12.6, 11.6, 1, Side.Below),
+        Town(Relifac, 5.1, 11.6, 1.3, Side.Above),
+        Town(RocheSurGliffe, 6.7, 15.4, 1, Side.Below),
+        Town("Cromlac'h", 2.4, 9.5, 1, Side.Right),
+        Town(Yantreizh, 4.3, 7.1, 1, Side.Above),
+        Town(PortTemperes, 10.5, 5.8, 1, Side.Above),
+        Town(Romant, 16, 2, 1, Side.Left),
+        Town("La Frescale", 21.5, 5.8, 1, Side.Left),
+        Town(Flusselles, 27.6, 7.5, 1, Side.Left),
+        Town("Mozheim", 29.3, 9.1, 1, Side.Right),
+        Town(Auffrac, 26.6, 11.2, 1, Side.Above),
+        Town(Ligue, 23, 8.7, 1, Side.Left), // la Route 16 au-dessus, la Route Victoire en dessous
+        Town(Batisques, 23.5, 18.9, 1, Side.Right),
+        Spot("Forêt de Neuvartault", 21.2, 14, Side.Left),
+        Spot("Palais Chaydeuvre", 9.4, 9.4, Side.Below),
+        Spot("Cave Connecterre", 7, 12.1, Side.Below, Start), // à droite du carré de Relifac-le-Haut
+        Spot("Grotte Étincelante", 11.5, 15.9, Side.Below),
+        Spot("Grotte Miroitante", 3.45, 7.6, Side.Below, End), // à gauche du carré de Yantreizh
+        Spot("Centrale de Kalos", 12.4, 6.3, Side.Below, Start), // à droite du carré de Port Tempères
+        Spot("Hôtel Désolation", 19.4, 8.1, Side.Below),
+        Spot("Caverne Gelée", 23.4, 6.3, Side.Below, Start), // à droite du carré de La Frescale
+        Spot("Grotte Coda", 30.6, 8, Side.Below),
+        Spot(VillagePokemon, 27.1, 15.7, Side.Left),
+        Spot("Chambre Néant", 22.4, 12.85, Side.Right),
+        Spot("Usine de Poké Balls", 16.5, 1.1, Side.Right), // sans route
+        Spot("Baie Azur", 8, 3.8, Side.Below), // dans la mer
+    ];
+
+    /// <summary>
+    /// Kalos de X et Y : la carte du jeu (même dessin pour les deux versions, mêmes lieux), montrée en entier (32 × 21
+    /// cases). Dans un lieu : les arènes, les bâtiments et donjons des villes dans leur ville (le labo, la gare du TMV, les
+    /// Labos Lysandre et le Repaire Team Flare à Illumis ; la Tour Maîtrise à Yantreizh…), la Grotte Inconnue au Village
+    /// Pokémon, le Château de Combat sur la Route 7, la Maison de Combat à Batisques. Sur aucune carte (choix de
+    /// l'utilisateur ; seulement dans toute la partie) : « Kalos » (errants, distributions), les Hôtels de Kalos et le Super
+    /// Training.
+    /// </summary>
+    public static readonly CompletionMap Kalos = new("Kalos", 0, 0, 32, 21, KalosLand, KalosZones,
+        [
+            ("Arène de Neuvartault", Neuvartault),
+            ("Illumis (labo)", Illumis),
+            ("Labo Platane", Illumis),
+            ("Gare du TMV (Illumis)", Illumis),
+            ("Labos Lysandre", Illumis),
+            ("Repaire Team Flare", Illumis),
+            ("Fort de Vanitas", FortVanitas),
+            ("Arène de Relifac-le-Haut", Relifac),
+            ("Porte de R. s/Gliffe", RocheSurGliffe),
+            ("Arène de Yantreizh", Yantreizh),
+            ("Tour Maîtrise", Yantreizh),
+            ("Arène de Port Tempères", PortTemperes),
+            ("Porte de P. Tempères", PortTemperes),
+            ("Arène de Romant-sous-Bois", Romant),
+            ("Arène de Flusselles", Flusselles),
+            ("Flusselles (cadran solaire)", Flusselles),
+            ("Arène d'Auffrac-les-Congères", Auffrac),
+            ("Maison de Combat", Batisques),
+            ("Château de Combat", "Route 7"),
+            ("Grotte Inconnue", VillagePokemon),
+        ]);
+
     /// <summary>
     /// Cartes du jeu, dans l'ordre des boutons : Kanto pour Rouge, Bleu et Jaune ; Johto puis Kanto pour Or, Argent et
     /// Cristal ; Hoenn pour Rubis, Saphir et Émeraude (deux versions) ; Kanto puis les Îles Sevii pour Rouge Feu et Vert
     /// Feuille ; Sinnoh pour Diamant, Perle et Platine (deux versions) ; Johto puis Kanto pour HeartGold et SoulSilver ;
-    /// Unys pour Noire et Blanche, et pour Noire 2 et Blanche 2 (deux versions chacun) ; aucune pour les autres.
+    /// Unys pour Noire et Blanche, et pour Noire 2 et Blanche 2 (deux versions chacun) ; Kalos pour X et Y ; aucune pour les
+    /// autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -1638,6 +1813,7 @@ public static partial class CompletionMaps
         LivingDexGame.White => [WhiteUnova],
         LivingDexGame.Black2 => [Unova2],
         LivingDexGame.White2 => [WhiteUnova2],
+        LivingDexGame.X or LivingDexGame.Y => [Kalos],
         _ => [],
     };
 
@@ -1699,7 +1875,9 @@ public static partial class CompletionMaps
     /// les billets des distributions, les épreuves de la Maison des Pièges, le Magicarpe acheté et le Vieil Ambre de Rouge
     /// Feu et Vert Feuille ; 4e génération : les errants, ce qui vient après la Ligue, les œufs donnés par Armand et
     /// Cynthia, la Clé de Voûte, la Gracidée, l'Orbe Platiné, Regigigas, les distributions de Platine ; HeartGold et
-    /// SoulSilver : les personnages qui donnent ou échangent, le Pokémon prêté, les orbes, Arceus).
+    /// SoulSilver : les personnages qui donnent ou échangent, le Pokémon prêté, les orbes, Arceus ; X et Y : les
+    /// Méga-Gemmes (« 20h-21h » : l'heure où elles brillent), les champions qui donnent une CT, les heures du cadran
+    /// solaire de Flusselles, les prix de la boutique et de la Maison de Combat).
     /// </summary>
     private static readonly HashSet<string> Kinds = ["caché", "cachés", "cadeau", "échange", "au choix", "premier combat",
         "second combat", "œuf", "distribution", "le vendredi", "chromatique", "errant dans Johto", "GS Ball",
@@ -1712,18 +1890,25 @@ public static partial class CompletionMaps
         "avec Arceus", "échange, Jasmine", "échange, Major Bob", "échange, Pierre", "échange, Pierre Rochard",
         "œuf, Centre Pokémon", "œuf, assistant du Prof. Orme",
         "Pass Liberté", "Bonbon Rage", "déguisé en objet", "achat", "parure", "Goyah, chromatique", "Sage Carmine", "le lundi",
-        "le jeudi", "fossile, Aloé"];
+        "le jeudi", "fossile, Aloé",
+        "Méga-Gemme", "20h-21h, Méga-Gemme", "rival, Méga-Gemme", "avec Lucario, Méga-Gemme", "distribution, Méga-Gemme",
+        "Prof. Platane ou Joyau d'Illumis, Méga-Gemme", "Tarsal de Dianthéa, Méga-Gemme", "Champion", "Championne",
+        "4h-11h", "11h-18h", "18h-20h", "20h-4h", "starter de Kanto", "errant, selon le starter", "Cornélia",
+        "échange (Montagnard)", "échange (Soubrette)",
+        .. new[] { 10, 30, 50, 70, 80, 90 }.Select(n => $"{n} 000 P"), .. new[] { 16, 24, 32, 48 }.Select(n => $"{n} PCo")];
 
     /// <summary>
     /// Sous-lieu et nature d'une précision : « sous-sol 2, caché » → (sous-sol 2, caché) ; « cadeau » → (rien, cadeau) ;
-    /// « Arène » → (Arène, rien).
+    /// « Arène » → (Arène, rien) ; la nature la plus longue : « Arène, 20h-21h, Méga-Gemme » → (Arène, 20h-21h, Méga-Gemme).
     /// </summary>
     internal static (string? Place, string? Kind) SplitDetail(string? detail)
     {
         if (detail is null || Kinds.Contains(detail))
             return (null, detail);
-        var comma = detail.LastIndexOf(", ", StringComparison.Ordinal);
-        return comma >= 0 && Kinds.Contains(detail[(comma + 2)..]) ? (detail[..comma], detail[(comma + 2)..]) : (detail, null);
+        var comma = detail.IndexOf(", ", StringComparison.Ordinal);
+        while (comma >= 0 && !Kinds.Contains(detail[(comma + 2)..]))
+            comma = detail.IndexOf(", ", comma + 2, StringComparison.Ordinal);
+        return comma >= 0 ? (detail[..comma], detail[(comma + 2)..]) : (detail, null);
     }
 
     /// <summary>

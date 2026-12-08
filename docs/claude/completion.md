@@ -1116,6 +1116,45 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   théories `Maps_…` (les deux versions) ; pages : `Map_FifthGeneration_Unova2_…` (`noire-2.sav`). Vérifié dans le
   navigateur sur `noire-2.sav` (1 280 × 900 et 2 293 × 960) ; Blanche 2 seulement par les tests.
 
+## Carte de Kalos (X, Y, 2026-12-08)
+- **Une carte pour X et Y** : `CompletionMaps.Kalos` (« Kalos », `?carte=kalos`, « Carte de Kalos »), mêmes lieux dans
+  les deux versions (les tables de X et de Y ont les mêmes 74 lieux).
+- **Modèle : la carte du jeu, lue dans la ROM de X de l'utilisateur** (déchiffrée, hors dépôt, crédit dans le README) par
+  `outils/completion_xy_carte.py <ROM> [--lieux]`, avec `completion_gen6_rom.py` (`RomFS`, `garc`, `lz11`) : archive GARC
+  **a/0/6/9**, membre 0, une archive **darc** (noms en UTF-16) ; `townmap_bg1.bclim` = le fond, **320 × 210 pixels en
+  ETC1** (format 10 ; blocs de 4 × 4 pixels rangés par tuiles de 8 × 8 ; largeur, hauteur et format dans le bloc `imag`,
+  à la fin) ; `townmap_lower.bclyt` = le calque : chaque volet `bnd1` est un lieu ou un morceau de route, en (x, y) depuis
+  le centre, y vers le haut → pixel (x + 160, 105 − y). Les noms des volets sont des numéros en base 36 : les lieux ont
+  été reconnus d'après les routes que décrit Poképédia (icône de 12 × 12 : une ville ; 10 × 10 : un donjon). **Une case =
+  10 pixels** : carte montrée en entier, 32 × 21 cases.
+- **Côte** (`KalosLand`) : les routes et les icônes sont **peintes sur le fond** ; les pixels gris, sombres ou orange (et
+  2 pixels autour : sinon l'icône de la Baie Azur devenait un îlot) prennent l'avis de leurs voisins sûrs, de proche en
+  proche ; puis petites eaux fermées comblées et lissage d'Unys (`completion_bw_carte.py`). **Pas de rivières** : la carte
+  n'a que des ruisseaux d'un pixel, que la compression ETC1 casse en morceaux (les détecteurs prenaient aussi les ombres du
+  relief) ; l'utilisateur avait demandé « comme Unys », prévenu sur l'aperçu.
+- **Disposition** : lieux à leur place du calque, diagonales en coudes. **Illumis** (cinq routes) : un **grand carré de 2
+  cases** (choix de l'utilisateur) ; Routes 4 (bas), 14 (haut), 16 (droite) par le milieu, Routes 5 et 13 sur la moitié
+  basse et la moitié haute du côté gauche (exception du test « milieu du carré » : `Beside`). La Route 7 va de Fort-Vanitas
+  à Relifac-le-Haut, la Route 8 descend de Relifac à Roche-sur-Gliffe. **Route Victoire** : un chemin sans numéro de la
+  jonction des Routes 21 et 22 à la Ligue (choix de l'utilisateur). Gris : Bourg Croquis et la Route 1 (aucune étape).
+  Batisques (TMV) sans route.
+- **Pastilles** : Forêt de Neuvartault (Route 2), Palais Chaydeuvre (bout de la 6), Cave Connecterre (7), Grotte
+  Étincelante (bout de la 9), Grotte Miroitante (11), Centrale de Kalos (13, posée sur la route), Hôtel Désolation (16),
+  Caverne Gelée (17), Grotte Coda (18), Village Pokémon (bout de la 20), Chambre Néant (bout d'une branche de la 22) ;
+  sans route : Usine de Poké Balls, Baie Azur (dans la mer). **Dans un lieu** : les « Arène de … » dans leur ville ; le
+  labo, le Labo Platane, la gare du TMV, les Labos Lysandre et le Repaire Team Flare à Illumis ; Tour Maîtrise
+  (Yantreizh), Fort de Vanitas, les portes de Roche-sur-Gliffe et de Port Tempères, le cadran solaire (Flusselles), Grotte
+  Inconnue (Village Pokémon), Château de Combat (Route 7), Maison de Combat (Batisques). **Sur aucune carte** (choix de
+  l'utilisateur, seulement dans « Toute la partie ») : « Kalos » (errants, distributions), Hôtels de Kalos, Super Training.
+- **Natures** ajoutées à `Kinds` : Méga-Gemme (seule, avec l'heure « 20h-21h » ou la personne : rival, Lucario, Prof.
+  Platane ou Joyau d'Illumis, Tarsal de Dianthéa, distribution), Champion / Championne (CT données), les heures du cadran
+  (4h-11h…), starter de Kanto, Cornélia, les prix (« 10 000 P », « 48 PCo »). `SplitDetail` prend maintenant **la nature
+  la plus longue** (première virgule dont la suite est une nature) : « Arène, 20h-21h, Méga-Gemme » → (Arène, 20h-21h,
+  Méga-Gemme).
+- Tests : `Kalos_HasEveryPlaceOfTheTable_ButKalosTheHotelsAndSuperTraining` (X et Y), `ZoneSteps_OfX_…`, `Title_…`,
+  `For_…`, les théories `Maps_…` ; pages : `Map_SixthGeneration_Kalos_PlacesInsideIllumis` (`y.sav`). Vérifié dans le
+  navigateur sur `y.sav` (1 280 × 900 et 2 293 × 960).
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1355,7 +1394,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   **Johto et Kanto** pour HeartGold et SoulSilver (deux boutons, d'après la carte du Pokématos) ; **Unys** pour Noire et
   Blanche, et pour Noire 2 et Blanche 2 (une carte par paire, deux versions chacune : Ville Noire ou Forêt Blanche au même
   carré ; « Carte d'Unys », `?carte=unys` ; ponts et Forêt d'Empoigne en chemins sans numéro ; en Noire 2 / Blanche 2, les
-  médailles sur aucune carte) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  médailles sur aucune carte) ; **Kalos** pour X et Y (une carte, mêmes lieux ; Illumis en grand carré de 2 cases ; la
+  Route Victoire, un chemin sans numéro ; « Kalos », les Hôtels de Kalos et le Super Training sur aucune carte) ; aussi chez
+  les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,

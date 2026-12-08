@@ -99,7 +99,12 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    recherche à l'aveugle dans les écrans de la ROM. L'utilisateur a demandé une côte **lissée** (pas de dents de scie) et
    des rivières un peu plus larges ; **chaque route doit arriver à une ville** (pas seulement à une pastille), et une route
    part du côté de la ville où elle part dans le jeu. Un lieu des tables qui n'est pas un endroit (les médailles de Noir 2 /
-   Blanc 2) : demander s'il va hors carte. Bulbapedia refuse les lectures automatiques : Poképédia pour savoir ce qu'un
+   Blanc 2) : demander s'il va hors carte.
+   **X / Y** (Kalos, 2026-12-08) : carte de la 3DS dans la ROM déchiffrée de l'utilisateur (GARC a/0/6/9, darc,
+   `townmap_bg1.bclim` en ETC1 de 320 × 210 ; place des lieux et des routes : volets `bnd1` de `townmap_lower.bclyt`, noms en
+   base 36 à reconnaître d'après Poképédia) ; `outils/completion_xy_carte.py` (fiche, « Carte de Kalos »). Routes et icônes
+   y sont peintes sur le fond : les deviner d'après les voisins. Une ville où arrivent cinq routes : grand carré de 2 cases
+   (exception `Beside` du test « milieu du carré »). Bulbapedia refuse les lectures automatiques : Poképédia pour savoir ce qu'un
    lieu relie.
    Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
    disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :
