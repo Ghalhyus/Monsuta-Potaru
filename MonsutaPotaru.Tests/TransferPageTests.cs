@@ -9,7 +9,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Page « Transfert », transfert entre générations : choix d'une sauvegarde cible à la place du stockage interne (Écarlate
-/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e et la 7e depuis Noire et Noire 2), Pokémon glissés ou « Transférer (N) »,
+/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e, la 7e et la 8e depuis Noire et Noire 2), Pokémon glissés ou « Transférer (N) »,
 /// Pokémon grisés, confirmation (avertissement d'une arrivée illégale vers Let's Go), validation qui réécrit les deux
 /// sauvegardes. Sauvegardes fabriquées ou vraies : <see cref="SwitchSaves"/>.
 /// </summary>
@@ -274,9 +274,9 @@ public sealed class TransferPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task FromBlack_SixthAndSeventhGenerationTargets_ItemKept_RewritesBothSaves()
+    public async Task FromBlack_SixthToEighthGenerationTargets_ItemKept_RewritesBothSaves()
     {
-        // Noire (5G) : la 6e et la 7e génération, comme par Poké Transporter ; objet tenu gardé (choix de l'utilisateur).
+        // Noire (5G) : la 6e, la 7e et la 8e génération, comme par Poké Transporter ; objet tenu gardé (choix de l'utilisateur).
         const ushort patrat = 504;
         const int leftovers = 234;
         var black = SwitchSaves.Black();
@@ -290,17 +290,19 @@ public sealed class TransferPageTests : PageTestContext
         Assert.True((await StoredSaves.AddAsync("sacha", "ro.sav", SwitchSaves.OmegaRuby().Write().ToArray())).Ok);
         Assert.True((await StoredSaves.AddAsync("sacha", "us.sav", SwitchSaves.UltraSun().Write().ToArray())).Ok);
         Assert.True((await StoredSaves.AddAsync("sacha", "epee.sav", SwitchSaves.File(SwitchSaves.Sword()))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "ecarlate.sav", SwitchSaves.File(SwitchSaves.Scarlet()))).Ok);
         var cut = Render<Bank>();
         await Choose(cut, "noir.sav");
         cut.WaitForText("Sauvegarde ouverte : Noire");
 
-        // Ni Noire 2 (même génération) ni Épée (pas encore) : les jeux de la 6e et de la 7e génération.
+        // Ni Noire 2 (même génération) ni Écarlate (pas encore) : les jeux de la 6e à la 8e génération.
         var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
-        Assert.Equal(4, options.Count);
+        Assert.Equal(5, options.Count);
         Assert.Equal("Stockage interne", options[0]);
         Assert.Matches(@"^Y — .+ · y\.sav \(5G → 6G\)$", options[1]);
         Assert.Matches(@"^Rubis Oméga — .+ · ro\.sav \(5G → 6G\)$", options[2]);
         Assert.Equal("Ultra-Soleil — Cayt · us.sav (5G → 7G)", options[3]);
+        Assert.Equal("Épée — Ghal · epee.sav (5G → 8G)", options[4]);
 
         var targetId = Db.StoredSaveId("sacha", "y.sav");
         await ChooseTarget(cut, targetId);

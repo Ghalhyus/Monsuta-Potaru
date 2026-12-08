@@ -35,7 +35,8 @@ Pour les sacs, objets et CT : `inventaire.md`.
 - **5G → 6G** (2026-12-07) : PK5 → PK6 **retire toujours l'objet tenu** (comme le vrai Poké Transporter, qui le renvoie au
   sac) mais garde les attaques ; le Pokémon reste légal, objet remis compris (les 147 Pokémon de `noir.sav` et
   `noire-2.sav`, vers Y et Rubis Oméga). `GenerationTransfer.Complete` remet l'objet (choix de l'utilisateur). De même
-  PK5 → PK7 (2026-12-08, vers Ultra-Soleil) ; PK5 → PB7 (Let's Go) se comporte comme PK6 → PB7 (ci-dessous).
+  PK5 → PK7 (2026-12-08, vers Ultra-Soleil) ; PK5 → PB7 (Let's Go) se comporte comme PK6 → PB7 (ci-dessous). PK5 → PK8,
+  PB8, PA8 (2026-12-08) : comme PK6 (traceur HOME posé par `GenerationTransfer`), espèce absente du jeu refusée.
 - **6G → 7G** (2026-12-07) : PK6 → PK7 garde l'objet et les attaques, et le Pokémon reste légal sans traceur (Pokémon
   Bank n'en met pas : PK7 n'est pas `IHomeTrack`). Un **Pikachu Cosplay** (formes 1 à 6 de Rubis Oméga / Saphir Alpha)
   fait répondre `IncompatibleForm` (en 7G, ces numéros sont les Pikachu à casquette) : `SaveSession.ConversionRefusal`

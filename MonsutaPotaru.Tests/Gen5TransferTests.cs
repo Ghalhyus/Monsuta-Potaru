@@ -8,9 +8,11 @@ namespace MonsutaPotaru.Tests;
 /// la 7e (Soleil / Lune / Ultra), comme par Poké Transporter et Pokémon Bank : pas de traceur HOME, attaques gardées, et
 /// <b>objet tenu gardé</b> (choix de l'utilisateur, le vrai Poké Transporter le renvoie au sac ; la conversion de PKHeX le
 /// retire toujours). Vers Let's Go (choix de l'utilisateur, aucun vrai jeu ne le fait) : seules les espèces de Let's Go,
-/// illégales à l'arrivée, objet rendu au sac, attaques que l'espèce apprend dans Let's Go.
+/// illégales à l'arrivée, objet rendu au sac, attaques que l'espèce apprend dans Let's Go. Vers la 8e (Épée, Diamant
+/// Étincelant, Légendes Arceus), comme par Pokémon Bank puis HOME : traceur HOME, objet gardé ou rendu au sac, attaques
+/// interdites retirées, espèces absentes grisées.
 /// Vraies sauvegardes de l'utilisateur : <c>noir.sav</c>, <c>noire-2.sav</c> (sources, Pokémon tous légaux), <c>y.sav</c>,
-/// <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c> (cibles) ; Let's Go fabriquée (<see cref="SwitchSaves.LetsGo"/>).
+/// <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c> (cibles) ; sauvegardes fabriquées (<see cref="SwitchSaves"/>).
 /// </summary>
 public sealed class Gen5TransferTests
 {
@@ -26,6 +28,9 @@ public sealed class Gen5TransferTests
         "Y" => SwitchSaves.Y(),
         "Rubis Oméga" => SwitchSaves.OmegaRuby(),
         "Let's Go" => SwitchSaves.LetsGo(),
+        "Épée" => SwitchSaves.Sword(),
+        "Diamant Étincelant" => SwitchSaves.BrilliantDiamond(),
+        "Légendes Arceus" => SwitchSaves.Arceus(),
         _ => SwitchSaves.UltraSun(),
     };
 
@@ -59,12 +64,13 @@ public sealed class Gen5TransferTests
     [Theory]
     [InlineData("Noire")]
     [InlineData("Noire 2")]
-    public void TargetVersions_FromGen5_AreSixthAndSeventhGenerationGames(string game)
+    public void TargetVersions_FromGen5_AreSixthSeventhAndEighthGenerationGames(string game)
     {
         GameVersion[] expected =
         [
             GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
             GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE,
+            GameVersion.SW, GameVersion.SH, GameVersion.BD, GameVersion.SP, GameVersion.PLA,
         ];
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(Game(game)).Order());
@@ -74,19 +80,21 @@ public sealed class Gen5TransferTests
     }
 
     [Fact]
-    public void OpenTarget_FromBlack_SixthAndSeventhGenerationsOnly()
+    public void OpenTarget_FromBlack_SixthToEighthGenerationsOnly()
     {
         var session = new SaveSession();
         Assert.True(session.TryLoad(SwitchSaves.File(SwitchSaves.Black()), "noir", out var error), error);
 
-        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Sword()), "epee", out error));
-        Assert.Equal("Le transfert de Noire vers Épée n'est pas encore possible.", error);
+        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Scarlet()), "ecarlate", out error));
+        Assert.Equal("Le transfert de Noire vers Écarlate n'est pas encore possible.", error);
         Assert.False(session.OpenTarget(3, 1, SwitchSaves.File(SwitchSaves.Black2()), "n2", out error));
         Assert.True(session.OpenTarget(4, 1, SwitchSaves.File(SwitchSaves.Y()), "y", out error), error);
         Assert.True(session.CloseTarget());
         Assert.True(session.OpenTarget(5, 1, SwitchSaves.File(SwitchSaves.UltraSun()), "us", out error), error);
         Assert.True(session.CloseTarget());
         Assert.True(session.OpenTarget(6, 1, SwitchSaves.File(SwitchSaves.LetsGo()), "lgpe", out error), error);
+        Assert.True(session.CloseTarget());
+        Assert.True(session.OpenTarget(7, 1, SwitchSaves.File(SwitchSaves.Sword()), "epee", out error), error);
     }
 
     // ---------- Retrait du stockage interne, Échange interne ----------
@@ -229,6 +237,97 @@ public sealed class Gen5TransferTests
             Assert.Equal(transfer.Original.HeldItem, transfer.ReturnedItem);
             Assert.NotEmpty(Moves(arrived)); // PKHeX n'en laisse aucune
             Assert.NotEmpty(SwitchSaves.Illegalities(arrived)); // Ball : aucun vrai jeu ne fait ce transfert
+        }
+    }
+
+    // ---------- Vers la 8e génération (Pokémon Bank puis HOME) ----------
+
+    /// <summary>Le premier Pokémon des boîtes de Noire 2 dont l'espèce existe dans Épée et qui tient un objet.</summary>
+    private static PKM HolderPresentInSword() =>
+        SwitchSaves.Black2().BoxData.First(p => p is { Species: not 0, HeldItem: not 0 } && PersonalTable.SWSH.IsPresentInGame(p.Species, p.Form));
+
+    [Fact]
+    public void Withdrawal_FromBlack2IntoSword_StaysLegal_WithHomeTrackerAndItem()
+    {
+        var pk = HolderPresentInSword();
+        var sword = SwitchSaves.Sword();
+
+        var converted = SaveSession.PrepareFor(sword, pk, out var error);
+        Assert.True(converted is not null, error);
+        sword.SetBoxSlotAtIndex(converted, 0, 0);
+
+        var arrived = sword.GetBoxSlotAtIndex(0, 0);
+        Assert.IsType<PK8>(arrived);
+        Assert.Equal(pk.Species, arrived.Species);
+        Assert.Equal(pk.HeldItem, arrived.HeldItem); // PKHeX seul le retire
+        Assert.NotEqual(0ul, ((IHomeTrack)arrived).Tracker);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+    }
+
+    [Fact]
+    public void InternalTrade_FromBlack2IntoSword_GetsTrackerAndItem()
+    {
+        var pk = HolderPresentInSword();
+
+        var converted = TradeService.ConvertFor(pk, SwitchSaves.Sword());
+
+        Assert.NotNull(converted);
+        Assert.Equal(pk.HeldItem, converted.HeldItem);
+        Assert.NotEqual(0ul, ((IHomeTrack)converted).Tracker);
+    }
+
+    [Fact]
+    public void Withdrawal_FromBlack2IntoArceus_RefusesHeldItem()
+    {
+        // Légendes Arceus n'a pas d'objet tenu : depuis le stockage interne, pas de sac de départ où le rendre.
+        var pk = SwitchSaves.Black2().BoxData.First(p => p.Species != 0 && PersonalTable.LA.IsPresentInGame(p.Species, p.Form));
+        pk.HeldItem = Leftovers;
+        pk.RefreshChecksum();
+
+        Assert.Null(SaveSession.PrepareFor(SwitchSaves.Arceus(), pk, out var error));
+        Assert.Equal("Objet tenu absent de ce jeu : Restes.", error);
+    }
+
+    [Theory]
+    [InlineData("Noire", "Épée")]
+    [InlineData("Noire 2", "Épée")]
+    [InlineData("Noire 2", "Diamant Étincelant")]
+    [InlineData("Noire", "Légendes Arceus")]
+    [InlineData("Noire 2", "Légendes Arceus")]
+    public void Transfer_EveryRealPokemonOfTheGame_ArrivesLegal_AbsentSpeciesGreyed(string from, string to)
+    {
+        var source = Game(from);
+        var target = Game(to);
+        var session = OpenPair(source, target);
+        int present = 0;
+        for (int box = 0; box < source.BoxCount; box++)
+        for (int slot = 0; slot < source.BoxSlotCount; slot++)
+        {
+            if (session.GetSlot(box, slot) is not { Species: not 0 } pk)
+                continue;
+            if (!target.Personal.IsPresentInGame(pk.Species, pk.Form))
+            {
+                Assert.Equal(SaveSession.SpeciesAbsentRefusal, session.TransferProblem(box, slot));
+                continue;
+            }
+            present++;
+            Assert.Null(session.TransferProblem(box, slot));
+            Assert.True(session.TryTransfer(box, slot, -1, -1, out var error), error);
+        }
+
+        var transfers = session.Target!.Transfers;
+        Assert.NotEqual(0, present);
+        Assert.Equal(present, transfers.Count);
+        Assert.True(SaveUtil.TryGetSaveFile(session.Target.Write(), out var reread));
+        foreach (var transfer in transfers)
+        {
+            var arrived = reread!.GetBoxSlotAtIndex(transfer.Box, transfer.Slot);
+            Assert.Equal(transfer.Original.Species, arrived.Species);
+            Assert.NotEqual(0ul, ((IHomeTrack)arrived).Tracker);
+            // L'objet tenu suit le Pokémon si le jeu le connaît (Épée, Diamant Étincelant), sinon il retourne au sac (Légendes Arceus).
+            Assert.Equal(transfer.Original.HeldItem, arrived.HeldItem + transfer.ReturnedItem);
+            Assert.NotEmpty(Moves(arrived));
+            Assert.Empty(SwitchSaves.Illegalities(arrived));
         }
     }
 }

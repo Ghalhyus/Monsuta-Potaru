@@ -142,15 +142,18 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   Noire 2, Blanche 2 ; cibles X, Y, Rubis Oméga, Saphir Alpha ; **objet tenu gardé** (choix de l'utilisateur : le vrai
   Poké Transporter le renvoie au sac) ; attaques : même règle ; œufs grisés. 5G → 6G commité le 2026-12-07, puis 5G → 7G
   (2026-12-08) : Soleil, Lune, Ultra-Soleil, Ultra-Lune **et Let's Go** (comme pour la 6G : aucun vrai jeu, illégaux à
-  l'arrivée, avertissement) ; mêmes règles.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen5 → Gen6, Gen7, Gen7b ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 et Gen7b →
+  l'arrivée, avertissement) ; mêmes règles. 5G → 7G commité le 2026-12-08, puis 5G → 8G (même jour) : les trois jeux de
+  8G, mêmes règles que 6G → 8G (traceur HOME, objet gardé ou rendu au sac, espèces absentes grisées).
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 et Gen7b →
   Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → Gen9 (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Une nouvelle
   paire : une ligne dans `Routes` (et `TargetGames` pour une nouvelle cible), puis ses tests.
 - **5G → 6G, comme Poké Transporter puis Pokémon Bank** : pas de traceur HOME (PK6 n'en a pas). La conversion de PKHeX
   retire l'objet tenu, `GenerationTransfer.Complete` le remet (tous les objets tenus de la 5G existent en 6G) ; attaques
   gardées (les CS comprises, comme le vrai Transporter). Les vrais Pokémon de Noire et Noire 2 arrivent tous légaux.
   **5G → 7G** : de même (PK5 → PK7, objet remis), tous légaux dans Ultra-Soleil. **Vers Let's Go** : comme depuis la 6G
-  (ci-dessous, `Unofficial` a les deux paires) ; seules 7 espèces de Noire 2 (aucune de Noire) y vont.
+  (ci-dessous, `Unofficial` a les deux paires) ; seules 7 espèces de Noire 2 (aucune de Noire) y vont. **5G → 8G** :
+  comme 6G → 8G (traceur HOME) ; toute espèce présente dans le jeu cible arrive légale (Épée : 67 de Noire, 47 de Noire 2 ;
+  Diamant Étincelant : 0 et 21, aucune espèce d'Unys ; Légendes Arceus : 1 et 11).
 - **6G → 7G, comme Pokémon Bank** : pas de traceur HOME (PK7 n'en a pas), PKHeX garde l'objet et les attaques ; le
   Pokémon reste légal. Pikachu Cosplay : `CosplayPikachuRefusal` (PKHeX répond `IncompatibleForm`, traduit par
   `SaveSession.ConversionRefusal`). **Vers Let's Go** (`GenerationTransfer.Unofficial`, `ArrivesIllegal`) : seules les
@@ -223,7 +226,8 @@ ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionne
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
 sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **5e génération**
 (Noire, Blanche, Noire 2, Blanche 2) vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha) et la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, comme par
-Poké Transporter et Pokémon Bank : sans traceur HOME, objet tenu gardé ; et Let's Go, comme depuis la 6e), depuis la **6e génération** (X, Y,
+Poké Transporter et Pokémon Bank : sans traceur HOME, objet tenu gardé ; et Let's Go, comme depuis la 6e), et vers la
+**8e** (comme ci-dessous pour la 6e), depuis la **6e génération** (X, Y,
 Rubis Oméga, Saphir Alpha) vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, comme par Pokémon Bank : sans
 traceur HOME ; et Let's Go, que le vrai jeu n'accepte pas : le Pokémon y arrive illégal, la confirmation le dit, il garde
 les attaques que son espèce apprend dans Let's Go ; Pikachu Cosplay refusé), vers la **8e** et vers **Écarlate / Violet**
