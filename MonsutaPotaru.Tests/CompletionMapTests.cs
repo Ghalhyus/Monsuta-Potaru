@@ -7,7 +7,7 @@ namespace MonsutaPotaru.Tests;
 /// <summary>
 /// Cartes des complétions : Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis, Saphir
 /// et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh ; Johto et Kanto de HeartGold et SoulSilver ;
-/// Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y. Lieux, formes, couleurs, étapes d'un lieu, adresses.
+/// Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y ; Hoenn de Rubis Oméga et Saphir Alpha. Lieux, formes, couleurs, étapes d'un lieu, adresses.
 /// </summary>
 public sealed class CompletionMapTests
 {
@@ -30,6 +30,8 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Unova2)] = CompletionMaps.Unova2,
         [nameof(CompletionMaps.WhiteUnova2)] = CompletionMaps.WhiteUnova2,
         [nameof(CompletionMaps.Kalos)] = CompletionMaps.Kalos,
+        [nameof(CompletionMaps.OmegaRubyHoenn)] = CompletionMaps.OmegaRubyHoenn,
+        [nameof(CompletionMaps.AlphaSapphireHoenn)] = CompletionMaps.AlphaSapphireHoenn,
     };
 
     public static TheoryData<string> MapNames => [.. Maps.Keys];
@@ -364,6 +366,58 @@ public sealed class CompletionMapTests
         Assert.Equal("Carte de Sinnoh", CompletionMaps.PlatinumSinnoh.Title);
         Assert.Equal("Carte d'Unys", CompletionMaps.WhiteUnova.Title); // élision devant une voyelle
         Assert.Equal("Carte de Kalos", CompletionMaps.Kalos.Title);
+        Assert.Equal("Carte de Hoenn", CompletionMaps.AlphaSapphireHoenn.Title);
+    }
+
+    [Theory]
+    [InlineData(nameof(Gen6CompletionData.OmegaRuby))]
+    [InlineData(nameof(Gen6CompletionData.AlphaSapphire))]
+    public void OrasHoenn_HasEveryPlaceOfTheTable_ButHoennSpaceTheSkyTrainingAndContests(string table)
+    {
+        var sapphire = table == nameof(Gen6CompletionData.AlphaSapphire);
+        var (rows, map) = sapphire ? (Gen6CompletionData.AlphaSapphire, CompletionMaps.AlphaSapphireHoenn) : (Gen6CompletionData.OmegaRuby, CompletionMaps.OmegaRubyHoenn);
+        var onMap = map.Zones.Select(z => z.Zone).ToList();
+        var inside = map.Inside.Select(i => i.Zone).ToList();
+        Assert.Equal(onMap.Count, onMap.Distinct().Count());
+        Assert.Empty(inside.Intersect(onMap));
+        Assert.All(map.Inside, i => Assert.Contains(i.Parent, onMap)); // dans un lieu de la carte
+        // Sur aucune carte (choix de l'utilisateur) : l'Épisode Delta et les distributions (« Hoenn »), l'Espace, le Grand
+        // Envol, le Super Training, les Salles Concours Live
+        Assert.Equal(["Espace", "Grand Envol", "Hoenn", "Salles Concours Live", "Super Training"],
+            rows.Select(r => r.Zone).Distinct().Except(onMap).Except(inside).Order(StringComparer.Ordinal));
+        // Sans objectif : Rosyères et le Chenal 122
+        Assert.Equal(["Chenal 122", "Rosyères"], onMap.Except(rows.Select(r => map.Parent(r.Zone))).Order(StringComparer.Ordinal));
+        // 17 villes (la Ligue Pokémon à part d'Éternara), Routes 101 à 134 (chenaux compris), la Route Victoire entre les deux
+        Assert.Equal(17, map.Zones.Count(z => z.Shape == CompletionMapShape.Town));
+        Assert.Equal(Enumerable.Range(101, 34), map.Zones.Where(z => z.Shape == CompletionMapShape.Route && z.Label.Length > 0).Select(z => int.Parse(z.Label, CultureInfo.InvariantCulture)).Order());
+        Assert.Equal(["Route Victoire"], map.Zones.Where(z => z.Shape == CompletionMapShape.Route && z.Label.Length == 0).Select(z => z.Zone));
+        // Les mirages en rangée, dans la mer
+        Assert.All(Mirages, m => Assert.Equal(21.6, map.Zones.Single(z => z.Zone == m).Points[1]));
+        // La planque de la version au Sentier Sinuroc, celle de l'histoire à Nénucrique
+        Assert.Equal("Sentier Sinuroc", map.Parent(sapphire ? "Planque Aqua" : "Planque Magma"));
+        Assert.Equal("Nénucrique", map.Parent("Planque Aqua/Magma"));
+        Assert.Equal("Atoll de Combat", map.Parent("Maison de Combat"));
+        Assert.Equal("Poivressel", map.Parent("Le Marina"));
+        // Même nom que la carte de Rubis, Saphir et Émeraude (?carte=hoenn), le dessin de la carte du PokéNav
+        Assert.Equal(("Hoenn", 0, 1, 34, 22), (map.Name, map.Left, map.Top, map.Width, map.Height));
+        Assert.Same(CompletionMaps.OmegaRubyHoenn.Land, map.Land);
+        Assert.NotEqual(CompletionMaps.Hoenn.Land, map.Land);
+    }
+
+    [Fact]
+    public void ZoneSteps_OfOmegaRuby_TheBuildingsOfSootopolis_TheKindsOfOras()
+    {
+        var steps = Gen6CompletionData.OmegaRuby.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)).ToList();
+        var map = CompletionMaps.OmegaRubyHoenn;
+        // Atalanopolis : la ville, puis son arène et la Grotte Origine, une catégorie chacune
+        var sootopolis = CompletionMaps.ZoneSteps(map, steps, "Atalanopolis").Select(s => s.Zone).Distinct().ToList();
+        Assert.Equal("Atalanopolis", sootopolis[0]);
+        Assert.Equal(["Arène d'Atalanopolis", "Grotte Origine"], sootopolis.Where(z => map.Inside.Any(i => i.Zone == z)));
+        // Des natures, pas des sous-lieux : les Méga-Gemmes données, les mirages, les Pokémon invisibles, les starters
+        foreach (var kind in new[] { "Pierre Rochard, 2e victoire, Méga-Gemme", "mirage", "invisible (pont)", "starter d'Unys", "Flûte Éon" })
+            Assert.Equal((null, kind), CompletionMaps.SplitDetail(kind));
+        Assert.Equal(("Piste Cyclable", "Méga-Gemme"), CompletionMaps.SplitDetail("Piste Cyclable, Méga-Gemme"));
+        Assert.Equal(("sous l'eau", "caché"), CompletionMaps.SplitDetail("sous l'eau, caché"));
     }
 
     [Theory]
@@ -464,7 +518,9 @@ public sealed class CompletionMapTests
         Assert.Same(CompletionMaps.WhiteUnova2, Assert.Single(CompletionMaps.For(LivingDexGame.White2)));
         Assert.Same(CompletionMaps.Kalos, Assert.Single(CompletionMaps.For(LivingDexGame.X)));
         Assert.Same(CompletionMaps.Kalos, Assert.Single(CompletionMaps.For(LivingDexGame.Y)));
-        Assert.Empty(CompletionMaps.For(LivingDexGame.OmegaRuby));
+        Assert.Same(CompletionMaps.OmegaRubyHoenn, Assert.Single(CompletionMaps.For(LivingDexGame.OmegaRuby)));
+        Assert.Same(CompletionMaps.AlphaSapphireHoenn, Assert.Single(CompletionMaps.For(LivingDexGame.AlphaSapphire)));
+        Assert.Empty(CompletionMaps.For(LivingDexGame.Sun));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
     }
@@ -608,6 +664,8 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Unova2)] = ["Route 18"],
         [nameof(CompletionMaps.WhiteUnova2)] = ["Route 18"],
         [nameof(CompletionMaps.Kalos)] = [],
+        [nameof(CompletionMaps.OmegaRubyHoenn)] = [],
+        [nameof(CompletionMaps.AlphaSapphireHoenn)] = [],
     };
 
     [Theory]
@@ -747,6 +805,8 @@ public sealed class CompletionMapTests
             ["Hôtel Désolation"] = "Route 16", ["Caverne Gelée"] = "Route 17", ["Grotte Coda"] = "Route 18",
             ["Village Pokémon"] = "Route 20", ["Chambre Néant"] = "Route 22", ["Usine de Poké Balls"] = null, ["Baie Azur"] = null,
         },
+        [nameof(CompletionMaps.OmegaRubyHoenn)] = OrasHoennSpots(),
+        [nameof(CompletionMaps.AlphaSapphireHoenn)] = OrasHoennSpots(),
     };
 
     /// <summary>
@@ -763,6 +823,34 @@ public sealed class CompletionMapTests
         ["Labo P2"] = "Chenal 17", ["Grotte Littorale"] = "Chenal 21", ["Manoir de l'Étrange"] = "Mont Renenvers",
         ["Chemin Enfoui"] = null, ["Baie Vaguelone"] = null, ["Frégate Plasma"] = null, ["Réserve Naturelle"] = null,
     };
+
+    /// <summary>
+    /// Pastilles de Hoenn de Rubis Oméga et Saphir Alpha. Sans route : l'Île du Sud et l'Atoll de Combat (sur leur île), les
+    /// dix lieux des mirages (une rangée dans la mer).
+    /// </summary>
+    private static Dictionary<string, string?> OrasHoennSpots()
+    {
+        var spots = new Dictionary<string, string?>
+        {
+            ["Bois Clémenti"] = "Route 104", ["Grotte de l'Îlot"] = "Chenal 105", ["Grotte Granite"] = "Chenal 106",
+            ["Lavandia Sea"] = "Chenal 108", ["Tunnel Mérazon"] = "Route 116", ["Site Météore"] = "Route 114",
+            ["Mont Chimnée"] = "Route 112", ["Chemin Ardent"] = "Route 112", ["Sentier Sinuroc"] = "Route 112",
+            ["New Lavandia"] = "Route 110", ["Ruines Désert"] = "Route 111", ["Centre Météo"] = "Route 119",
+            ["Tombeau Antique"] = "Route 120", ["Grotte Zénith"] = "Route 120", ["Parc Safari"] = "Route 121",
+            ["Mont Mémoria"] = "Chenal 122", ["Grotte Tréfonds"] = "Chenal 125", ["Caverne Fondmer"] = "Chenal 128",
+            ["Pilier Céleste"] = "Chenal 131", ["Île du Sud"] = null, ["Atoll de Combat"] = null,
+        };
+        foreach (var mirage in Mirages)
+            spots[mirage] = null;
+        return spots;
+    }
+
+    /// <summary>
+    /// Les lieux des mirages de Rubis Oméga et Saphir Alpha, dans l'ordre de leur rangée (une propriété : <see cref="SpotRoutes"/>,
+    /// déclaré plus haut, en a besoin à son initialisation).
+    /// </summary>
+    private static string[] Mirages => ["Île Mirage", "Forêt Mirage", "Grotte Mirage", "Mont Mirage", "Forêt Impénétrable",
+        "Grotte Oubliée", "Île de l'Arc", "Grotte Évanescente", "Gouffre Informe", "Plaine sans Nom"];
 
     /// <summary>Pastilles d'Unys (les mêmes dans Noire et Blanche). Sans route : l'Île Liberté et la Baie Vaguelone, dans la mer.</summary>
     private static Dictionary<string, string?> UnovaSpots() => new()

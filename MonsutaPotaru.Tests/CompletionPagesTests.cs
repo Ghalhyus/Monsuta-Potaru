@@ -596,6 +596,39 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task Map_SixthGeneration_OmegaRubyHoenn_TheMiragesInTheSea()
+    {
+        var saveId = await StoreReal("sacha", "rubis-omega.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.OmegaRuby)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Hoenn", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Hoenn");
+        Assert.Contains("carte=hoenn", Navigation.Uri);
+
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 34 routes et chenaux, la Route Victoire (un chemin sans numéro), 17 villes, 31 pastilles (dont les dix mirages) ;
+        // le Chenal 122 et Rosyères en gris
+        Assert.Equal("Carte de Hoenn", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        Assert.Equal(83, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Chenal 122 : rien à faire", "Rosyères : rien à faire"], map.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Contains("carte=hoenn&lieu=plaine-sans-nom", MapZone(map, "Plaine sans Nom").GetAttribute("href"));
+        // rubis-omega.sav : la Ligue battue, l'après-Ligue commencé
+        Assert.Contains("done", MapZone(map, "Route Victoire").ClassList);
+        Assert.Contains("half", MapZone(map, "Atalanopolis").ClassList);
+        Assert.Contains("low", MapZone(map, "Pacifiville").ClassList);
+        Assert.Equal("Sentier Sinuroc : 22 / 37 objectifs faits", MapZone(map, "Sentier Sinuroc").GetAttribute("aria-label")); // la Planque Magma comprise
+
+        // Atalanopolis, ses objets : la ville, puis son arène et la Grotte Origine, une catégorie chacune
+        Navigation.NavigateTo($"completion/{id}?carte=hoenn&lieu=atalanopolis&section=objets");
+        var sootopolis = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        sootopolis.WaitForText("Atalanopolis");
+        Assert.Contains("selected", MapZone(sootopolis, "Atalanopolis").ClassList);
+        Assert.Equal("Grotte Origine", sootopolis.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).Last());
+    }
+
+    [Fact]
     public async Task Map_HeartGold_JohtoAndKanto()
     {
         var saveId = await StoreReal("sacha", "heartgold.sav");

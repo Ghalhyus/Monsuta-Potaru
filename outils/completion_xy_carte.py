@@ -1,8 +1,8 @@
 """
-Contour de la terre de la carte de Kalos (complétions de X et Y), d'après la carte du jeu lue dans la ROM de
-l'utilisateur.
+Contour de la terre de la carte de Kalos (complétions de X et Y) ou de Hoenn (Rubis Oméga et Saphir Alpha), d'après la
+carte du jeu lue dans la ROM de l'utilisateur.
 
-Usage : python outils/completion_xy_carte.py <ROM de Pokémon X ou Y> [--lieux]
+Usage : python outils/completion_xy_carte.py <ROM de Pokémon X, Y, Rubis Oméga ou Saphir Alpha> [--lieux]
 
 X / Y n'a pas de désassemblage : la carte (l'écran du bas « Carte ») est lue dans la ROM déchiffrée de l'utilisateur
 (un .3ds, ou le dossier de sa RomFS ; hors dépôt), avec completion_gen6_rom.py :
@@ -13,24 +13,37 @@ X / Y n'a pas de désassemblage : la carte (l'écran du bas « Carte ») est lue
 - townmap_lower.bclyt : le calque ; chaque volet « bnd1 » est un lieu ou un morceau de route, aux coordonnées
   (x, y) depuis le centre de la carte, y vers le haut : pixel (x + 160, 105 − y). Les noms des volets sont des numéros en
   base 36, pas des noms de lieux (les noms sont retrouvés d'après les routes que Poképédia décrit). **Une case de la carte
-  = 10 pixels** : 32 × 21 cases, CompletionMaps.Kalos montrée en entier. « --lieux » écrit les volets, en cases.
+  = 10 pixels** : 32 × 21 cases, CompletionMaps.Kalos montrée en entier. « --lieux » écrit les volets (milieu et taille),
+  en cases.
+
+Rubis Oméga / Saphir Alpha (le jeu est reconnu aux fichiers de la ROM : MAPS) : la carte du PokéNav, archive a/0/6/7 ;
+poke_navi_map.bclim, 380 × 270 pixels en ETC1, **sans icônes peintes** (les routes y sont des bandes plus claires, la côte
+un trait blanc) ; calque map_lower.bclyt, volets « bnd1 » depuis le centre de la carte : pixel (x + 190, 135 − y). **Une
+case = 11 pixels**, à partir du pixel (1, 5) (la grille des volets, celle de la carte de Rubis / Saphir avec un peu plus
+de place au sud) : l'image est d'abord coupée de ces pixels, la case (0, 0) de CompletionMaps.OmegaRubyHoenn est donc
+celle du jeu.
 
 Eau : les bleus (b > r + 40 et b > g + 8). Le reste est de la terre, sauf les pixels gris, sombres ou orange (routes et
 icônes peintes sur le fond) : ceux-là, et 2 pixels autour (sinon l'icône de la Baie Azur devient un îlot), prennent l'avis
 de leurs voisins sûrs, de proche en proche. Les petites eaux fermées deviennent de la terre, puis la côte est lissée comme
 celle d'Unys (completion_bw_carte.py). Pas de rivières : la carte n'a que des ruisseaux d'un pixel, que la compression
-ETC1 casse en morceaux. Sortie : chemin SVG en cases (« evenodd »), à recopier dans CompletionMaps.KalosLand
-(MonsutaPotaru/Services/Completion/CompletionMap.cs).
+ETC1 casse en morceaux. Sortie : chemin SVG en cases (« evenodd »), à recopier dans CompletionMaps.KalosLand ou
+OrasHoennLand (MonsutaPotaru/Services/Completion/CompletionMap.cs).
 """
 import struct
 import sys
+from collections import namedtuple
 
 import completion_bw_carte as bw
 import completion_gen1_carte as gen1
 import completion_gen3_carte as gen3
 from completion_gen6_rom import RomFS, garc, lz11
 
-CELL = 10  # pixels par case
+# Carte d'un jeu : archive (membre 0 : un darc), fond, calque, pixels par case, centre des volets du calque (pixel),
+# premier pixel de la case (0, 0)
+TownMap = namedtuple('TownMap', 'archive background layout cell centre origin')
+MAPS = [TownMap('a/0/6/9', 'townmap_bg1.bclim', 'townmap_lower.bclyt', 10, (160, 105), (0, 0)),  # X / Y
+        TownMap('a/0/6/7', 'poke_navi_map.bclim', 'map_lower.bclyt', 11, (190, 135), (1, 5))]  # Rubis Oméga / Saphir Alpha
 UNSURE = 2  # pixels autour d'une route ou d'une icône qui prennent aussi l'avis des voisins
 # Décalages de la table des modificateurs ETC1
 MODIFIERS = [(2, 8), (5, 17), (9, 29), (13, 42), (18, 60), (24, 80), (33, 106), (47, 183)]
@@ -118,8 +131,14 @@ def bclim(data):
 
 
 def town_map(rom):
-    """Fichiers de la carte du jeu (darc du membre 0 de l'archive a/0/6/9)."""
-    return darc(lz11(garc(rom.read('a/0/6/9'))[0]))
+    """Carte du jeu (MAPS) et fichiers de son darc : celle dont l'archive contient le fond."""
+    for game in MAPS:
+        data = lz11(garc(rom.read(game.archive))[0])
+        if b'darc' in data:
+            files = darc(data)
+            if game.background in files:
+                return game, files
+    sys.exit('Carte introuvable : ni X / Y, ni Rubis Oméga / Saphir Alpha.')
 
 
 def kind(rgb):
@@ -167,8 +186,8 @@ def land_mask(image):
     return land
 
 
-def places(layout):
-    """Volets « bnd1 » du calque : (nom, x, y, largeur, hauteur), en cases depuis le coin haut gauche de la carte."""
+def places(game, layout):
+    """Volets « bnd1 » du calque : (nom, x, y du milieu, largeur, hauteur), en cases de la carte."""
     p = struct.unpack_from('<H', layout, 6)[0]
     found = []
     while p < len(layout):
@@ -178,7 +197,8 @@ def places(layout):
             name = pane[4:0x14].split(b'\0')[0].decode()
             values = struct.unpack_from('<10f', pane, 0x1C)
             x, y, width, height = values[0], values[1], values[8], values[9]
-            found.append((name, (x + 160) / CELL, (105 - y) / CELL, width / CELL, height / CELL))
+            (cx, cy), (ox, oy), cell = game.centre, game.origin, game.cell
+            found.append((name, (cx + x - ox) / cell, (cy - y - oy) / cell, width / cell, height / cell))
         p += size
     return found
 
@@ -186,12 +206,13 @@ def places(layout):
 if __name__ == '__main__':
     if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    files = town_map(RomFS(sys.argv[1]))
+    town, files = town_map(RomFS(sys.argv[1]))
     if sys.argv[2:] == ['--lieux']:
-        for place in places(files['townmap_lower.bclyt']):
+        for place in places(town, files[town.layout]):
             print('%s : %g ; %g (%g x %g)' % place)
     else:
-        background = bclim(files['townmap_bg1.bclim'])
+        left, top = town.origin
+        background = [line[left:] for line in bclim(files[town.background])[top:]]
         bw.SIZE = (len(background[0]), len(background))
-        gen3.CELL = CELL
+        gen3.CELL = town.cell
         print(bw.path(gen1.coast_loops(land_mask(background))))

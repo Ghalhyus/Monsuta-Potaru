@@ -104,7 +104,10 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    `townmap_bg1.bclim` en ETC1 de 320 × 210 ; place des lieux et des routes : volets `bnd1` de `townmap_lower.bclyt`, noms en
    base 36 à reconnaître d'après Poképédia) ; `outils/completion_xy_carte.py` (fiche, « Carte de Kalos »). Routes et icônes
    y sont peintes sur le fond : les deviner d'après les voisins. Une ville où arrivent cinq routes : grand carré de 2 cases
-   (exception `Beside` du test « milieu du carré »). Bulbapedia refuse les lectures automatiques : Poképédia pour savoir ce qu'un
+   (exception `Beside` du test « milieu du carré »). **Rubis Oméga / Saphir Alpha** (Hoenn, 2026-12-08) : la carte du PokéNav,
+   GARC a/0/6/7 (`poke_navi_map.bclim`, 380 × 270, cases de 11 pixels à partir du pixel (1, 5) ; calque `map_lower.bclyt`),
+   même outil. Une carte 3DS sans nom évident : chercher les plus grandes textures `.bclim` des darc de la ROM. Quand la
+   grille du jeu est celle d'une carte déjà faite (ici `HoennZones`), reprendre ses formes et les recaler sur les volets. Bulbapedia refuse les lectures automatiques : Poképédia pour savoir ce qu'un
    lieu relie.
    Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
    disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :

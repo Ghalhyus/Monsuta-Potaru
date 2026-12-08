@@ -1155,6 +1155,41 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   `For_…`, les théories `Maps_…` ; pages : `Map_SixthGeneration_Kalos_PlacesInsideIllumis` (`y.sav`). Vérifié dans le
   navigateur sur `y.sav` (1 280 × 900 et 2 293 × 960).
 
+## Carte de Hoenn (Rubis Oméga, Saphir Alpha, 2026-12-08)
+- **Une carte, deux versions** : `CompletionMaps.OmegaRubyHoenn` et `AlphaSapphireHoenn` (`with { Inside }`), même nom que
+  la carte de Rubis, Saphir et Émeraude (« Hoenn », `?carte=hoenn`, « Carte de Hoenn »), mais **son propre dessin**
+  (`OrasHoennLand`). Seule différence : la planque du Sentier Sinuroc (Planque Magma en Rubis Oméga, Planque Aqua en
+  Saphir Alpha) ; la Planque Aqua/Magma de l'histoire est à Nénucrique.
+- **Modèle : la carte du PokéNav, lue dans la ROM de Rubis Oméga** (choix de l'utilisateur, plutôt que de reprendre le
+  dessin de Rubis / Saphir ; il avait trouvé « pas assez précise » une capture de 320 × 210 de cette carte, mais la
+  texture de la ROM est entière) : `outils/completion_xy_carte.py` (le jeu reconnu à ses fichiers, `MAPS`) ; GARC
+  **a/0/6/7**, darc ; `poke_navi_map.bclim`, **380 × 270 pixels en ETC1, sans icônes peintes** (routes en bandes plus
+  claires, côte cernée d'un trait blanc, deviné comme les icônes de Kalos) ; calque `map_lower.bclyt` : volets depuis le
+  centre de la carte, pixel (x + 190, 135 − y). **Une case = 11 pixels à partir du pixel (1, 5)** : la grille des volets
+  est celle de la carte de Rubis / Saphir (`HoennZones`), avec une ou deux lignes de plus au sud ; l'outil coupe l'image
+  de ces pixels, la case (0, 0) de la carte est donc celle du jeu. La carte va de la case 0 à 34 et de 1 à 23 (sans la
+  marge vide du jeu). Trouvée en cherchant les grandes textures des darc de la ROM (pas de fichier « townmap » comme en
+  X / Y ; a/0/7/0 `BG01` est un autre écran).
+- **Disposition** : formes de `HoennZones`, recalées sur les volets. En plus : la **Ligue Pokémon**, une ville au nord de
+  l'île d'Éternara, et la **Route Victoire**, un chemin sans numéro entre les deux ; le **Chenal 122** dans le lac, le
+  Mont Mémoria sur son île ; Lavandia Sea (Chenal 108, à la place de l'Épave), Centre Météo (Route 119), Grotte de
+  l'Îlot (Chenal 105) ; l'**Atoll de Combat** sur l'île au sud-est d'Atalanopolis (un point de vol du calque, pas vérifié
+  dans le jeu) ; les **dix lieux des mirages** (Île, Forêt, Grotte et Mont Mirage, Forêt Impénétrable, Grotte Oubliée, Île
+  de l'Arc, Grotte Évanescente, Gouffre Informe, Plaine sans Nom) en une rangée de pastilles dans la mer, en bas à droite
+  (choix de l'utilisateur). Gris : Rosyères et le Chenal 122.
+- **Dans un lieu** : le labo et les arènes dans leur ville, la Faille à Myokara, Le Marina (le bateau) à Poivressel, la
+  Grotte Origine à Atalanopolis, la Maison des Pièges sur la Route 110, le Désert sur la Route 111, le Sanctuaire dans le
+  Chenal 134, la Maison de Combat dans l'Atoll de Combat. **Sur aucune carte** (choix de l'utilisateur) : « Hoenn »
+  (l'Épisode Delta, les distributions), l'Espace, le Grand Envol, le Super Training, les Salles Concours Live.
+- **Natures** ajoutées à `Kinds` : les Méga-Gemmes données (Beladonis, Delta, Pierre Rochard…, « marée basse »), Champions,
+  Flûte Éon, « après New Lavandia », « au-dessus de Myokara », mirage, nuages noirs, premier concours, les starters des
+  autres régions, « invisible » (et ses variantes). Avec la nature la plus longue de `SplitDetail`, « Piste Cyclable,
+  Méga-Gemme » garde son sous-lieu.
+- Tests : `OrasHoenn_HasEveryPlaceOfTheTable_…` (Rubis Oméga et Saphir Alpha), `ZoneSteps_OfOmegaRuby_…`, `Title_…`,
+  `For_…`, les théories `Maps_…` (les deux versions ; `Mirages` est une propriété : `SpotRoutes`, déclaré avant, en a
+  besoin) ; pages : `Map_SixthGeneration_OmegaRubyHoenn_…` (`rubis-omega.sav`). Vérifié dans le navigateur sur
+  `rubis-omega.sav` (1 280 × 900 et 2 293 × 960) ; Saphir Alpha seulement par les tests.
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1395,8 +1430,10 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   Blanche, et pour Noire 2 et Blanche 2 (une carte par paire, deux versions chacune : Ville Noire ou Forêt Blanche au même
   carré ; « Carte d'Unys », `?carte=unys` ; ponts et Forêt d'Empoigne en chemins sans numéro ; en Noire 2 / Blanche 2, les
   médailles sur aucune carte) ; **Kalos** pour X et Y (une carte, mêmes lieux ; Illumis en grand carré de 2 cases ; la
-  Route Victoire, un chemin sans numéro ; « Kalos », les Hôtels de Kalos et le Super Training sur aucune carte) ; aussi chez
-  les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  Route Victoire, un chemin sans numéro ; « Kalos », les Hôtels de Kalos et le Super Training sur aucune carte) ; **Hoenn**
+  pour Rubis Oméga et Saphir Alpha (la carte du PokéNav du jeu, deux versions ; la Ligue Pokémon à part d'Éternara ; les
+  mirages en rangée dans la mer ; « Hoenn », l'Espace, le Grand Envol, le Super Training et les Salles Concours Live sur
+  aucune carte) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,
