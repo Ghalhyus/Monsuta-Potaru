@@ -9,7 +9,11 @@ namespace MonsutaPotaru.Services;
 /// sans lequel PKHeX juge illégal un Pokémon venu d'un autre jeu. Le dresseur actuel (celui de la sauvegarde d'arrivée)
 /// est noté par PKHeX quand le Pokémon est rangé dans la sauvegarde (<c>SetBoxSlotAtIndex</c>, réglages par défaut).
 /// <para>
-/// Pris en charge pour l'instant (<see cref="Routes"/>) : la 5e génération (Noire / Blanche, Noire 2 / Blanche 2) vers la 6e
+/// Pris en charge pour l'instant (<see cref="Routes"/>) : la 4e génération (Diamant / Perle, Platine, HeartGold /
+/// SoulSilver) vers la 5e (Noire / Blanche, Noire 2 / Blanche 2), comme par Poké Transfer, mais objet tenu gardé s'il
+/// existe en 5G (une CT tenue retourne au sac) et CS gardées (choix de l'utilisateur, 2026-12-09 : le vrai jeu renvoie
+/// l'objet au sac et refuse les CS ; PKHeX juge ces Pokémon légaux) ;
+/// la 5e génération (Noire / Blanche, Noire 2 / Blanche 2) vers la 6e
 /// (X / Y, Rubis Oméga / Saphir Alpha) et la 7e (Soleil / Lune / Ultra, et Let's Go, que le vrai jeu n'accepte pas), par
 /// Poké Transporter et Pokémon Bank, objet tenu gardé (choix de l'utilisateur), et vers la 8e et Écarlate / Violet (par
 /// Pokémon Bank puis HOME) ;
@@ -42,6 +46,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
+        [EntityContext.Gen4] = [EntityContext.Gen5],
         [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen7] = [EntityContext.Gen7b, .. FromGen7],
@@ -228,7 +233,7 @@ public static class GenerationTransfer
     {
         var learnable = new bool[converted.MaxMoveID + 1];
         var evolution = new EvoCriteria { Species = converted.Species, Form = converted.Form, LevelMax = converted.CurrentLevel, LevelMin = 1 };
-        GameData.GetLearnSource(to.Version).GetAllMoves(learnable, converted, evolution, MoveSourceType.All);
+        GameData.GetLearnSource(LearnVersion(to)).GetAllMoves(learnable, converted, evolution, MoveSourceType.All);
         return [.. moves.Select(m => m < learnable.Length && learnable[m])];
     }
 
@@ -244,10 +249,17 @@ public static class GenerationTransfer
     private static void SetLevelUpMoves(SaveFile to, PKM converted)
     {
         Span<ushort> moves = stackalloc ushort[4];
-        GameData.GetLearnSource(to.Version).SetEncounterMoves(converted.Species, converted.Form, converted.CurrentLevel, moves);
+        GameData.GetLearnSource(LearnVersion(to)).SetEncounterMoves(converted.Species, converted.Form, converted.CurrentLevel, moves);
         converted.SetMoves(moves);
         converted.HealPP();
     }
+
+    /// <summary>
+    /// Le jeu dont PKHeX donne les attaques apprises : celui de la sauvegarde, ou, si elle ne dit pas lequel (version de
+    /// groupe comme Diamant / Perle, ou aucune : sauvegarde Noire 2 / Blanche 2 vide), le dernier jeu de son format.
+    /// </summary>
+    private static GameVersion LearnVersion(SaveFile to) =>
+        to.Version.IsValidSavedVersion() ? to.Version : to.Context.GetSingleGameVersion();
 
     /// <summary>L'objet tenu peut rester sur le Pokémon dans ce jeu (le jeu le connaît et le laisse tenir).</summary>
     public static bool KeepsHeldItem(SaveFile to, int item) =>

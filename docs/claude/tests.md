@@ -53,6 +53,10 @@ illégaux : même région de console que l'Ultra-Soleil ; Pikachu Cosplay, forme
 relisent les vraies `noir.sav` (jeu « Noire », dresseur Ghal) et `noire-2.sav` (dresseur David), aux Pokémon tous légaux
 (81 et 66, équipe comprise). Tests : `Gen5TransferTests`.
 
+**4e génération pour les transferts** (2026-12-09) : `SwitchSaves.Old("perle.sav")`, `heartgold.sav`, `soulsilver.sav`
+(Pokémon tous légaux, un œuf dans l'équipe de Perle, des CS dans les trois) et la Platine fabriquée
+(`SaveSessionTests.CreatePlatinumSave`) vers Noire et Noire 2. Tests : `Gen4TransferTests`.
+
 `exemple-platine.sav` est une sauvegarde Platine (dresseur Lucas, 50 000 ₽) avec 50 Pokémon légaux d'espèces différentes,
 tirés des vraies rencontres du jeu, et dans le sac 62 Pokéballs (Poké, Super, Hyper, Master, Luxe et Honor Ball),
 26 médicaments (Potion, Super Potion, Total Soin, Rappel, Huile, Super Bonbon), 23 baies (Ceriz, Oran, Prine,

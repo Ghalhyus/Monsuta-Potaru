@@ -97,6 +97,14 @@ public static class SaveBag
     /// <summary>Clé d'une CT ou d'une DT : la capacité qu'elle apprend.</summary>
     public static int MachineKey(ushort move) => MachineKeyBase + move;
 
+    /// <summary>
+    /// Clé dans le sac de ce jeu d'un objet (numéro national, comme l'objet tenu d'un Pokémon) : celle de sa capacité pour une
+    /// CT ou une DT (<see cref="MachineKey"/>), le numéro lui-même sinon. Une CT tenue en 4e génération, qui ne se tient plus
+    /// en 5e, retourne au sac par cette clé (« Transfert »).
+    /// </summary>
+    public static int BagKey(SaveFile sav, int item) =>
+        MachinesOf(sav).ByItem.TryGetValue(item, out var machine) ? MachineKey(machine.Move) : item;
+
     /// <summary>Capacité apprise par une clé de CT ou de DT ; null pour une autre clé.</summary>
     public static ushort? MoveOf(int key) =>
         key > MachineKeyBase && key - MachineKeyBase <= ushort.MaxValue ? (ushort)(key - MachineKeyBase) : null;

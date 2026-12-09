@@ -388,7 +388,7 @@ public sealed partial class SaveSession
 
     /// <summary>
     /// Conversion de PKHeX vers le format de <paramref name="sav"/>, ou null avec la raison du refus. Transfert pris en
-    /// charge vers une génération plus récente (6G → 7G, 7G → 8G ou 9G, 8G → 9G) : fait comme Pokémon Bank ou HOME
+    /// charge vers une génération plus récente (4G → 5G, 6G → 7G, 7G → 8G ou 9G, 8G → 9G) : fait comme Pokémon Bank ou HOME
     /// (<see cref="GenerationTransfer.Complete"/>), refusé si l'objet tenu n'existe pas dans le jeu (la conversion le perdrait).
     /// </summary>
     private static PKM? Convert(SaveFile sav, PKM pk, out string error)
@@ -410,12 +410,14 @@ public sealed partial class SaveSession
 
     /// <summary>
     /// Pourquoi PKHeX n'a pas pu convertir, en français : espèce ou forme absente (un Pikachu Cosplay de la 6e génération a
-    /// les numéros de forme des Pikachu à casquette de la 7e : PKHeX le refuse), sinon le code de PKHeX.
+    /// les numéros de forme des Pikachu à casquette de la 7e : PKHeX le refuse ; le Pichu Troizépi n'existe qu'en 4e
+    /// génération), sinon le code de PKHeX.
     /// </summary>
     private static string ConversionRefusal(PKM pk, SaveFile sav, EntityConverterResult result) => result switch
     {
         EntityConverterResult.IncompatibleSpecies => SpeciesAbsentRefusal,
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pikachu, Form: not 0, Context: EntityContext.Gen6 } => CosplayPikachuRefusal,
+        EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pichu, Form: not 0, Context: EntityContext.Gen4 } => SpikyPichuRefusal,
         EntityConverterResult.IncompatibleForm => FormAbsentRefusal,
         _ => $"Conversion {pk.Extension.ToUpperInvariant()} → {sav.BlankPKM.Extension.ToUpperInvariant()} impossible ({result}).",
     };
@@ -425,6 +427,9 @@ public sealed partial class SaveSession
 
     /// <summary>Refus d'un Pikachu Cosplay de Rubis Oméga / Saphir Alpha, que la vraie Pokémon Bank refuse aussi.</summary>
     public const string CosplayPikachuRefusal = "Un Pikachu Cosplay ne peut pas quitter Rubis Oméga / Saphir Alpha.";
+
+    /// <summary>Refus d'un Pichu Troizépi de HeartGold / SoulSilver, que le vrai Poké Transfer refuse aussi.</summary>
+    public const string SpikyPichuRefusal = "Un Pichu Troizépi ne peut pas quitter la 4e génération.";
 
     /// <summary>Refus d'une forme que le jeu n'a pas.</summary>
     private const string FormAbsentRefusal = "Cette forme n'existe pas dans ce jeu.";

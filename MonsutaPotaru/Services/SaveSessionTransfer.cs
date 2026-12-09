@@ -175,7 +175,7 @@ public sealed partial class SaveSession
         if (targetBox < 0)
             (targetBox, targetSlot) = target.FindFreeSlot(0, 0);
         if (targetBox < 0) { error = "Aucun emplacement libre dans les boîtes de la sauvegarde cible."; return false; }
-        if (returned != 0 && SaveBag.Deposit(Save, One(returned), Names.ItemName, Names.GameName(Save)) is { } refused)
+        if (returned != 0 && SaveBag.Deposit(Save, InBag(returned), _ => Names.ItemName(returned), Names.GameName(Save)) is { } refused)
         {
             error = refused;
             return false;
@@ -196,14 +196,15 @@ public sealed partial class SaveSession
         if (box < 0)
             return false;
         if (transfer.ReturnedItem != 0)
-            SaveBag.Withdraw(Save, One(transfer.ReturnedItem), Names.ItemName); // déposé par ce transfert, en mémoire : toujours là
+            SaveBag.Withdraw(Save, InBag(transfer.ReturnedItem), _ => Names.ItemName(transfer.ReturnedItem)); // déposé par ce transfert, en mémoire : toujours là
         Save.SetBoxSlotAtIndex(transfer.Original, box, slot);
         target.Clear(transfer.Box, transfer.Slot);
         target.Transfers.Remove(transfer);
         return true;
     }
 
-    private static Dictionary<int, int> One(int item) => new() { [item] = 1 };
+    /// <summary>Un exemplaire de l'objet tenu <paramref name="item"/>, sous sa clé dans le sac de la sauvegarde ouverte (une CT : sa capacité).</summary>
+    private Dictionary<int, int> InBag(int item) => new() { [SaveBag.BagKey(Save!, item)] = 1 };
 
     /// <summary>
     /// Le Pokémon converti pour la sauvegarde cible, ou null avec la raison du refus ; <paramref name="returnedItem"/> : son
@@ -237,9 +238,10 @@ public sealed partial class SaveSession
     private string? BagProblem(int item)
     {
         var name = Names.ItemName(item);
-        if (!SaveBag.Capacity(Save!).TryGetValue(item, out var max))
+        var key = SaveBag.BagKey(Save!, item);
+        if (!SaveBag.Capacity(Save!).TryGetValue(key, out var max))
             return $"Son objet ({name}) n'existe pas dans {Names.GameName(Target!.Save)} et ne peut pas revenir dans ton sac.";
-        return SaveBag.ReadItems(Save!, BagPlace.Bag).GetValueOrDefault(item) < max
+        return SaveBag.ReadItems(Save!, BagPlace.Bag).GetValueOrDefault(key) < max
             ? null
             : $"Son objet ({name}) n'existe pas dans {Names.GameName(Target!.Save)} et ton sac en est déjà plein.";
     }
