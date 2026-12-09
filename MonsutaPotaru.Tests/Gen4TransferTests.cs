@@ -5,18 +5,20 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Transferts de la 4e génération (Diamant / Perle, Platine, HeartGold / SoulSilver) vers la 5e (Noire / Blanche, Noire 2 /
-/// Blanche 2), comme par Poké Transfer, avec deux choix de l'utilisateur (2026-12-09) : <b>objet tenu gardé</b> s'il
-/// existe en 5G (le vrai jeu le renvoie au sac ; une CT tenue, possible en 4G seulement, retourne au sac) et <b>CS
-/// gardées</b> (le vrai jeu refuse un Pokémon qui en connaît ; PKHeX le juge légal en 5G). Œufs et Pichu Troizépi refusés,
-/// comme dans le vrai jeu ; pas de traceur HOME.
+/// Blanche 2), comme par Poké Transfer, et vers la 6e (X / Y, Rubis Oméga / Saphir Alpha), puis par Poké Transporter,
+/// avec deux choix de l'utilisateur (2026-12-09) : <b>objet tenu gardé</b> s'il existe dans le jeu (le vrai jeu le renvoie
+/// au sac ; une CT tenue, possible en 4G seulement, ou un Multi Exp, objet rare en 6G, retourne au sac) et <b>CS
+/// gardées</b> (le vrai jeu refuse un Pokémon qui en connaît ; PKHeX le juge légal en 5G et en 6G, mais sa conversion vers
+/// la 6G les retire). Œufs et Pichu Troizépi refusés, comme dans le vrai jeu ; pas de traceur HOME.
 /// Vraies sauvegardes de l'utilisateur : <c>perle.sav</c>, <c>heartgold.sav</c>, <c>soulsilver.sav</c> (sources),
-/// <c>noir.sav</c>, <c>noire-2.sav</c> (cibles) ; Platine fabriquée (<see cref="SaveSessionTests.CreatePlatinumSave"/>).
+/// <c>noir.sav</c>, <c>noire-2.sav</c>, <c>y.sav</c>, <c>rubis-omega.sav</c> (cibles) ; Platine fabriquée
+/// (<see cref="SaveSessionTests.CreatePlatinumSave"/>).
 /// </summary>
 public sealed class Gen4TransferTests
 {
     private const ushort Pichu = 172, Bidoof = 399;
     private const ushort Tackle = 33;
-    private const int Leftovers = 234, Tm01 = 328;
+    private const int Leftovers = 234, Tm01 = 328, ExpShare = 216, GrowthMulch = 95, OddKeystone = 111;
 
     /// <summary>Les CS de la 4e génération : Coupe, Vol, Surf, Force, Anti-Brume, Éclate-Roc, Cascade, Escalade, Siphon.</summary>
     private static readonly ushort[] HiddenMoves = [15, 19, 57, 70, 432, 249, 127, 431, 250];
@@ -29,6 +31,8 @@ public sealed class Gen4TransferTests
         "SoulSilver" => SwitchSaves.Old("soulsilver.sav"),
         "Platine" => SaveUtil.GetSaveFile(SaveSessionTests.CreatePlatinumSave())!,
         "Noire 2" => SwitchSaves.Black2(),
+        "Y" => SwitchSaves.Y(),
+        "Rubis Oméga" => SwitchSaves.OmegaRuby(),
         _ => SwitchSaves.Black(),
     };
 
@@ -63,19 +67,23 @@ public sealed class Gen4TransferTests
     [InlineData("HeartGold")]
     [InlineData("SoulSilver")]
     [InlineData("Platine")]
-    public void TargetVersions_FromGen4_AreFourthAndFifthGenerationGames(string game)
+    public void TargetVersions_FromGen4_AreFourthToSixthGenerationGames(string game)
     {
         GameVersion[] expected =
         [
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS,
             GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2,
+            GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
         ];
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(Game(game)).Order());
         Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Black()));
         Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Black(), Game(game))); // pas encore de retour : « sans retour »
         Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.Black2()));
-        Assert.False(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Y())); // 4G → 6G : plus tard
+        Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Y()));
+        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Y(), Game(game)));
+        Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.OmegaRuby()));
+        Assert.False(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.UltraSun())); // 4G → 7G : plus tard
     }
 
     // ---------- Tous les vrais Pokémon ----------
@@ -85,6 +93,10 @@ public sealed class Gen4TransferTests
     [InlineData("HeartGold", "Noire")]
     [InlineData("SoulSilver", "Noire 2")]
     [InlineData("Platine", "Noire 2")]
+    [InlineData("Perle", "Y")]
+    [InlineData("HeartGold", "Rubis Oméga")]
+    [InlineData("SoulSilver", "Y")]
+    [InlineData("Platine", "Rubis Oméga")]
     public void Transfer_AllPokemon_ArriveLegal_WithItemsAndMoves(string from, string to)
     {
         var session = OpenPair(Game(from), Game(to));
@@ -109,7 +121,7 @@ public sealed class Gen4TransferTests
         {
             var original = transfer.Original;
             var arrived = target.GetSlot(transfer.Box, transfer.Slot)!;
-            Assert.IsType<PK5>(arrived);
+            Assert.Equal(target.Save.PKMType, arrived.GetType());
             Assert.Equal(original.Species, arrived.Species);
             Assert.Equal(original.PID, arrived.PID);
             Assert.Equal(original.HeldItem, arrived.HeldItem + transfer.ReturnedItem);
@@ -118,11 +130,14 @@ public sealed class Gen4TransferTests
         }
     }
 
-    [Fact]
-    public void Transfer_FromPearl_PokemonKnowingHiddenMoves_KeepThem()
+    [Theory]
+    [InlineData("Noire")]
+    [InlineData("Y")]
+    public void Transfer_FromPearl_PokemonKnowingHiddenMoves_KeepThem(string to)
     {
-        // Le vrai Poké Transfer les refuse ; l'utilisateur a choisi de les laisser passer (PKHeX les juge légaux en 5G).
-        var session = OpenPair(Game("Perle"), SwitchSaves.Black());
+        // Le vrai Poké Transfer les refuse ; l'utilisateur a choisi de les laisser passer (PKHeX les juge légaux en 5G et
+        // en 6G ; sa conversion vers la 6G les retire, le site les remet).
+        var session = OpenPair(Game("Perle"), Game(to));
         var save = session.Save!;
         var withHm = Enumerable.Range(0, save.SlotCount)
             .Select(i => (Box: i / save.BoxSlotCount, Slot: i % save.BoxSlotCount))
@@ -143,56 +158,83 @@ public sealed class Gen4TransferTests
 
     // ---------- Objet tenu ----------
 
-    [Fact]
-    public void Transfer_HeldTm_GoesBackToSourceBag()
+    [Theory]
+    [InlineData(Tm01, "Noire")]
+    [InlineData(Tm01, "Y")]
+    [InlineData(ExpShare, "Rubis Oméga")]
+    [InlineData(GrowthMulch, "Y")]
+    [InlineData(OddKeystone, "Rubis Oméga")]
+    public void Transfer_HeldItemUnknownToTarget_GoesBackToSourceBag(int item, string to)
     {
-        // Une CT se tient en 4G, pas en 5G : elle retourne dans le sac de HeartGold, le Pokémon passe sans elle.
+        // Une CT se tient en 4G, pas après ; le Multi Exp devient un objet rare en 6G, les engrais (Fertipousse) et la Clé
+        // de Voûte ne s'y tiennent plus : l'objet retourne dans le sac de HeartGold, le Pokémon passe sans lui.
         var hg = Game("HeartGold");
-        var key = SaveBag.BagKey(hg, Tm01);
-        Assert.NotEqual(Tm01, key); // le sac range les CT par capacité
+        var key = SaveBag.BagKey(hg, item);
+        if (item == Tm01)
+            Assert.NotEqual(Tm01, key); // le sac range les CT par capacité
         var before = SaveBag.ReadItems(hg).GetValueOrDefault(key);
-        var session = OpenPair(hg, SwitchSaves.Black(), HoldingBidoof(hg, Tm01));
+        var session = OpenPair(hg, Game(to), HoldingBidoof(hg, item));
 
         Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
 
         var transfer = Assert.Single(session.Target!.Transfers);
-        Assert.Equal(Tm01, transfer.ReturnedItem);
+        Assert.Equal(item, transfer.ReturnedItem);
         var arrived = session.Target.GetSlot(transfer.Box, transfer.Slot)!;
         Assert.Equal(0, arrived.HeldItem);
         Assert.Equal(Bidoof, arrived.Species);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
         Assert.Equal(before + 1, SaveBag.ReadItems(session.Save!).GetValueOrDefault(key));
 
         Assert.True(session.UndoTransfer(transfer));
-        Assert.Equal(Tm01, session.GetSlot(0, 0)!.HeldItem);
+        Assert.Equal(item, session.GetSlot(0, 0)!.HeldItem);
         Assert.Equal(before, SaveBag.ReadItems(session.Save!).GetValueOrDefault(key));
     }
 
     [Fact]
-    public void Withdrawal_FromBank_Gen4IntoBlack_KeepsItem_RefusesHeldTm()
+    public void Transfer_ExpShareIntoBlack_KeptHeld()
+    {
+        // Le Multi Exp se tient encore en 5G.
+        var hg = Game("HeartGold");
+        var session = OpenPair(hg, SwitchSaves.Black(), HoldingBidoof(hg, ExpShare));
+
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+        var transfer = Assert.Single(session.Target!.Transfers);
+        Assert.Equal(0, transfer.ReturnedItem);
+        Assert.Equal(ExpShare, session.Target.GetSlot(transfer.Box, transfer.Slot)!.HeldItem);
+    }
+
+    [Theory]
+    [InlineData("Noire")]
+    [InlineData("Y")]
+    public void Withdrawal_FromBank_Gen4_KeepsItem_RefusesHeldTm(string to)
     {
         var hg = Game("HeartGold");
-        var black = SwitchSaves.Black();
+        var target = Game(to);
 
-        var converted = SaveSession.PrepareFor(black, HoldingBidoof(hg, Leftovers), out var error);
+        var converted = SaveSession.PrepareFor(target, HoldingBidoof(hg, Leftovers), out var error);
         Assert.True(converted is not null, error);
-        black.SetBoxSlotAtIndex(converted, 0, 0);
-        var arrived = black.GetBoxSlotAtIndex(0, 0);
-        Assert.IsType<PK5>(arrived);
-        Assert.Equal(Leftovers, arrived.HeldItem);
+        target.SetBoxSlotAtIndex(converted, 0, 0);
+        var arrived = target.GetBoxSlotAtIndex(0, 0);
+        Assert.Equal(target.PKMType, arrived.GetType());
+        Assert.Equal(Leftovers, arrived.HeldItem); // la conversion de PKHeX vers la 6G le retire
         Assert.Equal([Tackle], Moves(arrived));
         Assert.Empty(SwitchSaves.Illegalities(arrived));
 
         // Depuis le stockage interne, pas de sac de départ où rendre la CT : refusé.
-        Assert.Null(SaveSession.PrepareFor(black, HoldingBidoof(hg, Tm01), out error));
+        Assert.Null(SaveSession.PrepareFor(target, HoldingBidoof(hg, Tm01), out error));
         Assert.Equal("Objet tenu absent de ce jeu : CT01.", error);
     }
 
-    [Fact]
-    public void InternalTrade_FromHeartGoldIntoBlack_KeepsItem()
+    [Theory]
+    [InlineData("Noire")]
+    [InlineData("Y")]
+    public void InternalTrade_FromHeartGold_KeepsItem(string to)
     {
-        var converted = TradeService.ConvertFor(HoldingBidoof(Game("HeartGold"), Leftovers), SwitchSaves.Black());
+        var target = Game(to);
+        var converted = TradeService.ConvertFor(HoldingBidoof(Game("HeartGold"), Leftovers), target);
 
-        Assert.IsType<PK5>(converted);
+        Assert.NotNull(converted);
+        Assert.Equal(target.PKMType, converted.GetType());
         Assert.Equal(Leftovers, converted.HeldItem);
     }
 
@@ -212,20 +254,22 @@ public sealed class Gen4TransferTests
         Assert.Equal(SaveSession.EggTransferRefusal, error);
     }
 
-    [Fact]
-    public void SpikyEaredPichu_RefusedInFrench()
+    [Theory]
+    [InlineData("Noire")]
+    [InlineData("Rubis Oméga")]
+    public void SpikyEaredPichu_RefusedInFrench(string to)
     {
         // Le Pichu Troizépi (événement de HeartGold / SoulSilver) n'existe qu'en 4G : le vrai Poké Transfer le refuse.
         var hg = Game("HeartGold");
         var pichu = SwitchSaves.Legal(hg, Pichu);
         pichu.Form = 1;
         pichu.RefreshChecksum();
-        var session = OpenPair(hg, SwitchSaves.Black(), pichu);
+        var session = OpenPair(hg, Game(to), pichu);
 
         Assert.Equal(SaveSession.SpikyPichuRefusal, session.TransferProblem(0, 0));
         Assert.False(session.TryTransfer(0, 0, -1, -1, out var error));
         Assert.Equal(SaveSession.SpikyPichuRefusal, error);
-        Assert.Null(SaveSession.PrepareFor(SwitchSaves.Black(), pichu, out error));
+        Assert.Null(SaveSession.PrepareFor(Game(to), pichu, out error));
         Assert.Equal(SaveSession.SpikyPichuRefusal, error);
     }
 }

@@ -155,8 +155,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   le sens inverse plus tard) ; sources Diamant, Perle, Platine, HeartGold, SoulSilver ; cibles Noire, Blanche, Noire 2,
   Blanche 2. Choix de l'utilisateur (« recommandations ») : **objet tenu gardé** s'il existe en 5G et **CS gardées**, alors
   que le vrai Poké Transfer renvoie l'objet au sac et refuse un Pokémon qui connaît une CS ; œufs grisés, Pichu Troizépi
-  refusé (comme le vrai jeu) ; ni mini-jeu ni limite de six.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen4 → Gen5 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
+  refusé (comme le vrai jeu) ; ni mini-jeu ni limite de six. 4G → 5G commité le 2026-12-09, puis 4G → 6G (même jour) :
+  X, Y, Rubis Oméga, Saphir Alpha, mêmes règles.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen4 → Gen5, Gen6 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
   Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7b → Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → les deux autres et Gen9
   (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Plus **le même format** (`SameFormat`) : deux sauvegardes de jeux
   principaux du même contexte (`GenerationTransfer.Games` : versions de chaque format, versions de groupe comprises
@@ -178,6 +179,11 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   dans le sac d'un objet tenu) dans `SaveSessionTransfer` (dépôt, annulation, place dans le sac). Depuis le stockage
   interne, une CT tenue est refusée (« Objet tenu absent de ce jeu : CT01. »). **Pichu Troizépi** : PKHeX répond
   `IncompatibleForm`, traduit en `SaveSession.SpikyPichuRefusal`.
+  **4G → 6G** (Poké Transfer puis Poké Transporter) : mêmes règles. La conversion de PKHeX (par PK5) **retire l'objet** et
+  **les CS de la 4G** (Coupe, Éclate-Roc…), que PKHeX juge pourtant légales en 6G : `Complete` remet l'objet,
+  `KeepValidMoves` les attaques (tous les vrais Pokémon de Perle, HeartGold et SoulSilver arrivent légaux dans Y et Rubis
+  Oméga, attaques et objets intacts). Objets tenus de la 4G absents de la 6G, rendus au sac de la source : CT, Multi Exp
+  (objet rare en 6G), Fertipousse et autres engrais, Clé de Voûte ; Lettres : jamais dans une boîte en 4G.
   Attaques apprises par niveau (`SetLevelUpMoves`, quand aucune attaque d'origine ne reste) : PKHeX veut un jeu précis ;
   une sauvegarde qui n'en dit pas (version de groupe, ou `Any` d'une Noire 2 vide fabriquée) prend le dernier jeu de son
   format (`GenerationTransfer.LearnVersion`, cas de `SaveSessionTests.Withdraw_ConvertsGen4Pokemon`, PK4 sans attaque).
@@ -270,8 +276,9 @@ ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionne
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
 sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **4e génération**
 (Diamant, Perle, Platine, HeartGold, SoulSilver) vers la **5e** (Noire, Blanche, Noire 2, Blanche 2, comme par Poké
-Transfer, mais objet tenu gardé s'il existe en 5G, une CT tenue retournant au sac, et CS gardées ; Pichu Troizépi
-refusé), depuis la **5e génération**
+Transfer, mais objet tenu gardé s'il existe dans le jeu, une CT tenue retournant au sac, et CS gardées ; Pichu Troizépi
+refusé) et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha, puis par Poké Transporter, mêmes règles ; un Multi Exp
+retourne aussi au sac), depuis la **5e génération**
 (Noire, Blanche, Noire 2, Blanche 2) vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha) et la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, comme par
 Poké Transporter et Pokémon Bank : sans traceur HOME, objet tenu gardé ; et Let's Go, comme depuis la 6e), et vers la
 **8e** et **Écarlate / Violet** (comme ci-dessous pour la 6e), depuis la **6e génération** (X, Y,

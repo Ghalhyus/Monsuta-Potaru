@@ -9,7 +9,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Page « Transfert », transfert entre générations : choix d'une sauvegarde cible à la place du stockage interne (Écarlate
-/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e à Écarlate depuis Noire et Noire 2, Noire depuis Perle), Pokémon glissés ou « Transférer (N) »,
+/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e à Écarlate depuis Noire et Noire 2, Noire et Rubis Oméga depuis Perle), Pokémon glissés ou « Transférer (N) »,
 /// Pokémon grisés, confirmation (avertissement d'une arrivée illégale vers Let's Go), validation qui réécrit les deux
 /// sauvegardes. Sauvegardes fabriquées ou vraies : <see cref="SwitchSaves"/>.
 /// </summary>
@@ -380,6 +380,52 @@ public sealed class TransferPageTests : PageTestContext
         Assert.Empty(SwitchSaves.Illegalities(arrived));
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", "perle.sav")), out var reread));
         Assert.Equal(0, reread!.GetBoxSlotAtIndex(0, 0).Species);
+    }
+
+    [Fact]
+    public async Task FromPearl_IntoOmegaRuby_HiddenMovesKept_RewritesBothSaves()
+    {
+        // Perle (4G) → Rubis Oméga (6G) : CS gardées (choix de l'utilisateur ; la conversion de PKHeX les retire). Le
+        // Keunotor de Perle qui connaît Coupe passe en case 1 de la boîte 1.
+        const ushort cut1 = 15;
+        var pearl = SwitchSaves.Old("perle.sav");
+        var index = Enumerable.Range(0, pearl.SlotCount)
+            .First(i => pearl.GetBoxSlotAtIndex(i) is { Species: not 0, IsEgg: false } p && p.HasMove(cut1));
+        var (moving, first) = (pearl.GetBoxSlotAtIndex(index), pearl.GetBoxSlotAtIndex(0));
+        pearl.SetBoxSlotAtIndex(moving, 0);
+        pearl.SetBoxSlotAtIndex(first, index);
+        Assert.True((await StoredSaves.AddAsync("sacha", "perle.sav", pearl.Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "noir.sav", SwitchSaves.Black().Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "ro.sav", SwitchSaves.OmegaRuby().Write().ToArray())).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "perle.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Equal(3, options.Count);
+        Assert.Matches(@"^Noire — .+ · noir\.sav \(4G → 5G\)$", options[1]);
+        Assert.Matches(@"^Rubis Oméga — .+ · ro\.sav \(4G → 6G\)$", options[2]);
+        var targetId = Db.StoredSaveId("sacha", "ro.sav");
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Rubis Oméga");
+
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        Assert.Contains("4G → 6G", cut.Find(".pending-item").InnerHtml);
+        await cut.Click("Valider");
+        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        Assert.Contains("Transférer 1 Pokémon vers Rubis Oméga ?", dialog);
+        Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
+        Assert.Contains("Arrive tel quel.", dialog);
+
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var omegaRuby));
+        var arrived = Assert.Single(omegaRuby!.BoxData, p => p.PID == moving.PID && p.Species == moving.Species);
+        Assert.IsType<PK6>(arrived);
+        Assert.Equal(moving.Moves.ToArray(), arrived.Moves.ToArray());
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
     }
 
     [Fact]
