@@ -388,8 +388,9 @@ public sealed partial class SaveSession
 
     /// <summary>
     /// Conversion de PKHeX vers le format de <paramref name="sav"/>, ou null avec la raison du refus. Transfert pris en
-    /// charge vers une génération plus récente (4G → 5G, 6G → 7G, 7G → 8G ou 9G, 8G → 9G) : fait comme Pokémon Bank ou HOME
-    /// (<see cref="GenerationTransfer.Complete"/>), refusé si l'objet tenu n'existe pas dans le jeu (la conversion le perdrait).
+    /// charge vers une génération plus récente (3G → 4G, 4G → 5G, 6G → 7G, 7G → 8G ou 9G, 8G → 9G…) : fait comme le Parc des
+    /// Amis, Pokémon Bank ou HOME (<see cref="GenerationTransfer.Complete"/>), refusé si l'objet tenu n'existe pas dans le
+    /// jeu (la conversion le perdrait) ; une Lettre de la 3e génération : <see cref="GenerationTransfer.MailRefusal"/>.
     /// </summary>
     private static PKM? Convert(SaveFile sav, PKM pk, out string error)
     {
@@ -402,7 +403,9 @@ public sealed partial class SaveSession
         }
         if (GenerationTransfer.IsSupportedTransfer(pk, sav) && !GenerationTransfer.Complete(pk, converted, sav))
         {
-            error = $"Objet tenu absent de ce jeu : {Names.ItemName(pk.HeldItem)}.";
+            error = GenerationTransfer.HoldsGen3Mail(pk, sav)
+                ? GenerationTransfer.MailRefusal
+                : $"Objet tenu absent de ce jeu : {Names.ItemName(GenerationTransfer.HeldItemIn(pk, sav))}.";
             return null;
         }
         return converted;

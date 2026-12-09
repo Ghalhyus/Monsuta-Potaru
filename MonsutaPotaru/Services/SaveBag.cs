@@ -453,16 +453,19 @@ public static class SaveBag
     {
         1 => 0,
         2 => Gen2ToNational(pk.HeldItem),
-        3 => ItemConverter.GetItemFuture3((ushort)pk.HeldItem),
+        3 => ItemConverter.GetItemFuture3((ushort)pk.HeldItem) is var item and not NoEquivalent ? item : 0,
         _ => pk.HeldItem,
     };
+
+    /// <summary>Numéro que PKHeX donne à un objet de la 2e ou de la 3e génération sans équivalent ensuite (les Lettres de la 3e génération).</summary>
+    private const int NoEquivalent = 128;
 
     /// <summary>Numéro national d'un objet d'Or/Argent/Cristal (0 sans équivalent, 128 chez PKHeX).</summary>
     private static int Gen2ToNational(int index)
     {
         if (index == LureBall2)
             return LureBall;
-        return index is > 0 and <= byte.MaxValue && ItemConverter.GetItemFuture2((byte)index) is var item and not 128 ? item : 0;
+        return index is > 0 and <= byte.MaxValue && ItemConverter.GetItemFuture2((byte)index) is var item and not NoEquivalent ? item : 0;
     }
 
     /// <summary>Numéro d'Or/Argent/Cristal d'un objet (0 s'il n'y existe pas).</summary>

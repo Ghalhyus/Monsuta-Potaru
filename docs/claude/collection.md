@@ -162,7 +162,16 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   règles que 5G → 8G (traceur HOME, objet gardé ou rendu au sac, espèces absentes grisées). 4G → 8G commité le
   2026-12-09, puis 4G → 9G (même jour) : Écarlate / Violet seulement, mêmes règles que 5G → 9G. La 4G a alors toutes ses
   cibles (sauf Légendes Z-A) ; le sens inverse viendra plus tard.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
+  Carte suivante (2026-12-09, « 3G ») : 3G → 4G d'abord (puis 3G → 5G, 6G… une génération cible à la fois, même cycle ;
+  le sens inverse plus tard) ; sources Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille ; cibles Diamant, Perle,
+  Platine, HeartGold, SoulSilver, **comme par le Parc des Amis**. Choix de l'utilisateur (« recommandations ») : objet
+  tenu gardé (comme le vrai jeu), **CS gardées** (le vrai jeu refuse un Pokémon qui en connaît) ; ni Pokédex National,
+  ni limite de six par jour, ni mini-jeu de capture ; **ni Colosseum, ni XD, ni Pokémon Box** comme jeu de départ (pas
+  pour l'instant : Pokémon Obscurs, aucune sauvegarde pour essayer). Décidé d'office : œufs et Œufs ratés grisés, Lettre
+  refusée (comme le vrai jeu).
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen3 → Gen4 (sauf depuis une
+  sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
+  PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
   Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7b → Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → les deux autres et Gen9
   (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Plus **le même format** (`SameFormat`) : deux sauvegardes de jeux
   principaux du même contexte (`GenerationTransfer.Games` : versions de chaque format, versions de groupe comprises
@@ -177,6 +186,20 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 - **Confirmation** : « Sans retour pour l'instant » seulement si le chemin inverse n'existe pas
   (`!GenerationTransfer.CanTransfer(cible, source)`) ; dans la même génération, elle nomme le jeu de départ (« il ne
   pourra plus revenir dans Ultra-Soleil » vers Let's Go), sinon la génération (« dans un jeu de 6G »).
+- **3G → 4G, comme le Parc des Amis** (sauf les CS, voir plus haut) : pas de traceur HOME. Les objets n'ont pas les
+  mêmes numéros en 3G et ensuite (Restes : 200 puis 234) : `GenerationTransfer.HeldItemIn` donne le numéro de l'objet
+  tenu dans le jeu cible (le sien dans la même génération, sinon `SaveBag.HeldItem`), pour `Complete`, `Finish` et
+  `PrepareTransfer` (l'objet rendu au sac, `ReturnedItem`, est en numéro de la 4G et suivantes, comme le sac). PKHeX
+  note le lieu de rencontre « Parc des Amis » (`Locations.Transfer3`) et traduit l'objet, mais **retire les CS**
+  (Coupe du vrai Sablaireau de Vert Feuille) : `KeepValidMoves` les remet ; Flash et Plongée, CT en 4G, restent légales.
+  Tous les vrais Pokémon des boîtes de Rouge Feu et Vert Feuille (et ceux de Rubis et d'Émeraude ajoutés à `rubis.sav`,
+  boîtes vides) arrivent légaux dans Perle, HeartGold, SoulSilver et la Platine fabriquée. **Lettre** (12 objets de la
+  3G sans équivalent ensuite ; PKHeX leur donne 128, `SaveBag.HeldItem` 0) : refusée partout
+  (`GenerationTransfer.HoldsGen3Mail`, `MailRefusal` : page, retrait du stockage interne, Échange interne), comme le vrai
+  jeu, son message serait perdu. **Œuf raté** (`PK3.FlagIsBadEgg`, marque du jeu sur des données abîmées) : grisé
+  (`BadEggTransferRefusal`) ; PKHeX efface cette marque en recalculant la somme de contrôle et en rangeant un Pokémon (le
+  test la pose dans `SAV3.Storage`). Une sauvegarde d'Émeraude vide ne s'écrit pas avec PKHeX (`SAV3E.Write` plante) :
+  Émeraude n'est vérifiée que par ses versions (`TargetVersions`) et des Pokémon d'Émeraude dans `rubis.sav`.
 - **4G → 5G, comme Poké Transfer** (sauf l'objet et les CS, voir plus haut) : pas de traceur HOME. PKHeX garde lui-même
   l'objet tenu et les attaques ; tous les vrais Pokémon de Perle, HeartGold et SoulSilver (et les 50 de la Platine
   fabriquée) arrivent légaux, CS comprises (PKHeX ne reproche pas une CS en 5G). Une **CT tenue** (possible en 4G, pas en
@@ -258,7 +281,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `CommitAsync` réécrit les deux sauvegardes dans la même transaction (`LoadForCommitAsync` : refus si l'une a changé),
   trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
   Dresseur » » ensuite.
-- Tests : `GenerationTransferTests`, `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+- Tests : `GenerationTransferTests`, `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -287,7 +310,10 @@ incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les 
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
 
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
-sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **4e génération**
+sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **3e génération**
+(Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box) vers la **4e** (Diamant,
+Perle, Platine, HeartGold, SoulSilver, comme par le Parc des Amis : objet tenu gardé, CS gardées, Lettre refusée), depuis
+la **4e génération**
 (Diamant, Perle, Platine, HeartGold, SoulSilver) vers la **5e** (Noire, Blanche, Noire 2, Blanche 2, comme par Poké
 Transfer, mais objet tenu gardé s'il existe dans le jeu, une CT tenue retournant au sac, et CS gardées ; Pichu Troizépi
 refusé) et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha, puis par Poké Transporter, mêmes règles ; un Multi Exp

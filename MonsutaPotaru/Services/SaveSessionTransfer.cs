@@ -108,6 +108,9 @@ public sealed partial class SaveSession
     /// <summary>Refus d'un œuf : HOME ne prend pas les œufs.</summary>
     public const string EggTransferRefusal = "Un œuf ne peut pas changer de génération : fais-le éclore d'abord.";
 
+    /// <summary>Refus d'un Œuf raté de la 3e génération (données abîmées) : le vrai Parc des Amis ne le prend pas.</summary>
+    public const string BadEggTransferRefusal = "Un Œuf raté (données abîmées) ne peut pas changer de génération.";
+
     /// <summary>Sauvegarde de jeu lue par PKHeX (sur une copie : PKHeX écrit dans le tableau), ou null si non reconnue.</summary>
     internal static SaveFile? ReadGameSave(byte[] data, string fileName) =>
         SaveUtil.TryGetSaveFile(data.ToArray(), out var sav, fileName) ? sav : null;
@@ -208,20 +211,25 @@ public sealed partial class SaveSession
 
     /// <summary>
     /// Le Pokémon converti pour la sauvegarde cible, ou null avec la raison du refus ; <paramref name="returnedItem"/> : son
-    /// objet, s'il doit retourner dans le sac (le jeu cible ne le connaît pas), à condition que le sac ait la place.
+    /// objet (numéro de la 4e génération et suivantes, comme le sac), s'il doit retourner dans le sac (le jeu cible ne le
+    /// connaît pas), à condition que le sac ait la place.
     /// </summary>
     private PKM? PrepareTransfer(PKM pk, out int returnedItem, out string error)
     {
         returnedItem = 0;
-        if (pk.IsEgg)
+        error = pk switch
         {
-            error = EggTransferRefusal;
+            PK3 { FlagIsBadEgg: true } => BadEggTransferRefusal,
+            { IsEgg: true } => EggTransferRefusal,
+            _ => "",
+        };
+        if (error.Length > 0)
             return null;
-        }
         var moving = pk.Clone();
-        if (!GenerationTransfer.KeepsHeldItem(Target!.Save, pk.HeldItem))
+        var held = GenerationTransfer.HeldItemIn(pk, Target!.Save);
+        if (!GenerationTransfer.KeepsHeldItem(Target.Save, held))
         {
-            returnedItem = pk.HeldItem;
+            returnedItem = held;
             moving.HeldItem = 0;
         }
         if (PrepareFor(Target.Save, moving, transfer: true, out error) is not { } converted)
