@@ -9,7 +9,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Page « Transfert », transfert entre générations : choix d'une sauvegarde cible à la place du stockage interne (Écarlate
-/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e à Écarlate depuis Noire et Noire 2, Noire et Rubis Oméga depuis Perle), Pokémon glissés ou « Transférer (N) »,
+/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e à Écarlate depuis Noire et Noire 2, Noire et Rubis Oméga depuis Perle, Ultra-Soleil et Let's Go depuis HeartGold), Pokémon glissés ou « Transférer (N) »,
 /// Pokémon grisés, confirmation (avertissement d'une arrivée illégale vers Let's Go), validation qui réécrit les deux
 /// sauvegardes. Sauvegardes fabriquées ou vraies : <see cref="SwitchSaves"/>.
 /// </summary>
@@ -426,6 +426,42 @@ public sealed class TransferPageTests : PageTestContext
         Assert.IsType<PK6>(arrived);
         Assert.Equal(moving.Moves.ToArray(), arrived.Moves.ToArray());
         Assert.Empty(SwitchSaves.Illegalities(arrived));
+    }
+
+    [Fact]
+    public async Task FromHeartGold_SeventhGenerationTargets_LetsGoWarnsOfIllegalArrival_ItemBackToBag()
+    {
+        // HeartGold (4G) → Ultra-Soleil comme par Pokémon Bank, ou Let's Go (choix de l'utilisateur, aucun vrai jeu ne le
+        // fait). Un vrai Pokémon de HeartGold d'une espèce de Let's Go, tenant un objet, passe en case 1 de la boîte 1.
+        var hg = SwitchSaves.Old("heartgold.sav");
+        var index = Enumerable.Range(0, hg.SlotCount)
+            .First(i => hg.GetBoxSlotAtIndex(i) is { Species: not 0, HeldItem: not 0 } p && PersonalTable.GG.IsPresentInGame(p.Species, p.Form));
+        var (moving, first) = (hg.GetBoxSlotAtIndex(index), hg.GetBoxSlotAtIndex(0));
+        hg.SetBoxSlotAtIndex(moving, 0);
+        hg.SetBoxSlotAtIndex(first, index);
+        var info = new PokemonInfo();
+        Assert.True((await StoredSaves.AddAsync("sacha", "hg.sav", hg.Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "us.sav", SwitchSaves.UltraSun().Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "lgpe.sav", SwitchSaves.File(SwitchSaves.LetsGo()))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "hg.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Equal(3, options.Count);
+        Assert.Contains("Ultra-Soleil — Cayt · us.sav (4G → 7G)", options);
+        Assert.Contains("Let's Go, Pikachu — Ghal · lgpe.sav (4G → 7G)", options);
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
+        cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+
+        await cut.Click("Valider");
+        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
+        Assert.Contains($"Objet rendu à ton sac : {info.ItemName(moving.HeldItem)}", dialog);
     }
 
     [Fact]
