@@ -6,17 +6,19 @@ namespace MonsutaPotaru.Tests;
 /// <summary>
 /// Transferts de la 3e génération (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille) vers la 4e (Diamant / Perle, Platine,
 /// HeartGold / SoulSilver), comme par le Parc des Amis, vers la 5e (Noire / Blanche, Noire 2 / Blanche 2), puis par Poké
-/// Transfer, et vers la 6e (X / Y, Rubis Oméga / Saphir Alpha), puis par Poké Transporter : objet tenu gardé (traduit :
+/// Transfer, vers la 6e (X / Y, Rubis Oméga / Saphir Alpha), puis par Poké Transporter, et vers la 7e (Soleil / Lune /
+/// Ultra), puis par Pokémon Bank : objet tenu gardé (traduit :
 /// les objets n'ont pas les mêmes numéros en 3G et ensuite ; une CT tenue, qui ne se tient plus en 5G, et un Multi Exp,
-/// objet rare en 6G, retournent au sac ; la conversion de PKHeX vers la 6G retire l'objet, le site le remet), lieu de
-/// rencontre « Parc des Amis » ou « Poké Transfer » noté par PKHeX. Choix
+/// objet rare en 6G, retournent au sac ; la conversion de PKHeX vers la 6G et la 7G retire l'objet, le site le remet),
+/// lieu de rencontre « Parc des Amis » ou « Poké Transfer » noté par PKHeX. Vers Let's Go (choix de l'utilisateur, comme
+/// depuis la 4G ; aucun vrai jeu ne le fait) : seules ses espèces, illégales à l'arrivée, objet rendu au sac. Choix
 /// de l'utilisateur (2026-12-09) : <b>CS
 /// gardées</b> (le vrai Parc des Amis refuse un Pokémon qui en connaît ; la conversion de PKHeX les retire, le site les
 /// remet) ; ni Pokédex National, ni limite de six par jour, ni mini-jeu de capture ; ni Colosseum, ni XD, ni Pokémon Box
 /// comme jeu de départ. Œufs, Œufs ratés et Lettres refusés, comme dans le vrai jeu (une Lettre de la 3G n'existe plus
 /// ensuite). Vraies sauvegardes de l'utilisateur : <c>rouge-feu.sav</c>, <c>vert-feuille.sav</c>, <c>rubis.sav</c> (boîtes
 /// vides : Pokémon de Rubis et d'Émeraude ajoutés) en départ, <c>perle.sav</c>, <c>heartgold.sav</c>,
-/// <c>soulsilver.sav</c>, <c>noir.sav</c>, <c>noire-2.sav</c>, <c>y.sav</c>, <c>rubis-omega.sav</c> à l'arrivée, Platine fabriquée
+/// <c>soulsilver.sav</c>, <c>noir.sav</c>, <c>noire-2.sav</c>, <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c> et un Let's Go fabriqué à l'arrivée, Platine fabriquée
 /// (<see cref="SaveSessionTests.CreatePlatinumSave"/>).
 /// </summary>
 public sealed class Gen3TransferTests
@@ -48,6 +50,8 @@ public sealed class Gen3TransferTests
         "Noire 2" => SwitchSaves.Black2(),
         "Y" => SwitchSaves.Y(),
         "Rubis Oméga" => SwitchSaves.OmegaRuby(),
+        "Ultra-Soleil" => SwitchSaves.UltraSun(),
+        "Let's Go" => SwitchSaves.LetsGo(),
         _ => throw new ArgumentException(game),
     };
 
@@ -110,7 +114,7 @@ public sealed class Gen3TransferTests
 
     [Theory]
     [MemberData(nameof(Sources))]
-    public void TargetVersions_FromGen3_AreThirdToSixthGenerationGames(SaveFile source)
+    public void TargetVersions_FromGen3_AreThirdToSeventhGenerationGames(SaveFile source)
     {
         GameVersion[] expected =
         [
@@ -118,6 +122,7 @@ public sealed class Gen3TransferTests
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS,
             GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2,
             GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
+            GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE,
         ];
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(source).Order());
@@ -134,7 +139,12 @@ public sealed class Gen3TransferTests
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Rubis Oméga")));
         Assert.False(GenerationTransfer.CanTransfer(Game("Y"), source));
         Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Y")));
-        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.UltraSun())); // la 7G viendra ensuite
+        Assert.True(GenerationTransfer.CanTransfer(source, Game("Ultra-Soleil")));
+        Assert.False(GenerationTransfer.CanTransfer(Game("Ultra-Soleil"), source));
+        Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Ultra-Soleil")));
+        Assert.True(GenerationTransfer.CanTransfer(source, Game("Let's Go")));
+        Assert.True(GenerationTransfer.ArrivesIllegal(source, Game("Let's Go"))); // aucun vrai jeu ne le fait
+        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Sword())); // la 8G viendra ensuite
     }
 
     public static TheoryData<SaveFile> GameCubeSaves() => [new SAV3XD(), new SAV3RSBox()];
@@ -175,6 +185,9 @@ public sealed class Gen3TransferTests
     [InlineData("Vert Feuille", "Y")]
     [InlineData("Vert Feuille", "Rubis Oméga")]
     [InlineData("Rubis", "Rubis Oméga")]
+    [InlineData("Rouge Feu", "Ultra-Soleil")]
+    [InlineData("Vert Feuille", "Ultra-Soleil")]
+    [InlineData("Rubis", "Ultra-Soleil")]
     public void Transfer_AllPokemon_ArriveLegal_WithItemsAndMoves(string from, string to)
     {
         var session = OpenPair(Game(from), Game(to));
@@ -211,6 +224,7 @@ public sealed class Gen3TransferTests
     [InlineData("Noire")]
     [InlineData("Y")]
     [InlineData("Rubis Oméga")]
+    [InlineData("Ultra-Soleil")]
     public void Transfer_RealSandslashKnowingCut_KeepsIt(string to)
     {
         // La conversion de PKHeX retire Coupe ; le vrai Parc des Amis refuserait le Pokémon. L'utilisateur a choisi de le
@@ -239,6 +253,8 @@ public sealed class Gen3TransferTests
     [InlineData("Rubis", Wailmer, WaterGun, Dive, "Noire 2")]
     [InlineData("Rouge Feu", Pikachu, ThunderShock, Flash, "Y")]
     [InlineData("Rubis", Wailmer, WaterGun, Dive, "Rubis Oméga")]
+    [InlineData("Rouge Feu", Pikachu, ThunderShock, Flash, "Ultra-Soleil")]
+    [InlineData("Rubis", Wailmer, WaterGun, Dive, "Ultra-Soleil")]
     public void Transfer_HiddenMoveBecomingTmInGen4_Kept(string from, ushort species, ushort first, ushort move, string to)
     {
         // Flash et Plongée, CS en 3G, deviennent des CT en 4G (Plongée redevient une CS en 5G).
@@ -270,6 +286,7 @@ public sealed class Gen3TransferTests
     [InlineData(ExpShare3, ExpShare, "Noire")] // le Multi Exp se tient encore en 5G
     [InlineData(Leftovers3, Leftovers, "Y")]
     [InlineData(OranBerry3, OranBerry, "Rubis Oméga")]
+    [InlineData(Leftovers3, Leftovers, "Ultra-Soleil")]
     public void Transfer_HeldItem_KeptUnderItsGen4Number(int item3, int item, string to)
     {
         var fireRed = Game("Rouge Feu");
@@ -293,6 +310,8 @@ public sealed class Gen3TransferTests
     [InlineData(Tm01_3, Tm01, "Y")]
     [InlineData(ExpShare3, ExpShare, "Y")]
     [InlineData(ExpShare3, ExpShare, "Rubis Oméga")]
+    [InlineData(Tm01_3, Tm01, "Ultra-Soleil")]
+    [InlineData(ExpShare3, ExpShare, "Ultra-Soleil")]
     public void Transfer_HeldItemUnknownToTarget_GoesBackToSourceBag(int item3, int item, string to)
     {
         // Une CT se tient en 3G et en 4G, plus en 5G ; le Multi Exp devient un objet rare en 6G : l'objet retourne dans le
@@ -322,6 +341,7 @@ public sealed class Gen3TransferTests
     [InlineData("Perle")]
     [InlineData("Noire")]
     [InlineData("Y")]
+    [InlineData("Ultra-Soleil")]
     public void Withdrawal_FromBank_Gen3_KeepsItemAndHiddenMoves(string to)
     {
         var target = Game(to);
@@ -343,6 +363,7 @@ public sealed class Gen3TransferTests
     [Theory]
     [InlineData(Tm01_3, "Noire", "CT01")]
     [InlineData(ExpShare3, "Y", "Multi Exp")]
+    [InlineData(ExpShare3, "Ultra-Soleil", "Multi Exp")]
     public void Withdrawal_FromBank_HeldItemUnknownToTarget_Refused(int item3, string to, string name)
     {
         // Depuis le stockage interne, pas de sac de départ où rendre l'objet.
@@ -354,6 +375,7 @@ public sealed class Gen3TransferTests
     [InlineData("Perle")]
     [InlineData("Noire 2")]
     [InlineData("Rubis Oméga")]
+    [InlineData("Ultra-Soleil")]
     public void InternalTrade_FromFireRed_KeepsItem(string to)
     {
         var target = Game(to);
@@ -370,6 +392,7 @@ public sealed class Gen3TransferTests
     [InlineData("Perle")]
     [InlineData("Noire")]
     [InlineData("Y")]
+    [InlineData("Ultra-Soleil")]
     public void Mail_RefusedInFrench_LikePalPark(string to)
     {
         // Les Lettres de la 3G n'existent plus ensuite : le vrai Parc des Amis refuse le Pokémon, son message serait perdu.
@@ -383,6 +406,57 @@ public sealed class Gen3TransferTests
         Assert.Null(SaveSession.PrepareFor(Game(to), withMail, out error));
         Assert.Equal(GenerationTransfer.MailRefusal, error);
         Assert.Null(TradeService.ConvertFor(withMail, Game(to)));
+    }
+
+    // ---------- Vers Let's Go (aucun vrai jeu ne le fait) ----------
+
+    [Theory]
+    [InlineData("Rouge Feu")]
+    [InlineData("Vert Feuille")]
+    public void Transfer_IntoLetsGo_OnlyLetsGoSpecies_ItemBackToBag_LearnableMoves(string from)
+    {
+        // Comme depuis la 4G : seules les espèces de Let's Go passent, illégales à l'arrivée ; pas d'objet tenu dans ce
+        // jeu (rendu au sac de la 3G) ; il garde les attaques que son espèce y apprend. La Baie Oran tenue par un
+        // Pikachu posé en case 1 s'assure qu'au moins un objet revient.
+        var source = Game(from);
+        var session = OpenPair(source, Game("Let's Go"), Holding(source, OranBerry3));
+        var expected = source.BoxData.Count(p => p.Species != 0 && !p.IsEgg && PersonalTable.GG.IsPresentInGame(p.Species, p.Form));
+        int passed = 0;
+        for (int box = 0; box < source.BoxCount; box++)
+        for (int slot = 0; slot < source.BoxSlotCount; slot++)
+        {
+            if (session.GetSlot(box, slot) is not { Species: not 0 } pk)
+                continue;
+            if (!PersonalTable.GG.IsPresentInGame(pk.Species, pk.Form))
+            {
+                Assert.Equal(SaveSession.SpeciesAbsentRefusal, session.TransferProblem(box, slot));
+                continue;
+            }
+            Assert.Null(session.TransferProblem(box, slot));
+            Assert.True(session.TryTransfer(box, slot, -1, -1, out var error), error);
+            passed++;
+        }
+
+        var target = session.Target!;
+        Assert.Equal(expected, passed);
+        Assert.Contains(target.Transfers, t => t.ReturnedItem == OranBerry);
+        foreach (var transfer in target.Transfers)
+        {
+            var arrived = target.GetSlot(transfer.Box, transfer.Slot)!;
+            Assert.IsType<PB7>(arrived);
+            Assert.Equal(0, arrived.HeldItem);
+            Assert.Equal(GenerationTransfer.HeldItemIn(transfer.Original, target.Save), transfer.ReturnedItem);
+            Assert.Contains(arrived.Moves.ToArray(), m => m != 0); // PKHeX n'en laisse aucune
+            Assert.NotEmpty(SwitchSaves.Illegalities(arrived)); // aucun vrai jeu ne fait ce transfert
+        }
+    }
+
+    [Fact]
+    public void Withdrawal_FromBank_Gen3IntoLetsGo_RefusesHeldItem()
+    {
+        // Let's Go n'a pas d'objet tenu : depuis le stockage interne, pas de sac de départ où le rendre.
+        Assert.Null(SaveSession.PrepareFor(Game("Let's Go"), Holding(Game("Rouge Feu"), OranBerry3), out var error));
+        Assert.Equal("Objet tenu absent de ce jeu : Baie Oran.", error);
     }
 
     [Fact]
