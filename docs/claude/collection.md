@@ -168,8 +168,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   tenu gardé (comme le vrai jeu), **CS gardées** (le vrai jeu refuse un Pokémon qui en connaît) ; ni Pokédex National,
   ni limite de six par jour, ni mini-jeu de capture ; **ni Colosseum, ni XD, ni Pokémon Box** comme jeu de départ (pas
   pour l'instant : Pokémon Obscurs, aucune sauvegarde pour essayer). Décidé d'office : œufs et Œufs ratés grisés, Lettre
-  refusée (comme le vrai jeu).
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen3 → Gen4 (sauf depuis une
+  refusée (comme le vrai jeu). 3G → 4G commité le 2026-12-09, puis 3G → 5G (même jour) : Noire, Blanche, Noire 2,
+  Blanche 2 (Parc des Amis puis Poké Transfer), mêmes règles ; une CT tenue (possible en 3G et en 4G) retourne au sac.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen3 → Gen4, Gen5 (sauf depuis une
   sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
   PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
   Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7b → Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → les deux autres et Gen9
@@ -200,6 +201,11 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (`BadEggTransferRefusal`) ; PKHeX efface cette marque en recalculant la somme de contrôle et en rangeant un Pokémon (le
   test la pose dans `SAV3.Storage`). Une sauvegarde d'Émeraude vide ne s'écrit pas avec PKHeX (`SAV3E.Write` plante) :
   Émeraude n'est vérifiée que par ses versions (`TargetVersions`) et des Pokémon d'Émeraude dans `rubis.sav`.
+  **3G → 5G** (puis par Poké Transfer) : mêmes règles. PKHeX (par PK4) garde l'objet, note le lieu « Poké Transfer »
+  (`Locations.Transfer4`) et retire encore les CS, remises. Les CT tenables en 3G (et en 4G) ne se tiennent plus en 5G :
+  rendues au sac de la 3G (rangées par capacité, `SaveBag.BagKey`), refusées au retrait du stockage interne (« Objet tenu
+  absent de ce jeu : CT01. »). Tous les vrais Pokémon de Rouge Feu, Vert Feuille et Rubis complétée arrivent légaux dans
+  Noire et Noire 2.
 - **4G → 5G, comme Poké Transfer** (sauf l'objet et les CS, voir plus haut) : pas de traceur HOME. PKHeX garde lui-même
   l'objet tenu et les attaques ; tous les vrais Pokémon de Perle, HeartGold et SoulSilver (et les 50 de la Platine
   fabriquée) arrivent légaux, CS comprises (PKHeX ne reproche pas une CS en 5G). Une **CT tenue** (possible en 4G, pas en
@@ -312,7 +318,9 @@ ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionne
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
 sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **3e génération**
 (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box) vers la **4e** (Diamant,
-Perle, Platine, HeartGold, SoulSilver, comme par le Parc des Amis : objet tenu gardé, CS gardées, Lettre refusée), depuis
+Perle, Platine, HeartGold, SoulSilver, comme par le Parc des Amis : objet tenu gardé, CS gardées, Lettre refusée) et
+vers la **5e** (Noire, Blanche, Noire 2, Blanche 2, puis par Poké Transfer, mêmes règles ; une CT tenue retourne au
+sac), depuis
 la **4e génération**
 (Diamant, Perle, Platine, HeartGold, SoulSilver) vers la **5e** (Noire, Blanche, Noire 2, Blanche 2, comme par Poké
 Transfer, mais objet tenu gardé s'il existe dans le jeu, une CT tenue retournant au sac, et CS gardées ; Pichu Troizépi

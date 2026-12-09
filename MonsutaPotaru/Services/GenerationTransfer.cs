@@ -13,7 +13,9 @@ namespace MonsutaPotaru.Services;
 /// Feuille) vers la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), comme par le Parc des Amis : objet tenu gardé,
 /// sous son numéro de la 4e génération (<see cref="HeldItemIn"/>), sauf une Lettre, que le vrai jeu refuse aussi
 /// (<see cref="MailRefusal"/>), et CS gardées (choix de l'utilisateur, 2026-12-09 : le vrai jeu les refuse ; la conversion
-/// de PKHeX les retire, <see cref="Finish"/> les remet) ; ni Colosseum, ni XD, ni Pokémon Box comme jeu de départ ;
+/// de PKHeX les retire, <see cref="Finish"/> les remet) ; ni Colosseum, ni XD, ni Pokémon Box comme jeu de départ ; et
+/// vers la 5e (Noire / Blanche, Noire 2 / Blanche 2), puis par Poké Transfer, mêmes règles (une CT tenue, qui ne se tient
+/// plus en 5G, retourne au sac) ;
 /// la 4e génération (Diamant / Perle, Platine, HeartGold /
 /// SoulSilver) vers la 5e (Noire / Blanche, Noire 2 / Blanche 2), comme par Poké Transfer, mais objet tenu gardé s'il
 /// existe dans le jeu (une CT tenue retourne au sac) et CS gardées (choix de l'utilisateur, 2026-12-09 : le vrai jeu
@@ -54,7 +56,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
-        [EntityContext.Gen3] = [EntityContext.Gen4],
+        [EntityContext.Gen3] = [EntityContext.Gen4, EntityContext.Gen5],
         [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],

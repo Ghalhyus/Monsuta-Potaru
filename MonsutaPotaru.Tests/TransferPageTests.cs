@@ -9,7 +9,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Page « Transfert », transfert entre générations : choix d'une sauvegarde cible à la place du stockage interne (Écarlate
-/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e à Écarlate depuis Noire et Noire 2, Noire et Rubis Oméga depuis Perle, Ultra-Soleil et Let's Go depuis HeartGold, Diamant Étincelant depuis Perle, Perle depuis Vert Feuille), Pokémon glissés ou « Transférer (N) »,
+/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e à Écarlate depuis Noire et Noire 2, Noire et Rubis Oméga depuis Perle, Ultra-Soleil et Let's Go depuis HeartGold, Diamant Étincelant depuis Perle, Perle et Noire depuis Vert Feuille), Pokémon glissés ou « Transférer (N) »,
 /// Pokémon grisés, confirmation (avertissement d'une arrivée illégale vers Let's Go), validation qui réécrit les deux
 /// sauvegardes. Sauvegardes fabriquées ou vraies : <see cref="SwitchSaves"/>.
 /// </summary>
@@ -557,6 +557,52 @@ public sealed class TransferPageTests : PageTestContext
         Assert.Empty(SwitchSaves.Illegalities(arrived));
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", "vert-feuille.sav")), out var reread));
         Assert.Equal(0, reread!.GetBoxSlotAtIndex(0, 0).Species);
+    }
+
+    [Fact]
+    public async Task FromLeafGreen_IntoBlack_ItemKept_RewritesBothSaves()
+    {
+        // Vert Feuille (3G) → Noire (5G), comme par le Parc des Amis puis Poké Transfer : Perle (3G → 4G) et Noire
+        // (3G → 5G) proposées ; le Rondoudou tenant une Baie Oran arrive en 5G avec elle.
+        var leafGreen = SwitchSaves.Old("vert-feuille.sav");
+        var index = Enumerable.Range(0, leafGreen.SlotCount)
+            .First(i => leafGreen.GetBoxSlotAtIndex(i) is { Species: not 0, IsEgg: false, HeldItem: not 0 });
+        var (moving, first) = (leafGreen.GetBoxSlotAtIndex(index), leafGreen.GetBoxSlotAtIndex(0));
+        leafGreen.SetBoxSlotAtIndex(moving, 0);
+        leafGreen.SetBoxSlotAtIndex(first, index);
+        Assert.True((await StoredSaves.AddAsync("sacha", "vert-feuille.sav", leafGreen.Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "perle.sav", SwitchSaves.Old("perle.sav").Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "noir.sav", SwitchSaves.Black().Write().ToArray())).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "vert-feuille.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Equal(3, options.Count);
+        Assert.Matches(@"^Diamant / Perle — .+ · perle\.sav \(3G → 4G\)$", options[1]);
+        Assert.Matches(@"^Noire — .+ · noir\.sav \(3G → 5G\)$", options[2]);
+        var targetId = Db.StoredSaveId("sacha", "noir.sav");
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Noire");
+
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        Assert.Contains("3G → 5G", cut.Find(".pending-item").InnerHtml);
+        await cut.Click("Valider");
+        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        Assert.Contains("Transférer 1 Pokémon vers Noire ?", dialog);
+        Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
+        Assert.Contains("Arrive tel quel.", dialog);
+
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var black));
+        var arrived = Assert.Single(black!.BoxData, p => p.PID == moving.PID && p.Species == moving.Species);
+        Assert.IsType<PK5>(arrived);
+        Assert.Equal(SaveBag.HeldItem(moving), arrived.HeldItem);
+        Assert.Equal(Locations.Transfer4, arrived.MetLocation);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
     }
 
     [Fact]
