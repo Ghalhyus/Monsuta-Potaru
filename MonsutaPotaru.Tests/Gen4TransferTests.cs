@@ -6,15 +6,16 @@ namespace MonsutaPotaru.Tests;
 /// <summary>
 /// Transferts de la 4e génération (Diamant / Perle, Platine, HeartGold / SoulSilver) vers la 5e (Noire / Blanche, Noire 2 /
 /// Blanche 2), comme par Poké Transfer, vers la 6e (X / Y, Rubis Oméga / Saphir Alpha), puis par Poké Transporter, et vers
-/// la 7e (Soleil / Lune / Ultra), puis par Pokémon Bank, avec deux choix de l'utilisateur (2026-12-09) : <b>objet tenu gardé</b> s'il existe dans le jeu (le vrai jeu le renvoie
+/// la 7e (Soleil / Lune / Ultra), puis par Pokémon Bank, et vers la 8e (Épée, Diamant Étincelant, Légendes Arceus), puis
+/// par HOME (traceur HOME, espèces absentes grisées, attaques interdites retirées), avec deux choix de l'utilisateur (2026-12-09) : <b>objet tenu gardé</b> s'il existe dans le jeu (le vrai jeu le renvoie
 /// au sac ; une CT tenue, possible en 4G seulement, ou un Multi Exp, objet rare en 6G, retourne au sac) et <b>CS
 /// gardées</b> (le vrai jeu refuse un Pokémon qui en connaît ; PKHeX le juge légal en 5G et en 6G, mais sa conversion vers
 /// la 6G les retire). Œufs et Pichu Troizépi refusés, comme dans le vrai jeu ; pas de traceur HOME. Vers Let's Go (choix
 /// de l'utilisateur, aucun vrai jeu ne le fait, comme depuis la 5G et la 6G) : seules ses espèces, illégales à l'arrivée,
 /// objet rendu au sac, attaques que l'espèce apprend dans Let's Go.
 /// Vraies sauvegardes de l'utilisateur : <c>perle.sav</c>, <c>heartgold.sav</c>, <c>soulsilver.sav</c> (sources),
-/// <c>noir.sav</c>, <c>noire-2.sav</c>, <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c> (cibles) ; Let's Go
-/// et Platine fabriquées
+/// <c>noir.sav</c>, <c>noire-2.sav</c>, <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c> (cibles) ; Let's Go,
+/// 8e génération et Platine fabriquées
 /// (<see cref="SaveSessionTests.CreatePlatinumSave"/>).
 /// </summary>
 public sealed class Gen4TransferTests
@@ -38,6 +39,9 @@ public sealed class Gen4TransferTests
         "Rubis Oméga" => SwitchSaves.OmegaRuby(),
         "Ultra-Soleil" => SwitchSaves.UltraSun(),
         "Let's Go" => SwitchSaves.LetsGo(),
+        "Épée" => SwitchSaves.Sword(),
+        "Diamant Étincelant" => SwitchSaves.BrilliantDiamond(),
+        "Légendes Arceus" => SwitchSaves.Arceus(),
         _ => SwitchSaves.Black(),
     };
 
@@ -72,7 +76,7 @@ public sealed class Gen4TransferTests
     [InlineData("HeartGold")]
     [InlineData("SoulSilver")]
     [InlineData("Platine")]
-    public void TargetVersions_FromGen4_AreFourthToSeventhGenerationGames(string game)
+    public void TargetVersions_FromGen4_AreFourthToEighthGenerationGames(string game)
     {
         GameVersion[] expected =
         [
@@ -80,6 +84,7 @@ public sealed class Gen4TransferTests
             GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2,
             GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
             GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE,
+            GameVersion.SW, GameVersion.SH, GameVersion.BD, GameVersion.SP, GameVersion.PLA,
         ];
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(Game(game)).Order());
@@ -92,7 +97,11 @@ public sealed class Gen4TransferTests
         Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.UltraSun()));
         Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.UltraSun()));
         Assert.True(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.LetsGo()));
-        Assert.False(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Sword())); // 4G → 8G : plus tard
+        Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Sword()));
+        Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.BrilliantDiamond()));
+        Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Arceus()));
+        Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.Sword()));
+        Assert.False(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Scarlet())); // 4G → 9G : plus tard
     }
 
     // ---------- Tous les vrais Pokémon ----------
@@ -339,5 +348,77 @@ public sealed class Gen4TransferTests
         Assert.Equal(SaveSession.SpikyPichuRefusal, error);
         Assert.Null(SaveSession.PrepareFor(Game(to), pichu, out error));
         Assert.Equal(SaveSession.SpikyPichuRefusal, error);
+    }
+
+    // ---------- Vers la 8e génération (puis par HOME) ----------
+
+    [Theory]
+    [InlineData("Perle", "Épée")]
+    [InlineData("HeartGold", "Épée")]
+    [InlineData("SoulSilver", "Épée")]
+    [InlineData("Platine", "Épée")]
+    [InlineData("Perle", "Diamant Étincelant")]
+    [InlineData("HeartGold", "Diamant Étincelant")]
+    [InlineData("SoulSilver", "Diamant Étincelant")]
+    [InlineData("Platine", "Diamant Étincelant")]
+    [InlineData("Perle", "Légendes Arceus")]
+    [InlineData("HeartGold", "Légendes Arceus")]
+    [InlineData("Platine", "Légendes Arceus")]
+    public void Transfer_EveryPokemon_IntoEighthGeneration_ArrivesLegal_WithHomeTracker_AbsentSpeciesGreyed(string from, string to)
+    {
+        var source = Game(from);
+        var target = Game(to);
+        var session = OpenPair(source, target);
+        int present = 0;
+        for (int box = 0; box < source.BoxCount; box++)
+        for (int slot = 0; slot < source.BoxSlotCount; slot++)
+        {
+            if (session.GetSlot(box, slot) is not { Species: not 0, IsEgg: false } pk)
+                continue;
+            if (!target.Personal.IsPresentInGame(pk.Species, pk.Form))
+            {
+                Assert.Equal(SaveSession.SpeciesAbsentRefusal, session.TransferProblem(box, slot));
+                continue;
+            }
+            present++;
+            Assert.Null(session.TransferProblem(box, slot));
+            Assert.True(session.TryTransfer(box, slot, -1, -1, out var error), error);
+        }
+
+        var transfers = session.Target!.Transfers;
+        Assert.NotEqual(0, present);
+        Assert.Equal(present, transfers.Count);
+        Assert.True(SaveUtil.TryGetSaveFile(session.Target.Write(), out var reread));
+        foreach (var transfer in transfers)
+        {
+            var arrived = reread!.GetBoxSlotAtIndex(transfer.Box, transfer.Slot);
+            Assert.Equal(transfer.Original.Species, arrived.Species);
+            Assert.NotEqual(0ul, ((IHomeTrack)arrived).Tracker);
+            // L'objet tenu suit le Pokémon si le jeu le connaît, sinon il retourne au sac (Légendes Arceus n'en a pas).
+            Assert.Equal(transfer.Original.HeldItem, arrived.HeldItem + transfer.ReturnedItem);
+            Assert.NotEmpty(Moves(arrived));
+            Assert.Empty(SwitchSaves.Illegalities(arrived));
+        }
+    }
+
+    [Fact]
+    public void Withdrawal_FromBank_Gen4IntoSword_KeepsItem_GetsHomeTracker()
+    {
+        var hg = Game("HeartGold");
+        var pk = hg.BoxData.First(p => p is { Species: not 0, HeldItem: not 0, IsEgg: false } && PersonalTable.SWSH.IsPresentInGame(p.Species, p.Form));
+        var sword = SwitchSaves.Sword();
+
+        var converted = SaveSession.PrepareFor(sword, pk, out var error);
+        Assert.True(converted is not null, error);
+        sword.SetBoxSlotAtIndex(converted, 0, 0);
+        var arrived = sword.GetBoxSlotAtIndex(0, 0);
+        Assert.IsType<PK8>(arrived);
+        Assert.Equal(pk.HeldItem, arrived.HeldItem);
+        Assert.NotEqual(0ul, ((IHomeTrack)arrived).Tracker);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
+
+        var trade = TradeService.ConvertFor(pk, SwitchSaves.Sword());
+        Assert.NotNull(trade);
+        Assert.NotEqual(0ul, ((IHomeTrack)trade).Tracker);
     }
 }

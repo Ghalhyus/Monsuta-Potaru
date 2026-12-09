@@ -9,7 +9,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Page « Transfert », transfert entre générations : choix d'une sauvegarde cible à la place du stockage interne (Écarlate
-/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e à Écarlate depuis Noire et Noire 2, Noire et Rubis Oméga depuis Perle, Ultra-Soleil et Let's Go depuis HeartGold), Pokémon glissés ou « Transférer (N) »,
+/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e à Écarlate depuis Noire et Noire 2, Noire et Rubis Oméga depuis Perle, Ultra-Soleil et Let's Go depuis HeartGold, Diamant Étincelant depuis Perle), Pokémon glissés ou « Transférer (N) »,
 /// Pokémon grisés, confirmation (avertissement d'une arrivée illégale vers Let's Go), validation qui réécrit les deux
 /// sauvegardes. Sauvegardes fabriquées ou vraies : <see cref="SwitchSaves"/>.
 /// </summary>
@@ -462,6 +462,51 @@ public sealed class TransferPageTests : PageTestContext
         Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
         Assert.Contains($"Objet rendu à ton sac : {info.ItemName(moving.HeldItem)}", dialog);
+    }
+
+    [Fact]
+    public async Task FromPearl_IntoBrilliantDiamond_HomeTracker_RewritesBothSaves()
+    {
+        // Perle (4G) → Diamant Étincelant (8G), puis par HOME : traceur HOME. Le premier Pokémon de Perle présent dans
+        // Diamant Étincelant passe en case 1 de la boîte 1.
+        var pearl = SwitchSaves.Old("perle.sav");
+        var index = Enumerable.Range(0, pearl.SlotCount)
+            .First(i => pearl.GetBoxSlotAtIndex(i) is { Species: not 0, IsEgg: false } p && PersonalTable.BDSP.IsPresentInGame(p.Species, p.Form));
+        var (moving, first) = (pearl.GetBoxSlotAtIndex(index), pearl.GetBoxSlotAtIndex(0));
+        pearl.SetBoxSlotAtIndex(moving, 0);
+        pearl.SetBoxSlotAtIndex(first, index);
+        Assert.True((await StoredSaves.AddAsync("sacha", "perle.sav", pearl.Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "de.sav", SwitchSaves.File(SwitchSaves.BrilliantDiamond()))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "epee.sav", SwitchSaves.File(SwitchSaves.Sword()))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "perle.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Equal(3, options.Count);
+        Assert.Contains("Épée — Ghal · epee.sav (4G → 8G)", options);
+        Assert.Contains("Diamant Étincelant — Ghal · de.sav (4G → 8G)", options);
+        var targetId = Db.StoredSaveId("sacha", "de.sav");
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Diamant Étincelant");
+
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        Assert.Contains("4G → 8G", cut.Find(".pending-item").InnerHtml);
+        await cut.Click("Valider");
+        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        Assert.Contains("Transférer 1 Pokémon vers Diamant Étincelant ?", dialog);
+        Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal"));
+
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var bd));
+        var arrived = Assert.Single(bd!.BoxData, p => p.PID == moving.PID && p.Species == moving.Species);
+        Assert.IsType<PB8>(arrived);
+        Assert.NotEqual(0ul, ((IHomeTrack)arrived).Tracker);
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
     }
 
     [Fact]

@@ -55,7 +55,8 @@ relisent les vraies `noir.sav` (jeu « Noire », dresseur Ghal) et `noire-2.sav`
 
 **4e génération pour les transferts** (2026-12-09) : `SwitchSaves.Old("perle.sav")`, `heartgold.sav`, `soulsilver.sav`
 (Pokémon tous légaux, un œuf dans l'équipe de Perle, des CS dans les trois) et la Platine fabriquée
-(`SaveSessionTests.CreatePlatinumSave`) vers Noire, Noire 2, Y, Rubis Oméga, Ultra-Soleil et Let's Go (fabriquée). Tests : `Gen4TransferTests`.
+(`SaveSessionTests.CreatePlatinumSave`) vers Noire, Noire 2, Y, Rubis Oméga, Ultra-Soleil, Let's Go, Épée, Diamant Étincelant et Légendes Arceus (fabriquées).
+Tests : `Gen4TransferTests`.
 
 `exemple-platine.sav` est une sauvegarde Platine (dresseur Lucas, 50 000 ₽) avec 50 Pokémon légaux d'espèces différentes,
 tirés des vraies rencontres du jeu, et dans le sac 62 Pokéballs (Poké, Super, Hyper, Master, Luxe et Honor Ball),

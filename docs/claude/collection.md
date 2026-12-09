@@ -158,8 +158,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   refusé (comme le vrai jeu) ; ni mini-jeu ni limite de six. 4G → 5G commité le 2026-12-09, puis 4G → 6G (même jour) :
   X, Y, Rubis Oméga, Saphir Alpha, mêmes règles. 4G → 6G commité le 2026-12-09, puis 4G → 7G (même jour) : Soleil, Lune,
   Ultra-Soleil, Ultra-Lune **et Let's Go** (comme depuis la 5G et la 6G : aucun vrai jeu, illégaux à l'arrivée,
-  avertissement), mêmes règles.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen4 → Gen5, Gen6, Gen7, Gen7b ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
+  avertissement), mêmes règles. 4G → 7G commité le 2026-12-09, puis 4G → 8G (même jour) : les trois jeux de 8G, mêmes
+  règles que 5G → 8G (traceur HOME, objet gardé ou rendu au sac, espèces absentes grisées).
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
   Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7b → Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → les deux autres et Gen9
   (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Plus **le même format** (`SameFormat`) : deux sauvegardes de jeux
   principaux du même contexte (`GenerationTransfer.Games` : versions de chaque format, versions de groupe comprises
@@ -189,6 +190,10 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   **4G → 7G** (puis par Pokémon Bank) : de même, tous les vrais Pokémon légaux dans Ultra-Soleil, objets (mêmes objets
   rendus au sac qu'en 6G) et CS remis. **Vers Let's Go** : comme depuis la 5G (`Unofficial` a la paire) : seules les
   espèces de Let's Go (7 de Perle, 28 de HeartGold, 16 de SoulSilver), illégales à l'arrivée, objet rendu au sac.
+  **4G → 8G** (puis par HOME) : comme 5G → 8G, traceur HOME ; toute espèce présente dans le jeu cible arrive légale
+  (vrais Pokémon de Perle, HeartGold, SoulSilver et Platine fabriquée vers Épée, Diamant Étincelant, Légendes Arceus ;
+  vérifié aussi dans la vraie `epee.sav`), attaques interdites dans le jeu retirées (CS comprises), objet rendu au sac
+  vers Légendes Arceus.
   Attaques apprises par niveau (`SetLevelUpMoves`, quand aucune attaque d'origine ne reste) : PKHeX veut un jeu précis ;
   une sauvegarde qui n'en dit pas (version de groupe, ou `Any` d'une Noire 2 vide fabriquée) prend le dernier jeu de son
   format (`GenerationTransfer.LearnVersion`, cas de `SaveSessionTests.Withdraw_ConvertsGen4Pokemon`, PK4 sans attaque).
@@ -284,7 +289,8 @@ sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en c
 Transfer, mais objet tenu gardé s'il existe dans le jeu, une CT tenue retournant au sac, et CS gardées ; Pichu Troizépi
 refusé) et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha, puis par Poké Transporter, mêmes règles ; un Multi Exp
 retourne aussi au sac) et vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, puis par Pokémon Bank, mêmes règles ;
-et Let's Go, comme depuis la 5e), depuis la **5e génération**
+et Let's Go, comme depuis la 5e) et vers la **8e** (comme depuis la 5e, par HOME : traceur HOME), depuis la **5e
+génération**
 (Noire, Blanche, Noire 2, Blanche 2) vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha) et la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, comme par
 Poké Transporter et Pokémon Bank : sans traceur HOME, objet tenu gardé ; et Let's Go, comme depuis la 6e), et vers la
 **8e** et **Écarlate / Violet** (comme ci-dessous pour la 6e), depuis la **6e génération** (X, Y,

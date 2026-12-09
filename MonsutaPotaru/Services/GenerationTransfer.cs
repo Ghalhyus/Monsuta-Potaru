@@ -14,7 +14,8 @@ namespace MonsutaPotaru.Services;
 /// existe dans le jeu (une CT tenue retourne au sac) et CS gardées (choix de l'utilisateur, 2026-12-09 : le vrai jeu
 /// renvoie l'objet au sac et refuse les CS ; PKHeX juge ces Pokémon légaux), vers la 6e (X / Y, Rubis Oméga / Saphir
 /// Alpha), comme par Poké Transfer puis Poké Transporter, et vers la 7e (Soleil / Lune / Ultra, puis par Pokémon Bank ; et
-/// Let's Go, que le vrai jeu n'accepte pas), mêmes règles ;
+/// Let's Go, que le vrai jeu n'accepte pas), mêmes règles, et vers la 8e (Épée / Bouclier, Diamant Étincelant / Perle
+/// Scintillante, Légendes Arceus, puis par HOME : traceur HOME) ;
 /// la 5e génération (Noire / Blanche, Noire 2 / Blanche 2) vers la 6e
 /// (X / Y, Rubis Oméga / Saphir Alpha) et la 7e (Soleil / Lune / Ultra, et Let's Go, que le vrai jeu n'accepte pas), par
 /// Poké Transporter et Pokémon Bank, objet tenu gardé (choix de l'utilisateur), et vers la 8e et Écarlate / Violet (par
@@ -48,7 +49,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
-        [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b],
+        [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
         [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen7] = [EntityContext.Gen7b, .. FromGen7],
