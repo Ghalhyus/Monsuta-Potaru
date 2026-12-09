@@ -170,7 +170,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   pour l'instant : Pokémon Obscurs, aucune sauvegarde pour essayer). Décidé d'office : œufs et Œufs ratés grisés, Lettre
   refusée (comme le vrai jeu). 3G → 4G commité le 2026-12-09, puis 3G → 5G (même jour) : Noire, Blanche, Noire 2,
   Blanche 2 (Parc des Amis puis Poké Transfer), mêmes règles ; une CT tenue (possible en 3G et en 4G) retourne au sac.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen3 → Gen4, Gen5 (sauf depuis une
+  3G → 5G commité le 2026-12-09, puis 3G → 6G (même jour) : X, Y, Rubis Oméga, Saphir Alpha (puis Poké Transporter),
+  mêmes règles ; un Multi Exp (objet rare en 6G) retourne aussi au sac.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen3 → Gen4, Gen5, Gen6 (sauf depuis une
   sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
   PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
   Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7b → Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → les deux autres et Gen9
@@ -206,6 +208,11 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   rendues au sac de la 3G (rangées par capacité, `SaveBag.BagKey`), refusées au retrait du stockage interne (« Objet tenu
   absent de ce jeu : CT01. »). Tous les vrais Pokémon de Rouge Feu, Vert Feuille et Rubis complétée arrivent légaux dans
   Noire et Noire 2.
+  **3G → 6G** (puis par Poké Transporter) : mêmes règles. Comme depuis la 4G, la conversion de PKHeX (par PK5) **retire
+  l'objet** et les CS : `Complete` remet l'objet (numéro de la 4G, `HeldItemIn`), `KeepValidMoves` les attaques. Objets
+  tenus de la 3G absents de la 6G, rendus au sac de la 3G (refusés au retrait du stockage interne) : CT et **Multi Exp**
+  (objet rare en 6G). Tous les vrais Pokémon de Rouge Feu, Vert Feuille et Rubis complétée arrivent légaux dans Y et
+  Rubis Oméga, Coupe du Sablaireau comprise.
 - **4G → 5G, comme Poké Transfer** (sauf l'objet et les CS, voir plus haut) : pas de traceur HOME. PKHeX garde lui-même
   l'objet tenu et les attaques ; tous les vrais Pokémon de Perle, HeartGold et SoulSilver (et les 50 de la Platine
   fabriquée) arrivent légaux, CS comprises (PKHeX ne reproche pas une CS en 5G). Une **CT tenue** (possible en 4G, pas en
@@ -320,7 +327,8 @@ sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en c
 (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box) vers la **4e** (Diamant,
 Perle, Platine, HeartGold, SoulSilver, comme par le Parc des Amis : objet tenu gardé, CS gardées, Lettre refusée) et
 vers la **5e** (Noire, Blanche, Noire 2, Blanche 2, puis par Poké Transfer, mêmes règles ; une CT tenue retourne au
-sac), depuis
+sac) et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha, puis par Poké Transporter, mêmes règles ; un Multi Exp retourne
+aussi au sac), depuis
 la **4e génération**
 (Diamant, Perle, Platine, HeartGold, SoulSilver) vers la **5e** (Noire, Blanche, Noire 2, Blanche 2, comme par Poké
 Transfer, mais objet tenu gardé s'il existe dans le jeu, une CT tenue retournant au sac, et CS gardées ; Pichu Troizépi
