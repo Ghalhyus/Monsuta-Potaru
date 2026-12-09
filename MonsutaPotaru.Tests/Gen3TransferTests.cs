@@ -7,8 +7,8 @@ namespace MonsutaPotaru.Tests;
 /// Transferts de la 3e génération (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille) vers la 4e (Diamant / Perle, Platine,
 /// HeartGold / SoulSilver), comme par le Parc des Amis, vers la 5e (Noire / Blanche, Noire 2 / Blanche 2), puis par Poké
 /// Transfer, vers la 6e (X / Y, Rubis Oméga / Saphir Alpha), puis par Poké Transporter, vers la 7e (Soleil / Lune /
-/// Ultra), puis par Pokémon Bank, et vers la 8e (Épée, Diamant Étincelant, Légendes Arceus), puis par HOME (traceur HOME,
-/// espèces absentes grisées, attaques absentes du jeu retirées) : objet tenu gardé (traduit :
+/// Ultra), puis par Pokémon Bank, et vers la 8e (Épée, Diamant Étincelant, Légendes Arceus) et Écarlate / Violet, puis par
+/// HOME (traceur HOME, espèces absentes grisées, attaques absentes du jeu retirées) : objet tenu gardé (traduit :
 /// les objets n'ont pas les mêmes numéros en 3G et ensuite ; une CT tenue, qui ne se tient plus en 5G, et un Multi Exp,
 /// objet rare en 6G, retournent au sac ; la conversion de PKHeX vers la 6G et la 7G retire l'objet, le site le remet),
 /// lieu de rencontre « Parc des Amis » ou « Poké Transfer » noté par PKHeX. Vers Let's Go (choix de l'utilisateur, comme
@@ -19,7 +19,7 @@ namespace MonsutaPotaru.Tests;
 /// comme jeu de départ. Œufs, Œufs ratés et Lettres refusés, comme dans le vrai jeu (une Lettre de la 3G n'existe plus
 /// ensuite). Vraies sauvegardes de l'utilisateur : <c>rouge-feu.sav</c>, <c>vert-feuille.sav</c>, <c>rubis.sav</c> (boîtes
 /// vides : Pokémon de Rubis et d'Émeraude ajoutés) en départ, <c>perle.sav</c>, <c>heartgold.sav</c>,
-/// <c>soulsilver.sav</c>, <c>noir.sav</c>, <c>noire-2.sav</c>, <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c>, Let's Go, Épée, Diamant Étincelant et Légendes Arceus fabriquées à l'arrivée, Platine fabriquée
+/// <c>soulsilver.sav</c>, <c>noir.sav</c>, <c>noire-2.sav</c>, <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c>, Let's Go, Épée, Diamant Étincelant, Légendes Arceus et Écarlate fabriquées à l'arrivée, Platine fabriquée
 /// (<see cref="SaveSessionTests.CreatePlatinumSave"/>).
 /// </summary>
 public sealed class Gen3TransferTests
@@ -56,6 +56,7 @@ public sealed class Gen3TransferTests
         "Épée" => SwitchSaves.Sword(),
         "Diamant Étincelant" => SwitchSaves.BrilliantDiamond(),
         "Légendes Arceus" => SwitchSaves.Arceus(),
+        "Écarlate" => SwitchSaves.Scarlet(),
         _ => throw new ArgumentException(game),
     };
 
@@ -118,7 +119,7 @@ public sealed class Gen3TransferTests
 
     [Theory]
     [MemberData(nameof(Sources))]
-    public void TargetVersions_FromGen3_AreThirdToEighthGenerationGames(SaveFile source)
+    public void TargetVersions_FromGen3_AreThirdToEighthGenerationGamesAndScarletViolet(SaveFile source)
     {
         GameVersion[] expected =
         [
@@ -128,6 +129,7 @@ public sealed class Gen3TransferTests
             GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
             GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE,
             GameVersion.SW, GameVersion.SH, GameVersion.BD, GameVersion.SP, GameVersion.PLA,
+            GameVersion.SL, GameVersion.VL,
         ];
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(source).Order());
@@ -154,7 +156,9 @@ public sealed class Gen3TransferTests
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Légendes Arceus")));
         Assert.False(GenerationTransfer.CanTransfer(Game("Épée"), source));
         Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Épée")));
-        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Scarlet())); // la 9G viendra ensuite
+        Assert.True(GenerationTransfer.CanTransfer(source, Game("Écarlate")));
+        Assert.False(GenerationTransfer.CanTransfer(Game("Écarlate"), source));
+        Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Écarlate")));
     }
 
     public static TheoryData<SaveFile> GameCubeSaves() => [new SAV3XD(), new SAV3RSBox()];
@@ -301,6 +305,8 @@ public sealed class Gen3TransferTests
     [InlineData(Leftovers3, Leftovers, "Ultra-Soleil")]
     [InlineData(Leftovers3, Leftovers, "Épée")]
     [InlineData(OranBerry3, OranBerry, "Diamant Étincelant")]
+    [InlineData(Leftovers3, Leftovers, "Écarlate")]
+    [InlineData(OranBerry3, OranBerry, "Écarlate")]
     public void Transfer_HeldItem_KeptUnderItsGen4Number(int item3, int item, string to)
     {
         var fireRed = Game("Rouge Feu");
@@ -408,6 +414,7 @@ public sealed class Gen3TransferTests
     [InlineData("Y")]
     [InlineData("Ultra-Soleil")]
     [InlineData("Épée")]
+    [InlineData("Écarlate")]
     public void Mail_RefusedInFrench_LikePalPark(string to)
     {
         // Les Lettres de la 3G n'existent plus ensuite : le vrai Parc des Amis refuse le Pokémon, son message serait perdu.
@@ -423,7 +430,7 @@ public sealed class Gen3TransferTests
         Assert.Null(TradeService.ConvertFor(withMail, Game(to)));
     }
 
-    // ---------- Vers la 8e génération (puis par HOME) ----------
+    // ---------- Vers la 8e génération et Écarlate / Violet (puis par HOME) ----------
 
     [Theory]
     [InlineData("Rouge Feu", "Épée")]
@@ -433,6 +440,9 @@ public sealed class Gen3TransferTests
     [InlineData("Vert Feuille", "Diamant Étincelant")]
     [InlineData("Rubis", "Diamant Étincelant")]
     [InlineData("Vert Feuille", "Légendes Arceus")]
+    [InlineData("Rouge Feu", "Écarlate")]
+    [InlineData("Vert Feuille", "Écarlate")]
+    [InlineData("Rubis", "Écarlate")]
     public void Transfer_EveryPokemon_IntoHomeGame_ArrivesLegal_WithHomeTracker_AbsentSpeciesGreyed(string from, string to)
     {
         // Comme depuis la 4G : traceur HOME, espèces absentes du jeu grisées, attaques interdites retirées ; l'objet suit le
@@ -475,6 +485,7 @@ public sealed class Gen3TransferTests
     [Theory]
     [InlineData("Épée")]
     [InlineData("Diamant Étincelant")]
+    [InlineData("Écarlate")]
     public void Withdrawal_FromBank_Gen3IntoHomeGame_KeepsItem_GetsHomeTracker(string to)
     {
         var target = Game(to);
@@ -493,6 +504,23 @@ public sealed class Gen3TransferTests
         Assert.NotNull(trade);
         Assert.Equal(Leftovers, trade.HeldItem);
         Assert.NotEqual(0ul, ((IHomeTrack)trade).Tracker);
+    }
+
+    [Fact]
+    public void Transfer_RealSandslashKnowingCut_IntoScarlet_ForgetsCut()
+    {
+        // Écarlate ne connaît pas Coupe : comme par HOME, l'attaque est oubliée, les autres restent.
+        const ushort cut = 15;
+        var leafGreen = Game("Vert Feuille");
+        var sandslash = RealSandslash(leafGreen);
+        var session = OpenPair(leafGreen, Game("Écarlate"), sandslash);
+
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+
+        var transfer = Assert.Single(session.Target!.Transfers);
+        var arrived = session.Target.GetSlot(transfer.Box, transfer.Slot)!;
+        Assert.Equal(Moves(sandslash).Where(m => m != cut), Moves(arrived));
+        Assert.Empty(SwitchSaves.Illegalities(arrived));
     }
 
     // ---------- Vers Let's Go (aucun vrai jeu ne le fait) ----------

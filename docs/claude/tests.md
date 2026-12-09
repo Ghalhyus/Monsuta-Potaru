@@ -61,7 +61,7 @@ Tests : `Gen4TransferTests`.
 **3e génération pour les transferts** (2026-12-09) : `SwitchSaves.Old("rouge-feu.sav")` et `vert-feuille.sav`
 (Pokémon des boîtes tous légaux ; dans l'équipe de Vert Feuille, un Sablaireau qui connaît Coupe), `rubis.sav` (boîtes
 vides : `Gen3TransferTests` y range des Pokémon légaux de Rubis et d'Émeraude ; équipe de Deoxys illégaux) vers Perle,
-HeartGold, SoulSilver, la Platine fabriquée, Noire, Noire 2, Y, Rubis Oméga, Ultra-Soleil, et Let's Go, Épée, Diamant Étincelant, Légendes Arceus (fabriquées). PKHeX ne sait ni écrire une Émeraude vide (`SAV3E.Write` plante) ni créer
+HeartGold, SoulSilver, la Platine fabriquée, Noire, Noire 2, Y, Rubis Oméga, Ultra-Soleil, et Let's Go, Épée, Diamant Étincelant, Légendes Arceus, Écarlate (fabriquées). PKHeX ne sait ni écrire une Émeraude vide (`SAV3E.Write` plante) ni créer
 une sauvegarde de Colosseum vide ; la version de groupe « RS » de `rubis.sav` fait planter la génération d'un œuf
 (`EncounterEgg3`), et le générateur de rencontres peut rendre un Pokémon de Colosseum (CK3) : `Gen3TransferTests.Legal`
 écarte les œufs et ne garde que les PK3. Tests : `Gen3TransferTests`.

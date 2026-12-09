@@ -175,7 +175,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (même jour) : Soleil, Lune, Ultra-Soleil, Ultra-Lune (puis Pokémon Bank) **et Let's Go** (comme depuis la 4G : aucun
   vrai jeu, illégaux à l'arrivée, avertissement), mêmes règles. 3G → 7G commité le 2026-12-09, puis 3G → 8G (même
   jour) : Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus (puis HOME), comme depuis la 4G.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b (sauf depuis une
+  3G → 8G commité le 2026-12-09, puis 3G → 9G (même jour) : Écarlate / Violet seulement (Z-A à part), comme depuis la
+  4G ; la 3G a alors toutes ses cibles (sauf Z-A).
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
   sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
   PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
   Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7b → Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → les deux autres et Gen9
@@ -224,6 +226,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   retirées (Coupe reste : Épée et Diamant Étincelant la connaissent), objet gardé sous son numéro de la 4G et après (rendu
   au sac s'il est absent du jeu, toujours vers Légendes Arceus). Tous les vrais Pokémon de Rouge Feu, Vert Feuille et
   Rubis complétée présents dans Épée et Diamant Étincelant (et ceux de Vert Feuille dans Légendes Arceus) arrivent légaux.
+  **3G → 9G** (Écarlate / Violet, puis par HOME) : de même ; Coupe, absente d'Écarlate, est oubliée (les autres attaques
+  restent). Tous les vrais Pokémon de Rouge Feu, Vert Feuille et Rubis complétée présents dans Écarlate arrivent légaux,
+  objet compris (Baie Oran, Restes).
 - **4G → 5G, comme Poké Transfer** (sauf l'objet et les CS, voir plus haut) : pas de traceur HOME. PKHeX garde lui-même
   l'objet tenu et les attaques ; tous les vrais Pokémon de Perle, HeartGold et SoulSilver (et les 50 de la Platine
   fabriquée) arrivent légaux, CS comprises (PKHeX ne reproche pas une CS en 5G). Une **CT tenue** (possible en 4G, pas en
@@ -341,7 +346,8 @@ vers la **5e** (Noire, Blanche, Noire 2, Blanche 2, puis par Poké Transfer, mê
 sac) et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha, puis par Poké Transporter, mêmes règles ; un Multi Exp retourne
 aussi au sac) et vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, puis par Pokémon Bank, mêmes règles ; et Let's
 Go, comme depuis la 4e) et vers la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus, puis
-par HOME, comme depuis la 4e : traceur HOME, attaques absentes du jeu oubliées), depuis
+par HOME, comme depuis la 4e : traceur HOME, attaques absentes du jeu oubliées) et vers **Écarlate / Violet** (puis par
+HOME, mêmes règles), depuis
 la **4e génération**
 (Diamant, Perle, Platine, HeartGold, SoulSilver) vers la **5e** (Noire, Blanche, Noire 2, Blanche 2, comme par Poké
 Transfer, mais objet tenu gardé s'il existe dans le jeu, une CT tenue retournant au sac, et CS gardées ; Pichu Troizépi

@@ -46,7 +46,7 @@ namespace MonsutaPotaru.Services;
 public static class GenerationTransfer
 {
     /// <summary>
-    /// Jeux d'arrivée par HOME, depuis la 7e génération, la 6e, la 5e et la 4e : la 8e (Épée / Bouclier, Légendes Arceus, Diamant
+    /// Jeux d'arrivée par HOME, depuis la 7e génération, la 6e, la 5e, la 4e et la 3e : la 8e (Épée / Bouclier, Légendes Arceus, Diamant
     /// Étincelant / Perle Scintillante) et Écarlate / Violet.
     /// </summary>
     private static readonly EntityContext[] FromGen7 =
@@ -58,7 +58,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
-        [EntityContext.Gen3] = [EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
+        [EntityContext.Gen3] = [EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],

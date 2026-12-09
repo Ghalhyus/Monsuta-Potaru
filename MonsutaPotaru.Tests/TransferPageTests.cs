@@ -9,7 +9,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Page « Transfert », transfert entre générations : choix d'une sauvegarde cible à la place du stockage interne (Écarlate
-/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e à Écarlate depuis Noire et Noire 2, Noire et Rubis Oméga depuis Perle, Ultra-Soleil et Let's Go depuis HeartGold, Diamant Étincelant depuis Perle, Perle, Noire, Rubis Oméga, Ultra-Soleil, Let's Go et Épée depuis Vert Feuille), Pokémon glissés ou « Transférer (N) »,
+/// depuis la 8e génération, la 8e et Écarlate depuis la 7e, la 7e depuis Y, la 6e à Écarlate depuis Noire et Noire 2, Noire et Rubis Oméga depuis Perle, Ultra-Soleil et Let's Go depuis HeartGold, Diamant Étincelant depuis Perle, Perle, Noire, Rubis Oméga, Ultra-Soleil, Let's Go, Épée et Écarlate depuis Vert Feuille), Pokémon glissés ou « Transférer (N) »,
 /// Pokémon grisés, confirmation (avertissement d'une arrivée illégale vers Let's Go), validation qui réécrit les deux
 /// sauvegardes. Sauvegardes fabriquées ou vraies : <see cref="SwitchSaves"/>.
 /// </summary>
@@ -511,12 +511,14 @@ public sealed class TransferPageTests : PageTestContext
         Assert.Empty(SwitchSaves.Illegalities(arrived));
     }
 
-    [Fact]
-    public async Task FromLeafGreen_IntoSword_BerryKept_HomeTracker_RewritesBothSaves()
+    [Theory]
+    [InlineData("epee.sav", "Épée", "3G → 8G", typeof(PK8))]
+    [InlineData("ecarlate.sav", "Écarlate", "3G → 9G", typeof(PK9))]
+    public async Task FromLeafGreen_IntoHomeGame_BerryKept_HomeTracker_RewritesBothSaves(string file, string game, string route, Type format)
     {
-        // Vert Feuille (3G) → Épée (8G), comme par le Parc des Amis, Poké Transfer, Poké Transporter, Pokémon Bank puis
-        // HOME : traceur HOME, Baie Oran gardée (numéro de la 4G et après). Le vrai Rondoudou de Vert Feuille, qui la
-        // tient, passe en case 1 de la boîte 1.
+        // Vert Feuille (3G) → Épée (8G) ou Écarlate (9G), comme par le Parc des Amis, Poké Transfer, Poké Transporter,
+        // Pokémon Bank puis HOME : traceur HOME, Baie Oran gardée (numéro de la 4G et après). Le vrai Rondoudou de Vert
+        // Feuille, qui la tient, passe en case 1 de la boîte 1.
         const ushort jigglypuff = 39, oranBerry = 155;
         var leafGreen = SwitchSaves.Old("vert-feuille.sav");
         var index = Enumerable.Range(0, leafGreen.SlotCount)
@@ -532,26 +534,26 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Sauvegarde ouverte : ");
 
         var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
-        Assert.Equal(["Stockage interne", "Épée — Ghal · epee.sav (3G → 8G)"], options); // Écarlate : la 9G viendra ensuite
-        var targetId = Db.StoredSaveId("sacha", "epee.sav");
+        Assert.Equal(["Stockage interne", "Épée — Ghal · epee.sav (3G → 8G)", "Écarlate — Rapture · ecarlate.sav (3G → 9G)"], options);
+        var targetId = Db.StoredSaveId("sacha", file);
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Épée");
+        cut.WaitForText($"Sauvegarde cible : {game}");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
         cut.WaitForText("Transfert ajouté aux modifications en attente");
-        Assert.Contains("3G → 8G", cut.Find(".pending-item").InnerHtml);
+        Assert.Contains(route, cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
         var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
-        Assert.Contains("Transférer 1 Pokémon vers Épée ?", dialog);
+        Assert.Contains($"Transférer 1 Pokémon vers {game} ?", dialog);
         Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
         Assert.Empty(cut.FindAll(".transfer-illegal"));
 
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
         cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
-        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var sword));
-        var arrived = Assert.Single(sword!.BoxData, p => p.PID == moving.PID && p.Species == jigglypuff);
-        Assert.IsType<PK8>(arrived);
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var written));
+        var arrived = Assert.Single(written!.BoxData, p => p.PID == moving.PID && p.Species == jigglypuff);
+        Assert.IsType(format, arrived);
         Assert.Equal(oranBerry, arrived.HeldItem);
         Assert.NotEqual(0ul, ((IHomeTrack)arrived).Tracker);
         Assert.Empty(SwitchSaves.Illegalities(arrived));
