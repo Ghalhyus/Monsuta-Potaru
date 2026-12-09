@@ -465,9 +465,9 @@ public sealed class TransferPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task FromPearl_IntoBrilliantDiamond_HomeTracker_RewritesBothSaves()
+    public async Task FromPearl_EighthGenerationAndScarletTargets_IntoBrilliantDiamond_HomeTracker_RewritesBothSaves()
     {
-        // Perle (4G) → Diamant Étincelant (8G), puis par HOME : traceur HOME. Le premier Pokémon de Perle présent dans
+        // Perle (4G) : la 8e génération et Écarlate proposées ; vers Diamant Étincelant (8G), puis par HOME : traceur HOME. Le premier Pokémon de Perle présent dans
         // Diamant Étincelant passe en case 1 de la boîte 1.
         var pearl = SwitchSaves.Old("perle.sav");
         var index = Enumerable.Range(0, pearl.SlotCount)
@@ -478,12 +478,14 @@ public sealed class TransferPageTests : PageTestContext
         Assert.True((await StoredSaves.AddAsync("sacha", "perle.sav", pearl.Write().ToArray())).Ok);
         Assert.True((await StoredSaves.AddAsync("sacha", "de.sav", SwitchSaves.File(SwitchSaves.BrilliantDiamond()))).Ok);
         Assert.True((await StoredSaves.AddAsync("sacha", "epee.sav", SwitchSaves.File(SwitchSaves.Sword()))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "ecarlate.sav", SwitchSaves.File(SwitchSaves.Scarlet(ot: "Rapture", tid: 4242)))).Ok);
         var cut = Render<Bank>();
         await Choose(cut, "perle.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
         var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
-        Assert.Equal(3, options.Count);
+        Assert.Equal(4, options.Count);
+        Assert.Contains("Écarlate — Rapture · ecarlate.sav (4G → 9G)", options);
         Assert.Contains("Épée — Ghal · epee.sav (4G → 8G)", options);
         Assert.Contains("Diamant Étincelant — Ghal · de.sav (4G → 8G)", options);
         var targetId = Db.StoredSaveId("sacha", "de.sav");

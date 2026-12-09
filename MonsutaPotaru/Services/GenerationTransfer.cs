@@ -15,7 +15,7 @@ namespace MonsutaPotaru.Services;
 /// renvoie l'objet au sac et refuse les CS ; PKHeX juge ces Pokémon légaux), vers la 6e (X / Y, Rubis Oméga / Saphir
 /// Alpha), comme par Poké Transfer puis Poké Transporter, et vers la 7e (Soleil / Lune / Ultra, puis par Pokémon Bank ; et
 /// Let's Go, que le vrai jeu n'accepte pas), mêmes règles, et vers la 8e (Épée / Bouclier, Diamant Étincelant / Perle
-/// Scintillante, Légendes Arceus, puis par HOME : traceur HOME) ;
+/// Scintillante, Légendes Arceus) et vers Écarlate / Violet, puis par HOME : traceur HOME ;
 /// la 5e génération (Noire / Blanche, Noire 2 / Blanche 2) vers la 6e
 /// (X / Y, Rubis Oméga / Saphir Alpha) et la 7e (Soleil / Lune / Ultra, et Let's Go, que le vrai jeu n'accepte pas), par
 /// Poké Transporter et Pokémon Bank, objet tenu gardé (choix de l'utilisateur), et vers la 8e et Écarlate / Violet (par
@@ -37,7 +37,7 @@ namespace MonsutaPotaru.Services;
 public static class GenerationTransfer
 {
     /// <summary>
-    /// Jeux d'arrivée par HOME, depuis la 7e génération, la 6e et la 5e : la 8e (Épée / Bouclier, Légendes Arceus, Diamant
+    /// Jeux d'arrivée par HOME, depuis la 7e génération, la 6e, la 5e et la 4e : la 8e (Épée / Bouclier, Légendes Arceus, Diamant
     /// Étincelant / Perle Scintillante) et Écarlate / Violet.
     /// </summary>
     private static readonly EntityContext[] FromGen7 =
@@ -49,7 +49,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
-        [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
+        [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen7] = [EntityContext.Gen7b, .. FromGen7],
