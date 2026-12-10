@@ -3,7 +3,7 @@
 @inject PokemonInfo Info
 @* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
    Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour (absent quand le chemin inverse existe :
-   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 2G → 3G à 8G).
+   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 2G → 3G à 9G).
    Depuis la 2G, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé. Les boutons viennent
    de la page. *@
 
@@ -59,7 +59,7 @@
     {
         { Context: EntityContext.Gen7b } => $"{Info.GameName(Target.Save)} ne reçoit que des Pokémon de Pokémon GO",
         { Generation: 7 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, avec d'autres règles",
-        { Generation: 8 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, Pokémon Bank et HOME, avec d'autres règles",
+        { Generation: 8 or 9 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, Pokémon Bank et HOME, avec d'autres règles",
         _ => $"les jeux Game Boy n'échangent pas avec ceux de la {TargetConsole()}",
     };
 

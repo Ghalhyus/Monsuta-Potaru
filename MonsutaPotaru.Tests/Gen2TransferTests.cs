@@ -7,16 +7,17 @@ namespace MonsutaPotaru.Tests;
 /// Transferts de la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille ;
 /// ni Colosseum, ni XD, ni Pokémon Box), vers la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), vers la 5e (Noire /
 /// Blanche, Noire 2 / Blanche 2), vers la 6e (X / Y, Rubis Oméga / Saphir Alpha), vers la 7e (Soleil / Lune / Ultra, Let's
-/// Go) et vers la 8e (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus). Aucun vrai jeu ne le fait
-/// (sauf la Console virtuelle vers la 7G et la 8G, que le site n'imite pas : choix de l'utilisateur) (choix de l'utilisateur, 2026-12-10) : conversion du
+/// Go), vers la 8e (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus) et vers la 9e (Écarlate /
+/// Violet). Aucun vrai jeu ne le fait (sauf la Console virtuelle vers la 7G et après, que le site n'imite pas : choix de
+/// l'utilisateur) (choix de l'utilisateur, 2026-12-10) : conversion du
 /// site (<see cref="Gen2Transfer"/>), avertissement « Transfert impossible dans le vrai jeu ». Gardés : espèce,
 /// expérience, surnom, dresseur (ID secret 0), bonheur, Pokérus, attaques, chromatique, sexe, lettre de Zarbi ; IV = DV × 2
 /// + 1 ; EV à 0 ; nature = expérience modulo 25 ; talent au hasard ; objet traduit, sinon rendu au sac (Lettre et objets
 /// sans équivalent refusés) ; œufs refusés, Pokémon coréens refusés en 3G. Vraie sauvegarde de l'utilisateur :
 /// <c>argent.sav</c> en départ (avec des Pokémon fabriqués) ; <c>rouge-feu.sav</c>, <c>vert-feuille.sav</c>,
 /// <c>rubis.sav</c>, <c>perle.sav</c>, <c>heartgold.sav</c>, <c>soulsilver.sav</c>, <c>noir.sav</c>, <c>noire-2.sav</c>,
-/// <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c>, <c>epee.sav</c>, et Let's Go, Diamant Étincelant et
-/// Légendes Arceus fabriqués à l'arrivée.
+/// <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c>, <c>epee.sav</c>, et Let's Go, Diamant Étincelant,
+/// Légendes Arceus et Écarlate fabriqués à l'arrivée.
 /// </summary>
 public sealed class Gen2TransferTests
 {
@@ -138,7 +139,7 @@ public sealed class Gen2TransferTests
 
     [Theory]
     [MemberData(nameof(Sources))]
-    public void TargetVersions_FromGen2_AreThirdToEighthGenerationGames(SaveFile source)
+    public void TargetVersions_FromGen2_AreThirdToNinthGenerationGames(SaveFile source)
     {
         GameVersion[] expected =
         [
@@ -149,6 +150,7 @@ public sealed class Gen2TransferTests
             GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
             GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE,
             GameVersion.SW, GameVersion.SH, GameVersion.BD, GameVersion.SP, GameVersion.PLA,
+            GameVersion.SL, GameVersion.VL,
         ];
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(source).Order());
@@ -160,6 +162,7 @@ public sealed class Gen2TransferTests
             Y(), SwitchSaves.Old("rubis-omega.sav"), new SAV6XY(),
             UltraSun(), new SAV7SM(), SwitchSaves.LetsGo(),
             SwitchSaves.Old("epee.sav"), SwitchSaves.Sword(version: GameVersion.SH), SwitchSaves.BrilliantDiamond(), SwitchSaves.Arceus(),
+            SwitchSaves.Scarlet(), SwitchSaves.Scarlet(version: GameVersion.VL),
         ];
         foreach (var target in targets)
         {
@@ -167,7 +170,7 @@ public sealed class Gen2TransferTests
             Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
             Assert.False(GenerationTransfer.CanTransfer(target, source)); // pas encore de retour : « sans retour »
         }
-        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Scarlet())); // Écarlate / Violet viendront ensuite
+        Assert.False(GenerationTransfer.CanTransfer(source, new SAV9ZA())); // Légendes Z-A, exclu comme depuis les autres générations
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // choix de l'utilisateur : ni Pokémon Box,
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni Colosseum, ni XD
     }
@@ -466,25 +469,26 @@ public sealed class Gen2TransferTests
         Assert.Equal(dvs.Select(dv => dv * 2 + 1), [arrived.IV_HP, arrived.IV_ATK, arrived.IV_DEF, arrived.IV_SPE, arrived.IV_SPA, arrived.IV_SPD]);
     }
 
-    // ---------- 8e génération ----------
+    // ---------- 8e et 9e générations ----------
 
-    public static TheoryData<string> Gen8Targets() => ["epee.sav", "Diamant Étincelant", "Légendes Arceus"];
+    public static TheoryData<string> HomeTargets() => ["epee.sav", "Diamant Étincelant", "Légendes Arceus", "Écarlate"];
 
-    private static SaveFile Gen8(string target) => target switch
+    private static SaveFile HomeTarget(string target) => target switch
     {
         "Diamant Étincelant" => SwitchSaves.BrilliantDiamond(),
         "Légendes Arceus" => SwitchSaves.Arceus(),
+        "Écarlate" => SwitchSaves.Scarlet(),
         _ => SwitchSaves.Old(target),
     };
 
     [Theory]
-    [MemberData(nameof(Gen8Targets))]
-    public void TowardGen8_HomeTracker_MovesTheGameNoLongerHasForgotten(string file)
+    [MemberData(nameof(HomeTargets))]
+    public void TowardGen8AndLater_HomeTracker_MovesTheGameNoLongerHasForgotten(string file)
     {
         // Comme par HOME : traceur HOME, attaques que le jeu n'a plus oubliées (Retour, retiré d'Épée, de Diamant
-        // Étincelant et de Légendes Arceus) ; les autres restent avec leurs PP Plus, même celles que l'espèce n'apprend
-        // pas (choix de l'utilisateur).
-        var target = Gen8(file);
+        // Étincelant, de Légendes Arceus et d'Écarlate) ; les autres restent avec leurs PP Plus, même celles que l'espèce
+        // n'apprend pas (choix de l'utilisateur).
+        var target = HomeTarget(file);
         var pk = Pokemon();
         pk.Move3 = Return;
         pk.Move4 = Surf;
@@ -503,6 +507,8 @@ public sealed class Gen2TransferTests
         ushort[] kept = [.. new[] { ThunderShock, Thunderbolt, Surf }.Where(m => !MoveInfo.IsDummiedMove(arrived, m))];
         Assert.Equal(kept, Moves(arrived));
         Assert.DoesNotContain(Return, Moves(arrived));
+        if (arrived is PK9 scarlet) // type Téracristal : le premier de l'espèce ; obéit jusqu'à son niveau
+            Assert.Equal((MoveType.Electric, (byte)37), (scarlet.TeraTypeOriginal, scarlet.ObedienceLevel));
     }
 
     [Fact]
@@ -526,7 +532,7 @@ public sealed class Gen2TransferTests
     {
         var egg = Pokemon();
         egg.IsEgg = true;
-        foreach (var target in new[] { FireRed(), HeartGold(), Black2(), Y(), UltraSun(), SwitchSaves.LetsGo(), SwitchSaves.Sword() })
+        foreach (var target in new[] { FireRed(), HeartGold(), Black2(), Y(), UltraSun(), SwitchSaves.LetsGo(), SwitchSaves.Sword(), SwitchSaves.Scarlet() })
         {
             var session = OpenPair(Silver(), target, egg);
 
@@ -547,8 +553,8 @@ public sealed class Gen2TransferTests
         Assert.Null(SaveSession.PrepareFor(FireRed(), korean, out var error));
         Assert.Equal(SaveSession.KoreanRefusal, error);
         Assert.Null(TradeService.ConvertFor(korean, FireRed()));
-        // La 4G, la 5G, la 6G, la 7G et la 8G ont des jeux en coréen.
-        foreach (var target in new[] { HeartGold(), Black2(), Y(), UltraSun(), SwitchSaves.Sword() })
+        // La 4G et les suivantes ont des jeux en coréen.
+        foreach (var target in new[] { HeartGold(), Black2(), Y(), UltraSun(), SwitchSaves.Sword(), SwitchSaves.Scarlet() })
         {
             var arrived = SaveSession.PrepareFor(target, korean, out error);
             Assert.Equal("", error);
@@ -588,10 +594,11 @@ public sealed class Gen2TransferTests
     [InlineData("rubis-omega.sav")]
     [InlineData("ultra-soleil.sav")]
     [InlineData("epee.sav")]
+    [InlineData("Écarlate")]
     public void AllRealSilverPokemon_ArriveAndSurviveWriting(string targetFile)
     {
         var silver = SwitchSaves.Old("argent.sav");
-        var target = SwitchSaves.Old(targetFile);
+        var target = HomeTarget(targetFile);
         var session = new SaveSession();
         Assert.True(session.TryLoad(silver.Write().ToArray(), "argent.sav", out var error), error);
         Assert.True(session.OpenTarget(99, 1, target.Write().ToArray(), targetFile, out error), error);

@@ -25,7 +25,7 @@ Pour les sacs, objets et CT : `inventaire.md`.
 - **Pokémon Game Boy vers la 3G : PKHeX ne rend jamais la main** (`EntityConverter.ConvertToType` d'un PK1 ou d'un PK2
   vers PK3, vérifié le 2026-12-10 sur 26.10.18 ; vers CK3, XK3, PK4, BK4, PK5, PK6 : `NoTransferRoute` tout de suite ;
   vers PK7 et après : réussi, comme la Console virtuelle). Ne jamais l'appeler directement : passer par
-  `GenerationTransfer.Convert`, qui fait PK2 → PK3 à PK8, PB7, PB8 et PA8 lui-même (`Gen2Transfer`, règles du site) et
+  `GenerationTransfer.Convert`, qui fait PK2 → PK3 à PK9, PB7, PB8 et PA8 lui-même (`Gen2Transfer`, règles du site) et
   refuse le reste. PK7 → PK8 garde les attaques retirées d'Épée (Poursuite, Retour : `MoveInfo.IsDummiedMove`), PK7 →
   PB8 et PA8 remplacent toutes les attaques ; PA8 refuse une espèce absente de Hisui (`IncompatibleSpecies`). PK3 → PK4 (Parc des Amis) et PK4 → PK5 (Poké Fret)
   remettent le bonheur à la valeur de base de l'espèce, notent leur lieu (55, 30001) et retirent les CS ; PK5 → PK6

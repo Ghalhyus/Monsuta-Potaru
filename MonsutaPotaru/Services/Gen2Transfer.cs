@@ -7,9 +7,10 @@ namespace MonsutaPotaru.Services;
 /// Conversion d'un Pokémon de la 2e génération (Or, Argent, Cristal) au format d'un jeu plus récent : la 3e génération
 /// (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille), la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), la 5e
 /// (Noire / Blanche, Noire 2 / Blanche 2), la 6e (X / Y, Rubis Oméga / Saphir Alpha), la 7e (Soleil / Lune / Ultra,
-/// Let's Go Pikachu / Évoli) et la 8e (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus), que
+/// Let's Go Pikachu / Évoli), la 8e (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus) et la 9e
+/// (Écarlate / Violet), que
 /// PKHeX ne fait pas (et ne rend jamais la main vers la 3G : voir <see cref="GenerationTransfer.Convert"/>). Aucun vrai jeu
-/// ne la fait non plus (sauf la Console virtuelle de la 3DS vers la 7G et la 8G, par Poké Transporter, Pokémon Bank et
+/// ne la fait non plus (sauf la Console virtuelle de la 3DS vers la 7G, la 8G et la 9G, par Poké Transporter, Pokémon Bank et
 /// HOME, que l'utilisateur a choisi de ne pas imiter, 2026-12-10 : mêmes règles que vers la 3G) : règles choisies par l'utilisateur (2026-12-10, fiche <c>docs/claude/collection.md</c>, « 2G → 3G »
 /// et suivantes) :
 /// <list type="bullet">
