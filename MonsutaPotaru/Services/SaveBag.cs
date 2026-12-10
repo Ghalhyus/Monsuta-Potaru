@@ -457,6 +457,19 @@ public static class SaveBag
         _ => pk.HeldItem,
     };
 
+    /// <summary>
+    /// Numéro de la 3e génération de l'objet tenu par un Pokémon de la 2e (0 : aucun, ou absent de la 3e génération, comme
+    /// un Abricot ou une Masse Ball). Une CT devient celle de la 3e génération qui apprend la même capacité, s'il y en a une
+    /// (la CT01 apprend Dynamopoing en 2G, Mitra-Poing en 3G ; Malédiction n'est plus une CT).
+    /// </summary>
+    public static int HeldItemGen3(PKM pk)
+    {
+        var item = HeldItem(pk);
+        if (Gen2.Value.ByItem.TryGetValue(item, out var machine))
+            item = Gen3.Value.ByMove.TryGetValue(machine.Move, out var same) ? same.Item : 0;
+        return item == 0 ? 0 : ItemConverter.GetItemOld3((ushort)item);
+    }
+
     /// <summary>Numéro que PKHeX donne à un objet de la 2e ou de la 3e génération sans équivalent ensuite (les Lettres de la 3e génération).</summary>
     private const int NoEquivalent = 128;
 

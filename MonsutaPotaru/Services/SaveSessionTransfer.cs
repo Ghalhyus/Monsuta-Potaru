@@ -226,10 +226,9 @@ public sealed partial class SaveSession
         if (error.Length > 0)
             return null;
         var moving = pk.Clone();
-        var held = GenerationTransfer.HeldItemIn(pk, Target!.Save);
-        if (!GenerationTransfer.KeepsHeldItem(Target.Save, held))
+        if (!GenerationTransfer.KeepsHeldItemOf(pk, Target!.Save))
         {
-            returnedItem = held;
+            returnedItem = SaveBag.HeldItem(pk);
             moving.HeldItem = 0;
         }
         if (PrepareFor(Target.Save, moving, transfer: true, out error) is not { } converted)

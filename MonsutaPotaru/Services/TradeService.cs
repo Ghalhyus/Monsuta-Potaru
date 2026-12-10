@@ -269,7 +269,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
             return null;
         var converted = pk.GetType() == to.PKMType
             ? GenerationTransfer.WithoutAbsentMoves(pk.Clone(), to)
-            : EntityConverter.ConvertToType(pk, to.PKMType, out _);
+            : GenerationTransfer.Convert(pk, to, out _);
         // Comme Pokémon Bank ou HOME (traceur, objet tenu remis) ; refusé si l'objet tenu n'existe pas dans l'autre jeu.
         if (converted is not null && GenerationTransfer.IsSupportedTransfer(pk, to) && !GenerationTransfer.Complete(pk, converted, to))
             return null;

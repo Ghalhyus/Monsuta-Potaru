@@ -1,0 +1,361 @@
+using MonsutaPotaru.Services;
+using PKHeX.Core;
+
+namespace MonsutaPotaru.Tests;
+
+/// <summary>
+/// Transferts de la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille ;
+/// ni Colosseum, ni XD, ni Pokémon Box). Aucun vrai jeu ne le fait (choix de l'utilisateur, 2026-12-10) : conversion du
+/// site (<see cref="Gen2Transfer"/>), avertissement « Transfert impossible dans le vrai jeu ». Gardés : espèce,
+/// expérience, surnom, dresseur (ID secret 0), bonheur, Pokérus, attaques, chromatique, sexe, lettre de Zarbi ; IV = DV × 2
+/// + 1 ; EV à 0 ; nature = expérience modulo 25 ; talent au hasard ; objet traduit, sinon rendu au sac (Lettre et objets
+/// sans équivalent refusés) ; Pokémon coréens et œufs refusés. Vraie sauvegarde de l'utilisateur : <c>argent.sav</c> en
+/// départ (avec des Pokémon fabriqués) ; <c>rouge-feu.sav</c>, <c>vert-feuille.sav</c> et <c>rubis.sav</c> à l'arrivée.
+/// </summary>
+public sealed class Gen2TransferTests
+{
+    private const ushort Pikachu = 25, Cyndaquil = 155, Magnemite = 81, Unown = 201, Mew = 151;
+    private const ushort ThunderShock = 84, Thunderbolt = 85, DynamicPunch = 223;
+
+    /// <summary>Objets au numéro de la 4e génération et suivantes (le sac du site), convertis pour la 2G et la 3G par PKHeX.</summary>
+    private const int Leftovers = 234, OranBerry = 155, RedApricorn = 485, Tm01 = 328, Tm26 = 353;
+
+    /// <summary>Objets d'Or / Argent / Cristal sans équivalent ensuite : ADN Berzerk et Letr Fleur.</summary>
+    private const int BerserkGene2 = 152, FlowerMail2 = 158;
+
+    private static int Gen2Item(int item) => ItemConverter.GetItemOld2((ushort)item);
+
+    private static int Gen3Item(int item) => ItemConverter.GetItemOld3((ushort)item);
+
+    private static SaveFile FireRed() => SwitchSaves.Old("rouge-feu.sav");
+
+    /// <summary>La vraie sauvegarde d'Argent (une sauvegarde de Cristal vide n'est pas relue par PKHeX).</summary>
+    private static SaveFile Silver() => SwitchSaves.Old("argent.sav");
+
+    /// <summary>
+    /// Pikachu niveau 37 attrapé dans Cristal (qui note le sexe du dresseur : une dresseuse, « KRIS »), Éclair et Tonnerre,
+    /// tenant <paramref name="item"/> (numéro de la 2G).
+    /// </summary>
+    private static PK2 Pokemon(ushort species = Pikachu, int item = 0)
+    {
+        var pk = new PK2
+        {
+            Species = species,
+            OriginalTrainerName = "KRIS",
+            TID16 = 12345,
+            OriginalTrainerGender = 1,
+            CurrentFriendship = 200,
+            HeldItem = item,
+            Move1 = ThunderShock,
+            Move2 = Thunderbolt,
+            Move1_PPUps = 3,
+        };
+        pk.CurrentLevel = 37;
+        pk.Nickname = SpeciesName.GetSpeciesNameGeneration(species, (int)LanguageID.French, 2); // pas de surnom
+        pk.HealPP();
+        return pk;
+    }
+
+    /// <summary>Ouvre <paramref name="source"/> (avec <paramref name="pokemon"/> dans ses premières cases) et choisit la cible.</summary>
+    private static SaveSession OpenPair(SaveFile source, SaveFile target, params PKM[] pokemon)
+    {
+        for (int i = 0; i < pokemon.Length; i++)
+            source.SetBoxSlotAtIndex(pokemon[i], 0, i);
+        var session = new SaveSession();
+        Assert.True(session.TryLoad(source.Write().ToArray(), "source", out var error), error);
+        Assert.True(session.OpenTarget(99, 1, target.Write().ToArray(), "cible", out error), error);
+        return session;
+    }
+
+    /// <summary>Transfère la case 1 de la boîte 1 et renvoie le Pokémon arrivé dans la cible.</summary>
+    private static PKM TransferFirst(SaveSession session)
+    {
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+        var transfer = Assert.Single(session.Target!.Transfers);
+        return session.Target.GetSlot(transfer.Box, transfer.Slot)!;
+    }
+
+    // ---------- Blocage de PKHeX ----------
+
+    [Fact]
+    public async Task GameBoyPokemon_TowardGen3_AnswerWithoutHanging()
+    {
+        // PKHeX (26.10.18) ne rend jamais la main pour un Pokémon de 1re ou 2e génération vers le format de la 3e : un tel
+        // Pokémon du stockage interne figeait le site dès l'ouverture d'une sauvegarde de 3G dans « Transfert ».
+        var target = FireRed();
+        PKM[] pokemon =
+        [
+            new PK1 { Species = Pikachu, CurrentLevel = 30, Move1 = ThunderShock, OriginalTrainerName = "Ludo", TID16 = 1 },
+            new PK2 { Species = Pikachu, CurrentLevel = 30, Move1 = ThunderShock, OriginalTrainerName = "Ludo", TID16 = 1 },
+        ];
+
+        foreach (var pk in pokemon)
+        {
+            var withdrawal = Task.Run(() => SaveSession.PrepareFor(target, pk, out _));
+            var trade = Task.Run(() => TradeService.ConvertFor(pk, target));
+            var all = Task.WhenAll(withdrawal, trade);
+            Assert.Same(all, await Task.WhenAny(all, Task.Delay(TimeSpan.FromSeconds(10))));
+        }
+    }
+
+    [Fact]
+    public void Gen1Pokemon_TowardGen3_IsRefused()
+    {
+        // Pas encore de transfert depuis la 1re génération : refus clair, sans passer par PKHeX.
+        var pk = new PK1 { Species = Pikachu, CurrentLevel = 30, Move1 = ThunderShock, OriginalTrainerName = "Ludo", TID16 = 1 };
+
+        Assert.Null(SaveSession.PrepareFor(FireRed(), pk, out var error));
+        Assert.Equal("Conversion PK1 → PK3 impossible (NoTransferRoute).", error);
+        Assert.Null(TradeService.ConvertFor(pk, FireRed()));
+    }
+
+    // ---------- Paires ----------
+
+    public static TheoryData<SaveFile> Sources() =>
+        [SwitchSaves.Old("argent.sav"), new SAV2(LanguageID.French, GameVersion.C), new SAV2(LanguageID.English, GameVersion.GS)];
+
+    [Theory]
+    [MemberData(nameof(Sources))]
+    public void TargetVersions_FromGen2_AreSecondAndThirdGenerationGames(SaveFile source)
+    {
+        GameVersion[] expected =
+        [
+            GameVersion.GD, GameVersion.SI, GameVersion.C, GameVersion.GS,
+            GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.RS, GameVersion.FRLG,
+        ];
+
+        Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(source).Order());
+        foreach (var target in new[] { FireRed(), SwitchSaves.Old("vert-feuille.sav"), SwitchSaves.Old("rubis.sav"), new SAV3E() })
+        {
+            Assert.True(GenerationTransfer.CanTransfer(source, target));
+            Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
+            Assert.False(GenerationTransfer.CanTransfer(target, source)); // pas encore de retour : « sans retour »
+        }
+        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("perle.sav")));
+        Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // choix de l'utilisateur : ni Pokémon Box,
+        Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni Colosseum, ni XD
+    }
+
+    [Fact]
+    public void PokemonBox_IsNotATarget_RefusedWithoutHanging()
+    {
+        Assert.False(GenerationTransfer.IsSupportedTransfer(Pokemon(), new SAV3RSBox()));
+        Assert.Null(SaveSession.PrepareFor(new SAV3RSBox(), Pokemon(), out var error));
+        Assert.Equal("Conversion PK2 → PK3 impossible (NoTransferRoute).", error);
+    }
+
+    // ---------- Règles de la conversion ----------
+
+    [Fact]
+    public void Transfer_KeepsIdentity_IvsFromDvs_EvsReset_NatureFromExperience()
+    {
+        // Pikachu chromatique et femelle en 2G (DV : Attaque 7, Défense, Vitesse et Spécial 10 ; PV 8).
+        var pk = Pokemon();
+        (pk.IV_ATK, pk.IV_DEF, pk.IV_SPE, pk.IV_SPA) = (7, 10, 10, 10);
+        (pk.EV_HP, pk.EV_ATK, pk.EV_SPA) = (30_000, 65_535, 12_000);
+        pk.Nickname = "ZAPPY";
+        pk.PokerusStrain = 1;
+        pk.PokerusDays = 2;
+        Assert.True(pk.IsShiny);
+        Assert.Equal(1, pk.Gender);
+        var target = FireRed();
+
+        var arrived = Assert.IsType<PK3>(TransferFirst(OpenPair(Silver(), target, pk)));
+
+        Assert.Equal((Pikachu, pk.EXP, 37), (arrived.Species, arrived.EXP, (int)arrived.CurrentLevel));
+        Assert.Equal(("ZAPPY", true), (arrived.Nickname, arrived.IsNicknamed));
+        Assert.Equal(("KRIS", 12345, 0, 1), (arrived.OriginalTrainerName, (int)arrived.TID16, (int)arrived.SID16, (int)arrived.OriginalTrainerGender));
+        Assert.Equal(200, arrived.OriginalTrainerFriendship);
+        Assert.Equal((1, 2), (arrived.PokerusStrain, arrived.PokerusDays));
+        Assert.Equal([17, 15, 21, 21, 21, 21], [arrived.IV_HP, arrived.IV_ATK, arrived.IV_DEF, arrived.IV_SPE, arrived.IV_SPA, arrived.IV_SPD]);
+        Assert.Equal(0, arrived.EV_HP + arrived.EV_ATK + arrived.EV_DEF + arrived.EV_SPE + arrived.EV_SPA + arrived.EV_SPD);
+        Assert.Equal((int)(pk.EXP % 25), (int)arrived.Nature);
+        Assert.True(arrived.IsShiny);
+        Assert.Equal(1, arrived.Gender);
+        Assert.Equal((ushort)Ability.Static, (ushort)arrived.Ability);
+        Assert.Equal(target.Version, arrived.Version); // la 3G ne connaît pas Cristal : le jeu d'arrivée
+        Assert.Equal((254, 37, (byte)Ball.Poke), ((int)arrived.MetLocation, (int)arrived.MetLevel, arrived.Ball)); // « Échange in-game »
+        Assert.Equal([ThunderShock, Thunderbolt], [arrived.Move1, arrived.Move2]);
+        Assert.Equal((3, 0), (arrived.Move1_PPUps, arrived.Move2_PPUps));
+        Assert.Equal(arrived.GetMovePP(ThunderShock, 3), arrived.Move1_PP);
+    }
+
+    [Fact]
+    public void Transfer_KeepsGender_AndUnownLetter()
+    {
+        var target = FireRed();
+        // Héricendre (7 mâles pour 1 femelle) : femelle si l'Attaque vaut 0 ou 1 en 2G. Magnéti : asexué.
+        foreach (var (species, attack, gender) in new[] { (Cyndaquil, 1, 1), (Cyndaquil, 2, 0), (Magnemite, 5, 2) })
+        {
+            var pk = Pokemon(species);
+            pk.IV_ATK = attack;
+            Assert.Equal(gender, pk.Gender);
+            Assert.Equal(gender, Gen2Transfer.Convert(pk, target).Gender);
+        }
+
+        // Toutes les lettres de Zarbi de la 2G (A à Z), données par ses DV.
+        var unown = Pokemon(Unown);
+        var letters = new HashSet<byte>();
+        for (var dvs = 0; dvs < 1 << 16 && letters.Count < 26; dvs++)
+        {
+            (unown.IV_ATK, unown.IV_DEF, unown.IV_SPE, unown.IV_SPA) = (dvs >> 12, (dvs >> 8) & 15, (dvs >> 4) & 15, dvs & 15);
+            if (!letters.Add(unown.Form))
+                continue;
+            var arrived = Gen2Transfer.Convert(unown, target);
+            Assert.Equal(unown.Form, arrived.Form);
+            Assert.Equal(unown.IsShiny, arrived.IsShiny);
+        }
+        Assert.Equal(26, letters.Count);
+    }
+
+    [Fact]
+    public void Transfer_Language_JapaneseKept_OtherwiseTargetLanguage()
+    {
+        var japanese = new PK2(true) { Species = Pikachu, OriginalTrainerName = "サトシ", TID16 = 1, Move1 = ThunderShock };
+        japanese.CurrentLevel = 10;
+
+        Assert.Equal((int)LanguageID.Japanese, Gen2Transfer.Convert(japanese, FireRed()).Language);
+        // Ni la 2G, ni une sauvegarde de 3G ne disent leur langue : celle des Pokémon de Rouge Feu (français), sinon l'anglais.
+        // PKHeX devine l'anglais pour « PIKACHU » (même nom en français) ; un « CYNDAQUIL » reste anglais.
+        Assert.Equal(0, FireRed().Language);
+        Assert.Equal((int)LanguageID.French, Gen2Transfer.Convert(Pokemon(), FireRed()).Language);
+        var english = Pokemon(Cyndaquil);
+        english.Nickname = "CYNDAQUIL";
+        Assert.Equal((int)LanguageID.English, Gen2Transfer.Convert(english, FireRed()).Language);
+        Assert.Equal((int)LanguageID.French, Gen2Transfer.Convert(Pokemon(Cyndaquil), FireRed()).Language); // HÉRICENDRE
+        Assert.Equal((int)LanguageID.English, Gen2Transfer.Convert(Pokemon(), SwitchSaves.Old("rubis.sav")).Language); // boîtes vides
+        var unnamed = Gen2Transfer.Convert(Pokemon(), FireRed());
+        Assert.False(unnamed.IsNicknamed);
+        Assert.Equal("PIKACHU", unnamed.Nickname);
+    }
+
+    [Fact]
+    public void Mew_ObeysInGen3()
+    {
+        // Sans la marque « rencontre fatidique », un Mew de la 3e génération n'obéit pas.
+        Assert.True(Gen2Transfer.Convert(Pokemon(Mew), FireRed()).FatefulEncounter);
+        Assert.False(Gen2Transfer.Convert(Pokemon(), FireRed()).FatefulEncounter);
+    }
+
+    // ---------- Objet tenu ----------
+
+    [Fact]
+    public void HeldItem_TranslatedToGen3_OrBackToBag()
+    {
+        var target = FireRed();
+        var session = OpenPair(Silver(), target,
+            Pokemon(item: Gen2Item(Leftovers)), Pokemon(item: Gen2Item(OranBerry)), Pokemon(item: Gen2Item(Tm26)),
+            Pokemon(item: Gen2Item(RedApricorn)), Pokemon(item: Gen2Item(Tm01)));
+        var before = SaveBag.ReadItems(session.Save!, BagPlace.Bag);
+
+        for (var slot = 0; slot < 5; slot++)
+            Assert.True(session.TryTransfer(0, slot, -1, -1, out var error), error);
+
+        var arrived = session.Target!.Transfers.Select(t => (Item: session.Target.GetSlot(t.Box, t.Slot)!.HeldItem, t.ReturnedItem)).ToList();
+        Assert.Equal((Gen3Item(Leftovers), 0), arrived[0]);
+        Assert.Equal((Gen3Item(OranBerry), 0), arrived[1]); // la « Baie » de la 2G
+        Assert.Equal((Gen3Item(Tm26), 0), arrived[2]); // Séisme : CT26 dans les deux générations
+        Assert.Equal((0, RedApricorn), arrived[3]); // les Noigrumes n'existent pas en 3G
+        Assert.Equal((0, Tm01), arrived[4]); // CT01 : Dynamopoing en 2G, aucune CT ne l'apprend en 3G
+        var bag = SaveBag.ReadItems(session.Save!, BagPlace.Bag);
+        Assert.Equal(before.GetValueOrDefault(RedApricorn) + 1, bag.GetValueOrDefault(RedApricorn));
+        Assert.Equal(before.GetValueOrDefault(SaveBag.MachineKey(DynamicPunch)) + 1, bag.GetValueOrDefault(SaveBag.MachineKey(DynamicPunch)));
+    }
+
+    [Theory]
+    [InlineData(FlowerMail2, GenerationTransfer.Gen2MailRefusal)]
+    [InlineData(BerserkGene2, "Son objet (ADN Berzerk) n'existe plus après la 2e génération : retire-le d'abord dans le jeu.")]
+    public void ItemWithoutEquivalent_IsRefusedEverywhere(int item, string refusal)
+    {
+        var pk = Pokemon(item: item);
+        var session = OpenPair(Silver(), FireRed(), pk);
+
+        Assert.Equal(refusal, session.TransferProblem(0, 0));
+        Assert.False(session.TryTransfer(0, 0, -1, -1, out var error));
+        Assert.Equal(refusal, error);
+        Assert.Null(SaveSession.PrepareFor(FireRed(), pk, out error)); // retrait du stockage interne
+        Assert.Equal(refusal, error);
+        Assert.Null(TradeService.ConvertFor(pk, FireRed()));
+    }
+
+    // ---------- Refus ----------
+
+    [Fact]
+    public void Egg_IsGreyed_AndRefusedFromInternalStorage()
+    {
+        var egg = Pokemon();
+        egg.IsEgg = true;
+        var session = OpenPair(Silver(), FireRed(), egg);
+
+        Assert.Equal(SaveSession.EggTransferRefusal, session.TransferProblem(0, 0));
+        Assert.Null(SaveSession.PrepareFor(FireRed(), egg, out var error));
+        Assert.Equal(SaveSession.EggTransferRefusal, error);
+    }
+
+    [Fact]
+    public void KoreanPokemon_IsRefused()
+    {
+        // PKHeX reconnaît une cartouche coréenne à l'alphabet du nom du dresseur (premier octet de 1 à 11).
+        var korean = Pokemon();
+        korean.OriginalTrainerTrash[0] = 0x01;
+        Assert.True(korean.Korean);
+
+        Assert.Null(SaveSession.PrepareFor(FireRed(), korean, out var error));
+        Assert.Equal(SaveSession.KoreanRefusal, error);
+        Assert.Null(TradeService.ConvertFor(korean, FireRed()));
+    }
+
+    // ---------- Retrait du stockage interne, échanges ----------
+
+    [Fact]
+    public void InternalStorageAndTrades_ConvertLikeTheTransferPage()
+    {
+        var pk = Pokemon(item: Gen2Item(Leftovers));
+
+        var withdrawn = Assert.IsType<PK3>(SaveSession.PrepareFor(FireRed(), pk, out var error));
+        Assert.Equal("", error);
+        Assert.Equal((Pikachu, pk.EXP, Gen3Item(Leftovers)), (withdrawn.Species, withdrawn.EXP, withdrawn.HeldItem));
+        var traded = Assert.IsType<PK3>(TradeService.ConvertFor(pk, FireRed()));
+        Assert.Equal([ThunderShock, Thunderbolt], [traded.Move1, traded.Move2]);
+        // Un objet absent de la 3G n'est pas rendu au sac depuis le stockage interne : refusé.
+        Assert.Null(SaveSession.PrepareFor(FireRed(), Pokemon(item: Gen2Item(RedApricorn)), out error));
+        Assert.Equal("Objet tenu absent de ce jeu : Noigrume Rouge.", error);
+    }
+
+    // ---------- Tous les vrais Pokémon ----------
+
+    [Theory]
+    [InlineData("rouge-feu.sav")]
+    [InlineData("vert-feuille.sav")]
+    [InlineData("rubis.sav")]
+    public void AllRealSilverPokemon_ArriveAndSurviveWriting(string targetFile)
+    {
+        var silver = SwitchSaves.Old("argent.sav");
+        var target = SwitchSaves.Old(targetFile);
+        var session = new SaveSession();
+        Assert.True(session.TryLoad(silver.Write().ToArray(), "argent.sav", out var error), error);
+        Assert.True(session.OpenTarget(99, 1, target.Write().ToArray(), targetFile, out error), error);
+        var slots = Enumerable.Range(0, silver.SlotCount).Where(i => silver.GetBoxSlotAtIndex(i).Species != 0).ToList();
+        Assert.Equal(9, slots.Count); // les 6 de l'équipe ne passent pas par « Transfert »
+
+        foreach (var index in slots)
+            Assert.True(session.TryTransfer(index / silver.BoxSlotCount, index % silver.BoxSlotCount, -1, -1, out error), error);
+
+        var written = SaveUtil.GetSaveFile(session.Target!.Write())!;
+        foreach (var transfer in session.Target.Transfers)
+        {
+            var original = transfer.Original;
+            var arrived = Assert.IsType<PK3>(written.GetBoxSlotAtIndex(transfer.Box, transfer.Slot));
+            Assert.True(arrived.ChecksumValid);
+            // « × » n'existe pas en 3G : « Nezuko V× » devient « Nezuko Vx ».
+            Assert.Equal((original.Species, original.EXP, original.Nickname.Replace('×', 'x')), (arrived.Species, arrived.EXP, arrived.Nickname));
+            Assert.Equal(Moves(original), Moves(arrived));
+            Assert.Equal(original.HeldItem == 0 ? 0 : Gen3Item(SaveBag.HeldItem(original)), arrived.HeldItem);
+            Assert.Equal(0, transfer.ReturnedItem);
+        }
+        Assert.Contains(session.Target.Transfers, t => t.Original.Nickname == "Nezuko V×");
+        Assert.Single(session.Target.Transfers, t => t.Original.HeldItem != 0); // les trois autres objets sont dans l'équipe
+    }
+
+    private static ushort[] Moves(PKM pk) => [.. new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 }.Where(m => m != 0)];
+}

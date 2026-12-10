@@ -390,12 +390,13 @@ public sealed partial class SaveSession
     /// Conversion de PKHeX vers le format de <paramref name="sav"/>, ou null avec la raison du refus. Transfert pris en
     /// charge vers une génération plus récente (3G → 4G, 4G → 5G, 6G → 7G, 7G → 8G ou 9G, 8G → 9G…) : fait comme le Parc des
     /// Amis, Pokémon Bank ou HOME (<see cref="GenerationTransfer.Complete"/>), refusé si l'objet tenu n'existe pas dans le
-    /// jeu (la conversion le perdrait) ; une Lettre de la 3e génération : <see cref="GenerationTransfer.MailRefusal"/>.
+    /// jeu (la conversion le perdrait) ; une Lettre de la 2e ou de la 3e génération : <see cref="GenerationTransfer.LostItemRefusal"/>.
+    /// De la 2e génération vers la 3e, la conversion est celle du site (<see cref="Gen2Transfer"/>).
     /// </summary>
     private static PKM? Convert(SaveFile sav, PKM pk, out string error)
     {
         error = "";
-        var converted = EntityConverter.ConvertToType(pk, sav.PKMType, out var result);
+        var converted = GenerationTransfer.Convert(pk, sav, out var result);
         if (converted is null || !result.IsSuccess)
         {
             error = ConversionRefusal(pk, sav, result);
@@ -403,9 +404,9 @@ public sealed partial class SaveSession
         }
         if (GenerationTransfer.IsSupportedTransfer(pk, sav) && !GenerationTransfer.Complete(pk, converted, sav))
         {
-            error = GenerationTransfer.HoldsGen3Mail(pk, sav)
-                ? GenerationTransfer.MailRefusal
-                : $"Objet tenu absent de ce jeu : {Names.ItemName(GenerationTransfer.HeldItemIn(pk, sav))}.";
+            error = GenerationTransfer.HoldsLostItem(pk, sav)
+                ? GenerationTransfer.LostItemRefusal(pk)
+                : $"Objet tenu absent de ce jeu : {Names.ItemName(SaveBag.HeldItem(pk))}.";
             return null;
         }
         return converted;
@@ -422,8 +423,13 @@ public sealed partial class SaveSession
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pikachu, Form: not 0, Context: EntityContext.Gen6 } => CosplayPikachuRefusal,
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pichu, Form: not 0, Context: EntityContext.Gen4 } => SpikyPichuRefusal,
         EntityConverterResult.IncompatibleForm => FormAbsentRefusal,
+        EntityConverterResult.IncompatibleLanguageGB when pk is PK2 { Korean: true } => KoreanRefusal,
+        EntityConverterResult.NoTransferRoute when pk.IsEgg => EggTransferRefusal,
         _ => $"Conversion {pk.Extension.ToUpperInvariant()} → {sav.BlankPKM.Extension.ToUpperInvariant()} impossible ({result}).",
     };
+
+    /// <summary>Refus d'un Pokémon d'une cartouche coréenne (Or / Argent) vers la 3e génération, qui n'a aucun jeu en coréen.</summary>
+    public const string KoreanRefusal = "Un Pokémon d'Or ou d'Argent coréen ne peut pas aller en 3e génération : aucun jeu de la 3G n'est en coréen.";
 
     /// <summary>Refus d'une espèce que le jeu n'a pas (même si son numéro y existe).</summary>
     public const string SpeciesAbsentRefusal = "Cette espèce n'existe pas dans ce jeu.";

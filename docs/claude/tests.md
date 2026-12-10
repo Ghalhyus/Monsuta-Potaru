@@ -66,6 +66,13 @@ une sauvegarde de Colosseum vide ; la version de groupe « RS » de `rubis.sav` 
 (`EncounterEgg3`), et le générateur de rencontres peut rendre un Pokémon de Colosseum (CK3) : `Gen3TransferTests.Legal`
 écarte les œufs et ne garde que les PK3. Tests : `Gen3TransferTests`.
 
+**2e génération pour les transferts** (2026-12-10) : `SwitchSaves.Old("argent.sav")` (Argent en français ; 9 Pokémon
+dans les boîtes, dont un tient un objet ; « Nezuko V× », surnom avec un caractère absent de la 3G ; les 6 de l'équipe,
+avec trois objets, ne passent pas par « Transfert ») vers `rouge-feu.sav`, `vert-feuille.sav` et `rubis.sav`. Une
+sauvegarde de Cristal vide fabriquée par PKHeX n'est pas relue par `SaveUtil` : les tests rangent des Pokémon fabriqués
+dans les boîtes d'Argent. Un PK2 coréen : premier octet du nom du dresseur de 1 à 11. Ni une sauvegarde de 3G lue depuis
+ses octets ni un PK2 ne disent leur langue (0). Tests : `Gen2TransferTests`.
+
 `exemple-platine.sav` est une sauvegarde Platine (dresseur Lucas, 50 000 ₽) avec 50 Pokémon légaux d'espèces différentes,
 tirés des vraies rencontres du jeu, et dans le sac 62 Pokéballs (Poké, Super, Hyper, Master, Luxe et Honor Ball),
 26 médicaments (Potion, Super Potion, Total Soin, Rappel, Huile, Super Bonbon), 23 baies (Ceriz, Oran, Prine,

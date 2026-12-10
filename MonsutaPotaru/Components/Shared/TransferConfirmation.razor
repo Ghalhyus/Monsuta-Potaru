@@ -3,8 +3,9 @@
 @inject PokemonInfo Info
 @* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
    Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour (absent quand le chemin inverse existe :
-   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (5G, 6G ou 7G → Let's Go). Les
-   boutons viennent de la page. *@
+   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 2G → 3G). De la
+   2G vers la 3G, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé. Les boutons viennent
+   de la page. *@
 
 <div class="card">
     <div class="card-body">
@@ -20,8 +21,8 @@
         @if (GenerationTransfer.ArrivesIllegal(Source, Target.Save))
         {
             <p class="mb-2 transfer-illegal">
-                <strong>Transfert impossible dans le vrai jeu :</strong> @Info.GameName(Target.Save) ne reçoit que des Pokémon
-                de Pokémon GO. PKHeX jugera @(Target.Transfers.Count == 1 ? "ce Pokémon illégal" : "ces Pokémon illégaux") à l'arrivée.
+                <strong>Transfert impossible dans le vrai jeu :</strong> @IllegalReason(). PKHeX jugera
+                @(Target.Transfers.Count == 1 ? "ce Pokémon illégal" : "ces Pokémon illégaux") à l'arrivée.
             </p>
         }
 
@@ -50,6 +51,14 @@
 
     private static string Count(int count) => count == 1 ? "1 Pokémon" : $"{count} Pokémon";
 
+    /// <summary>De la 2G vers la 3G (pas d'Or vers Cristal) : conversion du site, nature et talent tirés à l'arrivée.</summary>
+    private bool FromGen2 => Source.Generation == 2 && Target.Save.Generation == 3;
+
+    /// <summary>Pourquoi aucun vrai jeu ne fait ce transfert (voir <see cref="GenerationTransfer.ArrivesIllegal"/>).</summary>
+    private string IllegalReason() => FromGen2
+        ? "les jeux Game Boy n'échangent pas avec ceux de la Game Boy Advance"
+        : $"{Info.GameName(Target.Save)} ne reçoit que des Pokémon de Pokémon GO";
+
     /// <summary>
     /// Où le Pokémon ne pourra plus revenir : « un jeu de 6G », ou le jeu de départ dans la même génération (Ultra-Soleil →
     /// Let's Go : PKHeX ne sait pas faire le chemin inverse).
@@ -74,7 +83,11 @@
             {
                 <div class="small">Objet rendu à ton sac : @Info.ItemName(transfer.ReturnedItem)</div>
             }
-            @if (forgotten.Count == 0 && transfer.ReturnedItem == 0)
+            @if (arrived is not null && FromGen2)
+            {
+                <div class="small">Nature @Info.NatureName((byte)arrived.Nature), talent @Info.AbilityName(arrived.Ability) ; entraînement remis à zéro.</div>
+            }
+            else if (forgotten.Count == 0 && transfer.ReturnedItem == 0)
             {
                 <div class="small text-muted">Arrive tel quel.</div>
             }

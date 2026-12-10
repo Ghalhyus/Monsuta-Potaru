@@ -177,7 +177,15 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   jour) : Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus (puis HOME), comme depuis la 4G.
   3G → 8G commité le 2026-12-09, puis 3G → 9G (même jour) : Écarlate / Violet seulement (Z-A à part), comme depuis la
   4G ; la 3G a alors toutes ses cibles (sauf Z-A).
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
+  Carte suivante (2026-12-10, « 2G ») : 2G → 3G d'abord (puis 2G → 4G, 5G… une génération cible à la fois, même cycle ;
+  le sens inverse plus tard) ; sources Or, Argent, Cristal ; cibles Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille (ni
+  Colosseum, ni XD, ni Pokémon Box). **Aucun vrai jeu** (les jeux Game Boy n'échangent pas avec la GBA) : comme Let's Go,
+  avertissement, illégal pour PKHeX. Choix de l'utilisateur (formulaire) : **IV tirés des DV** (DV × 2 + 1), **EV à 0**,
+  **nature = expérience modulo 25** et talent au hasard, **toutes les attaques gardées**, objet traduit sinon rendu au
+  sac (Lettre et objets sans équivalent refusés), Pokémon coréens refusés (japonais acceptés), partout (page, retrait,
+  échanges) ; jeu d'origine = jeu d'arrivée, lieu « Échange in-game », niveau de rencontre = niveau actuel, Poké Ball.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen2 → Gen3 (pas vers une
+  sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
   sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
   PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
   Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7b → Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → les deux autres et Gen9
@@ -194,6 +202,32 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 - **Confirmation** : « Sans retour pour l'instant » seulement si le chemin inverse n'existe pas
   (`!GenerationTransfer.CanTransfer(cible, source)`) ; dans la même génération, elle nomme le jeu de départ (« il ne
   pourra plus revenir dans Ultra-Soleil » vers Let's Go), sinon la génération (« dans un jeu de 6G »).
+- **2G → 3G, conversion du site** (`Services/Gen2Transfer.cs`, appelée par `GenerationTransfer.Convert`) : PKHeX
+  (26.10.18) **ne rend jamais la main** en convertissant un PK1 ou un PK2 vers le format PK3 (les autres formats
+  répondent `NoTransferRoute` ou réussissent) ; un tel Pokémon du stockage interne figeait le site dès l'ouverture d'une
+  sauvegarde de 3G (`WithdrawalProblem` sur chaque Pokémon), et la GTS de même. Toute conversion passe donc par
+  `GenerationTransfer.Convert` (retrait, page, `TradeService.ConvertFor`) : un Pokémon Game Boy vers PK3 n'est jamais
+  confié à PKHeX (PK1 → `NoTransferRoute`, PK2 coréen → `IncompatibleLanguageGB` → `SaveSession.KoreanRefusal`, œuf →
+  `EggTransferRefusal`). Test : `Gen2TransferTests.GameBoyPokemon_TowardGen3_AnswerWithoutHanging` (délai de 10 s).
+  Règles de `Gen2Transfer.Convert` : voir l'historique plus haut ; **PID** tiré au hasard jusqu'à donner la nature, le
+  sexe (`EntityGender.GetFromPIDAndRatio`), le chromatique (dresseur de la 2G, ID secret 0) et la lettre de Zarbi
+  (`EntityPID.GetUnownForm3`) ; talent selon le bit 0 du PID si l'espèce en a deux ; Mew marqué « rencontre fatidique »
+  (sinon il n'obéit pas en 3G). **Langue** : ni une sauvegarde de 2G, ni une de 3G (lue par PKHeX depuis ses octets), ni
+  un PK2 ne disent la leur : japonaise pour une cartouche japonaise, sinon celle du nom de l'espèce si le Pokémon porte
+  celui d'une autre langue (« CYNDAQUIL »), sinon la plus fréquente parmi les Pokémon du jeu d'arrivée, sinon l'anglais.
+  **Surnom** : un nom qui n'est celui de l'espèce dans aucune langue (`SpeciesName.IsNicknamedAnyLanguage`) ; les
+  caractères de la 2G absents de la 3G prennent un sosie (× → x, [ ] → ( ), pleine chasse → ASCII : « Nezuko V× » de la
+  vraie `argent.sav` devenait « Nezuko V »). **Objet** : `GenerationTransfer.HeldItemIn` donne le numéro de la 3G
+  (`SaveBag.HeldItemGen3`, une CT devient celle de la 3G qui apprend la même capacité : CT26 Séisme gardée, CT01
+  Dynamopoing rendue au sac) ; absent de la 3G (Noigrumes, Balls de Cristal, CT sans équivalent) : rendu au sac de la 2G
+  (`KeepsHeldItemOf`, `ReturnedItem` en numéro de la 4G et suivantes), refusé au retrait du stockage interne ; sans
+  équivalent du tout (Lettres, ADN Berzerk, Ruban à Pois, Morceau Brique…) : refusé partout
+  (`HoldsLostItem` / `LostItemRefusal`, comme la Lettre de la 3G). **Attaques** : toutes gardées (`KeepsAllMoves`, PP
+  Plus compris). **Confirmation** : « les jeux Game Boy n'échangent pas avec ceux de la Game Boy Advance », et pour
+  chaque Pokémon « Nature X, talent Y ; entraînement remis à zéro » (`TransferConfirmation.FromGen2`, pas d'Or vers
+  Cristal). Les boîtes de la 2G sont des listes : après la validation, les Pokémon suivants remontent d'une case. Tous
+  les vrais Pokémon des boîtes d'`argent.sav` (9 ; les 6 de l'équipe ne passent pas par « Transfert ») arrivent dans
+  Rouge Feu, Vert Feuille et Rubis, sauvegardes réécrites et relues.
 - **3G → 4G, comme le Parc des Amis** (sauf les CS, voir plus haut) : pas de traceur HOME. Les objets n'ont pas les
   mêmes numéros en 3G et ensuite (Restes : 200 puis 234) : `GenerationTransfer.HeldItemIn` donne le numéro de l'objet
   tenu dans le jeu cible (le sien dans la même génération, sinon `SaveBag.HeldItem`), pour `Complete`, `Finish` et
@@ -310,7 +344,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `CommitAsync` réécrit les deux sauvegardes dans la même transaction (`LoadForCommitAsync` : refus si l'une a changé),
   trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
   Dresseur » » ensuite.
-- Tests : `GenerationTransferTests`, `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+- Tests : `GenerationTransferTests`, `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -339,7 +373,11 @@ incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les 
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
 
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
-sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **3e génération**
+sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **2e génération** (Or,
+Argent, Cristal) vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), qu'aucun vrai jeu ne fait
+(conversion du site, illégal pour PKHeX, la confirmation le dit : IV tirés des DV, EV à 0, nature d'après l'expérience,
+talent au hasard, toutes les attaques gardées, objet traduit ou rendu au sac, Lettre refusée, Pokémon coréens refusés),
+depuis la **3e génération**
 (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box) vers la **4e** (Diamant,
 Perle, Platine, HeartGold, SoulSilver, comme par le Parc des Amis : objet tenu gardé, CS gardées, Lettre refusée) et
 vers la **5e** (Noire, Blanche, Noire 2, Blanche 2, puis par Poké Transfer, mêmes règles ; une CT tenue retourne au

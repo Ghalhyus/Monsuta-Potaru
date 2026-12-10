@@ -22,6 +22,13 @@ Pour les sacs, objets et CT : `inventaire.md`.
   marque absents à tort les motifs d'événement de Prismillon (18, 19) et l'Arceus « ??? » de la 4e. Une espèce absente
   de Let's Go ou de Légendes Arceus est déjà refusée à la conversion (`IncompatibleSpecies`) ; un retrait PK7 → PK8
   dont l'objet tenu est inconnu du jeu est refusé (`GenerationTransfer.Complete`). Garde-fou : `RealSavesTests.EveryPokemonOfTheGame_CanGoBackIntoIt`.
+- **Pokémon Game Boy vers la 3G : PKHeX ne rend jamais la main** (`EntityConverter.ConvertToType` d'un PK1 ou d'un PK2
+  vers PK3, vérifié le 2026-12-10 sur 26.10.18 ; vers CK3, XK3, PK4, BK4, PK5, PK6 : `NoTransferRoute` tout de suite ;
+  vers PK7 et après : réussi). Ne jamais l'appeler directement : passer par `GenerationTransfer.Convert`, qui fait PK2 →
+  PK3 lui-même (`Gen2Transfer`) et refuse le reste. Garde-fou : `Gen2TransferTests.GameBoyPokemon_TowardGen3_AnswerWithoutHanging`.
+  Autres pièges de la 2G : un PK2 n'a pas de langue (0, ou devinée d'après un nom d'espèce : « PIKACHU » → anglais), une
+  sauvegarde de 3G lue depuis ses octets non plus (`Language` à 0 : ses Pokémon, si), `PK2.Korean` se lit dans le premier
+  octet du nom du dresseur, et une `SAV2` de Cristal vide écrite par PKHeX n'est pas reconnue par `SaveUtil`.
 - **Conversion vers un jeu relié à HOME** (`EntityConverter`, vérifié le 2026-12-06 sur PKHeX 26.10.18) : elle **retire
   toujours l'objet tenu** (PB8 / PK8 / PA8 → PK9, mais aussi PK7 → PK8), et ne pose pas de **traceur HOME** : PKHeX juge
   alors illégal un Pokémon légal (`TransferTrackerMissing`, plus `TransferHandlerFlagRequired` tant qu'il n'est pas rangé

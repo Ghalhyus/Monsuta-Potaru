@@ -9,7 +9,10 @@ namespace MonsutaPotaru.Services;
 /// sans lequel PKHeX juge illégal un Pokémon venu d'un autre jeu. Le dresseur actuel (celui de la sauvegarde d'arrivée)
 /// est noté par PKHeX quand le Pokémon est rangé dans la sauvegarde (<c>SetBoxSlotAtIndex</c>, réglages par défaut).
 /// <para>
-/// Pris en charge pour l'instant (<see cref="Routes"/>) : la 3e génération (Rubis / Saphir, Émeraude, Rouge Feu / Vert
+/// Pris en charge pour l'instant (<see cref="Routes"/>) : la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis /
+/// Saphir, Émeraude, Rouge Feu / Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box), qu'aucun vrai jeu ne fait : conversion
+/// du site (<see cref="Gen2Transfer"/>, PKHeX ne la fait pas), objet tenu traduit ou rendu au sac, toutes les attaques
+/// gardées ; la 3e génération (Rubis / Saphir, Émeraude, Rouge Feu / Vert
 /// Feuille) vers la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), comme par le Parc des Amis : objet tenu gardé,
 /// sous son numéro de la 4e génération (<see cref="HeldItemIn"/>), sauf une Lettre, que le vrai jeu refuse aussi
 /// (<see cref="MailRefusal"/>), et CS gardées (choix de l'utilisateur, 2026-12-09 : le vrai jeu les refuse ; la conversion
@@ -58,6 +61,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
+        [EntityContext.Gen2] = [EntityContext.Gen3],
         [EntityContext.Gen3] = [EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
@@ -71,11 +75,12 @@ public static class GenerationTransfer
 
     /// <summary>
     /// Transferts voulus par l'utilisateur qu'aucun vrai jeu ne fait (3G, 4G, 5G, 6G ou 7G → Let's Go, qui ne reçoit que
-    /// de Pokémon GO) : le Pokémon arrive illégal pour PKHeX, et ses attaques gardées sont celles que l'espèce apprend dans
-    /// le jeu d'arrivée.
+    /// de Pokémon GO ; 2G → 3G, les jeux Game Boy n'échangeant pas avec les jeux GBA) : le Pokémon arrive illégal pour
+    /// PKHeX, et ses attaques gardées sont celles que l'espèce apprend dans le jeu d'arrivée (sauf de la 2G vers la 3G :
+    /// <see cref="KeepsAllMoves"/>).
     /// </summary>
     private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
-        [(EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
+        [(EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -130,9 +135,12 @@ public static class GenerationTransfer
         return own.Concat(others).SelectMany(c => Games[c]);
     }
 
-    /// <summary>Le contexte <paramref name="from"/> mène à la sauvegarde <paramref name="to"/> (Légendes Z-A : contexte Gen9a, exclu).</summary>
+    /// <summary>
+    /// Le contexte <paramref name="from"/> mène à la sauvegarde <paramref name="to"/> (Légendes Z-A : contexte Gen9a, exclu ;
+    /// ni Colosseum, ni XD, ni Pokémon Box à l'arrivée, choix de l'utilisateur, 2026-12-10).
+    /// </summary>
     private static bool Leads(EntityContext from, SaveFile to) =>
-        Routes.TryGetValue(from, out var targets) && targets.Contains(to.Context);
+        Routes.TryGetValue(from, out var targets) && targets.Contains(to.Context) && !IsGameCube(to);
 
     /// <summary>Deux jeux principaux du même format (Rouge et Bleu, Noire et Noire 2, Épée et Bouclier…).</summary>
     private static bool SameFormat(SaveFile from, SaveFile to) => from.Context == to.Context && IsMainGame(from) && IsMainGame(to);
@@ -168,7 +176,7 @@ public static class GenerationTransfer
     /// </summary>
     public static bool Complete(PKM original, PKM converted, SaveFile to)
     {
-        if (HoldsGen3Mail(original, to) || !KeepsHeldItem(to, HeldItemIn(original, to)))
+        if (HoldsLostItem(original, to) || !KeepsHeldItemOf(original, to))
             return false;
         Finish(original, converted, to);
         return true;
@@ -183,7 +191,33 @@ public static class GenerationTransfer
     {
         Track(converted);
         converted.HeldItem = HeldItemIn(original, to);
-        KeepValidMoves(original, converted, to, Unofficial.Contains((original.Context, to.Context)) ? to : null);
+        if (!KeepsAllMoves(original, to))
+            KeepValidMoves(original, converted, to, Unofficial.Contains((original.Context, to.Context)) ? to : null);
+    }
+
+    /// <summary>
+    /// De la 2G vers la 3G, toutes les attaques restent (choix de l'utilisateur, 2026-12-10) : la 3G les a toutes, et
+    /// <see cref="Gen2Transfer"/> les a déjà posées avec leurs PP Plus.
+    /// </summary>
+    private static bool KeepsAllMoves(PKM original, SaveFile to) => original.Context == EntityContext.Gen2 && to.Context == EntityContext.Gen3;
+
+    /// <summary>
+    /// Conversion au format de <paramref name="to"/> : celle de PKHeX, sauf un Pokémon de la 2e génération vers la 3e
+    /// (<see cref="Gen2Transfer"/>). Un Pokémon de la 1re ou de la 2e génération vers le format de la 3e n'est jamais
+    /// confié à PKHeX (26.10.18), qui ne rend alors jamais la main : refusé (NoTransferRoute), et un Pokémon coréen
+    /// (IncompatibleLanguageGB), aucun jeu de la 3G n'étant en coréen, ainsi qu'un œuf (NoTransferRoute).
+    /// </summary>
+    public static PKM? Convert(PKM pk, SaveFile to, out EntityConverterResult result)
+    {
+        if (pk is not GBPKM || to.PKMType != typeof(PK3))
+            return EntityConverter.ConvertToType(pk, to.PKMType, out result);
+        result = pk switch
+        {
+            PK2 { Korean: true } => EntityConverterResult.IncompatibleLanguageGB,
+            PK2 { IsEgg: false } when Leads(pk.Context, to) => EntityConverterResult.Success,
+            _ => EntityConverterResult.NoTransferRoute,
+        };
+        return result == EntityConverterResult.Success ? Gen2Transfer.Convert((PK2)pk, to) : null;
     }
 
     /// <summary>
@@ -281,7 +315,7 @@ public static class GenerationTransfer
     /// Le jeu dont PKHeX donne les attaques apprises : celui de la sauvegarde, ou, si elle ne dit pas lequel (version de
     /// groupe comme Diamant / Perle, ou aucune : sauvegarde Noire 2 / Blanche 2 vide), le dernier jeu de son format.
     /// </summary>
-    private static GameVersion LearnVersion(SaveFile to) =>
+    internal static GameVersion LearnVersion(SaveFile to) =>
         to.Version.IsValidSavedVersion() ? to.Version : to.Context.GetSingleGameVersion();
 
     /// <summary>
@@ -290,16 +324,51 @@ public static class GenerationTransfer
     /// </summary>
     public const string MailRefusal = "Une Lettre ne peut pas quitter la 3e génération : retire-la d'abord dans le jeu.";
 
-    /// <summary>
-    /// L'objet tenu par <paramref name="pk"/>, au numéro du jeu <paramref name="to"/> : le sien dans la même génération, sinon
-    /// celui de la 4e génération et suivantes (<see cref="SaveBag.HeldItem"/> : 200 est les Restes en 3e génération, 234
-    /// ensuite ; 0 pour une Lettre de la 3e génération, sans équivalent).
-    /// </summary>
-    public static int HeldItemIn(PKM pk, SaveFile to) => pk.Format == to.Generation ? pk.HeldItem : SaveBag.HeldItem(pk);
+    /// <summary>Refus d'un Pokémon de la 2e génération qui tient une Lettre (elle n'existe plus ensuite, son message serait perdu).</summary>
+    public const string Gen2MailRefusal = "Une Lettre ne peut pas quitter la 2e génération : retire-la d'abord dans le jeu.";
 
-    /// <summary>Le Pokémon de la 3e génération tient une Lettre, qui n'existe plus dans le jeu <paramref name="to"/> (voir <see cref="MailRefusal"/>).</summary>
-    public static bool HoldsGen3Mail(PKM pk, SaveFile to) =>
-        pk.Format == 3 && to.Generation > 3 && pk.HeldItem != 0 && SaveBag.HeldItem(pk) == 0;
+    /// <summary>Lettres d'Or / Argent / Cristal (Letr Fleur, puis Letr Surf à Letr Mirage), sans équivalent ensuite.</summary>
+    private static readonly HashSet<int> Gen2Mail = [158, .. Enumerable.Range(181, 9)];
+
+    /// <summary>
+    /// Pourquoi l'objet tenu ne peut pas quitter sa génération (voir <see cref="HoldsLostItem"/>) : une Lettre de la 2e ou de
+    /// la 3e génération (<see cref="MailRefusal"/>), ou un objet de la 2e génération sans équivalent ensuite (ADN Berzerk,
+    /// Ruban à Pois, Morceau Brique…), qui ne peut pas non plus revenir dans le sac.
+    /// </summary>
+    public static string LostItemRefusal(PKM pk) => pk.Format switch
+    {
+        3 => MailRefusal,
+        _ when Gen2Mail.Contains(pk.HeldItem) => Gen2MailRefusal,
+        _ => $"Son objet ({GameInfo.GetStrings("fr").GetItemStrings(pk.Context)[pk.HeldItem]}) n'existe plus après la 2e génération : retire-le d'abord dans le jeu.",
+    };
+
+    /// <summary>
+    /// L'objet tenu par <paramref name="pk"/>, au numéro du jeu <paramref name="to"/> : le sien dans la même génération ;
+    /// vers la 3e génération depuis la 2e, celui de la 3e génération (<see cref="SaveBag.HeldItemGen3"/> : 0 s'il n'y existe
+    /// pas) ; sinon celui de la 4e génération et suivantes (<see cref="SaveBag.HeldItem"/> : 200 est les Restes en 3e
+    /// génération, 234 ensuite ; 0 pour une Lettre de la 3e génération, sans équivalent).
+    /// </summary>
+    public static int HeldItemIn(PKM pk, SaveFile to) => (pk.Format, to.Generation) switch
+    {
+        var (from, into) when from == into => pk.HeldItem,
+        (2, 3) => SaveBag.HeldItemGen3(pk),
+        _ => SaveBag.HeldItem(pk),
+    };
+
+    /// <summary>
+    /// Le Pokémon de la 2e ou de la 3e génération tient un objet sans équivalent dans les générations suivantes (une Lettre,
+    /// voir <see cref="LostItemRefusal"/>) : il ne peut ni le garder, ni le rendre au sac.
+    /// </summary>
+    public static bool HoldsLostItem(PKM pk, SaveFile to) =>
+        pk.Format is 2 or 3 && to.Generation > pk.Format && pk.HeldItem != 0 && SaveBag.HeldItem(pk) == 0;
+
+    /// <summary>
+    /// L'objet tenu par <paramref name="pk"/> peut rester sur lui dans le jeu <paramref name="to"/> (aucun objet compris, et
+    /// un objet sans équivalent, refusé à part : <see cref="HoldsLostItem"/>) ; sinon il retourne au sac de la sauvegarde de
+    /// départ (un Abricot de la 2G, absent de la 3G).
+    /// </summary>
+    public static bool KeepsHeldItemOf(PKM pk, SaveFile to) =>
+        HeldItemIn(pk, to) is var item and not 0 ? KeepsHeldItem(to, item) : SaveBag.HeldItem(pk) == 0;
 
     /// <summary>L'objet tenu peut rester sur le Pokémon dans ce jeu (le jeu le connaît et le laisse tenir).</summary>
     public static bool KeepsHeldItem(SaveFile to, int item) =>
