@@ -4,100 +4,134 @@ using PKHeX.Core;
 namespace MonsutaPotaru.Services;
 
 /// <summary>
-/// Conversion d'un Pokémon de la 2e génération (Or, Argent, Cristal) au format de la 3e (Rubis / Saphir, Émeraude, Rouge
-/// Feu / Vert Feuille), que PKHeX ne fait pas (et ne rend jamais la main : voir <see cref="GenerationTransfer.Convert"/>).
-/// Aucun vrai jeu ne la fait non plus : règles choisies par l'utilisateur (2026-12-10, fiche <c>docs/claude/collection.md</c>,
-/// « 2G → 3G ») :
+/// Conversion d'un Pokémon de la 2e génération (Or, Argent, Cristal) au format d'un jeu plus récent : la 3e génération
+/// (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille) et la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), que
+/// PKHeX ne fait pas (et ne rend jamais la main vers la 3G : voir <see cref="GenerationTransfer.Convert"/>). Aucun vrai jeu
+/// ne la fait non plus : règles choisies par l'utilisateur (2026-12-10, fiche <c>docs/claude/collection.md</c>, « 2G → 3G »
+/// et « 2G → 4G ») :
 /// <list type="bullet">
 /// <item>gardés : espèce, expérience (donc niveau), surnom, dresseur (ID secret 0 : la 2G n'en a pas ; fille ou garçon
-/// d'après Cristal, sinon garçon), bonheur, Pokérus, attaques et PP Plus, chromatique, sexe et lettre de Zarbi ;</item>
+/// d'après Cristal, sinon garçon), bonheur, Pokérus, attaques et PP Plus (CS comprises), chromatique, sexe et lettre de
+/// Zarbi ;</item>
 /// <item>IV tirés des DV : DV × 2 + 1 (15 → 31), le Spécial pour l'Attaque Spéciale et la Défense Spéciale ;</item>
 /// <item>EV à 0 (comme Poké Transporter) ; nature = expérience modulo 25 (règle de Poké Transporter) ; talent au hasard
-/// entre les deux de l'espèce ;</item>
-/// <item>jeu d'origine : celui d'arrivée (la 3G ne connaît pas les jeux Game Boy), lieu « Échange in-game », niveau de
-/// rencontre : le niveau actuel, Poké Ball.</item>
+/// entre les deux de l'espèce dans le jeu d'arrivée ;</item>
+/// <item>jeu d'origine : celui d'arrivée (ni la 3G ni la 4G ne connaissent les jeux Game Boy), lieu « Échange in-game »
+/// (<see cref="TradeLocation"/>), niveau de rencontre : le niveau actuel, Poké Ball.</item>
 /// </list>
-/// En 3G, nature, sexe, chromatique et lettre de Zarbi viennent tous du PID : il est tiré au hasard jusqu'à les donner tous
-/// (<see cref="FindPid"/>). L'objet tenu est posé ensuite par <see cref="GenerationTransfer.Complete"/>.
+/// Le Pokémon est d'abord bâti au format de la 3e génération, où nature, sexe, chromatique et lettre de Zarbi viennent
+/// tous du PID : il est tiré au hasard jusqu'à les donner tous (<see cref="FindPid"/>). Vers la 4e génération, PKHeX le
+/// convertit ensuite comme par le Parc des Amis, puis l'origine, les noms et les attaques sont refaits (<see cref="Arrive"/> :
+/// le Parc des Amis note son propre lieu et retire les CS). L'objet tenu est posé par <see cref="GenerationTransfer.Complete"/>.
 /// </summary>
 public static class Gen2Transfer
 {
-    /// <summary>Lieu de rencontre « Échange in-game » de la 3e génération.</summary>
-    private const ushort TradeLocation = 254;
-
     private const ushort Unown = 201, Mew = 151;
 
     /// <summary>Plus qu'assez : un PID convenable sort en moyenne en moins de 6 000 essais (Zarbi, nature, sexe).</summary>
     private const int MaxTries = 5_000_000;
 
-    /// <summary>Le Pokémon au format de la 3e génération, pour une sauvegarde de <paramref name="to"/>.</summary>
-    public static PK3 Convert(PK2 pk, SaveFile to)
+    /// <summary>Le Pokémon au format du jeu de <paramref name="to"/> (3e ou 4e génération).</summary>
+    public static PKM Convert(PK2 pk, SaveFile to)
     {
         var pk3 = new PK3
         {
             Species = pk.Species,
-            Language = LanguageOf(pk, to),
-            Version = GenerationTransfer.LearnVersion(to),
             TID16 = pk.TID16,
             SID16 = 0,
-            OriginalTrainerName = Gen3Text(pk.OriginalTrainerName),
-            OriginalTrainerGender = pk.OriginalTrainerGender,
             EXP = pk.EXP,
-            OriginalTrainerFriendship = pk.CurrentFriendship,
-            PokerusStrain = pk.PokerusStrain,
-            PokerusDays = pk.PokerusDays,
-            MetLocation = TradeLocation,
-            MetLevel = pk.CurrentLevel,
-            Ball = (byte)Ball.Poke,
-            // Sans cette marque, un Mew de la 3e génération n'obéit pas (comme ceux distribués lors d'événements).
-            FatefulEncounter = pk.Species == Mew,
+            PID = FindPid(pk),
         };
-        // Un surnom est un nom qui n'est celui de l'espèce dans aucune langue (la 2G ne note pas s'il y en a un).
-        var nicknamed = SpeciesName.IsNicknamedAnyLanguage(pk.Species, pk.Nickname, EntityContext.Gen2);
-        pk3.IsNicknamed = nicknamed;
-        pk3.Nickname = nicknamed ? Gen3Text(pk.Nickname) : SpeciesName.GetSpeciesNameGeneration(pk.Species, pk3.Language, 3);
         pk3.SetIVs([Iv(pk.IV_HP), Iv(pk.IV_ATK), Iv(pk.IV_DEF), Iv(pk.IV_SPE), Iv(pk.IV_SPA), Iv(pk.IV_SPD)]);
-
-        pk3.PID = FindPid(pk);
-        var personal = PersonalTable.E[pk.Species];
-        pk3.RefreshAbility(personal.Ability1 != personal.Ability2 ? (int)(pk3.PID & 1) : 0);
-
-        pk3.SetMoves([pk.Move1, pk.Move2, pk.Move3, pk.Move4]);
-        pk3.Move1_PPUps = pk.Move1_PPUps;
-        pk3.Move2_PPUps = pk.Move2_PPUps;
-        pk3.Move3_PPUps = pk.Move3_PPUps;
-        pk3.Move4_PPUps = pk.Move4_PPUps;
-        pk3.HealPP();
-        pk3.ResetPartyStats();
-        pk3.RefreshChecksum();
-        return pk3;
+        Arrive(pk, pk3, to);
+        if (to.Generation == 3)
+            return pk3;
+        var arrived = EntityConverter.ConvertToType(pk3, to.PKMType, out var result)
+            ?? throw new InvalidOperationException($"Conversion PK3 → {to.PKMType.Name} impossible ({result}).");
+        Arrive(pk, arrived, to);
+        return arrived;
     }
 
     /// <summary>
-    /// Caractères des noms de la 2G absents de la 3G (PKHeX les supprimerait : « Nezuko V× » devenait « Nezuko V »), et leur
-    /// sosie en 3G.
+    /// Ce que le Pokémon arrivé (<paramref name="arrived"/>, au format de la 3G ou du jeu d'arrivée) garde de celui de la 2G
+    /// et son origine : langue, noms, jeu, lieu et niveau de rencontre, Poké Ball, talent, attaques.
+    /// </summary>
+    private static void Arrive(PK2 pk, PKM arrived, SaveFile to)
+    {
+        arrived.Language = LanguageOf(pk, to);
+        arrived.Version = GenerationTransfer.LearnVersion(to);
+        arrived.OriginalTrainerName = TargetText(arrived, pk.OriginalTrainerName);
+        arrived.OriginalTrainerGender = pk.OriginalTrainerGender;
+        // Le Parc des Amis remet le bonheur à la valeur de base de l'espèce : celui de la 2G reste.
+        arrived.OriginalTrainerFriendship = pk.CurrentFriendship;
+        arrived.PokerusStrain = pk.PokerusStrain;
+        arrived.PokerusDays = pk.PokerusDays;
+        // Un surnom est un nom qui n'est celui de l'espèce dans aucune langue (la 2G ne note pas s'il y en a un).
+        var nicknamed = SpeciesName.IsNicknamedAnyLanguage(pk.Species, pk.Nickname, EntityContext.Gen2);
+        arrived.IsNicknamed = nicknamed;
+        arrived.Nickname = nicknamed ? TargetText(arrived, pk.Nickname) : SpeciesName.GetSpeciesNameGeneration(pk.Species, arrived.Language, arrived.Format);
+        arrived.MetLocation = TradeLocation(arrived.Format);
+        arrived.MetLevel = pk.CurrentLevel;
+        arrived.Ball = (byte)Ball.Poke;
+        // Sans cette marque, un Mew de la 3e ou de la 4e génération n'obéit pas (comme ceux distribués lors d'événements).
+        arrived.FatefulEncounter = pk.Species == Mew;
+        var abilities = (IPersonalAbility12)arrived.PersonalInfo;
+        arrived.RefreshAbility(abilities.Ability1 != abilities.Ability2 ? (int)(arrived.PID & 1) : 0);
+
+        arrived.SetMoves([pk.Move1, pk.Move2, pk.Move3, pk.Move4]);
+        arrived.Move1_PPUps = pk.Move1_PPUps;
+        arrived.Move2_PPUps = pk.Move2_PPUps;
+        arrived.Move3_PPUps = pk.Move3_PPUps;
+        arrived.Move4_PPUps = pk.Move4_PPUps;
+        arrived.HealPP();
+        arrived.ResetPartyStats();
+        arrived.RefreshChecksum();
+    }
+
+    /// <summary>Lieu de rencontre « Échange in-game » : 254 en 3e génération, « Échange Link (PNJ) » en 4e.</summary>
+    private static ushort TradeLocation(byte format) => format == 3 ? (ushort)254 : (ushort)2001;
+
+    /// <summary>
+    /// Caractères des noms de la 2G absents de la 3G ou de la 4G (PKHeX les supprimerait : « Nezuko V× » devenait
+    /// « Nezuko V » en 3G), et leur sosie.
     /// </summary>
     private static readonly Dictionary<char, char> Lookalikes = new() { ['×'] = 'x', ['['] = '(', [']'] = ')', ['’'] = '\'', ['“'] = '"', ['”'] = '"' };
 
-    /// <summary>Un nom de la 2G écrit avec les caractères de la 3G : sosies (<see cref="Lookalikes"/>), chiffres et lettres pleine chasse en ASCII.</summary>
-    private static string Gen3Text(string text) => new([.. text.Select(c => c switch
+    /// <summary>
+    /// Un nom de la 2G écrit avec les caractères du Pokémon arrivé (selon son format et sa langue) : chaque caractère qu'il
+    /// ne sait pas écrire prend son sosie (<see cref="Lookalikes"/>), un chiffre ou une lettre pleine chasse son équivalent
+    /// ASCII. « × » reste en 4G.
+    /// </summary>
+    private static string TargetText(PKM arrived, string text)
     {
-        >= '０' and <= 'ｚ' => (char)(c - '０' + '0'),
-        _ => Lookalikes.GetValueOrDefault(c, c),
-    })]);
+        var probe = arrived.Clone();
+        return new([.. text.Select(c => Fits(probe, c) ? c : Lookalike(c))]);
+    }
 
-    /// <summary>IV de la 3e génération (0 à 31) tiré d'un DV de la 2e (0 à 15) : un DV au maximum donne un IV au maximum.</summary>
+    /// <summary>Le Pokémon <paramref name="probe"/> sait écrire ce caractère dans son nom.</summary>
+    private static bool Fits(PKM probe, char c)
+    {
+        probe.Nickname = c.ToString();
+        return probe.Nickname == c.ToString();
+    }
+
+    private static char Lookalike(char c) => c is >= '０' and <= 'ｚ' ? (char)(c - '０' + '0') : Lookalikes.GetValueOrDefault(c, c);
+
+    /// <summary>IV de la 3e génération et suivantes (0 à 31) tiré d'un DV de la 2e (0 à 15) : un DV au maximum donne un IV au maximum.</summary>
     private static int Iv(int dv) => dv * 2 + 1;
 
     /// <summary>
-    /// Langue du Pokémon : japonaise pour une cartouche japonaise ; sinon celle du jeu d'arrivée (<see cref="TargetLanguage"/>),
-    /// ni une sauvegarde de 2G ni ses Pokémon ne disant la leur, sauf pour un Pokémon qui porte le nom de son espèce dans
-    /// une autre langue seulement (« CYNDAQUIL » vers un jeu français) : cette langue.
+    /// Langue du Pokémon : japonaise ou coréenne pour une cartouche japonaise ou coréenne (un Pokémon coréen ne va pas en
+    /// 3G : <see cref="GenerationTransfer.Convert"/>) ; sinon celle du jeu d'arrivée (<see cref="TargetLanguage"/>), ni une
+    /// sauvegarde de 2G ni ses Pokémon ne disant la leur, sauf pour un Pokémon qui porte le nom de son espèce dans une autre
+    /// langue seulement (« CYNDAQUIL » vers un jeu français) : cette langue.
     /// </summary>
     private static int LanguageOf(PK2 pk, SaveFile to)
     {
         if (pk.Japanese)
             return (int)LanguageID.Japanese;
+        if (pk.Korean)
+            return (int)LanguageID.Korean;
         var language = TargetLanguage(to);
         var named = SpeciesName.GetSpeciesNameLanguage(pk.Species, language, pk.Nickname, EntityContext.Gen2);
         return named > 0 ? named : language;
@@ -106,18 +140,21 @@ public static class Gen2Transfer
     /// <summary>
     /// Langue du jeu d'arrivée, pour un Pokémon d'une cartouche non japonaise : celle de la sauvegarde si PKHeX la connaît,
     /// sinon la plus fréquente parmi ses Pokémon (une sauvegarde de 3G ne note pas sa langue, ses Pokémon si), sinon
-    /// l'anglais. Jamais le japonais.
+    /// l'anglais. Jamais le japonais ni le coréen, qui n'écrivent pas les noms des cartouches occidentales.
     /// </summary>
     private static int TargetLanguage(SaveFile to)
     {
-        if (to.Language is > 0 and not (int)LanguageID.Japanese)
+        if (IsWestern(to.Language))
             return to.Language;
-        return to.BoxData.Where(p => p.Species != 0 && p.Language is > 0 and not (int)LanguageID.Japanese)
+        return to.BoxData.Where(p => p.Species != 0 && IsWestern(p.Language))
             .GroupBy(p => p.Language)
             .OrderByDescending(g => g.Count())
             .Select(g => g.Key)
             .FirstOrDefault((int)LanguageID.English);
     }
+
+    /// <summary>Langue connue, ni japonaise ni coréenne.</summary>
+    private static bool IsWestern(int language) => language is > 0 and not ((int)LanguageID.Japanese or (int)LanguageID.Korean);
 
     /// <summary>
     /// Un PID qui donne la nature (expérience modulo 25), le sexe, le chromatique (pour le dresseur de la 2G, ID secret 0) et
@@ -148,6 +185,6 @@ public static class Gen2Transfer
         return high << 16 | low;
     }
 
-    /// <summary>Le PID est chromatique pour ce dresseur (ID secret 0), au sens de la 3e génération.</summary>
+    /// <summary>Le PID est chromatique pour ce dresseur (ID secret 0), au sens de la 3e génération (et de la 4e).</summary>
     private static bool IsShiny(uint pid, ushort tid) => (tid ^ (pid >> 16) ^ (pid & 0xFFFF)) < 8;
 }

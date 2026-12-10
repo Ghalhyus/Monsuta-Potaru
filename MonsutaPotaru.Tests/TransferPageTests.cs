@@ -559,35 +559,38 @@ public sealed class TransferPageTests : PageTestContext
         Assert.Empty(SwitchSaves.Illegalities(arrived));
     }
 
-    [Fact]
-    public async Task FromSilver_IntoFireRed_WarnsOfIllegalArrival_AnnouncesNature()
+    [Theory]
+    [InlineData("rouge-feu.sav", "Rouge Feu", 3, "Game Boy Advance", 254)]
+    [InlineData("heartgold.sav", "Or HeartGold", 4, "Nintendo DS", 2001)]
+    public async Task FromSilver_IntoNewerGame_WarnsOfIllegalArrival_AnnouncesNature(string file, string game, int generation, string console, int location)
     {
-        // Argent (2G) → Rouge Feu (3G) : choix de l'utilisateur, aucun vrai jeu ne le fait (conversion du site). Le premier
-        // Pokémon des boîtes de la vraie sauvegarde d'Argent passe.
+        // Argent (2G) → Rouge Feu (3G) ou HeartGold (4G) : choix de l'utilisateur, aucun vrai jeu ne le fait (conversion du
+        // site). Le premier Pokémon des boîtes de la vraie sauvegarde d'Argent passe.
         var silver = SwitchSaves.Old("argent.sav");
         var index = Enumerable.Range(0, silver.SlotCount).First(i => silver.GetBoxSlotAtIndex(i).Species != 0);
         var moving = silver.GetBoxSlotAtIndex(index);
         Assert.True((await StoredSaves.AddAsync("sacha", "argent.sav", SwitchSaves.File(silver))).Ok);
-        Assert.True((await StoredSaves.AddAsync("sacha", "rouge-feu.sav", SwitchSaves.File(SwitchSaves.Old("rouge-feu.sav")))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(SwitchSaves.Old(file)))).Ok);
         var cut = Render<Bank>();
         await Choose(cut, "argent.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
         var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
         Assert.Equal(2, options.Count);
-        Assert.Equal("Rouge Feu — CARFIL · rouge-feu.sav (2G → 3G)", options[1]);
-        var targetId = Db.StoredSaveId("sacha", "rouge-feu.sav");
+        Assert.StartsWith($"{game} — ", options[1]);
+        Assert.EndsWith($" · {file} (2G → {generation}G)", options[1]);
+        var targetId = Db.StoredSaveId("sacha", file);
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Rouge Feu");
+        cut.WaitForText($"Sauvegarde cible : {game}");
 
         await SaveSlots(cut)[index].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
         cut.WaitForText("Transfert ajouté aux modifications en attente");
-        Assert.Contains("2G → 3G", cut.Find(".pending-item").InnerHtml);
+        Assert.Contains($"2G → {generation}G", cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         Assert.Contains("il ne pourra plus revenir dans un jeu de 2G", dialog);
-        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Game Boy n'échangent pas avec ceux de la Game Boy Advance.", dialog);
+        Assert.Contains($"Transfert impossible dans le vrai jeu : les jeux Game Boy n'échangent pas avec ceux de la {console}.", dialog);
         var nature = new PokemonInfo().NatureName((byte)(moving.EXP % 25));
         Assert.Contains($"Nature {nature}, talent ", dialog);
         Assert.Contains("entraînement remis à zéro.", dialog);
@@ -595,9 +598,9 @@ public sealed class TransferPageTests : PageTestContext
 
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
         cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
-        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var fireRed));
-        var arrived = Assert.Single(fireRed!.BoxData, p => p.Species == moving.Species && p.EXP == moving.EXP && p.MetLocation == 254);
-        Assert.IsType<PK3>(arrived);
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var target));
+        var arrived = Assert.Single(target!.BoxData, p => p.Species == moving.Species && p.EXP == moving.EXP && p.MetLocation == location);
+        Assert.Equal(generation, arrived.Format);
         Assert.Equal(moving.Nickname, arrived.Nickname);
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", "argent.sav")), out var reread));
         // Les boîtes de la 2G sont des listes : les suivants remontent d'une case.

@@ -43,7 +43,7 @@ connecteur dans la session, demander à l'utilisateur de le brancher.
 | Inventaire : sacs, numéros d'objets, CT, nouvelle catégorie | `docs/claude/inventaire.md` |
 | Synchronisation 3DS (homebrew PokeBank Sync) : liaison, envoi, récupération, tests | `docs/claude/synchronisation-3ds.md` |
 | Pièges de PKHeX (octets, sauvegardes vides) | `docs/claude/pkhex.md` |
-| Ma collection : colonnes remplies au démarrage, doublons, PID des Pokémon de test ; fiche d'un Pokémon (onglets Générale, Statistiques, Rubans) ; « Transfert » (ex-« Dépôt / Retrait ») : sauvegardes stockées seulement (liste où l'on écrit, écriture sur le serveur), Pokémon incompatibles grisés, transfert entre générations (2G → 3G par le site seul ; 3G à 8G vers les plus récentes, comme le Parc des Amis, Pokémon Bank ou HOME) ; groupes du stockage interne (« Mes groupes ») | `docs/claude/collection.md` |
+| Ma collection : colonnes remplies au démarrage, doublons, PID des Pokémon de test ; fiche d'un Pokémon (onglets Générale, Statistiques, Rubans) ; « Transfert » (ex-« Dépôt / Retrait ») : sauvegardes stockées seulement (liste où l'on écrit, écriture sur le serveur), Pokémon incompatibles grisés, transfert entre générations (2G → 3G et 4G par le site seul ; 3G à 8G vers les plus récentes, comme le Parc des Amis, Pokémon Bank ou HOME) ; groupes du stockage interne (« Mes groupes ») | `docs/claude/collection.md` |
 | Tester dans le navigateur : instance de test, compte, envoi d'un `.sav`, deux comptes, anti-copie | `docs/claude/navigateur.md` |
 | Minecraft (All the Mons, Cobblemon) : format NBT, zip ou dossier du monde (envoi filtré), mondes stockés, mondes séparés | `docs/claude/minecraft.md` |
 | CI/CD : workflows, SonarCloud, déploiement | `docs/claude/ci-cd.md` |

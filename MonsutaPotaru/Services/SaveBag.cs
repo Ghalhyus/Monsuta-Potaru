@@ -458,16 +458,17 @@ public static class SaveBag
     };
 
     /// <summary>
-    /// Numéro de la 3e génération de l'objet tenu par un Pokémon de la 2e (0 : aucun, ou absent de la 3e génération, comme
-    /// un Abricot ou une Masse Ball). Une CT devient celle de la 3e génération qui apprend la même capacité, s'il y en a une
-    /// (la CT01 apprend Dynamopoing en 2G, Mitra-Poing en 3G ; Malédiction n'est plus une CT).
+    /// Numéro dans le jeu de <paramref name="to"/> (3e génération ou suivantes) de l'objet tenu par un Pokémon de la 2e
+    /// (0 : aucun, ou sans équivalent). Une CT devient celle du jeu qui apprend la même capacité, s'il y en a une (la CT01
+    /// apprend Dynamopoing en 2G, Mitra-Poing en 3G et en 4G ; Malédiction n'est plus une CT) ; en 3e génération, le numéro
+    /// de son jeu (0 pour un objet qui n'y existe pas, comme un Noigrume ou une Masse Ball), sinon le numéro national.
     /// </summary>
-    public static int HeldItemGen3(PKM pk)
+    public static int HeldItemFromGen2(PKM pk, SaveFile to)
     {
         var item = HeldItem(pk);
         if (Gen2.Value.ByItem.TryGetValue(item, out var machine))
-            item = Gen3.Value.ByMove.TryGetValue(machine.Move, out var same) ? same.Item : 0;
-        return item == 0 ? 0 : ItemConverter.GetItemOld3((ushort)item);
+            item = MachinesOf(to).ByMove.TryGetValue(machine.Move, out var same) ? same.Item : 0;
+        return item == 0 || to.Generation != 3 ? item : ItemConverter.GetItemOld3((ushort)item);
     }
 
     /// <summary>Numéro que PKHeX donne à un objet de la 2e ou de la 3e génération sans équivalent ensuite (les Lettres de la 3e génération).</summary>

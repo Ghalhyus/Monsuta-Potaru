@@ -3,8 +3,8 @@
 @inject PokemonInfo Info
 @* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
    Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour (absent quand le chemin inverse existe :
-   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 2G → 3G). De la
-   2G vers la 3G, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé. Les boutons viennent
+   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 2G → 3G ou 4G).
+   Depuis la 2G, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé. Les boutons viennent
    de la page. *@
 
 <div class="card">
@@ -51,13 +51,16 @@
 
     private static string Count(int count) => count == 1 ? "1 Pokémon" : $"{count} Pokémon";
 
-    /// <summary>De la 2G vers la 3G (pas d'Or vers Cristal) : conversion du site, nature et talent tirés à l'arrivée.</summary>
-    private bool FromGen2 => Source.Generation == 2 && Target.Save.Generation == 3;
+    /// <summary>De la 2G vers une génération plus récente (pas d'Or vers Cristal) : conversion du site, nature et talent tirés à l'arrivée.</summary>
+    private bool FromGen2 => Source.Generation == 2 && Target.Save.Generation > 2;
 
     /// <summary>Pourquoi aucun vrai jeu ne fait ce transfert (voir <see cref="GenerationTransfer.ArrivesIllegal"/>).</summary>
     private string IllegalReason() => FromGen2
-        ? "les jeux Game Boy n'échangent pas avec ceux de la Game Boy Advance"
+        ? $"les jeux Game Boy n'échangent pas avec ceux de la {TargetConsole()}"
         : $"{Info.GameName(Target.Save)} ne reçoit que des Pokémon de Pokémon GO";
+
+    /// <summary>La console des jeux d'arrivée d'un transfert depuis la 2G.</summary>
+    private string TargetConsole() => Target.Save.Generation == 3 ? "Game Boy Advance" : "Nintendo DS";
 
     /// <summary>
     /// Où le Pokémon ne pourra plus revenir : « un jeu de 6G », ou le jeu de départ dans la même génération (Ultra-Soleil →
