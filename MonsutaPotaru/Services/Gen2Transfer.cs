@@ -6,9 +6,11 @@ namespace MonsutaPotaru.Services;
 /// <summary>
 /// Conversion d'un Pokémon de la 2e génération (Or, Argent, Cristal) au format d'un jeu plus récent : la 3e génération
 /// (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille), la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), la 5e
-/// (Noire / Blanche, Noire 2 / Blanche 2) et la 6e (X / Y, Rubis Oméga / Saphir Alpha), que
+/// (Noire / Blanche, Noire 2 / Blanche 2), la 6e (X / Y, Rubis Oméga / Saphir Alpha) et la 7e (Soleil / Lune / Ultra,
+/// Let's Go Pikachu / Évoli), que
 /// PKHeX ne fait pas (et ne rend jamais la main vers la 3G : voir <see cref="GenerationTransfer.Convert"/>). Aucun vrai jeu
-/// ne la fait non plus : règles choisies par l'utilisateur (2026-12-10, fiche <c>docs/claude/collection.md</c>, « 2G → 3G »
+/// ne la fait non plus (sauf la Console virtuelle de la 3DS vers la 7G, par Poké Transporter, que l'utilisateur a choisi
+/// de ne pas imiter, 2026-12-10 : mêmes règles que vers la 3G) : règles choisies par l'utilisateur (2026-12-10, fiche <c>docs/claude/collection.md</c>, « 2G → 3G »
 /// et suivantes) :
 /// <list type="bullet">
 /// <item>gardés : espèce, expérience (donc niveau), surnom, dresseur (ID secret 0 : la 2G n'en a pas ; fille ou garçon
@@ -22,7 +24,7 @@ namespace MonsutaPotaru.Services;
 /// </list>
 /// Le Pokémon est d'abord bâti au format de la 3e génération, où nature, sexe, chromatique et lettre de Zarbi viennent
 /// tous du PID : il est tiré au hasard jusqu'à les donner tous (<see cref="FindPid"/>). Vers la 4e génération et les
-/// suivantes, PKHeX le convertit ensuite comme par le Parc des Amis (puis Poké Fret, puis Poké Transporter), puis l'origine, le bonheur, les noms, le talent
+/// suivantes, PKHeX le convertit ensuite comme par le Parc des Amis (puis Poké Fret, Poké Transporter, Pokémon Bank), puis l'origine, le bonheur, les noms, le talent
 /// et les attaques sont refaits (<see cref="Arrive"/> : ces transferts notent leur propre lieu, remettent le bonheur à la
 /// valeur de base de l'espèce et retirent les CS). L'objet tenu est posé par <see cref="GenerationTransfer.Complete"/>.
 /// </summary>
@@ -33,8 +35,11 @@ public static class Gen2Transfer
     /// <summary>Plus qu'assez : un PID convenable sort en moyenne en moins de 6 000 essais (Zarbi, nature, sexe).</summary>
     private const int MaxTries = 5_000_000;
 
-    /// <summary>Le Pokémon au format du jeu de <paramref name="to"/> (3e à 6e génération).</summary>
-    public static PKM Convert(PK2 pk, SaveFile to)
+    /// <summary>
+    /// Le Pokémon au format du jeu de <paramref name="to"/> (3e à 7e génération) ; null si PKHeX refuse la dernière étape
+    /// (<paramref name="result"/> : une espèce absente de Let's Go, IncompatibleSpecies).
+    /// </summary>
+    public static PKM? Convert(PK2 pk, SaveFile to, out EntityConverterResult result)
     {
         var pk3 = new PK3
         {
@@ -46,11 +51,12 @@ public static class Gen2Transfer
         };
         pk3.SetIVs([Iv(pk.IV_HP), Iv(pk.IV_ATK), Iv(pk.IV_DEF), Iv(pk.IV_SPE), Iv(pk.IV_SPA), Iv(pk.IV_SPD)]);
         Arrive(pk, pk3, to);
+        result = EntityConverterResult.Success;
         if (to.Generation == 3)
             return pk3;
-        var arrived = EntityConverter.ConvertToType(pk3, to.PKMType, out var result)
-            ?? throw new InvalidOperationException($"Conversion PK3 → {to.PKMType.Name} impossible ({result}).");
-        Arrive(pk, arrived, to);
+        var arrived = EntityConverter.ConvertToType(pk3, to.PKMType, out result);
+        if (arrived is not null)
+            Arrive(pk, arrived, to);
         return arrived;
     }
 

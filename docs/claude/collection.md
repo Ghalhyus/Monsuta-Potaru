@@ -190,8 +190,15 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (même jour) : Noire, Blanche, Noire 2, Blanche 2, mêmes règles ; une CT tenue retourne au sac (elle ne se tient plus
   en 5G), une Masse Ball (Balls de Cristal) se tient ; jamais le talent caché. 2G → 5G commité le 2026-12-10, puis
   2G → 6G (même jour) : X, Y, Rubis Oméga, Saphir Alpha, mêmes règles ; console « Nintendo 3DS » ; un Multi Exp
-  retourne aussi au sac.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen2 → Gen3, Gen4, Gen5, Gen6 (pas vers une
+  retourne aussi au sac. 2G → 6G commité le 2026-12-10, puis 2G → 7G (même jour) : Soleil, Lune, Ultra-Soleil,
+  Ultra-Lune, **mêmes règles du site** alors qu'un vrai chemin existe (Or / Argent / Cristal en Console virtuelle de la
+  3DS, puis Poké Transporter : 3 IV parfaits, talent caché, jeu d'origine de la 2G, lieu « Johto », légal pour PKHeX) :
+  choix de l'utilisateur, qui garde les IV tirés des DV ; l'avertissement dit « seule la Console virtuelle de la 3DS y
+  mène, par Poké Transporter, avec d'autres règles ». Objet : gardé s'il existe et se tient en 7G, sinon au sac
+  (le vrai Poké Transporter ne transfère pas d'objet). Et Let's Go, comme depuis la 3G : espèces de Kanto seulement
+  (les autres grisées, `IncompatibleSpecies`), attaques que l'espèce y apprend (`KeepsAllMoves` exclut Gen7b), objet
+  rendu au sac, avertissement de Pokémon GO.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b (pas vers une
   sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
   sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
   PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
@@ -209,17 +216,19 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 - **Confirmation** : « Sans retour pour l'instant » seulement si le chemin inverse n'existe pas
   (`!GenerationTransfer.CanTransfer(cible, source)`) ; dans la même génération, elle nomme le jeu de départ (« il ne
   pourra plus revenir dans Ultra-Soleil » vers Let's Go), sinon la génération (« dans un jeu de 6G »).
-- **2G → 3G à 6G, conversion du site** (`Services/Gen2Transfer.cs`, appelée par `GenerationTransfer.Convert`) : PKHeX
+- **2G → 3G à 7G, conversion du site** (`Services/Gen2Transfer.cs`, appelée par `GenerationTransfer.Convert`) : PKHeX
   (26.10.18) **ne rend jamais la main** en convertissant un PK1 ou un PK2 vers le format PK3 (les autres formats
   répondent `NoTransferRoute` ou réussissent) ; un tel Pokémon du stockage interne figeait le site dès l'ouverture d'une
   sauvegarde de 3G (`WithdrawalProblem` sur chaque Pokémon), et la GTS de même. Toute conversion passe donc par
   `GenerationTransfer.Convert` (retrait, page, `TradeService.ConvertFor`) : un Pokémon Game Boy vers PK3 n'est jamais
   confié à PKHeX (PK1 → `NoTransferRoute`, PK2 coréen vers la 3G → `IncompatibleLanguageGB` →
   `SaveSession.KoreanRefusal`, œuf → `EggTransferRefusal`) ; PK2 → PK4, que PKHeX refuse (`NoTransferRoute`), passe aussi
-  par `Gen2Transfer`, comme PK2 → PK5 et PK6. **Vers la 4G et après** : le Pokémon est bâti en PK3 (PID, IV,
-  expérience), converti par PKHeX (comme par le Parc des Amis, puis Poké Fret, puis Poké Transporter), puis
+  par `Gen2Transfer`, comme PK2 → PK5, PK6, PK7 et PB7 (PKHeX saurait faire PK2 → PK7, comme la Console virtuelle :
+  pas utilisé, choix de l'utilisateur). **Vers la 4G et après** : le Pokémon est bâti en PK3 (PID, IV,
+  expérience), converti par PKHeX (comme par le Parc des Amis, puis Poké Fret, Poké Transporter, Pokémon Bank ; vers
+  Let's Go, PKHeX refuse une espèce hors de Kanto : `Gen2Transfer.Convert` rend alors null et `IncompatibleSpecies`), puis
   `Gen2Transfer.Arrive` refait ce que ces transferts changent : lieu (55 « Parc des Amis » ou 30001 « Poké Fret » →
-  « Échange Link (PNJ) », l'« Échange in-game » : 2001 en 4G, 30002 en 5G, 30001 en 6G, où ce numéro n'est plus Poké
+  « Échange Link (PNJ) », l'« Échange in-game » : 2001 en 4G, 30002 en 5G, 30001 en 6G et 7G, où ce numéro n'est plus Poké
   Fret), pays et région de la console (ceux de la sauvegarde d'arrivée dès la 6G, `CopyRegionOrigin` ; PKHeX met les
   siens), jeu d'origine, bonheur (remis à la valeur de base de l'espèce par PKHeX), CS
   (retirées par PKHeX : Surf, Coupe gardées), talent (parmi les deux de l'espèce **dans le jeu d'arrivée**, jamais le
@@ -246,11 +255,12 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   équivalent du tout (Lettres, ADN Berzerk, Ruban à Pois, Morceau Brique…) : refusé partout
   (`HoldsLostItem` / `LostItemRefusal`, comme la Lettre de la 3G). **Attaques** : toutes gardées (`KeepsAllMoves`, PP
   Plus compris, CS comprises). **Confirmation** : « les jeux Game Boy n'échangent pas avec ceux de la Game Boy Advance »
-  (« … de la Nintendo DS » en 4G et 5G, « … de la Nintendo 3DS » en 6G), et pour
+  (« … de la Nintendo DS » en 4G et 5G, « … de la Nintendo 3DS » en 6G ; en 7G « seule la Console virtuelle de la 3DS
+  y mène, par Poké Transporter, avec d'autres règles » ; vers Let's Go, le message de Pokémon GO), et pour
   chaque Pokémon « Nature X, talent Y ; entraînement remis à zéro » (`TransferConfirmation.FromGen2`, pas d'Or vers
   Cristal). Les boîtes de la 2G sont des listes : après la validation, les Pokémon suivants remontent d'une case. Tous
   les vrais Pokémon des boîtes d'`argent.sav` (9 ; les 6 de l'équipe ne passent pas par « Transfert ») arrivent dans
-  Rouge Feu, Vert Feuille, Rubis, Perle, HeartGold, SoulSilver, Noire, Noire 2, Y et Rubis Oméga, sauvegardes
+  Rouge Feu, Vert Feuille, Rubis, Perle, HeartGold, SoulSilver, Noire, Noire 2, Y, Rubis Oméga et Ultra-Soleil, sauvegardes
   réécrites et relues, chromatiques ou non comme avant.
 - **3G → 4G, comme le Parc des Amis** (sauf les CS, voir plus haut) : pas de traceur HOME. Les objets n'ont pas les
   mêmes numéros en 3G et ensuite (Restes : 200 puis 234) : `GenerationTransfer.HeldItemIn` donne le numéro de l'objet
@@ -399,8 +409,10 @@ ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionne
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
 sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **2e génération** (Or,
 Argent, Cristal) vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), la **4e** (Diamant, Perle,
-Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2) et la **6e** (X, Y, Rubis Oméga, Saphir
-Alpha), qu'aucun vrai jeu ne fait (conversion du site, illégal pour PKHeX, la confirmation le
+Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e** (X, Y, Rubis Oméga, Saphir
+Alpha) et la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; et Let's Go, espèces de Kanto seulement, attaques que
+l'espèce y apprend, objet rendu au sac), qu'aucun vrai jeu ne fait sauf la Console virtuelle vers la 7e, que le site
+n'imite pas (conversion du site, illégal pour PKHeX, la confirmation le
 dit : IV tirés des DV, EV à 0, nature d'après l'expérience, talent au hasard, toutes les attaques gardées, CS comprises,
 objet traduit ou rendu au sac, Lettre refusée, Pokémon coréens refusés en 3G),
 depuis la **3e génération**

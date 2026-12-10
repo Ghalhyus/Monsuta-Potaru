@@ -69,7 +69,8 @@ une sauvegarde de Colosseum vide ; la version de groupe « RS » de `rubis.sav` 
 **2e génération pour les transferts** (2026-12-10) : `SwitchSaves.Old("argent.sav")` (Argent en français ; 9 Pokémon
 dans les boîtes, dont un tient un objet ; « Nezuko V× », surnom avec un caractère absent de la 3G ; les 6 de l'équipe,
 avec trois objets, ne passent pas par « Transfert ») vers `rouge-feu.sav`, `vert-feuille.sav`, `rubis.sav`,
-`perle.sav`, `heartgold.sav`, `soulsilver.sav`, `noir.sav`, `noire-2.sav`, `y.sav` et `rubis-omega.sav`. Une
+`perle.sav`, `heartgold.sav`, `soulsilver.sav`, `noir.sav`, `noire-2.sav`, `y.sav`, `rubis-omega.sav`,
+`ultra-soleil.sav` et un Let's Go fabriqué (`SwitchSaves.LetsGo`). Une
 sauvegarde de Cristal vide fabriquée par PKHeX n'est pas relue par `SaveUtil` : les tests rangent des Pokémon fabriqués
 dans les boîtes d'Argent. Un PK2 coréen : premier octet du nom du dresseur de 1 à 11. Ni une sauvegarde de 3G lue depuis
 ses octets ni un PK2 ne disent leur langue (0). Tests : `Gen2TransferTests`.

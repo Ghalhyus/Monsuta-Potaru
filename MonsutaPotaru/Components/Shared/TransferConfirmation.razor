@@ -3,7 +3,7 @@
 @inject PokemonInfo Info
 @* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
    Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour (absent quand le chemin inverse existe :
-   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 2G → 3G à 6G).
+   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 2G → 3G à 7G).
    Depuis la 2G, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé. Les boutons viennent
    de la page. *@
 
@@ -55,11 +55,14 @@
     private bool FromGen2 => Source.Generation == 2 && Target.Save.Generation > 2;
 
     /// <summary>Pourquoi aucun vrai jeu ne fait ce transfert (voir <see cref="GenerationTransfer.ArrivesIllegal"/>).</summary>
-    private string IllegalReason() => FromGen2
-        ? $"les jeux Game Boy n'échangent pas avec ceux de la {TargetConsole()}"
-        : $"{Info.GameName(Target.Save)} ne reçoit que des Pokémon de Pokémon GO";
+    private string IllegalReason() => Target.Save switch
+    {
+        { Context: EntityContext.Gen7b } => $"{Info.GameName(Target.Save)} ne reçoit que des Pokémon de Pokémon GO",
+        { Generation: 7 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, avec d'autres règles",
+        _ => $"les jeux Game Boy n'échangent pas avec ceux de la {TargetConsole()}",
+    };
 
-    /// <summary>La console des jeux d'arrivée d'un transfert depuis la 2G.</summary>
+    /// <summary>La console des jeux d'arrivée d'un transfert depuis la 2G (3e à 6e génération).</summary>
     private string TargetConsole() => Target.Save.Generation switch
     {
         3 => "Game Boy Advance",

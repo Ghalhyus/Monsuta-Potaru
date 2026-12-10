@@ -6,14 +6,15 @@ namespace MonsutaPotaru.Tests;
 /// <summary>
 /// Transferts de la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille ;
 /// ni Colosseum, ni XD, ni Pokémon Box), vers la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), vers la 5e (Noire /
-/// Blanche, Noire 2 / Blanche 2) et vers la 6e (X / Y, Rubis Oméga / Saphir Alpha). Aucun vrai jeu ne le fait (choix de l'utilisateur, 2026-12-10) : conversion du
+/// Blanche, Noire 2 / Blanche 2), vers la 6e (X / Y, Rubis Oméga / Saphir Alpha) et vers la 7e (Soleil / Lune / Ultra, Let's
+/// Go). Aucun vrai jeu ne le fait (sauf la Console virtuelle vers la 7G, que le site n'imite pas : choix de l'utilisateur) (choix de l'utilisateur, 2026-12-10) : conversion du
 /// site (<see cref="Gen2Transfer"/>), avertissement « Transfert impossible dans le vrai jeu ». Gardés : espèce,
 /// expérience, surnom, dresseur (ID secret 0), bonheur, Pokérus, attaques, chromatique, sexe, lettre de Zarbi ; IV = DV × 2
 /// + 1 ; EV à 0 ; nature = expérience modulo 25 ; talent au hasard ; objet traduit, sinon rendu au sac (Lettre et objets
 /// sans équivalent refusés) ; œufs refusés, Pokémon coréens refusés en 3G. Vraie sauvegarde de l'utilisateur :
 /// <c>argent.sav</c> en départ (avec des Pokémon fabriqués) ; <c>rouge-feu.sav</c>, <c>vert-feuille.sav</c>,
 /// <c>rubis.sav</c>, <c>perle.sav</c>, <c>heartgold.sav</c>, <c>soulsilver.sav</c>, <c>noir.sav</c>, <c>noire-2.sav</c>,
-/// <c>y.sav</c> et <c>rubis-omega.sav</c> à l'arrivée.
+/// <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c> et un Let's Go fabriqué à l'arrivée.
 /// </summary>
 public sealed class Gen2TransferTests
 {
@@ -37,6 +38,16 @@ public sealed class Gen2TransferTests
     private static SaveFile Black2() => SwitchSaves.Old("noire-2.sav");
 
     private static SaveFile Y() => SwitchSaves.Old("y.sav");
+
+    private static SaveFile UltraSun() => SwitchSaves.Old("ultra-soleil.sav");
+
+    /// <summary>Le Pokémon arrivé dans <paramref name="to"/>, par la conversion du site.</summary>
+    private static PKM Arrived(PK2 pk, SaveFile to)
+    {
+        var arrived = Gen2Transfer.Convert(pk, to, out var result);
+        Assert.True(arrived is not null, result.ToString());
+        return arrived;
+    }
 
     /// <summary>La vraie sauvegarde d'Argent (une sauvegarde de Cristal vide n'est pas relue par PKHeX).</summary>
     private static SaveFile Silver() => SwitchSaves.Old("argent.sav");
@@ -125,7 +136,7 @@ public sealed class Gen2TransferTests
 
     [Theory]
     [MemberData(nameof(Sources))]
-    public void TargetVersions_FromGen2_AreSecondToSixthGenerationGames(SaveFile source)
+    public void TargetVersions_FromGen2_AreSecondToSeventhGenerationGames(SaveFile source)
     {
         GameVersion[] expected =
         [
@@ -134,6 +145,7 @@ public sealed class Gen2TransferTests
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS,
             GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2,
             GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
+            GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE,
         ];
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(source).Order());
@@ -143,6 +155,7 @@ public sealed class Gen2TransferTests
             SwitchSaves.Old("perle.sav"), HeartGold(), SwitchSaves.Old("soulsilver.sav"), new SAV4Pt(),
             SwitchSaves.Old("noir.sav"), Black2(), new SAV5B2W2(),
             Y(), SwitchSaves.Old("rubis-omega.sav"), new SAV6XY(),
+            UltraSun(), new SAV7SM(), SwitchSaves.LetsGo(),
         ];
         foreach (var target in targets)
         {
@@ -150,7 +163,7 @@ public sealed class Gen2TransferTests
             Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
             Assert.False(GenerationTransfer.CanTransfer(target, source)); // pas encore de retour : « sans retour »
         }
-        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("ultra-soleil.sav"))); // la 7G viendra ensuite
+        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("epee.sav"))); // la 8G viendra ensuite
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // choix de l'utilisateur : ni Pokémon Box,
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni Colosseum, ni XD
     }
@@ -209,7 +222,7 @@ public sealed class Gen2TransferTests
             var pk = Pokemon(species);
             pk.IV_ATK = attack;
             Assert.Equal(gender, pk.Gender);
-            Assert.Equal(gender, Gen2Transfer.Convert(pk, target).Gender);
+            Assert.Equal(gender, Arrived(pk, target).Gender);
         }
 
         // Toutes les lettres de Zarbi de la 2G (A à Z), données par ses DV.
@@ -220,7 +233,7 @@ public sealed class Gen2TransferTests
             (unown.IV_ATK, unown.IV_DEF, unown.IV_SPE, unown.IV_SPA) = (dvs >> 12, (dvs >> 8) & 15, (dvs >> 4) & 15, dvs & 15);
             if (!letters.Add(unown.Form))
                 continue;
-            var arrived = Gen2Transfer.Convert(unown, target);
+            var arrived = Arrived(unown, target);
             Assert.Equal(unown.Form, arrived.Form);
             Assert.Equal(unown.IsShiny, arrived.IsShiny);
         }
@@ -233,17 +246,17 @@ public sealed class Gen2TransferTests
         var japanese = new PK2(true) { Species = Pikachu, OriginalTrainerName = "サトシ", TID16 = 1, Move1 = ThunderShock };
         japanese.CurrentLevel = 10;
 
-        Assert.Equal((int)LanguageID.Japanese, Gen2Transfer.Convert(japanese, FireRed()).Language);
+        Assert.Equal((int)LanguageID.Japanese, Arrived(japanese, FireRed()).Language);
         // Ni la 2G, ni une sauvegarde de 3G ne disent leur langue : celle des Pokémon de Rouge Feu (français), sinon l'anglais.
         // PKHeX devine l'anglais pour « PIKACHU » (même nom en français) ; un « CYNDAQUIL » reste anglais.
         Assert.Equal(0, FireRed().Language);
-        Assert.Equal((int)LanguageID.French, Gen2Transfer.Convert(Pokemon(), FireRed()).Language);
+        Assert.Equal((int)LanguageID.French, Arrived(Pokemon(), FireRed()).Language);
         var english = Pokemon(Cyndaquil);
         english.Nickname = "CYNDAQUIL";
-        Assert.Equal((int)LanguageID.English, Gen2Transfer.Convert(english, FireRed()).Language);
-        Assert.Equal((int)LanguageID.French, Gen2Transfer.Convert(Pokemon(Cyndaquil), FireRed()).Language); // HÉRICENDRE
-        Assert.Equal((int)LanguageID.English, Gen2Transfer.Convert(Pokemon(), SwitchSaves.Old("rubis.sav")).Language); // boîtes vides
-        var unnamed = Gen2Transfer.Convert(Pokemon(), FireRed());
+        Assert.Equal((int)LanguageID.English, Arrived(english, FireRed()).Language);
+        Assert.Equal((int)LanguageID.French, Arrived(Pokemon(Cyndaquil), FireRed()).Language); // HÉRICENDRE
+        Assert.Equal((int)LanguageID.English, Arrived(Pokemon(), SwitchSaves.Old("rubis.sav")).Language); // boîtes vides
+        var unnamed = Arrived(Pokemon(), FireRed());
         Assert.False(unnamed.IsNicknamed);
         Assert.Equal("PIKACHU", unnamed.Nickname);
     }
@@ -252,14 +265,15 @@ public sealed class Gen2TransferTests
     public void Mew_ObeysInGen3()
     {
         // Sans la marque « rencontre fatidique », un Mew de la 3e génération n'obéit pas.
-        Assert.True(Gen2Transfer.Convert(Pokemon(Mew), FireRed()).FatefulEncounter);
-        Assert.False(Gen2Transfer.Convert(Pokemon(), FireRed()).FatefulEncounter);
+        Assert.True(Arrived(Pokemon(Mew), FireRed()).FatefulEncounter);
+        Assert.False(Arrived(Pokemon(), FireRed()).FatefulEncounter);
     }
 
     [Theory]
     [InlineData("heartgold.sav", 2001)]
     [InlineData("noire-2.sav", 30002)]
     [InlineData("y.sav", 30001)]
+    [InlineData("ultra-soleil.sav", 30001)]
     public void TowardGen4AndLater_SameRules_HmKept_OriginTheTargetGame(string file, int location)
     {
         // Pikachu chromatique et femelle (comme plus haut), surnommé avec « × », qui existe en 4G, et connaissant Surf (CS),
@@ -293,13 +307,14 @@ public sealed class Gen2TransferTests
         Assert.Equal([ThunderShock, Thunderbolt, Surf], Moves(arrived));
         Assert.Equal((3, 0, 2), (arrived.Move1_PPUps, arrived.Move2_PPUps, arrived.Move3_PPUps));
         Assert.Equal(arrived.GetMovePP(Surf, 2), arrived.Move3_PP);
-        Assert.True(Gen2Transfer.Convert(Pokemon(Mew), target).FatefulEncounter); // sinon il n'obéit pas
+        Assert.True(Arrived(Pokemon(Mew), target).FatefulEncounter); // sinon il n'obéit pas
     }
 
     [Theory]
     [InlineData("heartgold.sav")]
     [InlineData("noire-2.sav")]
     [InlineData("y.sav")]
+    [InlineData("ultra-soleil.sav")]
     public void TowardGen4AndLater_AbilityAmongTheTargetGameOnes_GenderAndUnownKept(string file)
     {
         // Tygnon a deux talents dès la 4G (Regard Vif, Poing de Fer), un seul en 3G ; dès la 5G, un talent caché (Attention),
@@ -309,7 +324,7 @@ public sealed class Gen2TransferTests
         var abilities = new HashSet<int>();
         for (var i = 0; i < 40 && abilities.Count < 2; i++)
         {
-            var arrived = Gen2Transfer.Convert(Pokemon(hitmonchan), target);
+            var arrived = Arrived(Pokemon(hitmonchan), target);
             abilities.Add(arrived.Ability);
             Assert.Equal(arrived.Ability == (int)Ability.KeenEye ? 1 : 2, arrived.AbilityNumber); // d'après le PID, comme le jeu
         }
@@ -317,11 +332,11 @@ public sealed class Gen2TransferTests
 
         var unown = Pokemon(Unown);
         (unown.IV_ATK, unown.IV_DEF, unown.IV_SPE, unown.IV_SPA) = (1, 2, 3, 4);
-        Assert.Equal(unown.Form, Gen2Transfer.Convert(unown, target).Form);
+        Assert.Equal(unown.Form, Arrived(unown, target).Form);
         var female = Pokemon(Cyndaquil);
         female.IV_ATK = 1;
-        Assert.Equal(1, Gen2Transfer.Convert(female, target).Gender);
-        var natured = Gen2Transfer.Convert(Pokemon(), target);
+        Assert.Equal(1, Arrived(female, target).Gender);
+        var natured = Arrived(Pokemon(), target);
         Assert.Equal((int)(natured.EXP % 25), (int)natured.Nature);
     }
 
@@ -370,7 +385,8 @@ public sealed class Gen2TransferTests
     [Theory]
     [InlineData("noire-2.sav")]
     [InlineData("rubis-omega.sav")]
-    public void HeldItem_TowardGen5AndGen6_MachinesBackToBag_HeavyBallKept(string file)
+    [InlineData("ultra-soleil.sav")]
+    public void HeldItem_TowardGen5AndLater_MachinesBackToBag_HeavyBallKept(string file)
     {
         const int heavyBall = 495;
         var session = OpenPair(Silver(), SwitchSaves.Old(file),
@@ -383,7 +399,7 @@ public sealed class Gen2TransferTests
         var arrived = session.Target!.Transfers.Select(t => (Item: session.Target.GetSlot(t.Box, t.Slot)!.HeldItem, t.ReturnedItem)).ToList();
         Assert.Equal((Leftovers, 0), arrived[0]);
         Assert.Equal((0, Tm26), arrived[1]); // une CT ne se tient plus dès la 5G
-        Assert.Equal((heavyBall, 0), arrived[2]); // la Masse Ball se tient dans Noire 2 et Rubis Oméga
+        Assert.Equal((heavyBall, 0), arrived[2]); // la Masse Ball se tient dans Noire 2, Rubis Oméga et Ultra-Soleil
         Assert.Equal((0, RedApricorn), arrived[3]);
     }
 
@@ -405,7 +421,7 @@ public sealed class Gen2TransferTests
     public void ItemWithoutEquivalent_IsRefusedEverywhere(int item, string refusal)
     {
         var pk = Pokemon(item: item);
-        foreach (var target in new[] { FireRed(), HeartGold(), Black2(), Y() })
+        foreach (var target in new[] { FireRed(), HeartGold(), Black2(), Y(), UltraSun() })
         {
             var session = OpenPair(Silver(), target, pk);
 
@@ -418,6 +434,30 @@ public sealed class Gen2TransferTests
         }
     }
 
+    // ---------- Let's Go ----------
+
+    [Fact]
+    public void TowardLetsGo_KantoOnly_MovesLearnedThere_ItemBackToBag()
+    {
+        // Choix de l'utilisateur : comme depuis la 3G, espèces de Kanto seulement, attaques que l'espèce apprend dans Let's
+        // Go, objet rendu au sac (Let's Go n'a pas d'objet tenu).
+        const ushort attract = 213; // CT de la 2G, absente des attaques de Pikachu dans Let's Go
+        var pikachu = Pokemon(item: Gen2Item(Leftovers));
+        pikachu.Move3 = attract;
+        var session = OpenPair(Silver(), SwitchSaves.LetsGo(), pikachu, Pokemon(Cyndaquil));
+
+        Assert.Equal(SaveSession.SpeciesAbsentRefusal, session.TransferProblem(0, 1)); // Héricendre : n° 155
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+
+        var transfer = Assert.Single(session.Target!.Transfers);
+        var arrived = Assert.IsType<PB7>(session.Target.GetSlot(transfer.Box, transfer.Slot));
+        Assert.Equal((Pikachu, pikachu.EXP, (int)(pikachu.EXP % 25)), (arrived.Species, arrived.EXP, (int)arrived.Nature));
+        Assert.Equal([ThunderShock, Thunderbolt], Moves(arrived));
+        Assert.Equal((0, Leftovers), (arrived.HeldItem, transfer.ReturnedItem));
+        int[] dvs = [pikachu.IV_HP, pikachu.IV_ATK, pikachu.IV_DEF, pikachu.IV_SPE, pikachu.IV_SPA, pikachu.IV_SPD];
+        Assert.Equal(dvs.Select(dv => dv * 2 + 1), [arrived.IV_HP, arrived.IV_ATK, arrived.IV_DEF, arrived.IV_SPE, arrived.IV_SPA, arrived.IV_SPD]);
+    }
+
     // ---------- Refus ----------
 
     [Fact]
@@ -425,7 +465,7 @@ public sealed class Gen2TransferTests
     {
         var egg = Pokemon();
         egg.IsEgg = true;
-        foreach (var target in new[] { FireRed(), HeartGold(), Black2(), Y() })
+        foreach (var target in new[] { FireRed(), HeartGold(), Black2(), Y(), UltraSun(), SwitchSaves.LetsGo() })
         {
             var session = OpenPair(Silver(), target, egg);
 
@@ -446,8 +486,8 @@ public sealed class Gen2TransferTests
         Assert.Null(SaveSession.PrepareFor(FireRed(), korean, out var error));
         Assert.Equal(SaveSession.KoreanRefusal, error);
         Assert.Null(TradeService.ConvertFor(korean, FireRed()));
-        // La 4G, la 5G et la 6G ont des jeux en coréen.
-        foreach (var target in new[] { HeartGold(), Black2(), Y() })
+        // La 4G, la 5G, la 6G et la 7G ont des jeux en coréen.
+        foreach (var target in new[] { HeartGold(), Black2(), Y(), UltraSun() })
         {
             var arrived = SaveSession.PrepareFor(target, korean, out error);
             Assert.Equal("", error);
@@ -485,6 +525,7 @@ public sealed class Gen2TransferTests
     [InlineData("noire-2.sav")]
     [InlineData("y.sav")]
     [InlineData("rubis-omega.sav")]
+    [InlineData("ultra-soleil.sav")]
     public void AllRealSilverPokemon_ArriveAndSurviveWriting(string targetFile)
     {
         var silver = SwitchSaves.Old("argent.sav");
