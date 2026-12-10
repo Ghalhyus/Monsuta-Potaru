@@ -5,10 +5,11 @@ namespace MonsutaPotaru.Services;
 
 /// <summary>
 /// Conversion d'un Pokémon de la 2e génération (Or, Argent, Cristal) au format d'un jeu plus récent : la 3e génération
-/// (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille) et la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), que
+/// (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille), la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver) et la
+/// 5e (Noire / Blanche, Noire 2 / Blanche 2), que
 /// PKHeX ne fait pas (et ne rend jamais la main vers la 3G : voir <see cref="GenerationTransfer.Convert"/>). Aucun vrai jeu
 /// ne la fait non plus : règles choisies par l'utilisateur (2026-12-10, fiche <c>docs/claude/collection.md</c>, « 2G → 3G »
-/// et « 2G → 4G ») :
+/// et suivantes) :
 /// <list type="bullet">
 /// <item>gardés : espèce, expérience (donc niveau), surnom, dresseur (ID secret 0 : la 2G n'en a pas ; fille ou garçon
 /// d'après Cristal, sinon garçon), bonheur, Pokérus, attaques et PP Plus (CS comprises), chromatique, sexe et lettre de
@@ -16,13 +17,14 @@ namespace MonsutaPotaru.Services;
 /// <item>IV tirés des DV : DV × 2 + 1 (15 → 31), le Spécial pour l'Attaque Spéciale et la Défense Spéciale ;</item>
 /// <item>EV à 0 (comme Poké Transporter) ; nature = expérience modulo 25 (règle de Poké Transporter) ; talent au hasard
 /// entre les deux de l'espèce dans le jeu d'arrivée ;</item>
-/// <item>jeu d'origine : celui d'arrivée (ni la 3G ni la 4G ne connaissent les jeux Game Boy), lieu « Échange in-game »
+/// <item>jeu d'origine : celui d'arrivée (aucune de ces générations ne connaît les jeux Game Boy), lieu « Échange in-game »
 /// (<see cref="TradeLocation"/>), niveau de rencontre : le niveau actuel, Poké Ball.</item>
 /// </list>
 /// Le Pokémon est d'abord bâti au format de la 3e génération, où nature, sexe, chromatique et lettre de Zarbi viennent
-/// tous du PID : il est tiré au hasard jusqu'à les donner tous (<see cref="FindPid"/>). Vers la 4e génération, PKHeX le
-/// convertit ensuite comme par le Parc des Amis, puis l'origine, les noms et les attaques sont refaits (<see cref="Arrive"/> :
-/// le Parc des Amis note son propre lieu et retire les CS). L'objet tenu est posé par <see cref="GenerationTransfer.Complete"/>.
+/// tous du PID : il est tiré au hasard jusqu'à les donner tous (<see cref="FindPid"/>). Vers la 4e génération et la 5e,
+/// PKHeX le convertit ensuite comme par le Parc des Amis (puis Poké Fret), puis l'origine, le bonheur, les noms, le talent
+/// et les attaques sont refaits (<see cref="Arrive"/> : ces transferts notent leur propre lieu, remettent le bonheur à la
+/// valeur de base de l'espèce et retirent les CS). L'objet tenu est posé par <see cref="GenerationTransfer.Complete"/>.
 /// </summary>
 public static class Gen2Transfer
 {
@@ -31,7 +33,7 @@ public static class Gen2Transfer
     /// <summary>Plus qu'assez : un PID convenable sort en moyenne en moins de 6 000 essais (Zarbi, nature, sexe).</summary>
     private const int MaxTries = 5_000_000;
 
-    /// <summary>Le Pokémon au format du jeu de <paramref name="to"/> (3e ou 4e génération).</summary>
+    /// <summary>Le Pokémon au format du jeu de <paramref name="to"/> (3e, 4e ou 5e génération).</summary>
     public static PKM Convert(PK2 pk, SaveFile to)
     {
         var pk3 = new PK3
@@ -62,7 +64,7 @@ public static class Gen2Transfer
         arrived.Version = GenerationTransfer.LearnVersion(to);
         arrived.OriginalTrainerName = TargetText(arrived, pk.OriginalTrainerName);
         arrived.OriginalTrainerGender = pk.OriginalTrainerGender;
-        // Le Parc des Amis remet le bonheur à la valeur de base de l'espèce : celui de la 2G reste.
+        // Le Parc des Amis et Poké Fret remettent le bonheur à la valeur de base de l'espèce : celui de la 2G reste.
         arrived.OriginalTrainerFriendship = pk.CurrentFriendship;
         arrived.PokerusStrain = pk.PokerusStrain;
         arrived.PokerusDays = pk.PokerusDays;
@@ -73,10 +75,10 @@ public static class Gen2Transfer
         arrived.MetLocation = TradeLocation(arrived.Format);
         arrived.MetLevel = pk.CurrentLevel;
         arrived.Ball = (byte)Ball.Poke;
-        // Sans cette marque, un Mew de la 3e ou de la 4e génération n'obéit pas (comme ceux distribués lors d'événements).
+        // Sans cette marque, un Mew de la 3e génération ou des suivantes n'obéit pas (comme ceux distribués lors d'événements).
         arrived.FatefulEncounter = pk.Species == Mew;
         var abilities = (IPersonalAbility12)arrived.PersonalInfo;
-        arrived.RefreshAbility(abilities.Ability1 != abilities.Ability2 ? (int)(arrived.PID & 1) : 0);
+        arrived.RefreshAbility(abilities.Ability1 != abilities.Ability2 ? AbilityBit(arrived) : 0);
 
         arrived.SetMoves([pk.Move1, pk.Move2, pk.Move3, pk.Move4]);
         arrived.Move1_PPUps = pk.Move1_PPUps;
@@ -88,11 +90,22 @@ public static class Gen2Transfer
         arrived.RefreshChecksum();
     }
 
-    /// <summary>Lieu de rencontre « Échange in-game » : 254 en 3e génération, « Échange Link (PNJ) » en 4e.</summary>
-    private static ushort TradeLocation(byte format) => format == 3 ? (ushort)254 : (ushort)2001;
+    /// <summary>
+    /// Talent (premier ou second de l'espèce, jamais le caché) que donne le PID : son bit 0 jusqu'à la 4e génération, son
+    /// bit 16 en 5e.
+    /// </summary>
+    private static int AbilityBit(PKM arrived) => (int)(arrived.Format == 5 ? arrived.PID >> 16 : arrived.PID) & 1;
+
+    /// <summary>Lieu de rencontre « Échange in-game » : 254 en 3e génération, « Échange Link (PNJ) » en 4e et en 5e.</summary>
+    private static ushort TradeLocation(byte format) => format switch
+    {
+        3 => 254,
+        4 => 2001,
+        _ => 30002,
+    };
 
     /// <summary>
-    /// Caractères des noms de la 2G absents de la 3G ou de la 4G (PKHeX les supprimerait : « Nezuko V× » devenait
+    /// Caractères des noms de la 2G absents d'une génération suivante (PKHeX les supprimerait : « Nezuko V× » devenait
     /// « Nezuko V » en 3G), et leur sosie.
     /// </summary>
     private static readonly Dictionary<char, char> Lookalikes = new() { ['×'] = 'x', ['['] = '(', [']'] = ')', ['’'] = '\'', ['“'] = '"', ['”'] = '"' };
@@ -100,7 +113,7 @@ public static class Gen2Transfer
     /// <summary>
     /// Un nom de la 2G écrit avec les caractères du Pokémon arrivé (selon son format et sa langue) : chaque caractère qu'il
     /// ne sait pas écrire prend son sosie (<see cref="Lookalikes"/>), un chiffre ou une lettre pleine chasse son équivalent
-    /// ASCII. « × » reste en 4G.
+    /// ASCII. « × » reste dès la 4G.
     /// </summary>
     private static string TargetText(PKM arrived, string text)
     {
@@ -185,6 +198,6 @@ public static class Gen2Transfer
         return high << 16 | low;
     }
 
-    /// <summary>Le PID est chromatique pour ce dresseur (ID secret 0), au sens de la 3e génération (et de la 4e).</summary>
+    /// <summary>Le PID est chromatique pour ce dresseur (ID secret 0), au sens de la 3e génération (et des 4e et 5e).</summary>
     private static bool IsShiny(uint pid, ushort tid) => (tid ^ (pid >> 16) ^ (pid & 0xFFFF)) < 8;
 }
