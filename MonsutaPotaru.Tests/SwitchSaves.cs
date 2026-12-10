@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+﻿using System.Buffers.Binary;
 using System.Reflection;
 using PKHeX.Core;
 
@@ -11,8 +11,8 @@ namespace MonsutaPotaru.Tests;
 /// versions du jeu. On type donc chaque bloc d'après sa taille, et un bloc de bourrage (clé inconnue du jeu) amène le
 /// fichier à une de ces tailles. Diamant Étincelant / Perle Scintillante, de taille fixe, n'en a pas besoin.
 /// <para>
-/// Pour les transferts depuis la 7e génération : Let's Go (vide, avec les repères que SaveUtil cherche) et la vraie
-/// sauvegarde Ultra-Soleil de l'utilisateur (une sauvegarde 3DS vide de PKHeX n'est pas reconnue une fois écrite).
+/// Pour les transferts depuis la 7e génération : Let's Go et Soleil (vides, avec les repères que SaveUtil cherche) et la
+/// vraie sauvegarde Ultra-Soleil de l'utilisateur (une sauvegarde 3DS vide de PKHeX n'est reconnue qu'avec son pied « BEEF »).
 /// </para>
 /// Fiche : <c>docs/claude/tests.md</c>, « Sauvegardes Switch fabriquées ».
 /// </summary>
@@ -75,6 +75,21 @@ internal static class SwitchSaves
     private const ushort EmptyPartySlot = 1001;
 
     /// <summary>
+    /// Soleil (ou Lune) vide, reconnue par PKHeX : une sauvegarde 3DS vide n'a pas le pied « BEEF » de son bloc d'en-têtes,
+    /// que SaveUtil cherche 0x1F0 octets avant la fin ; on l'écrit (comme <see cref="LetsGo"/>).
+    /// </summary>
+    internal static SaveFile Sun(string ot = "Ghal", ushort tid = 12345, GameVersion version = GameVersion.SN)
+    {
+        // Console d'Europe, pays France (comme la vraie Ultra-Soleil) : sinon ses Pokémon sont GeoHardwareInvalid
+        var sun = new SAV7SM { ConsoleRegion = 2, Country = 77 };
+        var data = Trainer(sun, version, ot, tid).Write().ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(data.Length - 0x1F0), 0x42454546);
+        Assert.True(SaveUtil.TryGetSaveFile(data, out var sav, "soleil.sav"), "Sauvegarde Soleil non reconnue.");
+        Assert.False(sav!.IsBoxSlotOverwriteProtected(0, 0), "Équipe de Soleil mal vidée.");
+        return sav;
+    }
+
+    /// <summary>
     /// La vraie sauvegarde Ultra-Soleil de l'utilisateur (<c>Sauvegardes/ultra-soleil.sav</c>, dresseur Ghal), relue à
     /// chaque appel. Ses propres Pokémon sont jugés illégaux par PKHeX (région de la console : Amériques, pays : France) ;
     /// <see cref="Legal"/> en fabrique de légaux.
@@ -109,7 +124,7 @@ internal static class SwitchSaves
         if (pk is PK7 ultraSun)
             ultraSun.ConsoleRegion = 2; // Europe, avec le pays de la sauvegarde (France) : sinon GeoHardwareInvalid
         pk.RefreshChecksum();
-        Assert.True(new LegalityAnalysis(pk).Valid, $"Pokémon de départ illégal : {species}.");
+        Assert.True(new LegalityAnalysis(pk).Valid, $"Pokémon de départ illégal : {species} ({string.Join(", ", Illegalities(pk))}).");
         return pk;
     }
 

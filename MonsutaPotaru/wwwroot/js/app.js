@@ -240,3 +240,23 @@ document.addEventListener("dragover", e => {
 document.addEventListener("drop", e => {
     if (dropZone(e)) e.preventDefault(); // pas de comportement par défaut (texte inséré dans un champ...)
 });
+
+// Carte d'une complétion (CompletionMapView.razor) : toute la carte visible dès l'ouverture de la page, sans défiler
+// (demande de l'utilisateur : les îles hautes d'Alola débordaient en bas). La distance du haut de la page au haut de la
+// carte (--completion-map-top, en pixels) borne sa hauteur dans app.css. Mesurée sur la grille qui la contient (la carte
+// elle-même est « sticky » : une fois la page défilée, sa place ne dit plus où elle commence), quand une carte apparaît
+// (Blazor la rend après le chargement : un MutationObserver) et quand la fenêtre change de taille.
+const fitCompletionMap = () => {
+    const anchor = document.querySelector(".completion-map-layout") ?? document.querySelector(".completion-map");
+    if (!anchor)
+        return;
+    const top = Math.round(anchor.getBoundingClientRect().top + window.scrollY);
+    document.documentElement.style.setProperty("--completion-map-top", `${top}px`);
+};
+let completionMapFrame = 0;
+const scheduleCompletionMap = () => {
+    cancelAnimationFrame(completionMapFrame);
+    completionMapFrame = requestAnimationFrame(fitCompletionMap);
+};
+new MutationObserver(scheduleCompletionMap).observe(document.documentElement, { childList: true, subtree: true });
+window.addEventListener("resize", scheduleCompletionMap);

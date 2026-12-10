@@ -7,7 +7,8 @@ namespace MonsutaPotaru.Tests;
 /// <summary>
 /// Cartes des complétions : Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis, Saphir
 /// et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh ; Johto et Kanto de HeartGold et SoulSilver ;
-/// Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y ; Hoenn de Rubis Oméga et Saphir Alpha. Lieux, formes, couleurs, étapes d'un lieu, adresses.
+/// Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y ; Hoenn de Rubis Oméga et Saphir Alpha ; les quatre îles
+/// d'Alola de Soleil et Lune (routes en courbes). Lieux, formes, couleurs, étapes d'un lieu, adresses.
 /// </summary>
 public sealed class CompletionMapTests
 {
@@ -32,7 +33,16 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Kalos)] = CompletionMaps.Kalos,
         [nameof(CompletionMaps.OmegaRubyHoenn)] = CompletionMaps.OmegaRubyHoenn,
         [nameof(CompletionMaps.AlphaSapphireHoenn)] = CompletionMaps.AlphaSapphireHoenn,
+        [nameof(CompletionMaps.MeleMele)] = CompletionMaps.MeleMele,
+        [nameof(CompletionMaps.Akala)] = CompletionMaps.Akala,
+        [nameof(CompletionMaps.UlaUla)] = CompletionMaps.UlaUla,
+        [nameof(CompletionMaps.MoonUlaUla)] = CompletionMaps.MoonUlaUla,
+        [nameof(CompletionMaps.Poni)] = CompletionMaps.Poni,
+        [nameof(CompletionMaps.MoonPoni)] = CompletionMaps.MoonPoni,
     };
+
+    /// <summary>Les cartes aux routes en courbes (Alola), par leur nom dans les théories.</summary>
+    public static TheoryData<string> CurvedMapNames => [.. Maps.Where(m => m.Value.Zones.Any(z => z.Shape == CompletionMapShape.Road)).Select(m => m.Key)];
 
     public static TheoryData<string> MapNames => [.. Maps.Keys];
 
@@ -367,6 +377,10 @@ public sealed class CompletionMapTests
         Assert.Equal("Carte d'Unys", CompletionMaps.WhiteUnova.Title); // élision devant une voyelle
         Assert.Equal("Carte de Kalos", CompletionMaps.Kalos.Title);
         Assert.Equal("Carte de Hoenn", CompletionMaps.AlphaSapphireHoenn.Title);
+        Assert.Equal("Carte de Mele-Mele", CompletionMaps.MeleMele.Title);
+        Assert.Equal("Carte d'Akala", CompletionMaps.Akala.Title);
+        Assert.Equal("Carte d'Ula-Ula", CompletionMaps.MoonUlaUla.Title);
+        Assert.Equal("Carte de Poni", CompletionMaps.Poni.Title);
     }
 
     [Theory]
@@ -519,7 +533,9 @@ public sealed class CompletionMapTests
         Assert.Same(CompletionMaps.Kalos, Assert.Single(CompletionMaps.For(LivingDexGame.Y)));
         Assert.Same(CompletionMaps.OmegaRubyHoenn, Assert.Single(CompletionMaps.For(LivingDexGame.OmegaRuby)));
         Assert.Same(CompletionMaps.AlphaSapphireHoenn, Assert.Single(CompletionMaps.For(LivingDexGame.AlphaSapphire)));
-        Assert.Empty(CompletionMaps.For(LivingDexGame.Sun));
+        Assert.Equal([CompletionMaps.MeleMele, CompletionMaps.Akala, CompletionMaps.UlaUla, CompletionMaps.Poni], CompletionMaps.For(LivingDexGame.Sun));
+        Assert.Equal([CompletionMaps.MeleMele, CompletionMaps.Akala, CompletionMaps.MoonUlaUla, CompletionMaps.MoonPoni], CompletionMaps.For(LivingDexGame.Moon));
+        Assert.Empty(CompletionMaps.For(LivingDexGame.UltraSun));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
     }
@@ -550,7 +566,7 @@ public sealed class CompletionMapTests
         var map = Maps[name];
         foreach (var zone in map.Zones)
         {
-            var size = zone.Shape switch { CompletionMapShape.Route => 4, CompletionMapShape.Spot => 2, _ => 3 };
+            var size = zone.Shape switch { CompletionMapShape.Route => 4, CompletionMapShape.Spot or CompletionMapShape.Road => 2, _ => 3 };
             Assert.True(zone.Points.Length % size == 0 && zone.Points.Length > 0, zone.Zone);
             // Dans la partie montrée, son nom aussi
             Assert.True(zone.Points[0] >= map.Left && zone.Points[0] <= map.Left + map.Width
@@ -631,8 +647,9 @@ public sealed class CompletionMapTests
                     Assert.True(Math.Abs(Math.Abs(off) - Beside(town.Zone, route.Zone)) < 1e-9, $"{route.Zone} arrive à {off:0.##} case du milieu de {town.Zone}");
                 }
         }
-        // Les Îles Sevii ont peu de chemins, l'Île 4 aucun
-        Assert.True(reached >= (name == nameof(CompletionMaps.Sevii) ? 10 : 20), $"{reached} routes arrivent à une ville");
+        // Les Îles Sevii ont peu de chemins, l'Île 4 aucun ; les cartes d'Alola n'ont que des courbes (leur propre test)
+        if (map.Zones.Any(z => z.Shape == CompletionMapShape.Route))
+            Assert.True(reached >= (name == nameof(CompletionMaps.Sevii) ? 10 : 20), $"{reached} routes arrivent à une ville");
     }
 
     /// <summary>
@@ -665,6 +682,12 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Kalos)] = [],
         [nameof(CompletionMaps.OmegaRubyHoenn)] = [],
         [nameof(CompletionMaps.AlphaSapphireHoenn)] = [],
+        [nameof(CompletionMaps.MeleMele)] = [], // des courbes : leurs bouts dans leur propre test
+        [nameof(CompletionMaps.Akala)] = [],
+        [nameof(CompletionMaps.UlaUla)] = [],
+        [nameof(CompletionMaps.MoonUlaUla)] = [],
+        [nameof(CompletionMaps.Poni)] = [],
+        [nameof(CompletionMaps.MoonPoni)] = [],
     };
 
     [Theory]
@@ -679,8 +702,9 @@ public sealed class CompletionMapTests
         {
             CompletionMapShape.Route => z.Points.Chunk(4).Select(b => new Box(z.Zone, b[0], b[1], b[0] + b[2], b[1] + b[3])),
             CompletionMapShape.Town => [Square(z, 0)],
-            _ => [new Box(z.Zone, z.Points[0] - CompletionMapZone.SpotRadius, z.Points[1] - CompletionMapZone.SpotRadius,
+            CompletionMapShape.Spot => [new Box(z.Zone, z.Points[0] - CompletionMapZone.SpotRadius, z.Points[1] - CompletionMapZone.SpotRadius,
                 z.Points[0] + CompletionMapZone.SpotRadius, z.Points[1] + CompletionMapZone.SpotRadius)],
+            _ => [],
         }).ToList();
         var loose = new List<string>();
         foreach (var route in map.Zones.Where(z => z.Shape == CompletionMapShape.Route))
@@ -806,7 +830,18 @@ public sealed class CompletionMapTests
         },
         [nameof(CompletionMaps.OmegaRubyHoenn)] = OrasHoennSpots(),
         [nameof(CompletionMaps.AlphaSapphireHoenn)] = OrasHoennSpots(),
+        // Alola : aucune pastille posée sur une bande droite (les courbes ont leur propre test)
+        [nameof(CompletionMaps.MeleMele)] = WithoutBands(CompletionMaps.MeleMele),
+        [nameof(CompletionMaps.Akala)] = WithoutBands(CompletionMaps.Akala),
+        [nameof(CompletionMaps.UlaUla)] = WithoutBands(CompletionMaps.UlaUla),
+        [nameof(CompletionMaps.MoonUlaUla)] = WithoutBands(CompletionMaps.MoonUlaUla),
+        [nameof(CompletionMaps.Poni)] = WithoutBands(CompletionMaps.Poni),
+        [nameof(CompletionMaps.MoonPoni)] = WithoutBands(CompletionMaps.MoonPoni),
     };
+
+    /// <summary>Les pastilles d'une carte sans bandes droites : aucune n'est sur une bande.</summary>
+    private static Dictionary<string, string?> WithoutBands(CompletionMap map) =>
+        map.Zones.Where(z => z.Shape == CompletionMapShape.Spot).ToDictionary(z => z.Zone, string? (_) => null);
 
     /// <summary>
     /// Pastilles d'Unys de Noire 2 et Blanche 2 : le Mont Foré sur la Route Bardane, la Grotte Cyclopéenne et la Route
@@ -948,7 +983,7 @@ public sealed class CompletionMapTests
     {
         var map = Maps[name];
         var others = RoutesAndTowns(map).Concat(map.Zones.Where(z => z.Shape == CompletionMapShape.Spot).Select(z =>
-            new Box(z.Zone, z.Points[0] - 0.36, z.Points[1] - 0.36, z.Points[0] + 0.36, z.Points[1] + 0.36))).ToList();
+            new Box(z.Zone, z.Points[0] - 0.36, z.Points[1] - 0.36, z.Points[0] + 0.36, z.Points[1] + 0.36))).Concat(RoadBoxes(map)).ToList();
         var labels = new List<Box>();
         foreach (var town in map.Zones.Where(z => z.Shape == CompletionMapShape.Town))
         {
@@ -1137,5 +1172,188 @@ public sealed class CompletionMapTests
         Assert.Equal("tourb-iles", CompletionMaps.Slug("Tourb'Îles"));
         Assert.Null(CompletionMaps.FromSlug(CompletionMaps.Kanto, "atlantide"));
         Assert.Null(CompletionMaps.FromSlug(CompletionMaps.Kanto, null));
+    }
+    /// <summary>Les tables de Soleil et de Lune et leurs quatre cartes.</summary>
+    private static (CompletionRow[] Rows, IReadOnlyList<CompletionMap> Maps) Alola(string table) => table == nameof(Gen7CompletionData.Moon)
+        ? (Gen7CompletionData.Moon, CompletionMaps.For(LivingDexGame.Moon))
+        : (Gen7CompletionData.Sun, CompletionMaps.For(LivingDexGame.Sun));
+
+    [Theory]
+    [InlineData(nameof(Gen7CompletionData.Sun))]
+    [InlineData(nameof(Gen7CompletionData.Moon))]
+    public void Alola_HasEveryPlaceOfTheTables_EachOnOneIslandOnly_TheActivitiesAtTheirPlace(string table)
+    {
+        var (rows, maps) = Alola(table);
+        Assert.Equal(["Mele-Mele", "Akala", "Ula-Ula", "Poni"], maps.Select(m => m.Name));
+        var placed = maps.SelectMany(m => m.Zones.Select(z => z.Zone).Concat(m.Inside.Select(i => i.Zone))).ToList();
+        Assert.Equal(placed.Count, placed.Distinct().Count()); // chaque lieu sur une seule île
+        Assert.All(maps, m => Assert.Empty(m.Inside.Select(i => i.Zone).Intersect(m.Zones.Select(z => z.Zone))));
+        Assert.All(maps, m => Assert.All(m.Inside, i => Assert.Contains(i.Parent, m.Zones.Select(z => z.Zone))));
+        // Sur aucune carte : les distributions (« Alola »), les dresseurs sans lieu, l'Ultra-Dimension ; les activités vont
+        // au lieu de leur précision (choix de l'utilisateur)
+        Assert.Equal(["Alola", "Lieu inconnu", "Scanner des Îles", "Ultra-Abysses", "Zygarde"],
+            rows.Select(r => r.Zone).Distinct().Except(placed).Order(StringComparer.Ordinal));
+        var activities = rows.Where(r => r.Zone is "Zygarde" or "Scanner des Îles")
+            .Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, r.Label ?? "", CompletionState.Missing)).ToList();
+        Assert.Equal(128, activities.Count);
+        Assert.All(activities, s => Assert.Single(maps, m => m.Located(s) != s)); // chacune sur une île
+        // Chaque lieu de la carte a des objectifs
+        var areas = maps.SelectMany(m => CompletionMaps.Areas(m, rows.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)))).ToList();
+        Assert.Empty(areas.Where(a => a.Total == 0).Select(a => a.Zone.Zone));
+        // Les routes 1 à 17 en courbes numérotées ; les lieux de passage en chemins sans numéro
+        Assert.Equal(Enumerable.Range(1, 17), maps.SelectMany(m => m.Zones).Where(z => z.Shape == CompletionMapShape.Road && z.Label.Length > 0)
+            .Select(z => int.Parse(z.Label, CultureInfo.InvariantCulture)).Order());
+        Assert.Contains(maps[0].Zones, z => z.Zone == "Abords d'Ekaeka" && z.Shape == CompletionMapShape.Road && z.Label.Length == 0);
+        Assert.Equal(9, maps[3].Zones.Count(z => z.Shape == CompletionMapShape.Road)); // Poni : des chemins seulement
+        // L'autel et le lac de la version
+        var altar = table == nameof(Gen7CompletionData.Moon) ? "Autel de la Lune" : "Autel du Soleil";
+        Assert.Equal(CompletionMapShape.Spot, maps[3].Zones.Single(z => z.Zone == altar).Shape);
+        Assert.Equal("Colline Dicarat", maps[0].Parent("Caldeira Toutofon"));
+        Assert.Equal("Mont Hokulani", maps[2].Parent("Observatoire"));
+    }
+
+    [Fact]
+    public void Alola_Moon_TheLakeOfItsVersion_TheTmOfTheSunneLakeInIt()
+    {
+        var map = CompletionMaps.MoonUlaUla;
+        Assert.Contains(map.Zones, z => z.Zone == "Lac du Halo Lunaire");
+        Assert.DoesNotContain(map.Zones, z => z.Zone == "Lac du Halo Solaire");
+        Assert.Equal("Lac du Halo Lunaire", map.Parent("Lac du Halo Solaire")); // la CT, rangée sous ce nom dans la table de Lune
+        Assert.Contains(CompletionMaps.UlaUla.Zones, z => z.Zone == "Lac du Halo Solaire");
+        Assert.Equal(CompletionMaps.UlaUla.Left, map.Left);
+    }
+
+    [Fact]
+    public void ZoneSteps_OfSun_ZygardeAndTheScannerAtTheirPlace_TheKindsOfAlola()
+    {
+        var steps = Gen7CompletionData.Sun.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, r.Label ?? "", CompletionState.Missing)).ToList();
+        var map = CompletionMaps.MeleMele;
+        // Route 1 : ses cellules de Zygarde, le moment de la journée pour précision
+        var route1 = CompletionMaps.ZoneSteps(map, steps, "Route 1");
+        var cell = route1.Single(s => s.Label == "Cellule Zygarde n° 3");
+        Assert.Equal(("Route 1", "jour", CompletionSection.Quests), (cell.Zone, cell.Detail, cell.Section));
+        Assert.Contains(route1, s => s.Label == "Cellule Zygarde n° 13" && s.Detail is null);
+        // Lili'i : le Cœur de Zygarde de la maison de Pectorius, un sous-lieu
+        Assert.Contains(CompletionMaps.ZoneSteps(map, steps, "Lili'i"), s => s.Label == "Cœur de Zygarde n° 2" && s.Zone == "Maison de Pectorius");
+        // Colline Dicarat : le Scanner des Îles (le jour de la semaine), puis la Caldeira Toutofon, une catégorie
+        var hill = CompletionMaps.ZoneSteps(map, steps, "Colline Dicarat");
+        Assert.Contains(hill, s => s.Label == "Capturer Solochi" && s.Detail == "mardi");
+        Assert.Equal("Caldeira Toutofon", hill[^1].Zone);
+        // L'Observatoire, dans le Mont Hokulani d'Ula-Ula : sa cellule de Zygarde y va aussi
+        Assert.Contains(CompletionMaps.ZoneSteps(CompletionMaps.UlaUla, steps, "Mont Hokulani"), s => s.Label == "Cellule Zygarde n° 57" && s.Zone == "Observatoire");
+        // Un lieu des activités d'une autre île n'est pas sur celle-ci
+        Assert.DoesNotContain(CompletionMaps.ZoneSteps(map, steps, "Route 1"), s => s.Label == "Cellule Zygarde n° 15");
+        // Des natures, pas des sous-lieux : les cristaux Z et qui les donne, le jour, l'œuf de la Garderie
+        foreach (var kind in AlolaKinds)
+            Assert.Equal((null, kind), CompletionMaps.SplitDetail(kind));
+        Assert.Equal(("Laboratoire des Fossiles", "caché"), CompletionMaps.SplitDetail("Laboratoire des Fossiles, caché"));
+    }
+
+    private static readonly string[] AlolaKinds = ["Poussée Mackogneur, cristal Z", "starter, ou Tili après la Ligue, cristal Z", "nuit",
+        "dimanche", "Œuf, Garderie", "ou Parc de Malié"];
+
+    [Fact]
+    public void Curve_PassesThroughEachPoint_WithADecimalPoint()
+    {
+        var route4 = CompletionMaps.Akala.Zones.Single(z => z.Zone == "Route 4");
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+            // Ho'ohale, deux points, Ohana : un morceau de courbe par point, qui finit sur lui
+            Assert.Equal("M 9.2 18.7 C 9.3 18.383 9.4 17.333 9.8 16.8 C 10.2 16.267 11.217 16.008 11.6 15.5 C 11.983 14.992 12.017 14.042 12.1 13.75",
+                route4.Path);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
+        // Son numéro à la moitié de sa longueur
+        Assert.Equal((10.63, 16.2), (Math.Round(route4.LabelX, 2), Math.Round(route4.LabelY, 2)));
+        Assert.Equal((5.5, 0.0), CompletionMaps.Halfway([(0, 0), (10, 0), (10, 1)]));
+    }
+
+    [Theory]
+    [MemberData(nameof(CurvedMapNames))]
+    public void Maps_CurvedRoads_EndAtATownASpotOrAnotherRoad_TouchNothingElse(string name)
+    {
+        var map = Maps[name];
+        var roads = map.Zones.Where(z => z.Shape == CompletionMapShape.Road).ToList();
+        var towns = map.Zones.Where(z => z.Shape == CompletionMapShape.Town).ToList();
+        var spots = map.Zones.Where(z => z.Shape == CompletionMapShape.Spot).ToList();
+        const double Half = CompletionMapZone.RoadWidth / 2 + 0.08; // avec le bord sombre
+        var loose = new List<string>();
+        foreach (var road in roads)
+        {
+            var points = road.Points.Chunk(2).Select(c => (X: c[0], Y: c[1])).ToList();
+            var ends = new[] { points[0], points[^1] };
+            // Chaque bout : le milieu d'une ville, le centre d'une pastille, ou un point d'une autre route (pas de bout dans le
+            // vide), sauf les bouts voulus (CurvedDeadEnds)
+            loose.AddRange(ends.Where(end => !towns.Any(t => Same(Centre(t), end)) && !spots.Any(s => Same((s.Points[0], s.Points[1]), end))
+                && !roads.Any(r => r != road && r.Points.Chunk(2).Any(c => Same((c[0], c[1]), end)))).Select(_ => road.Zone));
+            var samples = Samples(road);
+            // Elle ne passe sur aucune pastille ni aucune ville où elle ne finit pas (une pastille peut être posée sur un de ses
+            // points : le Mont Ardent sur la Route 12)
+            foreach (var spot in spots.Where(s => !points.Any(e => Same((s.Points[0], s.Points[1]), e))))
+                Assert.True(samples.Min(p => Distance(p, (spot.Points[0], spot.Points[1]))) >= CompletionMapZone.SpotRadius + 0.08 + Half - 1e-9,
+                    $"{road.Zone} touche {spot.Zone}");
+            foreach (var town in towns.Where(t => !ends.Any(e => Same(Centre(t), e))))
+                Assert.False(samples.Any(p => Inside(Square(town, 0.08 + Half), p)), $"{road.Zone} passe sur {town.Zone}");
+            // Son numéro : dans la carte, sur aucune pastille ni aucune ville
+            if (road.Label.Length > 0)
+            {
+                var label = (road.LabelX, road.LabelY);
+                Assert.All(spots, s => Assert.True(Distance(label, (s.Points[0], s.Points[1])) >= 0.7, $"Le numéro de {road.Zone} est sous {s.Zone}"));
+                Assert.All(towns, t => Assert.False(Inside(Square(t, 0.3), label), $"Le numéro de {road.Zone} est sous {t.Zone}"));
+            }
+        }
+        Assert.Equal(CurvedDeadEnds.GetValueOrDefault(name, []), loose);
+        // Deux routes ne se couvrent pas, sauf là où elles se rejoignent (une ville, une pastille ou un point commun)
+        var joints = roads.SelectMany(r => r.Points.Chunk(2).Select(c => (X: c[0], Y: c[1]))).GroupBy(p => p).Where(g => g.Count() > 1).Select(g => g.Key)
+            .Concat(towns.Select(Centre)).Concat(spots.Select(s => (X: s.Points[0], Y: s.Points[1]))).ToList();
+        foreach (var a in roads)
+            foreach (var b in roads.Where(b => string.CompareOrdinal(b.Zone, a.Zone) > 0))
+            {
+                var near = Samples(a).Where(p => joints.All(j => Distance(p, j) > 1.2))
+                    .Any(p => Samples(b).Any(q => Distance(p, q) < 2 * Half));
+                Assert.False(near, $"{a.Zone} passe sur {b.Zone}");
+            }
+    }
+
+    /// <summary>Bouts de route en courbe qui ne mènent à rien, carte par carte : la Plage Hano-Hano (un chemin qui finit sur la plage).</summary>
+    private static readonly Dictionary<string, string[]> CurvedDeadEnds = new()
+    {
+        [nameof(CompletionMaps.Akala)] = ["Plage Hano-Hano"],
+    };
+
+    private static (double X, double Y) Centre(CompletionMapZone town) => (town.Points[0] + 0.5, town.Points[1] + 0.5);
+
+    private static bool Same((double X, double Y) a, (double X, double Y) b) => Distance(a, b) < 1e-9;
+
+    private static double Distance((double X, double Y) a, (double X, double Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+
+    private static bool Inside(Box box, (double X, double Y) p) => p.X >= box.X && p.X <= box.Right && p.Y >= box.Y && p.Y <= box.Bottom;
+
+    /// <summary>Points de la courbe d'une route, lus dans son tracé SVG (« M x y C x1 y1 x2 y2 x y … »), tous les vingtièmes de morceau.</summary>
+    private static List<(double X, double Y)> Samples(CompletionMapZone road)
+    {
+        var n = road.Path.Split(' ').Where(w => w is not ("M" or "C")).Select(w => double.Parse(w, CultureInfo.InvariantCulture)).ToArray();
+        var points = new List<(double X, double Y)> { (n[0], n[1]) };
+        for (var i = 2; i + 5 < n.Length; i += 6)
+            for (var k = 1; k <= 20; k++)
+            {
+                var t = k / 20.0;
+                double At(int c) => Math.Pow(1 - t, 3) * n[i - 2 + c] + 3 * Math.Pow(1 - t, 2) * t * n[i + c] + 3 * (1 - t) * t * t * n[i + 2 + c] + t * t * t * n[i + 4 + c];
+                points.Add((At(0), At(1)));
+            }
+        return points;
+    }
+
+    /// <summary>Les routes en courbes, en petits carrés le long de leur tracé (leur largeur et leur bord sombre).</summary>
+    private static IEnumerable<Box> RoadBoxes(CompletionMap map)
+    {
+        const double Half = CompletionMapZone.RoadWidth / 2 + 0.08;
+        return map.Zones.Where(z => z.Shape == CompletionMapShape.Road)
+            .SelectMany(z => Samples(z).Select(p => new Box(z.Zone, p.X - Half, p.Y - Half, p.X + Half, p.Y + Half)));
     }
 }

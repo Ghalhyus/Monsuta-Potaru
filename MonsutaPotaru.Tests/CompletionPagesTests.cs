@@ -629,6 +629,50 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task Map_SeventhGeneration_Sun_OneMapPerIsland_CurvedRoads_ZygardeAtItsPlace()
+    {
+        // Une sauvegarde de Soleil fabriquée (aucune vraie dans le dépôt) : la Cellule Zygarde n° 3 (Route 1, de jour) ramassée
+        var sav = (SAV7SM)SwitchSaves.Sun(); // avec son pied « BEEF », sans lequel SaveUtil ne la reconnaît pas
+        sav.EventWork.SetZygardeCell(2, 2);
+        var added = await StoredSaves.AddAsync("sacha", "soleil.sav", sav.Write().ToArray());
+        Assert.True(added.Ok, added.Message);
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Sun)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Mele-Mele", "Carte d'Akala", "Carte d'Ula-Ula", "Carte de Poni", "Supprimer cette complétion"],
+            cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte d'Akala");
+        Assert.Contains("carte=akala", Navigation.Uri);
+
+        Navigation.NavigateTo($"completion/{id}?carte=mele-mele");
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // Mele-Mele : 3 routes et 2 chemins en courbes, 2 villes, 10 pastilles, toutes avec des objectifs
+        Assert.Equal("Carte de Mele-Mele", map.Find(".completion-map svg").GetAttribute("aria-label"));
+        // Ses proportions (23 × 20 cases), qui bornent sa largeur pour qu'elle tienne en hauteur dans la fenêtre
+        Assert.Equal("--map-ratio: 1.15", map.Find(".completion-map svg").GetAttribute("style"));
+        Assert.Equal(17, map.FindAll(".completion-map-zone").Count);
+        Assert.Empty(map.FindAll("g.completion-map-zone"));
+        Assert.Equal(5, map.FindAll(".completion-map-zone.road").Count);
+        Assert.StartsWith("M 11 7.25 C ", MapZone(map, "Route 1").QuerySelector("path")!.GetAttribute("d"));
+        // Le numéro d'une route en courbe, écrit après les jonctions ; un chemin n'en a pas
+        Assert.Equal(["1", "2", "3"], map.FindAll(".completion-map-label.road").Select(t => t.TextContent));
+        Assert.Equal(5, map.FindAll(".completion-map-joint").Count);
+        // La Route 1 compte ses quatre cellules de Zygarde (rangées sous « Zygarde » dans les tables)
+        Assert.Equal("Route 1 : 1 / 34 objectifs faits", MapZone(map, "Route 1").GetAttribute("aria-label"));
+        Assert.Contains("low", MapZone(map, "Route 1").ClassList);
+
+        // La page de la Route 1, ses quêtes : la cellule, de jour, faite
+        Navigation.NavigateTo($"completion/{id}?carte=mele-mele&lieu=route-1&section=quetes&ouverts={EveryChapter}");
+        var route1 = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        route1.WaitForText("Cellule Zygarde n° 3");
+        Assert.Contains("selected", MapZone(route1, "Route 1").ClassList);
+        Assert.Contains("jour", route1.Markup);
+        Assert.DoesNotContain("Cellule Zygarde n° 15", route1.Markup); // celle de la Route 4, à Akala
+    }
+
+    [Fact]
     public async Task Map_HeartGold_JohtoAndKanto()
     {
         var saveId = await StoreReal("sacha", "heartgold.sav");

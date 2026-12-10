@@ -27,7 +27,7 @@ développeur à jour en dernière étape (sous-agent, `replaceAllText`).
 - **Forme de la terre retracée d'une image modèle donnée par l'utilisateur** (« juste pour la forme ») : demander
   l'image de la région (carte de la 4e génération ou d'un remake : HGSS pour Kanto et Johto…) si elle n'est pas fournie.
   L'image n'entre pas dans le dépôt (asset Nintendo) ; ligne de crédit dans le README.
-- **Routes** : rectangles droits (bandes de 0,62 case, `H` / `V`), **jamais l'une sur l'autre, même leurs bords
+- **Routes** : rectangles droits (bandes de 0,62 case, `H` / `V`) ; à Alola, des courbes (voir l'étape 3), **jamais l'une sur l'autre, même leurs bords
   sombres** (écart `Gap`) ; numéro **au centre** de la plus longue bande (décalé avec `with { LabelY = … }` si une pastille
   est dessus).
 - **Villes** : carrés (1, ou 1,3 pour les grandes) ; **nom collé au carré** (`Side`, en coin si des routes prennent les
@@ -40,7 +40,7 @@ développeur à jour en dernière étape (sous-agent, `replaceAllText`).
 - Page d'un lieu : étapes rangées par sous-lieu (`SplitDetail`, `Kinds`, `VisitRank` : étages en montant, sous-sols en
   descendant).
 - Bouton « Carte de <région> » (plein, à gauche de « Supprimer cette complétion »), aussi sur les pages publiques ; la
-  carte à gauche (**40 % de la largeur de l'écran**), le détail du lieu à droite.
+  carte à gauche (**40 % de la largeur de l'écran**, et toute visible dès l'ouverture, sous l'en-tête : `--map-ratio` et `--completion-map-top` d'`app.js`), le détail du lieu à droite.
 - Carte recadrée sur les lieux (pas de bandes vides au bord).
 - Un jeu à deux régions (Or, Argent, Cristal) : **deux cartes**, un bouton chacune (`CompletionMaps.For` rend la liste,
   `?carte=<nom de la carte>`) ; chaque lieu des tables sur une seule carte. Une région déjà faite pour une autre
@@ -109,6 +109,13 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    même outil. Une carte 3DS sans nom évident : chercher les plus grandes textures `.bclim` des darc de la ROM. Quand la
    grille du jeu est celle d'une carte déjà faite (ici `HoennZones`), reprendre ses formes et les recaler sur les volets. Bulbapedia refuse les lectures automatiques : Poképédia pour savoir ce qu'un
    lieu relie.
+   **Soleil / Lune** (Alola, 2026-12-10) : une carte par île, lue dans la ROM de Soleil (GARC a/2/3/4, calque ALYT / SARC,
+   `land_0N.bflim` en ETC1A4 **transposé**, le cadre semi-transparent à compter comme de la mer) ; `outils/completion_sl_carte.py`
+   (fiche, « Cartes d'Alola »). L'utilisateur a rejeté les bandes droites (« tu ne suis pas les routes ») : **routes en
+   courbes** (`Road`, `Way` pour un chemin sans numéro) qui suivent les chemins du jeu ; liaisons relevées dans le **guide
+   des lieux de Pokébip** (« À proximité » de chaque page : lieu voisin et direction ; c'est l'utilisateur qui l'a proposé).
+   Pour un jeu 3D sans tuiles de routes, demander tout de suite les liaisons à Pokébip, contrôler les placements sur l'île
+   agrandie (alpha compris) avec la grille des cases, et montrer l'aperçu sur l'image du jeu.
    Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
    disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :
    `Trail(nom, …)` (bandes sans texte). Nom de carte au pluriel : `CompletionMap.Title` (« Carte des Îles Sevii »).

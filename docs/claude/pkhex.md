@@ -13,6 +13,10 @@ Pour les sacs, objets et CT : `inventaire.md`.
     mémoire (relire `sav.Inventory`), ou partir d'une vraie sauvegarde (`Sauvegardes/rouge.sav`, voir
     `InventoryServiceTests.RedFile`) ;
   - Let's Go, Légendes Arceus, Écarlate / Violet : voir `living-dex.md`.
+  - Soleil / Lune (`new SAV7SM()`) : écrite, **pas reconnue** par `SaveUtil` (« Fichier non reconnu ») : la marque `BEEF`
+    (0x42454546) de son bloc d'en-têtes manque. L'écrire à la main, 0x1F0 octets avant la fin : `SwitchSaves.Sun()`
+    (2026-12-10), qui règle aussi la console sur l'Europe et le pays sur la France (sinon ses Pokémon sont
+    `GeoHardwareInvalid`).
 - Après une mise à jour de PKHeX.Core : relancer `outils/images.py` (nouvelles espèces, voir `images.md`).
 - **Compatibilité d'un Pokémon avec un jeu** (`SaveSession.PrepareFor`, retraits et GTS) : `SaveFile.EvaluateCompatibility`
   répond en anglais et ne voit pas une espèce **absente du jeu** dont le numéro existe (dès la 8e génération : Plumeline,

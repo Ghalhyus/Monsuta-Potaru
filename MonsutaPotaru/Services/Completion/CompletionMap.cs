@@ -6,10 +6,10 @@ using MonsutaPotaru.Data;
 namespace MonsutaPotaru.Services;
 
 /// <summary>
-/// Forme d'un lieu sur la carte : une ville (carré), une route (bandes droites) ou un donjon, un bâtiment d'une route
-/// (pastille ronde, au milieu de sa route).
+/// Forme d'un lieu sur la carte : une ville (carré), une route (bandes droites), un donjon, un bâtiment d'une route
+/// (pastille ronde, au milieu de sa route) ou une route en courbe (cartes d'Alola : elle suit le chemin du jeu).
 /// </summary>
-public enum CompletionMapShape { Town, Route, Spot }
+public enum CompletionMapShape { Town, Route, Spot, Road }
 
 /// <summary>
 /// Un lieu de la carte, en cases : une ville par sa case (coin haut gauche) et la taille de son carré, une route par ses
@@ -21,9 +21,33 @@ public enum CompletionMapShape { Town, Route, Spot }
 public sealed record CompletionMapZone(string Zone, CompletionMapShape Shape, double[] Points, string Label, double LabelX,
     double LabelY, string Anchor = "middle")
 {
-    /// <summary>Bandes d'une route, au format SVG (un rectangle chacune : « M 4.19 9 h 0.62 v 2 h -0.62 Z »).</summary>
-    public string Path => string.Join(" ", Points.Chunk(4).Select(r =>
+    /// <summary>
+    /// Tracé SVG d'une route : ses bandes (un rectangle chacune : « M 4.19 9 h 0.62 v 2 h -0.62 Z »), ou la courbe lisse
+    /// qui passe par chacun de ses points (une route en courbe).
+    /// </summary>
+    public string Path => Shape == CompletionMapShape.Road ? Curve(Points) : string.Join(" ", Points.Chunk(4).Select(r =>
         $"M {Number(r[0])} {Number(r[1])} h {Number(r[2])} v {Number(r[3])} h {Number(-r[2])} Z"));
+
+    /// <summary>Largeur d'une route en courbe, en cases (celle des bandes droites) ; son bord sombre en plus.</summary>
+    public const double RoadWidth = 0.62;
+
+    /// <summary>
+    /// Courbe de Catmull-Rom (uniforme) passant par les points (x, y à la suite), en courbes de Bézier cubiques :
+    /// « M 7.5 12.5 C 7.183 12.283 … ». Chaque morceau va d'un point au suivant, tangent à la droite qui joint ses voisins.
+    /// </summary>
+    internal static string Curve(double[] points)
+    {
+        var p = points.Chunk(2).Select(c => (X: c[0], Y: c[1])).ToArray();
+        var path = new StringBuilder($"M {Number(p[0].X)} {Number(p[0].Y)}");
+        for (var i = 0; i < p.Length - 1; i++)
+        {
+            var (before, from, to, after) = (p[Math.Max(i - 1, 0)], p[i], p[i + 1], p[Math.Min(i + 2, p.Length - 1)]);
+            path.Append(CultureInfo.InvariantCulture, $" C {Number(from.X + (to.X - before.X) / 6)} {Number(from.Y + (to.Y - before.Y) / 6)}")
+                .Append(CultureInfo.InvariantCulture, $" {Number(to.X - (after.X - from.X) / 6)} {Number(to.Y - (after.Y - from.Y) / 6)}")
+                .Append(CultureInfo.InvariantCulture, $" {Number(to.X)} {Number(to.Y)}");
+        }
+        return path.ToString();
+    }
 
     /// <summary>Rayon d'une pastille, en cases (son bord sombre en plus).</summary>
     public const double SpotRadius = 0.28;
@@ -62,6 +86,28 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
     /// <summary>Lieu de la carte d'un lieu des tables : le sien, ou celui qui le contient (Sylphe SARL → Safrania).</summary>
     public string Parent(string zone) => Inside.FirstOrDefault(i => i.Zone == zone).Parent ?? zone;
 
+    /// <summary>
+    /// Lieux des tables qui sont des activités, pas des endroits (« Zygarde », « Scanner des Îles » en 7e génération) : leur
+    /// vrai lieu est au début de la précision (« Route 1, jour »). Sur la carte, l'étape va à ce lieu (choix de l'utilisateur).
+    /// </summary>
+    public IReadOnlyList<string> Activities { get; init; } = [];
+
+    /// <summary>
+    /// L'étape à son lieu de la carte : une étape d'une activité dont la précision commence par un lieu de la carte, ou un
+    /// lieu qu'il contient, passe à ce lieu, la suite de la précision restant sa précision (« Zygarde », « Route 1, jour » →
+    /// « Route 1 », « jour ») ; les autres restent telles quelles.
+    /// </summary>
+    public CompletionStep Located(CompletionStep step)
+    {
+        if (!Activities.Contains(step.Zone) || step.Detail is null)
+            return step;
+        var comma = step.Detail.IndexOf(", ", StringComparison.Ordinal);
+        var place = comma < 0 ? step.Detail : step.Detail[..comma];
+        if (!Zones.Any(z => z.Zone == place) && !Inside.Any(i => i.Zone == place))
+            return step;
+        return step with { Zone = place, Detail = comma < 0 ? null : step.Detail[(comma + 2)..] };
+    }
+
     /// <summary>Titre du bouton et de la carte : « Carte de Kanto », « Carte des Îles Sevii », « Carte d'Unys ».</summary>
     public string Title => Name switch
     {
@@ -75,7 +121,7 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 /// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis,
 /// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh de Diamant, Perle et Platine ;
 /// Johto et Kanto de HeartGold et SoulSilver ; Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y ; Hoenn de
-/// Rubis Oméga et Saphir Alpha) :
+/// Rubis Oméga et Saphir Alpha ; Mele-Mele, Akala, Ula-Ula et Poni de Soleil et Lune) :
 /// chaque lieu des
 /// tables colorié selon son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui
 /// n'a pas de lieu).
@@ -1997,7 +2043,8 @@ public static partial class CompletionMaps
     /// Cristal ; Hoenn pour Rubis, Saphir et Émeraude (deux versions) ; Kanto puis les Îles Sevii pour Rouge Feu et Vert
     /// Feuille ; Sinnoh pour Diamant, Perle et Platine (deux versions) ; Johto puis Kanto pour HeartGold et SoulSilver ;
     /// Unys pour Noire et Blanche, et pour Noire 2 et Blanche 2 (deux versions chacun) ; Kalos pour X et Y ; Hoenn pour Rubis
-    /// Oméga et Saphir Alpha (deux versions) ; aucune pour les autres.
+    /// Oméga et Saphir Alpha (deux versions) ; les quatre îles d'Alola pour Soleil et Lune (Ula-Ula et Poni en deux versions) ;
+    /// aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -2016,6 +2063,8 @@ public static partial class CompletionMaps
         LivingDexGame.X or LivingDexGame.Y => [Kalos],
         LivingDexGame.OmegaRuby => [OmegaRubyHoenn],
         LivingDexGame.AlphaSapphire => [AlphaSapphireHoenn],
+        LivingDexGame.Sun => [MeleMele, Akala, UlaUla, Poni],
+        LivingDexGame.Moon => [MeleMele, Akala, MoonUlaUla, MoonPoni],
         _ => [],
     };
 
@@ -2029,11 +2078,11 @@ public static partial class CompletionMaps
 
     /// <summary>
     /// Avancement de chaque lieu de la carte : ses étapes et celles des lieux qu'il contient, toutes sections confondues sauf
-    /// le Pokédex.
+    /// le Pokédex ; les étapes d'une activité à leur lieu (<see cref="CompletionMap.Located"/>).
     /// </summary>
     public static List<CompletionMapArea> Areas(CompletionMap map, IEnumerable<CompletionStep> steps)
     {
-        var byZone = steps.Where(s => s.Section != CompletionSection.Pokedex).ToLookup(s => map.Parent(s.Zone));
+        var byZone = steps.Where(s => s.Section != CompletionSection.Pokedex).Select(map.Located).ToLookup(s => map.Parent(s.Zone));
         return [.. map.Zones.Select(z => new CompletionMapArea(z, byZone[z.Zone].Count(s => s.Done), byZone[z.Zone].Count()))];
     }
 
@@ -2043,12 +2092,13 @@ public static partial class CompletionMaps
     /// sous-lieu ; la nature de l'étape, « caché », « cadeau »..., reste sa précision), puis une catégorie par donjon ou
     /// bâtiment de la ville (Sylphe SARL dans Safrania), dont la précision reste entière (« 2e étage, caché »). Dans l'ordre de la
     /// visite : le lieu lui-même, ses autres sous-lieux dans l'ordre des tables, les étages en montant et les sous-sols en
-    /// descendant, puis les donjons et bâtiments dans l'ordre de la carte, chacun dans l'ordre de ses étages.
+    /// descendant, puis les donjons et bâtiments dans l'ordre de la carte, chacun dans l'ordre de ses étages. Les étapes d'une
+    /// activité sont à leur lieu (<see cref="CompletionMap.Located"/> : la cellule de Zygarde de la Route 1 sur la Route 1).
     /// </summary>
     public static List<CompletionStep> ZoneSteps(CompletionMap map, IEnumerable<CompletionStep> steps, string zone)
     {
         var inside = map.Inside.Where(i => i.Parent == zone).Select(i => i.Zone).ToList();
-        var chosen = steps.Where(s => s.Section != CompletionSection.Pokedex && (s.Zone == zone || inside.Contains(s.Zone)))
+        var chosen = steps.Select(map.Located).Where(s => s.Section != CompletionSection.Pokedex && (s.Zone == zone || inside.Contains(s.Zone)))
             .Select(s => (Step: s, Split: SplitDetail(s.Detail), Category: inside.IndexOf(s.Zone) + 1))
             .Select(s => (s.Step, s.Split, s.Category, Building: Building(s.Split.Place))).ToList();
         // Premier rang de chaque bâtiment dans sa section (la page montre une section à la fois) : l'ordre des tables
@@ -2080,7 +2130,9 @@ public static partial class CompletionMaps
     /// SoulSilver : les personnages qui donnent ou échangent, le Pokémon prêté, les orbes, Arceus ; X et Y : les
     /// Méga-Gemmes (« 20h-21h » : l'heure où elles brillent), les champions qui donnent une CT, les heures du cadran
     /// solaire de Flusselles, les prix de la boutique et de la Maison de Combat ; Rubis Oméga et Saphir Alpha : les
-    /// Méga-Gemmes données, les mirages, les Pokémon invisibles, les starters des autres régions).
+    /// Méga-Gemmes données, les mirages, les Pokémon invisibles, les starters des autres régions ; Soleil et Lune : les
+    /// cristaux Z et qui les donne, les lieux au choix d'un objet, l'œuf de la Garderie, et pour les cellules de Zygarde et
+    /// les Pokémon du Scanner des Îles, le moment de la journée et le jour de la semaine).
     /// </summary>
     private static readonly HashSet<string> Kinds = ["caché", "cachés", "cadeau", "échange", "au choix", "premier combat",
         "second combat", "œuf", "distribution", "le vendredi", "chromatique", "errant dans Johto", "GS Ball",
@@ -2104,7 +2156,12 @@ public static partial class CompletionMaps
         "Pierre Rochard, 2e victoire, Méga-Gemme", "marée basse, Méga-Gemme", "distribution (avec Diancie), Méga-Gemme",
         "Champions", "Flûte Éon", "après New Lavandia", "au-dessus de Myokara", "mirage", "nuages noirs", "premier concours",
         "starter de Johto", "starter de Sinnoh", "starter d'Unys", "invisible", "invisible (escalier)",
-        "invisible (hautes herbes)", "invisible (pont)"];
+        "invisible (hautes herbes)", "invisible (pont)",
+        "cristal Z", "distribution, cristal Z", "Poussée Mackogneur, cristal Z", "Apocyne, cristal Z", "Oléa, cristal Z",
+        "Molène, cristal Z", "après Tokorico, cristal Z", "Électacle appris à Pikachu, cristal Z",
+        "Bradley Prix, experts Évoli, cristal Z", "montrer un Raichu d'Alola, cristal Z",
+        "starter, ou Tili après la Ligue, cristal Z", "ou Parc de Malié", "ou Colline Memento", "ou Tunnel Taupiqueur",
+        "Œuf, Garderie", "jour", "nuit", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 
     /// <summary>
     /// Sous-lieu et nature d'une précision : « sous-sol 2, caché » → (sous-sol 2, caché) ; « cadeau » → (rien, cadeau) ;

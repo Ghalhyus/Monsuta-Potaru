@@ -129,6 +129,10 @@ retélécharger (docstring de chaque `outils/completion_genN.py`).
   trace (Buffet Baston, Morimoto, Saubohne, Ernest, famille de Néphie, Cathy et Danh de l'épisode Beladonis), Miroir
   Sacré, tampons des Pokédex d'île, Fonction Juge, Bataille Royale, tuteurs.
 
+- Lune (vu le 2026-12-10, carte d'Ula-Ula) : la CT du lac (`E:1759`) est rangée sous « Lac du Halo Solaire » alors que le
+  lac de Lune est le Lunaire (le nom du lieu dans FlagsEditorEX) ; la carte la met dans le Lac du Halo Lunaire. À corriger
+  dans `completion_gen7.py` (puis retirer l'entrée de `CompletionMaps.MoonUlaUla.Inside`).
+
 ## Ultra-Soleil / Ultra-Lune
 - **Oublis probables** : Pokémon fixes (Fantominus et Baudrive de l'École la nuit, les cinq Métamorph de la Clique des 5,
   Hypnomade, Bacabouh, les deux Scarabrute de Noadkoko) ; Pokémon Dominants contre les Emblèmes (Raphaël, 4 paliers).

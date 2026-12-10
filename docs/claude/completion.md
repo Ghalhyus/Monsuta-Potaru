@@ -789,7 +789,13 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   `dominant-baseline: central`), demande de l'utilisateur.
 - **Détail à droite de la carte** (demande de l'utilisateur) : `.completion-map-layout`, grille carte (**40 % de la largeur
   de l'écran**, `40vw`, demande de l'utilisateur, la moitié étant trop grande ; le détail garde 18rem au moins ; `position: sticky` : elle
-  reste en vue en faisant défiler les étapes) | détail du lieu (`MapZoneDetail` : nom, avancement,
+  reste en vue en faisant défiler les étapes ; **toute la carte visible dès l'ouverture de la page, sans défiler** depuis le
+  2026-12-10, demande de l'utilisateur, les îles hautes d'Alola débordaient en bas : le SVG porte ses proportions,
+  `--map-ratio` = largeur / hauteur ; `app.js` mesure le haut de la grille qui la contient, `--completion-map-top`, la carte
+  étant « sticky », quand une carte apparaît, par un MutationObserver, et quand la fenêtre change de taille ; sa largeur est
+  `min(100%, max(100vh - --completion-map-top - 2,5rem, 18rem) × --map-ratio)`, la légende comprise. Une première version
+  bornée à la seule fenêtre ne suffisait pas : l'en-tête de la page cachait le bas au chargement. Vaut pour toutes les
+  cartes : une carte large comme Kalos rétrécit aussi sur un écran peu haut) | détail du lieu (`MapZoneDetail` : nom, avancement,
   puis `Details`) ; l'un sous l'autre sous 1 200 px de large. La page est découpée en fragments (`Details`,
   `SectionButtons`, `FilterButtons`, `PlaceTools`, `StepList`, `DexGrid`) pour servir aux deux cas et rester sous la
   complexité de SonarCloud.
@@ -1241,6 +1247,65 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   besoin) ; pages : `Map_SixthGeneration_OmegaRubyHoenn_…` (`rubis-omega.sav`). Vérifié dans le navigateur sur
   `rubis-omega.sav` (1 280 × 900 et 2 293 × 960) ; Saphir Alpha seulement par les tests.
 
+## Cartes d'Alola (Soleil, Lune, 2026-12-10)
+- **Une carte par île** (choix de l'utilisateur : les îles sont loin les unes des autres, le jeu les montre une par une) :
+  `CompletionMaps.MeleMele`, `Akala`, `UlaUla` (Lune : `MoonUlaUla`), `Poni` (Lune : `MoonPoni`), dans
+  `Services/Completion/CompletionMapAlola.cs` ; boutons « Carte de Mele-Mele », « Carte d'Akala », « Carte d'Ula-Ula »,
+  « Carte de Poni » (`?carte=mele-mele`…). Le Paradis Æther : une pastille dans la mer, au sud de Mele-Mele (où le met la
+  vue d'ensemble du jeu). Ultra-Soleil / Ultra-Lune : pas encore de carte.
+- **Modèle : la carte du jeu, lue dans la ROM de Soleil** (déchiffrée, hors dépôt) par `outils/completion_sl_carte.py` :
+  GARC **a/2/3/4**, membre 0, un calque **ALYT** qui contient une archive **SARC** (noms ASCII) ; `timg/land_01.bflim` à
+  `land_05.bflim` = Mele-Mele, Akala, Ula-Ula, Poni, Paradis Æther, 256 × 256 en **ETC1A4** (format 11 du BFLIM : 8 octets
+  d'alpha sur 4 bits puis le bloc ETC1, par tuiles de 8 × 8 ; dimensions et format dans le bloc `imag`, 0x28 octets avant
+  la fin). L'île est une vue de dessus du terrain en 3D, posée sur une carte de mer bleu nuit, le reste transparent.
+  **Piège : l'image est transposée** (lignes et colonnes échangées) : vérifié sur les cartes du jeu de Poképédia
+  (« Localisation … USUL »), le nord en haut une fois remise droite. **Piège 2** : le cadre de la carte est semi-transparent
+  (alpha < 128) et, affiché sans tenir compte de l'alpha, ressemble à de la terre sombre (deux pastilles ont d'abord été
+  posées dessus). Eau : alpha < 128, ou bleu (b > r + 40 et b > g + 8) ; côte lissée comme Unys. **Une case = 8 pixels**,
+  la case (0, 0) en haut à gauche de l'image. Les masques des zones du jeu (`zone_mask_XX_YY.bflim`, posés par les volets
+  `mask_XX_YY` de `blyt/TownMap_MAP_LOW_000.bflyt`, transposés aussi ; « --zones ») donnent la zone de chaque route et
+  ville (ce que le jeu entoure quand on la choisit) : ils ont servi à placer les lieux. Les places des icônes ne sont pas
+  dans ce calque (posées par le code du jeu) : non trouvées.
+- **Routes en courbes** (demande de l'utilisateur : « tu ne suis pas les routes, la carte n'a pas de sens », les bandes
+  droites ne pouvaient pas suivre les chemins d'Alola) : forme `CompletionMapShape.Road`, une suite de points ;
+  `CompletionMapZone.Path` en fait une courbe de Catmull-Rom (Bézier cubiques, `Curve`) qui passe par chacun ; trait de
+  `RoadWidth` (0,62 case), bord sombre 0,16 plus large, bouts arrondis (`.completion-map-zone.road`). Numéro à la moitié de
+  la longueur (`Halfway`), ou posé à la main (`with { LabelX, LabelY }`) quand il tombe sous une pastille (Routes 1, 2, 3,
+  12, 14, 15). Une courbe finit au **milieu d'une ville**, au **centre d'une pastille** (cachés dessous) ou **sur un point
+  d'une autre route** ; une pastille peut être posée sur un de ses points (Mont Ardent sur la Route 12, Champ de Baies…).
+  **Jonctions** : la vue dessine les routes en courbes, puis leur couleur une seconde fois sans bord
+  (`.completion-map-joint`, hors des liens), puis leurs numéros : sinon le bord sombre de l'une coupait l'autre là où
+  elles se rejoignent. Les autres cartes gardent leurs bandes droites.
+- **Liaisons d'après Pokébip** (demande de l'utilisateur : « regarde les cartes de Pokébip ») : chaque page du guide des
+  lieux de Soleil / Lune (`pokebip.com/page/jeux-video/pokemon-soleil-lune/guide-des-lieux/<lieu>`) a la carte scannée du
+  lieu et « À proximité » (lieux voisins et direction : « Nord-est : Route 3 ») ; relevées pour les 80 lieux. Ce que ça a
+  corrigé : la Route 3 relie la Route 1 à la Route 2 ; la Baie de Kala'e ne s'atteint que par la Grotte Verlamer ; à Akala,
+  une boucle (Ho'ohale, Route 4, Ohana, Ranch, Route 5, Route 8, Route 7, Rue du Dôme Royal, Route 6) ; le Tunnel
+  Taupiqueur de Ho'ohale à la Route 9 ; la Route 15 part du Village Toko vers le nord. Les directions de Pokébip collent à la
+  carte remise droite (le nord en haut).
+- **Lieux de passage en chemins** (sans numéro, nom au survol, comme les chemins de Poni que l'utilisateur avait choisis) :
+  Abords d'Ekaeka, Sentier de Mahalo, Ranch Ohana, Rue du Dôme Royal, Tunnel Taupiqueur, Colline Memento, Côte Reculée
+  d'Akala, Plage Hano-Hano, Jardin d'Ula-Ula, Mont Lanakila (jusqu'à la Ligue) ; à Poni, Prairie, Vieille Route, Récif,
+  Grand Canyon, Forêt, Plaine, Jardin, Côte, Chemin du Défi. Un lieu au bout (grotte, ruines, mont, désert) reste une
+  pastille. La Plage Hano-Hano finit sur la plage, sans rien au bout (`CurvedDeadEnds` des tests).
+- **Dans un lieu** : la Caldeira Toutofon dans la Colline Dicarat ; le Dôme Royal dans sa rue ; le Club Hano-Hano dans la
+  Plage Hano-Hano ; le Parc de Malié à Malié ; l'Observatoire dans le Mont Hokulani ; les Ruines de l'Essor dans le Désert
+  Haina ; le Manoir Chelou à Kokohio. Lune : la CT du lac est rangée sous « Lac du Halo Solaire » dans sa table (le nom de
+  FlagsEditorEX), alors que le lac de Lune est le Lunaire : dans le Lac du Halo Lunaire (`MoonUlaUla.Inside`). **Sur aucune
+  carte** : « Alola » (distributions), « Lieu inconnu » (dresseurs sans lieu), « Ultra-Abysses ».
+- **Activités à leur lieu** (choix de l'utilisateur) : les Cellules et Cœurs de Zygarde et les Pokémon du Scanner des Îles
+  sont rangés par activité dans les tables (« Zygarde », « Route 1, jour ») ; sur la carte, `CompletionMap.Activities` et
+  `Located` les mettent au lieu du début de leur précision (« Route 1 », précision « jour »), s'il est sur cette carte ou
+  dans un de ses lieux ; « Toute la partie » ne change pas. Natures ajoutées à `Kinds` : les cristaux Z (et qui les
+  donne), « ou Parc de Malié » et les autres lieux au choix, « Œuf, Garderie », jour, nuit, les jours de la semaine.
+- Tests : `Alola_HasEveryPlaceOfTheTables_…` (Soleil et Lune : chaque lieu sur une seule île, les 128 étapes des activités
+  sur une île, aucun lieu sans objectif), `Alola_Moon_…`, `ZoneSteps_OfSun_…`, `Curve_…`, la théorie
+  `Maps_CurvedRoads_EndAtATownASpotOrAnotherRoad_TouchNothingElse` (bouts, pastilles et villes non touchées, numéros
+  visibles, routes qui ne se couvrent pas hors des jonctions : la courbe est relue dans le tracé SVG), les théories `Maps_…`
+  (noms des villes hors des courbes : `RoadBoxes`) ; page : `Map_SeventhGeneration_Sun_…` (une sauvegarde de Soleil
+  fabriquée : voir `pkhex.md`, la marque `BEEF`). Vérifié dans le navigateur sur une sauvegarde de Soleil fabriquée
+  (1 280 × 900 et 2 293 × 960) ; Lune seulement par les tests.
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1490,7 +1555,10 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   Route Victoire, un chemin sans numéro ; « Kalos », les Hôtels de Kalos et le Super Training sur aucune carte) ; **Hoenn**
   pour Rubis Oméga et Saphir Alpha (la carte du PokéNav du jeu, la même que pour Rubis, Saphir et Émeraude, deux versions ; la Ligue Pokémon à part d'Éternara ; les
   mirages en rangée dans la mer ; « Hoenn », l'Espace, le Grand Envol, le Super Training et les Salles Concours Live sur
-  aucune carte) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  aucune carte) ; **Mele-Mele, Akala, Ula-Ula et Poni** pour Soleil et Lune (une carte par île, Ula-Ula et Poni en deux
+  versions ; **routes en courbes** qui suivent les chemins du jeu, reliées d'après Pokébip, numéro à mi-chemin, couleur
+  redessinée par-dessus les jonctions ; lieux de passage en chemins sans numéro ; les Cellules de Zygarde et le Scanner des
+  Îles au lieu de leur précision ; « Alola », « Lieu inconnu » et « Ultra-Abysses » sur aucune carte) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,

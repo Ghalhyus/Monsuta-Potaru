@@ -1,3 +1,4 @@
+﻿using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using MonsutaPotaru.Services;
 using PKHeX.Core;
@@ -45,7 +46,8 @@ public sealed class GenerationTransferTests : IDisposable
     /// <c>MONSUTA_POTARU_SWITCH_OUT=dossier dotnet test</c>. Épée, Diamant Étincelant et Légendes Arceus ont chacune des
     /// Pokémon légaux (le premier tient une Super Repousse, absente d'Écarlate, le deuxième des Restes) ; Écarlate est vide.
     /// Pour la 7e génération : Ultra-Soleil (la vraie sauvegarde, des Pokémon légaux en tête de la boîte 1, le premier tient
-    /// une Flûte Noire, absente de la 8e génération) et Let's Go Pikachu (pas d'objet tenu dans ce jeu).
+    /// une Flûte Noire, absente de la 8e génération), Let's Go Pikachu (pas d'objet tenu dans ce jeu) et Soleil (fabriquée,
+    /// l'île de Mele-Mele commencée : <see cref="MeleMeleStarted"/>, pour essayer les cartes d'Alola de la complétion).
     /// </summary>
     [Fact]
     public void WriteSwitchSamples_WhenRequested()
@@ -61,6 +63,7 @@ public sealed class GenerationTransferTests : IDisposable
             ("exemple-legendes-arceus.sav", SwitchSaves.Arceus(), [25, 399, 403, 722, 155, 501]),
             ("exemple-ultra-soleil.sav", SwitchSaves.UltraSun(), [25, 446, 722, 731, 133, 746]),
             ("exemple-lets-go.sav", SwitchSaves.LetsGo(), [25, 133, 1, 4, 7, 19]),
+            ("exemple-soleil.sav", MeleMeleStarted(SwitchSaves.Sun()), [722, 725, 728, 731, 734, 25]),
         };
         foreach (var (file, save, species) in samples)
         {
@@ -75,6 +78,26 @@ public sealed class GenerationTransferTests : IDisposable
         }
         File.WriteAllBytes(Path.Combine(folder, "exemple-ecarlate.sav"), SwitchSaves.File(SwitchSaves.Scarlet()));
         Assert.All(samples.Select(s => s.File).Append("exemple-ecarlate.sav"), f => Assert.True(File.Exists(Path.Combine(folder, f))));
+    }
+
+    /// <summary>
+    /// Une partie de Soleil commencée, pour la complétion et ses cartes : les drapeaux des étapes de Lili'i, de la Route 1 et
+    /// des Abords d'Ekaeka (leur première condition « E:n »), les douze premières Cellules Zygarde, le cristal de l'épreuve
+    /// d'Althéo (Normazélite) et le tampon de Mele-Mele. Sur la carte de Mele-Mele : Lili'i et la Route 1 en jaune, le reste
+    /// en rouge (6,1 % au total ; les Abords d'Ekaeka restent à 0 / 2 : leurs étapes sont des objets, pas des drapeaux).
+    /// </summary>
+    internal static SaveFile MeleMeleStarted(SaveFile save)
+    {
+        var sun = (SAV7SM)save;
+        var started = Gen7CompletionData.Sun.Where(r => r.Zone is "Lili'i" or "Route 1" or "Abords d'Ekaeka")
+            .Select(r => r.Done.Split('|')[0]).Where(d => d.StartsWith("E:", StringComparison.Ordinal));
+        foreach (var flag in started)
+            sun.EventWork.SetEventFlag(int.Parse(flag[2..], CultureInfo.InvariantCulture), true);
+        for (var cell = 0; cell < 12; cell++)
+            sun.EventWork.SetZygardeCell(cell, 2);
+        SaveSessionTests.GiveItems(sun, (807, 1)); // Normazélite
+        sun.Misc.Stamps = 1 << 1; // tampon de Mele-Mele
+        return sun;
     }
 
     /// <summary>Un Pokémon légal de cette espèce attrapé dans ce jeu, ou null si PKHeX n'y trouve aucune rencontre.</summary>

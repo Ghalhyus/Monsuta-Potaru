@@ -1,10 +1,10 @@
-@using MonsutaPotaru.Services
+﻿@using MonsutaPotaru.Services
 
 @* Carte d'une complétion (Kanto pour Rouge, Bleu et Jaune) : chaque lieu colorié selon son avancement, toutes sections
    confondues sans le Pokédex (vert : tout fait ; jaune : au moins la moitié ; rouge : moins de la moitié ; gris : rien à
    faire). Un lieu est un lien vers la page réduite à ce lieu ; bulle : son nom et « fait / total ». *@
 <figure class="completion-map">
-    <svg viewBox="@ViewBox" role="group" aria-label="@Map.Title">
+    <svg viewBox="@ViewBox" role="group" aria-label="@Map.Title" style="--map-ratio: @N((double)Map.Width / Map.Height)">
         @* Mer et herbe unies, sans vagues ni quadrillage (demande de l'utilisateur). *@
         <rect class="completion-map-sea" x="@Map.Left" y="@Map.Top" width="@Map.Width" height="@Map.Height" />
         @* La terre deux fois : la plage (un trait épais, dont le remplissage cache la moitié intérieure : il ne reste que la
@@ -17,7 +17,13 @@
         {
             <path class="completion-map-land" d="@land" />
         }
-        @foreach (var area in CompletionMaps.Areas(Map, Steps))
+        @{ var areas = CompletionMaps.Areas(Map, Steps); }
+        @foreach (var area in areas.Where(a => a.Zone.Shape == CompletionMapShape.Road))
+        {
+            @Zone(area)
+        }
+        @Joints(areas.Where(a => a.Zone.Shape == CompletionMapShape.Road).ToList())
+        @foreach (var area in areas.Where(a => a.Zone.Shape != CompletionMapShape.Road))
         {
             @Zone(area)
         }
@@ -50,15 +56,44 @@
     /// Forme du lieu et son nom, comme sur les cartes de la 4e génération : un bord sombre (<c>completion-map-edge</c>, qui
     /// sert aussi à viser), puis la couleur du lieu. Une ville : son carré au liseré blanc (les grandes villes débordent un
     /// peu de leur case), son nom collé à côté ; une route : ses bandes, son numéro au centre ; un donjon ou un bâtiment
-    /// d'une route : sa pastille au liseré blanc, son nom au survol.
+    /// d'une route : sa pastille au liseré blanc, son nom au survol ; une route en courbe (Alola) : son tracé, en trait épais
+    /// (<c>.completion-map-zone.road</c>), son numéro à mi-chemin.
     /// </summary>
     private static RenderFragment Shape(CompletionMapZone zone) => __builder =>
     {
         <g>
             @Outline(zone)
-            <text class="completion-map-label @zone.Shape.ToString().ToLowerInvariant()" x="@N(zone.LabelX)"
-                  y="@N(zone.LabelY)" text-anchor="@zone.Anchor">@zone.Label</text>
+            @if (zone.Shape != CompletionMapShape.Road)
+            {
+                @Label(zone, hidden: false)
+            }
         </g>
+    };
+
+    /// <summary>Nom ou numéro d'un lieu (caché aux lecteurs d'écran hors de son lien : <paramref name="hidden"/>).</summary>
+    private static RenderFragment Label(CompletionMapZone zone, bool hidden) => __builder =>
+    {
+        <g aria-hidden="@(hidden ? "true" : null)">
+            <text class="completion-map-label @zone.Shape.ToString().ToLowerInvariant()" x="@N(zone.LabelX)" y="@N(zone.LabelY)"
+                  text-anchor="@zone.Anchor">@zone.Label</text>
+        </g>
+    };
+
+    /// <summary>
+    /// Les routes en courbes une seconde fois, leur couleur seule, par-dessus toutes : là où deux routes se rejoignent, le
+    /// bord sombre de l'une ne coupe pas l'autre ; puis leurs numéros, par-dessus (hors des liens : le nom lu du lien est son
+    /// <c>aria-label</c>).
+    /// </summary>
+    private static RenderFragment Joints(List<CompletionMapArea> roads) => __builder =>
+    {
+        foreach (var area in roads)
+        {
+            <g class="completion-map-joint @StatusClass(area.Status)" aria-hidden="true"><path class="completion-map-shape" d="@area.Zone.Path" /></g>
+        }
+        foreach (var area in roads.Where(a => a.Zone.Label.Length > 0))
+        {
+            @Label(area.Zone, hidden: true)
+        }
     };
 
     /// <summary>Bord sombre puis couleur du lieu, selon sa forme.</summary>
@@ -95,7 +130,10 @@
     /// <summary>Adresse de la page réduite à un lieu.</summary>
     [Parameter, EditorRequired] public Func<CompletionMapZone, string> Href { get; set; } = default!;
 
-    /// <summary>La partie montrée de la carte (le contour de la terre peut en déborder : il est coupé au bord).</summary>
+    /// <summary>
+    /// La partie montrée de la carte (le contour de la terre peut en déborder : il est coupé au bord). Ses proportions
+    /// (<c>--map-ratio</c>, largeur / hauteur) bornent sa largeur pour qu'elle tienne en hauteur dans la fenêtre (app.css).
+    /// </summary>
     private string ViewBox => $"{Map.Left} {Map.Top} {Map.Width} {Map.Height}";
 
     private static string N(double value) => CompletionMapZone.Number(value);

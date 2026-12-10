@@ -507,17 +507,20 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
     .completion-map-layout > .completion-map { position: static; max-width: 44rem; }
 }
 .completion-map { max-width: 54rem; margin: 0 0 1rem; }
-.completion-map svg { display: block; width: 100%; height: auto; overflow: hidden; border-radius: .5rem; box-shadow: 0 0 0 1px var(--bs-border-color); }
+/* Toute la carte visible dès l'ouverture de la page (demande de l'utilisateur : les îles hautes d'Alola débordaient en
+   bas) : sa largeur est bornée par la place sous son haut (--completion-map-top, mesuré par app.js), moins la légende, à
+   ses proportions (--map-ratio : largeur / hauteur) ; 18rem de haut au moins. */
+.completion-map svg { display: block; width: min(100%, calc(max(100vh - var(--completion-map-top, 1rem) - 2.5rem, 18rem) * var(--map-ratio, 10))); height: auto; overflow: hidden; border-radius: .5rem; box-shadow: 0 0 0 1px var(--bs-border-color); }
 /* Couleurs fixes, comme une image (mêmes dans tous les thèmes), inspirées des cartes de la 4e génération : mer bleue,
    plage de sable, herbe (unies : ni vagues ni quadrillage) ; chaque lieu bordé de sombre, villes au liseré blanc. */
 .completion-map-sea { fill: #4fa9e0; }
 .completion-map-coast { fill: none; stroke: #f2e3a0; stroke-width: .3; stroke-linejoin: round; }
 .completion-map-land { fill: #9dd46c; }
 .completion-map-coast, .completion-map-land { fill-rule: evenodd; }
-.completion-map-zone { --zone: #e4e0d2; --edge: #2c3a24; cursor: pointer; text-decoration: none; }
-.completion-map-zone.done { --zone: #1f8f45; }
-.completion-map-zone.half { --zone: #ffc61a; }
-.completion-map-zone.low { --zone: #e0403a; }
+.completion-map-zone, .completion-map-joint { --zone: #e4e0d2; --edge: #2c3a24; cursor: pointer; text-decoration: none; }
+.completion-map-zone.done, .completion-map-joint.done { --zone: #1f8f45; }
+.completion-map-zone.half, .completion-map-joint.half { --zone: #ffc61a; }
+.completion-map-zone.low, .completion-map-joint.low { --zone: #e0403a; }
 .completion-map-zone.empty { cursor: default; --edge: #7d8a6e; }
 .completion-map-edge { fill: var(--edge); stroke: var(--edge); stroke-width: .16; stroke-linejoin: miter; }
 .completion-map-shape { fill: var(--zone); }
@@ -530,12 +533,23 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .completion-map-zone:hover .completion-map-label.spot, .completion-map-zone:focus-visible .completion-map-label.spot,
 .completion-map-zone.selected .completion-map-label.spot { visibility: visible; }
 /* Numéro d'une route : au centre de sa bande, sombre au liseré blanc, lisible sur toutes les couleurs. */
-.completion-map-label.route { font-size: .32px; font-weight: 700; dominant-baseline: central; fill: #1d1d1b; stroke: #fff; stroke-width: .1; }
+.completion-map-label.route, .completion-map-label.road { font-size: .32px; font-weight: 700; dominant-baseline: central; fill: #1d1d1b; stroke: #fff; stroke-width: .1; }
 /* Survol et lieu choisi : le bord prend la couleur du thème, plus épais. */
 .completion-map-zone:not(.empty):hover .completion-map-edge, .completion-map-zone:focus-visible .completion-map-edge { --edge: var(--bs-primary); stroke-width: .24; }
 .completion-map-zone:focus { outline: none; }
 .completion-map-zone.selected .completion-map-edge { --edge: var(--bs-primary); stroke-width: .3; }
 .completion-map-zone.selected .completion-map-label { fill: #000; }
+/* Route en courbe (Alola) : un trait épais qui suit le chemin du jeu, bouts arrondis ; le bord sombre 0,16 plus large
+   (comme celui des bandes), plus large encore au survol et pour le lieu choisi. Rien à faire : bord plein (pointillé, le
+   trait épais serait coupé en morceaux). */
+.completion-map-zone.road .completion-map-edge, .completion-map-zone.road .completion-map-shape, .completion-map-joint .completion-map-shape { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.completion-map-zone.road .completion-map-edge { stroke-width: .78; }
+.completion-map-zone.road .completion-map-shape, .completion-map-joint .completion-map-shape { stroke: var(--zone); stroke-width: .62; }
+/* Leur couleur une seconde fois, sans bord, par-dessus toutes les routes : aucun bord sombre ne coupe une jonction. */
+.completion-map-joint { pointer-events: none; }
+.completion-map-zone.road:not(.empty):hover .completion-map-edge, .completion-map-zone.road:focus-visible .completion-map-edge { stroke-width: .86; }
+.completion-map-zone.road.selected .completion-map-edge { stroke-width: .92; }
+.completion-map-zone.road.empty .completion-map-edge { stroke-dasharray: none; }
 .completion-map-legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: .4rem; }
 .completion-map-legend > span { display: inline-flex; align-items: center; gap: .35rem; }
 .completion-map-key { width: .9rem; height: .9rem; border-radius: .2rem; border: 1px solid #2c3a24; background: #e4e0d2; }

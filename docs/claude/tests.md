@@ -34,8 +34,12 @@ avec 6 Pokémon, le 1er tenant une Super Repousse, le 2e des Restes ; Écarlate 
 `exemple-diamant-etincelant.sav`, `exemple-legendes-arceus.sav`, `exemple-ecarlate.sav` (ignorés par Git), et pour la
 7e génération `exemple-ultra-soleil.sav` (la vraie Ultra-Soleil, dresseur Cayt, 6 Pokémon légaux en tête de la boîte 1,
 le 1er tenant une Flûte Noire, absente de la 8e et de la 9e génération, le 2e des Restes ; Froussardine, absent
-d'Écarlate) et `exemple-lets-go.sav` (6 Pokémon, sans
-objet tenu : le jeu n'en a pas).
+d'Écarlate), `exemple-lets-go.sav` (6 Pokémon, sans
+objet tenu : le jeu n'en a pas) et `exemple-soleil.sav` (2026-12-10 : Soleil fabriquée, `SwitchSaves.Sun`, dresseur Ghal,
+console d'Europe et pays France, sinon ses Pokémon sont `GeoHardwareInvalid` ; 6 Pokémon légaux d'Alola, les deux premiers
+tenant une Super Repousse et des Restes ; Mele-Mele commencée par `MeleMeleStarted` : drapeaux de Lili'i, de la Route 1
+et des Abords, 12 Cellules Zygarde, Normazélite, tampon de Mele-Mele ; 6,1 % de complétion, Lili'i et la Route 1 en
+jaune sur la carte). Une copie est à la racine du dépôt (ignorée par Git), pour essayer les cartes d'Alola.
 
 **7e génération pour les transferts** (2026-12-06, même fichier) : `SwitchSaves.LetsGo()` (Let's Go vide : pied « BEEF »,
 numéro de bloc 0x13, et les 7 pointeurs d'équipe de `PokeListHeader` mis à 1001, « case vide », sinon la 1re case de la
