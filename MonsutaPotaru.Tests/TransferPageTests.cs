@@ -565,9 +565,10 @@ public sealed class TransferPageTests : PageTestContext
     [InlineData("noire-2.sav", "Noire 2", 5, "les jeux Game Boy n'échangent pas avec ceux de la Nintendo DS", 30002)]
     [InlineData("y.sav", "Y", 6, "les jeux Game Boy n'échangent pas avec ceux de la Nintendo 3DS", 30001)]
     [InlineData("ultra-soleil.sav", "Ultra-Soleil", 7, "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, avec d'autres règles", 30001)]
+    [InlineData("epee.sav", "Épée", 8, "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, Pokémon Bank et HOME, avec d'autres règles", 30001)]
     public async Task FromSilver_IntoNewerGame_WarnsOfIllegalArrival_AnnouncesNature(string file, string game, int generation, string reason, int location)
     {
-        // Argent (2G) → Rouge Feu (3G), HeartGold (4G), Noire 2 (5G), Y (6G) ou Ultra-Soleil (7G) : choix de l'utilisateur, aucun vrai jeu ne le fait (conversion du
+        // Argent (2G) → Rouge Feu (3G), HeartGold (4G), Noire 2 (5G), Y (6G), Ultra-Soleil (7G) ou Épée (8G) : choix de l'utilisateur, aucun vrai jeu ne le fait (conversion du
         // site). Le premier Pokémon des boîtes de la vraie sauvegarde d'Argent passe.
         var silver = SwitchSaves.Old("argent.sav");
         var index = Enumerable.Range(0, silver.SlotCount).First(i => silver.GetBoxSlotAtIndex(i).Species != 0);

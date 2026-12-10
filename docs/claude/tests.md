@@ -70,7 +70,8 @@ une sauvegarde de Colosseum vide ; la version de groupe « RS » de `rubis.sav` 
 dans les boîtes, dont un tient un objet ; « Nezuko V× », surnom avec un caractère absent de la 3G ; les 6 de l'équipe,
 avec trois objets, ne passent pas par « Transfert ») vers `rouge-feu.sav`, `vert-feuille.sav`, `rubis.sav`,
 `perle.sav`, `heartgold.sav`, `soulsilver.sav`, `noir.sav`, `noire-2.sav`, `y.sav`, `rubis-omega.sav`,
-`ultra-soleil.sav` et un Let's Go fabriqué (`SwitchSaves.LetsGo`). Une
+`ultra-soleil.sav`, `epee.sav` (Pokémon tous anglais : un Pokémon de la 2G y arrive anglais) et Let's Go, Diamant
+Étincelant et Légendes Arceus fabriqués (`SwitchSaves.LetsGo`, `BrilliantDiamond`, `Arceus`). Une
 sauvegarde de Cristal vide fabriquée par PKHeX n'est pas relue par `SaveUtil` : les tests rangent des Pokémon fabriqués
 dans les boîtes d'Argent. Un PK2 coréen : premier octet du nom du dresseur de 1 à 11. Ni une sauvegarde de 3G lue depuis
 ses octets ni un PK2 ne disent leur langue (0). Tests : `Gen2TransferTests`.

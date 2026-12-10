@@ -12,9 +12,11 @@ namespace MonsutaPotaru.Services;
 /// Pris en charge pour l'instant (<see cref="Routes"/>) : la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis /
 /// Saphir, Émeraude, Rouge Feu / Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box), vers la 4e (Diamant / Perle,
 /// Platine, HeartGold / SoulSilver), vers la 5e (Noire / Blanche, Noire 2 / Blanche 2), vers la 6e (X / Y, Rubis Oméga /
-/// Saphir Alpha) et vers la 7e (Soleil / Lune / Ultra ; Let's Go, espèces de Kanto seulement), qu'aucun vrai jeu ne fait
-/// (sauf la Console virtuelle vers la 7G, dont l'utilisateur a choisi de garder les règles du site) : conversion du site (<see cref="Gen2Transfer"/>, PKHeX ne
-/// la fait pas), objet tenu traduit ou rendu au sac, toutes les attaques gardées ; la 3e génération (Rubis / Saphir, Émeraude, Rouge Feu / Vert
+/// Saphir Alpha), vers la 7e (Soleil / Lune / Ultra ; Let's Go, espèces de Kanto seulement) et vers la 8e (Épée /
+/// Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus, traceur HOME), qu'aucun vrai jeu ne fait (sauf la
+/// Console virtuelle vers la 7G et la 8G, dont l'utilisateur a choisi de garder les règles du site) : conversion du site
+/// (<see cref="Gen2Transfer"/>, PKHeX ne la fait pas), objet tenu traduit ou rendu au sac, toutes les attaques gardées
+/// (sauf celles que le jeu n'a plus, dès la 8e) ; la 3e génération (Rubis / Saphir, Émeraude, Rouge Feu / Vert
 /// Feuille) vers la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), comme par le Parc des Amis : objet tenu gardé,
 /// sous son numéro de la 4e génération (<see cref="HeldItemIn"/>), sauf une Lettre, que le vrai jeu refuse aussi
 /// (<see cref="MailRefusal"/>), et CS gardées (choix de l'utilisateur, 2026-12-09 : le vrai jeu les refuse ; la conversion
@@ -63,7 +65,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
-        [EntityContext.Gen2] = [EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b],
+        [EntityContext.Gen2] = [EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
         [EntityContext.Gen3] = [EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
@@ -83,7 +85,7 @@ public static class GenerationTransfer
     /// depuis la 2G : <see cref="KeepsAllMoves"/>).
     /// </summary>
     private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
-        [(EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
+        [(EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -194,14 +196,17 @@ public static class GenerationTransfer
     {
         Track(converted);
         converted.HeldItem = HeldItemIn(original, to);
-        if (!KeepsAllMoves(original, to))
+        if (KeepsAllMoves(original, to))
+            KeepMoves(original, converted, to, [true, true, true, true]);
+        else
             KeepValidMoves(original, converted, to, Unofficial.Contains((original.Context, to.Context)) ? to : null);
     }
 
     /// <summary>
-    /// Depuis la 2G vers une génération plus récente, toutes les attaques restent (choix de l'utilisateur, 2026-12-10) : les
-    /// suivantes les ont toutes, et <see cref="Gen2Transfer"/> les a déjà posées avec leurs PP Plus, CS comprises. Sauf
-    /// vers Let's Go : comme depuis la 3G, celles que l'espèce y apprend.
+    /// Depuis la 2G vers une génération plus récente, toutes les attaques restent (choix de l'utilisateur, 2026-12-10), CS
+    /// comprises, avec leurs PP Plus : jusqu'à la 7e, le jeu les a toutes ; dès la 8e, celles qu'il n'a plus (Poursuite
+    /// dans Épée, retirée du jeu : <see cref="IsInGame"/>) partent, comme par HOME. Sauf vers Let's Go : comme depuis la
+    /// 3G, celles que l'espèce y apprend.
     /// </summary>
     private static bool KeepsAllMoves(PKM original, SaveFile to) =>
         original.Context == EntityContext.Gen2 && to.Generation > 2 && to.Context != EntityContext.Gen7b;
@@ -272,7 +277,7 @@ public static class GenerationTransfer
         int[] ppUps = [original.Move1_PPUps, original.Move2_PPUps, original.Move3_PPUps, original.Move4_PPUps];
         // Une attaque que le jeu n'a pas part aussi, même jugée valide par PKHeX (Lame Pangéenne d'un Groudon de Rubis
         // Oméga vers Y : X / Y n'ont pas les attaques ajoutées par Rubis Oméga / Saphir Alpha).
-        var kept = Enumerable.Range(0, moves.Length).Where(i => moves[i] != 0 && moves[i] <= to.MaxMoveID && valid[i]).ToList();
+        var kept = Enumerable.Range(0, moves.Length).Where(i => valid[i] && IsInGame(to, converted, moves[i])).ToList();
         if (kept.Count == 0)
         {
             if (converted.Move1 == 0 || HasMoveAbsentFrom(to, converted))
@@ -307,7 +312,15 @@ public static class GenerationTransfer
 
     /// <summary>Le Pokémon connaît une attaque que le jeu n'a pas (numéro au-delà du dernier du jeu).</summary>
     private static bool HasMoveAbsentFrom(SaveFile to, PKM pk) =>
-        pk.Move1 > to.MaxMoveID || pk.Move2 > to.MaxMoveID || pk.Move3 > to.MaxMoveID || pk.Move4 > to.MaxMoveID;
+        pk.Moves.Any(move => move != 0 && !IsInGame(to, pk, move));
+
+    /// <summary>
+    /// L'attaque existe dans le jeu <paramref name="to"/> : connue de lui (Lame Pangéenne n'existe pas dans Y) et pas retirée
+    /// du jeu, au format de <paramref name="pk"/> (dès la 8e génération : Poursuite dans Épée, presque toutes dans Légendes
+    /// Arceus).
+    /// </summary>
+    private static bool IsInGame(SaveFile to, PKM pk, ushort move) =>
+        move != 0 && move <= to.MaxMoveID && !MoveInfo.IsDummiedMove(pk, move);
 
     /// <summary>
     /// Les dernières attaques apprises par niveau dans ce jeu, quand aucune attaque d'origine ne peut rester : la conversion
