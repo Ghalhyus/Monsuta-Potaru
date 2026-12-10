@@ -25,9 +25,11 @@ Pour les sacs, objets et CT : `inventaire.md`.
 - **Pokémon Game Boy vers la 3G : PKHeX ne rend jamais la main** (`EntityConverter.ConvertToType` d'un PK1 ou d'un PK2
   vers PK3, vérifié le 2026-12-10 sur 26.10.18 ; vers CK3, XK3, PK4, BK4, PK5, PK6 : `NoTransferRoute` tout de suite ;
   vers PK7 et après : réussi). Ne jamais l'appeler directement : passer par `GenerationTransfer.Convert`, qui fait PK2 →
-  PK3, PK4 et PK5 lui-même (`Gen2Transfer`) et refuse le reste. PK3 → PK4 (Parc des Amis) et PK4 → PK5 (Poké Fret)
-  remettent le bonheur à la valeur de base de l'espèce, notent leur lieu (55, 30001) et retirent les CS. En 5G, le talent
-  (`AbilityNumber`) se lit dans le bit 16 du PID, pas dans le bit 0. Garde-fou : `Gen2TransferTests.GameBoyPokemon_TowardGen3_AnswerWithoutHanging`.
+  PK3 à PK6 lui-même (`Gen2Transfer`) et refuse le reste. PK3 → PK4 (Parc des Amis) et PK4 → PK5 (Poké Fret)
+  remettent le bonheur à la valeur de base de l'espèce, notent leur lieu (55, 30001) et retirent les CS ; PK5 → PK6
+  (Poké Transporter) met un dresseur « PKHeX », un pays et une région à lui. En 5G, le talent (`AbilityNumber`) se lit
+  dans le bit 16 du PID, pas dans le bit 0. En 6G, un PID est chromatique si l'écart avec le dresseur est sous 16 (8
+  avant). Garde-fou : `Gen2TransferTests.GameBoyPokemon_TowardGen3_AnswerWithoutHanging`.
   Autres pièges de la 2G : un PK2 n'a pas de langue (0, ou devinée d'après un nom d'espèce : « PIKACHU » → anglais), une
   sauvegarde de 3G lue depuis ses octets non plus (`Language` à 0 : ses Pokémon, si), `PK2.Korean` se lit dans le premier
   octet du nom du dresseur, et une `SAV2` de Cristal vide écrite par PKHeX n'est pas reconnue par `SaveUtil`.

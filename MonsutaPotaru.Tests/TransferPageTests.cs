@@ -563,9 +563,10 @@ public sealed class TransferPageTests : PageTestContext
     [InlineData("rouge-feu.sav", "Rouge Feu", 3, "Game Boy Advance", 254)]
     [InlineData("heartgold.sav", "Or HeartGold", 4, "Nintendo DS", 2001)]
     [InlineData("noire-2.sav", "Noire 2", 5, "Nintendo DS", 30002)]
+    [InlineData("y.sav", "Y", 6, "Nintendo 3DS", 30001)]
     public async Task FromSilver_IntoNewerGame_WarnsOfIllegalArrival_AnnouncesNature(string file, string game, int generation, string console, int location)
     {
-        // Argent (2G) → Rouge Feu (3G), HeartGold (4G) ou Noire 2 (5G) : choix de l'utilisateur, aucun vrai jeu ne le fait (conversion du
+        // Argent (2G) → Rouge Feu (3G), HeartGold (4G), Noire 2 (5G) ou Y (6G) : choix de l'utilisateur, aucun vrai jeu ne le fait (conversion du
         // site). Le premier Pokémon des boîtes de la vraie sauvegarde d'Argent passe.
         var silver = SwitchSaves.Old("argent.sav");
         var index = Enumerable.Range(0, silver.SlotCount).First(i => silver.GetBoxSlotAtIndex(i).Species != 0);

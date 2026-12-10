@@ -3,7 +3,7 @@
 @inject PokemonInfo Info
 @* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
    Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour (absent quand le chemin inverse existe :
-   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 2G → 3G, 4G ou 5G).
+   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 2G → 3G à 6G).
    Depuis la 2G, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé. Les boutons viennent
    de la page. *@
 
@@ -60,7 +60,12 @@
         : $"{Info.GameName(Target.Save)} ne reçoit que des Pokémon de Pokémon GO";
 
     /// <summary>La console des jeux d'arrivée d'un transfert depuis la 2G.</summary>
-    private string TargetConsole() => Target.Save.Generation == 3 ? "Game Boy Advance" : "Nintendo DS";
+    private string TargetConsole() => Target.Save.Generation switch
+    {
+        3 => "Game Boy Advance",
+        4 or 5 => "Nintendo DS",
+        _ => "Nintendo 3DS",
+    };
 
     /// <summary>
     /// Où le Pokémon ne pourra plus revenir : « un jeu de 6G », ou le jeu de départ dans la même génération (Ultra-Soleil →

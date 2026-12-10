@@ -5,8 +5,8 @@ namespace MonsutaPotaru.Services;
 
 /// <summary>
 /// Conversion d'un Pokémon de la 2e génération (Or, Argent, Cristal) au format d'un jeu plus récent : la 3e génération
-/// (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille), la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver) et la
-/// 5e (Noire / Blanche, Noire 2 / Blanche 2), que
+/// (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille), la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), la 5e
+/// (Noire / Blanche, Noire 2 / Blanche 2) et la 6e (X / Y, Rubis Oméga / Saphir Alpha), que
 /// PKHeX ne fait pas (et ne rend jamais la main vers la 3G : voir <see cref="GenerationTransfer.Convert"/>). Aucun vrai jeu
 /// ne la fait non plus : règles choisies par l'utilisateur (2026-12-10, fiche <c>docs/claude/collection.md</c>, « 2G → 3G »
 /// et suivantes) :
@@ -21,8 +21,8 @@ namespace MonsutaPotaru.Services;
 /// (<see cref="TradeLocation"/>), niveau de rencontre : le niveau actuel, Poké Ball.</item>
 /// </list>
 /// Le Pokémon est d'abord bâti au format de la 3e génération, où nature, sexe, chromatique et lettre de Zarbi viennent
-/// tous du PID : il est tiré au hasard jusqu'à les donner tous (<see cref="FindPid"/>). Vers la 4e génération et la 5e,
-/// PKHeX le convertit ensuite comme par le Parc des Amis (puis Poké Fret), puis l'origine, le bonheur, les noms, le talent
+/// tous du PID : il est tiré au hasard jusqu'à les donner tous (<see cref="FindPid"/>). Vers la 4e génération et les
+/// suivantes, PKHeX le convertit ensuite comme par le Parc des Amis (puis Poké Fret, puis Poké Transporter), puis l'origine, le bonheur, les noms, le talent
 /// et les attaques sont refaits (<see cref="Arrive"/> : ces transferts notent leur propre lieu, remettent le bonheur à la
 /// valeur de base de l'espèce et retirent les CS). L'objet tenu est posé par <see cref="GenerationTransfer.Complete"/>.
 /// </summary>
@@ -33,7 +33,7 @@ public static class Gen2Transfer
     /// <summary>Plus qu'assez : un PID convenable sort en moyenne en moins de 6 000 essais (Zarbi, nature, sexe).</summary>
     private const int MaxTries = 5_000_000;
 
-    /// <summary>Le Pokémon au format du jeu de <paramref name="to"/> (3e, 4e ou 5e génération).</summary>
+    /// <summary>Le Pokémon au format du jeu de <paramref name="to"/> (3e à 6e génération).</summary>
     public static PKM Convert(PK2 pk, SaveFile to)
     {
         var pk3 = new PK3
@@ -64,7 +64,7 @@ public static class Gen2Transfer
         arrived.Version = GenerationTransfer.LearnVersion(to);
         arrived.OriginalTrainerName = TargetText(arrived, pk.OriginalTrainerName);
         arrived.OriginalTrainerGender = pk.OriginalTrainerGender;
-        // Le Parc des Amis et Poké Fret remettent le bonheur à la valeur de base de l'espèce : celui de la 2G reste.
+        // Le Parc des Amis, Poké Fret et Poké Transporter remettent le bonheur à la valeur de base de l'espèce : celui de la 2G reste.
         arrived.OriginalTrainerFriendship = pk.CurrentFriendship;
         arrived.PokerusStrain = pk.PokerusStrain;
         arrived.PokerusDays = pk.PokerusDays;
@@ -77,6 +77,9 @@ public static class Gen2Transfer
         arrived.Ball = (byte)Ball.Poke;
         // Sans cette marque, un Mew de la 3e génération ou des suivantes n'obéit pas (comme ceux distribués lors d'événements).
         arrived.FatefulEncounter = pk.Species == Mew;
+        // Dès la 6e génération, le pays et la région de la console du jeu d'arrivée (PKHeX en met d'autres).
+        if (arrived is IRegionOrigin origin && to is IRegionOrigin console)
+            console.CopyRegionOrigin(origin);
         var abilities = (IPersonalAbility12)arrived.PersonalInfo;
         arrived.RefreshAbility(abilities.Ability1 != abilities.Ability2 ? AbilityBit(arrived) : 0);
 
@@ -92,16 +95,17 @@ public static class Gen2Transfer
 
     /// <summary>
     /// Talent (premier ou second de l'espèce, jamais le caché) que donne le PID : son bit 0 jusqu'à la 4e génération, son
-    /// bit 16 en 5e.
+    /// bit 16 en 5e (gardé ensuite par Poké Transporter).
     /// </summary>
-    private static int AbilityBit(PKM arrived) => (int)(arrived.Format == 5 ? arrived.PID >> 16 : arrived.PID) & 1;
+    private static int AbilityBit(PKM arrived) => (int)(arrived.Format >= 5 ? arrived.PID >> 16 : arrived.PID) & 1;
 
-    /// <summary>Lieu de rencontre « Échange in-game » : 254 en 3e génération, « Échange Link (PNJ) » en 4e et en 5e.</summary>
+    /// <summary>Lieu de rencontre « Échange in-game » : 254 en 3e génération, « Échange Link (PNJ) » ensuite.</summary>
     private static ushort TradeLocation(byte format) => format switch
     {
         3 => 254,
         4 => 2001,
-        _ => 30002,
+        5 => 30002,
+        _ => 30001,
     };
 
     /// <summary>
@@ -180,7 +184,7 @@ public static class Gen2Transfer
         for (var i = 0; i < MaxTries; i++)
         {
             var pid = RandomPid(pk.IsShiny, pk.TID16);
-            if (pid % 25 == nature && IsShiny(pid, pk.TID16) == pk.IsShiny && EntityGender.GetFromPIDAndRatio(pid, ratio) == pk.Gender
+            if (pid % 25 == nature && ShinyAsIn(pid, pk) && EntityGender.GetFromPIDAndRatio(pid, ratio) == pk.Gender
                 && (pk.Species != Unown || EntityPID.GetUnownForm3(pid) == pk.Form))
                 return pid;
         }
@@ -198,6 +202,13 @@ public static class Gen2Transfer
         return high << 16 | low;
     }
 
-    /// <summary>Le PID est chromatique pour ce dresseur (ID secret 0), au sens de la 3e génération (et des 4e et 5e).</summary>
-    private static bool IsShiny(uint pid, ushort tid) => (tid ^ (pid >> 16) ^ (pid & 0xFFFF)) < 8;
+    /// <summary>
+    /// Le PID est chromatique pour le dresseur de la 2G (ID secret 0) si et seulement si le Pokémon l'est, dans toutes les
+    /// générations : moins de 8 jusqu'à la 5e, moins de 16 dès la 6e (un PID entre les deux deviendrait chromatique en 6G).
+    /// </summary>
+    private static bool ShinyAsIn(uint pid, PK2 pk)
+    {
+        var xor = pk.TID16 ^ (pid >> 16) ^ (pid & 0xFFFF);
+        return pk.IsShiny ? xor < 8 : xor >= 16;
+    }
 }

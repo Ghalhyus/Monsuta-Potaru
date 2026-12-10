@@ -11,7 +11,8 @@ namespace MonsutaPotaru.Services;
 /// <para>
 /// Pris en charge pour l'instant (<see cref="Routes"/>) : la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis /
 /// Saphir, Émeraude, Rouge Feu / Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box), vers la 4e (Diamant / Perle,
-/// Platine, HeartGold / SoulSilver) et vers la 5e (Noire / Blanche, Noire 2 / Blanche 2), qu'aucun vrai jeu ne fait : conversion du site (<see cref="Gen2Transfer"/>, PKHeX ne
+/// Platine, HeartGold / SoulSilver), vers la 5e (Noire / Blanche, Noire 2 / Blanche 2) et vers la 6e (X / Y, Rubis Oméga /
+/// Saphir Alpha), qu'aucun vrai jeu ne fait : conversion du site (<see cref="Gen2Transfer"/>, PKHeX ne
 /// la fait pas), objet tenu traduit ou rendu au sac, toutes les attaques gardées ; la 3e génération (Rubis / Saphir, Émeraude, Rouge Feu / Vert
 /// Feuille) vers la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), comme par le Parc des Amis : objet tenu gardé,
 /// sous son numéro de la 4e génération (<see cref="HeldItemIn"/>), sauf une Lettre, que le vrai jeu refuse aussi
@@ -61,7 +62,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
-        [EntityContext.Gen2] = [EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5],
+        [EntityContext.Gen2] = [EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6],
         [EntityContext.Gen3] = [EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
@@ -75,12 +76,12 @@ public static class GenerationTransfer
 
     /// <summary>
     /// Transferts voulus par l'utilisateur qu'aucun vrai jeu ne fait (3G, 4G, 5G, 6G ou 7G → Let's Go, qui ne reçoit que
-    /// de Pokémon GO ; 2G → 3G, 4G ou 5G, les jeux Game Boy n'échangeant pas avec ceux de la GBA ni de la DS) : le Pokémon
+    /// de Pokémon GO ; 2G → 3G à 6G, les jeux Game Boy n'échangeant pas avec ceux de la GBA, de la DS ni de la 3DS) : le Pokémon
     /// arrive illégal pour PKHeX, et ses attaques gardées sont celles que l'espèce apprend dans le jeu d'arrivée (sauf
     /// depuis la 2G : <see cref="KeepsAllMoves"/>).
     /// </summary>
     private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
-        [(EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
+        [(EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -202,8 +203,8 @@ public static class GenerationTransfer
     private static bool KeepsAllMoves(PKM original, SaveFile to) => original.Context == EntityContext.Gen2 && to.Generation > 2;
 
     /// <summary>
-    /// Conversion au format de <paramref name="to"/> : celle de PKHeX, sauf un Pokémon de la 2e génération vers la 3e, la
-    /// 4e ou la 5e (<see cref="Gen2Transfer"/>) ; un œuf y est refusé (NoTransferRoute), et un Pokémon coréen vers la 3G
+    /// Conversion au format de <paramref name="to"/> : celle de PKHeX, sauf un Pokémon de la 2e génération vers la 3e à la
+    /// 6e (<see cref="Gen2Transfer"/>) ; un œuf y est refusé (NoTransferRoute), et un Pokémon coréen vers la 3G
     /// (IncompatibleLanguageGB), aucun jeu de la 3G n'étant en coréen. Un autre Pokémon de la 1re ou de la 2e génération
     /// vers le format de la 3e n'est jamais confié à PKHeX (26.10.18), qui ne rend alors jamais la main : refusé
     /// (NoTransferRoute).
