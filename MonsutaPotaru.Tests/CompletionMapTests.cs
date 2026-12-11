@@ -16,6 +16,7 @@ public sealed class CompletionMapTests
     private static readonly Dictionary<string, CompletionMap> Maps = new()
     {
         [nameof(CompletionMaps.Kanto)] = CompletionMaps.Kanto,
+        [nameof(CompletionMaps.LetsGoKanto)] = CompletionMaps.LetsGoKanto,
         [nameof(CompletionMaps.Johto)] = CompletionMaps.Johto,
         [nameof(CompletionMaps.Gen2Kanto)] = CompletionMaps.Gen2Kanto,
         [nameof(CompletionMaps.Hoenn)] = CompletionMaps.Hoenn,
@@ -76,6 +77,46 @@ public sealed class CompletionMapTests
         Assert.Equal("Safrania", map.Parent("Sylphe SARL"));
         Assert.Equal("Argenta", map.Parent("Argenta"));
         Assert.Equal("Mont Sélénite", map.Parent("Mont Sélénite"));
+    }
+
+    [Theory]
+    [InlineData(nameof(Gen7CompletionData.LetsGoPikachu))]
+    [InlineData(nameof(Gen7CompletionData.LetsGoEevee))]
+    public void LetsGoKanto_HasEveryPlaceOfTheTables_TheMapOfRedAndBlue_TheExpertsAtTheirPlace(string table)
+    {
+        var rows = table == nameof(Gen7CompletionData.LetsGoPikachu) ? Gen7CompletionData.LetsGoPikachu : Gen7CompletionData.LetsGoEevee;
+        var map = Assert.Single(CompletionMaps.For(table == nameof(Gen7CompletionData.LetsGoPikachu) ? LivingDexGame.LetsGoPikachu : LivingDexGame.LetsGoEevee));
+        Assert.Same(CompletionMaps.LetsGoKanto, map);
+        Assert.Equal("Carte de Kanto", map.Title);
+        // La carte de Rouge, Bleu et Jaune : sa côte, ses villes et ses routes aux mêmes places
+        Assert.Same(CompletionMaps.Kanto.Land, map.Land);
+        Assert.Equal(CompletionMaps.Kanto.Zones.Where(z => z.Shape == CompletionMapShape.Town), map.Zones.Where(z => z.Shape == CompletionMapShape.Town));
+        Assert.Equal(CompletionMaps.Kanto.Zones.Single(z => z.Zone == "Route 20").Points, map.Zones.Single(z => z.Zone == "Chenal 20").Points);
+        Assert.Equal("20", map.Zones.Single(z => z.Zone == "Chenal 20").Label);
+        // Les noms de Let's Go, la Grotte Taupiqueur en plus, sans le Souterrain
+        Assert.Equal(["Route Victoire", "Forêt de Jade", "Mont Sélénite", "Grotte Sombre", "Centrale abandonnée", "Îles Écume", "Grotte Taupiqueur"],
+            map.Zones.Where(z => z.Shape == CompletionMapShape.Spot).Select(z => z.Zone));
+        Assert.Equal("Centrale abandonnée", map.Zones.Single(z => z.Zone == "Centrale abandonnée").Label);
+        Assert.Equal("Carmin sur Mer", map.Parent("L'Océane"));
+        Assert.DoesNotContain(map.Inside, i => i.Zone == "Parc Safari");
+        // Chaque lieu des tables sur la carte ou dans un de ses lieux, sauf les Experts et l'après-Ligue (à leur lieu)
+        var placed = map.Zones.Select(z => z.Zone).Concat(map.Inside.Select(i => i.Zone)).ToList();
+        Assert.Equal(placed.Count, placed.Distinct().Count());
+        Assert.Equal(["Après la Ligue", "Experts Pokémon"], rows.Select(r => r.Zone).Distinct().Except(placed).Order(StringComparer.Ordinal));
+        var activities = rows.Where(r => r.Zone is "Experts Pokémon" or "Après la Ligue")
+            .Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, r.Label ?? "", CompletionState.Missing)).ToList();
+        Assert.Equal(158, activities.Count);
+        Assert.All(activities, s => Assert.NotEqual(s, map.Located(s))); // chacune à son lieu
+        // Pokémon GO (« Kanto ») à Parmanie, où est le Parc GO
+        Assert.Equal("Parmanie", map.Parent("Kanto"));
+        // Sans objectif : la Route 1 seulement
+        var steps = rows.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, r.Label ?? "", CompletionState.Missing)).ToList();
+        Assert.Equal(["Route 1"], CompletionMaps.Areas(map, steps).Where(a => a.Total == 0).Select(a => a.Zone.Zone));
+        // Les deux Experts de la Grotte Taupiqueur, ceux du Souterrain sur la Route 5
+        Assert.Equal(2, CompletionMaps.ZoneSteps(map, steps, "Grotte Taupiqueur").Count(s => s.Section == CompletionSection.Quests));
+        Assert.Contains(CompletionMaps.ZoneSteps(map, steps, "Route 5"), s => s.Label == "Battre l'Expert Nidorina" && s.Zone == "Souterrain");
+        // Rouge, Bleu et Jaune gardent leur carte
+        Assert.Contains(CompletionMaps.Kanto.Zones, z => z.Zone == "Souterrain");
     }
 
     [Theory]
@@ -546,7 +587,8 @@ public sealed class CompletionMapTests
             CompletionMaps.For(LivingDexGame.UltraSun));
         Assert.Equal([CompletionMaps.UltraMeleMele, CompletionMaps.UltraAkala, CompletionMaps.UltraMoonUlaUla, CompletionMaps.UltraPoni, CompletionMaps.UltraSpace],
             CompletionMaps.For(LivingDexGame.UltraMoon));
-        Assert.Empty(CompletionMaps.For(LivingDexGame.LetsGoPikachu));
+        Assert.Same(CompletionMaps.LetsGoKanto, Assert.Single(CompletionMaps.For(LivingDexGame.LetsGoPikachu)));
+        Assert.Same(CompletionMaps.LetsGoKanto, Assert.Single(CompletionMaps.For(LivingDexGame.LetsGoEevee)));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
     }
@@ -673,6 +715,7 @@ public sealed class CompletionMapTests
     private static readonly Dictionary<string, string[]> DeadEnds = new()
     {
         [nameof(CompletionMaps.Kanto)] = ["Route 25"], // la maison de Léo, au bout
+        [nameof(CompletionMaps.LetsGoKanto)] = ["Route 25"],
         [nameof(CompletionMaps.Johto)] = ["Route 26"], // vers Kanto, par le haut
         [nameof(CompletionMaps.Gen2Kanto)] = ["Route 25"],
         [nameof(CompletionMaps.Hoenn)] = [],
@@ -786,6 +829,12 @@ public sealed class CompletionMapTests
             ["Route Victoire"] = "Route 23", ["Forêt de Jade"] = "Route 2", ["Mont Sélénite"] = "Route 3",
             ["Souterrain"] = "Route 5", ["Grotte"] = "Route 10", ["Îles Écume"] = "Route 20",
             ["Centrale"] = null, // à côté de la Route 10 (choix de l'utilisateur), la Grotte étant dessus
+        },
+        [nameof(CompletionMaps.LetsGoKanto)] = new()
+        {
+            ["Route Victoire"] = "Route 23", ["Forêt de Jade"] = "Route 2", ["Mont Sélénite"] = "Route 3",
+            ["Grotte Sombre"] = "Route 10", ["Îles Écume"] = "Chenal 20", ["Grotte Taupiqueur"] = "Route 11",
+            ["Centrale abandonnée"] = null, // à côté de la Route 10, comme en Rouge, Bleu et Jaune
         },
         [nameof(CompletionMaps.Johto)] = new()
         {

@@ -128,7 +128,7 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 /// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis,
 /// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh de Diamant, Perle et Platine ;
 /// Johto et Kanto de HeartGold et SoulSilver ; Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y ; Hoenn de
-/// Rubis Oméga et Saphir Alpha ; Mele-Mele, Akala, Ula-Ula et Poni de Soleil et Lune) :
+/// Rubis Oméga et Saphir Alpha ; Mele-Mele, Akala, Ula-Ula et Poni de Soleil et Lune ; Kanto de Let's Go Pikachu / Évoli) :
 /// chaque lieu des
 /// tables colorié selon son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui
 /// n'a pas de lieu).
@@ -313,6 +313,48 @@ public static partial class CompletionMaps
             ("Sylphe SARL", Safrania),
             ("Manoir Pokémon", CramoisIle),
         ]);
+
+    /// <summary>
+    /// Lieux de Kanto nommés autrement dans les tables de Let's Go Pikachu / Évoli (sans les pastilles, refaites pour la
+    /// longueur de leur nom) : un chenal garde son numéro sur la carte.
+    /// </summary>
+    private static readonly Dictionary<string, string> LetsGoNames = new()
+    {
+        ["S.S. Anne"] = "L'Océane", ["Route 19"] = "Chenal 19", ["Route 20"] = "Chenal 20", ["Route 21"] = "Chenal 21",
+    };
+
+    /// <summary>
+    /// Kanto de Let's Go Pikachu / Évoli (remake de la 1re génération) : la carte de Rouge, Bleu et Jaune (<see cref="Kanto"/>,
+    /// choix de l'utilisateur), ses lieux sous leur nom de Let's Go (Grotte Sombre, un peu plus haut sur la Route 10 pour que
+    /// son nom ne couvre pas celui de Safrania ; Centrale abandonnée, son nom écrit vers la gauche ; L'Océane, Chenal 19 à 21). La Grotte Taupiqueur en plus (demande de l'utilisateur : deux Experts y sont), une pastille sur la Route 11 à
+    /// l'est de Carmin sur Mer, où est son entrée ; sans le Souterrain (aucun lieu des tables : ses Experts, « Route 5,
+    /// Souterrain », vont sur la Route 5) ni le Parc Safari (le Parc GO l'a remplacé). La Route 1 n'a aucun objectif (grise).
+    /// Les titres d'Expert et les étapes d'après la Ligue au lieu de leur précision (choix de l'utilisateur) ; les deux
+    /// Pokémon de Pokémon GO (« Kanto ») à Parmanie, où est le Parc GO.
+    /// </summary>
+    public static readonly CompletionMap LetsGoKanto = Kanto with
+    {
+        Zones =
+        [
+            .. Kanto.Zones.Where(z => z.Zone != "Souterrain").Select(z => z.Zone switch
+            {
+                "Route 5" => z with { LabelY = 7 }, // plus de Souterrain au-dessus de son numéro
+                // Son nom, plus long, couvrait celui de Safrania : la grotte plus haut sur la Route 10, le numéro en dessous
+                "Grotte" => Spot("Grotte Sombre", 19.5, 6.6, Side.Left),
+                "Route 10" => z with { LabelY = 7.45 },
+                // Son nom, plus long, sortait de la carte à droite : écrit vers la gauche, au-dessus
+                "Centrale" => Spot("Centrale abandonnée", z.Points[0], z.Points[1], Side.Above, End),
+                _ => z with { Zone = LetsGoNames.GetValueOrDefault(z.Zone, z.Zone) },
+            }),
+            Spot("Grotte Taupiqueur", 16.6, 11.5, Side.Below, Start), // son nom vers la droite, hors de Carmin sur Mer
+        ],
+        Inside =
+        [
+            .. Kanto.Inside.Where(i => i.Zone != "Parc Safari").Select(i => (LetsGoNames.GetValueOrDefault(i.Zone, i.Zone), i.Parent)),
+            ("Kanto", Parmanie),
+        ],
+        Activities = ["Experts Pokémon", "Après la Ligue"],
+    };
 
     private const string BourgGeon = "Bourg Geon", Griotte = "Ville Griotte", Mauville = "Mauville", Ecorcia = "Écorcia";
     private const string Doublonville = "Doublonville", Rosalia = "Rosalia", Oliville = "Oliville", Irisia = "Irisia";
@@ -2051,7 +2093,7 @@ public static partial class CompletionMaps
     /// Feuille ; Sinnoh pour Diamant, Perle et Platine (deux versions) ; Johto puis Kanto pour HeartGold et SoulSilver ;
     /// Unys pour Noire et Blanche, et pour Noire 2 et Blanche 2 (deux versions chacun) ; Kalos pour X et Y ; Hoenn pour Rubis
     /// Oméga et Saphir Alpha (deux versions) ; les quatre îles d'Alola pour Soleil et Lune (Ula-Ula et Poni en deux versions),
-    /// et pour Ultra-Soleil et Ultra-Lune avec l'Ultra-Dimension ; aucune pour les autres.
+    /// et pour Ultra-Soleil et Ultra-Lune avec l'Ultra-Dimension ; Kanto pour Let's Go Pikachu et Évoli ; aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -2068,6 +2110,7 @@ public static partial class CompletionMaps
         LivingDexGame.Black2 => [Unova2],
         LivingDexGame.White2 => [WhiteUnova2],
         LivingDexGame.X or LivingDexGame.Y => [Kalos],
+        LivingDexGame.LetsGoPikachu or LivingDexGame.LetsGoEevee => [LetsGoKanto],
         LivingDexGame.OmegaRuby => [OmegaRubyHoenn],
         LivingDexGame.AlphaSapphire => [AlphaSapphireHoenn],
         LivingDexGame.Sun => [MeleMele, Akala, UlaUla, Poni],

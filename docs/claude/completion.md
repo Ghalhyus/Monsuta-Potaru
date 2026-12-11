@@ -1335,6 +1335,27 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   (`ultra-soleil.sav`). Vérifié dans le navigateur sur `ultra-soleil.sav` (1 280 × 900) ; Ultra-Lune seulement par les
   tests.
 
+## Carte de Kanto (Let's Go Pikachu, Let's Go Évoli, 2026-12-11)
+- **La carte de Rouge, Bleu et Jaune reprise** (choix de l'utilisateur : Let's Go est le remake de la 1re génération) :
+  `CompletionMaps.LetsGoKanto = Kanto with { … }` (même côte, mêmes villes, mêmes routes), bouton « Carte de Kanto »,
+  `?carte=kanto` ; la même pour les deux versions (mêmes lieux dans les deux tables). Rouge, Bleu et Jaune gardent la leur.
+- **Noms de Let's Go** (`LetsGoNames`) : L'Océane (dans Carmin sur Mer, ex-S.S. Anne), Chenal 19, 20 et 21 (numéro gardé
+  sur la carte) ; pastilles refaites pour la longueur de leur nom, sinon les théories `Maps_…` refusent : la **Grotte
+  Sombre** remontée sur la Route 10 (19,5 ; 6,6), son numéro dessous (7,45) (son nom couvrait celui de Safrania), la
+  **Centrale abandonnée** à la même place, son nom écrit vers la gauche (il sortait de la carte).
+- **En plus : la Grotte Taupiqueur** (demande de l'utilisateur ; « tu as le droit de modifier la carte pour qu'elle colle
+  au jeu ») : deux Experts y sont ; une pastille sur la Route 11 (16,6 ; 11,5), à l'est de Carmin sur Mer, où est son
+  entrée, son nom vers la droite (hors du carré de Carmin). **En moins** : le Souterrain (aucun lieu des tables : ses Experts,
+  « Route 5, Souterrain », vont sur la Route 5, le numéro revenu au milieu de la bande) et le Parc Safari (remplacé par le
+  Parc GO). La **Route 1** n'a aucun objectif dans les tables de Let's Go : grise.
+- **À leur lieu** (`Activities`, comme Zygarde à Alola ; choix de l'utilisateur) : « Experts Pokémon » (154 titres) et
+  « Après la Ligue » (4 étapes), leur lieu au début de la précision (« Route 4 », « Plateau Indigo, entrée »).
+  « Kanto » (Meltan et Melmetal par Pokémon GO, « Pokémon GO (GO Park) ») : dans Parmanie (`Inside`), où est le Parc GO,
+  une catégorie « Kanto » de sa page.
+- Tests : `LetsGoKanto_HasEveryPlaceOfTheTables_…` (les deux versions), les théories `Maps_…` ; page :
+  `Map_LetsGo_TheKantoOfRedAndBlue_…` (`SwitchSaves.LetsGo`, l'Expert Bulbizarre battu). Vérifié dans le navigateur sur
+  `exemple-lets-go.sav` (`WriteSwitchSamples`), à 2 293 × 960.
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1589,7 +1610,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   redessinée par-dessus les jonctions ; lieux de passage en chemins sans numéro ; les Cellules de Zygarde et le Scanner des
   Îles au lieu de leur précision ; « Alola », « Lieu inconnu » et « Ultra-Abysses » sur aucune carte) ; les mêmes îles pour
   Ultra-Soleil et Ultra-Lune (côtes d'Ultra, plages et lieux d'Ultra en plus, les Abords d'Ekaeka en gris) et une **5e
-  carte, l'Ultra-Dimension** (fond violet nuit, noms des pastilles écrits) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  carte, l'Ultra-Dimension** (fond violet nuit, noms des pastilles écrits) ; **Kanto** pour Let's Go Pikachu / Évoli (la
+  carte de Rouge, Bleu et Jaune, ses lieux sous leur nom de Let's Go, la Grotte Taupiqueur en plus, sans Souterrain ni
+  Parc Safari ; les Experts et l'après-Ligue au lieu de leur précision, Pokémon GO à Parmanie ; la Route 1 en gris) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,

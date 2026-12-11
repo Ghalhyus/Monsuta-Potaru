@@ -596,6 +596,39 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task Map_LetsGo_TheKantoOfRedAndBlue_ItsNames_TheExpertsAtTheirPlace()
+    {
+        // Une sauvegarde de Let's Go Pikachu fabriquée : l'Expert Bulbizarre (Route 4) battu
+        var sav = (SAV7b)SwitchSaves.LetsGo();
+        sav.EventWork.SetTitleFlag(1);
+        var added = await StoredSaves.AddAsync("sacha", "lets-go.sav", sav.Write().ToArray());
+        Assert.True(added.Ok, added.Message);
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.LetsGoPikachu)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Kanto", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Kanto");
+        Assert.Contains("carte=kanto", Navigation.Uri);
+
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 25 routes, 11 villes, 7 pastilles ; la Route 1 en gris (aucun objectif dans Let's Go)
+        Assert.Equal(43, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Route 1 : rien à faire"], map.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Equal("20", MapZone(map, "Chenal 20").QuerySelector("text")!.TextContent);
+        Assert.Contains("carte=kanto&lieu=grotte-taupiqueur", MapZone(map, "Grotte Taupiqueur").GetAttribute("href"));
+        Assert.Equal("Route 4 : 1 / 13 objectifs faits", MapZone(map, "Route 4").GetAttribute("aria-label")); // ses 5 Experts compris
+
+        // La Route 4, ses quêtes : l'Expert Bulbizarre, fait
+        Navigation.NavigateTo($"completion/{id}?carte=kanto&lieu=route-4&section=quetes&ouverts={EveryChapter}");
+        var route4 = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        route4.WaitForText("Battre l'Expert Bulbizarre");
+        Assert.Contains("selected", MapZone(route4, "Route 4").ClassList);
+        Assert.DoesNotContain("Battre l'Expert Taupiqueur", route4.Markup); // dans la Grotte Taupiqueur
+    }
+
+    [Fact]
     public async Task Map_SixthGeneration_OmegaRubyHoenn_TheMiragesInTheSea()
     {
         var saveId = await StoreReal("sacha", "rubis-omega.sav");

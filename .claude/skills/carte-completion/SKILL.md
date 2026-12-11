@@ -118,6 +118,9 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    (`Space` : l'Ultra-Dimension). Le guide des lieux de Pokébip d'Ultra a **les plans du guide officiel** (routes en rouge) :
    les chercher en premier. Pour un jeu 3D sans tuiles de routes, demander tout de suite les liaisons à Pokébip, contrôler les placements sur l'île
    agrandie (alpha compris) avec la grille des cases, et montrer l'aperçu sur l'image du jeu.
+   **Let's Go** (Kanto, 2026-12-11) : un remake reprend la carte de son jeu d'origine (`Kanto with { … }`) : renommer les
+   lieux d'après ses tables, refaire les pastilles dont le nom s'allonge (les théories `Maps_…` disent lesquelles), ajouter
+   ou retirer les lieux qui diffèrent (fiche, « Carte de Kanto (Let's Go …) »).
    Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
    disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :
    `Trail(nom, …)` (bandes sans texte). Nom de carte au pluriel : `CompletionMap.Title` (« Carte des Îles Sevii »).
