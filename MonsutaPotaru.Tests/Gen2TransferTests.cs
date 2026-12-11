@@ -56,6 +56,12 @@ public sealed class Gen2TransferTests
     private static SaveFile Silver() => SwitchSaves.Old("argent.sav");
 
     /// <summary>
+    /// Jeu d'argent.sav pour le site (<see cref="SaveVersion.GameBoyGame"/>) : PKHeX ne distingue pas Or et Argent, et sa
+    /// Sabelette et son Ursaring, attrapés par David, ne vivent que dans Or. Noté dès la 7G (<see cref="PokemonOrigins"/>).
+    /// </summary>
+    private static readonly GameVersion SilverGame = SaveVersion.GameBoyGame(Silver());
+
+    /// <summary>
     /// Pikachu niveau 37 attrapé dans Cristal (qui note le sexe du dresseur : une dresseuse, « KRIS »), Éclair et Tonnerre,
     /// tenant <paramref name="item"/> (numéro de la 2G).
     /// </summary>
@@ -312,7 +318,9 @@ public sealed class Gen2TransferTests
         Assert.Equal(1, arrived.Gender);
         Assert.Equal((ushort)Ability.Static, (ushort)arrived.Ability);
         Assert.NotEqual(4, arrived.AbilityNumber); // jamais le talent caché
-        Assert.Equal(target.Version, arrived.Version); // ni le Parc des Amis, ni Poké Fret, ni Poké Transporter : le jeu d'arrivée
+        // Jusqu'à la 6G, le jeu d'arrivée (ces formats ne connaissent pas les jeux Game Boy) ; dès la 7G, celui d'où part le
+        // Pokémon, comme Poké Transporter (PokemonOrigins).
+        Assert.Equal(arrived.Format >= 7 ? SilverGame : target.Version, arrived.Version);
         Assert.Equal((location, 37, (byte)Ball.Poke), ((int)arrived.MetLocation, (int)arrived.MetLevel, arrived.Ball)); // « Échange Link (PNJ) »
         Assert.Equal([ThunderShock, Thunderbolt, Surf], Moves(arrived));
         Assert.Equal((3, 0, 2), (arrived.Move1_PPUps, arrived.Move2_PPUps, arrived.Move3_PPUps));
@@ -538,7 +546,7 @@ public sealed class Gen2TransferTests
             Assert.Null(session.TransferProblem(0, 1));
 
         var arrived = TransferFirst(session);
-        Assert.Equal((target.PKMType, Pikachu, target.Version), (arrived.GetType(), arrived.Species, arrived.Version));
+        Assert.Equal((target.PKMType, Pikachu, SilverGame), (arrived.GetType(), arrived.Species, arrived.Version)); // le jeu d'où il part
         Assert.NotEqual(0ul, ((IHomeTrack)arrived).Tracker);
         Assert.Equal(30001, (int)arrived.MetLocation); // « Échange en réseau (PNJ) »
         Assert.Equal(target is SAV8LA ? (byte)Ball.LAPoke : (byte)Ball.Poke, arrived.Ball); // la Poké Ball de Hisui

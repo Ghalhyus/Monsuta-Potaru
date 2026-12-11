@@ -20,7 +20,9 @@ namespace MonsutaPotaru.Services;
 /// <item>EV à 0 (comme Poké Transporter) ; nature = expérience modulo 25 (règle de Poké Transporter) ; talent entre les
 /// deux de l'espèce dans le jeu d'arrivée, tiré des DV et de l'ID du dresseur (toujours le même pour un Pokémon :
 /// <see cref="FindPid"/>) ;</item>
-/// <item>jeu d'origine : celui d'arrivée (aucune de ces générations ne connaît les jeux Game Boy), lieu « Échange in-game »
+/// <item>jeu d'origine : celui d'arrivée de la 3e à la 6e génération (aucune ne connaît les jeux Game Boy) ; dès la 7e (sauf
+/// Let's Go), le jeu Game Boy d'où vient le Pokémon s'il est connu exactement (<see cref="PokemonOrigins.ArrivalVersion"/>,
+/// choix de l'utilisateur, 2026-12-11), lieu « Échange in-game »
 /// (<see cref="TradeLocation"/>), niveau de rencontre : le niveau actuel, Poké Ball (de Hisui dans Légendes Arceus).</item>
 /// </list>
 /// Le Pokémon est d'abord bâti au format de la 3e génération, où nature, sexe, chromatique et lettre de Zarbi viennent
@@ -38,9 +40,10 @@ public static class Gen2Transfer
 
     /// <summary>
     /// Le Pokémon au format du jeu de <paramref name="to"/> (3e à 7e génération) ; null si PKHeX refuse la dernière étape
-    /// (<paramref name="result"/> : une espèce absente de Let's Go, IncompatibleSpecies).
+    /// (<paramref name="result"/> : une espèce absente de Let's Go, IncompatibleSpecies). <paramref name="origin"/> : le jeu
+    /// Game Boy d'où il vient (Any : inconnu).
     /// </summary>
-    public static PKM? Convert(PK2 pk, SaveFile to, out EntityConverterResult result)
+    public static PKM? Convert(PK2 pk, SaveFile to, out EntityConverterResult result, GameVersion origin = GameVersion.Any)
     {
         var pk3 = new PK3
         {
@@ -51,13 +54,13 @@ public static class Gen2Transfer
             PID = FindPid(pk),
         };
         pk3.SetIVs([Iv(pk.IV_HP), Iv(pk.IV_ATK), Iv(pk.IV_DEF), Iv(pk.IV_SPE), Iv(pk.IV_SPA), Iv(pk.IV_SPD)]);
-        Arrive(pk, pk3, to);
+        Arrive(pk, pk3, to, origin);
         result = EntityConverterResult.Success;
         if (to.Generation == 3)
             return pk3;
         var arrived = EntityConverter.ConvertToType(pk3, to.PKMType, out result);
         if (arrived is not null)
-            Arrive(pk, arrived, to);
+            Arrive(pk, arrived, to, origin);
         return arrived;
     }
 
@@ -65,10 +68,10 @@ public static class Gen2Transfer
     /// Ce que le Pokémon arrivé (<paramref name="arrived"/>, au format de la 3G ou du jeu d'arrivée) garde de celui de la 2G
     /// et son origine : langue, noms, jeu, lieu et niveau de rencontre, Poké Ball, talent, attaques.
     /// </summary>
-    private static void Arrive(PK2 pk, PKM arrived, SaveFile to)
+    private static void Arrive(PK2 pk, PKM arrived, SaveFile to, GameVersion origin)
     {
         arrived.Language = LanguageOf(pk, to);
-        arrived.Version = GenerationTransfer.LearnVersion(to);
+        arrived.Version = PokemonOrigins.ArrivalVersion(arrived, to, origin);
         arrived.OriginalTrainerName = pk.OriginalTrainerName == GameBoyTradeTrainer ? TradeTrainerName : TargetText(arrived, pk.OriginalTrainerName);
         arrived.OriginalTrainerGender = pk.OriginalTrainerGender;
         // Le Parc des Amis, Poké Fret et Poké Transporter remettent le bonheur à la valeur de base de l'espèce : celui de la 2G reste.
@@ -85,8 +88,8 @@ public static class Gen2Transfer
         // Sans cette marque, un Mew de la 3e génération ou des suivantes n'obéit pas (comme ceux distribués lors d'événements).
         arrived.FatefulEncounter = pk.Species == Mew;
         // Dès la 6e génération, le pays et la région de la console du jeu d'arrivée (PKHeX en met d'autres).
-        if (arrived is IRegionOrigin origin && to is IRegionOrigin console)
-            console.CopyRegionOrigin(origin);
+        if (arrived is IRegionOrigin region && to is IRegionOrigin console)
+            console.CopyRegionOrigin(region);
         var abilities = (IPersonalAbility12)arrived.PersonalInfo;
         arrived.RefreshAbility(abilities.Ability1 != abilities.Ability2 ? AbilityBit(arrived) : 0);
 

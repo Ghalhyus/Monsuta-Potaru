@@ -80,6 +80,7 @@ builder.Services.AddScoped<RibbonService>(); // « Défis » → « Rubans »
 builder.Services.AddScoped<StatisticsService>(); // page « Statistiques »
 builder.Services.AddScoped<WalletState>();
 builder.Services.AddScoped<SaveSession>();
+builder.Services.AddScoped<PokemonOriginService>(); // vrai jeu d'origine des Pokémon de 1re et 2e génération (fiche)
 builder.Services.AddScoped<SyncService>();
 builder.Services.AddScoped<PlayerService>();
 builder.Services.AddScoped<FriendService>();
@@ -127,6 +128,7 @@ using (var scope = app.Services.CreateScope())
     await PokemonFingerprint.FillAsync(db); // empreinte (doublons) des Pokémon plus anciens
     await StoredSaveService.FillGameNamesAsync(db, scope.ServiceProvider.GetRequiredService<PokemonInfo>()); // Vert Feuille notées Rouge Feu
     await StoredSaveService.FillMoneyAsync(db); // argent et PCo des sauvegardes enregistrées avant ces colonnes
+    await PokemonOrigins.FillAsync(db); // jeu d'origine des Pokémon des sauvegardes de 1re et 2e génération stockées avant cette mémoire
 }
 PokemonSprites.Load(app.Environment.WebRootPath); // images des Pokémon et de leurs formes
 ParkHabitats.Load(app.Environment.WebRootPath); // types de cases des cartes du parc

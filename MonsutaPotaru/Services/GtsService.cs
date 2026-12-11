@@ -319,7 +319,8 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == userId);
         if (save is null || !StoredSaveService.TryRead(save.Data, save.FileName, out var sav))
             return new(false, "Cette sauvegarde n'existe plus.");
-        if (SaveSession.PrepareFor(sav, pk.Clone(), out var error) is not { } converted)
+        // Vrai jeu d'un Pokémon de la 1re ou de la 2e génération, noté dès la 7e (PokemonOrigins).
+        if (SaveSession.PrepareFor(sav, pk.Clone(), out var error, await PokemonOrigins.OfAsync(db, pk)) is not { } converted)
             return new(false, $"{name} ne peut pas aller dans « {Label(save)} » : {error}");
         if (FreeBoxSlot(sav) is not { } slot)
             return new(false, $"Les boîtes de « {Label(save)} » sont pleines.");
@@ -330,6 +331,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
             await storedSaves.ApplyServerVersionAsync(db, save, sav, data, m => m.GtsChanged = true, now);
+            await PokemonOrigins.RecordArrivalsAsync(db, [(PokemonFingerprint.Of(pk), converted)], now);
             db.GtsPokemon.Remove(row);
             if (!await TrySaveAsync(db))
                 return new(false, "Cette sauvegarde ou ce Pokémon vient de changer ailleurs (autre onglet ?) : recommence.");

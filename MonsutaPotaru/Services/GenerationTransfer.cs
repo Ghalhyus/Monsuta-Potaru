@@ -12,12 +12,12 @@ namespace MonsutaPotaru.Services;
 /// Pris en charge pour l'instant (<see cref="Routes"/>) : la 1re génération (Rouge, Bleu, Vert, Jaune) vers la 2e (Or,
 /// Argent, Cristal), comme par le Time Capsule (conversion de PKHeX : objet tenu tiré du taux de capture, attaques
 /// gardées ; pas entre cartouches japonaises et non japonaises, ni vers Or / Argent coréens), et vers la 3e à la 9e (Let's Go compris ; règles
-/// de HOME dès la 8e ; Écarlate / Violet seulement en 9e), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, dont le site n'imite pas Poké Transporter) : le Time Capsule puis les règles de la 2e, sans objet (<see cref="FromGen1"/>) ; la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis /
+/// de HOME dès la 8e ; Écarlate / Violet seulement en 9e), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, dont le site n'imite de Poké Transporter que le jeu d'origine noté : <see cref="PokemonOrigins"/>) : le Time Capsule puis les règles de la 2e, sans objet (<see cref="FromGen1"/>) ; la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis /
 /// Saphir, Émeraude, Rouge Feu / Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box), vers la 4e (Diamant / Perle,
 /// Platine, HeartGold / SoulSilver), vers la 5e (Noire / Blanche, Noire 2 / Blanche 2), vers la 6e (X / Y, Rubis Oméga /
 /// Saphir Alpha), vers la 7e (Soleil / Lune / Ultra ; Let's Go, espèces de Kanto seulement), vers la 8e (Épée /
 /// Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus, traceur HOME) et vers Écarlate / Violet (de même),
-/// qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7G et après, dont l'utilisateur a choisi de garder les règles du site) : conversion du site
+/// qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7G et après, dont l'utilisateur a choisi de garder les règles du site, hormis le jeu d'origine noté) : conversion du site
 /// (<see cref="Gen2Transfer"/>, PKHeX ne la fait pas), objet tenu traduit ou rendu au sac, toutes les attaques gardées
 /// (sauf celles que le jeu n'a plus, dès la 8e) ; la 3e génération (Rubis / Saphir, Émeraude, Rouge Feu / Vert
 /// Feuille) vers la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), comme par le Parc des Amis : objet tenu gardé,
@@ -230,12 +230,13 @@ public static class GenerationTransfer
     /// fait comme le Time Capsule, refusée comme lui entre une cartouche japonaise et une non japonaise, et vers Or / Argent
     /// coréens (IncompatibleLanguageGB, d'après <see cref="TradeFamily"/>). Un autre Pokémon de la 1re ou de la 2e génération
     /// vers le format de la 3e n'est jamais confié à PKHeX (26.10.18), qui ne rend alors jamais la main : refusé
-    /// (NoTransferRoute).
+    /// (NoTransferRoute). <paramref name="origin"/> : le jeu Game Boy d'où vient le Pokémon de la 1re ou de la 2e génération
+    /// (<see cref="PokemonOrigins"/> ; Any s'il est inconnu), noté dans le Pokémon dès la 7e génération.
     /// </summary>
-    public static PKM? Convert(PKM pk, SaveFile to, out EntityConverterResult result)
+    public static PKM? Convert(PKM pk, SaveFile to, out EntityConverterResult result, GameVersion origin = GameVersion.Any)
     {
         if (pk is PK1 pk1 && Leads(pk.Context, to))
-            return FromGen1(pk1, to, out result);
+            return FromGen1(pk1, to, out result, origin);
         if (pk is PK2 pk2 && Leads(pk.Context, to))
         {
             result = pk2 switch
@@ -244,7 +245,7 @@ public static class GenerationTransfer
                 { IsEgg: true } => EntityConverterResult.NoTransferRoute,
                 _ => EntityConverterResult.Success,
             };
-            return result == EntityConverterResult.Success ? Gen2Transfer.Convert(pk2, to, out result) : null;
+            return result == EntityConverterResult.Success ? Gen2Transfer.Convert(pk2, to, out result, origin) : null;
         }
         if (pk is not GBPKM || to.PKMType != typeof(PK3))
             return EntityConverter.ConvertToType(pk, to.PKMType, out result);
@@ -255,16 +256,16 @@ public static class GenerationTransfer
     /// <summary>
     /// Un Pokémon de la 1re génération vers la 2e : la conversion de PKHeX, qui fait comme le Time Capsule (refusée comme
     /// lui entre une cartouche japonaise et une non japonaise, et vers Or / Argent coréens). Vers la 3e à la 9e
-    /// (Let's Go compris), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, que le site n'imite pas) (choix de l'utilisateur, 2026-12-11) : le Time Capsule d'abord, puis les règles du site depuis la 2e
+    /// (Let's Go compris), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, que le site n'imite que pour le jeu d'origine noté) (choix de l'utilisateur, 2026-12-11) : le Time Capsule d'abord, puis les règles du site depuis la 2e
     /// (<see cref="Gen2Transfer"/>), sans l'objet que le Time Capsule tire du taux de capture (en 1G, il ne tenait rien).
     /// </summary>
-    private static PKM? FromGen1(PK1 pk, SaveFile to, out EntityConverterResult result)
+    private static PKM? FromGen1(PK1 pk, SaveFile to, out EntityConverterResult result, GameVersion origin)
     {
         if (to.Generation > 2)
         {
             var timeCapsule = pk.ConvertToPK2();
             timeCapsule.HeldItem = 0;
-            return Gen2Transfer.Convert(timeCapsule, to, out result);
+            return Gen2Transfer.Convert(timeCapsule, to, out result, origin);
         }
         if (!TradeFamily.Of(pk).CanTradeWith(TradeFamily.Of(to)))
         {

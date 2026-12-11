@@ -246,6 +246,7 @@ public sealed class Gen1TransferTests
         var target = SwitchSaves.Old(targetFile);
         var session = OpenPair(SwitchSaves.Old(file), target);
         var source = session.Save!;
+        var game = SaveVersion.GameBoyGame(source); // avant les départs : il dépend des espèces du dresseur
         var moving = new List<PK1>();
         for (var box = 0; box < source.BoxCount; box++)
         for (var slot = 0; slot < source.BoxSlotCount; slot++)
@@ -280,7 +281,9 @@ public sealed class Gen1TransferTests
             Assert.NotEqual(4, to.AbilityNumber); // jamais le talent caché (dès la 5G)
             if (to is IRegionOrigin origin && target is IRegionOrigin console) // dès la 6G : pays et région de la console d'arrivée
                 Assert.Equal((console.Country, console.Region, console.ConsoleRegion), (origin.Country, origin.Region, origin.ConsoleRegion));
-            Assert.Equal(GenerationTransfer.LearnVersion(target), to.Version); // Rubis / Saphir ne dit pas lequel : Émeraude
+            // Jusqu'à la 6G, le jeu d'arrivée (Rubis / Saphir ne dit pas lequel : Émeraude) ; dès la 7G, celui d'où part le
+            // Pokémon, comme Poké Transporter (PokemonOrigins).
+            Assert.Equal(to.Format >= 7 ? game : GenerationTransfer.LearnVersion(target), to.Version);
         }
         Assert.All(session.Target.Transfers, t => Assert.Equal(0, t.ReturnedItem));
         if (file == "bleu.sav")

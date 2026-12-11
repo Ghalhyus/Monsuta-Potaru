@@ -231,7 +231,7 @@ public sealed partial class SaveSession
             returnedItem = SaveBag.HeldItem(pk);
             moving.HeldItem = 0;
         }
-        if (PrepareFor(Target.Save, moving, transfer: true, out error) is not { } converted)
+        if (PrepareFor(Target.Save, moving, transfer: true, TransferOrigin(pk), out error) is not { } converted)
             return null;
         if (returnedItem != 0 && BagProblem(returnedItem) is { } full)
         {
@@ -239,6 +239,17 @@ public sealed partial class SaveSession
             return null;
         }
         return converted;
+    }
+
+    /// <summary>
+    /// Jeu d'origine d'un Pokémon de la sauvegarde ouverte : celui que le site connaît (<see cref="Origins"/>), sinon, pour
+    /// une sauvegarde de la 1re ou de la 2e génération, son jeu (<see cref="GameBoyOrigin"/>).
+    /// </summary>
+    private GameVersion TransferOrigin(PKM pk)
+    {
+        if (OriginOf(pk) is not GameVersion.Any and var known)
+            return known;
+        return GameBoyOrigin?.Version ?? GameVersion.Any;
     }
 
     /// <summary>Pourquoi cet objet ne peut pas retourner dans le sac de la sauvegarde ouverte, ou null s'il le peut.</summary>

@@ -10,6 +10,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 - `BankPokemon.Gender` et `HeldItem` : voir `images.md`.
 - `StoredSave.Money` et `BattlePoints` (argent et PCo des sauvegardes stockées) : même chemin (`FillMoneyAsync`, repère :
   `Money` null), voir `inventaire.md`.
+- Table `PokemonOrigins` (vrai jeu d'origine des Pokémon de 1G et 2G, « Transfert : règles en bref ») : remplie à chaque
+  enregistrement d'une sauvegarde de 1G ou 2G, et au démarrage pour celles déjà stockées (`PokemonOrigins.FillAsync`,
+  sans repère : une origine déjà connue ne change pas).
 
 ## Tri
 - `?tri=` / `?ordre=` (sens réel, `asc` / `desc`), sinon le tri par défaut du compte (« Préférences », voir `comptes.md`).
@@ -474,7 +477,7 @@ Argent coréens ; « sans retour » pour l'instant), et vers la **3e** (Rubis, S
 la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e**
 (X, Y, Rubis Oméga, Saphir Alpha), la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go, attaques que l'espèce
 y apprend), la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus : règles de HOME, espèces
-absentes grisées) et **Écarlate / Violet** (de même), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, que le site n'imite pas) : le Time Capsule puis les mêmes règles que depuis la 2e, sans objet tenu, dresseur « TRAINER »
+absentes grisées) et **Écarlate / Violet** (de même), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, que le site n'imite que pour le jeu d'origine noté, voir plus bas) : le Time Capsule puis les mêmes règles que depuis la 2e, sans objet tenu, dresseur « TRAINER »
 pour un Pokémon d'échange in-game ; depuis la **2e génération** (Or,
 Argent, Cristal) vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), la **4e** (Diamant, Perle,
 Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e** (X, Y, Rubis Oméga, Saphir
@@ -525,6 +528,43 @@ au retrait du stockage interne, à la GTS et à l'Échange interne pour ces pair
 Pokémon). Les autres paires de générations gardent la conversion de PKHeX seule, jusqu'à leur tour. Détails :
 « « Transfert » : transfert entre générations ».
 
+**Vrai jeu d'origine des Pokémon de la 1re et de la 2e génération** (2026-12-11, bug signalé par l'utilisateur : un
+Pokémon de Rouge transféré prenait le jeu d'arrivée) :
+- **Jeu d'une sauvegarde Game Boy** (`SaveVersion.GameBoyGame`) : PKHeX ne distingue pas Rouge et Bleu, ni Or et Argent
+  (même sauvegarde ; lue par son contenu, comme sur le site, PKHeX ignore le nom du fichier : `rouge.sav` → « RB »).
+  Jaune et Cristal sont reconnus. D'abord **le nom du fichier** (choix de l'utilisateur, 2026-12-11), dans les langues
+  des titres officiels, sans accents et en minuscules : anglais, français (« Version Bleue »), allemand (« Rote
+  Edition »), espagnol (« Edición Roja »), italien (« Versione Rossa »), japonais (rōmaji « aka », « midori », « ao »,
+  « kin », « gin » ; kanji 赤 緑 青 金 銀, cherchés partout dans le nom) et coréen (금, 은). Un mot entier compte (« or »
+  de « Version Or », pas de « original ») ; un nom qui cite deux jeux (« rouge-bleu ») ne compte pas. Vert et Bleu
+  japonais seulement sur une cartouche japonaise (« Bleu » y est le Bleu japonais, « BU »). Nom du fichier : celui de la
+  sauvegarde stockée (`StoredSave.FileName`, celui de l'envoi). Puis les **exclusivités du dresseur**, à la majorité
+  (Pokémon de la boîte et de l'équipe à son nom et son ID, œufs exclus ; familles d'après les tables de rencontres de
+  PKHeX, `Encounters1.SlotsRD/GN`, `Encounters2.SlotsGD/SI`). Égalité ou aucun indice : la version de groupe reste
+  (« Rouge / Bleu »). Cartouche japonaise de 1G : le nom seul, pas les exclusivités (le Bleu japonais en a d'autres). Le Bleu
+  occidental est « GN » pour PKHeX (même valeur que le Vert japonais) : nommé « Bleu », ou « Vert » pour une cartouche
+  japonaise (`PokemonOrigins.GameName`). Pièges : un Pokémon d'exclusivité reçu en œuf d'un parent échangé (2G) ou
+  venu d'une autre cartouche au même nom et même ID fausse le compte. `argent.sav` de l'utilisateur sort **Or** sans son nom
+  (Sabelette et Ursaring de David, propres à Or), **Argent** avec : le nom passe avant. Le jeu est lu **à l'ouverture** de la sauvegarde (`SaveSession.GameBoyOrigin`) :
+  les Pokémon qui la quittent ne le changent pas.
+- **Écrit dans le Pokémon dès la 7G** (Soleil à Écarlate, pas Let's Go), comme Poké Transporter depuis la Console
+  virtuelle : `PokemonOrigins.ArrivalVersion`, appelé par `Gen2Transfer.Arrive` (`GenerationTransfer.Convert` reçoit
+  `origin`). Jeu inconnu ou de groupe : le jeu d'arrivée, comme avant. De la 2G à la 6G, le format ne le permet pas
+  (aucune case en 2G, 4 bits pour les jeux GBA en 3G, jeux inconnus de la 4G à la 6G).
+- **Retenu par le site** (`Data/PokemonOrigin`, table `PokemonOrigins`, une ligne par empreinte pour tout le serveur : le
+  souvenir suit le Pokémon chez un autre joueur, choix de l'utilisateur) : à chaque enregistrement d'une sauvegarde de 1G
+  ou 2G (`StoredSaveService` : envoi, mise à jour, écriture par le serveur), le jeu de la sauvegarde pour chacun de ses
+  Pokémon encore inconnus (une origine de groupe devient exacte si une sauvegarde du même groupe la précise ; une origine
+  exacte ne change jamais) ; à chaque arrivée dans un autre format (`BankService.CommitAsync` : transferts et retraits ;
+  `GtsService.RetrieveAsync`), sous l'empreinte du Pokémon arrivé (`RecordArrivalsAsync`, SQL `INSERT … ON CONFLICT`
+  dans la transaction de l'appelant : deux validations simultanées ne se gênent pas). Les échanges (Échange interne,
+  entre amis, GTS) ne vont que de Game Boy à Game Boy : l'empreinte ne change pas. `BankService.OpenAsync` charge les
+  origines du compte (`SaveSession.Origins`) pour le retrait du stockage interne vers la 7G et après.
+- **Fiche** : la case « Jeu d'origine » montre le jeu retenu s'il y en a un (`PokemonCard`, `PokemonOriginService`,
+  `PokemonView.Fingerprint`), sinon celui du Pokémon. Un Pokémon de 1G ou 2G déposé au stockage interne avant le
+  2026-12-11 dont la sauvegarde n'est plus stockée n'a pas de souvenir. Le nom des sauvegardes dans « Mes sauvegardes »
+  ne change pas (« Rouge / Bleu »). Tests : `PokemonOriginTests`.
+
 ## Fiche d'un Pokémon : règles en bref
 
 Ajouté le 2026-12-05. `Shared/PokemonCard.razor`, la même fiche sur toutes les pages (« Ma collection », « Dépôt /
@@ -533,7 +573,8 @@ Retrait », « Mes groupes », Parc, living dex, rubans), données lues par `Ser
 tous les rubans portés, la même fiche pour un visiteur (seul l'ID du dresseur reste caché).
 
 - **Trois onglets** sous le nom et le sprite : « Générale » (ouvert d'abord : nature, talent, objet, dresseur, jeu
-  d'origine, attaques), « Statistiques », « Rubans (N) ». L'onglet choisi reste quand la fiche passe à un autre Pokémon
+  d'origine — le vrai jeu retenu par le site pour un Pokémon venu de 1G ou 2G, voir « Transfert : règles en bref » —,
+  attaques), « Statistiques », « Rubans (N) ». L'onglet choisi reste quand la fiche passe à un autre Pokémon
   sans se fermer ; un œuf n'a pas d'onglets. Les onglets sont des `button[role=tab]` : un test qui compte les boutons
   d'action de la fiche les exclut (`BankPageTests.CardButtons`).
 - **Générale** (refaite le 2026-12-05, « plus jolie ») : types de l'espèce en pastilles sous son nom

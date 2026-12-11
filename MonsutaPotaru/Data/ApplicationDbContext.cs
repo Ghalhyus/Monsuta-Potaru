@@ -29,6 +29,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<GtsPokemon> GtsPokemon => Set<GtsPokemon>();
     public DbSet<SupervisionSnapshot> SupervisionSnapshots => Set<SupervisionSnapshot>(); // administration → « Supervision »
     public DbSet<SiteError> SiteErrors => Set<SiteError>(); // administration → « Supervision », onglet « Erreurs »
+    public DbSet<PokemonOrigin> PokemonOrigins => Set<PokemonOrigin>(); // vrai jeu d'origine des Pokémon de la 1re et la 2e génération
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -39,6 +40,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<ApplicationUser>(e => e.HasIndex(u => u.FriendCode).IsUnique());
         builder.Entity<SupervisionSnapshot>(e => e.HasKey(s => s.Day));
         builder.Entity<SiteError>(e => e.HasIndex(s => s.At));
+        builder.Entity<PokemonOrigin>(e => e.HasKey(o => o.Fingerprint));
 
         builder.Entity<Friendship>(e =>
         {

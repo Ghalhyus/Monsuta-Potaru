@@ -43,6 +43,23 @@ public sealed partial class SaveSession
     public List<PendingDeposit> Deposits { get; } = [];
     public List<PendingWithdrawal> Withdrawals { get; } = [];
 
+    /// <summary>
+    /// Jeu d'origine connu des Pokémon de la 1re et de la 2e génération du compte, par empreinte
+    /// (<see cref="PokemonOrigins.OfOwnerAsync"/>, chargé par <see cref="BankService.OpenAsync"/>) : un transfert vers la 7e
+    /// génération et suivantes l'écrit dans le Pokémon.
+    /// </summary>
+    public IReadOnlyDictionary<string, GameVersion> Origins { get; set; } = new Dictionary<string, GameVersion>();
+
+    /// <summary>
+    /// Jeu d'une sauvegarde de la 1re ou de la 2e génération (<see cref="SaveVersion.GameBoyGame"/>), lu à son ouverture :
+    /// les Pokémon qui la quittent ne le changent pas (il dépend des espèces du dresseur) ; null pour une autre sauvegarde.
+    /// </summary>
+    public (GameVersion Version, string Name)? GameBoyOrigin { get; private set; }
+
+    /// <summary>Jeu d'origine connu de ce Pokémon (<see cref="Origins"/>), Any sinon.</summary>
+    private GameVersion OriginOf(PKM pk) =>
+        pk is GBPKM && Origins.TryGetValue(PokemonFingerprint.Of(pk), out var origin) ? origin : GameVersion.Any;
+
     public bool IsLoaded => Save is not null || Minecraft is not null;
     public bool HasChanges => Deposits.Count > 0 || Withdrawals.Count > 0 || Target?.Transfers.Count > 0;
 
@@ -107,6 +124,7 @@ public sealed partial class SaveSession
     private void Opened(SaveFile? sav, CobblemonSave? world, byte[] data, string fileName)
     {
         Save = sav;
+        GameBoyOrigin = sav is SAV1 or SAV2 ? PokemonOrigins.GameOf(sav, fileName) : null;
         Minecraft = world;
         FileName = fileName;
         OriginalData = data;
@@ -336,20 +354,22 @@ public sealed partial class SaveSession
         return BankService.ToPkm(entry) is { } pk ? WithdrawalProblem(pk) : "Données illisibles.";
     }
 
-    private PKM? Prepare(PKM pk, out string error) => PrepareFor(Save!, pk, out error);
+    private PKM? Prepare(PKM pk, out string error) => PrepareFor(Save!, pk, transfer: false, OriginOf(pk), out error);
 
     /// <summary>
     /// Le Pokémon au format de <paramref name="sav"/> (converti au besoin), ou null avec la raison du refus : les règles d'un
-    /// retrait du stockage interne (aussi celles de la boîte de réception de la GTS).
+    /// retrait du stockage interne (aussi celles de la boîte de réception de la GTS). <paramref name="origin"/> : le jeu
+    /// Game Boy d'où vient un Pokémon de la 1re ou de la 2e génération (<see cref="PokemonOrigins"/>).
     /// </summary>
-    internal static PKM? PrepareFor(SaveFile sav, PKM pk, out string error) => PrepareFor(sav, pk, transfer: false, out error);
+    internal static PKM? PrepareFor(SaveFile sav, PKM pk, out string error, GameVersion origin = GameVersion.Any) =>
+        PrepareFor(sav, pk, transfer: false, origin, out error);
 
     /// <summary>
     /// Comme <see cref="PrepareFor(SaveFile, PKM, out string)"/> ; avec <paramref name="transfer"/> (page « Transfert »,
     /// sauvegarde vers sauvegarde), un Pokémon déjà au format du jeu suit aussi les règles de HOME
     /// (<see cref="GenerationTransfer.Finish"/> : attaques interdites retirées, traceur), sans toucher à l'original.
     /// </summary>
-    private static PKM? PrepareFor(SaveFile sav, PKM pk, bool transfer, out string error)
+    private static PKM? PrepareFor(SaveFile sav, PKM pk, bool transfer, GameVersion origin, out string error)
     {
         error = "";
         if (pk.Species > sav.MaxSpeciesID)
@@ -359,7 +379,7 @@ public sealed partial class SaveSession
             return null;
         }
 
-        var converted = pk.GetType() == sav.PKMType ? SameFormat(sav, pk, transfer) : Convert(sav, pk, out error);
+        var converted = pk.GetType() == sav.PKMType ? SameFormat(sav, pk, transfer) : Convert(sav, pk, origin, out error);
         if (converted is null)
             return null;
 
@@ -393,10 +413,10 @@ public sealed partial class SaveSession
     /// jeu (la conversion le perdrait) ; une Lettre de la 2e ou de la 3e génération : <see cref="GenerationTransfer.LostItemRefusal"/>.
     /// De la 2e génération vers la 3e, la conversion est celle du site (<see cref="Gen2Transfer"/>).
     /// </summary>
-    private static PKM? Convert(SaveFile sav, PKM pk, out string error)
+    private static PKM? Convert(SaveFile sav, PKM pk, GameVersion origin, out string error)
     {
         error = "";
-        var converted = GenerationTransfer.Convert(pk, sav, out var result);
+        var converted = GenerationTransfer.Convert(pk, sav, out var result, origin);
         if (converted is null || !result.IsSuccess)
         {
             error = ConversionRefusal(pk, sav, result);
