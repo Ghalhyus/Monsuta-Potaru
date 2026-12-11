@@ -12,7 +12,7 @@ namespace MonsutaPotaru.Tests;
 /// l'utilisateur) (choix de l'utilisateur, 2026-12-10) : conversion du
 /// site (<see cref="Gen2Transfer"/>), avertissement « Transfert impossible dans le vrai jeu ». Gardés : espèce,
 /// expérience, surnom, dresseur (ID secret 0), bonheur, Pokérus, attaques, chromatique, sexe, lettre de Zarbi ; IV = DV × 2
-/// + 1 ; EV à 0 ; nature = expérience modulo 25 ; talent au hasard ; objet traduit, sinon rendu au sac (Lettre et objets
+/// + 1 ; EV à 0 ; nature = expérience modulo 25 ; talent au hasard, fixé par les DV et le dresseur ; objet traduit, sinon rendu au sac (Lettre et objets
 /// sans équivalent refusés) ; œufs refusés, Pokémon coréens refusés en 3G. Vraie sauvegarde de l'utilisateur :
 /// <c>argent.sav</c> en départ (avec des Pokémon fabriqués) ; <c>rouge-feu.sav</c>, <c>vert-feuille.sav</c>,
 /// <c>rubis.sav</c>, <c>perle.sav</c>, <c>heartgold.sav</c>, <c>soulsilver.sav</c>, <c>noir.sav</c>, <c>noire-2.sav</c>,
@@ -333,9 +333,11 @@ public sealed class Gen2TransferTests
         const ushort hitmonchan = 107;
         var target = SwitchSaves.Old(file);
         var abilities = new HashSet<int>();
-        for (var i = 0; i < 40 && abilities.Count < 2; i++)
+        for (var dv = 0; dv < 16; dv++)
         {
-            var arrived = Arrived(Pokemon(hitmonchan), target);
+            var pk = Pokemon(hitmonchan);
+            pk.IV_DEF = dv;
+            var arrived = Arrived(pk, target);
             abilities.Add(arrived.Ability);
             Assert.Equal(arrived.Ability == (int)Ability.KeenEye ? 1 : 2, arrived.AbilityNumber); // d'après le PID, comme le jeu
         }
@@ -349,6 +351,42 @@ public sealed class Gen2TransferTests
         Assert.Equal(1, Arrived(female, target).Gender);
         var natured = Arrived(Pokemon(), target);
         Assert.Equal((int)(natured.EXP % 25), (int)natured.Nature);
+    }
+
+    [Theory]
+    [InlineData("heartgold.sav")]
+    [InlineData("noire-2.sav")]
+    [InlineData("epee.sav")]
+    public void TransferUndoneThenRedone_KeepsTheSameAbility(string file)
+    {
+        // Le talent ne se relance pas : annuler le transfert puis le refaire (ou valider plus tard) donne le même Pokémon.
+        const ushort hitmonchan = 107;
+        var session = OpenPair(Silver(), SwitchSaves.Old(file), Pokemon(hitmonchan));
+        var first = TransferFirst(session);
+        for (var i = 0; i < 20; i++)
+        {
+            Assert.True(session.UndoTransfer(Assert.Single(session.Target!.Transfers)));
+            var again = TransferFirst(session);
+            Assert.Equal((first.Ability, first.PID), (again.Ability, again.PID));
+        }
+    }
+
+    [Fact]
+    public void AbilityFromDvsAndTrainer_KeptWhenTheGen2PokemonGainsExperience()
+    {
+        // Gagner de l'expérience dans le jeu de la 2G change la nature (expérience modulo 25), pas le talent.
+        const ushort hitmonchan = 107;
+        var target = HeartGold();
+        for (var dv = 0; dv < 16; dv++)
+        {
+            var pk = Pokemon(hitmonchan);
+            pk.IV_DEF = dv;
+            var before = Arrived(pk, target);
+            pk.EXP += 7;
+            var after = Arrived(pk, target);
+            Assert.Equal((int)(pk.EXP % 25), (int)after.Nature);
+            Assert.Equal(before.Ability, after.Ability);
+        }
     }
 
     // ---------- Objet tenu ----------

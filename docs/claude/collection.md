@@ -181,7 +181,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   le sens inverse plus tard) ; sources Or, Argent, Cristal ; cibles Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille (ni
   Colosseum, ni XD, ni Pokémon Box). **Aucun vrai jeu** (les jeux Game Boy n'échangent pas avec la GBA) : comme Let's Go,
   avertissement, illégal pour PKHeX. Choix de l'utilisateur (formulaire) : **IV tirés des DV** (DV × 2 + 1), **EV à 0**,
-  **nature = expérience modulo 25** et talent au hasard, **toutes les attaques gardées**, objet traduit sinon rendu au
+  **nature = expérience modulo 25** et talent au hasard (fixé par les DV et l'ID du dresseur depuis le 2026-12-11 :
+  annuler puis refaire le transfert le relançait), **toutes les attaques gardées**, objet traduit sinon rendu au
   sac (Lettre et objets sans équivalent refusés), Pokémon coréens refusés (japonais acceptés), partout (page, retrait,
   échanges) ; jeu d'origine = jeu d'arrivée, lieu « Échange in-game », niveau de rencontre = niveau actuel, Poké Ball.
   2G → 3G commité le 2026-12-10, puis 2G → 4G (même jour) : Diamant, Perle, Platine, HeartGold, SoulSilver, mêmes règles
@@ -246,7 +247,12 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   le dresseur, sinon il deviendrait chromatique en 6G). Test : `Gen2TransferTests.GameBoyPokemon_TowardGen3_AnswerWithoutHanging` (délai de 10 s).
   Règles de `Gen2Transfer.Convert` : voir l'historique plus haut ; **PID** tiré au hasard jusqu'à donner la nature, le
   sexe (`EntityGender.GetFromPIDAndRatio`), le chromatique (dresseur de la 2G, ID secret 0) et la lettre de Zarbi
-  (`EntityPID.GetUnownForm3`) ; talent selon le bit 0 du PID si l'espèce en a deux ; Mew marqué « rencontre fatidique »
+  (`EntityPID.GetUnownForm3`) ; talent selon le bit 0 du PID (bit 16 dès la 5G) si l'espèce en a deux. **Hasard fixé**
+  (`PidRandom`, SplitMix64 semé par l'ID du dresseur et les DV, qui ne changent jamais) : le talent (premier ou second,
+  bits 0 et 16 du PID imposés, sauf Zarbi qui n'en a qu'un et dont la lettre n'en laisserait que des paires) est tiré une
+  fois pour toutes ; annuler puis refaire le transfert redonne le même PID, gagner de l'expérience dans le jeu de la 2G
+  change la nature, pas le talent (tests `TransferUndoneThenRedone_KeepsTheSameAbility`,
+  `AbilityFromDvsAndTrainer_KeptWhenTheGen2PokemonGainsExperience`). Jamais `RandomNumberGenerator` ni `Random` ici ; Mew marqué « rencontre fatidique »
   (sinon il n'obéit pas dès la 3G). **Langue** : ni une sauvegarde de 2G, ni une de 3G (lue par PKHeX depuis ses octets), ni
   un PK2 ne disent la leur : japonaise ou coréenne pour une cartouche japonaise ou coréenne, sinon celle du nom de l'espèce si le Pokémon porte
   celui d'une autre langue (« CYNDAQUIL »), sinon la plus fréquente parmi les Pokémon du jeu d'arrivée (ni japonaise ni
@@ -427,7 +433,7 @@ l'espèce y apprend, objet rendu au sac) et la **8e** (Épée, Bouclier, Diamant
 Arceus : en plus, comme par HOME, traceur HOME, espèces absentes du jeu grisées, attaques que le jeu n'a plus oubliées)
 et **Écarlate / Violet** (de même), qu'aucun vrai jeu ne fait sauf la Console virtuelle vers la 7e et après, que le site
 n'imite pas (conversion du site, illégal pour PKHeX, la confirmation le
-dit : IV tirés des DV, EV à 0, nature d'après l'expérience, talent au hasard, toutes les attaques gardées, CS comprises,
+dit : IV tirés des DV, EV à 0, nature d'après l'expérience, talent au hasard mais toujours le même pour un Pokémon, toutes les attaques gardées, CS comprises,
 objet traduit ou rendu au sac, Lettre refusée, Pokémon coréens refusés en 3G),
 depuis la **3e génération**
 (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box) vers la **4e** (Diamant,

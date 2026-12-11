@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using PKHeX.Core;
 
 namespace MonsutaPotaru.Services;
@@ -18,13 +17,14 @@ namespace MonsutaPotaru.Services;
 /// d'après Cristal, sinon garçon), bonheur, Pokérus, attaques et PP Plus (CS comprises), chromatique, sexe et lettre de
 /// Zarbi ;</item>
 /// <item>IV tirés des DV : DV × 2 + 1 (15 → 31), le Spécial pour l'Attaque Spéciale et la Défense Spéciale ;</item>
-/// <item>EV à 0 (comme Poké Transporter) ; nature = expérience modulo 25 (règle de Poké Transporter) ; talent au hasard
-/// entre les deux de l'espèce dans le jeu d'arrivée ;</item>
+/// <item>EV à 0 (comme Poké Transporter) ; nature = expérience modulo 25 (règle de Poké Transporter) ; talent entre les
+/// deux de l'espèce dans le jeu d'arrivée, tiré des DV et de l'ID du dresseur (toujours le même pour un Pokémon :
+/// <see cref="FindPid"/>) ;</item>
 /// <item>jeu d'origine : celui d'arrivée (aucune de ces générations ne connaît les jeux Game Boy), lieu « Échange in-game »
 /// (<see cref="TradeLocation"/>), niveau de rencontre : le niveau actuel, Poké Ball (de Hisui dans Légendes Arceus).</item>
 /// </list>
 /// Le Pokémon est d'abord bâti au format de la 3e génération, où nature, sexe, chromatique et lettre de Zarbi viennent
-/// tous du PID : il est tiré au hasard jusqu'à les donner tous (<see cref="FindPid"/>). Vers la 4e génération et les
+/// tous du PID, avec le talent : il est tiré au hasard jusqu'à les donner tous (<see cref="FindPid"/>). Vers la 4e génération et les
 /// suivantes, PKHeX le convertit ensuite comme par le Parc des Amis (puis Poké Fret, Poké Transporter, Pokémon Bank, HOME), puis l'origine, le bonheur, les noms, le talent
 /// et les attaques sont refaits (<see cref="Arrive"/> : ces transferts notent leur propre lieu, remettent le bonheur à la
 /// valeur de base de l'espèce et retirent les CS). L'objet tenu est posé par <see cref="GenerationTransfer.Complete"/>.
@@ -182,31 +182,60 @@ public static class Gen2Transfer
 
     /// <summary>
     /// Un PID qui donne la nature (expérience modulo 25), le sexe, le chromatique (pour le dresseur de la 2G, ID secret 0) et
-    /// la lettre de Zarbi du Pokémon de la 2e génération.
+    /// la lettre de Zarbi du Pokémon de la 2e génération, et son talent (<see cref="HasAbility"/>). Tiré d'un hasard fixé
+    /// par les DV et l'ID du dresseur, qui ne changent jamais (<see cref="PidRandom"/>) : annuler puis refaire le transfert
+    /// redonne le même Pokémon, sans relancer le talent ; gagner de l'expérience dans le jeu de la 2G change la nature, pas le
+    /// talent (premier ou second de l'espèce, gardé à l'évolution comme dans les jeux).
     /// </summary>
     private static uint FindPid(PK2 pk)
     {
+        var random = new PidRandom((ulong)pk.TID16 << 16 | pk.DV16);
+        var ability = (uint)(random.Next() >> 63);
         var nature = pk.EXP % 25;
         var ratio = PersonalTable.E[pk.Species].Gender;
         for (var i = 0; i < MaxTries; i++)
         {
-            var pid = RandomPid(pk.IsShiny, pk.TID16);
+            var pid = NextPid(random, pk.IsShiny, pk.TID16);
             if (pid % 25 == nature && ShinyAsIn(pid, pk) && EntityGender.GetFromPIDAndRatio(pid, ratio) == pk.Gender
-                && (pk.Species != Unown || EntityPID.GetUnownForm3(pid) == pk.Form))
+                && (pk.Species == Unown ? EntityPID.GetUnownForm3(pid) == pk.Form : HasAbility(pid, ability)))
                 return pid;
         }
         throw new InvalidOperationException($"Aucun PID trouvé pour l'espèce n°{pk.Species}.");
     }
 
-    /// <summary>Un PID au hasard ; chromatique pour le dresseur <paramref name="tid"/> (ID secret 0) si <paramref name="shiny"/>.</summary>
-    private static uint RandomPid(bool shiny, ushort tid)
+    /// <summary>
+    /// Le PID donne ce talent (0 : le premier, 1 : le second) dans toutes les générations : son bit 0 jusqu'à la 4e, son bit
+    /// 16 dès la 5e (<see cref="AbilityBit"/>). Zarbi n'en a qu'un, et sa lettre ne laisserait que des lettres paires.
+    /// </summary>
+    private static bool HasAbility(uint pid, uint ability) => (pid & 1) == ability && (pid >> 16 & 1) == ability;
+
+    /// <summary>Le PID suivant ; chromatique pour le dresseur <paramref name="tid"/> (ID secret 0) si <paramref name="shiny"/>.</summary>
+    private static uint NextPid(PidRandom random, bool shiny, ushort tid)
     {
-        var pid = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(sizeof(uint)));
+        var next = random.Next();
+        var pid = (uint)next;
         if (!shiny)
             return pid;
         var low = pid & 0xFFFF;
-        var high = (tid ^ low ^ (uint)RandomNumberGenerator.GetInt32(8)) & 0xFFFF;
+        var high = (tid ^ low ^ (uint)(next >> 32 & 7)) & 0xFFFF;
         return high << 16 | low;
+    }
+
+    /// <summary>
+    /// Suite de nombres au hasard fixée par sa graine (SplitMix64 : la même sur toutes les versions de .NET, contrairement à
+    /// <see cref="Random"/>).
+    /// </summary>
+    private sealed class PidRandom(ulong seed)
+    {
+        private ulong state = seed;
+
+        public ulong Next()
+        {
+            var z = state += 0x9E3779B97F4A7C15;
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EB;
+            return z ^ (z >> 31);
+        }
     }
 
     /// <summary>
