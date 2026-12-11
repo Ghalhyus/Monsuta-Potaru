@@ -9,7 +9,9 @@ namespace MonsutaPotaru.Services;
 /// sans lequel PKHeX juge illégal un Pokémon venu d'un autre jeu. Le dresseur actuel (celui de la sauvegarde d'arrivée)
 /// est noté par PKHeX quand le Pokémon est rangé dans la sauvegarde (<c>SetBoxSlotAtIndex</c>, réglages par défaut).
 /// <para>
-/// Pris en charge pour l'instant (<see cref="Routes"/>) : la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis /
+/// Pris en charge pour l'instant (<see cref="Routes"/>) : la 1re génération (Rouge, Bleu, Vert, Jaune) vers la 2e (Or,
+/// Argent, Cristal), comme par le Time Capsule (conversion de PKHeX : objet tenu tiré du taux de capture, attaques
+/// gardées ; pas entre cartouches japonaises et non japonaises, ni vers Or / Argent coréens) ; la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis /
 /// Saphir, Émeraude, Rouge Feu / Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box), vers la 4e (Diamant / Perle,
 /// Platine, HeartGold / SoulSilver), vers la 5e (Noire / Blanche, Noire 2 / Blanche 2), vers la 6e (X / Y, Rubis Oméga /
 /// Saphir Alpha), vers la 7e (Soleil / Lune / Ultra ; Let's Go, espèces de Kanto seulement), vers la 8e (Épée /
@@ -65,6 +67,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
+        [EntityContext.Gen1] = [EntityContext.Gen2],
         [EntityContext.Gen2] = [EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen3] = [EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
@@ -121,7 +124,14 @@ public static class GenerationTransfer
     /// Les Pokémon de <paramref name="from"/> peuvent être transférés directement vers <paramref name="to"/> : vers un autre
     /// format pris en charge, ou entre deux jeux principaux du même format.
     /// </summary>
-    public static bool CanTransfer(SaveFile from, SaveFile to) => !IsGameCube(from) && (Leads(from.Context, to) || SameFormat(from, to));
+    public static bool CanTransfer(SaveFile from, SaveFile to) =>
+        !IsGameCube(from) && ((Leads(from.Context, to) && !KoreanWithoutTimeCapsule(from, to)) || SameFormat(from, to));
+
+    /// <summary>
+    /// Or / Argent coréens n'ont pas de Time Capsule : aucun Pokémon de la 1re génération n'y va (choix de l'utilisateur,
+    /// 2026-12-11, comme le vrai jeu).
+    /// </summary>
+    private static bool KoreanWithoutTimeCapsule(SaveFile from, SaveFile to) => from is SAV1 && to is SAV2 { Korean: true };
 
     /// <summary>
     /// Les Pokémon de <paramref name="from"/> arrivent illégaux pour PKHeX dans <paramref name="to"/> : aucun vrai jeu ne
@@ -203,23 +213,31 @@ public static class GenerationTransfer
     }
 
     /// <summary>
-    /// Depuis la 2G vers une génération plus récente, toutes les attaques restent (choix de l'utilisateur, 2026-12-10), CS
+    /// Depuis la 1G vers la 2G, toutes les attaques restent, comme par le Time Capsule (la 2G les a toutes). Depuis la 2G
+    /// vers une génération plus récente, toutes les attaques restent aussi (choix de l'utilisateur, 2026-12-10), CS
     /// comprises, avec leurs PP Plus : jusqu'à la 7e, le jeu les a toutes ; dès la 8e, celles qu'il n'a plus (Poursuite
     /// dans Épée, retirée du jeu : <see cref="IsInGame"/>) partent, comme par HOME. Sauf vers Let's Go : comme depuis la
     /// 3G, celles que l'espèce y apprend.
     /// </summary>
     private static bool KeepsAllMoves(PKM original, SaveFile to) =>
-        original.Context == EntityContext.Gen2 && to.Generation > 2 && to.Context != EntityContext.Gen7b;
+        original.Context is EntityContext.Gen1 or EntityContext.Gen2 && to.Generation > original.Format && to.Context != EntityContext.Gen7b;
 
     /// <summary>
     /// Conversion au format de <paramref name="to"/> : celle de PKHeX, sauf un Pokémon de la 2e génération vers la 3e à la
     /// 7e (<see cref="Gen2Transfer"/>) ; un œuf y est refusé (NoTransferRoute), et un Pokémon coréen vers la 3G
-    /// (IncompatibleLanguageGB), aucun jeu de la 3G n'étant en coréen. Un autre Pokémon de la 1re ou de la 2e génération
+    /// (IncompatibleLanguageGB), aucun jeu de la 3G n'étant en coréen. De la 1re génération vers la 2e, celle de PKHeX, qui
+    /// fait comme le Time Capsule, refusée comme lui entre une cartouche japonaise et une non japonaise, et vers Or / Argent
+    /// coréens (IncompatibleLanguageGB, d'après <see cref="TradeFamily"/>). Un autre Pokémon de la 1re ou de la 2e génération
     /// vers le format de la 3e n'est jamais confié à PKHeX (26.10.18), qui ne rend alors jamais la main : refusé
     /// (NoTransferRoute).
     /// </summary>
     public static PKM? Convert(PKM pk, SaveFile to, out EntityConverterResult result)
     {
+        if (pk is PK1 && Leads(pk.Context, to) && !TradeFamily.Of(pk).CanTradeWith(TradeFamily.Of(to)))
+        {
+            result = EntityConverterResult.IncompatibleLanguageGB;
+            return null;
+        }
         if (pk is PK2 pk2 && Leads(pk.Context, to))
         {
             result = pk2 switch
@@ -368,6 +386,8 @@ public static class GenerationTransfer
 
     /// <summary>
     /// L'objet tenu par <paramref name="pk"/>, au numéro du jeu <paramref name="to"/> : le sien dans la même génération ;
+    /// de la 1re vers la 2e, celui que donne le Time Capsule d'après le taux de capture (Ronflex : Restes ; conversion de
+    /// PKHeX) ;
     /// depuis la 2e génération, son équivalent dans le jeu (<see cref="SaveBag.HeldItemFromGen2"/> : une CT devient celle
     /// qui apprend la même capacité, 0 s'il n'y en a pas) ; sinon celui de la 4e génération et suivantes (<see cref="SaveBag.HeldItem"/> : 200 est les Restes en 3e
     /// génération, 234 ensuite ; 0 pour une Lettre de la 3e génération, sans équivalent).
@@ -375,6 +395,7 @@ public static class GenerationTransfer
     public static int HeldItemIn(PKM pk, SaveFile to) => (pk.Format, to.Generation) switch
     {
         var (from, into) when from == into => pk.HeldItem,
+        (1, 2) => ((PK1)pk).ConvertToPK2().HeldItem,
         (2, _) => SaveBag.HeldItemFromGen2(pk, to),
         _ => SaveBag.HeldItem(pk),
     };

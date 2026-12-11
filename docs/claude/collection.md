@@ -206,7 +206,21 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   2026-12-10, puis 2G → 9G (même jour) : Écarlate, Violet (pas Légendes Z-A), mêmes règles que vers la 8G ; PKHeX donne
   le type Téracristal (le premier de l'espèce) et le niveau d'obéissance (celui de rencontre) ; Coupe reste (PKHeX ne la
   compte pas comme retirée d'Écarlate). Les 9 Pokémon des boîtes d'Argent y passent tous.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
+  Carte suivante (2026-12-11, « 1G ») : 1G → 2G d'abord (puis 1G → 3G, 4G… une génération cible à la fois, même cycle ;
+  le sens inverse plus tard) ; sources Rouge, Bleu, Vert, Jaune ; cibles Or, Argent, Cristal, **comme le vrai Time
+  Capsule** (choix de l'utilisateur, formulaire) : conversion de PKHeX (`EntityConverter`, PK1 → PK2), **objet tenu tiré
+  du taux de capture** (Ronflex, taux 25 : Restes ; 255, 190, 120 : Baie ; 45 : Baie Amère ; 150 : Baie Mystère ; 170 :
+  Ruban à Pois ; 180 : Morceau Brique ; 200 : CT09 ; 235 : CT43), annoncé dans la confirmation (« Tiendra : … », nom
+  de la fiche du Pokémon : un objet propre à la 2G n'a pas de numéro national) ; toutes les attaques gardées
+  (`KeepsAllMoves`) ; bonheur de base de l'espèce (70), pas de lieu de rencontre ; légal pour PKHeX (sonde : tous les
+  Pokémon de rouge.sav et bleu.sav, sauf les deux Mew de l'utilisateur, déjà illégaux au départ). **Refusé entre une
+  cartouche japonaise et une non japonaise** (grisé, `SaveSession.TimeCapsuleRegionRefusal`, d'après `TradeFamily`,
+  dans `GenerationTransfer.Convert` : aussi au retrait du stockage interne), et **Or / Argent coréens** jamais cible
+  (`CanTransfer` faux : la sauvegarde est encore dans la liste, PKHeX ne disant pas qu'elle est coréenne sans la lire,
+  mais son ouverture est refusée). Confirmation **avec « sans retour »** (choix de l'utilisateur) tant que 2G → 1G
+  n'existe pas dans « Transfert ». Pas de vérification que le Time Capsule est débloqué dans la partie.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen1 → Gen2 (Time Capsule ; pas
+  vers Or / Argent coréens : `KoreanWithoutTimeCapsule`) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
   sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
   sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
   PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
@@ -396,7 +410,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `CommitAsync` réécrit les deux sauvegardes dans la même transaction (`LoadForCommitAsync` : refus si l'une a changé),
   trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
   Dresseur » » ensuite.
-- Tests : `GenerationTransferTests`, `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+- Tests : `GenerationTransferTests`, `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -425,7 +439,10 @@ incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les 
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
 
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
-sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **2e génération** (Or,
+sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **1re génération**
+(Rouge, Bleu, Vert, Jaune) vers la **2e** (Or, Argent, Cristal), comme le vrai Time Capsule (objet tenu tiré du taux de
+capture, annoncé ; toutes les attaques gardées ; refusé entre cartouches japonaises et non japonaises, jamais vers Or /
+Argent coréens ; « sans retour » pour l'instant) ; depuis la **2e génération** (Or,
 Argent, Cristal) vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), la **4e** (Diamant, Perle,
 Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e** (X, Y, Rubis Oméga, Saphir
 Alpha), la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; et Let's Go, espèces de Kanto seulement, attaques que

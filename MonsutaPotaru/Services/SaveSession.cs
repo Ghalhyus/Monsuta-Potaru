@@ -424,12 +424,20 @@ public sealed partial class SaveSession
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pichu, Form: not 0, Context: EntityContext.Gen4 } => SpikyPichuRefusal,
         EntityConverterResult.IncompatibleForm => FormAbsentRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK2 { Korean: true } => KoreanRefusal,
+        EntityConverterResult.IncompatibleLanguageGB when pk is PK1 => TimeCapsuleRegionRefusal,
         EntityConverterResult.NoTransferRoute when pk.IsEgg => EggTransferRefusal,
         _ => $"Conversion {pk.Extension.ToUpperInvariant()} → {sav.BlankPKM.Extension.ToUpperInvariant()} impossible ({result}).",
     };
 
     /// <summary>Refus d'un Pokémon d'une cartouche coréenne (Or / Argent) vers la 3e génération, qui n'a aucun jeu en coréen.</summary>
     public const string KoreanRefusal = "Un Pokémon d'Or ou d'Argent coréen ne peut pas aller en 3e génération : aucun jeu de la 3G n'est en coréen.";
+
+    /// <summary>
+    /// Refus d'un Pokémon de la 1re génération vers la 2e entre une cartouche japonaise et une non japonaise, ou vers Or /
+    /// Argent coréens : le vrai Time Capsule ne le fait pas.
+    /// </summary>
+    public const string TimeCapsuleRegionRefusal =
+        "Le Time Capsule n'échange pas entre une cartouche japonaise et une non japonaise, ni avec Or ou Argent coréen : ce Pokémon ne peut pas y aller.";
 
     /// <summary>Refus d'une espèce que le jeu n'a pas (même si son numéro y existe).</summary>
     public const string SpeciesAbsentRefusal = "Cette espèce n'existe pas dans ce jeu.";

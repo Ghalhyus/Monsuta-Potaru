@@ -4,8 +4,8 @@
 @* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
    Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour (absent quand le chemin inverse existe :
    même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 2G → 3G à 9G).
-   Depuis la 2G, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé. Les boutons viennent
-   de la page. *@
+   Depuis la 2G, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé. De la 1G vers la 2G,
+   l'objet que le Time Capsule lui donne d'après son taux de capture : annoncé. Les boutons viennent de la page. *@
 
 <div class="card">
     <div class="card-body">
@@ -54,6 +54,9 @@
     /// <summary>De la 2G vers une génération plus récente (pas d'Or vers Cristal) : conversion du site, nature et talent tirés à l'arrivée.</summary>
     private bool FromGen2 => Source.Generation == 2 && Target.Save.Generation > 2;
 
+    /// <summary>De la 1G vers la 2G (Time Capsule) : l'objet tenu vient du taux de capture.</summary>
+    private bool FromGen1 => Source.Generation == 1 && Target.Save.Generation == 2;
+
     /// <summary>Pourquoi aucun vrai jeu ne fait ce transfert (voir <see cref="GenerationTransfer.ArrivesIllegal"/>).</summary>
     private string IllegalReason() => Target.Save switch
     {
@@ -95,15 +98,29 @@
             {
                 <div class="small">Objet rendu à ton sac : @Info.ItemName(transfer.ReturnedItem)</div>
             }
-            @if (arrived is not null && FromGen2)
-            {
-                <div class="small">Nature @Info.NatureName((byte)arrived.Nature), talent @Info.AbilityName(arrived.Ability) ; entraînement remis à zéro.</div>
-            }
-            else if (forgotten.Count == 0 && transfer.ReturnedItem == 0)
-            {
-                <div class="small text-muted">Arrive tel quel.</div>
-            }
+            @Arrival(arrived, forgotten.Count == 0 && transfer.ReturnedItem == 0)
         </li>
+    };
+
+    /// <summary>
+    /// Ce que le Pokémon reçoit à l'arrivée : nature et talent depuis la 2G, objet du Time Capsule depuis la 1G ; sinon
+    /// « Arrive tel quel » s'il ne perd rien (<paramref name="unchanged"/>).
+    /// </summary>
+    private RenderFragment Arrival(PKM? arrived, bool unchanged) => __builder =>
+    {
+        if (arrived is not null && FromGen2)
+        {
+            <div class="small">Nature @Info.NatureName((byte)arrived.Nature), talent @Info.AbilityName(arrived.Ability) ; entraînement remis à zéro.</div>
+        }
+        else if (arrived is { HeldItem: not 0 } && FromGen1)
+        {
+            @* Le nom de la fiche du Pokémon : un objet propre à la 2G (Ruban à Pois) n'a pas de numéro national. *@
+            <div class="small">Tiendra : @Info.Describe(arrived).HeldItem (d'après son taux de capture, comme le Time Capsule).</div>
+        }
+        else if (unchanged)
+        {
+            <div class="small text-muted">Arrive tel quel.</div>
+        }
     };
 
     /// <summary>Attaques que le Pokémon connaissait et n'a plus à l'arrivée (la conversion retire celles du jeu inconnues).</summary>
