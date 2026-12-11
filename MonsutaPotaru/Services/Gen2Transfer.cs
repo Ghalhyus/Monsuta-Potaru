@@ -69,7 +69,7 @@ public static class Gen2Transfer
     {
         arrived.Language = LanguageOf(pk, to);
         arrived.Version = GenerationTransfer.LearnVersion(to);
-        arrived.OriginalTrainerName = TargetText(arrived, pk.OriginalTrainerName);
+        arrived.OriginalTrainerName = pk.OriginalTrainerName == GameBoyTradeTrainer ? TradeTrainerName : TargetText(arrived, pk.OriginalTrainerName);
         arrived.OriginalTrainerGender = pk.OriginalTrainerGender;
         // Le Parc des Amis, Poké Fret et Poké Transporter remettent le bonheur à la valeur de base de l'espèce : celui de la 2G reste.
         arrived.OriginalTrainerFriendship = pk.CurrentFriendship;
@@ -105,6 +105,18 @@ public static class Gen2Transfer
     /// bit 16 en 5e (gardé ensuite par Poké Transporter).
     /// </summary>
     private static int AbilityBit(PKM arrived) => (int)(arrived.Format >= 5 ? arrived.PID >> 16 : arrived.PID) & 1;
+
+    /// <summary>
+    /// Dresseur d'un Pokémon reçu par échange in-game en 1G (Canarticho « DUX » de Bleu) : le symbole « TRAINER » du jeu, en
+    /// une seule case, que PKHeX note « * » et que les générations suivantes ne savent pas écrire (le nom arrivait vide).
+    /// </summary>
+    private const string GameBoyTradeTrainer = "*";
+
+    /// <summary>
+    /// Ce qu'il devient : le mot que ce symbole affiche dans le jeu anglais, qui tient dans les 7 lettres de la 3G (choix de
+    /// l'utilisateur, 2026-12-11).
+    /// </summary>
+    private const string TradeTrainerName = "TRAINER";
 
     /// <summary>Lieu de rencontre « Échange in-game » : 254 en 3e génération, « Échange Link (PNJ) » ensuite.</summary>
     private static ushort TradeLocation(byte format) => format switch

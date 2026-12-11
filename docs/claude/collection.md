@@ -218,9 +218,17 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   dans `GenerationTransfer.Convert` : aussi au retrait du stockage interne), et **Or / Argent coréens** jamais cible
   (`CanTransfer` faux : la sauvegarde est encore dans la liste, PKHeX ne disant pas qu'elle est coréenne sans la lire,
   mais son ouverture est refusée). Confirmation **avec « sans retour »** (choix de l'utilisateur) tant que 2G → 1G
-  n'existe pas dans « Transfert ». Pas de vérification que le Time Capsule est débloqué dans la partie.
+  n'existe pas dans « Transfert ». Pas de vérification que le Time Capsule est débloqué dans la partie. 1G → 2G commité
+  le 2026-12-11, puis 1G → 3G (même jour) : Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille (ni Colosseum, ni XD, ni
+  Pokémon Box), **aucun vrai jeu** (avertissement, illégal pour PKHeX). Choix de l'utilisateur : le Time Capsule d'abord
+  (`PK1.ConvertToPK2`), puis les règles 2G → 3G du site (`Gen2Transfer`, voir plus haut), **sans objet tenu** (celui du
+  taux de capture est retiré : en 1G il ne tenait rien) ; `GenerationTransfer.FromGen1`. Japonais acceptés (langue
+  japonaise). Dresseur d'un échange in-game de la 1G (symbole « TRAINER » en une case, noté « * » par PKHeX, que la 3G
+  ne sait pas écrire : le nom arrivait vide, Canarticho « DUX » de bleu.sav) → « TRAINER » (choix de l'utilisateur ;
+  `Gen2Transfer.TradeTrainerName`). Vers Rubis (version de groupe RS), le jeu d'origine noté est Émeraude
+  (`LearnVersion`), comme depuis la 2G.
 - **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen1 → Gen2 (Time Capsule ; pas
-  vers Or / Argent coréens : `KoreanWithoutTimeCapsule`) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
+  vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3 (Time Capsule puis `Gen2Transfer`, sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
   sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
   sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
   PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
@@ -442,7 +450,9 @@ ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionne
 sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **1re génération**
 (Rouge, Bleu, Vert, Jaune) vers la **2e** (Or, Argent, Cristal), comme le vrai Time Capsule (objet tenu tiré du taux de
 capture, annoncé ; toutes les attaques gardées ; refusé entre cartouches japonaises et non japonaises, jamais vers Or /
-Argent coréens ; « sans retour » pour l'instant) ; depuis la **2e génération** (Or,
+Argent coréens ; « sans retour » pour l'instant), et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille),
+qu'aucun vrai jeu ne fait : le Time Capsule puis les mêmes règles que depuis la 2e, sans objet tenu, dresseur « TRAINER »
+pour un Pokémon d'échange in-game ; depuis la **2e génération** (Or,
 Argent, Cristal) vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), la **4e** (Diamant, Perle,
 Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e** (X, Y, Rubis Oméga, Saphir
 Alpha), la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; et Let's Go, espèces de Kanto seulement, attaques que

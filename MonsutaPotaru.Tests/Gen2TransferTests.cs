@@ -122,14 +122,14 @@ public sealed class Gen2TransferTests
     }
 
     [Fact]
-    public void Gen1Pokemon_TowardGen3_IsRefused()
+    public void Gen1Pokemon_TowardPokemonBox_IsRefused()
     {
-        // Pas encore de transfert depuis la 1re génération : refus clair, sans passer par PKHeX.
+        // Pokémon Box n'est pas une cible (choix de l'utilisateur) : refus clair, sans passer par PKHeX.
         var pk = new PK1 { Species = Pikachu, CurrentLevel = 30, Move1 = ThunderShock, OriginalTrainerName = "Ludo", TID16 = 1 };
 
-        Assert.Null(SaveSession.PrepareFor(FireRed(), pk, out var error));
+        Assert.Null(SaveSession.PrepareFor(new SAV3RSBox(), pk, out var error));
         Assert.Equal("Conversion PK1 → PK3 impossible (NoTransferRoute).", error);
-        Assert.Null(TradeService.ConvertFor(pk, FireRed()));
+        Assert.Null(TradeService.ConvertFor(pk, new SAV3RSBox()));
     }
 
     // ---------- Paires ----------

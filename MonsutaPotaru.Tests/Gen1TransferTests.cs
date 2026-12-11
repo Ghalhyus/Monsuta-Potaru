@@ -7,8 +7,11 @@ namespace MonsutaPotaru.Tests;
 /// Transferts de la 1re génération (Rouge, Bleu, Vert, Jaune) vers la 2e (Or, Argent, Cristal), comme par le vrai Time
 /// Capsule (choix de l'utilisateur, 2026-12-11) : conversion de PKHeX, objet tenu tiré du taux de capture (un Ronflex arrive
 /// avec des Restes), toutes les attaques gardées, Pokémon légal à l'arrivée ; pas d'échange entre une cartouche japonaise et
-/// une non japonaise, ni vers Or / Argent coréens ; « sans retour » tant que 2G → 1G n'existe pas. Vraies sauvegardes de
-/// l'utilisateur : <c>rouge.sav</c> et <c>bleu.sav</c> en départ, <c>argent.sav</c> en arrivée ; Rouge japonais fabriqué.
+/// une non japonaise, ni vers Or / Argent coréens ; « sans retour » tant que 2G → 1G n'existe pas. Vers la 3e (Rubis /
+/// Saphir, Émeraude, Rouge Feu / Vert Feuille), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-11) : le Time
+/// Capsule, puis les règles 2G → 3G du site (<see cref="Gen2Transfer"/>), sans objet tenu, avertissement d'arrivée illégale.
+/// Vraies sauvegardes de l'utilisateur : <c>rouge.sav</c> et <c>bleu.sav</c> en départ, <c>argent.sav</c>,
+/// <c>rouge-feu.sav</c>, <c>vert-feuille.sav</c> et <c>rubis.sav</c> en arrivée ; Rouge japonais fabriqué.
 /// </summary>
 public sealed class Gen1TransferTests
 {
@@ -41,15 +44,28 @@ public sealed class Gen1TransferTests
         return pk;
     }
 
-    /// <summary>Rouge (japonais si <paramref name="japanese"/>) avec <paramref name="pokemon"/> dans sa première boîte, ouvert, et Argent comme cible.</summary>
-    private static SaveSession OpenPair(SaveFile source, params PKM[] pokemon)
+    /// <summary>
+    /// <paramref name="source"/> avec <paramref name="pokemon"/> dans sa première boîte, ouvert, et <paramref name="target"/>
+    /// (Argent par défaut) comme cible.
+    /// </summary>
+    private static SaveSession OpenPair(SaveFile source, params PKM[] pokemon) => OpenPair(source, Silver(), pokemon);
+
+    private static SaveSession OpenPair(SaveFile source, SaveFile target, params PKM[] pokemon)
     {
         for (int i = 0; i < pokemon.Length; i++)
             source.SetBoxSlotAtIndex(pokemon[i], 0, i);
         var session = new SaveSession();
         Assert.True(session.TryLoad(source.Write().ToArray(), "source", out var error), error);
-        Assert.True(session.OpenTarget(99, 1, Silver().Write().ToArray(), "cible", out error), error);
+        Assert.True(session.OpenTarget(99, 1, target.Write().ToArray(), "cible", out error), error);
         return session;
+    }
+
+    /// <summary>Rouge japonais fabriqué (vide, PKHeX ne le relirait pas : un Ronflex dans l'équipe).</summary>
+    private static SaveFile JapaneseRed()
+    {
+        var japanese = new SAV1(LanguageID.Japanese, GameVersion.RD);
+        japanese.SetPartySlotAtIndex(Pokemon(japanese: true), 0);
+        return japanese;
     }
 
     private static PKM Arrived(SaveSession session, PendingTransfer transfer) => session.Target!.GetSlot(transfer.Box, transfer.Slot)!;
@@ -61,12 +77,13 @@ public sealed class Gen1TransferTests
 
     [Theory]
     [MemberData(nameof(Sources))]
-    public void TargetVersions_FromGen1_AreItsOwnAndSecondGenerationGames(SaveFile source)
+    public void TargetVersions_FromGen1_AreItsOwnSecondAndThirdGenerationGames(SaveFile source)
     {
         GameVersion[] expected =
         [
             GameVersion.RD, GameVersion.GN, GameVersion.BU, GameVersion.YW, GameVersion.RB,
             GameVersion.GD, GameVersion.SI, GameVersion.C, GameVersion.GS,
+            GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.RS, GameVersion.FRLG,
         ];
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(source).Order());
@@ -77,7 +94,15 @@ public sealed class Gen1TransferTests
             Assert.False(GenerationTransfer.CanTransfer(target, source)); // pas encore de retour : « sans retour »
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV2(LanguageID.Korean, GameVersion.GS))); // pas de Time Capsule
-        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("rouge-feu.sav"))); // la 3G viendra ensuite
+        foreach (var target in new SaveFile[] { SwitchSaves.Old("rouge-feu.sav"), SwitchSaves.Old("vert-feuille.sav"), SwitchSaves.Old("rubis.sav"), new SAV3E() })
+        {
+            Assert.True(GenerationTransfer.CanTransfer(source, target));
+            Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
+            Assert.False(GenerationTransfer.CanTransfer(target, source)); // « sans retour »
+        }
+        Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // ni Pokémon Box,
+        Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni Colosseum, ni XD
+        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("perle.sav"))); // la 4G viendra ensuite
     }
 
     // ---------- Conversion ----------
@@ -157,9 +182,7 @@ public sealed class Gen1TransferTests
     public void JapanesePokemon_IntoInternationalSilver_IsGreyed()
     {
         // Rouge japonais → Argent français : le vrai Time Capsule refuse ; le Pokémon est grisé avec la raison.
-        var japanese = new SAV1(LanguageID.Japanese, GameVersion.RD);
-        japanese.SetPartySlotAtIndex(Pokemon(japanese: true), 0); // vide, la sauvegarde n'est pas relue par PKHeX
-        var session = OpenPair(japanese, Pokemon(japanese: true));
+        var session = OpenPair(JapaneseRed(), Pokemon(japanese: true));
 
         Assert.Equal(SaveSession.TimeCapsuleRegionRefusal, session.TransferProblem(0, 0));
         Assert.False(session.TryTransfer(0, 0, -1, -1, out var error));
@@ -178,5 +201,79 @@ public sealed class Gen1TransferTests
             Assert.Equal(SaveSession.TimeCapsuleRegionRefusal, error);
         }
         Assert.NotNull(SaveSession.PrepareFor(new SAV2(LanguageID.Japanese, GameVersion.C), Pokemon(japanese: true), out _));
+    }
+
+    // ---------- Vers la 3e génération ----------
+
+    [Theory]
+    [InlineData("rouge.sav", "rouge-feu.sav")]
+    [InlineData("bleu.sav", "vert-feuille.sav")]
+    [InlineData("rouge.sav", "rubis.sav")]
+    public void RealSave_EveryPokemon_IntoGen3_AsByTheTimeCapsuleThenFromGen2(string file, string targetFile)
+    {
+        // Tous les Pokémon des boîtes passent : identité gardée, IV = DV × 2 + 1, EV à 0, nature d'après l'expérience,
+        // sexe et chromatique d'après les DV (comme en 2G), toutes les attaques, aucun objet. Le Canarticho « DUX » de Bleu
+        // (échange in-game, dresseur « * » : le symbole « TRAINER ») arrive avec le dresseur « TRAINER ».
+        var target = SwitchSaves.Old(targetFile);
+        var session = OpenPair(SwitchSaves.Old(file), target);
+        var source = session.Save!;
+        var moving = new List<PK1>();
+        for (var box = 0; box < source.BoxCount; box++)
+        for (var slot = 0; slot < source.BoxSlotCount; slot++)
+        {
+            if (session.GetSlot(box, slot) is not PK1 pk)
+                continue;
+            moving.Add((PK1)pk.Clone());
+            Assert.True(session.TryTransfer(box, slot, -1, -1, out var error), error);
+        }
+
+        Assert.NotEmpty(moving);
+        var arrived = session.Target!.Transfers.Select(t => Arrived(session, t)).ToList();
+        for (var i = 0; i < moving.Count; i++)
+        {
+            var (from, to) = (moving[i], Assert.IsType<PK3>(arrived[i]));
+            var timeCapsule = from.ConvertToPK2();
+            var trainer = from.OriginalTrainerName == "*" ? "TRAINER" : from.OriginalTrainerName;
+            Assert.Equal((from.Species, from.EXP, from.Nickname, trainer, from.TID16),
+                (to.Species, to.EXP, to.Nickname, to.OriginalTrainerName, to.TID16));
+            Assert.Equal([from.IV_HP * 2 + 1, from.IV_ATK * 2 + 1, from.IV_DEF * 2 + 1, from.IV_SPE * 2 + 1, from.IV_SPA * 2 + 1, from.IV_SPA * 2 + 1],
+                [to.IV_HP, to.IV_ATK, to.IV_DEF, to.IV_SPE, to.IV_SPA, to.IV_SPD]);
+            Assert.Equal(0, to.EV_HP + to.EV_ATK + to.EV_DEF + to.EV_SPE + to.EV_SPA + to.EV_SPD);
+            Assert.Equal((int)(from.EXP % 25), (int)to.Nature);
+            Assert.Equal((timeCapsule.Gender, timeCapsule.IsShiny), (to.Gender, to.IsShiny));
+            Assert.Equal(from.Moves, to.Moves);
+            Assert.Equal((0, 254), (to.HeldItem, (int)to.MetLocation)); // aucun objet ; « Échange in-game »
+            Assert.Equal(GenerationTransfer.LearnVersion(target), to.Version); // Rubis / Saphir ne dit pas lequel : Émeraude
+        }
+        Assert.All(session.Target.Transfers, t => Assert.Equal(0, t.ReturnedItem));
+        if (file == "bleu.sav")
+            Assert.Contains(arrived, p => p.Nickname == "DUX" && p.OriginalTrainerName == "TRAINER");
+    }
+
+    [Fact]
+    public void Snorlax_IntoFireRed_HoldsNothing()
+    {
+        // En 2G, le Time Capsule lui donnerait des Restes : choix de l'utilisateur, aucun objet vers la 3G.
+        var session = OpenPair(SwitchSaves.Old("rouge.sav"), SwitchSaves.Old("rouge-feu.sav"), Pokemon());
+
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+        var transfer = Assert.Single(session.Target!.Transfers);
+        var arrived = Arrived(session, transfer);
+
+        Assert.Equal((0, 0), (arrived.HeldItem, transfer.ReturnedItem));
+        Assert.Equal([Tackle, Peck], arrived.Moves.Where(m => m != 0)); // Picpic reste, comme depuis la 2G
+        Assert.Equal(2, arrived.Move1_PPUps);
+    }
+
+    [Fact]
+    public void JapanesePokemon_IntoFireRed_KeepsItsLanguage()
+    {
+        var session = OpenPair(JapaneseRed(), SwitchSaves.Old("rouge-feu.sav"), Pokemon(japanese: true));
+
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+        var arrived = Arrived(session, Assert.Single(session.Target!.Transfers));
+
+        Assert.Equal((int)LanguageID.Japanese, arrived.Language);
+        Assert.Equal("サトシ", arrived.OriginalTrainerName);
     }
 }

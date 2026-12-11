@@ -656,6 +656,48 @@ public sealed class TransferPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task FromRed_IntoFireRed_WarnsOfIllegalArrival_AnnouncesNature_NoItem()
+    {
+        // Rouge (1G) → Rouge Feu (3G) : choix de l'utilisateur, aucun vrai jeu ne le fait (Time Capsule puis conversion du
+        // site, 2026-12-11) ; aucun objet, même pour un Rondoudou (Ruban à Pois par le Time Capsule).
+        const ushort jigglypuff = 39;
+        var red = SwitchSaves.Old("rouge.sav");
+        var index = Enumerable.Range(0, red.SlotCount).First(i => red.GetBoxSlotAtIndex(i).Species == jigglypuff);
+        var moving = red.GetBoxSlotAtIndex(index);
+        Assert.True((await StoredSaves.AddAsync("sacha", "rouge.sav", SwitchSaves.File(red))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "rouge-feu.sav", SwitchSaves.File(SwitchSaves.Old("rouge-feu.sav")))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "rouge.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Equal(2, options.Count);
+        Assert.EndsWith(" · rouge-feu.sav (1G → 3G)", options[1]);
+        var targetId = Db.StoredSaveId("sacha", "rouge-feu.sav");
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Rouge Feu");
+
+        await SaveSlots(cut)[index].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+        var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("il ne pourra plus revenir dans un jeu de 1G", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Game Boy n'échangent pas avec ceux de la Game Boy Advance.", dialog);
+        var nature = new PokemonInfo().NatureName((byte)(moving.EXP % 25));
+        Assert.Contains($"Nature {nature}, talent ", dialog);
+        Assert.DoesNotContain("Tiendra", dialog);
+
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var target));
+        var arrived = Assert.Single(target!.BoxData, p => p.Species == jigglypuff && p.EXP == moving.EXP && p.MetLocation == 254);
+        Assert.Equal((3, 0), (arrived.Format, arrived.HeldItem));
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", "rouge.sav")), out var reread));
+        Assert.Equal(red.BoxData.Count(p => p.Species != 0) - 1, reread!.BoxData.Count(p => p.Species != 0));
+    }
+
+    [Fact]
     public async Task FromLeafGreen_IntoPearl_ItemKept_RewritesBothSaves()
     {
         // Vert Feuille (3G) → Perle (4G), comme par le Parc des Amis, objet tenu gardé sous son numéro de la 4G. Le vrai
