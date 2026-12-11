@@ -4,8 +4,10 @@
    confondues sans le Pokédex (vert : tout fait ; jaune : au moins la moitié ; rouge : moins de la moitié ; gris : rien à
    faire). Un lieu est un lien vers la page réduite à ce lieu ; bulle : son nom et « fait / total ». *@
 <figure class="completion-map">
-    <svg viewBox="@ViewBox" role="group" aria-label="@Map.Title" style="--map-ratio: @N((double)Map.Width / Map.Height)">
-        @* Mer et herbe unies, sans vagues ni quadrillage (demande de l'utilisateur). *@
+    <svg viewBox="@ViewBox" role="group" aria-label="@Map.Title" style="--map-ratio: @N((double)Map.Width / Map.Height)"
+         class="@(Map.Space ? "space" : null)">
+        @* Mer et herbe unies, sans vagues ni quadrillage (demande de l'utilisateur) ; l'Ultra-Dimension : fond violet nuit,
+           noms des pastilles toujours écrits (app.css, svg.space). *@
         <rect class="completion-map-sea" x="@Map.Left" y="@Map.Top" width="@Map.Width" height="@Map.Height" />
         @* La terre deux fois : la plage (un trait épais, dont le remplissage cache la moitié intérieure : il ne reste que la
            côte), puis l'herbe. *@

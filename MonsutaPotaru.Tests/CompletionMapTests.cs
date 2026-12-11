@@ -39,6 +39,12 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.MoonUlaUla)] = CompletionMaps.MoonUlaUla,
         [nameof(CompletionMaps.Poni)] = CompletionMaps.Poni,
         [nameof(CompletionMaps.MoonPoni)] = CompletionMaps.MoonPoni,
+        [nameof(CompletionMaps.UltraMeleMele)] = CompletionMaps.UltraMeleMele,
+        [nameof(CompletionMaps.UltraAkala)] = CompletionMaps.UltraAkala,
+        [nameof(CompletionMaps.UltraUlaUla)] = CompletionMaps.UltraUlaUla,
+        [nameof(CompletionMaps.UltraMoonUlaUla)] = CompletionMaps.UltraMoonUlaUla,
+        [nameof(CompletionMaps.UltraPoni)] = CompletionMaps.UltraPoni,
+        [nameof(CompletionMaps.UltraSpace)] = CompletionMaps.UltraSpace,
     };
 
     /// <summary>Les cartes aux routes en courbes (Alola), par leur nom dans les théories.</summary>
@@ -381,6 +387,7 @@ public sealed class CompletionMapTests
         Assert.Equal("Carte d'Akala", CompletionMaps.Akala.Title);
         Assert.Equal("Carte d'Ula-Ula", CompletionMaps.MoonUlaUla.Title);
         Assert.Equal("Carte de Poni", CompletionMaps.Poni.Title);
+        Assert.Equal("Carte de l'Ultra-Dimension", CompletionMaps.UltraSpace.Title);
     }
 
     [Theory]
@@ -535,7 +542,11 @@ public sealed class CompletionMapTests
         Assert.Same(CompletionMaps.AlphaSapphireHoenn, Assert.Single(CompletionMaps.For(LivingDexGame.AlphaSapphire)));
         Assert.Equal([CompletionMaps.MeleMele, CompletionMaps.Akala, CompletionMaps.UlaUla, CompletionMaps.Poni], CompletionMaps.For(LivingDexGame.Sun));
         Assert.Equal([CompletionMaps.MeleMele, CompletionMaps.Akala, CompletionMaps.MoonUlaUla, CompletionMaps.MoonPoni], CompletionMaps.For(LivingDexGame.Moon));
-        Assert.Empty(CompletionMaps.For(LivingDexGame.UltraSun));
+        Assert.Equal([CompletionMaps.UltraMeleMele, CompletionMaps.UltraAkala, CompletionMaps.UltraUlaUla, CompletionMaps.UltraPoni, CompletionMaps.UltraSpace],
+            CompletionMaps.For(LivingDexGame.UltraSun));
+        Assert.Equal([CompletionMaps.UltraMeleMele, CompletionMaps.UltraAkala, CompletionMaps.UltraMoonUlaUla, CompletionMaps.UltraPoni, CompletionMaps.UltraSpace],
+            CompletionMaps.For(LivingDexGame.UltraMoon));
+        Assert.Empty(CompletionMaps.For(LivingDexGame.LetsGoPikachu));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
     }
@@ -688,6 +699,12 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.MoonUlaUla)] = [],
         [nameof(CompletionMaps.Poni)] = [],
         [nameof(CompletionMaps.MoonPoni)] = [],
+        [nameof(CompletionMaps.UltraMeleMele)] = [],
+        [nameof(CompletionMaps.UltraAkala)] = [],
+        [nameof(CompletionMaps.UltraUlaUla)] = [],
+        [nameof(CompletionMaps.UltraMoonUlaUla)] = [],
+        [nameof(CompletionMaps.UltraPoni)] = [],
+        [nameof(CompletionMaps.UltraSpace)] = [],
     };
 
     [Theory]
@@ -837,6 +854,12 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.MoonUlaUla)] = WithoutBands(CompletionMaps.MoonUlaUla),
         [nameof(CompletionMaps.Poni)] = WithoutBands(CompletionMaps.Poni),
         [nameof(CompletionMaps.MoonPoni)] = WithoutBands(CompletionMaps.MoonPoni),
+        [nameof(CompletionMaps.UltraMeleMele)] = WithoutBands(CompletionMaps.UltraMeleMele),
+        [nameof(CompletionMaps.UltraAkala)] = WithoutBands(CompletionMaps.UltraAkala),
+        [nameof(CompletionMaps.UltraUlaUla)] = WithoutBands(CompletionMaps.UltraUlaUla),
+        [nameof(CompletionMaps.UltraMoonUlaUla)] = WithoutBands(CompletionMaps.UltraMoonUlaUla),
+        [nameof(CompletionMaps.UltraPoni)] = WithoutBands(CompletionMaps.UltraPoni),
+        [nameof(CompletionMaps.UltraSpace)] = WithoutBands(CompletionMaps.UltraSpace),
     };
 
     /// <summary>Les pastilles d'une carte sans bandes droites : aucune n'est sur une bande.</summary>
@@ -1212,6 +1235,38 @@ public sealed class CompletionMapTests
         Assert.Equal("Mont Hokulani", maps[2].Parent("Observatoire"));
     }
 
+    [Theory]
+    [InlineData(nameof(Gen7CompletionData.UltraSun))]
+    [InlineData(nameof(Gen7CompletionData.UltraMoon))]
+    public void UltraAlola_HasEveryPlaceOfTheTables_TheUltraSpaceOnAFifthMap(string table)
+    {
+        var moon = table == nameof(Gen7CompletionData.UltraMoon);
+        var rows = moon ? Gen7CompletionData.UltraMoon : Gen7CompletionData.UltraSun;
+        var maps = CompletionMaps.For(moon ? LivingDexGame.UltraMoon : LivingDexGame.UltraSun);
+        Assert.Equal(["Mele-Mele", "Akala", "Ula-Ula", "Poni", "Ultra-Dimension"], maps.Select(m => m.Name));
+        var placed = maps.SelectMany(m => m.Zones.Select(z => z.Zone).Concat(m.Inside.Select(i => i.Zone))).ToList();
+        Assert.Equal(placed.Count, placed.Distinct().Count()); // chaque lieu sur une seule carte
+        Assert.All(maps, m => Assert.All(m.Inside, i => Assert.Contains(i.Parent, m.Zones.Select(z => z.Zone))));
+        // Sur aucune carte : les distributions, les dresseurs sans lieu ; les activités à leur lieu
+        Assert.Equal(["Alola", "Lieu inconnu", "Scanner des Îles", "Zygarde"],
+            rows.Select(r => r.Zone).Distinct().Except(placed).Order(StringComparer.Ordinal));
+        // Sans objectif : les Abords d'Ekaeka (rangés dans la Route 1 en Ultra : un chemin gris, choix de l'utilisateur)
+        var steps = rows.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)).ToList();
+        Assert.Equal(["Abords d'Ekaeka"], maps.SelectMany(m => CompletionMaps.Areas(m, steps)).Where(a => a.Total == 0).Select(a => a.Zone.Zone));
+        // Les nouveautés d'Ultra ; les lacs de la version ; les deux autels
+        Assert.Equal("Plage Big Wave", maps[0].Parent("Grotte de la Plage"));
+        Assert.Equal("Paradis Æther", maps[0].Parent("Château Rocket"));
+        Assert.Contains(maps[1].Zones, z => z.Zone == "Plaine des Pikachu");
+        Assert.Equal(moon ? ["Lac du Halo Solaire"] : ["Lac du Halo Solaire", "Lac du Halo Lunaire"],
+            maps[2].Zones.Where(z => z.Zone.StartsWith("Lac du Halo", StringComparison.Ordinal)).Select(z => z.Zone));
+        Assert.Equal(2, maps[3].Zones.Count(z => z.Zone.StartsWith("Autel", StringComparison.Ordinal)));
+        Assert.NotSame(CompletionMaps.MeleMele.Land, maps[0].Land); // la côte d'Ultra
+        // L'Ultra-Dimension : huit pastilles, fond violet nuit et noms écrits
+        Assert.True(maps[4].Space);
+        Assert.Equal(8, maps[4].Zones.Count(z => z.Shape == CompletionMapShape.Spot));
+        Assert.Same(maps[4], CompletionMaps.Open(maps, "ultra-dimension", null));
+    }
+
     [Fact]
     public void Alola_Moon_TheLakeOfItsVersion_TheTmOfTheSunneLakeInIt()
     {
@@ -1324,6 +1379,7 @@ public sealed class CompletionMapTests
     private static readonly Dictionary<string, string[]> CurvedDeadEnds = new()
     {
         [nameof(CompletionMaps.Akala)] = ["Plage Hano-Hano"],
+        [nameof(CompletionMaps.UltraAkala)] = ["Plage Hano-Hano"],
     };
 
     private static (double X, double Y) Centre(CompletionMapZone town) => (town.Points[0] + 0.5, town.Points[1] + 0.5);

@@ -514,6 +514,9 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 /* Couleurs fixes, comme une image (mêmes dans tous les thèmes), inspirées des cartes de la 4e génération : mer bleue,
    plage de sable, herbe (unies : ni vagues ni quadrillage) ; chaque lieu bordé de sombre, villes au liseré blanc. */
 .completion-map-sea { fill: #4fa9e0; }
+/* Carte sans géographie (l'Ultra-Dimension) : fond violet nuit, noms des pastilles toujours écrits. */
+.completion-map svg.space .completion-map-sea { fill: #2b1f4a; }
+.completion-map svg.space .completion-map-label.spot { visibility: visible; }
 .completion-map-coast { fill: none; stroke: #f2e3a0; stroke-width: .3; stroke-linejoin: round; }
 .completion-map-land { fill: #9dd46c; }
 .completion-map-coast, .completion-map-land { fill-rule: evenodd; }

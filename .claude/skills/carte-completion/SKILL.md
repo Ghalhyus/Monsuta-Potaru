@@ -114,7 +114,9 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    (fiche, « Cartes d'Alola »). L'utilisateur a rejeté les bandes droites (« tu ne suis pas les routes ») : **routes en
    courbes** (`Road`, `Way` pour un chemin sans numéro) qui suivent les chemins du jeu ; liaisons relevées dans le **guide
    des lieux de Pokébip** (« À proximité » de chaque page : lieu voisin et direction ; c'est l'utilisateur qui l'a proposé).
-   Pour un jeu 3D sans tuiles de routes, demander tout de suite les liaisons à Pokébip, contrôler les placements sur l'île
+   Ultra-Soleil / Ultra-Lune (2026-12-11) : mêmes îles (archive a/2/3/8), côtes refaites, et une 5e carte sans géographie
+   (`Space` : l'Ultra-Dimension). Le guide des lieux de Pokébip d'Ultra a **les plans du guide officiel** (routes en rouge) :
+   les chercher en premier. Pour un jeu 3D sans tuiles de routes, demander tout de suite les liaisons à Pokébip, contrôler les placements sur l'île
    agrandie (alpha compris) avec la grille des cases, et montrer l'aperçu sur l'image du jeu.
    Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
    disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :

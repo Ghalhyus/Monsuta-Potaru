@@ -1252,7 +1252,7 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   `CompletionMaps.MeleMele`, `Akala`, `UlaUla` (Lune : `MoonUlaUla`), `Poni` (Lune : `MoonPoni`), dans
   `Services/Completion/CompletionMapAlola.cs` ; boutons « Carte de Mele-Mele », « Carte d'Akala », « Carte d'Ula-Ula »,
   « Carte de Poni » (`?carte=mele-mele`…). Le Paradis Æther : une pastille dans la mer, au sud de Mele-Mele (où le met la
-  vue d'ensemble du jeu). Ultra-Soleil / Ultra-Lune : pas encore de carte.
+  vue d'ensemble du jeu). Ultra-Soleil / Ultra-Lune : voir « Cartes d'Alola et de l'Ultra-Dimension ».
 - **Modèle : la carte du jeu, lue dans la ROM de Soleil** (déchiffrée, hors dépôt) par `outils/completion_sl_carte.py` :
   GARC **a/2/3/4**, membre 0, un calque **ALYT** qui contient une archive **SARC** (noms ASCII) ; `timg/land_01.bflim` à
   `land_05.bflim` = Mele-Mele, Akala, Ula-Ula, Poni, Paradis Æther, 256 × 256 en **ETC1A4** (format 11 du BFLIM : 8 octets
@@ -1305,6 +1305,35 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   (noms des villes hors des courbes : `RoadBoxes`) ; page : `Map_SeventhGeneration_Sun_…` (une sauvegarde de Soleil
   fabriquée : voir `pkhex.md`, la marque `BEEF`). Vérifié dans le navigateur sur une sauvegarde de Soleil fabriquée
   (1 280 × 900 et 2 293 × 960) ; Lune seulement par les tests.
+
+## Cartes d'Alola et de l'Ultra-Dimension (Ultra-Soleil, Ultra-Lune, 2026-12-11)
+- **Cinq cartes** : les quatre îles (`CompletionMaps.UltraMeleMele`, `UltraAkala`, `UltraUlaUla` ou `UltraMoonUlaUla`,
+  `UltraPoni`) et l'**Ultra-Dimension** (`UltraSpace`, choix de l'utilisateur), à la fin de `CompletionMapAlola.cs`
+  (l'ordre d'initialisation des champs statiques n'est garanti que dans un même fichier : elles partent de celles de
+  Soleil / Lune avec `with`).
+- **Carte du jeu** : dans la ROM d'Ultra-Soleil, GARC **a/2/3/8** (pas a/2/3/4 : `completion_sl_carte.py` prend l'archive
+  qui a les îles), les mêmes `land_0N.bflim`. Les îles sont **redessinées** (plages en plus, 3 à 6 % de terre en plus ou en
+  moins, mer plus claire) mais sur la **même grille** : la disposition de Soleil / Lune tombe juste ; seules les côtes
+  changent (`UltraMeleMeleLand`…). Les masques des zones sont aux mêmes places (de tailles différentes : « --zones » lit
+  leur taille).
+- **Plans du guide officiel** : le guide des lieux d'Ultra de Pokébip a un plan de chaque île
+  (`…/pokemon-ultra-soleil-ultra-lune/guide-des-lieux/maps/mele-mele-plan.jpg`, `akala-`, `ula-ula-`, `poni-plan.jpg`), routes
+  en rouge : ils confirment la disposition des cartes d'Alola. Pour une autre région, les chercher d'abord.
+- **Lieux en plus** (d'après « À proximité » et les plans) : la Plage Big Wave (Mele-Mele, tout à l'ouest, par la Route
+  2 ; la Grotte de la Plage dedans), le Château Rocket dans le Paradis Æther (55 étapes, l'épisode RR), la Plage d'Ho'ohale
+  (à l'ouest de la ville) et la Plaine des Pikachu (par la Route 4), les deux autels (les deux sont dans les tables
+  d'Ultra), la Plage de Poni (à l'ouest de la Prairie), la Grotte de la Plaine (au nord-ouest de la Plaine de Poni). Lacs :
+  les deux en Ultra-Soleil, de part et d'autre de l'anneau d'eau ; le Solaire seul en Ultra-Lune (comme les tables).
+  Disparus en Ultra : la Caldeira Toutofon, l'Observatoire, les Ultra-Abysses. **Les Abords d'Ekaeka** n'ont plus de lieu
+  dans les tables d'Ultra (leurs étapes sont dans la Route 1) : le chemin reste, gris (choix de l'utilisateur).
+- **Ultra-Dimension** : `CompletionMap.Space` : pas de géographie, fond violet nuit (`svg.space`), le nom des pastilles
+  toujours écrit (ailleurs au survol) ; les cinq Ultra-Brèches en colonne à gauche, l'Ultra-Mégalopole, l'Ultra-Centrale et
+  l'Ultra-Forêt à droite. Titre « Carte de l'Ultra-Dimension » (`Title` : un nom en « Ultra- » prend « de l' »),
+  `?carte=ultra-dimension`.
+- Tests : `UltraAlola_HasEveryPlaceOfTheTables_TheUltraSpaceOnAFifthMap` (les deux versions), les théories `Maps_…` et
+  `Maps_CurvedRoads_…` sur les cartes d'Ultra ; page : `Map_SeventhGeneration_UltraSun_FiveMaps_TheUltraSpace`
+  (`ultra-soleil.sav`). Vérifié dans le navigateur sur `ultra-soleil.sav` (1 280 × 900) ; Ultra-Lune seulement par les
+  tests.
 
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
@@ -1558,7 +1587,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   aucune carte) ; **Mele-Mele, Akala, Ula-Ula et Poni** pour Soleil et Lune (une carte par île, Ula-Ula et Poni en deux
   versions ; **routes en courbes** qui suivent les chemins du jeu, reliées d'après Pokébip, numéro à mi-chemin, couleur
   redessinée par-dessus les jonctions ; lieux de passage en chemins sans numéro ; les Cellules de Zygarde et le Scanner des
-  Îles au lieu de leur précision ; « Alola », « Lieu inconnu » et « Ultra-Abysses » sur aucune carte) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  Îles au lieu de leur précision ; « Alola », « Lieu inconnu » et « Ultra-Abysses » sur aucune carte) ; les mêmes îles pour
+  Ultra-Soleil et Ultra-Lune (côtes d'Ultra, plages et lieux d'Ultra en plus, les Abords d'Ekaeka en gris) et une **5e
+  carte, l'Ultra-Dimension** (fond violet nuit, noms des pastilles écrits) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,

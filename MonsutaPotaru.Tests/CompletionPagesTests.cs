@@ -673,6 +673,35 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task Map_SeventhGeneration_UltraSun_FiveMaps_TheUltraSpace()
+    {
+        var saveId = await StoreReal("sacha", "ultra-soleil.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.UltraSun)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Mele-Mele", "Carte d'Akala", "Carte d'Ula-Ula", "Carte de Poni", "Carte de l'Ultra-Dimension",
+            "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de l'Ultra-Dimension");
+        Assert.Contains("carte=ultra-dimension", Navigation.Uri);
+
+        // L'Ultra-Dimension : huit pastilles sur fond violet nuit, leur nom écrit ; rien de fait au début d'Akala
+        var space = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        space.WaitForText("Clique sur un lieu");
+        Assert.Equal("space", space.Find(".completion-map svg").GetAttribute("class"));
+        Assert.Equal(8, space.FindAll(".completion-map-zone.spot").Count);
+        Assert.Contains("Ultra-Mégalopole", space.FindAll(".completion-map-label.spot").Select(t => t.TextContent));
+        Assert.All(space.FindAll(".completion-map-zone"), z => Assert.Contains("low", z.ClassList));
+
+        // Mele-Mele d'Ultra : la Plage Big Wave en plus, les Abords d'Ekaeka en gris (rangés dans la Route 1)
+        Navigation.NavigateTo($"completion/{id}?carte=mele-mele");
+        var mele = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        mele.WaitForText("Clique sur un lieu");
+        Assert.Equal(["Abords d'Ekaeka : rien à faire"], mele.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Contains("carte=mele-mele&lieu=plage-big-wave", MapZone(mele, "Plage Big Wave").GetAttribute("href"));
+        Assert.Contains("half", MapZone(mele, "Lili'i").ClassList); // ultra-soleil.sav : le début d'Akala, Lili'i à moitié
+    }
+
+    [Fact]
     public async Task Map_HeartGold_JohtoAndKanto()
     {
         var saveId = await StoreReal("sacha", "heartgold.sav");

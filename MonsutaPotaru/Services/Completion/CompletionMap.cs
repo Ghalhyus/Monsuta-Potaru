@@ -93,6 +93,12 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
     public IReadOnlyList<string> Activities { get; init; } = [];
 
     /// <summary>
+    /// Une carte sans géographie (l'Ultra-Dimension d'Ultra-Soleil / Ultra-Lune) : fond violet nuit au lieu de la mer, et
+    /// le nom de chaque pastille toujours écrit (ailleurs, au survol seulement).
+    /// </summary>
+    public bool Space { get; init; }
+
+    /// <summary>
     /// L'étape à son lieu de la carte : une étape d'une activité dont la précision commence par un lieu de la carte, ou un
     /// lieu qu'il contient, passe à ce lieu, la suite de la précision restant sa précision (« Zygarde », « Route 1, jour » →
     /// « Route 1 », « jour ») ; les autres restent telles quelles.
@@ -108,10 +114,11 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
         return step with { Zone = place, Detail = comma < 0 ? null : step.Detail[(comma + 2)..] };
     }
 
-    /// <summary>Titre du bouton et de la carte : « Carte de Kanto », « Carte des Îles Sevii », « Carte d'Unys ».</summary>
+    /// <summary>Titre du bouton et de la carte : « Carte de Kanto », « Carte des Îles Sevii », « Carte d'Unys », « Carte de l'Ultra-Dimension ».</summary>
     public string Title => Name switch
     {
         _ when Name.StartsWith("Îles ", StringComparison.Ordinal) => $"Carte des {Name}",
+        _ when Name.StartsWith("Ultra-", StringComparison.Ordinal) => $"Carte de l'{Name}",
         _ when "AEIOUYÉÎ".Contains(Name[0], StringComparison.Ordinal) => $"Carte d'{Name}",
         _ => $"Carte de {Name}",
     };
@@ -2043,8 +2050,8 @@ public static partial class CompletionMaps
     /// Cristal ; Hoenn pour Rubis, Saphir et Émeraude (deux versions) ; Kanto puis les Îles Sevii pour Rouge Feu et Vert
     /// Feuille ; Sinnoh pour Diamant, Perle et Platine (deux versions) ; Johto puis Kanto pour HeartGold et SoulSilver ;
     /// Unys pour Noire et Blanche, et pour Noire 2 et Blanche 2 (deux versions chacun) ; Kalos pour X et Y ; Hoenn pour Rubis
-    /// Oméga et Saphir Alpha (deux versions) ; les quatre îles d'Alola pour Soleil et Lune (Ula-Ula et Poni en deux versions) ;
-    /// aucune pour les autres.
+    /// Oméga et Saphir Alpha (deux versions) ; les quatre îles d'Alola pour Soleil et Lune (Ula-Ula et Poni en deux versions),
+    /// et pour Ultra-Soleil et Ultra-Lune avec l'Ultra-Dimension ; aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -2065,6 +2072,8 @@ public static partial class CompletionMaps
         LivingDexGame.AlphaSapphire => [AlphaSapphireHoenn],
         LivingDexGame.Sun => [MeleMele, Akala, UlaUla, Poni],
         LivingDexGame.Moon => [MeleMele, Akala, MoonUlaUla, MoonPoni],
+        LivingDexGame.UltraSun => [UltraMeleMele, UltraAkala, UltraUlaUla, UltraPoni, UltraSpace],
+        LivingDexGame.UltraMoon => [UltraMeleMele, UltraAkala, UltraMoonUlaUla, UltraPoni, UltraSpace],
         _ => [],
     };
 

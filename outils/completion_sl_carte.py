@@ -1,11 +1,13 @@
-"""
+﻿"""
 Contour des îles d'Alola (complétions de Soleil et Lune), d'après la carte du jeu lue dans la ROM de l'utilisateur.
 
-Usage : python outils/completion_sl_carte.py <ROM de Pokémon Soleil ou Lune> [<île 1 à 5>] [--image <PNG>]
+Usage : python outils/completion_sl_carte.py <ROM de Pokémon Soleil, Lune, Ultra-Soleil ou Ultra-Lune> [<île 1 à 5>]
+        [--zones] [--image <PNG>]
 
 Soleil / Lune n'a pas de désassemblage : la carte (l'écran du bas « Carte » du Motisma) est lue dans la ROM déchiffrée de
 l'utilisateur (un .3ds, ou le dossier de sa RomFS ; hors dépôt), avec completion_gen6_rom.py :
-- archive GARC a/2/3/4, membre 0 : une archive de calques « ALYT » qui contient une archive SARC (noms en ASCII) ;
+- archive GARC a/2/3/4 (Ultra-Soleil / Ultra-Lune : a/2/3/8 ; l'outil prend celle qui a les îles), membre 0 : une
+  archive de calques « ALYT » qui contient une archive SARC (noms en ASCII) ;
 - timg/land_01.bflim à land_05.bflim : une île chacune (1 Mele-Mele, 2 Akala, 3 Ula-Ula, 4 Poni, 5 Paradis Æther),
   256 × 256 pixels en ETC1A4 (format 11 du BFLIM : blocs de 4 × 4 pixels de 64 bits, précédés de leur canal alpha de
   4 bits, rangés par tuiles de 8 × 8 ; dimensions et format dans le bloc « imag » à la fin du fichier). L'île est une vue
@@ -35,7 +37,7 @@ import completion_gen3_carte as gen3
 import completion_xy_carte as xy
 from completion_gen6_rom import RomFS, garc, lz11
 
-ARCHIVE = 'a/2/3/4'
+ARCHIVES = ('a/2/3/4', 'a/2/3/8')  # Soleil / Lune, Ultra-Soleil / Ultra-Lune
 CELL = 8  # pixels de l'image par case
 ISLANDS = {1: 'Mele-Mele', 2: 'Akala', 3: 'Ula-Ula', 4: 'Poni', 5: 'Paradis Æther'}
 
@@ -75,9 +77,13 @@ def bflim(data):
 
 
 def town_map(rom):
-    """Fichiers du calque de la carte (membre 0 de l'archive, compressé en LZ11 ou non)."""
-    data = garc(rom.read(ARCHIVE))[0]
-    return sarc(lz11(data) if data[:1] == b'\x11' else data)
+    """Fichiers du calque de la carte (membre 0 de l'archive du jeu qui a les îles, compressé en LZ11 ou non)."""
+    for archive in ARCHIVES:
+        data = garc(rom.read(archive))[0]
+        files = sarc(lz11(data) if data[:1] == b'\x11' else data)
+        if 'timg/land_01.bflim' in files:
+            return files
+    sys.exit('Carte introuvable : ni Soleil / Lune, ni Ultra-Soleil / Ultra-Lune.')
 
 
 def is_sea(rgba):
@@ -114,7 +120,9 @@ def zones(files, island):
             continue
         x, y = centres[f'mask_{island:02d}_{number:02d}']
         mask = bflim(files[name])
-        points = [(128 + x - 64 + i, 128 - y - 64 + j) for j in range(128) for i in range(128) if mask[j][i][3] > 128]
+        height, width = len(mask), len(mask[0])  # 128 × 128 en Soleil / Lune, d'autres tailles en Ultra
+        points = [(128 + x - width // 2 + i, 128 - y - height // 2 + j) for j in range(height) for i in range(width)
+                  if mask[j][i][3] > 128]
         xs, ys = [q[0] for q in points], [q[1] for q in points]
         found.append((number, sum(xs) / len(xs), sum(ys) / len(ys), min(xs), max(xs), min(ys), max(ys)))
     return found
