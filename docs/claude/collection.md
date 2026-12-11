@@ -232,8 +232,10 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (`LearnVersion` : dernier jeu du format), comme depuis la 2G. 1G → 4G commité le 2026-12-11, puis 1G → 5G (même
   jour, « go », mêmes règles) : Noire, Blanche, Noire 2, Blanche 2 ; lieu « Échange Link (PNJ) » (30002), jamais le
   talent caché ; un Pokémon sans surnom prend le nom de l'espèce tel que l'écrit la 5G (« Diglett », plus en capitales).
+  1G → 5G commité le 2026-12-11, puis 1G → 6G (même jour, « go », mêmes règles) : X, Y, Rubis Oméga, Saphir Alpha ;
+  console « Nintendo 3DS », lieu « Échange Link (PNJ) » (30001), pays et région de la console d'arrivée.
 - **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen1 → Gen2 (Time Capsule ; pas
-  vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5 (Time Capsule puis `Gen2Transfer`, sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
+  vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5, Gen6 (Time Capsule puis `Gen2Transfer`, sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
   sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
   sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
   PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
@@ -456,8 +458,8 @@ sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en c
 (Rouge, Bleu, Vert, Jaune) vers la **2e** (Or, Argent, Cristal), comme le vrai Time Capsule (objet tenu tiré du taux de
 capture, annoncé ; toutes les attaques gardées ; refusé entre cartouches japonaises et non japonaises, jamais vers Or /
 Argent coréens ; « sans retour » pour l'instant), et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille)
-la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver) et la **5e** (Noire, Blanche, Noire 2, Blanche 2), qu'aucun
-vrai jeu ne fait : le Time Capsule puis les mêmes règles que depuis la 2e, sans objet tenu, dresseur « TRAINER »
+la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2) et la **6e**
+(X, Y, Rubis Oméga, Saphir Alpha), qu'aucun vrai jeu ne fait : le Time Capsule puis les mêmes règles que depuis la 2e, sans objet tenu, dresseur « TRAINER »
 pour un Pokémon d'échange in-game ; depuis la **2e génération** (Or,
 Argent, Cristal) vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), la **4e** (Diamant, Perle,
 Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e** (X, Y, Rubis Oméga, Saphir
