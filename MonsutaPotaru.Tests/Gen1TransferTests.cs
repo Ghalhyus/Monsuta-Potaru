@@ -8,11 +8,12 @@ namespace MonsutaPotaru.Tests;
 /// Capsule (choix de l'utilisateur, 2026-12-11) : conversion de PKHeX, objet tenu tiré du taux de capture (un Ronflex arrive
 /// avec des Restes), toutes les attaques gardées, Pokémon légal à l'arrivée ; pas d'échange entre une cartouche japonaise et
 /// une non japonaise, ni vers Or / Argent coréens ; « sans retour » tant que 2G → 1G n'existe pas. Vers la 3e (Rubis /
-/// Saphir, Émeraude, Rouge Feu / Vert Feuille) et la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), qu'aucun vrai
-/// jeu ne fait (choix de l'utilisateur, 2026-12-11) : le Time Capsule, puis les règles du site depuis la 2G
+/// Saphir, Émeraude, Rouge Feu / Vert Feuille), la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver) et la 5e (Noire /
+/// Blanche, Noire 2 / Blanche 2), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-11) : le Time Capsule, puis les règles du site depuis la 2G
 /// (<see cref="Gen2Transfer"/>), sans objet tenu, avertissement d'arrivée illégale. Vraies sauvegardes de l'utilisateur :
 /// <c>rouge.sav</c> et <c>bleu.sav</c> en départ, <c>argent.sav</c>, <c>rouge-feu.sav</c>, <c>vert-feuille.sav</c>,
-/// <c>rubis.sav</c>, <c>perle.sav</c>, <c>heartgold.sav</c> et <c>soulsilver.sav</c> en arrivée ; Rouge japonais fabriqué.
+/// <c>rubis.sav</c>, <c>perle.sav</c>, <c>heartgold.sav</c>, <c>soulsilver.sav</c>, <c>noir.sav</c> et <c>noire-2.sav</c>
+/// en arrivée ; Rouge japonais fabriqué.
 /// </summary>
 public sealed class Gen1TransferTests
 {
@@ -78,7 +79,7 @@ public sealed class Gen1TransferTests
 
     [Theory]
     [MemberData(nameof(Sources))]
-    public void TargetVersions_FromGen1_AreItsOwnAndSecondToFourthGenerationGames(SaveFile source)
+    public void TargetVersions_FromGen1_AreItsOwnAndSecondToFifthGenerationGames(SaveFile source)
     {
         GameVersion[] expected =
         [
@@ -86,6 +87,7 @@ public sealed class Gen1TransferTests
             GameVersion.GD, GameVersion.SI, GameVersion.C, GameVersion.GS,
             GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.RS, GameVersion.FRLG,
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS,
+            GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2,
         ];
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(source).Order());
@@ -100,6 +102,7 @@ public sealed class Gen1TransferTests
         [
             SwitchSaves.Old("rouge-feu.sav"), SwitchSaves.Old("vert-feuille.sav"), SwitchSaves.Old("rubis.sav"), new SAV3E(),
             SwitchSaves.Old("perle.sav"), SwitchSaves.Old("heartgold.sav"), SwitchSaves.Old("soulsilver.sav"), new SAV4Pt(),
+            SwitchSaves.Old("noir.sav"), SwitchSaves.Old("noire-2.sav"), new SAV5B2W2(),
         ];
         foreach (var target in newer)
         {
@@ -109,7 +112,7 @@ public sealed class Gen1TransferTests
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // ni Pokémon Box,
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni Colosseum, ni XD
-        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("noir.sav"))); // la 5G viendra ensuite
+        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("y.sav"))); // la 6G viendra ensuite
     }
 
     // ---------- Conversion ----------
@@ -210,7 +213,7 @@ public sealed class Gen1TransferTests
         Assert.NotNull(SaveSession.PrepareFor(new SAV2(LanguageID.Japanese, GameVersion.C), Pokemon(japanese: true), out _));
     }
 
-    // ---------- Vers la 3e génération et la 4e ----------
+    // ---------- Vers la 3e génération et suivantes ----------
 
     [Theory]
     [InlineData("rouge.sav", "rouge-feu.sav", 254)]
@@ -219,6 +222,8 @@ public sealed class Gen1TransferTests
     [InlineData("rouge.sav", "perle.sav", 2001)]
     [InlineData("bleu.sav", "heartgold.sav", 2001)]
     [InlineData("rouge.sav", "soulsilver.sav", 2001)]
+    [InlineData("bleu.sav", "noir.sav", 30002)]
+    [InlineData("rouge.sav", "noire-2.sav", 30002)]
     public void RealSave_EveryPokemon_IntoNewerGame_AsByTheTimeCapsuleThenFromGen2(string file, string targetFile, int location)
     {
         // Tous les Pokémon des boîtes passent : identité gardée, IV = DV × 2 + 1, EV à 0, nature d'après l'expérience,
@@ -245,7 +250,11 @@ public sealed class Gen1TransferTests
             Assert.Equal(target.Generation, to.Format);
             var timeCapsule = from.ConvertToPK2();
             var trainer = from.OriginalTrainerName == "*" ? "TRAINER" : from.OriginalTrainerName;
-            Assert.Equal((from.Species, from.EXP, from.Nickname, trainer, from.TID16),
+            // Sans surnom, le nom de l'espèce tel que l'écrit le jeu d'arrivée (« Diglett » dès la 5G).
+            var name = SpeciesName.IsNicknamedAnyLanguage(from.Species, from.Nickname, EntityContext.Gen1)
+                ? from.Nickname
+                : SpeciesName.GetSpeciesNameGeneration(from.Species, to.Language, to.Format);
+            Assert.Equal((from.Species, from.EXP, name, trainer, from.TID16),
                 (to.Species, to.EXP, to.Nickname, to.OriginalTrainerName, to.TID16));
             Assert.Equal([from.IV_HP * 2 + 1, from.IV_ATK * 2 + 1, from.IV_DEF * 2 + 1, from.IV_SPE * 2 + 1, from.IV_SPA * 2 + 1, from.IV_SPA * 2 + 1],
                 [to.IV_HP, to.IV_ATK, to.IV_DEF, to.IV_SPE, to.IV_SPA, to.IV_SPD]);
@@ -253,7 +262,8 @@ public sealed class Gen1TransferTests
             Assert.Equal((int)(from.EXP % 25), (int)to.Nature);
             Assert.Equal((timeCapsule.Gender, timeCapsule.IsShiny), (to.Gender, to.IsShiny));
             Assert.Equal(from.Moves, to.Moves);
-            Assert.Equal((0, location), (to.HeldItem, (int)to.MetLocation)); // aucun objet ; « Échange in-game » (3G), « Échange Link (PNJ) » (4G)
+            Assert.Equal((0, location), (to.HeldItem, (int)to.MetLocation)); // aucun objet ; « Échange in-game » (3G), « Échange Link (PNJ) » (4G et 5G)
+            Assert.NotEqual(4, to.AbilityNumber); // jamais le talent caché (5G)
             Assert.Equal(GenerationTransfer.LearnVersion(target), to.Version); // Rubis / Saphir ne dit pas lequel : Émeraude
         }
         Assert.All(session.Target.Transfers, t => Assert.Equal(0, t.ReturnedItem));
