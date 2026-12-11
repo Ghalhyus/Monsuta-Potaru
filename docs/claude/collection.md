@@ -238,9 +238,14 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   l'utilisateur : **règles du site**, comme depuis la 2G, alors qu'un vrai chemin existe (Rouge / Bleu / Jaune en Console
   virtuelle de la 3DS, Poké Transporter : 3 IV parfaits, talent caché, légal ; PKHeX sait le faire) ; avertissement « seule
   la Console virtuelle de la 3DS y mène ». Let's Go comme depuis la 2G : toutes les espèces de la 1G y sont, attaques que
-  l'espèce y apprend (les autres oubliées, listées dans la confirmation), avertissement de Pokémon GO.
+  l'espèce y apprend (les autres oubliées, listées dans la confirmation), avertissement de Pokémon GO. 1G → 7G commité
+  le 2026-12-11, puis 1G → 8G (même jour, « go », règles de 2G → 8G) : Épée, Bouclier, Diamant Étincelant, Perle
+  Scintillante, Légendes Arceus ; traceur HOME, espèce absente du jeu grisée (Chétiflor, Paras, Racaillou… de bleu.sav
+  vers Épée ; à Hisui, Arcanin de Kanto aussi : seule la forme de Hisui y existe), attaques que le jeu n'a plus
+  oubliées, Poké Ball de Hisui dans Légendes Arceus ; Diamant Étincelant a toutes les espèces de la 1G.
 - **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen1 → Gen2 (Time Capsule ; pas
-  vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b (Time Capsule puis `Gen2Transfer`, sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
+  vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b (Time Capsule puis `Gen2Transfer`,
+  sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
   sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
   sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
   PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
@@ -464,8 +469,9 @@ sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en c
 capture, annoncé ; toutes les attaques gardées ; refusé entre cartouches japonaises et non japonaises, jamais vers Or /
 Argent coréens ; « sans retour » pour l'instant), et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille)
 la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e**
-(X, Y, Rubis Oméga, Saphir Alpha) et la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go, attaques que l'espèce y
-apprend), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e, que le site n'imite pas) : le Time Capsule puis les mêmes règles que depuis la 2e, sans objet tenu, dresseur « TRAINER »
+(X, Y, Rubis Oméga, Saphir Alpha), la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go, attaques que l'espèce
+y apprend) et la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus : règles de HOME, espèces
+absentes grisées), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, que le site n'imite pas) : le Time Capsule puis les mêmes règles que depuis la 2e, sans objet tenu, dresseur « TRAINER »
 pour un Pokémon d'échange in-game ; depuis la **2e génération** (Or,
 Argent, Cristal) vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), la **4e** (Diamant, Perle,
 Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e** (X, Y, Rubis Oméga, Saphir
