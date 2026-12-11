@@ -11,8 +11,8 @@ namespace MonsutaPotaru.Services;
 /// <para>
 /// Pris en charge pour l'instant (<see cref="Routes"/>) : la 1re génération (Rouge, Bleu, Vert, Jaune) vers la 2e (Or,
 /// Argent, Cristal), comme par le Time Capsule (conversion de PKHeX : objet tenu tiré du taux de capture, attaques
-/// gardées ; pas entre cartouches japonaises et non japonaises, ni vers Or / Argent coréens), et vers la 3e à la 6e,
-/// qu'aucun vrai jeu ne fait : le Time Capsule puis les règles de la 2e, sans objet (<see cref="FromGen1"/>) ; la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis /
+/// gardées ; pas entre cartouches japonaises et non japonaises, ni vers Or / Argent coréens), et vers la 3e à la 7e (Let's Go compris),
+/// qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e, dont le site n'imite pas Poké Transporter) : le Time Capsule puis les règles de la 2e, sans objet (<see cref="FromGen1"/>) ; la 2e génération (Or, Argent, Cristal) vers la 3e (Rubis /
 /// Saphir, Émeraude, Rouge Feu / Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box), vers la 4e (Diamant / Perle,
 /// Platine, HeartGold / SoulSilver), vers la 5e (Noire / Blanche, Noire 2 / Blanche 2), vers la 6e (X / Y, Rubis Oméga /
 /// Saphir Alpha), vers la 7e (Soleil / Lune / Ultra ; Let's Go, espèces de Kanto seulement), vers la 8e (Épée /
@@ -68,7 +68,7 @@ public static class GenerationTransfer
     /// </summary>
     private static readonly Dictionary<EntityContext, EntityContext[]> Routes = new()
     {
-        [EntityContext.Gen1] = [EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6],
+        [EntityContext.Gen1] = [EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b],
         [EntityContext.Gen2] = [EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen3] = [EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
@@ -83,13 +83,13 @@ public static class GenerationTransfer
 
     /// <summary>
     /// Transferts voulus par l'utilisateur qu'aucun vrai jeu ne fait (3G, 4G, 5G, 6G ou 7G → Let's Go, qui ne reçoit que
-    /// de Pokémon GO ; 1G → 3G à 6G ; 2G → 3G à 7G, les jeux Game Boy n'échangeant pas avec ceux de la GBA, de la DS ni de la 3DS, sauf la
+    /// de Pokémon GO ; 1G et 2G → 3G à 7G, les jeux Game Boy n'échangeant pas avec ceux de la GBA, de la DS ni de la 3DS, sauf la
     /// Console virtuelle vers la 7G, dont le site n'imite pas Poké Transporter : choix de l'utilisateur) : le Pokémon
     /// arrive illégal pour PKHeX, et ses attaques gardées sont celles que l'espèce apprend dans le jeu d'arrivée (sauf
     /// depuis la 2G : <see cref="KeepsAllMoves"/>).
     /// </summary>
     private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
-        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
+        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -254,8 +254,8 @@ public static class GenerationTransfer
 
     /// <summary>
     /// Un Pokémon de la 1re génération vers la 2e : la conversion de PKHeX, qui fait comme le Time Capsule (refusée comme
-    /// lui entre une cartouche japonaise et une non japonaise, et vers Or / Argent coréens). Vers la 3e à la 6e,
-    /// qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-11) : le Time Capsule d'abord, puis les règles du site depuis la 2e
+    /// lui entre une cartouche japonaise et une non japonaise, et vers Or / Argent coréens). Vers la 3e à la 7e
+    /// (Let's Go compris), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e, que le site n'imite pas) (choix de l'utilisateur, 2026-12-11) : le Time Capsule d'abord, puis les règles du site depuis la 2e
     /// (<see cref="Gen2Transfer"/>), sans l'objet que le Time Capsule tire du taux de capture (en 1G, il ne tenait rien).
     /// </summary>
     private static PKM? FromGen1(PK1 pk, SaveFile to, out EntityConverterResult result)

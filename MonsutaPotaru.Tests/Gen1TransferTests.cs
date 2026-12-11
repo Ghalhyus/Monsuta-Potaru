@@ -9,11 +9,13 @@ namespace MonsutaPotaru.Tests;
 /// avec des Restes), toutes les attaques gardées, Pokémon légal à l'arrivée ; pas d'échange entre une cartouche japonaise et
 /// une non japonaise, ni vers Or / Argent coréens ; « sans retour » tant que 2G → 1G n'existe pas. Vers la 3e (Rubis /
 /// Saphir, Émeraude, Rouge Feu / Vert Feuille), la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), la 5e (Noire /
-/// Blanche, Noire 2 / Blanche 2) et la 6e (X / Y, Rubis Oméga / Saphir Alpha), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-11) : le Time Capsule, puis les règles du site depuis la 2G
+/// Blanche, Noire 2 / Blanche 2), la 6e (X / Y, Rubis Oméga / Saphir Alpha) et la 7e (Soleil / Lune / Ultra, et Let's Go :
+/// attaques que l'espèce y apprend), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e, que le site n'imite
+/// pas) (choix de l'utilisateur, 2026-12-11) : le Time Capsule, puis les règles du site depuis la 2G
 /// (<see cref="Gen2Transfer"/>), sans objet tenu, avertissement d'arrivée illégale. Vraies sauvegardes de l'utilisateur :
 /// <c>rouge.sav</c> et <c>bleu.sav</c> en départ, <c>argent.sav</c>, <c>rouge-feu.sav</c>, <c>vert-feuille.sav</c>,
 /// <c>rubis.sav</c>, <c>perle.sav</c>, <c>heartgold.sav</c>, <c>soulsilver.sav</c>, <c>noir.sav</c>, <c>noire-2.sav</c>,
-/// <c>y.sav</c> et <c>rubis-omega.sav</c> en arrivée ; Rouge japonais fabriqué.
+/// <c>y.sav</c>, <c>rubis-omega.sav</c> et <c>ultra-soleil.sav</c> en arrivée ; Rouge japonais et Let's Go fabriqués.
 /// </summary>
 public sealed class Gen1TransferTests
 {
@@ -79,7 +81,7 @@ public sealed class Gen1TransferTests
 
     [Theory]
     [MemberData(nameof(Sources))]
-    public void TargetVersions_FromGen1_AreItsOwnAndSecondToSixthGenerationGames(SaveFile source)
+    public void TargetVersions_FromGen1_AreItsOwnAndSecondToSeventhGenerationGames(SaveFile source)
     {
         GameVersion[] expected =
         [
@@ -89,6 +91,7 @@ public sealed class Gen1TransferTests
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS,
             GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2,
             GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
+            GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE,
         ];
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(source).Order());
@@ -105,6 +108,7 @@ public sealed class Gen1TransferTests
             SwitchSaves.Old("perle.sav"), SwitchSaves.Old("heartgold.sav"), SwitchSaves.Old("soulsilver.sav"), new SAV4Pt(),
             SwitchSaves.Old("noir.sav"), SwitchSaves.Old("noire-2.sav"), new SAV5B2W2(),
             SwitchSaves.Old("y.sav"), SwitchSaves.Old("rubis-omega.sav"), new SAV6XY(),
+            SwitchSaves.Old("ultra-soleil.sav"), new SAV7SM(), SwitchSaves.LetsGo(),
         ];
         foreach (var target in newer)
         {
@@ -114,7 +118,7 @@ public sealed class Gen1TransferTests
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // ni Pokémon Box,
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni Colosseum, ni XD
-        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("ultra-soleil.sav"))); // la 7G viendra ensuite
+        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("epee.sav"))); // la 8G viendra ensuite
     }
 
     // ---------- Conversion ----------
@@ -228,6 +232,7 @@ public sealed class Gen1TransferTests
     [InlineData("rouge.sav", "noire-2.sav", 30002)]
     [InlineData("bleu.sav", "y.sav", 30001)]
     [InlineData("rouge.sav", "rubis-omega.sav", 30001)]
+    [InlineData("bleu.sav", "ultra-soleil.sav", 30001)]
     public void RealSave_EveryPokemon_IntoNewerGame_AsByTheTimeCapsuleThenFromGen2(string file, string targetFile, int location)
     {
         // Tous les Pokémon des boîtes passent : identité gardée, IV = DV × 2 + 1, EV à 0, nature d'après l'expérience,
@@ -266,7 +271,7 @@ public sealed class Gen1TransferTests
             Assert.Equal((int)(from.EXP % 25), (int)to.Nature);
             Assert.Equal((timeCapsule.Gender, timeCapsule.IsShiny), (to.Gender, to.IsShiny));
             Assert.Equal(from.Moves, to.Moves);
-            Assert.Equal((0, location), (to.HeldItem, (int)to.MetLocation)); // aucun objet ; « Échange in-game » (3G), « Échange Link (PNJ) » (4G à 6G)
+            Assert.Equal((0, location), (to.HeldItem, (int)to.MetLocation)); // aucun objet ; « Échange in-game » (3G), « Échange Link (PNJ) » (4G à 7G)
             Assert.NotEqual(4, to.AbilityNumber); // jamais le talent caché (dès la 5G)
             if (to is IRegionOrigin origin && target is IRegionOrigin console) // dès la 6G : pays et région de la console d'arrivée
                 Assert.Equal((console.Country, console.Region, console.ConsoleRegion), (origin.Country, origin.Region, origin.ConsoleRegion));
@@ -302,5 +307,39 @@ public sealed class Gen1TransferTests
 
         Assert.Equal((int)LanguageID.Japanese, arrived.Language);
         Assert.Equal("サトシ", arrived.OriginalTrainerName);
+    }
+
+    [Fact]
+    public void RealSave_EveryPokemon_IntoLetsGo_KeepsTheMovesLearnedThere()
+    {
+        // Comme depuis la 2G : toutes les espèces de la 1G existent dans Let's Go ; elles gardent les attaques que l'espèce y
+        // apprend, sans objet, IV d'après les DV.
+        var session = OpenPair(SwitchSaves.Old("rouge.sav"), SwitchSaves.LetsGo());
+        var source = session.Save!;
+        var moving = new List<PK1>();
+        for (var box = 0; box < source.BoxCount; box++)
+        for (var slot = 0; slot < source.BoxSlotCount; slot++)
+        {
+            if (session.GetSlot(box, slot) is not PK1 pk)
+                continue;
+            moving.Add((PK1)pk.Clone());
+            Assert.True(session.TryTransfer(box, slot, -1, -1, out var error), error);
+        }
+
+        var arrived = session.Target!.Transfers.Select(t => Arrived(session, t)).ToList();
+        Assert.Equal(moving.Count, arrived.Count);
+        var forgotten = 0;
+        for (var i = 0; i < moving.Count; i++)
+        {
+            var (from, to) = (moving[i], Assert.IsType<PB7>(arrived[i]));
+            Assert.Equal((from.Species, from.EXP, (int)(from.EXP % 25)), (to.Species, to.EXP, (int)to.Nature));
+            Assert.Equal(from.IV_ATK * 2 + 1, to.IV_ATK);
+            Assert.Equal(0, to.HeldItem);
+            Assert.NotEqual(0, to.Move1);
+            if (to.Moves.Any(m => m != 0 && !from.Moves.Contains(m)))
+                continue; // aucune attaque d'origine apprise dans Let's Go : les dernières apprises par niveau
+            forgotten += from.Moves.Count(m => m != 0) - to.Moves.Count(m => m != 0);
+        }
+        Assert.True(forgotten > 0); // des attaques que l'espèce n'apprend pas dans Let's Go sont oubliées
     }
 }

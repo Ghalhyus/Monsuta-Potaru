@@ -656,13 +656,14 @@ public sealed class TransferPageTests : PageTestContext
     }
 
     [Theory]
-    [InlineData("rouge-feu.sav", "Rouge Feu", 3, "Game Boy Advance", 254)]
-    [InlineData("heartgold.sav", "Or HeartGold", 4, "Nintendo DS", 2001)]
-    [InlineData("noire-2.sav", "Noire 2", 5, "Nintendo DS", 30002)]
-    [InlineData("y.sav", "Y", 6, "Nintendo 3DS", 30001)]
-    public async Task FromRed_IntoNewerGame_WarnsOfIllegalArrival_AnnouncesNature_NoItem(string file, string game, int generation, string console, int location)
+    [InlineData("rouge-feu.sav", "Rouge Feu", 3, "les jeux Game Boy n'échangent pas avec ceux de la Game Boy Advance", 254)]
+    [InlineData("heartgold.sav", "Or HeartGold", 4, "les jeux Game Boy n'échangent pas avec ceux de la Nintendo DS", 2001)]
+    [InlineData("noire-2.sav", "Noire 2", 5, "les jeux Game Boy n'échangent pas avec ceux de la Nintendo DS", 30002)]
+    [InlineData("y.sav", "Y", 6, "les jeux Game Boy n'échangent pas avec ceux de la Nintendo 3DS", 30001)]
+    [InlineData("ultra-soleil.sav", "Ultra-Soleil", 7, "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, avec d'autres règles", 30001)]
+    public async Task FromRed_IntoNewerGame_WarnsOfIllegalArrival_AnnouncesNature_NoItem(string file, string game, int generation, string reason, int location)
     {
-        // Rouge (1G) → Rouge Feu (3G), HeartGold (4G), Noire 2 (5G) ou Y (6G) : choix de l'utilisateur, aucun vrai jeu ne le fait (Time Capsule
+        // Rouge (1G) → Rouge Feu (3G), HeartGold (4G), Noire 2 (5G), Y (6G) ou Ultra-Soleil (7G) : choix de l'utilisateur, aucun vrai jeu ne le fait (Time Capsule
         // puis conversion du site, 2026-12-11) ; aucun objet, même pour un Rondoudou (Ruban à Pois par le Time Capsule).
         const ushort jigglypuff = 39;
         var red = SwitchSaves.Old("rouge.sav");
@@ -687,7 +688,7 @@ public sealed class TransferPageTests : PageTestContext
         await cut.Click("Valider");
         var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         Assert.Contains("il ne pourra plus revenir dans un jeu de 1G", dialog);
-        Assert.Contains($"Transfert impossible dans le vrai jeu : les jeux Game Boy n'échangent pas avec ceux de la {console}.", dialog);
+        Assert.Contains($"Transfert impossible dans le vrai jeu : {reason}.", dialog);
         var nature = new PokemonInfo().NatureName((byte)(moving.EXP % 25));
         Assert.Contains($"Nature {nature}, talent ", dialog);
         Assert.DoesNotContain("Tiendra", dialog);
