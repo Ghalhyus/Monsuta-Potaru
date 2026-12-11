@@ -1358,6 +1358,85 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   `Map_LetsGo_TheKantoOfRedAndBlue_…` (`SwitchSaves.LetsGo`, l'Expert Bulbizarre battu). Vérifié dans le navigateur sur
   `exemple-lets-go.sav` (`WriteSwitchSamples`), à 2 293 × 960.
 
+## Cartes de Galar, de l'Isolarmure et de Couronneige (Épée, Bouclier, 2026-12-11)
+- **Trois cartes** (choix de l'utilisateur : le jeu les montre à part) : `CompletionMaps.Galar` (« Carte de Galar »,
+  `?carte=galar`), `IsleOfArmor` (« Carte de l'Isolarmure » : `Title` prend « de l' » pour elle, `?carte=isolarmure`) et
+  `CrownTundra` (« Carte de Couronneige », `?carte=couronneige`). Mêmes lieux en Épée et Bouclier : une carte pour les
+  deux. Dans `Services/Completion/CompletionMapGalar.cs`. **Piège** : une image collée dans la conversation n'arrive pas
+  sur le disque ; il a fallu demander à l'utilisateur de l'enregistrer en fichier (Téléchargements).
+- **Modèles** (ROM Switch chiffrée, pas de désassemblage ; choix de l'utilisateur, images hors dépôt, crédit dans le
+  README) : le **plan de Galar du guide officiel** (Pokébip, guide des lieux, `carte-galar.jpg`, 1402 × 2079, un scan,
+  routes en rouge) ; le **plan des Terres Sauvages** du guide (`terres-sauvages-objets.jpg`, limites des zones en
+  pointillés) ; la **carte du jeu de l'Isolarmure** (Pokébip, quête des Taupiqueur, `carte.png`, 2694 × 2695) ; la **carte
+  du jeu de Couronneige**, donnée par l'utilisateur (`couronneige.png`, 950 × 1002, fond transparent, dessinée en blocs ;
+  Pokébip n'en a qu'une miniature). JPEG →
+  PNG avec le décodeur de Windows (PowerShell, `BitmapDecoder` / `PngBitmapEncoder`). Côtes : `outils/completion_swsh_carte.py
+  <image> galar|isolarmure` : image réduite (majorité des pixels sûrs), eau = bleus avec g − r > 55 (**piège** : le sol
+  enneigé gris-bleu du nord de Galar passait pour de l'eau), blanc et gris incertains (nuages, étiquettes, neige,
+  bâtiments : avis des voisins), **étiquettes des villes** du plan (cadres blancs sur la mer) déclarées incertaines
+  (`LABELS`), petites terres et petits lacs retirés (`MAPS` : plus petite surface gardée), côte lissée comme Unys.
+  Couronneige : le canal alpha gardé (`read_png` : celui de `completion_gen1_carte.py` le jette, le fond transparent
+  donnait des îlots parasites), le cadre bleu-vert est de la mer, les chemins de glace de la Mer Banquise forcés en mer
+  (`SEA`), lacs et rivières comblés (`CLOSED` : le Lac Poké Ball est une zone, pas un trou).
+  Vérifiée en dessinant le tracé sur l'image (PowerShell, `System.Drawing`).
+- **Galar** : cases de 28 pixels du plan, montrée de la ligne 10 (Winscor : le haut du plan n'est que la ville) à 74
+  (Paddoxton), 29 × 64 cases. **Plus haute que l'écran** : 2,5 fois plus haute que large, montrée entière elle ferait
+  ~270 px de large sur l'écran de l'utilisateur ; il a choisi qu'elle **défile** (`CompletionMap.Scroll` : figure
+  `.completion-map.scroll`, toute la largeur de sa colonne, plus « sticky ») ; c'est alors le **détail du lieu** qui
+  reste en vue (sticky à 4,5rem, sous la barre du haut de 3,5rem, défilant seul s'il est plus haut que la fenêtre).
+  Routes en **courbes** (comme Alola) sur les tracés rouges, liaisons d'après « À proximité » du guide des lieux de
+  Pokébip : Route 7 de Kickenham au Tunnel de la Route 9 (chemin gris), Route 8 de la Route 7 à Ludester, Route 9 de
+  Ludester à Smashings par la Baie de Ludester (pastille sur elle), Route 10 de Winscor à la gare de White Hill et Route 2
+  de Brasswick au labo de Magnolia (bouts sans rien : `CurvedDeadEnds`). Chemins : Mine de Galar (Routes 4 → 3), Mine de
+  Galar nº 2 et Abords de Motorby (Skifford → Motorby), Forêt de Lumirinth (Old Chister → Corrifey). Pastille seule : la
+  Forêt de Sleepwood, à l'ouest de Paddoxton. Dans les villes (`In(ville, lieux…)`) : stades et arènes, Marché de
+  Skifford, Centre Pokémon Sud de Motorby, Toit d'Old Chister, Sommet de la tour (Kickenham), Tour de Combat (Winscor).
+- **Zones ouvertes en surfaces** (choix de l'utilisateur, plutôt que des pastilles) : `CompletionMapShape.Area` (un
+  polygone, `Area(nom, points…)`), nom **au survol seulement** (choix de l'utilisateur) à son **centre de gravité**
+  (`Centroid`, pondéré par la surface), ou posé à la main (`with { LabelX, LabelY }`) quand ce centre tombe en mer, hors de
+  la forme (Plaine Verdoyante, en U autour de la gare) ou sur une île posée dessus. Les **Terres Sauvages** : zones
+  découpées **sur le plan de Galar lui-même** (sa bande vert foncé, ses pointillés, ses numéros ; demande de
+  l'utilisateur, 2026-12-11 : une première version, tirée du plan séparé des Terres Sauvages et posée dans deux
+  rectangles, « ne collait pas à l'image ») : au nord, sous Kickenham, Plateau en haut, Lac Ouragan et Coiffe à gauche,
+  Fosse des Sables au milieu (le rectangle en pointillés), Miroir à droite, Plaine Rocheuse en bas ; la Prairie
+  Entre-Ponts sous le pont de la Route 5 et dans la bande qui longe Motorby à l'est, les Berges de Motorby au bout de
+  cette bande (la route des Abords passe dessus) ; au sud, Tour en ruines, les deux lacs Coupenotte (l'**Œil du Lac**, une
+  île dans le Lac Coupenotte Est, dessinée après lui : `SurfaceIslands` des tests), les deux Milobellus, le Siège, le Bois
+  de Clairjour, la Plaine Verdoyante et le Sentier de la Gare (la gare en saillie au sud). Sommets partagés entre
+  voisines (ni trou ni chevauchement) ; les zones sans objectif en gris (choix de l'utilisateur).
+  **L'Isolarmure** toute en surfaces (cases de 80 pixels, 34 × 33), placées d'après « À proximité » : Sables de Kudsac,
+  Voie des Étirements, Plaine des Efforts, Route de l'Épreuve (Tour des Ténèbres dedans), Forêt Flexion, Plage de
+  l'Épreuve, Grotte du Pugilat, Lande Boldair (les mares), Caverne Pugnacité, Lagune Circulaire (Sulfura, « Isolarmure »,
+  dedans), Plaine Salutation (le Dojo dedans), l'Îlot Calméole ; les **quatre mers** en `CompletionMapShape.Water`
+  (`SeaArea`) : sous la terre, elles se partagent toute la mer, leurs limites passant sous l'île.
+  **Couronneige** toute en surfaces (cases de 32 pixels, 30 × 31), découpées le long des chemins et des pointillés de la
+  carte du jeu, placées d'après « À proximité » : Temple Couronne, Sentier Blanche-Cime, Galeries Monte-Pic (au nord),
+  Plateau Beau-Gant (la gare, le Grand Antre Dynamax dedans) et Hameau Gelé (à l'ouest), Pente Enneigée (Ruines Iceberg),
+  Cavernes Gronde-Mer, Croisée Trois-Voies (Ruines du Choix), Plaine Granfroy, Repos du Géant (Ruines Pic Roche et de Fer ;
+  le Cimetière Ancien posé dessus), Empreinte du Géant, Grotte du Lac, Lac Poké Ball (la Butte du Dynarbre, son île,
+  posée dessus) ; la Mer Banquise en demi-disque à l'est (mer). Les montagnes du nord-est n'ont pas de zone (terre).
+  Le nom d'une zone qui porte une île est décalé hors de l'île (`with { LabelX, LabelY }` : Lac Coupenotte Est, Repos du
+  Géant, Lac Poké Ball).
+- **Dessin des surfaces** (`CompletionMapView.Surfaces`) : en **deux couches**, d'abord leurs couleurs
+  (`.completion-map-fill`, hors des liens, bord sombre fin), puis par-dessus toutes leurs liens (forme transparente,
+  contour seulement au survol, au clavier ou choisie, et le nom) : sinon la voisine dessinée après cachait le nom et le
+  contour. Les zones ouvertes, coupées à la côte (`clipPath#completion-map-clip`, la terre) : leurs contours peuvent
+  déborder dans la mer. **Seule leur forme est coupée, jamais leur nom** (l'utilisateur : « beaucoup de noms de lieu ne
+  sont pas visibles » à l'Isolarmure ; le nom, au centre d'une forme qui déborde, tombait en mer et la découpe l'effaçait).
+  Le nom d'une mer est en mer sur toute sa largeur (dessiné sous la terre, il y serait caché : Mer Eau-Hisse au large). Les mers **avant la terre**, leur couleur **à moitié transparente** (vu dans le navigateur : sans
+  DLC tout est rouge, des mers coloriées à plein noyaient l'île).
+- **Hors carte** (choix de l'utilisateur) : « Terres Sauvages » (les DT des raids de tous les antres, DLC compris, les
+  marchands, le Moti-Rallye), « Couronneige » (Artikodin, à des places au hasard). **Taupiqueur d'Alola** : une activité
+  (`Activities` de l'Isolarmure), chaque étape à la zone de sa précision. Natures ajoutées à `Kinds` : boutique,
+  fossiles, « ou Tour de l'Eau », la sauvegarde de Let's Go, les CT d'une seule version des arènes (« Épée, ou Corrifey
+  (Bouclier) »…).
+- Tests : `SwordShield_HaveEveryPlaceOfTheTables_…` (Épée et Bouclier), `Maps_Surfaces_NeverOverlap_ButAnIslandInsideItsLake`
+  (points tous les dixièmes de case ; nom dans sa surface, sur aucune autre sauf le lac d'une île, sur la terre pour une
+  zone ouverte, en mer sur toute sa largeur pour une mer : `OnLand` lit les contours de `Land` ; îles : `SurfaceIslands`),
+  `Surface_PolygonPath_LabelAtItsCentroid`, `ZoneSteps_OfSword_…`, les théories `Maps_…` ; page :
+  `Map_EighthGeneration_Sword_…` (`epee.sav`). Vérifié dans le navigateur sur `epee.sav` (sans DLC : Isolarmure et
+  Couronneige toutes rouges), à 2 293 × 960.
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1614,7 +1693,12 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   Ultra-Soleil et Ultra-Lune (côtes d'Ultra, plages et lieux d'Ultra en plus, les Abords d'Ekaeka en gris) et une **5e
   carte, l'Ultra-Dimension** (fond violet nuit, noms des pastilles écrits) ; **Kanto** pour Let's Go Pikachu / Évoli (la
   carte de Rouge, Bleu et Jaune, ses lieux sous leur nom de Let's Go, la Grotte Taupiqueur en plus, sans Souterrain ni
-  Parc Safari ; les Experts et l'après-Ligue au lieu de leur précision, Pokémon GO à Parmanie ; la Route 1 en gris) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  Parc Safari ; les Experts et l'après-Ligue au lieu de leur précision, Pokémon GO à Parmanie ; la Route 1 en gris) ;
+  **Galar et l'Isolarmure** pour Épée et Bouclier (Galar, plus haute que l'écran, **défile**, le détail du lieu restant en
+  vue ; routes en courbes ; **zones ouvertes en surfaces** coloriées, coupées à la côte : les Terres Sauvages, toute
+  l'Isolarmure, ses mers à moitié transparentes sous la terre ; le Taupiqueur d'Alola à sa zone ; « Terres Sauvages » et
+  « Couronneige » sur aucune carte) ; **Couronneige** aussi pour Épée et Bouclier (toute en surfaces, la Mer Banquise en
+  mer) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,

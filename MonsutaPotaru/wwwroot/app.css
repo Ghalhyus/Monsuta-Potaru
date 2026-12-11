@@ -507,6 +507,14 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
     .completion-map-layout > .completion-map { position: static; max-width: 44rem; }
 }
 .completion-map { max-width: 54rem; margin: 0 0 1rem; }
+/* Carte plus haute que l'écran (Galar ; choix de l'utilisateur) : toute la largeur de sa colonne, on la fait défiler ; le
+   détail du lieu, à sa droite, reste en vue sous la barre du haut (3,5rem, comme les autres éléments collants), et défile
+   seul s'il est plus haut que la fenêtre. */
+.completion-map.scroll svg { width: 100%; }
+@media (min-width: 1200px) {
+    .completion-map-layout > .completion-map.scroll { position: static; }
+    .completion-map-layout:has(> .completion-map.scroll) > .completion-map-detail { position: sticky; top: 4.5rem; max-height: calc(100vh - 5.5rem); overflow-y: auto; }
+}
 /* Toute la carte visible dès l'ouverture de la page (demande de l'utilisateur : les îles hautes d'Alola débordaient en
    bas) : sa largeur est bornée par la place sous son haut (--completion-map-top, mesuré par app.js), moins la légende, à
    ses proportions (--map-ratio : largeur / hauteur) ; 18rem de haut au moins. */
@@ -520,10 +528,10 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .completion-map-coast { fill: none; stroke: #f2e3a0; stroke-width: .3; stroke-linejoin: round; }
 .completion-map-land { fill: #9dd46c; }
 .completion-map-coast, .completion-map-land { fill-rule: evenodd; }
-.completion-map-zone, .completion-map-joint { --zone: #e4e0d2; --edge: #2c3a24; cursor: pointer; text-decoration: none; }
-.completion-map-zone.done, .completion-map-joint.done { --zone: #1f8f45; }
-.completion-map-zone.half, .completion-map-joint.half { --zone: #ffc61a; }
-.completion-map-zone.low, .completion-map-joint.low { --zone: #e0403a; }
+.completion-map-zone, .completion-map-joint, .completion-map-fill { --zone: #e4e0d2; --edge: #2c3a24; cursor: pointer; text-decoration: none; }
+.completion-map-zone.done, .completion-map-joint.done, .completion-map-fill.done { --zone: #1f8f45; }
+.completion-map-zone.half, .completion-map-joint.half, .completion-map-fill.half { --zone: #ffc61a; }
+.completion-map-zone.low, .completion-map-joint.low, .completion-map-fill.low { --zone: #e0403a; }
 .completion-map-zone.empty { cursor: default; --edge: #7d8a6e; }
 .completion-map-edge { fill: var(--edge); stroke: var(--edge); stroke-width: .16; stroke-linejoin: miter; }
 .completion-map-shape { fill: var(--zone); }
@@ -535,6 +543,23 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .completion-map-label.spot { font-size: .32px; font-weight: 700; stroke-width: .12; dominant-baseline: central; visibility: hidden; }
 .completion-map-zone:hover .completion-map-label.spot, .completion-map-zone:focus-visible .completion-map-label.spot,
 .completion-map-zone.selected .completion-map-label.spot { visibility: visible; }
+/* Surfaces (zones ouvertes, zones de mer : Épée / Bouclier) : leur couleur dessous, sans lien (.completion-map-fill, bord
+   sombre fin) ; par-dessus toutes, le lien : une forme transparente, son contour seulement au survol, au clavier ou
+   choisie, et son nom (comme une pastille). Rien à faire : gris, bord clair. */
+.completion-map-fill { pointer-events: none; }
+.completion-map-fill .completion-map-edge { stroke-width: .1; }
+.completion-map-fill.empty { --edge: #7d8a6e; }
+/* Zone de mer : sa couleur à moitié transparente, la mer reste bleutée dessous (sinon, rien ne la distingue de la terre). */
+.completion-map-fill.water .completion-map-edge { fill: none; stroke-opacity: .6; }
+.completion-map-fill.water .completion-map-shape { fill-opacity: .45; }
+.completion-map-zone.area .completion-map-edge, .completion-map-zone.water .completion-map-edge { fill: transparent; stroke: transparent; stroke-dasharray: none; }
+.completion-map-zone.area:not(.empty):hover .completion-map-edge, .completion-map-zone.water:not(.empty):hover .completion-map-edge,
+.completion-map-zone.area:focus-visible .completion-map-edge, .completion-map-zone.water:focus-visible .completion-map-edge,
+.completion-map-zone.area.selected .completion-map-edge, .completion-map-zone.water.selected .completion-map-edge { stroke: var(--edge); }
+.completion-map-label.area, .completion-map-label.water { font-size: .32px; font-weight: 700; stroke-width: .12; dominant-baseline: central; visibility: hidden; }
+.completion-map-zone:hover .completion-map-label.area, .completion-map-zone:focus-visible .completion-map-label.area,
+.completion-map-zone.selected .completion-map-label.area, .completion-map-zone:hover .completion-map-label.water,
+.completion-map-zone:focus-visible .completion-map-label.water, .completion-map-zone.selected .completion-map-label.water { visibility: visible; }
 /* Numéro d'une route : au centre de sa bande, sombre au liseré blanc, lisible sur toutes les couleurs. */
 .completion-map-label.route, .completion-map-label.road { font-size: .32px; font-weight: 700; dominant-baseline: central; fill: #1d1d1b; stroke: #fff; stroke-width: .1; }
 /* Survol et lieu choisi : le bord prend la couleur du thème, plus épais. */

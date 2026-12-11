@@ -121,6 +121,12 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    **Let's Go** (Kanto, 2026-12-11) : un remake reprend la carte de son jeu d'origine (`Kanto with { … }`) : renommer les
    lieux d'après ses tables, refaire les pastilles dont le nom s'allonge (les théories `Maps_…` disent lesquelles), ajouter
    ou retirer les lieux qui diffèrent (fiche, « Carte de Kanto (Let's Go …) »).
+   **Épée / Bouclier** (Galar, Isolarmure, Couronneige, 2026-12-11) : ROM Switch chiffrée, modèles pris sur Pokébip (plan de
+   Galar et plan des Terres Sauvages du guide officiel, carte de l'Isolarmure) et capture de Couronneige donnée par
+   l'utilisateur (`outils/completion_swsh_carte.py`). Zones ouvertes
+   en **surfaces** (`Area`, `SeaArea` pour une mer, sous la terre et à moitié transparente) ; une carte bien plus haute que
+   large **défile** (`Scroll`, choix de l'utilisateur). **Une image collée dans la conversation n'arrive pas sur le
+   disque** : demander tout de suite le fichier (son chemin).
    Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
    disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :
    `Trail(nom, …)` (bandes sans texte). Nom de carte au pluriel : `CompletionMap.Title` (« Carte des Îles Sevii »).

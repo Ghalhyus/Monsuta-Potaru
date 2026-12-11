@@ -3,12 +3,15 @@
 @* Carte d'une complétion (Kanto pour Rouge, Bleu et Jaune) : chaque lieu colorié selon son avancement, toutes sections
    confondues sans le Pokédex (vert : tout fait ; jaune : au moins la moitié ; rouge : moins de la moitié ; gris : rien à
    faire). Un lieu est un lien vers la page réduite à ce lieu ; bulle : son nom et « fait / total ». *@
-<figure class="completion-map">
+<figure class="completion-map@(Map.Scroll ? " scroll" : null)">
     <svg viewBox="@ViewBox" role="group" aria-label="@Map.Title" style="--map-ratio: @N((double)Map.Width / Map.Height)"
          class="@(Map.Space ? "space" : null)">
         @* Mer et herbe unies, sans vagues ni quadrillage (demande de l'utilisateur) ; l'Ultra-Dimension : fond violet nuit,
            noms des pastilles toujours écrits (app.css, svg.space). *@
         <rect class="completion-map-sea" x="@Map.Left" y="@Map.Top" width="@Map.Width" height="@Map.Height" />
+        @{ var areas = CompletionMaps.Areas(Map, Steps); }
+        @* Les zones de mer (l'Isolarmure) sous la terre : la côte les coupe. *@
+        @Surfaces(areas.Where(a => a.Zone.Shape == CompletionMapShape.Water).ToList(), null)
         @* La terre deux fois : la plage (un trait épais, dont le remplissage cache la moitié intérieure : il ne reste que la
            côte), puis l'herbe. *@
         @foreach (var land in Map.Land)
@@ -19,13 +22,24 @@
         {
             <path class="completion-map-land" d="@land" />
         }
-        @{ var areas = CompletionMaps.Areas(Map, Steps); }
+        @{ var surfaces = areas.Where(a => a.Zone.Shape == CompletionMapShape.Area).ToList(); }
+        @if (surfaces.Count > 0)
+        {
+            @* Les zones ouvertes, coupées à la côte (leur contour peut déborder dans la mer) ; leur nom ne l'est pas. *@
+            <clipPath id="completion-map-clip">
+                @foreach (var land in Map.Land)
+                {
+                    <path d="@land" clip-rule="evenodd" />
+                }
+            </clipPath>
+            @Surfaces(surfaces, LandClip)
+        }
         @foreach (var area in areas.Where(a => a.Zone.Shape == CompletionMapShape.Road))
         {
             @Zone(area)
         }
         @Joints(areas.Where(a => a.Zone.Shape == CompletionMapShape.Road).ToList())
-        @foreach (var area in areas.Where(a => a.Zone.Shape != CompletionMapShape.Road))
+        @foreach (var area in areas.Where(a => a.Zone.Shape is not (CompletionMapShape.Road or CompletionMapShape.Area or CompletionMapShape.Water)))
         {
             @Zone(area)
         }
@@ -59,7 +73,7 @@
     /// sert aussi à viser), puis la couleur du lieu. Une ville : son carré au liseré blanc (les grandes villes débordent un
     /// peu de leur case), son nom collé à côté ; une route : ses bandes, son numéro au centre ; un donjon ou un bâtiment
     /// d'une route : sa pastille au liseré blanc, son nom au survol ; une route en courbe (Alola) : son tracé, en trait épais
-    /// (<c>.completion-map-zone.road</c>), son numéro à mi-chemin.
+    /// (<c>.completion-map-zone.road</c>), son numéro à mi-chemin ; une surface : sa forme, son nom au survol.
     /// </summary>
     private static RenderFragment Shape(CompletionMapZone zone) => __builder =>
     {
@@ -98,7 +112,29 @@
         }
     };
 
-    /// <summary>Bord sombre puis couleur du lieu, selon sa forme.</summary>
+    /// <summary>
+    /// Des surfaces (zones ouvertes ou de mer) en deux couches : leurs couleurs d'abord (bord sombre, puis couleur ; hors des
+    /// liens), puis, par-dessus toutes, leurs liens (une forme transparente, son contour au survol, son nom) : le nom ou le
+    /// contour d'une zone ne passe jamais sous sa voisine.
+    /// </summary>
+    private RenderFragment Surfaces(List<CompletionMapArea> surfaces, string? clip) => __builder =>
+    {
+        <g clip-path="@clip">
+            @foreach (var area in surfaces)
+            {
+                <g class="completion-map-fill @area.Zone.Shape.ToString().ToLowerInvariant() @StatusClass(area.Status)" aria-hidden="true">
+                    <path class="completion-map-edge" d="@area.Zone.Path" />
+                    <path class="completion-map-shape" d="@area.Zone.Path" />
+                </g>
+            }
+        </g>
+        foreach (var area in surfaces)
+        {
+            @Zone(area)
+        }
+    };
+
+    /// <summary>Bord sombre puis couleur du lieu, selon sa forme (une surface : sa forme transparente, couleur dessous).</summary>
     private static RenderFragment Outline(CompletionMapZone zone) => __builder =>
     {
         var p = zone.Points;
@@ -113,6 +149,10 @@
             case CompletionMapShape.Spot:
                 <circle class="completion-map-edge" cx="@N(p[0])" cy="@N(p[1])" r="@N(CompletionMapZone.SpotRadius)" />
                 <circle class="completion-map-shape" cx="@N(p[0])" cy="@N(p[1])" r="@N(CompletionMapZone.SpotRadius)" />
+                break;
+            case CompletionMapShape.Area or CompletionMapShape.Water:
+                @* Une zone ouverte : sa forme coupée à la côte (là où on peut viser), pas son nom *@
+                <path class="completion-map-edge" d="@zone.Path" clip-path="@(zone.Shape == CompletionMapShape.Area ? LandClip : null)" />
                 break;
             default:
                 <path class="completion-map-edge" d="@zone.Path" />
@@ -139,6 +179,9 @@
     private string ViewBox => $"{Map.Left} {Map.Top} {Map.Width} {Map.Height}";
 
     private static string N(double value) => CompletionMapZone.Number(value);
+
+    /// <summary>Découpe à la côte des zones ouvertes (le <c>clipPath</c> de la terre).</summary>
+    private const string LandClip = "url(#completion-map-clip)";
 
     private string ZoneClass(CompletionMapArea area) =>
         $"completion-map-zone {area.Zone.Shape.ToString().ToLowerInvariant()} {StatusClass(area.Status)}{(area.Zone == Selected ? " selected" : "")}";

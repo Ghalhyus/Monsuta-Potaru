@@ -7,9 +7,11 @@ namespace MonsutaPotaru.Services;
 
 /// <summary>
 /// Forme d'un lieu sur la carte : une ville (carré), une route (bandes droites), un donjon, un bâtiment d'une route
-/// (pastille ronde, au milieu de sa route) ou une route en courbe (cartes d'Alola : elle suit le chemin du jeu).
+/// (pastille ronde, au milieu de sa route), une route en courbe (cartes d'Alola : elle suit le chemin du jeu), une zone
+/// ouverte (surface : les Terres Sauvages, l'Isolarmure, Couronneige ; coupée à la côte) ou une zone de mer (surface
+/// dessinée sous la terre : les mers de l'Isolarmure).
 /// </summary>
-public enum CompletionMapShape { Town, Route, Spot, Road }
+public enum CompletionMapShape { Town, Route, Spot, Road, Area, Water }
 
 /// <summary>
 /// Un lieu de la carte, en cases : une ville par sa case (coin haut gauche) et la taille de son carré, une route par ses
@@ -22,11 +24,23 @@ public sealed record CompletionMapZone(string Zone, CompletionMapShape Shape, do
     double LabelY, string Anchor = "middle")
 {
     /// <summary>
-    /// Tracé SVG d'une route : ses bandes (un rectangle chacune : « M 4.19 9 h 0.62 v 2 h -0.62 Z »), ou la courbe lisse
-    /// qui passe par chacun de ses points (une route en courbe).
+    /// Tracé SVG d'une route : ses bandes (un rectangle chacune : « M 4.19 9 h 0.62 v 2 h -0.62 Z »), la courbe lisse
+    /// qui passe par chacun de ses points (une route en courbe), ou le contour d'une surface (« M 1 2 L 3 2 L 3 4 Z »).
     /// </summary>
-    public string Path => Shape == CompletionMapShape.Road ? Curve(Points) : string.Join(" ", Points.Chunk(4).Select(r =>
-        $"M {Number(r[0])} {Number(r[1])} h {Number(r[2])} v {Number(r[3])} h {Number(-r[2])} Z"));
+    public string Path => Shape switch
+    {
+        CompletionMapShape.Road => Curve(Points),
+        CompletionMapShape.Area or CompletionMapShape.Water => Polygon(Points),
+        _ => string.Join(" ", Points.Chunk(4).Select(r =>
+            $"M {Number(r[0])} {Number(r[1])} h {Number(r[2])} v {Number(r[3])} h {Number(-r[2])} Z")),
+    };
+
+    /// <summary>Une surface : est-elle une zone ouverte ou une zone de mer (un contour, pas une forme dessinée à part) ?</summary>
+    public bool IsSurface => Shape is CompletionMapShape.Area or CompletionMapShape.Water;
+
+    /// <summary>Contour fermé passant par les points (x, y à la suite) : « M 1 2 L 3 2 L 3 4 Z ».</summary>
+    internal static string Polygon(double[] points) =>
+        "M " + string.Join(" L ", points.Chunk(2).Select(p => $"{Number(p[0])} {Number(p[1])}")) + " Z";
 
     /// <summary>Largeur d'une route en courbe, en cases (celle des bandes droites) ; son bord sombre en plus.</summary>
     public const double RoadWidth = 0.62;
@@ -99,6 +113,13 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
     public bool Space { get; init; }
 
     /// <summary>
+    /// Une carte plus haute que l'écran (Galar, 2,5 fois plus haute que large ; choix de l'utilisateur) : large de toute sa
+    /// colonne, on la fait défiler (ailleurs, la carte tient entière dans la hauteur de la fenêtre) ; c'est alors le détail
+    /// du lieu, à sa droite, qui reste en vue.
+    /// </summary>
+    public bool Scroll { get; init; }
+
+    /// <summary>
     /// L'étape à son lieu de la carte : une étape d'une activité dont la précision commence par un lieu de la carte, ou un
     /// lieu qu'il contient, passe à ce lieu, la suite de la précision restant sa précision (« Zygarde », « Route 1, jour » →
     /// « Route 1 », « jour ») ; les autres restent telles quelles.
@@ -114,11 +135,14 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
         return step with { Zone = place, Detail = comma < 0 ? null : step.Detail[(comma + 2)..] };
     }
 
-    /// <summary>Titre du bouton et de la carte : « Carte de Kanto », « Carte des Îles Sevii », « Carte d'Unys », « Carte de l'Ultra-Dimension ».</summary>
+    /// <summary>
+    /// Titre du bouton et de la carte : « Carte de Kanto », « Carte des Îles Sevii », « Carte d'Unys », « Carte de
+    /// l'Ultra-Dimension », « Carte de l'Isolarmure ».
+    /// </summary>
     public string Title => Name switch
     {
         _ when Name.StartsWith("Îles ", StringComparison.Ordinal) => $"Carte des {Name}",
-        _ when Name.StartsWith("Ultra-", StringComparison.Ordinal) => $"Carte de l'{Name}",
+        _ when Name.StartsWith("Ultra-", StringComparison.Ordinal) || Name == "Isolarmure" => $"Carte de l'{Name}",
         _ when "AEIOUYÉÎ".Contains(Name[0], StringComparison.Ordinal) => $"Carte d'{Name}",
         _ => $"Carte de {Name}",
     };
@@ -2093,7 +2117,8 @@ public static partial class CompletionMaps
     /// Feuille ; Sinnoh pour Diamant, Perle et Platine (deux versions) ; Johto puis Kanto pour HeartGold et SoulSilver ;
     /// Unys pour Noire et Blanche, et pour Noire 2 et Blanche 2 (deux versions chacun) ; Kalos pour X et Y ; Hoenn pour Rubis
     /// Oméga et Saphir Alpha (deux versions) ; les quatre îles d'Alola pour Soleil et Lune (Ula-Ula et Poni en deux versions),
-    /// et pour Ultra-Soleil et Ultra-Lune avec l'Ultra-Dimension ; Kanto pour Let's Go Pikachu et Évoli ; aucune pour les autres.
+    /// et pour Ultra-Soleil et Ultra-Lune avec l'Ultra-Dimension ; Kanto pour Let's Go Pikachu et Évoli ; Galar, l'Isolarmure
+    /// et Couronneige pour Épée et Bouclier (mêmes lieux dans les deux versions) ; aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -2117,6 +2142,7 @@ public static partial class CompletionMaps
         LivingDexGame.Moon => [MeleMele, Akala, MoonUlaUla, MoonPoni],
         LivingDexGame.UltraSun => [UltraMeleMele, UltraAkala, UltraUlaUla, UltraPoni, UltraSpace],
         LivingDexGame.UltraMoon => [UltraMeleMele, UltraAkala, UltraMoonUlaUla, UltraPoni, UltraSpace],
+        LivingDexGame.Sword or LivingDexGame.Shield => [Galar, IsleOfArmor, CrownTundra],
         _ => [],
     };
 
@@ -2184,7 +2210,8 @@ public static partial class CompletionMaps
     /// solaire de Flusselles, les prix de la boutique et de la Maison de Combat ; Rubis Oméga et Saphir Alpha : les
     /// Méga-Gemmes données, les mirages, les Pokémon invisibles, les starters des autres régions ; Soleil et Lune : les
     /// cristaux Z et qui les donne, les lieux au choix d'un objet, l'œuf de la Garderie, et pour les cellules de Zygarde et
-    /// les Pokémon du Scanner des Îles, le moment de la journée et le jour de la semaine).
+    /// les Pokémon du Scanner des Îles, le moment de la journée et le jour de la semaine ; Épée et Bouclier : la boutique,
+    /// les fossiles, l'autre tour, la sauvegarde de Let's Go, les CT d'une seule version).
     /// </summary>
     private static readonly HashSet<string> Kinds = ["caché", "cachés", "cadeau", "échange", "au choix", "premier combat",
         "second combat", "œuf", "distribution", "le vendredi", "chromatique", "errant dans Johto", "GS Ball",
@@ -2213,7 +2240,10 @@ public static partial class CompletionMaps
         "Molène, cristal Z", "après Tokorico, cristal Z", "Électacle appris à Pikachu, cristal Z",
         "Bradley Prix, experts Évoli, cristal Z", "montrer un Raichu d'Alola, cristal Z",
         "starter, ou Tili après la Ligue, cristal Z", "ou Parc de Malié", "ou Colline Memento", "ou Tunnel Taupiqueur",
-        "Œuf, Garderie", "jour", "nuit", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+        "Œuf, Garderie", "jour", "nuit", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
+        "boutique", "fossiles", "ou Tour de l'Eau", "sauvegarde de Let's Go, Pikachu", "sauvegarde de Let's Go, Évoli",
+        "Épée, ou Ludester (Bouclier)", "Épée, ou Corrifey (Bouclier)", "Bouclier, ou Ludester (Épée)",
+        "Bouclier, ou Corrifey (Épée)"];
 
     /// <summary>
     /// Sous-lieu et nature d'une précision : « sous-sol 2, caché » → (sous-sol 2, caché) ; « cadeau » → (rien, cadeau) ;

@@ -765,6 +765,55 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task Map_EighthGeneration_Sword_GalarScrolls_OpenZonesAsSurfaces_TheSeasOfTheIsleOfArmor()
+    {
+        var saveId = await StoreReal("sacha", "epee.sav");
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Sword)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Galar", "Carte de l'Isolarmure", "Carte de Couronneige", "Supprimer cette complétion"],
+            cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Galar");
+        Assert.Contains("carte=galar", Navigation.Uri);
+
+        // Galar défile (plus haute que l'écran) ; les zones des Terres Sauvages en surfaces coupées à la côte : leur couleur
+        // dessous, leur lien par-dessus ; grises sans objectif
+        var galar = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        galar.WaitForText("Clique sur un lieu");
+        Assert.Equal("completion-map scroll", galar.Find("figure").GetAttribute("class"));
+        Assert.Single(galar.FindAll("clipPath#completion-map-clip"));
+        Assert.Equal(18, galar.FindAll(".completion-map-fill").Count);
+        Assert.Equal(18, galar.FindAll(".completion-map-zone.area .completion-map-edge[clip-path]").Count); // la forme coupée, pas le nom
+        Assert.Empty(galar.FindAll("[clip-path] .completion-map-label"));
+        Assert.Equal("g", MapZone(galar, "Plaine Rocheuse").TagName.ToLowerInvariant());
+        Assert.Contains("carte=galar&lieu=prairie-entre-ponts", MapZone(galar, "Prairie Entre-Ponts").GetAttribute("href"));
+        Assert.Equal("Prairie Entre-Ponts", MapZone(galar, "Prairie Entre-Ponts").QuerySelector(".completion-map-label.area")!.TextContent);
+        Assert.Contains("half", MapZone(galar, "Paddoxton").ClassList); // epee.sav : 3 badges, Paddoxton à moitié
+
+        // L'Isolarmure : ses mers sous la terre, le Taupiqueur d'Alola dans ses zones (epee.sav n'a pas le DLC : tout est à faire)
+        Navigation.NavigateTo($"completion/{id}?carte=isolarmure&lieu=plaine-salutation");
+        var isle = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        isle.WaitForText("Plaine Salutation");
+        Assert.Null(isle.Find("figure").GetAttribute("class")!.Split(' ').FirstOrDefault(c => c == "scroll"));
+        Assert.Equal(4, isle.FindAll(".completion-map-zone.water").Count);
+        Assert.Equal("location", MapZone(isle, "Plaine Salutation").GetAttribute("aria-current"));
+        Assert.All(isle.FindAll(".completion-map-zone"), z => Assert.Contains("low", z.ClassList));
+        // Ses étapes, celles du Dojo de la Maîtrise et ses 18 Taupiqueur d'Alola
+        var plain = Gen8CompletionData.Sword.Count(r => r.Section != CompletionSection.Pokedex && (r.Zone is "Plaine Salutation" or "Dojo de la Maîtrise"
+            || (r.Zone == "Taupiqueur d'Alola" && r.Detail == "Plaine Salutation")));
+        Assert.Equal($"Plaine Salutation : 0 / {plain} objectifs faits", MapZone(isle, "Plaine Salutation").GetAttribute("aria-label"));
+
+        // Couronneige : ses zones et la Mer Banquise ; le Grand Antre Dynamax compte dans le Plateau Beau-Gant
+        Navigation.NavigateTo($"completion/{id}?carte=couronneige");
+        var tundra = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        tundra.WaitForText("Clique sur un lieu");
+        Assert.Equal(15, tundra.FindAll(".completion-map-zone.area").Count);
+        Assert.Single(tundra.FindAll(".completion-map-zone.water"));
+        var plateau = Gen8CompletionData.Sword.Count(r => r.Section != CompletionSection.Pokedex && r.Zone is "Plateau Beau-Gant" or "Grand Antre Dynamax");
+        Assert.Equal($"Plateau Beau-Gant : 0 / {plateau} objectifs faits", MapZone(tundra, "Plateau Beau-Gant").GetAttribute("aria-label"));
+    }
+
+    [Fact]
     public async Task Map_HeartGold_JohtoAndKanto()
     {
         var saveId = await StoreReal("sacha", "heartgold.sav");
