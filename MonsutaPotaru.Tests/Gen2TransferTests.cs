@@ -545,7 +545,7 @@ public sealed class Gen2TransferTests
         ushort[] kept = [.. new[] { ThunderShock, Thunderbolt, Surf }.Where(m => !MoveInfo.IsDummiedMove(arrived, m))];
         Assert.Equal(kept, Moves(arrived));
         Assert.DoesNotContain(Return, Moves(arrived));
-        if (arrived is PK9 scarlet) // type Téracristal : le premier de l'espèce ; obéit jusqu'à son niveau
+        if (arrived is PK9 scarlet) // type Téracristal : l'un de ceux de l'espèce (Pikachu n'en a qu'un) ; obéit jusqu'à son niveau
             Assert.Equal((MoveType.Electric, (byte)37), (scarlet.TeraTypeOriginal, scarlet.ObedienceLevel));
     }
 

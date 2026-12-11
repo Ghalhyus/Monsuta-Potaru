@@ -10,13 +10,13 @@ namespace MonsutaPotaru.Tests;
 /// une non japonaise, ni vers Or / Argent coréens ; « sans retour » tant que 2G → 1G n'existe pas. Vers la 3e (Rubis /
 /// Saphir, Émeraude, Rouge Feu / Vert Feuille), la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), la 5e (Noire /
 /// Blanche, Noire 2 / Blanche 2), la 6e (X / Y, Rubis Oméga / Saphir Alpha), la 7e (Soleil / Lune / Ultra, et Let's Go :
-/// attaques que l'espèce y apprend) et la 8e (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus :
-/// règles de HOME), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, que le site n'imite pas) (choix de l'utilisateur, 2026-12-11) : le Time Capsule, puis les règles du site depuis la 2G
+/// attaques que l'espèce y apprend), la 8e (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus :
+/// règles de HOME) et la 9e (Écarlate / Violet, de même), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, que le site n'imite pas) (choix de l'utilisateur, 2026-12-11) : le Time Capsule, puis les règles du site depuis la 2G
 /// (<see cref="Gen2Transfer"/>), sans objet tenu, avertissement d'arrivée illégale. Vraies sauvegardes de l'utilisateur :
 /// <c>rouge.sav</c> et <c>bleu.sav</c> en départ, <c>argent.sav</c>, <c>rouge-feu.sav</c>, <c>vert-feuille.sav</c>,
 /// <c>rubis.sav</c>, <c>perle.sav</c>, <c>heartgold.sav</c>, <c>soulsilver.sav</c>, <c>noir.sav</c>, <c>noire-2.sav</c>,
 /// <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c> et <c>epee.sav</c> en arrivée ; Rouge japonais, Let's Go,
-/// Diamant Étincelant et Légendes Arceus fabriqués.
+/// Diamant Étincelant, Légendes Arceus et Écarlate fabriqués.
 /// </summary>
 public sealed class Gen1TransferTests
 {
@@ -82,7 +82,7 @@ public sealed class Gen1TransferTests
 
     [Theory]
     [MemberData(nameof(Sources))]
-    public void TargetVersions_FromGen1_AreItsOwnAndSecondToEighthGenerationGames(SaveFile source)
+    public void TargetVersions_FromGen1_AreItsOwnAndSecondToNinthGenerationGames(SaveFile source)
     {
         GameVersion[] expected =
         [
@@ -94,6 +94,7 @@ public sealed class Gen1TransferTests
             GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
             GameVersion.SN, GameVersion.MN, GameVersion.US, GameVersion.UM, GameVersion.GP, GameVersion.GE,
             GameVersion.SW, GameVersion.SH, GameVersion.BD, GameVersion.SP, GameVersion.PLA,
+            GameVersion.SL, GameVersion.VL,
         ];
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(source).Order());
@@ -112,6 +113,7 @@ public sealed class Gen1TransferTests
             SwitchSaves.Old("y.sav"), SwitchSaves.Old("rubis-omega.sav"), new SAV6XY(),
             SwitchSaves.Old("ultra-soleil.sav"), new SAV7SM(), SwitchSaves.LetsGo(),
             SwitchSaves.Old("epee.sav"), SwitchSaves.Sword(version: GameVersion.SH), SwitchSaves.BrilliantDiamond(), SwitchSaves.Arceus(),
+            SwitchSaves.Scarlet(), SwitchSaves.Scarlet(version: GameVersion.VL),
         ];
         foreach (var target in newer)
         {
@@ -121,7 +123,7 @@ public sealed class Gen1TransferTests
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // ni Pokémon Box,
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni Colosseum, ni XD
-        Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Scarlet())); // la 9G viendra ensuite
+        Assert.False(GenerationTransfer.CanTransfer(source, new SAV9ZA())); // Légendes Z-A, exclu comme depuis les autres générations
     }
 
     // ---------- Conversion ----------
@@ -346,23 +348,25 @@ public sealed class Gen1TransferTests
         Assert.True(forgotten > 0); // des attaques que l'espèce n'apprend pas dans Let's Go sont oubliées
     }
 
-    // ---------- 8e génération ----------
+    // ---------- 8e et 9e générations ----------
 
-    public static TheoryData<string> HomeTargets() => ["epee.sav", "Diamant Étincelant", "Légendes Arceus"];
+    public static TheoryData<string> HomeTargets() => ["epee.sav", "Diamant Étincelant", "Légendes Arceus", "Écarlate"];
 
     private static SaveFile HomeTarget(string target) => target switch
     {
         "Diamant Étincelant" => SwitchSaves.BrilliantDiamond(),
         "Légendes Arceus" => SwitchSaves.Arceus(),
+        "Écarlate" => SwitchSaves.Scarlet(),
         _ => SwitchSaves.Old(target),
     };
 
     [Theory]
     [MemberData(nameof(HomeTargets))]
-    public void RealSave_IntoGen8_AsByHome_AbsentSpeciesGreyed(string file)
+    public void RealSave_IntoHomeGame_AsByHome_AbsentSpeciesGreyed(string file)
     {
         // Comme depuis la 2G, règles de HOME : traceur HOME, espèce absente du jeu grisée, attaques que le jeu n'a plus
-        // oubliées, Poké Ball de Hisui dans Légendes Arceus ; aucun objet.
+        // oubliées, Poké Ball de Hisui dans Légendes Arceus ; aucun objet. Dans Écarlate, le type Téracristal est l'un de ceux de
+        // l'espèce (PKHeX) et le Pokémon obéit jusqu'à son niveau.
         var target = HomeTarget(file);
         var session = OpenPair(SwitchSaves.Old("rouge.sav"), target);
         var source = session.Save!;
@@ -399,6 +403,11 @@ public sealed class Gen1TransferTests
             ushort[] kept = [.. from.Moves.Where(m => m != 0 && !MoveInfo.IsDummiedMove(to, m))];
             if (kept.Length > 0) // sinon les dernières attaques apprises par niveau
                 Assert.Equal(kept, to.Moves.Where(m => m != 0));
+            if (to is PK9 scarlet)
+            {
+                Assert.Contains(scarlet.TeraTypeOriginal, new[] { (MoveType)scarlet.PersonalInfo.Type1, (MoveType)scarlet.PersonalInfo.Type2 });
+                Assert.Equal(scarlet.MetLevel, scarlet.ObedienceLevel);
+            }
         }
     }
 }

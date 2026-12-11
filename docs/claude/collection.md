@@ -204,7 +204,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   dans Légendes Arceus), attaques que le jeu n'a plus oubliées (Frénésie, Clairvoyance dans Épée : `IsInGame`), Poké
   Ball de Hisui dans Légendes Arceus ; l'avertissement ajoute « Pokémon Bank et HOME ». 2G → 8G commité le
   2026-12-10, puis 2G → 9G (même jour) : Écarlate, Violet (pas Légendes Z-A), mêmes règles que vers la 8G ; PKHeX donne
-  le type Téracristal (le premier de l'espèce) et le niveau d'obéissance (celui de rencontre) ; Coupe reste (PKHeX ne la
+  le type Téracristal (l'un de ceux de l'espèce : Fée pour Rondoudou) et le niveau d'obéissance (celui de rencontre) ; Coupe reste (PKHeX ne la
   compte pas comme retirée d'Écarlate). Les 9 Pokémon des boîtes d'Argent y passent tous.
   Carte suivante (2026-12-11, « 1G ») : 1G → 2G d'abord (puis 1G → 3G, 4G… une génération cible à la fois, même cycle ;
   le sens inverse plus tard) ; sources Rouge, Bleu, Vert, Jaune ; cibles Or, Argent, Cristal, **comme le vrai Time
@@ -242,10 +242,13 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   le 2026-12-11, puis 1G → 8G (même jour, « go », règles de 2G → 8G) : Épée, Bouclier, Diamant Étincelant, Perle
   Scintillante, Légendes Arceus ; traceur HOME, espèce absente du jeu grisée (Chétiflor, Paras, Racaillou… de bleu.sav
   vers Épée ; à Hisui, Arcanin de Kanto aussi : seule la forme de Hisui y existe), attaques que le jeu n'a plus
-  oubliées, Poké Ball de Hisui dans Légendes Arceus ; Diamant Étincelant a toutes les espèces de la 1G.
+  oubliées, Poké Ball de Hisui dans Légendes Arceus ; Diamant Étincelant a toutes les espèces de la 1G. 1G → 8G commité
+  le 2026-12-11, puis 1G → 9G (même jour, « go », règles de 2G → 9G) : Écarlate, Violet (pas Légendes Z-A) ; type
+  Téracristal donné par PKHeX (l'un des types de l'espèce : Fée pour Rondoudou), niveau d'obéissance = niveau de
+  rencontre. La 1G a alors toutes ses cibles (sauf Z-A) ; le sens inverse viendra plus tard.
 - **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen1 → Gen2 (Time Capsule ; pas
-  vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b (Time Capsule puis `Gen2Transfer`,
-  sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
+  vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (Time Capsule puis
+  `Gen2Transfer`, sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
   sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
   sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
   PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
@@ -470,8 +473,8 @@ capture, annoncé ; toutes les attaques gardées ; refusé entre cartouches japo
 Argent coréens ; « sans retour » pour l'instant), et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille)
 la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e**
 (X, Y, Rubis Oméga, Saphir Alpha), la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go, attaques que l'espèce
-y apprend) et la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus : règles de HOME, espèces
-absentes grisées), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, que le site n'imite pas) : le Time Capsule puis les mêmes règles que depuis la 2e, sans objet tenu, dresseur « TRAINER »
+y apprend), la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus : règles de HOME, espèces
+absentes grisées) et **Écarlate / Violet** (de même), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, que le site n'imite pas) : le Time Capsule puis les mêmes règles que depuis la 2e, sans objet tenu, dresseur « TRAINER »
 pour un Pokémon d'échange in-game ; depuis la **2e génération** (Or,
 Argent, Cristal) vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), la **4e** (Diamant, Perle,
 Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e** (X, Y, Rubis Oméga, Saphir
