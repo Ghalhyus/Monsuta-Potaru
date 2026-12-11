@@ -108,6 +108,9 @@ public sealed partial class SaveSession
     /// <summary>Refus d'un œuf : HOME ne prend pas les œufs.</summary>
     public const string EggTransferRefusal = "Un œuf ne peut pas changer de génération : fais-le éclore d'abord.";
 
+    /// <summary>Refus d'un Œuf raté de la 3e génération (données abîmées) : le vrai Parc des Amis ne le prend pas.</summary>
+    public const string BadEggTransferRefusal = "Un Œuf raté (données abîmées) ne peut pas changer de génération.";
+
     /// <summary>Sauvegarde de jeu lue par PKHeX (sur une copie : PKHeX écrit dans le tableau), ou null si non reconnue.</summary>
     internal static SaveFile? ReadGameSave(byte[] data, string fileName) =>
         SaveUtil.TryGetSaveFile(data.ToArray(), out var sav, fileName) ? sav : null;
@@ -175,7 +178,7 @@ public sealed partial class SaveSession
         if (targetBox < 0)
             (targetBox, targetSlot) = target.FindFreeSlot(0, 0);
         if (targetBox < 0) { error = "Aucun emplacement libre dans les boîtes de la sauvegarde cible."; return false; }
-        if (returned != 0 && SaveBag.Deposit(Save, One(returned), Names.ItemName, Names.GameName(Save)) is { } refused)
+        if (returned != 0 && SaveBag.Deposit(Save, InBag(returned), _ => Names.ItemName(returned), Names.GameName(Save)) is { } refused)
         {
             error = refused;
             return false;
@@ -196,34 +199,39 @@ public sealed partial class SaveSession
         if (box < 0)
             return false;
         if (transfer.ReturnedItem != 0)
-            SaveBag.Withdraw(Save, One(transfer.ReturnedItem), Names.ItemName); // déposé par ce transfert, en mémoire : toujours là
+            SaveBag.Withdraw(Save, InBag(transfer.ReturnedItem), _ => Names.ItemName(transfer.ReturnedItem)); // déposé par ce transfert, en mémoire : toujours là
         Save.SetBoxSlotAtIndex(transfer.Original, box, slot);
         target.Clear(transfer.Box, transfer.Slot);
         target.Transfers.Remove(transfer);
         return true;
     }
 
-    private static Dictionary<int, int> One(int item) => new() { [item] = 1 };
+    /// <summary>Un exemplaire de l'objet tenu <paramref name="item"/>, sous sa clé dans le sac de la sauvegarde ouverte (une CT : sa capacité).</summary>
+    private Dictionary<int, int> InBag(int item) => new() { [SaveBag.BagKey(Save!, item)] = 1 };
 
     /// <summary>
     /// Le Pokémon converti pour la sauvegarde cible, ou null avec la raison du refus ; <paramref name="returnedItem"/> : son
-    /// objet, s'il doit retourner dans le sac (le jeu cible ne le connaît pas), à condition que le sac ait la place.
+    /// objet (numéro de la 4e génération et suivantes, comme le sac), s'il doit retourner dans le sac (le jeu cible ne le
+    /// connaît pas), à condition que le sac ait la place.
     /// </summary>
     private PKM? PrepareTransfer(PKM pk, out int returnedItem, out string error)
     {
         returnedItem = 0;
-        if (pk.IsEgg)
+        error = pk switch
         {
-            error = EggTransferRefusal;
+            PK3 { FlagIsBadEgg: true } => BadEggTransferRefusal,
+            { IsEgg: true } => EggTransferRefusal,
+            _ => "",
+        };
+        if (error.Length > 0)
             return null;
-        }
         var moving = pk.Clone();
-        if (!GenerationTransfer.KeepsHeldItem(Target!.Save, pk.HeldItem))
+        if (!GenerationTransfer.KeepsHeldItemOf(pk, Target!.Save))
         {
-            returnedItem = pk.HeldItem;
+            returnedItem = SaveBag.HeldItem(pk);
             moving.HeldItem = 0;
         }
-        if (PrepareFor(Target.Save, moving, out error) is not { } converted)
+        if (PrepareFor(Target.Save, moving, transfer: true, TransferOrigin(pk), out error) is not { } converted)
             return null;
         if (returnedItem != 0 && BagProblem(returnedItem) is { } full)
         {
@@ -233,13 +241,25 @@ public sealed partial class SaveSession
         return converted;
     }
 
+    /// <summary>
+    /// Jeu d'origine d'un Pokémon de la sauvegarde ouverte : celui que le site connaît (<see cref="Origins"/>), sinon, pour
+    /// une sauvegarde de la 1re ou de la 2e génération, son jeu (<see cref="GameBoyOrigin"/>).
+    /// </summary>
+    private GameVersion TransferOrigin(PKM pk)
+    {
+        if (OriginOf(pk) is not GameVersion.Any and var known)
+            return known;
+        return GameBoyOrigin?.Version ?? GameVersion.Any;
+    }
+
     /// <summary>Pourquoi cet objet ne peut pas retourner dans le sac de la sauvegarde ouverte, ou null s'il le peut.</summary>
     private string? BagProblem(int item)
     {
         var name = Names.ItemName(item);
-        if (!SaveBag.Capacity(Save!).TryGetValue(item, out var max))
+        var key = SaveBag.BagKey(Save!, item);
+        if (!SaveBag.Capacity(Save!).TryGetValue(key, out var max))
             return $"Son objet ({name}) n'existe pas dans {Names.GameName(Target!.Save)} et ne peut pas revenir dans ton sac.";
-        return SaveBag.ReadItems(Save!, BagPlace.Bag).GetValueOrDefault(item) < max
+        return SaveBag.ReadItems(Save!, BagPlace.Bag).GetValueOrDefault(key) < max
             ? null
             : $"Son objet ({name}) n'existe pas dans {Names.GameName(Target!.Save)} et ton sac en est déjà plein.";
     }

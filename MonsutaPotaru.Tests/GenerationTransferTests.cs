@@ -481,8 +481,8 @@ public sealed class GenerationTransferTests : IDisposable
         var session = new SaveSession();
         Assert.True(session.TryLoad(SwitchSaves.File(SwitchSaves.BrilliantDiamond()), "de", out var error), error);
 
-        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Sword()), "epee", out error));
-        Assert.Equal("Le transfert de Diamant Étincelant vers Épée n'est pas encore possible.", error);
+        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.UltraSun()), "us", out error));
+        Assert.Equal("Le transfert de Diamant Étincelant vers Ultra-Soleil n'est pas encore possible.", error);
         Assert.Null(session.Target);
 
         var scarlet = new SaveSession();
@@ -490,11 +490,11 @@ public sealed class GenerationTransferTests : IDisposable
         Assert.False(scarlet.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.BrilliantDiamond(tid: 1)), "de", out error));
         Assert.Equal("Le transfert d'Écarlate vers Diamant Étincelant n'est pas encore possible.", error);
 
-        // 7G : pas entre jeux de la 7e génération.
-        var ultraSun = new SaveSession();
-        Assert.True(ultraSun.TryLoad(SwitchSaves.File(SwitchSaves.UltraSun()), "us", out error), error);
-        Assert.False(ultraSun.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.LetsGo()), "lgpe", out error));
-        Assert.Equal("Le transfert d'Ultra-Soleil vers Let's Go, Pikachu n'est pas encore possible.", error);
+        // 7G : pas de Let's Go vers Soleil / Lune / Ultra (PKHeX ne sait pas : « NoTransferRoute »).
+        var letsGo = new SaveSession();
+        Assert.True(letsGo.TryLoad(SwitchSaves.File(SwitchSaves.LetsGo()), "lgpe", out error), error);
+        Assert.False(letsGo.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.UltraSun()), "us", out error));
+        Assert.Equal("Le transfert de Let's Go, Pikachu vers Ultra-Soleil n'est pas encore possible.", error);
     }
 
     [Fact]

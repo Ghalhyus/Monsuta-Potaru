@@ -2,16 +2,29 @@
 @using MonsutaPotaru.Services
 @inject PokemonInfo Info
 @* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
-   Pokémon (attaques oubliées, objet rendu au sac), et l'avertissement sans retour. Les boutons viennent de la page. *@
+   Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour (absent quand le chemin inverse existe :
+   même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 1G et 2G → 3G
+   à 9G). Depuis la 1G ou la 2G vers la 3G et après, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé. De la 1G vers la 2G,
+   l'objet que le Time Capsule lui donne d'après son taux de capture : annoncé. Les boutons viennent de la page. *@
 
 <div class="card">
     <div class="card-body">
         <h2 class="h5">Transférer @Count(Target.Transfers.Count) vers @Info.GameName(Target.Save) ?</h2>
 
-        <p class="mb-2">
-            <strong>Sans retour pour l'instant :</strong> @(Target.Transfers.Count == 1 ? "il ne pourra plus revenir" : "ils ne pourront plus revenir")
-            dans un jeu de @GenerationTransfer.GenerationLabel(Source).
-        </p>
+        @if (!GenerationTransfer.CanTransfer(Target.Save, Source))
+        {
+            <p class="mb-2">
+                <strong>Sans retour pour l'instant :</strong> @(Target.Transfers.Count == 1 ? "il ne pourra plus revenir" : "ils ne pourront plus revenir")
+                dans @Origin().
+            </p>
+        }
+        @if (GenerationTransfer.ArrivesIllegal(Source, Target.Save))
+        {
+            <p class="mb-2 transfer-illegal">
+                <strong>Transfert impossible dans le vrai jeu :</strong> @IllegalReason(). PKHeX jugera
+                @(Target.Transfers.Count == 1 ? "ce Pokémon illégal" : "ces Pokémon illégaux") à l'arrivée.
+            </p>
+        }
 
         <ul class="list-unstyled transfer-confirm-list">
             @foreach (var transfer in Target.Transfers)
@@ -38,6 +51,40 @@
 
     private static string Count(int count) => count == 1 ? "1 Pokémon" : $"{count} Pokémon";
 
+    /// <summary>
+    /// De la 1G ou de la 2G vers la 3G et après (pas d'Or vers Cristal) : conversion du site, nature et talent tirés à
+    /// l'arrivée.
+    /// </summary>
+    private bool FromGameBoy => Source.Generation <= 2 && Target.Save.Generation > 2;
+
+    /// <summary>De la 1G vers la 2G (Time Capsule) : l'objet tenu vient du taux de capture.</summary>
+    private bool FromGen1 => Source.Generation == 1 && Target.Save.Generation == 2;
+
+    /// <summary>Pourquoi aucun vrai jeu ne fait ce transfert (voir <see cref="GenerationTransfer.ArrivesIllegal"/>).</summary>
+    private string IllegalReason() => Target.Save switch
+    {
+        { Context: EntityContext.Gen7b } => $"{Info.GameName(Target.Save)} ne reçoit que des Pokémon de Pokémon GO",
+        { Generation: 7 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, avec d'autres règles",
+        { Generation: 8 or 9 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, Pokémon Bank et HOME, avec d'autres règles",
+        _ => $"les jeux Game Boy n'échangent pas avec ceux de la {TargetConsole()}",
+    };
+
+    /// <summary>La console des jeux d'arrivée d'un transfert depuis la 1G ou la 2G (3e à 6e génération).</summary>
+    private string TargetConsole() => Target.Save.Generation switch
+    {
+        3 => "Game Boy Advance",
+        4 or 5 => "Nintendo DS",
+        _ => "Nintendo 3DS",
+    };
+
+    /// <summary>
+    /// Où le Pokémon ne pourra plus revenir : « un jeu de 6G », ou le jeu de départ dans la même génération (Ultra-Soleil →
+    /// Let's Go : PKHeX ne sait pas faire le chemin inverse).
+    /// </summary>
+    private string Origin() => Source.Generation == Target.Save.Generation
+        ? Info.GameName(Source)
+        : $"un jeu de {GenerationTransfer.GenerationLabel(Source)}";
+
     /// <summary>Un Pokémon : son nom, puis ce qui change à l'arrivée (rien à dire : « Arrive tel quel »).</summary>
     private RenderFragment Line(PendingTransfer transfer) => __builder =>
     {
@@ -54,11 +101,30 @@
             {
                 <div class="small">Objet rendu à ton sac : @Info.ItemName(transfer.ReturnedItem)</div>
             }
-            @if (forgotten.Count == 0 && transfer.ReturnedItem == 0)
-            {
-                <div class="small text-muted">Arrive tel quel.</div>
-            }
+            @Arrival(arrived, forgotten.Count == 0 && transfer.ReturnedItem == 0)
         </li>
+    };
+
+    /// <summary>
+    /// Ce que le Pokémon reçoit à l'arrivée : nature et talent depuis la 1G ou la 2G vers la 3G et après, objet du Time
+    /// Capsule de la 1G vers la 2G ; sinon
+    /// « Arrive tel quel » s'il ne perd rien (<paramref name="unchanged"/>).
+    /// </summary>
+    private RenderFragment Arrival(PKM? arrived, bool unchanged) => __builder =>
+    {
+        if (arrived is not null && FromGameBoy)
+        {
+            <div class="small">Nature @Info.NatureName((byte)arrived.Nature), talent @Info.AbilityName(arrived.Ability) ; entraînement remis à zéro.</div>
+        }
+        else if (arrived is { HeldItem: not 0 } && FromGen1)
+        {
+            @* Le nom de la fiche du Pokémon : un objet propre à la 2G (Ruban à Pois) n'a pas de numéro national. *@
+            <div class="small">Tiendra : @Info.Describe(arrived).HeldItem (d'après son taux de capture, comme le Time Capsule).</div>
+        }
+        else if (unchanged)
+        {
+            <div class="small text-muted">Arrive tel quel.</div>
+        }
     };
 
     /// <summary>Attaques que le Pokémon connaissait et n'a plus à l'arrivée (la conversion retire celles du jeu inconnues).</summary>

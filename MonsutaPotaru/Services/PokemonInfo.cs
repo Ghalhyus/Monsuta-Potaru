@@ -43,6 +43,12 @@ public sealed record PokemonView(
 
     /// <summary>Image de l'objet tenu ; null sans objet, ou pour un objet sans numéro récent (2e génération, Minecraft).</summary>
     public string? HeldItemImage { get; init; }
+
+    /// <summary>
+    /// Empreinte du Pokémon (<see cref="PokemonFingerprint"/>) : la fiche y cherche le vrai jeu d'origine retenu par le site
+    /// (<see cref="PokemonOrigins"/>) ; null pour un Pokémon de Minecraft.
+    /// </summary>
+    public string? Fingerprint { get; init; }
 }
 
 /// <summary>Un type, pour une pastille de couleur : clé anglaise en minuscules (classe CSS « type-fire ») et nom français.</summary>
@@ -197,6 +203,7 @@ public sealed partial class PokemonInfo
             Types = pk.IsEgg ? [] : TypeTags(pk.Species, pk.Form),
             MoveTags = moves,
             HeldItemImage = SaveBag.HeldItem(pk) is > 0 and var item ? ItemSpriteUrl(item) : null,
+            Fingerprint = PokemonFingerprint.Of(pk),
         };
     }
 

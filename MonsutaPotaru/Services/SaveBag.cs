@@ -97,6 +97,14 @@ public static class SaveBag
     /// <summary>Clé d'une CT ou d'une DT : la capacité qu'elle apprend.</summary>
     public static int MachineKey(ushort move) => MachineKeyBase + move;
 
+    /// <summary>
+    /// Clé dans le sac de ce jeu d'un objet (numéro national, comme l'objet tenu d'un Pokémon) : celle de sa capacité pour une
+    /// CT ou une DT (<see cref="MachineKey"/>), le numéro lui-même sinon. Une CT tenue en 4e génération, qui ne se tient plus
+    /// en 5e, retourne au sac par cette clé (« Transfert »).
+    /// </summary>
+    public static int BagKey(SaveFile sav, int item) =>
+        MachinesOf(sav).ByItem.TryGetValue(item, out var machine) ? MachineKey(machine.Move) : item;
+
     /// <summary>Capacité apprise par une clé de CT ou de DT ; null pour une autre clé.</summary>
     public static ushort? MoveOf(int key) =>
         key > MachineKeyBase && key - MachineKeyBase <= ushort.MaxValue ? (ushort)(key - MachineKeyBase) : null;
@@ -445,16 +453,33 @@ public static class SaveBag
     {
         1 => 0,
         2 => Gen2ToNational(pk.HeldItem),
-        3 => ItemConverter.GetItemFuture3((ushort)pk.HeldItem),
+        3 => ItemConverter.GetItemFuture3((ushort)pk.HeldItem) is var item and not NoEquivalent ? item : 0,
         _ => pk.HeldItem,
     };
+
+    /// <summary>
+    /// Numéro dans le jeu de <paramref name="to"/> (3e génération ou suivantes) de l'objet tenu par un Pokémon de la 2e
+    /// (0 : aucun, ou sans équivalent). Une CT devient celle du jeu qui apprend la même capacité, s'il y en a une (la CT01
+    /// apprend Dynamopoing en 2G, Mitra-Poing en 3G et en 4G ; Malédiction n'est plus une CT) ; en 3e génération, le numéro
+    /// de son jeu (0 pour un objet qui n'y existe pas, comme un Noigrume ou une Masse Ball), sinon le numéro national.
+    /// </summary>
+    public static int HeldItemFromGen2(PKM pk, SaveFile to)
+    {
+        var item = HeldItem(pk);
+        if (Gen2.Value.ByItem.TryGetValue(item, out var machine))
+            item = MachinesOf(to).ByMove.TryGetValue(machine.Move, out var same) ? same.Item : 0;
+        return item == 0 || to.Generation != 3 ? item : ItemConverter.GetItemOld3((ushort)item);
+    }
+
+    /// <summary>Numéro que PKHeX donne à un objet de la 2e ou de la 3e génération sans équivalent ensuite (les Lettres de la 3e génération).</summary>
+    private const int NoEquivalent = 128;
 
     /// <summary>Numéro national d'un objet d'Or/Argent/Cristal (0 sans équivalent, 128 chez PKHeX).</summary>
     private static int Gen2ToNational(int index)
     {
         if (index == LureBall2)
             return LureBall;
-        return index is > 0 and <= byte.MaxValue && ItemConverter.GetItemFuture2((byte)index) is var item and not 128 ? item : 0;
+        return index is > 0 and <= byte.MaxValue && ItemConverter.GetItemFuture2((byte)index) is var item and not NoEquivalent ? item : 0;
     }
 
     /// <summary>Numéro d'Or/Argent/Cristal d'un objet (0 s'il n'y existe pas).</summary>

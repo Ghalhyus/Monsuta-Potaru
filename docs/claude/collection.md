@@ -10,6 +10,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 - `BankPokemon.Gender` et `HeldItem` : voir `images.md`.
 - `StoredSave.Money` et `BattlePoints` (argent et PCo des sauvegardes stockées) : même chemin (`FillMoneyAsync`, repère :
   `Money` null), voir `inventaire.md`.
+- Table `PokemonOrigins` (vrai jeu d'origine des Pokémon de 1G et 2G, « Transfert : règles en bref ») : remplie à chaque
+  enregistrement d'une sauvegarde de 1G ou 2G, et au démarrage pour celles déjà stockées (`PokemonOrigins.FillAsync`,
+  sans repère : une origine déjà connue ne change pas).
 
 ## Tri
 - `?tri=` / `?ordre=` (sens réel, `asc` / `desc`), sinon le tri par défaut du compte (« Préférences », voir `comptes.md`).
@@ -133,9 +136,269 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   trois jeux de 8G (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus) ; un Pokémon jugé illégal
   par PKHeX passe quand même (voir `pkhex.md`, région de la console 3DS). 7G → 8G commité le 2026-12-06, puis 7G → 9G
   (Écarlate / Violet, mêmes règles) ajouté le même jour.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen8, Gen8a, Gen8b, Gen9 ;
-  Gen8, Gen8a, Gen8b → Gen9 (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Une nouvelle paire : une ligne dans
-  `Routes` (et `TargetGames` pour une nouvelle cible), puis ses tests.
+  Carte suivante (2026-12-07, « 6G ») : 6G → 7G d'abord (puis 6G → 8G, 6G → 9G, même cycle) ; sources X, Y, Rubis Oméga,
+  Saphir Alpha ; cibles Soleil, Lune, Ultra-Soleil, Ultra-Lune **et Let's Go** (choix de l'utilisateur, aucun vrai jeu ne
+  le fait) ; Pikachu Cosplay refusé (comme la vraie Pokémon Bank) ; illégaux de départ acceptés ; objet et attaques : même
+  règle. 6G → 7G commité le 2026-12-07, puis 6G → 8G (les trois jeux de 8G, mêmes règles que 7G → 8G : traceur
+  HOME) ajouté le même jour, commité, puis 6G → 9G (Écarlate / Violet seulement, mêmes règles) le même jour.
+  Carte suivante (2026-12-07, « 5G ») : 5G → 6G d'abord (puis 5G → 7G, 8G, 9G, même cycle) ; sources Noire, Blanche,
+  Noire 2, Blanche 2 ; cibles X, Y, Rubis Oméga, Saphir Alpha ; **objet tenu gardé** (choix de l'utilisateur : le vrai
+  Poké Transporter le renvoie au sac) ; attaques : même règle ; œufs grisés. 5G → 6G commité le 2026-12-07, puis 5G → 7G
+  (2026-12-08) : Soleil, Lune, Ultra-Soleil, Ultra-Lune **et Let's Go** (comme pour la 6G : aucun vrai jeu, illégaux à
+  l'arrivée, avertissement) ; mêmes règles. 5G → 7G commité le 2026-12-08, puis 5G → 8G (même jour) : les trois jeux de
+  8G, mêmes règles que 6G → 8G (traceur HOME, objet gardé ou rendu au sac, espèces absentes grisées). 5G → 8G commité le
+  2026-12-08, puis 5G → 9G (même jour) : Écarlate / Violet seulement, mêmes règles que 6G → 9G. La 5G a alors toutes ses
+  cibles (sauf Légendes Z-A).
+  **Même génération** (2026-12-08, choix de l'utilisateur) : de la 1re à la 9e, la liste propose aussi les jeux de la
+  génération de la sauvegarde ouverte. Même format (Rouge → Bleu, HeartGold → Perle, Noire → Noire 2, Y → Rubis Oméga,
+  Épée → Bouclier, Écarlate → Violet…) : **règles de HOME** sur la page « Transfert » seulement ; la 8e génération entre
+  elle (Épée ↔ DE / PS ↔ Légendes Arceus) : comme HOME, partout ; Soleil / Lune / Ultra → Let's Go : comme depuis la 6e.
+  Let's Go → Soleil / Lune / Ultra : laissé de côté (PKHeX répond `NoTransferRoute`).
+  Carte suivante (2026-12-09, « 4G ») : 4G → 5G d'abord (puis 4G → 6G, 7G… une génération cible à la fois, même cycle ;
+  le sens inverse plus tard) ; sources Diamant, Perle, Platine, HeartGold, SoulSilver ; cibles Noire, Blanche, Noire 2,
+  Blanche 2. Choix de l'utilisateur (« recommandations ») : **objet tenu gardé** s'il existe en 5G et **CS gardées**, alors
+  que le vrai Poké Transfer renvoie l'objet au sac et refuse un Pokémon qui connaît une CS ; œufs grisés, Pichu Troizépi
+  refusé (comme le vrai jeu) ; ni mini-jeu ni limite de six. 4G → 5G commité le 2026-12-09, puis 4G → 6G (même jour) :
+  X, Y, Rubis Oméga, Saphir Alpha, mêmes règles. 4G → 6G commité le 2026-12-09, puis 4G → 7G (même jour) : Soleil, Lune,
+  Ultra-Soleil, Ultra-Lune **et Let's Go** (comme depuis la 5G et la 6G : aucun vrai jeu, illégaux à l'arrivée,
+  avertissement), mêmes règles. 4G → 7G commité le 2026-12-09, puis 4G → 8G (même jour) : les trois jeux de 8G, mêmes
+  règles que 5G → 8G (traceur HOME, objet gardé ou rendu au sac, espèces absentes grisées). 4G → 8G commité le
+  2026-12-09, puis 4G → 9G (même jour) : Écarlate / Violet seulement, mêmes règles que 5G → 9G. La 4G a alors toutes ses
+  cibles (sauf Légendes Z-A) ; le sens inverse viendra plus tard.
+  Carte suivante (2026-12-09, « 3G ») : 3G → 4G d'abord (puis 3G → 5G, 6G… une génération cible à la fois, même cycle ;
+  le sens inverse plus tard) ; sources Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille ; cibles Diamant, Perle,
+  Platine, HeartGold, SoulSilver, **comme par le Parc des Amis**. Choix de l'utilisateur (« recommandations ») : objet
+  tenu gardé (comme le vrai jeu), **CS gardées** (le vrai jeu refuse un Pokémon qui en connaît) ; ni Pokédex National,
+  ni limite de six par jour, ni mini-jeu de capture ; **ni Colosseum, ni XD, ni Pokémon Box** comme jeu de départ (pas
+  pour l'instant : Pokémon Obscurs, aucune sauvegarde pour essayer). Décidé d'office : œufs et Œufs ratés grisés, Lettre
+  refusée (comme le vrai jeu). 3G → 4G commité le 2026-12-09, puis 3G → 5G (même jour) : Noire, Blanche, Noire 2,
+  Blanche 2 (Parc des Amis puis Poké Transfer), mêmes règles ; une CT tenue (possible en 3G et en 4G) retourne au sac.
+  3G → 5G commité le 2026-12-09, puis 3G → 6G (même jour) : X, Y, Rubis Oméga, Saphir Alpha (puis Poké Transporter),
+  mêmes règles ; un Multi Exp (objet rare en 6G) retourne aussi au sac. 3G → 6G commité le 2026-12-09, puis 3G → 7G
+  (même jour) : Soleil, Lune, Ultra-Soleil, Ultra-Lune (puis Pokémon Bank) **et Let's Go** (comme depuis la 4G : aucun
+  vrai jeu, illégaux à l'arrivée, avertissement), mêmes règles. 3G → 7G commité le 2026-12-09, puis 3G → 8G (même
+  jour) : Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus (puis HOME), comme depuis la 4G.
+  3G → 8G commité le 2026-12-09, puis 3G → 9G (même jour) : Écarlate / Violet seulement (Z-A à part), comme depuis la
+  4G ; la 3G a alors toutes ses cibles (sauf Z-A).
+  Carte suivante (2026-12-10, « 2G ») : 2G → 3G d'abord (puis 2G → 4G, 5G… une génération cible à la fois, même cycle ;
+  le sens inverse plus tard) ; sources Or, Argent, Cristal ; cibles Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille (ni
+  Colosseum, ni XD, ni Pokémon Box). **Aucun vrai jeu** (les jeux Game Boy n'échangent pas avec la GBA) : comme Let's Go,
+  avertissement, illégal pour PKHeX. Choix de l'utilisateur (formulaire) : **IV tirés des DV** (DV × 2 + 1), **EV à 0**,
+  **nature = expérience modulo 25** et talent au hasard (fixé par les DV et l'ID du dresseur depuis le 2026-12-11 :
+  annuler puis refaire le transfert le relançait), **toutes les attaques gardées**, objet traduit sinon rendu au
+  sac (Lettre et objets sans équivalent refusés), Pokémon coréens refusés (japonais acceptés), partout (page, retrait,
+  échanges) ; jeu d'origine = jeu d'arrivée, lieu « Échange in-game », niveau de rencontre = niveau actuel, Poké Ball.
+  2G → 3G commité le 2026-12-10, puis 2G → 4G (même jour) : Diamant, Perle, Platine, HeartGold, SoulSilver, mêmes règles
+  (« go » de l'utilisateur) ; console nommée « Nintendo DS » ; Pokémon coréens acceptés en 4G (refusés en 3G parce
+  qu'aucun jeu de la 3G n'est en coréen : la 4G en a), langue coréenne. 2G → 4G commité le 2026-12-10, puis 2G → 5G
+  (même jour) : Noire, Blanche, Noire 2, Blanche 2, mêmes règles ; une CT tenue retourne au sac (elle ne se tient plus
+  en 5G), une Masse Ball (Balls de Cristal) se tient ; jamais le talent caché. 2G → 5G commité le 2026-12-10, puis
+  2G → 6G (même jour) : X, Y, Rubis Oméga, Saphir Alpha, mêmes règles ; console « Nintendo 3DS » ; un Multi Exp
+  retourne aussi au sac. 2G → 6G commité le 2026-12-10, puis 2G → 7G (même jour) : Soleil, Lune, Ultra-Soleil,
+  Ultra-Lune, **mêmes règles du site** alors qu'un vrai chemin existe (Or / Argent / Cristal en Console virtuelle de la
+  3DS, puis Poké Transporter : 3 IV parfaits, talent caché, jeu d'origine de la 2G, lieu « Johto », légal pour PKHeX) :
+  choix de l'utilisateur, qui garde les IV tirés des DV ; l'avertissement dit « seule la Console virtuelle de la 3DS y
+  mène, par Poké Transporter, avec d'autres règles ». Objet : gardé s'il existe et se tient en 7G, sinon au sac
+  (le vrai Poké Transporter ne transfère pas d'objet). Et Let's Go, comme depuis la 3G : espèces de Kanto seulement
+  (les autres grisées, `IncompatibleSpecies`), attaques que l'espèce y apprend (`KeepsAllMoves` exclut Gen7b), objet
+  rendu au sac, avertissement de Pokémon GO. 2G → 7G commité le 2026-12-10, puis 2G → 8G (même jour) : Épée,
+  Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus, mêmes règles plus celles de HOME : traceur HOME,
+  espèce absente du jeu grisée (Gravalanch, Snubbull, Doduo, Ursaring de la vraie Argent vers Épée ; tout sauf Hisui
+  dans Légendes Arceus), attaques que le jeu n'a plus oubliées (Frénésie, Clairvoyance dans Épée : `IsInGame`), Poké
+  Ball de Hisui dans Légendes Arceus ; l'avertissement ajoute « Pokémon Bank et HOME ». 2G → 8G commité le
+  2026-12-10, puis 2G → 9G (même jour) : Écarlate, Violet (pas Légendes Z-A), mêmes règles que vers la 8G ; PKHeX donne
+  le type Téracristal (l'un de ceux de l'espèce : Fée pour Rondoudou) et le niveau d'obéissance (celui de rencontre) ; Coupe reste (PKHeX ne la
+  compte pas comme retirée d'Écarlate). Les 9 Pokémon des boîtes d'Argent y passent tous.
+  Carte suivante (2026-12-11, « 1G ») : 1G → 2G d'abord (puis 1G → 3G, 4G… une génération cible à la fois, même cycle ;
+  le sens inverse plus tard) ; sources Rouge, Bleu, Vert, Jaune ; cibles Or, Argent, Cristal, **comme le vrai Time
+  Capsule** (choix de l'utilisateur, formulaire) : conversion de PKHeX (`EntityConverter`, PK1 → PK2), **objet tenu tiré
+  du taux de capture** (Ronflex, taux 25 : Restes ; 255, 190, 120 : Baie ; 45 : Baie Amère ; 150 : Baie Mystère ; 170 :
+  Ruban à Pois ; 180 : Morceau Brique ; 200 : CT09 ; 235 : CT43), annoncé dans la confirmation (« Tiendra : … », nom
+  de la fiche du Pokémon : un objet propre à la 2G n'a pas de numéro national) ; toutes les attaques gardées
+  (`KeepsAllMoves`) ; bonheur de base de l'espèce (70), pas de lieu de rencontre ; légal pour PKHeX (sonde : tous les
+  Pokémon de rouge.sav et bleu.sav, sauf les deux Mew de l'utilisateur, déjà illégaux au départ). **Refusé entre une
+  cartouche japonaise et une non japonaise** (grisé, `SaveSession.TimeCapsuleRegionRefusal`, d'après `TradeFamily`,
+  dans `GenerationTransfer.Convert` : aussi au retrait du stockage interne), et **Or / Argent coréens** jamais cible
+  (`CanTransfer` faux : la sauvegarde est encore dans la liste, PKHeX ne disant pas qu'elle est coréenne sans la lire,
+  mais son ouverture est refusée). Confirmation **avec « sans retour »** (choix de l'utilisateur) tant que 2G → 1G
+  n'existe pas dans « Transfert ». Pas de vérification que le Time Capsule est débloqué dans la partie. 1G → 2G commité
+  le 2026-12-11, puis 1G → 3G (même jour) : Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille (ni Colosseum, ni XD, ni
+  Pokémon Box), **aucun vrai jeu** (avertissement, illégal pour PKHeX). Choix de l'utilisateur : le Time Capsule d'abord
+  (`PK1.ConvertToPK2`), puis les règles 2G → 3G du site (`Gen2Transfer`, voir plus haut), **sans objet tenu** (celui du
+  taux de capture est retiré : en 1G il ne tenait rien) ; `GenerationTransfer.FromGen1`. Japonais acceptés (langue
+  japonaise). Dresseur d'un échange in-game de la 1G (symbole « TRAINER » en une case, noté « * » par PKHeX, que la 3G
+  ne sait pas écrire : le nom arrivait vide, Canarticho « DUX » de bleu.sav) → « TRAINER » (choix de l'utilisateur ;
+  `Gen2Transfer.TradeTrainerName`). Vers Rubis (version de groupe RS), le jeu d'origine noté est Émeraude
+  (`LearnVersion`), comme depuis la 2G. 1G → 3G commité le 2026-12-11, puis 1G → 4G (même jour, « go » de
+  l'utilisateur, mêmes règles) : Diamant, Perle, Platine, HeartGold, SoulSilver ; console « Nintendo DS », lieu « Échange
+  Link (PNJ) » (2001). Vers une sauvegarde de Diamant / Perle (version de groupe DP), le jeu d'origine noté est SoulSilver
+  (`LearnVersion` : dernier jeu du format), comme depuis la 2G. 1G → 4G commité le 2026-12-11, puis 1G → 5G (même
+  jour, « go », mêmes règles) : Noire, Blanche, Noire 2, Blanche 2 ; lieu « Échange Link (PNJ) » (30002), jamais le
+  talent caché ; un Pokémon sans surnom prend le nom de l'espèce tel que l'écrit la 5G (« Diglett », plus en capitales).
+  1G → 5G commité le 2026-12-11, puis 1G → 6G (même jour, « go », mêmes règles) : X, Y, Rubis Oméga, Saphir Alpha ;
+  console « Nintendo 3DS », lieu « Échange Link (PNJ) » (30001), pays et région de la console d'arrivée. 1G → 6G commité
+  le 2026-12-11, puis 1G → 7G (même jour) : Soleil, Lune, Ultra-Soleil, Ultra-Lune **et Let's Go**. Choix de
+  l'utilisateur : **règles du site**, comme depuis la 2G, alors qu'un vrai chemin existe (Rouge / Bleu / Jaune en Console
+  virtuelle de la 3DS, Poké Transporter : 3 IV parfaits, talent caché, légal ; PKHeX sait le faire) ; avertissement « seule
+  la Console virtuelle de la 3DS y mène ». Let's Go comme depuis la 2G : toutes les espèces de la 1G y sont, attaques que
+  l'espèce y apprend (les autres oubliées, listées dans la confirmation), avertissement de Pokémon GO. 1G → 7G commité
+  le 2026-12-11, puis 1G → 8G (même jour, « go », règles de 2G → 8G) : Épée, Bouclier, Diamant Étincelant, Perle
+  Scintillante, Légendes Arceus ; traceur HOME, espèce absente du jeu grisée (Chétiflor, Paras, Racaillou… de bleu.sav
+  vers Épée ; à Hisui, Arcanin de Kanto aussi : seule la forme de Hisui y existe), attaques que le jeu n'a plus
+  oubliées, Poké Ball de Hisui dans Légendes Arceus ; Diamant Étincelant a toutes les espèces de la 1G. 1G → 8G commité
+  le 2026-12-11, puis 1G → 9G (même jour, « go », règles de 2G → 9G) : Écarlate, Violet (pas Légendes Z-A) ; type
+  Téracristal donné par PKHeX (l'un des types de l'espèce : Fée pour Rondoudou), niveau d'obéissance = niveau de
+  rencontre. La 1G a alors toutes ses cibles (sauf Z-A) ; le sens inverse viendra plus tard.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen1 → Gen2 (Time Capsule ; pas
+  vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (Time Capsule puis
+  `Gen2Transfer`, sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
+  sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
+  sauvegarde de Colosseum, XD ou Pokémon Box, `IsGameCube`, et pour un Pokémon CK3 / XK3, qui garde la conversion de
+  PKHeX seule : `IsSupportedTransfer`) ; Gen4 → Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen5 → Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen6 → Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7 →
+  Gen7b, Gen8, Gen8a, Gen8b, Gen9 ; Gen7b → Gen8, Gen8a, Gen8b, Gen9 ; Gen8, Gen8a, Gen8b → les deux autres et Gen9
+  (Écarlate / Violet ; Légendes Z-A est Gen9a, exclu). Plus **le même format** (`SameFormat`) : deux sauvegardes de jeux
+  principaux du même contexte (`GenerationTransfer.Games` : versions de chaque format, versions de groupe comprises
+  — RB, GS, RS, FRLG, DP, HGSS : une sauvegarde ne dit pas toujours laquelle des deux ; ni Colosseum, ni XD, ni Pokémon
+  Box). Une nouvelle paire : une ligne dans `Routes` (et `Games` pour un nouveau format), puis ses tests.
+- **Même format, règles de HOME** (`SaveSession.PrepareFor(sav, pk, transfer: true, …)`, appelé par `PrepareTransfer`) :
+  pas de conversion, une copie passe par `GenerationTransfer.Finish` (traceur HOME dès la 8e génération, objet remis,
+  attaques interdites retirées : `KeepValidMoves`). Le retrait du stockage interne, la GTS et l'Échange interne gardent
+  le Pokémon tel quel entre jeux du même format (`IsSupportedTransfer` ne regarde que `Routes`) ; entre formats
+  différents (8G entre elle, 7G → Let's Go), la conversion de HOME sert partout, comme les autres paires. Exception :
+  une attaque absente du jeu part aussi au retrait et aux échanges (voir « Attaques » plus bas).
+- **Confirmation** : « Sans retour pour l'instant » seulement si le chemin inverse n'existe pas
+  (`!GenerationTransfer.CanTransfer(cible, source)`) ; dans la même génération, elle nomme le jeu de départ (« il ne
+  pourra plus revenir dans Ultra-Soleil » vers Let's Go), sinon la génération (« dans un jeu de 6G »).
+- **2G → 3G à 9G, conversion du site** (`Services/Gen2Transfer.cs`, appelée par `GenerationTransfer.Convert`) : PKHeX
+  (26.10.18) **ne rend jamais la main** en convertissant un PK1 ou un PK2 vers le format PK3 (les autres formats
+  répondent `NoTransferRoute` ou réussissent) ; un tel Pokémon du stockage interne figeait le site dès l'ouverture d'une
+  sauvegarde de 3G (`WithdrawalProblem` sur chaque Pokémon), et la GTS de même. Toute conversion passe donc par
+  `GenerationTransfer.Convert` (retrait, page, `TradeService.ConvertFor`) : un Pokémon Game Boy vers PK3 n'est jamais
+  confié à PKHeX (PK1 → `NoTransferRoute`, PK2 coréen vers la 3G → `IncompatibleLanguageGB` →
+  `SaveSession.KoreanRefusal`, œuf → `EggTransferRefusal`) ; PK2 → PK4, que PKHeX refuse (`NoTransferRoute`), passe aussi
+  par `Gen2Transfer`, comme PK2 → PK5, PK6, PK7, PB7, PK8, PB8, PA8 et PK9 (PKHeX saurait faire PK2 → PK7, comme la Console virtuelle :
+  pas utilisé, choix de l'utilisateur). **Vers la 4G et après** : le Pokémon est bâti en PK3 (PID, IV,
+  expérience), converti par PKHeX (comme par le Parc des Amis, puis Poké Fret, Poké Transporter, Pokémon Bank, HOME ;
+  vers Let's Go et Légendes Arceus, PKHeX refuse une espèce absente : `Gen2Transfer.Convert` rend alors null et
+  `IncompatibleSpecies` ; vers Épée et Diamant Étincelant, il convertit, et `SaveSession` grise l'espèce absente), puis
+  `Gen2Transfer.Arrive` refait ce que ces transferts changent : lieu (55 « Parc des Amis » ou 30001 « Poké Fret » →
+  « Échange Link (PNJ) », l'« Échange in-game » : 2001 en 4G, 30002 en 5G, 30001 en 6G à 9G (« Échange en réseau (PNJ) »), où ce numéro n'est plus Poké
+  Fret), pays et région de la console (ceux de la sauvegarde d'arrivée dès la 6G, `CopyRegionOrigin` ; PKHeX met les
+  siens), jeu d'origine, bonheur (remis à la valeur de base de l'espèce par PKHeX), CS
+  (retirées par PKHeX : Surf, Coupe gardées), talent (parmi les deux de l'espèce **dans le jeu d'arrivée**, jamais le
+  caché : Tygnon a Poing de Fer dès la 4G ; choisi par le bit 0 du PID, le bit 16 dès la 5G, comme le jeu, pour que
+  `AbilityNumber` concorde), noms. Dès la 5G, la nature a son propre octet : la conversion de PKHeX la prend du PID.
+  **Chromatique** : le seuil passe de 8 à 16 en 6G (`ShinyAsIn` : un PID non chromatique a un écart d'au moins 16 avec
+  le dresseur, sinon il deviendrait chromatique en 6G). Test : `Gen2TransferTests.GameBoyPokemon_TowardGen3_AnswerWithoutHanging` (délai de 10 s).
+  Règles de `Gen2Transfer.Convert` : voir l'historique plus haut ; **PID** tiré au hasard jusqu'à donner la nature, le
+  sexe (`EntityGender.GetFromPIDAndRatio`), le chromatique (dresseur de la 2G, ID secret 0) et la lettre de Zarbi
+  (`EntityPID.GetUnownForm3`) ; talent selon le bit 0 du PID (bit 16 dès la 5G) si l'espèce en a deux. **Hasard fixé**
+  (`PidRandom`, SplitMix64 semé par l'ID du dresseur et les DV, qui ne changent jamais) : le talent (premier ou second,
+  bits 0 et 16 du PID imposés, sauf Zarbi qui n'en a qu'un et dont la lettre n'en laisserait que des paires) est tiré une
+  fois pour toutes ; annuler puis refaire le transfert redonne le même PID, gagner de l'expérience dans le jeu de la 2G
+  change la nature, pas le talent (tests `TransferUndoneThenRedone_KeepsTheSameAbility`,
+  `AbilityFromDvsAndTrainer_KeptWhenTheGen2PokemonGainsExperience`). Jamais `RandomNumberGenerator` ni `Random` ici ; Mew marqué « rencontre fatidique »
+  (sinon il n'obéit pas dès la 3G). **Langue** : ni une sauvegarde de 2G, ni une de 3G (lue par PKHeX depuis ses octets), ni
+  un PK2 ne disent la leur : japonaise ou coréenne pour une cartouche japonaise ou coréenne, sinon celle du nom de l'espèce si le Pokémon porte
+  celui d'une autre langue (« CYNDAQUIL »), sinon la plus fréquente parmi les Pokémon du jeu d'arrivée (ni japonaise ni
+  coréenne), sinon l'anglais.
+  **Surnom** : un nom qui n'est celui de l'espèce dans aucune langue (`SpeciesName.IsNicknamedAnyLanguage`) ; les
+  caractères que le Pokémon arrivé ne sait pas écrire (essai caractère par caractère sur une copie,
+  `Gen2Transfer.TargetText`) prennent un sosie (× → x, [ ] → ( ), ’ → ', pleine chasse → ASCII : « Nezuko V× » de la
+  vraie `argent.sav` devenait « Nezuko V » en 3G ; « × » existe dès la 4G et reste). **Objet** : `GenerationTransfer.HeldItemIn`
+  donne le numéro du jeu (`SaveBag.HeldItemFromGen2`, une CT devient celle du jeu qui apprend la même capacité : CT26
+  Séisme gardée en 3G et 4G, CT01 Dynamopoing rendue au sac) ; absent du jeu ou impossible à tenir (Noigrumes, Balls
+  de Cristal dans HeartGold / SoulSilver, où PKHeX ne les laisse pas tenir, mais tenues en 5G ; toute CT en 5G ; CT sans
+  équivalent ; Multi Exp en 6G) : rendu au sac de la 2G
+  (`KeepsHeldItemOf`, `ReturnedItem` en numéro de la 4G et suivantes), refusé au retrait du stockage interne ; sans
+  équivalent du tout (Lettres, ADN Berzerk, Ruban à Pois, Morceau Brique…) : refusé partout
+  (`HoldsLostItem` / `LostItemRefusal`, comme la Lettre de la 3G). **Attaques** : toutes gardées (`KeepsAllMoves`, PP
+  Plus compris, CS comprises), sauf dès la 8G celles que le jeu n'a plus (`MoveInfo.IsDummiedMove`, comme HOME ; aucune
+  restante : les dernières apprises par niveau) : `Finish` passe alors par `KeepMoves`, dont le filtre `IsInGame`
+  (attaque connue du jeu et pas retirée) sert aussi aux autres transferts. **Confirmation** : « les jeux Game Boy n'échangent pas avec ceux de la Game Boy Advance »
+  (« … de la Nintendo DS » en 4G et 5G, « … de la Nintendo 3DS » en 6G ; en 7G « seule la Console virtuelle de la 3DS
+  y mène, par Poké Transporter, avec d'autres règles » ; en 8G « … par Poké Transporter, Pokémon Bank et HOME, avec
+  d'autres règles », de même en 9G ; vers Let's Go, le message de Pokémon GO), et pour
+  chaque Pokémon « Nature X, talent Y ; entraînement remis à zéro » (`TransferConfirmation.FromGen2`, pas d'Or vers
+  Cristal). Les boîtes de la 2G sont des listes : après la validation, les Pokémon suivants remontent d'une case. Tous
+  les vrais Pokémon des boîtes d'`argent.sav` (9 ; les 6 de l'équipe ne passent pas par « Transfert ») arrivent dans
+  Rouge Feu, Vert Feuille, Rubis, Perle, HeartGold, SoulSilver, Noire, Noire 2, Y, Rubis Oméga, Ultra-Soleil, Épée
+  (5 sur 9 : les autres espèces n'y sont pas) et un Écarlate fabriqué, sauvegardes
+  réécrites et relues, chromatiques ou non comme avant.
+- **3G → 4G, comme le Parc des Amis** (sauf les CS, voir plus haut) : pas de traceur HOME. Les objets n'ont pas les
+  mêmes numéros en 3G et ensuite (Restes : 200 puis 234) : `GenerationTransfer.HeldItemIn` donne le numéro de l'objet
+  tenu dans le jeu cible (le sien dans la même génération, sinon `SaveBag.HeldItem`), pour `Complete`, `Finish` et
+  `PrepareTransfer` (l'objet rendu au sac, `ReturnedItem`, est en numéro de la 4G et suivantes, comme le sac). PKHeX
+  note le lieu de rencontre « Parc des Amis » (`Locations.Transfer3`) et traduit l'objet, mais **retire les CS**
+  (Coupe du vrai Sablaireau de Vert Feuille) : `KeepValidMoves` les remet ; Flash et Plongée, CT en 4G, restent légales.
+  Tous les vrais Pokémon des boîtes de Rouge Feu et Vert Feuille (et ceux de Rubis et d'Émeraude ajoutés à `rubis.sav`,
+  boîtes vides) arrivent légaux dans Perle, HeartGold, SoulSilver et la Platine fabriquée. **Lettre** (12 objets de la
+  3G sans équivalent ensuite ; PKHeX leur donne 128, `SaveBag.HeldItem` 0) : refusée partout
+  (`GenerationTransfer.HoldsGen3Mail`, `MailRefusal` : page, retrait du stockage interne, Échange interne), comme le vrai
+  jeu, son message serait perdu. **Œuf raté** (`PK3.FlagIsBadEgg`, marque du jeu sur des données abîmées) : grisé
+  (`BadEggTransferRefusal`) ; PKHeX efface cette marque en recalculant la somme de contrôle et en rangeant un Pokémon (le
+  test la pose dans `SAV3.Storage`). Une sauvegarde d'Émeraude vide ne s'écrit pas avec PKHeX (`SAV3E.Write` plante) :
+  Émeraude n'est vérifiée que par ses versions (`TargetVersions`) et des Pokémon d'Émeraude dans `rubis.sav`.
+  **3G → 5G** (puis par Poké Transfer) : mêmes règles. PKHeX (par PK4) garde l'objet, note le lieu « Poké Transfer »
+  (`Locations.Transfer4`) et retire encore les CS, remises. Les CT tenables en 3G (et en 4G) ne se tiennent plus en 5G :
+  rendues au sac de la 3G (rangées par capacité, `SaveBag.BagKey`), refusées au retrait du stockage interne (« Objet tenu
+  absent de ce jeu : CT01. »). Tous les vrais Pokémon de Rouge Feu, Vert Feuille et Rubis complétée arrivent légaux dans
+  Noire et Noire 2.
+  **3G → 6G** (puis par Poké Transporter) : mêmes règles. Comme depuis la 4G, la conversion de PKHeX (par PK5) **retire
+  l'objet** et les CS : `Complete` remet l'objet (numéro de la 4G, `HeldItemIn`), `KeepValidMoves` les attaques. Objets
+  tenus de la 3G absents de la 6G, rendus au sac de la 3G (refusés au retrait du stockage interne) : CT et **Multi Exp**
+  (objet rare en 6G). Tous les vrais Pokémon de Rouge Feu, Vert Feuille et Rubis complétée arrivent légaux dans Y et
+  Rubis Oméga, Coupe du Sablaireau comprise.
+  **3G → 7G** (puis par Pokémon Bank) : de même (objet et CS remis, CT et Multi Exp rendus au sac), tous les vrais Pokémon
+  légaux dans Ultra-Soleil. **Vers Let's Go** : comme depuis la 4G (`Unofficial` a la paire Gen3 → Gen7b) : seules les
+  espèces de Let's Go, illégales à l'arrivée, objet rendu au sac (refusé au retrait du stockage interne), attaques que
+  l'espèce y apprend.
+  **3G → 8G** (puis par HOME) : comme 4G → 8G : traceur HOME, espèces absentes du jeu grisées, attaques absentes du jeu
+  retirées (Coupe reste : Épée et Diamant Étincelant la connaissent), objet gardé sous son numéro de la 4G et après (rendu
+  au sac s'il est absent du jeu, toujours vers Légendes Arceus). Tous les vrais Pokémon de Rouge Feu, Vert Feuille et
+  Rubis complétée présents dans Épée et Diamant Étincelant (et ceux de Vert Feuille dans Légendes Arceus) arrivent légaux.
+  **3G → 9G** (Écarlate / Violet, puis par HOME) : de même ; Coupe, absente d'Écarlate, est oubliée (les autres attaques
+  restent). Tous les vrais Pokémon de Rouge Feu, Vert Feuille et Rubis complétée présents dans Écarlate arrivent légaux,
+  objet compris (Baie Oran, Restes).
+- **4G → 5G, comme Poké Transfer** (sauf l'objet et les CS, voir plus haut) : pas de traceur HOME. PKHeX garde lui-même
+  l'objet tenu et les attaques ; tous les vrais Pokémon de Perle, HeartGold et SoulSilver (et les 50 de la Platine
+  fabriquée) arrivent légaux, CS comprises (PKHeX ne reproche pas une CS en 5G). Une **CT tenue** (possible en 4G, pas en
+  5G) retourne au sac de la source ; le sac range les CT par capacité (`SaveBag.MachineKey`), d'où `SaveBag.BagKey` (clé
+  dans le sac d'un objet tenu) dans `SaveSessionTransfer` (dépôt, annulation, place dans le sac). Depuis le stockage
+  interne, une CT tenue est refusée (« Objet tenu absent de ce jeu : CT01. »). **Pichu Troizépi** : PKHeX répond
+  `IncompatibleForm`, traduit en `SaveSession.SpikyPichuRefusal`.
+  **4G → 6G** (Poké Transfer puis Poké Transporter) : mêmes règles. La conversion de PKHeX (par PK5) **retire l'objet** et
+  **les CS de la 4G** (Coupe, Éclate-Roc…), que PKHeX juge pourtant légales en 6G : `Complete` remet l'objet,
+  `KeepValidMoves` les attaques (tous les vrais Pokémon de Perle, HeartGold et SoulSilver arrivent légaux dans Y et Rubis
+  Oméga, attaques et objets intacts). Objets tenus de la 4G absents de la 6G, rendus au sac de la source : CT, Multi Exp
+  (objet rare en 6G), Fertipousse et autres engrais, Clé de Voûte ; Lettres : jamais dans une boîte en 4G.
+  **4G → 7G** (puis par Pokémon Bank) : de même, tous les vrais Pokémon légaux dans Ultra-Soleil, objets (mêmes objets
+  rendus au sac qu'en 6G) et CS remis. **Vers Let's Go** : comme depuis la 5G (`Unofficial` a la paire) : seules les
+  espèces de Let's Go (7 de Perle, 28 de HeartGold, 16 de SoulSilver), illégales à l'arrivée, objet rendu au sac.
+  **4G → 8G** (puis par HOME) : comme 5G → 8G, traceur HOME ; toute espèce présente dans le jeu cible arrive légale
+  (vrais Pokémon de Perle, HeartGold, SoulSilver et Platine fabriquée vers Épée, Diamant Étincelant, Légendes Arceus ;
+  vérifié aussi dans la vraie `epee.sav`), attaques interdites dans le jeu retirées (CS comprises), objet rendu au sac
+  vers Légendes Arceus. **4G → 9G** : de même vers Écarlate / Violet (23 des 50 Pokémon de la Platine d'exemple ; leurs
+  attaques absentes d'Écarlate, comme Patience ou Poursuite, oubliées et annoncées).
+  Attaques apprises par niveau (`SetLevelUpMoves`, quand aucune attaque d'origine ne reste) : PKHeX veut un jeu précis ;
+  une sauvegarde qui n'en dit pas (version de groupe, ou `Any` d'une Noire 2 vide fabriquée) prend le dernier jeu de son
+  format (`GenerationTransfer.LearnVersion`, cas de `SaveSessionTests.Withdraw_ConvertsGen4Pokemon`, PK4 sans attaque).
+- **5G → 6G, comme Poké Transporter puis Pokémon Bank** : pas de traceur HOME (PK6 n'en a pas). La conversion de PKHeX
+  retire l'objet tenu, `GenerationTransfer.Complete` le remet (tous les objets tenus de la 5G existent en 6G) ; attaques
+  gardées (les CS comprises, comme le vrai Transporter). Les vrais Pokémon de Noire et Noire 2 arrivent tous légaux.
+  **5G → 7G** : de même (PK5 → PK7, objet remis), tous légaux dans Ultra-Soleil. **Vers Let's Go** : comme depuis la 6G
+  (ci-dessous, `Unofficial` a les deux paires) ; seules 7 espèces de Noire 2 (aucune de Noire) y vont. **5G → 8G** :
+  comme 6G → 8G (traceur HOME) ; toute espèce présente dans le jeu cible arrive légale (Épée : 67 de Noire, 47 de Noire 2 ;
+  Diamant Étincelant : 0 et 21, aucune espèce d'Unys ; Légendes Arceus : 1 et 11). **5G → 9G** : de même (Écarlate : 39
+  de Noire, 36 de Noire 2, objets gardés ; attaques absentes d'Écarlate retirées).
+- **6G → 7G, comme Pokémon Bank** : pas de traceur HOME (PK7 n'en a pas), PKHeX garde l'objet et les attaques ; le
+  Pokémon reste légal. Pikachu Cosplay : `CosplayPikachuRefusal` (PKHeX répond `IncompatibleForm`, traduit par
+  `SaveSession.ConversionRefusal`). **Vers Let's Go** (`GenerationTransfer.Unofficial`, `ArrivesIllegal`) : seules les
+  espèces de Let's Go, toutes illégales pour PKHeX à l'arrivée (Ball, Evolution) ; pas d'objet tenu dans ce jeu (rendu au
+  sac de la source, ou retrait refusé depuis le stockage interne) ; attaques gardées : celles que l'espèce apprend dans
+  Let's Go (`LearnableMoves`, l'analyse de légalité rejetant tout), sinon les dernières apprises par niveau
+  (`SetLevelUpMoves` : PKHeX n'en laisse aucune). La confirmation l'annonce (`.transfer-illegal`, « Transfert impossible
+  dans le vrai jeu »).
 - **Cible** : liste `#bank-target` en tête de la colonne du milieu, seulement si une sauvegarde stockée est d'un jeu où
   vont les Pokémon de la sauvegarde ouverte (`GenerationTransfer.TargetVersions`, comparé à `StoredSaveInfo.GameName`).
   Options « Épée — Ghal · epee.sav (7G → 8G) ». Option vide : le stockage interne.
@@ -159,6 +422,15 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   les attaques d'origine valides dans le jeu cible, dans leur ordre, avec leurs PP Plus et PP au maximum ; seules les
   interdites (absentes du jeu, ou que l'espèce n'y apprend pas) partent. S'il n'en reste aucune : celles de la conversion
   de PKHeX (dernières apprises par niveau). PKHeX seul remplaçait parfois tout, même des attaques valides.
+  **Attaque absente du jeu** (numéro au-delà de `MaxMoveID` : Lame Pangéenne, Draco-Ascension de Rubis Oméga vers X / Y ;
+  les attaques d'Ultra-Soleil / Ultra-Lune vers Soleil / Lune) : retirée aussi, même si l'analyse de légalité la juge
+  valide (elle ne regarde que le Pokémon, pas le jeu d'arrivée). Le Pokémon passe toujours (choix de l'utilisateur,
+  2026-12-08) ; s'il ne lui reste rien, il prend ses dernières attaques apprises par niveau dans ce jeu. **Au retrait**
+  du stockage interne (et à la boîte de réception de la GTS) vers un jeu du même format, de même
+  (`GenerationTransfer.WithoutAbsentMoves`, appelé par `SaveSession.SameFormat`) : seules les attaques absentes du jeu
+  partent, sur une copie ; les attaques présentes mais interdites restent. De même à l'**Échange interne**, aux échanges
+  entre amis et à l'échange direct de la GTS (`TradeService.ConvertFor`, 2026-12-08). Le Time Capsule (2G → 1G, formats
+  différents) refuse toujours une attaque inconnue de la 1re génération, comme le vrai jeu.
 - **Page** : la cible remplace le stockage interne par ses boîtes (`Shared/TransferTargetBoxes.razor`, grille
   `.transfer-target-grid` ; lâcher sur une case libre : à partir d'elle ; ailleurs dans la colonne : à partir de la boîte
   affichée). Dans la sauvegarde ouverte, « Déposer (N) » devient « ⇄ Transférer (N) » ; les Pokémon qui ne peuvent pas
@@ -169,7 +441,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `CommitAsync` réécrit les deux sauvegardes dans la même transaction (`LoadForCommitAsync` : refus si l'une a changé),
   trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
   Dresseur » » ensuite.
-- Tests : `GenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées
+- Tests : `GenerationTransferTests`, `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -192,13 +464,53 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 4. Le message propose « Télécharger » ; l'utilisateur **remplace** sa sauvegarde par ce fichier (ou la récupère avec la 3DS).
 
 Un retrait convertit le Pokémon au format du jeu si PKHeX le peut (PK4 → PK5) et refuse ce qui est incompatible (espèce,
-même si son numéro existe dans le jeu, forme, attaques, talent ou objets absents du jeu, génération antérieure), avec un
+même si son numéro existe dans le jeu, forme, talent ou objets absents du jeu, génération antérieure ; une attaque absente du jeu est seulement oubliée), avec un
 message en français (`SaveSession.Incompatibilities`, pièges : `docs/claude/pkhex.md`). La page grise d'avance les Pokémon du stockage interne
 incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les mêmes vérifications que `TryWithdraw`) :
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
 
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
-sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **7e génération**
+sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **1re génération**
+(Rouge, Bleu, Vert, Jaune) vers la **2e** (Or, Argent, Cristal), comme le vrai Time Capsule (objet tenu tiré du taux de
+capture, annoncé ; toutes les attaques gardées ; refusé entre cartouches japonaises et non japonaises, jamais vers Or /
+Argent coréens ; « sans retour » pour l'instant), et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille)
+la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e**
+(X, Y, Rubis Oméga, Saphir Alpha), la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go, attaques que l'espèce
+y apprend), la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus : règles de HOME, espèces
+absentes grisées) et **Écarlate / Violet** (de même), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, que le site n'imite que pour le jeu d'origine noté, voir plus bas) : le Time Capsule puis les mêmes règles que depuis la 2e, sans objet tenu, dresseur « TRAINER »
+pour un Pokémon d'échange in-game ; depuis la **2e génération** (Or,
+Argent, Cristal) vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), la **4e** (Diamant, Perle,
+Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e** (X, Y, Rubis Oméga, Saphir
+Alpha), la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; et Let's Go, espèces de Kanto seulement, attaques que
+l'espèce y apprend, objet rendu au sac) et la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes
+Arceus : en plus, comme par HOME, traceur HOME, espèces absentes du jeu grisées, attaques que le jeu n'a plus oubliées)
+et **Écarlate / Violet** (de même), qu'aucun vrai jeu ne fait sauf la Console virtuelle vers la 7e et après, que le site
+n'imite pas (conversion du site, illégal pour PKHeX, la confirmation le
+dit : IV tirés des DV, EV à 0, nature d'après l'expérience, talent au hasard mais toujours le même pour un Pokémon, toutes les attaques gardées, CS comprises,
+objet traduit ou rendu au sac, Lettre refusée, Pokémon coréens refusés en 3G),
+depuis la **3e génération**
+(Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille ; ni Colosseum, ni XD, ni Pokémon Box) vers la **4e** (Diamant,
+Perle, Platine, HeartGold, SoulSilver, comme par le Parc des Amis : objet tenu gardé, CS gardées, Lettre refusée) et
+vers la **5e** (Noire, Blanche, Noire 2, Blanche 2, puis par Poké Transfer, mêmes règles ; une CT tenue retourne au
+sac) et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha, puis par Poké Transporter, mêmes règles ; un Multi Exp retourne
+aussi au sac) et vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, puis par Pokémon Bank, mêmes règles ; et Let's
+Go, comme depuis la 4e) et vers la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus, puis
+par HOME, comme depuis la 4e : traceur HOME, attaques absentes du jeu oubliées) et vers **Écarlate / Violet** (puis par
+HOME, mêmes règles), depuis
+la **4e génération**
+(Diamant, Perle, Platine, HeartGold, SoulSilver) vers la **5e** (Noire, Blanche, Noire 2, Blanche 2, comme par Poké
+Transfer, mais objet tenu gardé s'il existe dans le jeu, une CT tenue retournant au sac, et CS gardées ; Pichu Troizépi
+refusé) et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha, puis par Poké Transporter, mêmes règles ; un Multi Exp
+retourne aussi au sac) et vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, puis par Pokémon Bank, mêmes règles ;
+et Let's Go, comme depuis la 5e) vers la **8e** et vers **Écarlate / Violet** (comme depuis la 5e, par HOME : traceur HOME), depuis la **5e
+génération**
+(Noire, Blanche, Noire 2, Blanche 2) vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha) et la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, comme par
+Poké Transporter et Pokémon Bank : sans traceur HOME, objet tenu gardé ; et Let's Go, comme depuis la 6e), et vers la
+**8e** et **Écarlate / Violet** (comme ci-dessous pour la 6e), depuis la **6e génération** (X, Y,
+Rubis Oméga, Saphir Alpha) vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, comme par Pokémon Bank : sans
+traceur HOME ; et Let's Go, que le vrai jeu n'accepte pas : le Pokémon y arrive illégal, la confirmation le dit, il garde
+les attaques que son espèce apprend dans Let's Go ; Pikachu Cosplay refusé), vers la **8e** et vers **Écarlate / Violet**
+(comme ci-dessous pour la 7e, par Pokémon Bank puis HOME), depuis la **7e génération**
 (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go Pikachu / Évoli) vers la **8e** (Épée / Bouclier, Diamant Étincelant /
 Perle Scintillante, Légendes Arceus) et vers **Écarlate / Violet**, et depuis la **8e** vers **Écarlate / Violet**. Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
@@ -206,10 +518,52 @@ Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même
 cible partent (s'il n'en reste aucune, il prend ses attaques apprises par niveau). Son objet tenu le suit si le jeu
 cible le connaît, sinon il retourne dans le sac de la sauvegarde de départ (Légendes Arceus n'a pas d'objet tenu). Œufs,
 espèces et formes absentes du jeu cible : grisés. « Valider » demande confirmation (sans retour vers l'ancienne
-génération pour l'instant), puis réécrit les deux sauvegardes ensemble ; deux « Télécharger ». La même conversion sert
+génération pour l'instant), puis réécrit les deux sauvegardes ensemble ; deux « Télécharger ». **Même génération**
+(depuis le 2026-12-08), de la 1re à la 9e : la cible peut aussi être un jeu de la génération de la sauvegarde ouverte
+(Rouge → Bleu, HeartGold → Perle, Noire → Noire 2, Y → Rubis Oméga, Épée → Bouclier ou Légendes Arceus, Ultra-Soleil →
+Let's Go, Écarlate → Violet), avec les mêmes règles de HOME (attaques interdites retirées, traceur en 8G et 9G, objet
+inconnu rendu au sac), sans avertissement « sans retour » quand le chemin inverse existe ; Let's Go → Soleil / Lune /
+Ultra n'est pas proposé (PKHeX ne sait pas). La même conversion sert
 au retrait du stockage interne, à la GTS et à l'Échange interne pour ces paires (un objet inconnu y fait refuser le
 Pokémon). Les autres paires de générations gardent la conversion de PKHeX seule, jusqu'à leur tour. Détails :
 « « Transfert » : transfert entre générations ».
+
+**Vrai jeu d'origine des Pokémon de la 1re et de la 2e génération** (2026-12-11, bug signalé par l'utilisateur : un
+Pokémon de Rouge transféré prenait le jeu d'arrivée) :
+- **Jeu d'une sauvegarde Game Boy** (`SaveVersion.GameBoyGame`) : PKHeX ne distingue pas Rouge et Bleu, ni Or et Argent
+  (même sauvegarde ; lue par son contenu, comme sur le site, PKHeX ignore le nom du fichier : `rouge.sav` → « RB »).
+  Jaune et Cristal sont reconnus. D'abord **le nom du fichier** (choix de l'utilisateur, 2026-12-11), dans les langues
+  des titres officiels, sans accents et en minuscules : anglais, français (« Version Bleue »), allemand (« Rote
+  Edition »), espagnol (« Edición Roja »), italien (« Versione Rossa »), japonais (rōmaji « aka », « midori », « ao »,
+  « kin », « gin » ; kanji 赤 緑 青 金 銀, cherchés partout dans le nom) et coréen (금, 은). Un mot entier compte (« or »
+  de « Version Or », pas de « original ») ; un nom qui cite deux jeux (« rouge-bleu ») ne compte pas. Vert et Bleu
+  japonais seulement sur une cartouche japonaise (« Bleu » y est le Bleu japonais, « BU »). Nom du fichier : celui de la
+  sauvegarde stockée (`StoredSave.FileName`, celui de l'envoi). Puis les **exclusivités du dresseur**, à la majorité
+  (Pokémon de la boîte et de l'équipe à son nom et son ID, œufs exclus ; familles d'après les tables de rencontres de
+  PKHeX, `Encounters1.SlotsRD/GN`, `Encounters2.SlotsGD/SI`). Égalité ou aucun indice : la version de groupe reste
+  (« Rouge / Bleu »). Cartouche japonaise de 1G : le nom seul, pas les exclusivités (le Bleu japonais en a d'autres). Le Bleu
+  occidental est « GN » pour PKHeX (même valeur que le Vert japonais) : nommé « Bleu », ou « Vert » pour une cartouche
+  japonaise (`PokemonOrigins.GameName`). Pièges : un Pokémon d'exclusivité reçu en œuf d'un parent échangé (2G) ou
+  venu d'une autre cartouche au même nom et même ID fausse le compte. `argent.sav` de l'utilisateur sort **Or** sans son nom
+  (Sabelette et Ursaring de David, propres à Or), **Argent** avec : le nom passe avant. Le jeu est lu **à l'ouverture** de la sauvegarde (`SaveSession.GameBoyOrigin`) :
+  les Pokémon qui la quittent ne le changent pas.
+- **Écrit dans le Pokémon dès la 7G** (Soleil à Écarlate, pas Let's Go), comme Poké Transporter depuis la Console
+  virtuelle : `PokemonOrigins.ArrivalVersion`, appelé par `Gen2Transfer.Arrive` (`GenerationTransfer.Convert` reçoit
+  `origin`). Jeu inconnu ou de groupe : le jeu d'arrivée, comme avant. De la 2G à la 6G, le format ne le permet pas
+  (aucune case en 2G, 4 bits pour les jeux GBA en 3G, jeux inconnus de la 4G à la 6G).
+- **Retenu par le site** (`Data/PokemonOrigin`, table `PokemonOrigins`, une ligne par empreinte pour tout le serveur : le
+  souvenir suit le Pokémon chez un autre joueur, choix de l'utilisateur) : à chaque enregistrement d'une sauvegarde de 1G
+  ou 2G (`StoredSaveService` : envoi, mise à jour, écriture par le serveur), le jeu de la sauvegarde pour chacun de ses
+  Pokémon encore inconnus (une origine de groupe devient exacte si une sauvegarde du même groupe la précise ; une origine
+  exacte ne change jamais) ; à chaque arrivée dans un autre format (`BankService.CommitAsync` : transferts et retraits ;
+  `GtsService.RetrieveAsync`), sous l'empreinte du Pokémon arrivé (`RecordArrivalsAsync`, SQL `INSERT … ON CONFLICT`
+  dans la transaction de l'appelant : deux validations simultanées ne se gênent pas). Les échanges (Échange interne,
+  entre amis, GTS) ne vont que de Game Boy à Game Boy : l'empreinte ne change pas. `BankService.OpenAsync` charge les
+  origines du compte (`SaveSession.Origins`) pour le retrait du stockage interne vers la 7G et après.
+- **Fiche** : la case « Jeu d'origine » montre le jeu retenu s'il y en a un (`PokemonCard`, `PokemonOriginService`,
+  `PokemonView.Fingerprint`), sinon celui du Pokémon. Un Pokémon de 1G ou 2G déposé au stockage interne avant le
+  2026-12-11 dont la sauvegarde n'est plus stockée n'a pas de souvenir. Le nom des sauvegardes dans « Mes sauvegardes »
+  ne change pas (« Rouge / Bleu »). Tests : `PokemonOriginTests`.
 
 ## Fiche d'un Pokémon : règles en bref
 
@@ -219,7 +573,8 @@ Retrait », « Mes groupes », Parc, living dex, rubans), données lues par `Ser
 tous les rubans portés, la même fiche pour un visiteur (seul l'ID du dresseur reste caché).
 
 - **Trois onglets** sous le nom et le sprite : « Générale » (ouvert d'abord : nature, talent, objet, dresseur, jeu
-  d'origine, attaques), « Statistiques », « Rubans (N) ». L'onglet choisi reste quand la fiche passe à un autre Pokémon
+  d'origine — le vrai jeu retenu par le site pour un Pokémon venu de 1G ou 2G, voir « Transfert : règles en bref » —,
+  attaques), « Statistiques », « Rubans (N) ». L'onglet choisi reste quand la fiche passe à un autre Pokémon
   sans se fermer ; un œuf n'a pas d'onglets. Les onglets sont des `button[role=tab]` : un test qui compte les boutons
   d'action de la fiche les exclut (`BankPageTests.CardButtons`).
 - **Générale** (refaite le 2026-12-05, « plus jolie ») : types de l'espèce en pastilles sous son nom

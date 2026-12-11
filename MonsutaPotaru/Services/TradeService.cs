@@ -260,15 +260,18 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
 
     /// <summary>
     /// Le Pokémon au format de l'autre sauvegarde, s'il peut y aller ; null sinon. Time Capsule : vers la 1re génération,
-    /// seulement les espèces et les attaques qu'elle connaît, et pas d'œuf.
+    /// seulement les espèces et les attaques qu'elle connaît, et pas d'œuf. Entre jeux du même format, une attaque que
+    /// l'autre jeu n'a pas est oubliée (choix de l'utilisateur, 2026-12-08 : Lame Pangéenne d'un Groudon de Rubis Oméga vers Y).
     /// </summary>
     internal static PKM? ConvertFor(PKM pk, SaveFile to)
     {
         if (pk.IsEgg && to.Generation == 1)
             return null;
-        var converted = pk.GetType() == to.PKMType ? pk.Clone() : EntityConverter.ConvertToType(pk, to.PKMType, out _);
-        // Comme HOME (traceur, objet tenu remis) ; refusé si l'objet tenu n'existe pas dans l'autre jeu.
-        if (converted is not null && GenerationTransfer.IsHomeTransfer(pk, to) && !GenerationTransfer.Complete(pk, converted, to))
+        var converted = pk.GetType() == to.PKMType
+            ? GenerationTransfer.WithoutAbsentMoves(pk.Clone(), to)
+            : GenerationTransfer.Convert(pk, to, out _);
+        // Comme Pokémon Bank ou HOME (traceur, objet tenu remis) ; refusé si l'objet tenu n'existe pas dans l'autre jeu.
+        if (converted is not null && GenerationTransfer.IsSupportedTransfer(pk, to) && !GenerationTransfer.Complete(pk, converted, to))
             return null;
         if (converted is null || converted.Species > to.MaxSpeciesID
             || converted.Move1 > to.MaxMoveID || converted.Move2 > to.MaxMoveID || converted.Move3 > to.MaxMoveID || converted.Move4 > to.MaxMoveID)

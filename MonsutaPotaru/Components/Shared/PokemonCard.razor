@@ -1,4 +1,5 @@
 @using MonsutaPotaru.Services
+@inject PokemonOriginService Origins
 @* Fiche détaillée d'un Pokémon, en trois onglets (Générale, Statistiques, Rubans) ; les boutons d'action sont passés via
    ChildContent. Un œuf, comme dans les jeux, ne dit rien de son contenu : ni espèce, ni niveau, ni sexe, ni chromatique,
    ni nature, talent, objet ou attaques, ni statistiques ou rubans (pas d'onglets). *@
@@ -75,6 +76,21 @@
     /// <summary>Onglet affiché : un œuf n'a que « Générale ».</summary>
     private Tab Shown => Pokemon.IsEgg ? Tab.General : tab;
 
+    /// <summary>
+    /// Vrai jeu d'origine retenu par le site (<see cref="PokemonOrigins"/>) pour l'empreinte <c>Fingerprint</c> : « Rouge »
+    /// pour un Pokémon de Rouge arrivé dans Émeraude, qui y note Émeraude ; <c>Game</c> null si le site n'en retient pas.
+    /// </summary>
+    private (string? Fingerprint, string? Game) remembered;
+
+    /// <summary>Le jeu d'origine retenu par le site s'il y en a un pour ce Pokémon, sinon celui qu'il note lui-même.</summary>
+    private string OriginGame => (remembered.Fingerprint == Pokemon.Fingerprint ? remembered.Game : null) ?? Pokemon.OriginGame;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Pokemon.Fingerprint is { } fingerprint && fingerprint != remembered.Fingerprint)
+            remembered = (fingerprint, await Origins.GameNameAsync(fingerprint));
+    }
+
     /// <summary>Texte de l'image : l'espèce, ou « Œuf ».</summary>
     private string SpriteAlt => Pokemon.IsEgg ? Pokemon.Nickname : Pokemon.SpeciesName;
 
@@ -141,7 +157,7 @@
                     @Traits
                 }
                 @Fact("Dresseur", Text(Trainer), "wide")
-                @Fact("Jeu d'origine", Text(Pokemon.OriginGame), "wide")
+                @Fact("Jeu d'origine", Text(OriginGame), "wide")
             </dl>
             @if (!Pokemon.IsEgg)
             {

@@ -45,8 +45,40 @@ jaune sur la carte). Une copie est à la racine du dépôt (ignorée par Git), p
 numéro de bloc 0x13, et les 7 pointeurs d'équipe de `PokeListHeader` mis à 1001, « case vide », sinon la 1re case de la
 boîte 1 est protégée) ; `SwitchSaves.UltraSun()` relit la vraie `Sauvegardes/ultra-soleil.sav` (une sauvegarde 3DS vide
 de PKHeX n'est pas reconnue une fois écrite). Ses Pokémon sont tous jugés illégaux par PKHeX (`GeoHardwareInvalid` :
-console des Amériques, pays France, réglage de l'émulateur) ; `SwitchSaves.Legal` règle la région de la console des PK7
-fabriqués sur l'Europe.
+console des Amériques, pays France, réglage de l'émulateur) ; `SwitchSaves.Legal` règle la région de la console des PK6
+et PK7 fabriqués sur l'Europe.
+
+**6e génération pour les transferts** (2026-12-07, même fichier) : `SwitchSaves.Y()` et `SwitchSaves.OmegaRuby()`
+relisent les vraies `y.sav` (dresseur Rapture, Pokémon légaux) et `rubis-omega.sav` (dresseur Ghalhyus, Pokémon jugés
+illégaux : même région de console que l'Ultra-Soleil ; Pikachu Cosplay, forme 1, case 21 de la boîte 1). Tests :
+`Gen6TransferTests`.
+
+**5e génération pour les transferts** (2026-12-07, même fichier) : `SwitchSaves.Black()` et `SwitchSaves.Black2()`
+relisent les vraies `noir.sav` (jeu « Noire », dresseur Ghal) et `noire-2.sav` (dresseur David), aux Pokémon tous légaux
+(81 et 66, équipe comprise). Tests : `Gen5TransferTests`.
+
+**4e génération pour les transferts** (2026-12-09) : `SwitchSaves.Old("perle.sav")`, `heartgold.sav`, `soulsilver.sav`
+(Pokémon tous légaux, un œuf dans l'équipe de Perle, des CS dans les trois) et la Platine fabriquée
+(`SaveSessionTests.CreatePlatinumSave`) vers Noire, Noire 2, Y, Rubis Oméga, Ultra-Soleil, Let's Go, Épée, Diamant Étincelant, Légendes Arceus et Écarlate (fabriquées).
+Tests : `Gen4TransferTests`.
+
+**3e génération pour les transferts** (2026-12-09) : `SwitchSaves.Old("rouge-feu.sav")` et `vert-feuille.sav`
+(Pokémon des boîtes tous légaux ; dans l'équipe de Vert Feuille, un Sablaireau qui connaît Coupe), `rubis.sav` (boîtes
+vides : `Gen3TransferTests` y range des Pokémon légaux de Rubis et d'Émeraude ; équipe de Deoxys illégaux) vers Perle,
+HeartGold, SoulSilver, la Platine fabriquée, Noire, Noire 2, Y, Rubis Oméga, Ultra-Soleil, et Let's Go, Épée, Diamant Étincelant, Légendes Arceus, Écarlate (fabriquées). PKHeX ne sait ni écrire une Émeraude vide (`SAV3E.Write` plante) ni créer
+une sauvegarde de Colosseum vide ; la version de groupe « RS » de `rubis.sav` fait planter la génération d'un œuf
+(`EncounterEgg3`), et le générateur de rencontres peut rendre un Pokémon de Colosseum (CK3) : `Gen3TransferTests.Legal`
+écarte les œufs et ne garde que les PK3. Tests : `Gen3TransferTests`.
+
+**2e génération pour les transferts** (2026-12-10) : `SwitchSaves.Old("argent.sav")` (Argent en français ; 9 Pokémon
+dans les boîtes, dont un tient un objet ; « Nezuko V× », surnom avec un caractère absent de la 3G ; les 6 de l'équipe,
+avec trois objets, ne passent pas par « Transfert ») vers `rouge-feu.sav`, `vert-feuille.sav`, `rubis.sav`,
+`perle.sav`, `heartgold.sav`, `soulsilver.sav`, `noir.sav`, `noire-2.sav`, `y.sav`, `rubis-omega.sav`,
+`ultra-soleil.sav`, `epee.sav` (Pokémon tous anglais : un Pokémon de la 2G y arrive anglais) et Let's Go, Diamant
+Étincelant, Légendes Arceus et Écarlate fabriqués (`SwitchSaves.LetsGo`, `BrilliantDiamond`, `Arceus`, `Scarlet`). Une
+sauvegarde de Cristal vide fabriquée par PKHeX n'est pas relue par `SaveUtil` : les tests rangent des Pokémon fabriqués
+dans les boîtes d'Argent. Un PK2 coréen : premier octet du nom du dresseur de 1 à 11. Ni une sauvegarde de 3G lue depuis
+ses octets ni un PK2 ne disent leur langue (0). Tests : `Gen2TransferTests`.
 
 `exemple-platine.sav` est une sauvegarde Platine (dresseur Lucas, 50 000 ₽) avec 50 Pokémon légaux d'espèces différentes,
 tirés des vraies rencontres du jeu, et dans le sac 62 Pokéballs (Poké, Super, Hyper, Master, Luxe et Honor Ball),

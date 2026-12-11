@@ -47,6 +47,7 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<StatisticsService>();
         Services.AddScoped<WalletState>();
         Services.AddScoped<SaveSession>();
+        Services.AddScoped<PokemonOriginService>();
         Services.AddScoped<SyncService>();
         Services.AddScoped<PlayerService>();
         Services.AddScoped<FriendService>();

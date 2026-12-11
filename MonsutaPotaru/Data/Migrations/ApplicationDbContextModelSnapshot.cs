@@ -819,6 +819,26 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("ParkMembers");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.PokemonOrigin", b =>
+                {
+                    b.Property<string>("Fingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GameName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Fingerprint");
+
+                    b.ToTable("PokemonOrigins");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.RibbonTracker", b =>
                 {
                     b.Property<int>("Id")

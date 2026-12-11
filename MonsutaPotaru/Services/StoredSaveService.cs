@@ -154,6 +154,7 @@ public sealed class StoredSaveService(
         ClearIfMoreAdvanced(db, modification, identity.PlayTimeSeconds, save);
         db.StoredSaves.Add(save);
         AddPokemon(db, save, pokemon, ownerId, now);
+        await PokemonOrigins.RecordSaveAsync(db, sav, fileName, pokemon.Select(p => p.Pokemon), now);
 
         try
         {
@@ -217,6 +218,7 @@ public sealed class StoredSaveService(
         Fill(save, sav, identity, fileName, data, now);
         ClearIfMoreAdvanced(db, modification, identity.PlayTimeSeconds, save);
         AddPokemon(db, save, pokemon, ownerId, now);
+        await PokemonOrigins.RecordSaveAsync(db, sav, fileName, pokemon.Select(p => p.Pokemon), now);
         try
         {
             await db.SaveChangesAsync();
@@ -643,7 +645,9 @@ public sealed class StoredSaveService(
         SaveMoney.Fill(save, sav);
         save.DownloadedSinceModification = false; // la version que le joueur a pu télécharger n'est plus la bonne
         save.Version++;
-        AddPokemon(db, save, ReadAllPokemon(sav).ToList(), save.OwnerId, now);
+        var pokemon = ReadAllPokemon(sav).ToList();
+        AddPokemon(db, save, pokemon, save.OwnerId, now);
+        await PokemonOrigins.RecordSaveAsync(db, sav, save.FileName, pokemon.Select(p => p.Pokemon), now);
         await MarkModifiedAsync(db, save, sav.Money, SaveModification.Hash(data), describe, now);
     }
 

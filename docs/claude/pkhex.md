@@ -26,6 +26,19 @@ Pour les sacs, objets et CT : `inventaire.md`.
   marque absents à tort les motifs d'événement de Prismillon (18, 19) et l'Arceus « ??? » de la 4e. Une espèce absente
   de Let's Go ou de Légendes Arceus est déjà refusée à la conversion (`IncompatibleSpecies`) ; un retrait PK7 → PK8
   dont l'objet tenu est inconnu du jeu est refusé (`GenerationTransfer.Complete`). Garde-fou : `RealSavesTests.EveryPokemonOfTheGame_CanGoBackIntoIt`.
+- **Pokémon Game Boy vers la 3G : PKHeX ne rend jamais la main** (`EntityConverter.ConvertToType` d'un PK1 ou d'un PK2
+  vers PK3, vérifié le 2026-12-10 sur 26.10.18 ; vers CK3, XK3, PK4, BK4, PK5, PK6 : `NoTransferRoute` tout de suite ;
+  vers PK7 et après : réussi, comme la Console virtuelle). Ne jamais l'appeler directement : passer par
+  `GenerationTransfer.Convert`, qui fait PK2 → PK3 à PK9, PB7, PB8 et PA8 lui-même (`Gen2Transfer`, règles du site) et
+  refuse le reste. PK7 → PK8 garde les attaques retirées d'Épée (Poursuite, Retour : `MoveInfo.IsDummiedMove`), PK7 →
+  PB8 et PA8 remplacent toutes les attaques ; PA8 refuse une espèce absente de Hisui (`IncompatibleSpecies`). PK3 → PK4 (Parc des Amis) et PK4 → PK5 (Poké Fret)
+  remettent le bonheur à la valeur de base de l'espèce, notent leur lieu (55, 30001) et retirent les CS ; PK5 → PK6
+  (Poké Transporter) met un dresseur « PKHeX », un pays et une région à lui. En 5G, le talent (`AbilityNumber`) se lit
+  dans le bit 16 du PID, pas dans le bit 0. En 6G, un PID est chromatique si l'écart avec le dresseur est sous 16 (8
+  avant). Garde-fou : `Gen2TransferTests.GameBoyPokemon_TowardGen3_AnswerWithoutHanging`.
+  Autres pièges de la 2G : un PK2 n'a pas de langue (0, ou devinée d'après un nom d'espèce : « PIKACHU » → anglais), une
+  sauvegarde de 3G lue depuis ses octets non plus (`Language` à 0 : ses Pokémon, si), `PK2.Korean` se lit dans le premier
+  octet du nom du dresseur, et une `SAV2` de Cristal vide écrite par PKHeX n'est pas reconnue par `SaveUtil`.
 - **Conversion vers un jeu relié à HOME** (`EntityConverter`, vérifié le 2026-12-06 sur PKHeX 26.10.18) : elle **retire
   toujours l'objet tenu** (PB8 / PK8 / PA8 → PK9, mais aussi PK7 → PK8), et ne pose pas de **traceur HOME** : PKHeX juge
   alors illégal un Pokémon légal (`TransferTrackerMissing`, plus `TransferHandlerFlagRequired` tant qu'il n'est pas rangé
@@ -36,6 +49,30 @@ Pour les sacs, objets et CT : `inventaire.md`.
   valides (Pikachu d'Épée perdait Vive-Attaque). `GenerationTransfer.KeepValidMoves` refait le tri : la validité de
   chaque attaque se lit dans `new LegalityAnalysis(pk).Info.Moves[i].Valid`, sur le Pokémon converti avec ses attaques
   d'origine.
+- **Analyse de légalité et jeu d'arrivée** : `LegalityAnalysis` juge le Pokémon seul. Lame Pangéenne (619) est valide sur
+  un Groudon de Rubis Oméga, même rangé dans Y (dont la dernière attaque est 617). Vérifier aussi `move <= sav.MaxMoveID`.
+- **Même génération** (vérifié le 2026-12-08, PKHeX 26.10.18) : **PB7 → PK7 n'existe pas** (`NoTransferRoute` : Let's Go
+  ne va que vers HOME), PK7 → PB7 oui. Entre PK8, PB8 et PA8, la conversion marche dans tous les sens et le Pokémon arrive
+  légal avec le traceur, **sauf** PB8 / PA8 → PK8 rangé chez **le même dresseur** (même nom, TID et SID) :
+  `TransferHandlerFlagRequired` (PKHeX ne note un dresseur actuel qu'en cas d'échange). Dans les tests, prendre une cible
+  à un autre dresseur (`SwitchSaves.Sword(tid: 1)`) ; un vrai cas passerait illégal (règle : les illégaux passent).
+- **5G → 6G** (2026-12-07) : PK5 → PK6 **retire toujours l'objet tenu** (comme le vrai Poké Transporter, qui le renvoie au
+  sac) mais garde les attaques ; le Pokémon reste légal, objet remis compris (les 147 Pokémon de `noir.sav` et
+  `noire-2.sav`, vers Y et Rubis Oméga). `GenerationTransfer.Complete` remet l'objet (choix de l'utilisateur). De même
+  PK5 → PK7 (2026-12-08, vers Ultra-Soleil) ; PK5 → PB7 (Let's Go) se comporte comme PK6 → PB7 (ci-dessous). PK5 → PK8,
+  PB8, PA8, PK9 (2026-12-08) : comme PK6 (traceur HOME posé par `GenerationTransfer`), espèce absente du jeu refusée.
+- **6G → 7G** (2026-12-07) : PK6 → PK7 garde l'objet et les attaques, et le Pokémon reste légal sans traceur (Pokémon
+  Bank n'en met pas : PK7 n'est pas `IHomeTrack`). Un **Pikachu Cosplay** (formes 1 à 6 de Rubis Oméga / Saphir Alpha)
+  fait répondre `IncompatibleForm` (en 7G, ces numéros sont les Pikachu à casquette) : `SaveSession.ConversionRefusal`
+  le dit en français. **PK6 → PB7** (Let's Go, choix de l'utilisateur, aucun vrai jeu) : la conversion laisse le Pokémon
+  **sans aucune attaque**, et l'analyse de légalité rejette tout (Ball, Evolution), attaques comprises ; les attaques
+  gardées se lisent donc dans `GameData.GetLearnSource(version).GetAllMoves` (ce que l'espèce apprend dans le jeu, sans
+  regarder son origine), et s'il n'en reste aucune, `SetEncounterMoves` donne les dernières apprises par niveau. Let's Go
+  n'a aucun objet tenu (`HeldItems` vide).
+- **6G → 8G et 9G** (2026-12-07) : PK6 → PK8, PB8, PA8, PK9 avec le traceur HOME : toute espèce présente dans le jeu cible arrive
+  légale (vraies `y.sav` et `rubis-omega.sav`) ; les Pokémon de Rubis Oméga, illégaux en 6G par la région de la
+  console, deviennent légaux en 8G (pas de contrôle de région). Les illégaux vus en essai étaient tous d'espèces absentes
+  du jeu (`TransferBad`, `EncConditionBadSpecies`), grisées par `SaveSession.Incompatibilities`.
 - Une espèce absente du jeu cible fait répondre `IncompatibleSpecies` à `EntityConverter` : `SaveSession.Convert` le
   traduit en « Cette espèce n'existe pas dans ce jeu. ». Une espèce au-delà de `MaxSpeciesID` d'un jeu de 8e génération
   ou plus (Brindibou vers Diamant Étincelant, 493 espèces) a le même refus, et non « n'existe pas dans cette génération ».

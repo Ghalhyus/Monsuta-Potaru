@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
 using MonsutaPotaru.Components.Shared;
 using MonsutaPotaru.Services;
 using PKHeX.Core;
@@ -12,6 +13,18 @@ namespace MonsutaPotaru.Tests;
 public sealed class PokemonSheetTests : BunitContext
 {
     private static readonly PokemonInfo Info = new();
+
+    /// <summary>Base vide : la fiche y cherche le vrai jeu d'origine des Pokémon venus de la 1re ou de la 2e génération.</summary>
+    private readonly TestDatabase _db = new();
+
+    public PokemonSheetTests() => Services.AddSingleton(new PokemonOriginService(_db.Factory));
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            _db.Dispose();
+        base.Dispose(disposing);
+    }
 
     /// <summary>Carchacrok N.50, IV parfaits, 4 EV en PV, 252 en Attaque et en Vitesse, nature Jovial (+Vitesse, −Atq. Spé.).</summary>
     private static PK9 Garchomp()
