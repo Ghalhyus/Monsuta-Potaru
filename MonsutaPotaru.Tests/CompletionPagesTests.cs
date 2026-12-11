@@ -316,6 +316,36 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task Map_APlace_ItsCategoriesOpenByDefault_InEachOfItsSections()
+    {
+        var id = await RedCompletion();
+        Navigation.NavigateTo($"completion/{id}?carte=kanto");
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // Le lien d'un lieu déplie toutes les catégories de sa première section (demande de l'utilisateur)
+        Navigation.NavigateTo(MapZone(map, "Safrania").GetAttribute("href")!);
+        var town = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        town.WaitForText("Sylphe SARL");
+        Assert.Equal(["Arène", "Sylphe SARL"], town.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent));
+        Assert.All(town.FindAll(".completion-chapter-toggle"), t => Assert.Equal("true", t.GetAttribute("aria-expanded")));
+        Assert.NotEmpty(town.FindAll(".completion-step"));
+        // Une autre section du lieu : dépliée aussi
+        await town.Click("Dresseurs");
+        Assert.Contains("section=dresseurs", Navigation.Uri);
+        var trainers = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        trainers.WaitForText("Sylphe SARL");
+        Assert.Equal(3, trainers.FindAll(".completion-chapter-toggle").Count);
+        Assert.All(trainers.FindAll(".completion-chapter-toggle"), t => Assert.Equal("true", t.GetAttribute("aria-expanded")));
+        // « Tout replier » reste possible, et toute la partie garde ses lieux repliés
+        await trainers.Click("Tout replier");
+        Assert.DoesNotContain("ouverts=", Navigation.Uri);
+        Navigation.NavigateTo($"completion/{id}?section=dresseurs");
+        var whole = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        whole.WaitForText("Sauvegarde :");
+        Assert.All(whole.FindAll(".completion-chapter-toggle"), t => Assert.Equal("false", t.GetAttribute("aria-expanded")));
+    }
+
+    [Fact]
     public async Task Map_SecondGeneration_JohtoAndKanto_OneButtonEach()
     {
         var saveId = await StoreReal("sacha", "argent.sav");

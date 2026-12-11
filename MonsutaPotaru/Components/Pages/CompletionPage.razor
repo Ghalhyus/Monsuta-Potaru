@@ -530,15 +530,29 @@ else if (view is not null)
             ["ouverts"] = null,
         }));
 
-    /// <summary>Adresse de la page réduite à un lieu de la carte (sa première section, sous-lieux repliés).</summary>
-    private string ZoneLink(CompletionMapZone zone) =>
-        Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    /// <summary>
+    /// Adresse de la page réduite à un lieu de la carte : sa première section, toutes ses catégories dépliées (demande de
+    /// l'utilisateur).
+    /// </summary>
+    private string ZoneLink(CompletionMapZone zone)
+    {
+        var zoneSteps = CompletionMaps.ZoneSteps(map!, view!.Steps, zone.Zone);
+        var first = CompletionProgress.Of(zoneSteps).Sections.FirstOrDefault()?.Section;
+        return Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["carte"] = CompletionMaps.Slug(map!.Name),
             ["lieu"] = CompletionMaps.Slug(zone.Zone),
             ["section"] = null,
-            ["ouverts"] = null,
+            ["ouverts"] = EveryPlace(zoneSteps.Where(s => s.Section == first)),
         });
+    }
+
+    /// <summary>« ?ouverts= » qui déplie tous les lieux (catégories) de ces étapes d'une section ; null s'il n'y en a aucun.</summary>
+    private static string? EveryPlace(IEnumerable<CompletionStep> sectionSteps)
+    {
+        var list = string.Join(",", CompletionGames.Places(sectionSteps).Select(p => p.Index));
+        return list.Length == 0 ? null : list;
+    }
 
     /// <summary>Titre de l'onglet : le joueur introuvable, ou la complétion (et son jeu une fois chargée).</summary>
     private string TabTitle
@@ -554,12 +568,15 @@ else if (view is not null)
     /// <summary>Sections de cette complétion, dans l'ordre de la page.</summary>
     private List<CompletionSection> Sections() => [.. progress.Sections.Select(s => s.Section)];
 
-    /// <summary>Section choisie, gardée dans l'adresse (la première, « Histoire » dans un jeu, n'y est pas écrite).</summary>
+    /// <summary>
+    /// Section choisie, gardée dans l'adresse (la première, « Histoire » dans un jeu, n'y est pas écrite) ; les chapitres
+    /// ouverts sont ceux d'une section : tous repliés, sauf dans un lieu de la carte, où ils sont tous dépliés.
+    /// </summary>
     private void SetSection(CompletionSection value) =>
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["section"] = Sections() is [var first, ..] && value == first ? null : CompletionSections.Slug(value),
-            ["ouverts"] = null, // les chapitres ouverts sont ceux d'une section
+            ["ouverts"] = mapZone is null ? null : EveryPlace(steps.Where(s => s.Section == value)),
         }), replace: true);
 
     /// <summary>Déplie ou replie un chapitre ; les chapitres ouverts sont gardés dans l'adresse.</summary>

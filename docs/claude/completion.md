@@ -784,7 +784,9 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
 - Adresse : `?carte=kanto` (carte seule, « Clique sur un lieu… » à sa droite ; `?carte=1` reste compris : la première
   carte du jeu), lieu
   `?lieu=argenta` (`CompletionMaps.Slug` : minuscules sans accents, tirets ; un lieu inconnu est ignoré). Un lien de lieu
-  vide `section` et `ouverts`.
+  vide `section` et **déplie toutes les catégories** de sa première section (`ouverts` : tous leurs rangs, `EveryPlace` ;
+  demande de l'utilisateur, 2026-12-11) ; changer de section dans un lieu les déplie toutes aussi (`SetSection`), alors que
+  sans lieu (toute la partie) tout reste replié. « Tout replier » reste possible.
 - **Numéro d'une route au centre de sa plus longue bande** (calculé par `Route`, texte sombre au liseré blanc,
   `dominant-baseline: central`), demande de l'utilisateur.
 - **Détail à droite de la carte** (demande de l'utilisateur) : `.completion-map-layout`, grille carte (**40 % de la largeur
@@ -1620,7 +1622,8 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   comptant comme pas faite. Un clic (`?lieu=argenta`) montre à droite de la carte la page réduite au lieu : ses sections
   seulement, jamais le Pokédex, étapes rangées par sous-lieu (étages dans l'ordre de la visite), la nature (« caché »,
   « cadeau ») restant à côté de l'étape, puis, pour une ville, une catégorie par donjon ou bâtiment (Sylphe SARL dans
-  Safrania), qui n'est pas sur la carte (ses étapes comptent dans la couleur de la ville). Un bâtiment à étages écrit dans
+  Safrania), qui n'est pas sur la carte (ses étapes comptent dans la couleur de la ville) ; **toutes ces catégories
+  dépliées** à l'ouverture du lieu et à chaque changement de section. Un bâtiment à étages écrit dans
   la précision (« Tour Radio, 2e étage ») : ses étages à la suite, en montant. En Hoenn, un lieu peut aussi être dans une
   route ou une pastille (fonds marins dans leur chenal, Planque Magma d'Émeraude dans le Sentier Sinuroc, Grotte Atelier
   dans la Zone de Combat) ; quelques pastilles sans route : la Route Victoire, à côté d'Éternara, et les îles. En Sinnoh,
