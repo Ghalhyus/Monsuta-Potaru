@@ -124,6 +124,11 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    Perle Scintillante** (2026-12-12, `Sinnoh with { … }`, `BdspNames`) : comparer d'abord les lieux des deux tables
    (script Python sur les `new(CompletionSection.…, "Lieu"`) ; lieux sans objectif retirés (une route reste, grise),
    lieux nouveaux en pastilles sur leur route, Grands Souterrains hors carte.
+   **Légendes Arceus** (Hisui, 2026-12-12) : carte du jeu de Pokébip, régions en surfaces. Sans carte des régions marquées,
+   envoyer à l'utilisateur la carte avec des **secteurs numérotés** (page HTML) et lui demander la région de chacun ;
+   limites communes recalées sur les rivières et lissées (`outils/completion_hisui_carte.py`). **Un lac doit être dans le
+   même chemin de `Land` que sa terre** (sinon tache de terre). Pour regarder un aperçu local : petit serveur
+   `http.server` par `launch.json` (le navigateur ne capture pas un fichier local).
    **Épée / Bouclier** (Galar, Isolarmure, Couronneige, 2026-12-11) : ROM Switch chiffrée, modèles pris sur Pokébip (plan de
    Galar et plan des Terres Sauvages du guide officiel, carte de l'Isolarmure) et capture de Couronneige donnée par
    l'utilisateur (`outils/completion_swsh_carte.py`). Zones ouvertes

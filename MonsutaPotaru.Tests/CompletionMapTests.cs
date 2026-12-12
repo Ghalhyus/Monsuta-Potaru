@@ -52,6 +52,7 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Galar)] = CompletionMaps.Galar,
         [nameof(CompletionMaps.IsleOfArmor)] = CompletionMaps.IsleOfArmor,
         [nameof(CompletionMaps.CrownTundra)] = CompletionMaps.CrownTundra,
+        [nameof(CompletionMaps.Hisui)] = CompletionMaps.Hisui,
     };
 
     /// <summary>Les cartes aux routes en courbes (Alola), par leur nom dans les théories.</summary>
@@ -300,6 +301,55 @@ public sealed class CompletionMapTests
         // Diamant et Perle gardent leurs noms
         Assert.Contains(CompletionMaps.Sinnoh.Zones, z => z.Zone == "Grotte Revêche");
         Assert.Contains(CompletionMaps.Sinnoh.Zones, z => z.Zone == "Café");
+    }
+
+    [Fact]
+    public void Hisui_FiveRegionsAsSurfaces_RustiCiteATown_WispsAndUnownInTheirRegion()
+    {
+        var rows = Gen8CompletionData.LegendsArceus;
+        var map = Assert.Single(CompletionMaps.For(LivingDexGame.LegendsArceus));
+        Assert.Equal("Carte de Hisui", map.Title);
+        // Les cinq régions en surfaces (choix de l'utilisateur), Rusti-Cité en carré, rien d'autre
+        Assert.Equal(["Terres Immaculées", "Plaines Obsidiennes", "Contrefort Couronné", "Marais Carmin", "Côte Lazuli"],
+            map.Zones.Where(z => z.Shape == CompletionMapShape.Area).Select(z => z.Zone));
+        Assert.Equal(["Rusti-Cité"], map.Zones.Where(z => z.Shape == CompletionMapShape.Town).Select(z => z.Zone));
+        Assert.Equal(6, map.Zones.Count);
+        // Leur nom en grand (demande de l'utilisateur ; 0,55 case : 0,3 case par lettre en gras, mesuré dans le navigateur,
+        // plus le contour blanc de 0,09 de chaque côté) : il tient dans sa région et sur la terre, de bout en bout, en haut
+        // comme en bas
+        Assert.True(map.Regions);
+        Assert.DoesNotContain(Maps.Where(m => m.Key != nameof(CompletionMaps.Hisui)), m => m.Value.Regions); // les autres : petits noms
+        foreach (var region in map.Zones.Where(z => z.IsSurface))
+        {
+            var half = region.Label.Length * 0.3 / 2 + 0.09;
+            var corners = new[] { -half, 0, half }.SelectMany(dx => new[] { -0.3, 0.3 }.Select(dy => (region.LabelX + dx, region.LabelY + dy)));
+            Assert.All(corners, p => Assert.True(InPolygon(region.Points, p) && OnLand(map, p), $"Le nom de {region.Zone} déborde en {p}"));
+        }
+        // Les trois lacs sont des trous dans la terre ; le nord-ouest au-dessus de Rusti-Cité n'est dans aucune région
+        Assert.All(new[] { (14.09, 1.88), (28.04, 12.33), (11.62, 16.02) }, lake => Assert.False(OnLand(map, lake)));
+        Assert.True(OnLand(map, (33.3, 6.36))); // l'île Crache-Feu
+        Assert.True(OnLand(map, (13, 9)));
+        Assert.All(map.Zones.Where(z => z.IsSurface), z => Assert.False(InPolygon(z.Points, (13, 9)), z.Zone));
+        Assert.Contains(map.Zones, z => z.Zone == "Plaines Obsidiennes" && InPolygon(z.Points, (10.1, 15)));
+        // Chaque lieu des tables sur la carte ou dans un de ses lieux, sauf les Flammes Étranges et les Zarbi (à leur lieu)
+        var onMap = map.Zones.Select(z => z.Zone).ToList();
+        var inside = map.Inside.Select(i => i.Zone).ToList();
+        Assert.All(map.Inside, i => Assert.Contains(i.Parent, onMap));
+        Assert.Equal(["Flammes Étranges", "Zarbi"], rows.Select(r => r.Zone).Distinct().Except(onMap).Except(inside).Order(StringComparer.Ordinal));
+        Assert.Equal("Contrefort Couronné", map.Parent("Temple de Sinnoh"));
+        Assert.Equal("Terres Immaculées", map.Parent("Arène de l'Iceberg"));
+        Assert.Equal("Rusti-Cité", map.Parent("Rangs du Groupe Galaxie"));
+        // Toutes les étapes (sans le Pokédex) à un lieu de la carte, aucun lieu sans objectif
+        var steps = rows.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, r.Label ?? "", CompletionState.Missing)).ToList();
+        var areas = CompletionMaps.Areas(map, steps);
+        Assert.DoesNotContain(areas, a => a.Total == 0);
+        Assert.Equal(steps.Count(s => s.Section != CompletionSection.Pokedex), areas.Sum(a => a.Total));
+        // Les Flammes Étranges et les Zarbi dans la région de leur précision (20 Flammes par région, 7 à Rusti-Cité)
+        var wisps = CompletionMaps.ZoneSteps(map, steps, "Côte Lazuli").Where(s => s.Label.StartsWith("Flamme Étrange", StringComparison.Ordinal)).ToList();
+        Assert.Equal(20, wisps.Count);
+        Assert.Equal(7, CompletionMaps.ZoneSteps(map, steps, "Rusti-Cité").Count(s => s.Label.StartsWith("Flamme Étrange", StringComparison.Ordinal)));
+        var unown = Assert.Single(CompletionMaps.ZoneSteps(map, steps, "Plaines Obsidiennes"), s => s.Label == "Zarbi E");
+        Assert.Equal(("Bocage Agité", null), (unown.Zone, unown.Detail)); // rangé sous son sous-lieu dans la page
     }
 
     [Theory]
@@ -648,6 +698,7 @@ public sealed class CompletionMapTests
         Assert.Same(CompletionMaps.LetsGoKanto, Assert.Single(CompletionMaps.For(LivingDexGame.LetsGoEevee)));
         Assert.Same(CompletionMaps.BdspSinnoh, Assert.Single(CompletionMaps.For(LivingDexGame.BrilliantDiamond)));
         Assert.Same(CompletionMaps.BdspSinnoh, Assert.Single(CompletionMaps.For(LivingDexGame.ShiningPearl)));
+        Assert.Same(CompletionMaps.Hisui, Assert.Single(CompletionMaps.For(LivingDexGame.LegendsArceus)));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
     }
@@ -670,6 +721,31 @@ public sealed class CompletionMapTests
         Assert.Same(CompletionMaps.Sevii, CompletionMaps.Open(fireRed, null, "ile-3"));
         Assert.Same(CompletionMaps.FireRedKanto, CompletionMaps.Open(fireRed, null, "ligue-pokemon"));
     }
+
+    [Theory]
+    [MemberData(nameof(MapNames))]
+    public void Maps_ALakeIsInThePathOfItsLand_NotDrawnAsAPatchOfLand(string name)
+    {
+        // Chaque chemin de Land est dessiné à part (evenodd dans le chemin seul) : un contour posé dans la terre d'un autre
+        // chemin y serait une tache de terre, pas un lac (vu sur Hisui : les lacs couverts par la couleur des régions)
+        var loops = Maps[name].Land.Select((path, i) => (Path: i, Points: path.Split('M', StringSplitOptions.RemoveEmptyEntries)
+            .Select(loop => loop.Replace("L", " ", StringComparison.Ordinal).Replace("Z", " ", StringComparison.Ordinal)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => double.Parse(n, CultureInfo.InvariantCulture)).ToArray())))
+            .SelectMany(p => p.Points.Select(points => (p.Path, Points: points))).ToList();
+        var onLand = loops.Where(loop => loops.Any(other => other.Path != loop.Path && InPolygon(other.Points, (loop.Points[0], loop.Points[1]))))
+            .Select(loop => loop.Path).ToList();
+        Assert.Equal(LoopsOnLand.GetValueOrDefault(Maps[name].Land, []), onLand);
+    }
+
+    /// <summary>
+    /// Chemins de Land posés dans la terre d'un autre, déjà là avant ce test (2026-12-12) : le 3e chemin de Hoenn (cases x
+    /// 18,7 à 21,1, y 8,9 à 10,2), un « îlot » de <c>outils/completion_xy_carte.py</c> sur la terre ferme ; sans effet visible
+    /// s'il est de la terre, un lac perdu sinon (signalé à l'utilisateur, pas encore regardé).
+    /// </summary>
+    private static readonly Dictionary<IReadOnlyList<string>, int[]> LoopsOnLand = new()
+    {
+        [CompletionMaps.Hoenn.Land] = [2],
+    };
 
     [Theory]
     [MemberData(nameof(MapNames))]
@@ -811,6 +887,7 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Galar)] = [], // routes en courbes : CurvedDeadEnds
         [nameof(CompletionMaps.IsleOfArmor)] = [],
         [nameof(CompletionMaps.CrownTundra)] = [],
+        [nameof(CompletionMaps.Hisui)] = [], // aucune route
     };
 
     [Theory]
@@ -976,6 +1053,7 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Galar)] = WithoutBands(CompletionMaps.Galar),
         [nameof(CompletionMaps.IsleOfArmor)] = WithoutBands(CompletionMaps.IsleOfArmor),
         [nameof(CompletionMaps.CrownTundra)] = WithoutBands(CompletionMaps.CrownTundra),
+        [nameof(CompletionMaps.Hisui)] = WithoutBands(CompletionMaps.Hisui),
     };
 
     /// <summary>Les pastilles d'une carte sans bandes droites : aucune n'est sur une bande.</summary>

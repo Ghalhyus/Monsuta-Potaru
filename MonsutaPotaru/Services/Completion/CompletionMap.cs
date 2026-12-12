@@ -120,6 +120,12 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
     public bool Scroll { get; init; }
 
     /// <summary>
+    /// Une carte de grandes régions (Hisui : cinq surfaces de plusieurs cases chacune) : le nom de chaque surface écrit en
+    /// grand (app.css, <c>svg.regions</c> ; demande de l'utilisateur : « trop petit » à la taille des zones de Galar).
+    /// </summary>
+    public bool Regions { get; init; }
+
+    /// <summary>
     /// L'étape à son lieu de la carte : une étape d'une activité dont la précision commence par un lieu de la carte, ou un
     /// lieu qu'il contient, passe à ce lieu, la suite de la précision restant sa précision (« Zygarde », « Route 1, jour » →
     /// « Route 1 », « jour ») ; les autres restent telles quelles.
@@ -153,8 +159,8 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 /// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh de Diamant, Perle et Platine ;
 /// Johto et Kanto de HeartGold et SoulSilver ; Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y ; Hoenn de
 /// Rubis Oméga et Saphir Alpha ; Mele-Mele, Akala, Ula-Ula et Poni de Soleil et Lune ; Kanto de Let's Go Pikachu / Évoli ;
-/// Sinnoh de Diamant Étincelant et Perle Scintillante) : chaque lieu des tables colorié selon son avancement ; un clic
-/// montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui n'a pas de lieu).
+/// Sinnoh de Diamant Étincelant et Perle Scintillante ; Hisui de Légendes Arceus) : chaque lieu des tables colorié selon
+/// son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui n'a pas de lieu).
 /// </summary>
 public static partial class CompletionMaps
 {
@@ -2186,7 +2192,7 @@ public static partial class CompletionMaps
     /// Oméga et Saphir Alpha (deux versions) ; les quatre îles d'Alola pour Soleil et Lune (Ula-Ula et Poni en deux versions),
     /// et pour Ultra-Soleil et Ultra-Lune avec l'Ultra-Dimension ; Kanto pour Let's Go Pikachu et Évoli ; Galar, l'Isolarmure
     /// et Couronneige pour Épée et Bouclier (mêmes lieux dans les deux versions) ; Sinnoh pour Diamant Étincelant et Perle
-    /// Scintillante (celle de Diamant et Perle) ; aucune pour les autres.
+    /// Scintillante (celle de Diamant et Perle) ; Hisui pour Légendes Arceus ; aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -2212,6 +2218,7 @@ public static partial class CompletionMaps
         LivingDexGame.UltraMoon => [UltraMeleMele, UltraAkala, UltraMoonUlaUla, UltraPoni, UltraSpace],
         LivingDexGame.Sword or LivingDexGame.Shield => [Galar, IsleOfArmor, CrownTundra],
         LivingDexGame.BrilliantDiamond or LivingDexGame.ShiningPearl => [BdspSinnoh],
+        LivingDexGame.LegendsArceus => [Hisui],
         _ => [],
     };
 

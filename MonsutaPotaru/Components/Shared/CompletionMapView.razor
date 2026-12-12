@@ -5,9 +5,9 @@
    faire). Un lieu est un lien vers la page réduite à ce lieu ; bulle : son nom et « fait / total ». *@
 <figure class="completion-map@(Map.Scroll ? " scroll" : null)">
     <svg viewBox="@ViewBox" role="group" aria-label="@Map.Title" style="--map-ratio: @N((double)Map.Width / Map.Height)"
-         class="@(Map.Space ? "space" : null)">
+         class="@SvgClass">
         @* Mer et herbe unies, sans vagues ni quadrillage (demande de l'utilisateur) ; l'Ultra-Dimension : fond violet nuit,
-           noms des pastilles toujours écrits (app.css, svg.space). *@
+           noms des pastilles toujours écrits (app.css, svg.space) ; Hisui : noms des régions en grand (svg.regions). *@
         <rect class="completion-map-sea" x="@Map.Left" y="@Map.Top" width="@Map.Width" height="@Map.Height" />
         @{ var areas = CompletionMaps.Areas(Map, Steps); }
         @* Les zones de mer (l'Isolarmure) sous la terre : la côte les coupe. *@
@@ -177,6 +177,14 @@
     /// (<c>--map-ratio</c>, largeur / hauteur) bornent sa largeur pour qu'elle tienne en hauteur dans la fenêtre (app.css).
     /// </summary>
     private string ViewBox => $"{Map.Left} {Map.Top} {Map.Width} {Map.Height}";
+
+    /// <summary>Classe du dessin : <c>space</c> (Ultra-Dimension), <c>regions</c> (grandes régions de Hisui) ou aucune.</summary>
+    private string? SvgClass => (Map.Space, Map.Regions) switch
+    {
+        (true, _) => "space",
+        (_, true) => "regions",
+        _ => null,
+    };
 
     private static string N(double value) => CompletionMapZone.Number(value);
 

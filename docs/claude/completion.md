@@ -1462,6 +1462,52 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   navigateur sur `exemple-diamant-etincelant.sav` (`WriteSwitchSamples`, sauvegarde vide : tout en rouge, la Route 201
   en gris), à 2 293 × 960.
 
+## Carte de Hisui (Légendes Arceus, 2026-12-12)
+- **Une carte** (`CompletionMaps.Hisui`, `Services/Completion/CompletionMapHisui.cs`), « Carte de Hisui », `?carte=hisui`.
+  L'utilisateur a choisi une **carte redessinée** d'après la carte du jeu, plutôt que la côte de Sinnoh reprise.
+- **Modèle** : la carte de Hisui du jeu, sur Pokébip (guide des lieux de Légendes Arceus, `hisui.png`, 1920 × 1080,
+  téléchargée hors dépôt avec l'accord de l'utilisateur, crédit dans le README). Les plans des régions du même guide
+  (`plaines-obsidiennes.png`…) sont tournés et à leur propre échelle : ils ne se superposent pas à la carte. Aucune carte
+  avec les régions marquées trouvée (ni Pokébip ni Poképédia).
+- **Côte** (`HisuiLand`) : `outils/completion_hisui_carte.py <hisui.png>`, cases de 48 pixels, partie montrée de la case
+  3 à 38 et de 0 à 22. Eau = turquoise (g − r > 40, b − r > 30) ; nuages et contours sombres incertains. Les quatre
+  nuages du large sont forcés en mer (`SEA`). Celui du sud-ouest cache la côte : elle y est **devinée** (`hidden_coast`,
+  la terre rejoint la presqu'île du bas). Les lacs Vérité, Courage et Savoir restent des trous (`CLOSED_SEA` = 60).
+- **Piège** : chaque chemin de `Land` est dessiné à part (`evenodd` dans le chemin seul). Un lac mis dans un autre chemin
+  que sa terre y devient une tache de terre, et la couleur des régions le couvre (vu dans le navigateur). La côte de
+  Hisui est donc **un seul chemin**. Le test `Maps_ALakeIsInThePathOfItsLand_NotDrawnAsAPatchOfLand` le vérifie pour
+  toutes les cartes. Il a trouvé un contour sur la terre dans Hoenn (3e chemin de `HoennLand`, cases x 18,7 à 21,1,
+  y 8,9 à 10,2), plus ancien : laissé tel quel (`LoopsOnLand`), signalé à l'utilisateur.
+- **Les cinq régions en surfaces** (`Area`, comme les Terres Sauvages). L'utilisateur les a placées sur une image
+  numérotée de 13 secteurs :
+  - **Terres Immaculées** : le nord enneigé ;
+  - **Contrefort Couronné** : le Mont Couronné et le grand massif du sud ;
+  - **Plaines Obsidiennes** : le Lac Vérité, le plateau entre les rivières, l'île du sud ;
+  - **Marais Carmin** : la zone brune autour du Lac Courage ;
+  - **Côte Lazuli** : la plaine au nord-est du Mont Couronné, les montagnes de l'est, la « main », l'île Crache-Feu.
+
+  Le nord-ouest au-dessus de Rusti-Cité et la presqu'île du sud-ouest ne sont dans **aucune région** (terre grise).
+- **Limites** : des chaînes communes aux deux régions qu'elles séparent (`LIMITS` de l'outil), donc sans chevauchement.
+  L'utilisateur a jugé la première version « pas assez propre ». Les limites qui suivent une rivière sont recalées sur
+  le milieu de la rivière (pixels d'eau dans la terre, rayon d'une demi-case). Toutes sont lissées (Chaikin, trois
+  passes) puis simplifiées (Douglas-Peucker à 0,03 case) ; les bouts ne bougent pas. Le bout est du plateau des Plaines
+  Obsidiennes est arrondi (demande de l'utilisateur : « la petite pointe à droite »). L'outil sort les appels
+  `Area(...)` ; le nom de chaque région est posé à la main (`with { LabelX, LabelY }`), car le milieu de sa forme,
+  mer comprise, tombe ailleurs.
+- **Noms des régions en grand** (demande de l'utilisateur : à 0,32 case, la taille des zones de Galar, « trop petit ») :
+  `CompletionMap.Regions` met la classe `regions` sur le SVG, et `app.css` y écrit le nom des surfaces à 0,55 case
+  (toujours au survol seulement ; 0,75 était « un peu trop gros »). Largeur mesurée dans le navigateur
+  (`getComputedTextLength`) : 0,3 case par lettre en gras, plus le contour blanc ; le test vérifie que chaque nom tient dans sa région et sur la terre (noms déplacés pour
+  ça : Terres Immaculées plus bas, Plaines Obsidiennes au-dessus du Lac Vérité, Contrefort Couronné hors du plateau,
+  Côte Lazuli à l'ouest de ses montagnes).
+- **Rusti-Cité** : un carré de ville, son nom à gauche. **Dans leur région** (`Inside`, choix de l'utilisateur) : les cinq
+  arènes des Nobles, le Temple de Sinnoh (Contrefort Couronné), la Vallée Enneigée (Terres Immaculées), le Siège Groupe
+  Galaxie et « Rangs du Groupe Galaxie » (Rusti-Cité). **À leur région** (`Activities`) : « Flammes Étranges »
+  (précision = la région) et « Zarbi » (« Plaines Obsidiennes, Bocage Agité » : rangé dans la page sous son sous-lieu).
+- Tests : `Hisui_FiveRegionsAsSurfaces_…`, les théories `Maps_…` (surfaces sans chevauchement, noms sur la terre) ; page :
+  `Map_LegendsArceus_…` (`SwitchSaves.Arceus`, deux Flammes des Plaines Obsidiennes). Vérifié dans le navigateur sur
+  `exemple-legendes-arceus.sav` (sauvegarde vide : tout en rouge), à 2 293 × 960 ; les trois lacs visibles.
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1725,7 +1771,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   « Couronneige » sur aucune carte) ; **Couronneige** aussi pour Épée et Bouclier (toute en surfaces, la Mer Banquise en
   mer) ; **Sinnoh** pour Diamant Étincelant et Perle Scintillante (la carte de Diamant et Perle, ses lieux sous leur nom du
   remake, le Parc Rosa Rugosa et la Tour Perdue en plus, sans Café ni Grand Lac ; Concours à Unionpolis, Zarbi aux Ruines
-  de Bonville ; les Grands Souterrains sur aucune carte ; la Route 201 en gris) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  de Bonville ; les Grands Souterrains sur aucune carte ; la Route 201 en gris) ; **Hisui** pour Légendes Arceus (la carte
+  du jeu redessinée, les cinq régions en surfaces aux limites lissées le long des rivières, Rusti-Cité en carré ; arènes
+  et temples dans leur région, Flammes Étranges et Zarbi à la région de leur précision) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,

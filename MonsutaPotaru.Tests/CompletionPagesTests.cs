@@ -694,6 +694,44 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task Map_LegendsArceus_Hisui_FiveRegionsAsSurfaces_TheWispsInTheirRegion()
+    {
+        // Une sauvegarde de Légendes Arceus fabriquée : 2 Flammes Étranges des Plaines Obsidiennes trouvées
+        var sav = (SAV8LA)SwitchSaves.Arceus();
+        var block = sav.Accessor.GetBlock(0x8B18AC32);
+        block.ChangeStoredType(SCTypeCode.UInt32);
+        block.SetValue(2u);
+        var added = await StoredSaves.AddAsync("sacha", "legendes-arceus.sav", SwitchSaves.File(sav));
+        Assert.True(added.Ok, added.Message);
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.LegendsArceus)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Hisui", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Hisui");
+        Assert.Contains("carte=hisui", Navigation.Uri);
+
+        // Les cinq régions en surfaces coupées à la côte, Rusti-Cité en carré
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        Assert.Equal("regions", map.Find(".completion-map svg").GetAttribute("class")); // le nom des régions en grand
+        Assert.Equal(5, map.FindAll(".completion-map-fill").Count);
+        Assert.Equal(5, map.FindAll(".completion-map-zone.area .completion-map-edge[clip-path]").Count);
+        Assert.Equal(6, map.FindAll(".completion-map-zone").Count);
+        Assert.Contains("carte=hisui&lieu=cote-lazuli", MapZone(map, "Côte Lazuli").GetAttribute("href"));
+        Assert.StartsWith("Plaines Obsidiennes : 2 / ", MapZone(map, "Plaines Obsidiennes").GetAttribute("aria-label"));
+        Assert.Contains("low", MapZone(map, "Plaines Obsidiennes").ClassList);
+
+        // Les Plaines Obsidiennes, leurs quêtes : les deux premières Flammes faites, les Zarbi des Plaines
+        Navigation.NavigateTo($"completion/{id}?carte=hisui&lieu=plaines-obsidiennes&section=quetes&ouverts={EveryChapter}");
+        var plains = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        plains.WaitForText("Flamme Étrange n° 3 (Plaines Obsidiennes)");
+        Assert.Contains("selected", MapZone(plains, "Plaines Obsidiennes").ClassList);
+        Assert.Contains("Zarbi E", plains.Markup);
+        Assert.DoesNotContain("Flamme Étrange n° 1 (Marais Carmin)", plains.Markup);
+    }
+
+    [Fact]
     public async Task Map_SixthGeneration_OmegaRubyHoenn_TheMiragesInTheSea()
     {
         var saveId = await StoreReal("sacha", "rubis-omega.sav");

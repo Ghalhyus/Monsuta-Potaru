@@ -560,6 +560,8 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .completion-map-zone:hover .completion-map-label.area, .completion-map-zone:focus-visible .completion-map-label.area,
 .completion-map-zone.selected .completion-map-label.area, .completion-map-zone:hover .completion-map-label.water,
 .completion-map-zone:focus-visible .completion-map-label.water, .completion-map-zone.selected .completion-map-label.water { visibility: visible; }
+/* Hisui : de grandes régions (plusieurs cases chacune), leur nom en grand (CompletionMap.Regions) */
+.completion-map svg.regions .completion-map-label.area { font-size: .55px; stroke-width: .18; }
 /* Numéro d'une route : au centre de sa bande, sombre au liseré blanc, lisible sur toutes les couleurs. */
 .completion-map-label.route, .completion-map-label.road { font-size: .32px; font-weight: 700; dominant-baseline: central; fill: #1d1d1b; stroke: #fff; stroke-width: .1; }
 /* Survol et lieu choisi : le bord prend la couleur du thème, plus épais. */
