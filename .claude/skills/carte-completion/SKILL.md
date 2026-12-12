@@ -120,7 +120,10 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    agrandie (alpha compris) avec la grille des cases, et montrer l'aperçu sur l'image du jeu.
    **Let's Go** (Kanto, 2026-12-11) : un remake reprend la carte de son jeu d'origine (`Kanto with { … }`) : renommer les
    lieux d'après ses tables, refaire les pastilles dont le nom s'allonge (les théories `Maps_…` disent lesquelles), ajouter
-   ou retirer les lieux qui diffèrent (fiche, « Carte de Kanto (Let's Go …) »).
+   ou retirer les lieux qui diffèrent (fiche, « Carte de Kanto (Let's Go …) »). Même méthode pour **Diamant Étincelant /
+   Perle Scintillante** (2026-12-12, `Sinnoh with { … }`, `BdspNames`) : comparer d'abord les lieux des deux tables
+   (script Python sur les `new(CompletionSection.…, "Lieu"`) ; lieux sans objectif retirés (une route reste, grise),
+   lieux nouveaux en pastilles sur leur route, Grands Souterrains hors carte.
    **Épée / Bouclier** (Galar, Isolarmure, Couronneige, 2026-12-11) : ROM Switch chiffrée, modèles pris sur Pokébip (plan de
    Galar et plan des Terres Sauvages du guide officiel, carte de l'Isolarmure) et capture de Couronneige donnée par
    l'utilisateur (`outils/completion_swsh_carte.py`). Zones ouvertes

@@ -152,10 +152,9 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 /// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis,
 /// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh de Diamant, Perle et Platine ;
 /// Johto et Kanto de HeartGold et SoulSilver ; Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y ; Hoenn de
-/// Rubis Oméga et Saphir Alpha ; Mele-Mele, Akala, Ula-Ula et Poni de Soleil et Lune ; Kanto de Let's Go Pikachu / Évoli) :
-/// chaque lieu des
-/// tables colorié selon son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui
-/// n'a pas de lieu).
+/// Rubis Oméga et Saphir Alpha ; Mele-Mele, Akala, Ula-Ula et Poni de Soleil et Lune ; Kanto de Let's Go Pikachu / Évoli ;
+/// Sinnoh de Diamant Étincelant et Perle Scintillante) : chaque lieu des tables colorié selon son avancement ; un clic
+/// montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui n'a pas de lieu).
 /// </summary>
 public static partial class CompletionMaps
 {
@@ -1219,6 +1218,74 @@ public static partial class CompletionMaps
     };
 
     /// <summary>
+    /// Noms de Diamant Étincelant et Perle Scintillante des lieux de Sinnoh de Diamant et Perle qui en ont changé (les autres
+    /// gardent le leur).
+    /// </summary>
+    private static readonly Dictionary<string, string> BdspNames = new()
+    {
+        ["Entrée Charbourg"] = "Entrée de Charbourg",
+        [ForetVestigion] = "Forêt de Vestigion",
+        ["Les Éoliennes"] = "Parc Éolien",
+        ["Grotte Revêche"] = "Grotte des Égarés",
+        ["Rive Lac Vérité"] = "Rive du Lac Vérité",
+        ["Rive Lac Courage"] = "Rive du Lac Courage",
+        ["Rive Lac Savoir"] = "Rive du Lac Savoir",
+        ["Mine Charbourg"] = "Mine de Charbourg",
+        ["Pré Floraville"] = "Pré de Floraville",
+        ["Ruines Bonville"] = "Ruines de Bonville",
+        ["QG Galaxie"] = "QG Team Galaxie",
+        ["Temple Frimapic"] = "Temple de Frimapic",
+    };
+
+    /// <summary>
+    /// Sinnoh de Diamant Étincelant et Perle Scintillante : la carte de Diamant et Perle reprise (choix de l'utilisateur :
+    /// le remake garde la carte de son jeu d'origine), mêmes côte, villes et routes, sous les noms du remake
+    /// (<see cref="BdspNames"/>). Sans les lieux qui n'ont aucun objectif dans ses tables (Café, Grand Lac ; dans une ville :
+    /// Féli-Télé, École de Dresseurs, Fleuriste, Boutique de Vélo, Centre Commercial ; le Restaurant du Lac Courage) ; la
+    /// Route 201 en reste, grise, pour mener au Lac Vérité. En plus : le Parc Rosa Rugosa au bout de la Route 221, allongée
+    /// (il remplace le Parc des Amis), la Tour Perdue sur la Route 209 (un lieu à part dans les tables) ; dans leur ville :
+    /// les arènes, le Musée Minier de Charbourg, la Tour de Combat (Aire de Combat). Concours et Zarbi à leur lieu
+    /// (Unionpolis, Ruines de Bonville). Les Grands Souterrains et leurs statues sont hors carte (choix de l'utilisateur) :
+    /// ils ne comptent que dans « Toute la partie ».
+    /// </summary>
+    public static readonly CompletionMap BdspSinnoh = Sinnoh with
+    {
+        Zones =
+        [
+            .. SinnohZones.Where(z => z.Zone is not ("Café" or "Grand Lac")).Select(z => z.Zone switch
+            {
+                "Route 213" => z with { LabelX = z.Points[0] + z.Points[2] / 2 }, // plus de Grand Lac : au milieu de sa bande
+                "Route 221" => Route(221, H(7 + Gap, 10, 28)), // jusqu'au Parc Rosa Rugosa
+                _ => Renamed(z),
+            }),
+            Spot("Grotte du Ruinophile", 22.5, 20, Side.Right),
+            Spot("Grotte du Retour", 22.5, 22.6, Side.Right),
+            Spot("Tour Perdue", 17.5, 21.6, Side.Right),
+            Spot("Parc Rosa Rugosa", 9.6, 28.5, Side.Below),
+        ],
+        Inside =
+        [
+            .. SinnohInside().Where(i => i.Zone is not ("École de Dresseurs" or "Fleuriste" or "Boutique de Vélo" or "Restaurant"))
+                .Select(i => (BdspNames.GetValueOrDefault(i.Zone, i.Zone), BdspNames.GetValueOrDefault(i.Parent, i.Parent))),
+            ("Arène de Charbourg", Charbourg),
+            ("Musée Minier de Charbourg", Charbourg),
+            ("Arène de Vestigion", Vestigion),
+            ("Arène de Voilaroc", Voilaroc),
+            ("Arène de Verchamps", Verchamps),
+            ("Arène d'Unionpolis", Unionpolis),
+            ("Arène de Joliberges", Joliberges),
+            ("Arène de Frimapic", Frimapic),
+            ("Arène de Rivamar", "Rivamar"),
+            ("Tour de Combat", AireDeCombat),
+        ],
+        Activities = ["Concours", "Zarbi"],
+    };
+
+    /// <summary>Un lieu de Sinnoh sous son nom de Diamant Étincelant et Perle Scintillante.</summary>
+    private static CompletionMapZone Renamed(CompletionMapZone zone) =>
+        BdspNames.TryGetValue(zone.Zone, out var name) ? zone with { Zone = name, Label = name } : zone;
+
+    /// <summary>
     /// Lieux des tables de Diamant, Perle et Platine qui sont dans un autre : les rives des lacs dans leur lac, le Vieux
     /// Château dans la Forêt Vestigion, les Colonnes Lances dans le Mont Couronné, le Restaurant au Lac Courage, les
     /// bâtiments et jardins des villes dans leur ville (le Grand Marais à Verchamps, le Parc des Combats à l'Aire de Combat).
@@ -2118,7 +2185,8 @@ public static partial class CompletionMaps
     /// Unys pour Noire et Blanche, et pour Noire 2 et Blanche 2 (deux versions chacun) ; Kalos pour X et Y ; Hoenn pour Rubis
     /// Oméga et Saphir Alpha (deux versions) ; les quatre îles d'Alola pour Soleil et Lune (Ula-Ula et Poni en deux versions),
     /// et pour Ultra-Soleil et Ultra-Lune avec l'Ultra-Dimension ; Kanto pour Let's Go Pikachu et Évoli ; Galar, l'Isolarmure
-    /// et Couronneige pour Épée et Bouclier (mêmes lieux dans les deux versions) ; aucune pour les autres.
+    /// et Couronneige pour Épée et Bouclier (mêmes lieux dans les deux versions) ; Sinnoh pour Diamant Étincelant et Perle
+    /// Scintillante (celle de Diamant et Perle) ; aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -2143,6 +2211,7 @@ public static partial class CompletionMaps
         LivingDexGame.UltraSun => [UltraMeleMele, UltraAkala, UltraUlaUla, UltraPoni, UltraSpace],
         LivingDexGame.UltraMoon => [UltraMeleMele, UltraAkala, UltraMoonUlaUla, UltraPoni, UltraSpace],
         LivingDexGame.Sword or LivingDexGame.Shield => [Galar, IsleOfArmor, CrownTundra],
+        LivingDexGame.BrilliantDiamond or LivingDexGame.ShiningPearl => [BdspSinnoh],
         _ => [],
     };
 

@@ -1437,6 +1437,31 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   `Map_EighthGeneration_Sword_…` (`epee.sav`). Vérifié dans le navigateur sur `epee.sav` (sans DLC : Isolarmure et
   Couronneige toutes rouges), à 2 293 × 960.
 
+## Carte de Sinnoh (Diamant Étincelant, Perle Scintillante, 2026-12-12)
+- **La carte de Diamant et Perle reprise** (choix de l'utilisateur : « la map de la 4g, elle est très bien ») :
+  `CompletionMaps.BdspSinnoh = Sinnoh with { … }` (même côte, mêmes villes, mêmes routes), bouton « Carte de Sinnoh »,
+  `?carte=sinnoh` ; la même pour les deux versions (mêmes lieux dans les deux tables). Diamant, Perle et Platine gardent
+  la leur.
+- **Noms du remake** (`BdspNames`, pastilles et lieux d'`Inside`, parents compris) : Entrée de Charbourg, Forêt de
+  Vestigion, Parc Éolien (Les Éoliennes), Grotte des Égarés (Grotte Revêche), Grotte du Ruinophile et Grotte du Retour
+  (Route 214), Rive du Lac Vérité / Courage / Savoir, Mine de Charbourg, Pré de Floraville, Ruines de Bonville, QG Team
+  Galaxie, Temple de Frimapic. Aucun nom allongé ne gêne les théories `Maps_…` (noms des pastilles au survol).
+- **En moins** (aucun objectif dans les tables, choix de l'utilisateur) : le Café (Route 210) et le Grand Lac
+  (Route 213, son numéro revenu au milieu de la bande) ; dans une ville : Féli-Télé, École de Dresseurs, Fleuriste,
+  Boutique de Vélo, Centre Commercial, Restaurant (Lac Courage). La **Route 201** reste, grise : elle mène au Lac Vérité.
+- **En plus** : le **Parc Rosa Rugosa** (légendaires ; il remplace le Parc des Amis) au bout de la Route 221, allongée
+  jusqu'à la case 10 (elle n'est plus un bout dans le vide) ; la **Tour Perdue** (un lieu à part dans les tables, un
+  sous-lieu de la Route 209 en Diamant / Perle) sur la bande verticale de la Route 209, sous Bonville. Dans leur ville
+  (`Inside`) : les huit arènes, le Musée Minier de Charbourg, la Tour de Combat (Aire de Combat).
+- **À leur lieu** (`Activities`) : « Concours » (précision « Unionpolis, Salle de Concours » → Unionpolis, catégorie
+  « Salle de Concours ») et « Zarbi » (précision « Ruines de Bonville » → dans Bonville).
+- **Hors carte** (choix de l'utilisateur) : « Grands Souterrains » (objets des cavernes) et « Statues des Grands
+  Souterrains » (434 statues) : sous toute la région, ils ne comptent que dans « Toute la partie ».
+- Tests : `BdspSinnoh_HasEveryPlaceOfTheTables_…` (les deux versions), les théories `Maps_…` ; page :
+  `Map_BrilliantDiamond_…` (`SwitchSaves.BrilliantDiamond`, badge de Pierrick et Concours Beauté). Vérifié dans le
+  navigateur sur `exemple-diamant-etincelant.sav` (`WriteSwitchSamples`, sauvegarde vide : tout en rouge, la Route 201
+  en gris), à 2 293 × 960.
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1698,7 +1723,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   vue ; routes en courbes ; **zones ouvertes en surfaces** coloriées, coupées à la côte : les Terres Sauvages, toute
   l'Isolarmure, ses mers à moitié transparentes sous la terre ; le Taupiqueur d'Alola à sa zone ; « Terres Sauvages » et
   « Couronneige » sur aucune carte) ; **Couronneige** aussi pour Épée et Bouclier (toute en surfaces, la Mer Banquise en
-  mer) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  mer) ; **Sinnoh** pour Diamant Étincelant et Perle Scintillante (la carte de Diamant et Perle, ses lieux sous leur nom du
+  remake, le Parc Rosa Rugosa et la Tour Perdue en plus, sans Café ni Grand Lac ; Concours à Unionpolis, Zarbi aux Ruines
+  de Bonville ; les Grands Souterrains sur aucune carte ; la Route 201 en gris) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,

@@ -659,6 +659,41 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task Map_BrilliantDiamond_TheSinnohOfDiamondAndPearl_ItsNames_TheContestsInUnionpolis()
+    {
+        // Une sauvegarde de Diamant Étincelant fabriquée : le badge de Pierrick, le Concours Beauté au rang Master
+        var sav = (SAV8BS)SwitchSaves.BrilliantDiamond();
+        sav.FlagWork.SetSystemFlag(124, true);
+        sav.FlagWork.SetSystemFlag(10, true);
+        var added = await StoredSaves.AddAsync("sacha", "diamant-etincelant.sav", SwitchSaves.File(sav));
+        Assert.True(added.Ok, added.Message);
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.BrilliantDiamond)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Sinnoh", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Sinnoh");
+        Assert.Contains("carte=sinnoh", Navigation.Uri);
+
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 30 routes et chenaux, le Mont Couronné, 18 villes, 18 pastilles ; la Route 201 en gris (aucun objectif)
+        Assert.Equal(67, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Route 201 : rien à faire"], map.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Contains("carte=sinnoh&lieu=parc-rosa-rugosa", MapZone(map, "Parc Rosa Rugosa").GetAttribute("href"));
+        Assert.Throws<InvalidOperationException>(() => MapZone(map, "Café")); // Diamant et Perle seulement
+        Assert.Contains("low", MapZone(map, "Charbourg").ClassList); // son arène, faite, parmi ses objets
+
+        // Unionpolis, ses quêtes : les concours, celui de la Beauté fait
+        Navigation.NavigateTo($"completion/{id}?carte=sinnoh&lieu=unionpolis&section=quetes&ouverts={EveryChapter}");
+        var hearthome = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        hearthome.WaitForText("Super Show Concours Beauté : rang Master");
+        Assert.Contains("selected", MapZone(hearthome, "Unionpolis").ClassList);
+        Assert.Contains("Super Show Concours Grâce : rang Master", hearthome.Markup);
+        Assert.DoesNotContain("Zarbi A", hearthome.Markup); // aux Ruines de Bonville
+    }
+
+    [Fact]
     public async Task Map_SixthGeneration_OmegaRubyHoenn_TheMiragesInTheSea()
     {
         var saveId = await StoreReal("sacha", "rubis-omega.sav");

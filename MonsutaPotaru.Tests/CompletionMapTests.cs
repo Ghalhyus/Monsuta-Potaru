@@ -27,6 +27,7 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Sevii)] = CompletionMaps.Sevii,
         [nameof(CompletionMaps.Sinnoh)] = CompletionMaps.Sinnoh,
         [nameof(CompletionMaps.PlatinumSinnoh)] = CompletionMaps.PlatinumSinnoh,
+        [nameof(CompletionMaps.BdspSinnoh)] = CompletionMaps.BdspSinnoh,
         [nameof(CompletionMaps.HgssJohto)] = CompletionMaps.HgssJohto,
         [nameof(CompletionMaps.HgssKanto)] = CompletionMaps.HgssKanto,
         [nameof(CompletionMaps.Unova)] = CompletionMaps.Unova,
@@ -248,6 +249,57 @@ public sealed class CompletionMapTests
         // Même dessin, même nom (?carte=sinnoh)
         Assert.Equal(("Sinnoh", 0, 5, 30, 25), (map.Name, map.Left, map.Top, map.Width, map.Height));
         Assert.Same(CompletionMaps.Sinnoh.Land, map.Land);
+    }
+
+    [Theory]
+    [InlineData(nameof(Gen8CompletionData.BrilliantDiamond))]
+    [InlineData(nameof(Gen8CompletionData.ShiningPearl))]
+    public void BdspSinnoh_HasEveryPlaceOfTheTables_TheMapOfDiamondAndPearl_TheUndergroundOffTheMap(string table)
+    {
+        var pearl = table == nameof(Gen8CompletionData.ShiningPearl);
+        var rows = pearl ? Gen8CompletionData.ShiningPearl : Gen8CompletionData.BrilliantDiamond;
+        var map = Assert.Single(CompletionMaps.For(pearl ? LivingDexGame.ShiningPearl : LivingDexGame.BrilliantDiamond));
+        Assert.Same(CompletionMaps.BdspSinnoh, map);
+        Assert.Equal("Carte de Sinnoh", map.Title);
+        // La carte de Diamant et Perle : sa côte, ses villes et ses routes aux mêmes places, sauf la Route 221, allongée
+        Assert.Same(CompletionMaps.Sinnoh.Land, map.Land);
+        Assert.Equal(("Sinnoh", 0, 5, 30, 25), (map.Name, map.Left, map.Top, map.Width, map.Height));
+        Assert.Equal(CompletionMaps.Sinnoh.Zones.Where(z => z.Shape == CompletionMapShape.Town), map.Zones.Where(z => z.Shape == CompletionMapShape.Town));
+        Assert.Equal(CompletionMaps.Sinnoh.Zones.Single(z => z.Zone == "Route 210").Points, map.Zones.Single(z => z.Zone == "Route 210").Points);
+        Assert.True(map.Zones.Single(z => z.Zone == "Route 221").Points.Sum() > CompletionMaps.Sinnoh.Zones.Single(z => z.Zone == "Route 221").Points.Sum());
+        // Les noms du remake, la Tour Perdue et le Parc Rosa Rugosa en plus, sans le Café ni le Grand Lac
+        Assert.Equal(["Lac Vérité", "Entrée de Charbourg", "Chemin Rocheux", "Forge Fuego", "Forêt de Vestigion", "Parc Éolien",
+            "Grotte des Égarés", "Manoir Pokémon", "Lac Courage", "Lac Savoir", "Route Victoire", "Mont Abrupt", "Île de Fer",
+            "Île Pleine Lune", "Grotte du Ruinophile", "Grotte du Retour", "Tour Perdue", "Parc Rosa Rugosa"],
+            map.Zones.Where(z => z.Shape == CompletionMapShape.Spot).Select(z => z.Zone));
+        Assert.Equal("Grotte des Égarés", map.Zones.Single(z => z.Zone == "Grotte des Égarés").Label);
+        Assert.Equal("Forêt de Vestigion", map.Parent("Vieux Château"));
+        Assert.Equal("Lac Courage", map.Parent("Rive du Lac Courage"));
+        Assert.Equal("Charbourg", map.Parent("Arène de Charbourg"));
+        Assert.Equal("Charbourg", map.Parent("Musée Minier de Charbourg"));
+        Assert.Equal("Aire de Combat", map.Parent("Tour de Combat"));
+        Assert.Equal("Voilaroc", map.Parent("QG Team Galaxie"));
+        // Chaque lieu des tables sur la carte ou dans un de ses lieux, sauf les activités (à leur lieu) et les Grands
+        // Souterrains (hors carte, choix de l'utilisateur)
+        var onMap = map.Zones.Select(z => z.Zone).ToList();
+        var inside = map.Inside.Select(i => i.Zone).ToList();
+        Assert.Equal(onMap.Count, onMap.Distinct().Count());
+        Assert.Empty(inside.Intersect(onMap));
+        Assert.All(map.Inside, i => Assert.Contains(i.Parent, onMap));
+        Assert.Equal(["Concours", "Grands Souterrains", "Statues des Grands Souterrains", "Zarbi"],
+            rows.Select(r => r.Zone).Distinct().Except(onMap).Except(inside).Order(StringComparer.Ordinal));
+        // Aucun lieu de la carte ni d'un lieu sans objectif, sauf la Route 201 (grise, elle mène au Lac Vérité)
+        var steps = rows.Select(r => map.Located(new CompletionStep(r.Section, r.Zone, r.Detail, r.Label ?? "", CompletionState.Missing))).ToList();
+        Assert.Equal(["Route 201"], CompletionMaps.Areas(map, steps).Where(a => a.Total == 0).Select(a => a.Zone.Zone));
+        Assert.Empty(inside.Except(steps.Select(s => s.Zone)));
+        // Concours à Unionpolis, Zarbi aux Ruines de Bonville (dans Bonville)
+        Assert.Equal(5, CompletionMaps.ZoneSteps(map, steps, "Unionpolis").Count(s => s.Label.Contains("rang Master", StringComparison.Ordinal)));
+        Assert.Equal(28, CompletionMaps.ZoneSteps(map, steps, "Bonville").Count(s => s.Label.StartsWith("Zarbi", StringComparison.Ordinal)));
+        Assert.Contains(CompletionMaps.ZoneSteps(map, steps, "Tour Perdue"), s => s.Section == CompletionSection.Items);
+        Assert.Contains(CompletionMaps.ZoneSteps(map, steps, "Parc Rosa Rugosa"), s => s.Section == CompletionSection.Encounters);
+        // Diamant et Perle gardent leurs noms
+        Assert.Contains(CompletionMaps.Sinnoh.Zones, z => z.Zone == "Grotte Revêche");
+        Assert.Contains(CompletionMaps.Sinnoh.Zones, z => z.Zone == "Café");
     }
 
     [Theory]
@@ -594,6 +646,8 @@ public sealed class CompletionMapTests
             CompletionMaps.For(LivingDexGame.UltraMoon));
         Assert.Same(CompletionMaps.LetsGoKanto, Assert.Single(CompletionMaps.For(LivingDexGame.LetsGoPikachu)));
         Assert.Same(CompletionMaps.LetsGoKanto, Assert.Single(CompletionMaps.For(LivingDexGame.LetsGoEevee)));
+        Assert.Same(CompletionMaps.BdspSinnoh, Assert.Single(CompletionMaps.For(LivingDexGame.BrilliantDiamond)));
+        Assert.Same(CompletionMaps.BdspSinnoh, Assert.Single(CompletionMaps.For(LivingDexGame.ShiningPearl)));
         Assert.Empty(CompletionMaps.For(LivingDexGame.AllTheMons));
         Assert.Equal(["Johto", "Kanto"], CompletionMaps.For(LivingDexGame.Gold).Select(m => m.Name));
     }
@@ -732,6 +786,7 @@ public sealed class CompletionMapTests
         // Le Parc des Amis, le chemin du Paradis Fleuri
         [nameof(CompletionMaps.Sinnoh)] = ["Route 221", "Route 224"],
         [nameof(CompletionMaps.PlatinumSinnoh)] = ["Route 221", "Route 224"],
+        [nameof(CompletionMaps.BdspSinnoh)] = ["Route 224"], // la Route 221 va au Parc Rosa Rugosa
         [nameof(CompletionMaps.HgssJohto)] = ["Route 26"], // vers Kanto, par le haut
         [nameof(CompletionMaps.HgssKanto)] = ["Route 25"], // la maison de Léo
         [nameof(CompletionMaps.Unova)] = ["Route 18"], // une île, au bout du Chenal 17
@@ -875,6 +930,7 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.Sinnoh)] = SinnohSpots(("Grotte Ruinemaniac", "Route 214"), ("Grotte Retour", "Route 214")),
         [nameof(CompletionMaps.PlatinumSinnoh)] = SinnohSpots(("Tunnel Ruinemaniac", "Route 214"), ("Ruines Iceberg", "Route 217"),
             ("Ruines Pic Roche", "Route 228"), ("Île Nouvellune", null), ("Paradis Fleuri", null)),
+        [nameof(CompletionMaps.BdspSinnoh)] = BdspSpots(),
         [nameof(CompletionMaps.HgssJohto)] = new()
         {
             ["Lac Colère"] = "Route 43", ["Antre Noir"] = "Route 31", ["Ruines d'Alpha"] = "Route 32",
@@ -983,6 +1039,25 @@ public sealed class CompletionMapTests
     /// Pastilles de Sinnoh : celles des trois jeux, plus celles de Diamant et Perle ou de Platine (<paramref name="more"/>).
     /// Sans route : les îles, dans la mer.
     /// </summary>
+    /// <summary>
+    /// Les pastilles de Diamant Étincelant et Perle Scintillante : celles de Diamant et Perle sous leurs noms du remake,
+    /// sans le Café ni le Grand Lac (aucun objectif), avec la Tour Perdue (Route 209) et le Parc Rosa Rugosa (Route 221).
+    /// </summary>
+    private static Dictionary<string, string?> BdspSpots()
+    {
+        var spots = SinnohSpots(("Grotte du Ruinophile", "Route 214"), ("Grotte du Retour", "Route 214"),
+            ("Tour Perdue", "Route 209"), ("Parc Rosa Rugosa", "Route 221"));
+        foreach (var (old, name) in new[] { ("Entrée Charbourg", "Entrée de Charbourg"), ("Forêt Vestigion", "Forêt de Vestigion"),
+            ("Les Éoliennes", "Parc Éolien"), ("Grotte Revêche", "Grotte des Égarés") })
+        {
+            spots[name] = spots[old];
+            spots.Remove(old);
+        }
+        spots.Remove("Café");
+        spots.Remove("Grand Lac");
+        return spots;
+    }
+
     private static Dictionary<string, string?> SinnohSpots(params (string Spot, string? Route)[] more)
     {
         var spots = new Dictionary<string, string?>
