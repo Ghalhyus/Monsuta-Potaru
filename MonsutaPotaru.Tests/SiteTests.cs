@@ -5,13 +5,51 @@ using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
+using MonsutaPotaru.Services.Mail;
 
 namespace MonsutaPotaru.Tests;
+
+/// <summary>Expéditeur du site de test : retient les mails (envoyés en tâche de fond par MailDispatcher).</summary>
+public sealed class RecordingMailSender : IMailSender
+{
+    private readonly List<SiteMail> sent = [];
+
+    public Task SendAsync(SiteMail mail, CancellationToken cancellationToken)
+    {
+        lock (sent)
+            sent.Add(mail);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Mails envoyés à cette adresse, au moins <paramref name="count"/> (attendus 5 secondes au plus).</summary>
+    public async Task<List<SiteMail>> ToAsync(string to, int count = 1)
+    {
+        for (var waited = 0; ; waited += 20)
+        {
+            List<SiteMail> mails;
+            lock (sent)
+                mails = sent.Where(m => m.To == to).ToList();
+            if (mails.Count >= count || waited >= 5000)
+                return mails;
+            await Task.Delay(20);
+        }
+    }
+
+    /// <summary>Lien du dernier mail envoyé à cette adresse (le <paramref name="count"/>e attendu), relatif au site.</summary>
+    public async Task<string> LinkToAsync(string to, int count = 1)
+    {
+        var mails = await ToAsync(to, count);
+        Assert.Equal(count, mails.Count);
+        var link = System.Text.RegularExpressions.Regex.Match(mails[^1].Text, @"https?://\S+").Value;
+        return new Uri(link).PathAndQuery;
+    }
+}
 
 /// <summary>
 /// Le site entier, démarré comme en vrai (Program.cs) par WebApplicationFactory, avec sa propre base SQLite, ses copies et
@@ -31,6 +69,9 @@ public sealed class SiteFactory : WebApplicationFactory<Program>
     /// <summary>Environnement du site : Development (par défaut) ou Production (page d'erreur, HSTS, CSP stricte).</summary>
     public string EnvironmentName { get; init; } = "Development";
 
+    /// <summary>Mails envoyés par le site (au lieu de Gmail).</summary>
+    public RecordingMailSender Mails { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         Directory.CreateDirectory(_folder);
@@ -40,6 +81,7 @@ public sealed class SiteFactory : WebApplicationFactory<Program>
         builder.UseSetting("Bank:KeysPath", Path.Combine(_folder, "keys"));
         builder.UseSetting("Bank:InviteCode", InviteCode);
         builder.UseSetting("Bank:AdminPseudo", "Sacha");
+        builder.ConfigureTestServices(services => services.AddSingleton<IMailSender>(Mails));
     }
 
     /// <summary>Navigateur qui garde ses cookies (connexion, jetons antiforgery).</summary>
@@ -253,7 +295,8 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             "/joueurs/Sacha/inventaire", "/joueurs/Sacha/livingdex", "/joueurs/Sacha/completion", "/joueurs/Inconnu", "/echanges", "/combats",
             "/statistiques", "/administration", "/Account/Manage",
             "/Account/Manage/Themes", "/Account/Manage/Preferences", "/Account/Manage/Visibility", "/Account/Manage/PersonalData",
-            "/Account/Manage/DeletePersonalData", "/Account/Pseudo",
+            "/Account/Manage/DeletePersonalData", "/Account/Pseudo", "/Account/ForgotPassword", "/Account/ResetPassword",
+            "/Account/ConfirmEmail",
         ];
         foreach (var url in pages)
             Assert.True((await browser.GetAsync(url)).IsSuccessStatusCode, url);
@@ -328,7 +371,8 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             ["son-coupe"] = "oui",
         });
         var saved = Parser.ParseDocument(all);
-        Assert.Contains("Préférences enregistrées.", saved.QuerySelector(".alert")?.TextContent ?? all);
+        // .alert-success : le rappel de l'adresse à confirmer (.email-reminder, une autre .alert) le précède
+        Assert.Contains("Préférences enregistrées.", saved.QuerySelector(".alert-success")?.TextContent ?? all);
         Assert.Equal("nom", saved.QuerySelector("select[name=tri-ct] option[selected]")?.GetAttribute("value"));
         Assert.Equal("desc", saved.QuerySelector("select[name=ordre-ct] option[selected]")?.GetAttribute("value"));
         Assert.Equal("defaut", saved.QuerySelector("select[name=tri-baies] option[selected]")?.GetAttribute("value"));
@@ -379,7 +423,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         });
         var (_, reset) = await Submit(browser, "/Account/Manage/Preferences", "preferences", new Dictionary<string, string> { ["Action"] = "reset" });
         var original = Parser.ParseDocument(reset);
-        Assert.Contains("Réglages d'origine rétablis.", original.QuerySelector(".alert")?.TextContent ?? reset);
+        Assert.Contains("Réglages d'origine rétablis.", original.QuerySelector(".alert-success")?.TextContent ?? reset);
         Assert.Equal("arrivee", original.QuerySelector("select[name=tri-collection] option[selected]")?.GetAttribute("value"));
         Assert.Equal("desc", original.QuerySelector("select[name=ordre-collection] option[selected]")?.GetAttribute("value"));
         Assert.Equal("defaut", original.QuerySelector("select[name=tri-completion-lieux] option[selected]")?.GetAttribute("value"));
@@ -401,7 +445,20 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal(["EmailInput.NewEmail", "EmailInput.Password", "PasswordInput.OldPassword", "PasswordInput.NewPassword", "PasswordInput.ConfirmPassword"],
             profile.QuerySelectorAll("form input[name*='Input.']").Select(i => i.GetAttribute("name")));
 
-        // Adresse mail : mauvais mot de passe (erreur en tête, l'adresse ne change pas), puis la bonne
+        // Adresse pas confirmée (lien envoyé à l'inscription) : rappel sur les pages, sauf « Profil » ; lien renvoyé
+        // depuis « Profil », puis ouvert : plus de rappel.
+        Assert.Single(await site.Mails.ToAsync("sacha@exemple.fr"));
+        Assert.NotNull(Parser.ParseDocument(await browser.GetStringAsync("/collection")).QuerySelector(".email-reminder"));
+        Assert.Null(profile.QuerySelector(".email-reminder"));
+        var (_, resent) = await Submit(browser, "/Account/Manage", "send-confirmation", new Dictionary<string, string>());
+        Assert.Contains("Un lien de confirmation vient de partir à sacha@exemple.fr", WebUtility.HtmlDecode(resent));
+        var confirmed = await browser.GetStringAsync(await site.Mails.LinkToAsync("sacha@exemple.fr", 2));
+        Assert.Contains("Ton adresse mail est confirmée", WebUtility.HtmlDecode(confirmed));
+        Assert.Null(Parser.ParseDocument(await browser.GetStringAsync("/collection")).QuerySelector(".email-reminder"));
+        Assert.Contains("Adresse confirmée.", await browser.GetStringAsync("/Account/Manage"));
+
+        // Adresse mail : mauvais mot de passe (erreur en tête, l'adresse ne change pas), puis la bonne : le lien part à la
+        // nouvelle adresse, qui remplace l'ancienne à son ouverture (la connexion de ce navigateur continue).
         var (_, wrongEmail) = await Submit(browser, "/Account/Manage", "change-email", new Dictionary<string, string>
         {
             ["EmailInput.NewEmail"] = "sacha2@exemple.fr",
@@ -415,7 +472,10 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             ["EmailInput.Password"] = SiteFactory.Password,
         });
         Assert.Contains("alert-success", email);
-        Assert.Equal("sacha2@exemple.fr", Parser.ParseDocument(email).QuerySelector("#email")?.GetAttribute("value"));
+        Assert.Equal("sacha@exemple.fr", Parser.ParseDocument(email).QuerySelector("#email")?.GetAttribute("value"));
+        var newAddress = await browser.GetStringAsync(await site.Mails.LinkToAsync("sacha2@exemple.fr"));
+        Assert.Contains("Ton adresse mail a été changée", WebUtility.HtmlDecode(newAddress));
+        Assert.Equal("sacha2@exemple.fr", Parser.ParseDocument(await browser.GetStringAsync("/Account/Manage")).QuerySelector("#email")?.GetAttribute("value"));
 
         // Mot de passe : l'ancien faux, puis changé (et remis)
         var (_, wrongPassword) = await Submit(browser, "/Account/Manage", "change-password", new Dictionary<string, string>
@@ -471,6 +531,51 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.True(deleted.IsSuccessStatusCode);
         var (_, gone) = await Login(browser, "sacha2@exemple.fr", "Nouveau-mot-2");
         Assert.Contains("alert-danger", gone);
+    }
+
+    [Fact]
+    public async Task ForgotPassword_ThroughTheForms_TheLinkSetsANewPassword_Once()
+    {
+        var email = $"oubli-{Guid.NewGuid():N}@exemple.fr";
+        using (var scope = site.Services.CreateScope()) // sans le formulaire d'inscription : limité par adresse IP
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser { UserName = $"Oubli{Random.Shared.Next(100000)}", Email = email, EmailConfirmed = true };
+            Assert.True((await users.CreateAsync(user, SiteFactory.Password)).Succeeded);
+        }
+        var browser = site.Browser();
+        var login = Parser.ParseDocument(await browser.GetStringAsync("/Account/Login"));
+        Assert.Equal("Account/ForgotPassword", login.QuerySelector("a.login-forgot-password")?.GetAttribute("href"));
+
+        var (_, asked) = await Submit(browser, "/Account/ForgotPassword", "forgot-password", new Dictionary<string, string> { ["Input.Email"] = email });
+        Assert.Contains(AccountMailService.ForgotPasswordMessage, WebUtility.HtmlDecode(asked));
+        var link = await site.Mails.LinkToAsync(email);
+        Assert.StartsWith("/Account/ResetPassword?userId=", link);
+
+        // Mots de passe différents : refusé par le formulaire ; puis le nouveau, et la page de connexion le dit.
+        var (_, mismatch) = await Submit(browser, link, "reset-password", new Dictionary<string, string>
+        {
+            ["Input.Password"] = "Nouveau-mot-2",
+            ["Input.ConfirmPassword"] = "Autre-mot-3",
+        });
+        Assert.Contains("Les deux mots de passe ne correspondent pas.", WebUtility.HtmlDecode(mismatch));
+        var (reset, done) = await Submit(browser, link, "reset-password", new Dictionary<string, string>
+        {
+            ["Input.Password"] = "Nouveau-mot-2",
+            ["Input.ConfirmPassword"] = "Nouveau-mot-2",
+        });
+        Assert.EndsWith("/Account/Login", reset.RequestMessage!.RequestUri!.AbsolutePath);
+        Assert.Contains("Ton mot de passe a été changé : connecte-toi avec lui.", WebUtility.HtmlDecode(done));
+        var (_, loggedIn) = await Login(browser, email, "Nouveau-mot-2");
+        Assert.DoesNotContain("alert-danger", loggedIn);
+
+        // Le lien a servi.
+        var (_, again) = await Submit(browser, link, "reset-password", new Dictionary<string, string>
+        {
+            ["Input.Password"] = "Encore-autre-3",
+            ["Input.ConfirmPassword"] = "Encore-autre-3",
+        });
+        Assert.Contains(AccountService.AsError(AccountMailService.InvalidResetLinkMessage), WebUtility.HtmlDecode(again));
     }
 
     [Theory]

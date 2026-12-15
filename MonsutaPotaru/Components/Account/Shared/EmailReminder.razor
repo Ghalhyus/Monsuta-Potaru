@@ -1,0 +1,49 @@
+@implements IDisposable
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.EntityFrameworkCore
+@using MonsutaPotaru.Data
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager NavigationManager
+
+@* Rappel en haut de toutes les pages (PseudoGuard) tant que l'adresse du compte n'est pas confirmée : elle n'est pas
+   exigée pour jouer, mais « Mot de passe oublié » n'aide que les adresses confirmées. Pas sur « Profil » (qui le dit déjà,
+   avec le bouton d'envoi) ni sur la page du lien de confirmation. L'adresse est lue une fois ; la page affichée, à
+   chaque navigation (le composant reste d'une page à l'autre). *@
+@if (unconfirmed && !OnQuietPage)
+{
+    <div class="alert alert-warning email-reminder" role="status">
+        Ton adresse mail n'est pas encore confirmée : sans elle, « Mot de passe oublié » ne pourra pas t'aider.
+        <a href="Account/Manage">Confirme-la depuis « Profil »</a>.
+    </div>
+}
+
+@code {
+    /// <summary>Pages sans rappel (adresse relative au site, sans la chaîne de requête).</summary>
+    private static readonly string[] QuietPages = ["Account/Manage", "Account/ConfirmEmail"];
+
+    private bool unconfirmed;
+
+    /// <summary>Compte connecté.</summary>
+    [Parameter, EditorRequired] public string UserId { get; set; } = "";
+
+    private bool OnQuietPage
+    {
+        get
+        {
+            var page = NavigationManager.ToBaseRelativePath(NavigationManager.Uri).Split('?', '#')[0];
+            return QuietPages.Any(p => string.Equals(page, p, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        NavigationManager.LocationChanged += OnLocationChanged;
+        await using var db = await DbFactory.CreateDbContextAsync();
+        // Compte absent (supprimé pendant la visite) : pas de rappel.
+        unconfirmed = await db.Users.AnyAsync(u => u.Id == UserId && !u.EmailConfirmed);
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => NavigationManager.LocationChanged -= OnLocationChanged;
+}

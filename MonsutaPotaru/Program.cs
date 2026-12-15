@@ -10,6 +10,7 @@ using MonsutaPotaru.Components;
 using MonsutaPotaru.Components.Account;
 using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
+using MonsutaPotaru.Services.Mail;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -44,13 +45,25 @@ builder.Services.AddDbContextFactory<ApplicationDbContext>(options =>
     options.UseSqlite(connectionString));
 builder.Services.AddDatabaseDeveloperPageExceptionFilter();
 
-// Pseudo, connexion par l'adresse mail, messages en français : AccountService. Ni mails, ni double authentification :
-// pas de fournisseurs de jetons.
+// Pseudo, connexion par l'adresse mail, messages en français : AccountService. Sans double authentification. Jetons des
+// liens envoyés par mail (confirmation de l'adresse, mot de passe oublié) : AccountTokens.
 builder.Services.AddIdentityCore<ApplicationUser>(AccountService.ConfigureIdentity)
     .AddRoles<IdentityRole>() // Standard, Administrateur (SiteRoles) : rôles dans le cookie de connexion
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddSignInManager()
-    .AddErrorDescriber<FrenchIdentityErrorDescriber>();
+    .AddErrorDescriber<FrenchIdentityErrorDescriber>()
+    .AddAccountTokens();
+
+// Mails du compte (Services/Mail) : mis en file par AccountMailService, envoyés en tâche de fond par Gmail
+// (GMAIL_ADDRESS et GMAIL_APP_PASSWORD du .env), ou écrits dans le journal sans compte d'envoi (développement).
+builder.Services.AddSingleton<MailSettings>();
+builder.Services.AddSingleton<MailQueue>();
+if (new MailSettings(builder.Configuration).IsConfigured)
+    builder.Services.AddSingleton<IMailSender, SmtpMailSender>();
+else
+    builder.Services.AddSingleton<IMailSender, LogMailSender>();
+builder.Services.AddHostedService<MailDispatcher>();
+builder.Services.AddScoped<AccountMailService>();
 builder.Services.AddSingleton<AccountSettings>(); // réglages des comptes (connexion ratée, premier administrateur, copies)
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<PreferencesService>();

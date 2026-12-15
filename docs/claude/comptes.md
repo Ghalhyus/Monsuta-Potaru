@@ -24,6 +24,45 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
 - Identity modifie l'objet du compte avant de valider (`SetUserNameAsync`, `SetEmailAsync`) : un refus laisse la valeur
   refusée dessus. D'où les vérifications d'unicité faites avant, dans `AccountService`.
 
+## Mails du compte (2026-12-15)
+- Envoi par **Gmail** (compte créé pour le site, validation en deux étapes, **mot de passe d'application**) avec MailKit :
+  `Services/Mail/`. Réglages `Mail:Address`, `Mail:Password` (espaces retirés : Google l'affiche en 4 groupes), et si
+  besoin `Mail:Host`, `Mail:Port` (587 STARTTLS par défaut, 465 chiffré dès la connexion). En production : `GMAIL_ADDRESS`
+  et `GMAIL_APP_PASSWORD` du `.env`, passés par `docker-compose.yml` ; le VPS joint bien `smtp.gmail.com` sur 587 et 465
+  (vérifié le 2026-12-15). En local : secrets utilisateur du projet (`Mail:Address`, `Mail:Password`) ; vrai envoi par
+  Gmail vérifié par l'utilisateur le 2026-12-15 (mail reçu).
+- **Sans réglages**, `LogMailSender` : rien ne part ; en développement, le mail entier (lien compris) va dans le journal
+  de l'appli (c'est comme ça qu'on teste dans le navigateur : `preview_logs`, chercher `ResetPassword?` ou
+  `ConfirmEmail?`) ; ailleurs, seulement un avertissement sans le lien.
+- **File** (`MailQueue`, 100 au plus, `BoundedChannelFullMode.Wait` : avec `DropWrite`, `TryWrite` dit « écrit » même
+  quand le mail est jeté) vidée par `MailDispatcher` (tâche de fond, 30 s par envoi). La page répond sans attendre Gmail :
+  la durée de « Mot de passe oublié » ne trahit pas les adresses inscrites. Un envoi raté : `LogError` (journal des
+  erreurs de la Supervision) avec la sorte du mail, **jamais l'adresse**.
+- **Jetons** (`AccountTokens.AddAccountTokens`, appelé par `Program.cs` et les tests) : fournisseur d'Identity par défaut
+  (24 h) pour la confirmation et le changement d'adresse, `PasswordResetTokenProvider` à part (15 min). Ils dépendent du
+  tampon de sécurité : un changement de mot de passe ou d'adresse annule les liens en attente, et un lien de mot de passe
+  ne sert qu'une fois. Jeton en Base64 URL dans le lien (`WebEncoders`) ; un code abîmé est refusé comme un faux.
+  `DataProtectorTokenProvider` lit l'heure du système (pas de `TimeProvider`) : l'expiration se teste avec un fournisseur
+  réglé sur une durée négative qui relit le même jeton (`ResetPassword_TooOldALink_IsRefused`).
+- **Confirmation** : `EmailConfirmed` d'Identity. Pas exigée pour se connecter (`RequireConfirmedAccount` faux) : rappel
+  `Shared/EmailReminder.razor` dans `PseudoGuard` (pas sur « Profil » ni sur la page du lien ; il suit
+  `LocationChanged`, le composant restant d'une page à l'autre), bouton « Envoyer le lien de confirmation » dans
+  « Profil » (formulaire `send-confirmation` sans champ). Le lien est envoyé par la page d'inscription, pas par
+  `AccountService.RegisterAsync`. Les comptes d'avant (2026-12-15) ne sont pas confirmés : même rappel.
+- **Mot de passe oublié** : lien sous la connexion. Mail seulement à une adresse **confirmée** ; réponse toujours la
+  même (`AccountMailService.ForgotPasswordMessage`). Le nouveau mot de passe lève le blocage (SQL, comme les échecs),
+  délie les 3DS ; la page renvoie sur la connexion avec le message (cookie de statut).
+- **Changement d'adresse** : mot de passe vérifié, puis lien envoyé à la **nouvelle** adresse ; l'ancienne reste celle du
+  compte jusqu'au clic (`ConfirmEmail?userId&email&code`, `UserManager.ChangeEmailAsync` : adresse confirmée, tampon
+  changé). Adresse prise entre-temps : refusée au clic. Le navigateur du compte garde sa connexion
+  (`RefreshSignInAsync` si c'est le même compte), les autres s'arrêtent à la revalidation (30 min), 3DS déliées.
+- **Limites** (`AccountLimiter`) : 3 mails par heure et par compte (confirmation et mot de passe ensemble ; au-delà, le
+  mot de passe oublié répond pareil sans rien envoyer), 10 demandes de mot de passe par heure et par IP, 5 demandes de
+  changement d'adresse par heure et par compte.
+- **Pièges des tests** : le rappel est une `.alert` placée avant le message de la page ; chercher `.alert-success` /
+  `.alert-danger`, pas la première `.alert`. Un formulaire envoyé par `fetch` dans le navigateur : le chercher par son
+  `_handler`, la première `form` d'une page connectée est celle de la déconnexion.
+
 ## Rôles et réglages
 - Rôles exclusifs Standard / Administrateur (`SiteRoles`). `AdminService` revérifie le rôle en base à chaque action (le
   cookie peut le garder 30 minutes).
@@ -287,9 +326,10 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   - Copies de sécurité : pas jointes, leur nombre par sauvegarde (fichiers `s<id>_…` du dossier du compte).
   - **Jamais** : mot de passe haché, tampon de sécurité, jeton d'une console, code de liaison. Une nouvelle table liée
     au compte doit entrer dans l'export (et dans `PersonalDataTests`).
-- **Profil** : adresse mail changée directement (aucun mail envoyé ; 5 essais par heure et par compte, car une adresse
-  prise est refusée en le disant). Deux formulaires statiques dans la page (`change-email`, `change-password`), un seul
-  message en tête (cookie après réussite ou erreur du formulaire envoyé : deux `StatusMessage` liraient deux fois le
+- **Profil** : adresse **confirmée ou non** (bouton « Envoyer le lien de confirmation »), changement d'adresse par un lien
+  envoyé à la nouvelle (elle ne remplace l'ancienne qu'au clic ; 5 demandes par heure et par compte, car une adresse
+  prise est refusée en le disant). Trois formulaires statiques dans la page (`send-confirmation`, `change-email`,
+  `change-password`), un seul message en tête (cookie après réussite ou erreur du formulaire envoyé : deux `StatusMessage` liraient deux fois le
   cookie). **Piège** : les champs d'un `EditForm` portent le nom de la propriété liée (`EmailInput.NewEmail`) ; c'est ce
   nom que lit `[SupplyParameterFromForm]`. Lui donner un autre `Name` (« Input ») vide tout ce qu'envoie un navigateur,
   et un test qui poste lui-même `Input.…` passe quand même : `SiteTests` vérifie donc les noms écrits dans la page.
@@ -297,8 +337,13 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   menu (`ManageNavMenu.razor`) à la largeur de ses libellés, la page collée à sa droite et prenant tout le reste (choix
   de l'utilisateur, 2026-12-04 : une colonne d'un quart de la largeur laissait trop de vide). Sous 992 px, le menu passe
   en ligne au-dessus de la page (`flex-lg-column`).
-- **Retirés** : téléphone, double authentification, connexions externes, mot de passe oublié, confirmation par mail
-  (migration `RemovePhoneAndTwoFactor`). Un mot de passe oublié passe par l'administrateur.
+- **Retirés** : téléphone, double authentification, connexions externes (migration `RemovePhoneAndTwoFactor`).
+- **Mails** (2026-12-15, `Services/Mail/`, détails : « Mails du compte » plus haut) : envoyés par Gmail (`GMAIL_ADDRESS`,
+  `GMAIL_APP_PASSWORD`), en tâche de fond ; sans réglages, écrits dans le journal. **Confirmation de l'adresse** : lien
+  de 24 h à l'inscription et depuis « Profil » ; pas exigée pour jouer, rappelée en haut des pages. **Mot de passe
+  oublié** : lien de 15 min, une seule fois, envoyé seulement à une adresse confirmée, réponse toujours la même ; blocage
+  levé et 3DS déliées. **Changement d'adresse** : au clic sur le lien reçu par la nouvelle. 3 mails par heure et par
+  compte. Adresse jamais confirmée : l'administrateur reste le recours.
 
 ## Tris par défaut (« Mon compte » → « Préférences ») : règles en bref
 

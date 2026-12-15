@@ -51,7 +51,7 @@
                             <a href="@(NavigationManager.GetUriWithQueryParameters("Account/Register", new Dictionary<string, object?> { ["ReturnUrl"] = ReturnUrl }))">Créer un compte</a>
                             (code d'invitation requis)
                         </p>
-                        <p class="text-muted">Mot de passe oublié ? Demande à l'administrateur du site.</p>
+                        <p><a class="login-forgot-password" href="Account/ForgotPassword">Mot de passe oublié ?</a></p>
                         @* Partie publique : sans compte, avec le code donné par son créateur ; seulement si le jeu est ouvert aux
                            visiteurs (« Gestion des droits » : sinon sa page renverrait ici) *@
                         @if (rights.Allows(MenuAudience.Visitors, "echecs"))

@@ -8,7 +8,8 @@
    - compte suspendu (ModerationService) : seulement la page de sa suspension, l'export de ses données et la suppression
      de son compte ;
    - compte sans pseudo (créé avant le pseudo, ou pseudo imposé par un administrateur) : seulement la page qui le lui fait
-     choisir (voir AccountService.HasPseudo).
+     choisir (voir AccountService.HasPseudo) ;
+   - adresse mail pas encore confirmée : rappel en haut de la page (EmailReminder).
    Une suspension ou un pseudo imposé pendant qu'une page est ouverte la recharge tout de suite (AccountRestrictions.Changed). *@
 <AuthorizeView>
     <Authorized>
@@ -18,6 +19,7 @@
         }
         else
         {
+            <EmailReminder UserId="@(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!)" />
             @ChildContent
         }
     </Authorized>

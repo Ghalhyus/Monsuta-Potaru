@@ -4,14 +4,16 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
+using MonsutaPotaru.Services.Mail;
 
 namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Comptes : pseudo (règles, unicité, choix pour les anciens comptes), connexion par l'adresse mail, changement d'adresse,
-/// rôle Standard et premier administrateur (pseudo de <c>Bank:AdminPseudo</c>).
+/// rôle Standard et premier administrateur (pseudo de <c>Bank:AdminPseudo</c>). Mails du compte et leurs liens :
+/// AccountMailServiceTests.cs (même classe).
 /// </summary>
-public sealed class AccountServiceTests : IDisposable
+public sealed partial class AccountServiceTests : IDisposable
 {
     private const string Password = "Pikachu-2525"; // 12 caractères : le minimum
     private const string AdminPseudo = "Pierre";
@@ -21,6 +23,8 @@ public sealed class AccountServiceTests : IDisposable
     private readonly IServiceScope _scope;
     private readonly AccountService _accounts;
     private readonly UserManager<ApplicationUser> _users;
+    private readonly AccountMailService _mails;
+    private readonly MailQueue _queue;
 
     public AccountServiceTests()
     {
@@ -38,10 +42,14 @@ public sealed class AccountServiceTests : IDisposable
         services.AddSingleton<AccountLimiter>();
         services.AddScoped(_ => _db.NewContext());
         services.AddSingleton(_db.Factory);
+        services.AddDataProtection(); // clés en mémoire : jetons des liens envoyés par mail
         services.AddIdentityCore<ApplicationUser>(AccountService.ConfigureIdentity)
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
-            .AddErrorDescriber<FrenchIdentityErrorDescriber>();
+            .AddErrorDescriber<FrenchIdentityErrorDescriber>()
+            .AddAccountTokens();
+        services.AddSingleton<MailQueue>(); // mails lus dans la file (MailDispatcher ne tourne pas)
+        services.AddScoped<AccountMailService>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<InviteService>();
         services.AddSingleton<AccountRestrictions>();
@@ -51,6 +59,8 @@ public sealed class AccountServiceTests : IDisposable
         _scope = _provider.CreateScope();
         _accounts = _scope.ServiceProvider.GetRequiredService<AccountService>();
         _users = _scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        _mails = _scope.ServiceProvider.GetRequiredService<AccountMailService>();
+        _queue = _provider.GetRequiredService<MailQueue>();
     }
 
     private int _codes;
@@ -198,16 +208,17 @@ public sealed class AccountServiceTests : IDisposable
         for (int i = 0; i < AccountService.MaxFailedLogins - 1; i++)
             Assert.Null(await _accounts.FindForLoginAsync("sacha@kanto.fr", "Mauvais-1"));
         Assert.Equal("Trop de mauvais mots de passe : réessaie dans 5 minutes.",
-            (await _accounts.ChangeEmailAsync(sacha, "sacha@johto.fr", "Mauvais-1")).Message);
+            (await _mails.RequestEmailChangeAsync(sacha, "sacha@johto.fr", "Mauvais-1", BaseUri)).Message);
 
         // Bloqué partout, même avec le bon mot de passe ; l'adresse n'a pas changé.
         Assert.Equal(PasswordCheck.LockedOut, await _accounts.CheckPasswordAsync(sacha, Password));
-        Assert.False((await _accounts.ChangeEmailAsync(sacha, "sacha@johto.fr", Password)).Ok);
+        Assert.False((await _mails.RequestEmailChangeAsync(sacha, "sacha@johto.fr", Password, BaseUri)).Ok);
+        Assert.Empty(SentMails());
         Assert.Null(await _accounts.FindForLoginAsync("sacha@kanto.fr", Password));
         Assert.Equal("sacha@kanto.fr", (await _users.FindByIdAsync(sacha.Id))!.Email);
 
         await _users.SetLockoutEndDateAsync(sacha, DateTimeOffset.UtcNow.AddSeconds(-1));
-        Assert.True((await _accounts.ChangeEmailAsync(sacha, "sacha@johto.fr", Password)).Ok);
+        Assert.True((await _mails.RequestEmailChangeAsync(sacha, "sacha@johto.fr", Password, BaseUri)).Ok);
     }
 
     [Fact]
@@ -248,38 +259,6 @@ public sealed class AccountServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ChangeEmail_NeedsThePassword_AndAFreeAddress()
-    {
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
-        Assert.True((await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, NewCode())).Ok);
-
-        Assert.Equal("Mot de passe incorrect.", (await _accounts.ChangeEmailAsync(sacha, "sacha@johto.fr", "Mauvais-1")).Message);
-        Assert.Equal("L'adresse mail « ondine@azuria.fr » a déjà un compte.",
-            (await _accounts.ChangeEmailAsync(sacha, "ondine@azuria.fr", Password)).Message);
-        Assert.False((await _accounts.ChangeEmailAsync(sacha, "SACHA@kanto.fr", Password)).Ok); // la même
-
-        var changed = await _accounts.ChangeEmailAsync(sacha, " sacha@johto.fr ", Password);
-        Assert.True(changed.Ok, changed.Message);
-        Assert.Equal(sacha.Id, (await _accounts.FindForLoginAsync("sacha@johto.fr", Password))?.Id);
-        Assert.Null(await _accounts.FindForLoginAsync("sacha@kanto.fr", Password));
-        Assert.Equal("Sacha", (await _users.FindByIdAsync(sacha.Id))!.UserName); // le pseudo ne bouge pas
-    }
-    [Fact]
-    public async Task ChangeEmail_IsLimited_PerAccount()
-    {
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
-        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, NewCode())).User!;
-
-        // Chaque essai d'une adresse prise dit qu'elle a un compte : limité, pour qu'on ne puisse pas en essayer des milliers.
-        for (int i = 0; i < AccountLimiter.EmailChangesPerHour; i++)
-            Assert.Contains("a déjà un compte", (await _accounts.ChangeEmailAsync(sacha, "ondine@azuria.fr", Password)).Message);
-        Assert.Equal(AccountLimiter.TooManyEmailChangesMessage, (await _accounts.ChangeEmailAsync(sacha, "sacha@johto.fr", Password)).Message);
-        Assert.Equal("sacha@kanto.fr", (await _users.FindByIdAsync(sacha.Id))!.Email);
-
-        Assert.True((await _accounts.ChangeEmailAsync(ondine, "ondine@johto.fr", Password)).Ok); // un autre compte n'est pas gêné
-    }
-
-    [Fact]
     public async Task ChangePasswordOrEmail_UnlinksThe3dsConsoles()
     {
         var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
@@ -299,8 +278,10 @@ public sealed class AccountServiceTests : IDisposable
         Assert.Equal(1, await ConsolesOfAsync(ondine.Id)); // les autres comptes gardent les leurs
         Assert.Equal(sacha.Id, (await _accounts.FindForLoginAsync("sacha@kanto.fr", "Nouveau-mot-2"))?.Id);
 
-        // Adresse mail changée : de même ; sans console, le message n'en parle pas.
-        var email = await _accounts.ChangeEmailAsync(ondine, "ondine@johto.fr", Password);
+        // Adresse mail changée (lien ouvert) : de même ; sans console, le message n'en parle pas.
+        Assert.True((await _mails.RequestEmailChangeAsync(ondine, "ondine@johto.fr", Password, BaseUri)).Ok);
+        var link = LinkOf(SingleMail("ondine@johto.fr"), AccountMailService.ConfirmEmailPage);
+        var email = await _mails.ConfirmEmailChangeAsync(link["userId"], link["email"], link["code"]);
         Assert.Equal("Ton adresse mail a été changée : utilise-la pour te connecter. Ta console 3DS a été déliée : relie-la à nouveau (« Synchronisation 3DS »).", email.Message);
         Assert.Equal(0, await ConsolesOfAsync(ondine.Id));
         Assert.Equal("Ton mot de passe a été changé.", (await _accounts.ChangePasswordAsync(sacha, "Nouveau-mot-2", Password)).Message);
@@ -410,7 +391,7 @@ public sealed class AccountServiceTests : IDisposable
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Bank:FailedLoginMinimumMs"] = "400" }).Build();
         var settings = new AccountSettings(configuration, _provider.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>());
         var accounts = new AccountService(_users, _db.Factory, settings,
-            _provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AccountService>>(), _provider.GetRequiredService<AccountLimiter>(),
+            _provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AccountService>>(),
             _scope.ServiceProvider.GetRequiredService<InviteService>(), _provider.GetRequiredService<AccountRestrictions>());
 
         // Adresse inconnue ou mauvais mot de passe d'un compte : la même durée minimale, qui ne dit pas si l'adresse a un compte.

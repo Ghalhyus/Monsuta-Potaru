@@ -14,12 +14,13 @@ public enum PasswordCheck { Ok, Wrong, LockedOut }
 
 /// <summary>
 /// Comptes : inscription (pseudo, adresse mail, mot de passe, code d'invitation), connexion par l'adresse mail, choix du
-/// pseudo pour les comptes créés avant lui, changement d'adresse. Le pseudo est le nom d'utilisateur d'Identity : c'est lui
+/// pseudo pour les comptes créés avant lui, changement du mot de passe (mails et leurs liens : confirmation, mot de passe
+/// oublié, changement d'adresse : <see cref="Mail.AccountMailService"/>). Le pseudo est le nom d'utilisateur d'Identity : c'est lui
 /// qu'affichent le menu et la 3DS. Il est définitif. Un compte d'avant le pseudo a son adresse pour nom d'utilisateur
 /// (« @ », interdit dans un pseudo) : le site lui demande d'en choisir un (<see cref="HasPseudo"/>).
 /// </summary>
 public sealed class AccountService(UserManager<ApplicationUser> userManager, IDbContextFactory<ApplicationDbContext> dbFactory,
-    AccountSettings settings, ILogger<AccountService> logger, AccountLimiter limiter, InviteService invites,
+    AccountSettings settings, ILogger<AccountService> logger, InviteService invites,
     AccountRestrictions restrictions)
 {
     public const int PseudoMinLength = 3;
@@ -55,7 +56,9 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     /// <summary>Réglages d'Identity du site (aussi ceux des tests).</summary>
     public static void ConfigureIdentity(IdentityOptions options)
     {
-        options.SignIn.RequireConfirmedAccount = false; // le site n'envoie pas de mails
+        // Adresse confirmée par un lien reçu par mail (Mail.AccountMailService), mais pas exigée pour se connecter : seul
+        // « Mot de passe oublié » en a besoin.
+        options.SignIn.RequireConfirmedAccount = false;
         options.User.RequireUniqueEmail = true; // on se connecte avec l'adresse
         options.User.AllowedUserNameCharacters = ""; // tous : le pseudo est vérifié par CheckPseudo (accents, espaces)
         options.Password.RequiredLength = PasswordMinLength; // plus majuscule, minuscule, chiffre et caractère spécial (défaut)
@@ -248,32 +251,6 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     }
 
     /// <summary>
-    /// Change l'adresse mail du compte, après vérification du mot de passe (le site n'envoie pas de lien de confirmation),
-    /// au plus <see cref="AccountLimiter.EmailChangesPerHour"/> essais par heure : une adresse prise est refusée en le
-    /// disant. Les consoles 3DS reliées sont déliées (<see cref="UnlinkConsolesAsync"/>).
-    /// </summary>
-    public async Task<AccountResult> ChangeEmailAsync(ApplicationUser user, string newEmail, string password)
-    {
-        if (await CheckPasswordAsync(user, password) is not PasswordCheck.Ok and var refused)
-            return new(false, PasswordCheckMessage(refused));
-        if (!limiter.TryEmailChange(user.Id))
-            return new(false, AccountLimiter.TooManyEmailChangesMessage);
-        newEmail = newEmail.Trim();
-        if (string.Equals(newEmail, user.Email, StringComparison.OrdinalIgnoreCase))
-            return new(false, "C'est déjà ton adresse mail.");
-        // Vérifié avant : un refus d'Identity laisserait la nouvelle adresse sur l'objet du compte.
-        if (await userManager.FindByEmailAsync(newEmail) is not null)
-            return new(false, userManager.ErrorDescriber.DuplicateEmail(newEmail).Description);
-
-        var result = await userManager.SetEmailAsync(user, newEmail);
-        if (!result.Succeeded)
-            return new(false, Describe(result));
-        if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Compte {User} : adresse mail changée.", user.Id);
-        return new(true, "Ton adresse mail a été changée : utilise-la pour te connecter." + await UnlinkConsolesAsync(user.Id), user);
-    }
-
-    /// <summary>
     /// Change le mot de passe, après vérification de l'actuel (échecs comptés comme à la connexion). Les consoles 3DS
     /// reliées sont déliées (<see cref="UnlinkConsolesAsync"/>). La page renouvelle ensuite la connexion.
     /// </summary>
@@ -292,9 +269,10 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     /// <summary>
     /// Délie les consoles 3DS du compte (et efface son code de liaison en attente) : le nouveau mot de passe ou la nouvelle
     /// adresse doivent couper l'accès de qui aurait relié une console avec l'ancien (le jeton d'une console ne dépend pas du
-    /// mot de passe). Fin du message pour le joueur, vide s'il n'avait aucune console.
+    /// mot de passe). Aussi pour un mot de passe ou une adresse changés par un lien reçu par mail
+    /// (<see cref="Mail.AccountMailService"/>). Fin du message pour le joueur, vide s'il n'avait aucune console.
     /// </summary>
-    private async Task<string> UnlinkConsolesAsync(string userId)
+    public async Task<string> UnlinkConsolesAsync(string userId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         await db.SyncPairingCodes.Where(c => c.OwnerId == userId).ExecuteDeleteAsync();

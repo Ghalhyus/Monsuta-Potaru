@@ -113,6 +113,9 @@ public static class Breadcrumbs
             {
                 "login" => [new("Connexion", null)],
                 "register" => [new("Inscription", null)],
+                "forgotpassword" => [new("Connexion", "Account/Login"), new("Mot de passe oublié", null)],
+                "resetpassword" => [new("Connexion", "Account/Login"), new("Nouveau mot de passe", null)],
+                "confirmemail" => [new("Confirmation de l'adresse", null)],
                 "pseudo" => [new("Choix du pseudo", null)],
                 "suspendu" => [new("Compte suspendu", null)],
                 "accessdenied" => [new("Accès refusé", null)],

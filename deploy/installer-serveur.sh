@@ -30,8 +30,16 @@ echo "== 5/7 Réglages (.env)"
 if [[ ! -f .env ]]; then
     read -rp "Nom de domaine (ex. monsuta-potaru.mondomaine.fr ; vide = test en HTTP sur l'adresse IP) : " domain
     read -rp "Pseudo de ton compte, qui sera administrateur (à l'inscription) : " admin
+    # Compte Gmail du site (mails « Mot de passe oublié », confirmation des adresses) : vide = aucun mail ne part.
+    read -rp "Adresse Gmail du site (vide = pas de mails) : " gmail
+    gmail_password=""
+    if [[ -n "$gmail" ]]; then
+        read -rsp "Mot de passe d'application de ce compte Gmail (16 lettres, rien ne s'affiche) : " gmail_password
+        echo
+    fi
     code=$(openssl rand -base64 18 | tr -d '/+=')
-    printf 'DOMAIN=%s\nINVITE_CODE=%s\nADMIN_PSEUDO=%s\n' "$domain" "$code" "$admin" > .env
+    printf 'DOMAIN=%s\nINVITE_CODE=%s\nADMIN_PSEUDO=%s\nGMAIL_ADDRESS=%s\nGMAIL_APP_PASSWORD=%s\n' \
+        "$domain" "$code" "$admin" "$gmail" "$gmail_password" > .env
     chmod 600 .env
 else
     echo ".env existe déjà : conservé."

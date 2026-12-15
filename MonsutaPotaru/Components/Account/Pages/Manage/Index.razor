@@ -10,11 +10,13 @@
 @inject AccountService Accounts
 @inject IdentityUserAccessor UserAccessor
 @inject IdentityRedirectManager RedirectManager
+@inject MonsutaPotaru.Services.Mail.AccountMailService Mails
+@inject NavigationManager NavigationManager
 
 <PageTitle>Profil</PageTitle>
 
-@* Profil, adresse mail et mot de passe réunis (avant : trois pages du menu du compte) : trois blocs, deux formulaires
-   statiques (« change-email », « change-password ») ; leurs champs portent le nom de la propriété liée
+@* Profil, adresse mail et mot de passe réunis (avant : trois pages du menu du compte) : trois blocs, trois formulaires
+   statiques (« send-confirmation », sans champ ; « change-email », « change-password ») ; leurs champs portent le nom de la propriété liée
    (« EmailInput.NewEmail », « PasswordInput.OldPassword ») : c'est celui que lit SupplyParameterFromForm (lui donner un
    autre Name et il ne reçoit plus rien). Un seul message, en tête : celui du cookie après un changement réussi, ou l'erreur du formulaire
    envoyé (deux StatusMessage liraient deux fois le même cookie). *@
@@ -37,18 +39,34 @@
 <Block Title="Adresse mail">
     <Help>
         <p>C'est avec elle que tu te connectes.</p>
-        <p>Le site n'y envoie jamais rien et ne la montre à personne.</p>
+        <p>Confirmée, elle te sert si tu oublies ton mot de passe.</p>
+        <p>Le site n'y envoie que les liens que tu demandes (confirmation, mot de passe oublié) et ne la montre à personne.</p>
+        <p>Une nouvelle adresse ne remplace l'ancienne qu'une fois ouvert le lien qu'elle reçoit.</p>
     </Help>
     <ChildContent>
     <div class="row">
         <div class="col-xl-6">
+            <div class="form-floating mb-2">
+                <input type="text" value="@email" id="email" class="form-control" placeholder="adresse mail" disabled />
+                <label for="email" class="form-label">Adresse actuelle</label>
+            </div>
+            @if (emailConfirmed)
+            {
+                <p class="email-status text-success">Adresse confirmée.</p>
+            }
+            else
+            {
+                <form method="post" @onsubmit="OnSendConfirmationAsync" @formname="send-confirmation" class="mb-4">
+                    <AntiforgeryToken />
+                    <p class="email-status text-warning-emphasis">
+                        Adresse pas encore confirmée : sans elle, « Mot de passe oublié » ne peut pas t'aider.
+                    </p>
+                    <button type="submit" class="btn btn-outline-primary">Envoyer le lien de confirmation</button>
+                </form>
+            }
             <EditForm Model="EmailInput" FormName="change-email" OnValidSubmit="OnEmailSubmitAsync" method="post">
                 <DataAnnotationsValidator />
                 <ValidationSummary class="text-danger" role="alert" />
-                <div class="form-floating mb-3">
-                    <input type="text" value="@email" id="email" class="form-control" placeholder="adresse mail" disabled />
-                    <label for="email" class="form-label">Adresse actuelle</label>
-                </div>
                 <div class="form-floating mb-3">
                     <InputText @bind-Value="EmailInput.NewEmail" id="EmailInput.NewEmail" class="form-control" autocomplete="email" aria-required="true" placeholder="nom@exemple.fr" />
                     <label for="EmailInput.NewEmail" class="form-label">Nouvelle adresse</label>
@@ -59,7 +77,7 @@
                     <label for="EmailInput.Password" class="form-label">Mot de passe</label>
                     <ValidationMessage For="() => EmailInput.Password" class="text-danger" />
                 </div>
-                <button type="submit" class="btn btn-primary">Changer d'adresse</button>
+                <button type="submit" class="btn btn-primary">Recevoir le lien sur la nouvelle adresse</button>
             </EditForm>
         </div>
     </div>
@@ -102,6 +120,7 @@
     private ApplicationUser? user;
     private string? username;
     private string? email;
+    private bool emailConfirmed;
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
@@ -122,13 +141,22 @@
             return; // redirigé : compte supprimé
         username = await UserManager.GetUserNameAsync(user);
         email = await UserManager.GetEmailAsync(user);
+        emailConfirmed = await UserManager.IsEmailConfirmedAsync(user);
     }
 
     private async Task OnEmailSubmitAsync()
     {
         if (user is null)
             return; // compte supprimé : page redirigée
-        await ShowResultAsync(await Accounts.ChangeEmailAsync(user, EmailInput.NewEmail, EmailInput.Password), user);
+        // L'adresse ne change qu'à l'ouverture du lien envoyé à la nouvelle (page ConfirmEmail).
+        await ShowResultAsync(await Mails.RequestEmailChangeAsync(user, EmailInput.NewEmail, EmailInput.Password, NavigationManager.BaseUri), user);
+    }
+
+    private async Task OnSendConfirmationAsync()
+    {
+        if (user is null)
+            return; // compte supprimé : page redirigée
+        await ShowResultAsync(await Mails.SendConfirmationAsync(user, NavigationManager.BaseUri), user);
     }
 
     private async Task OnPasswordSubmitAsync()

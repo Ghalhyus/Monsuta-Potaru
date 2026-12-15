@@ -9,6 +9,8 @@
 @inject AccountLimiter Limiter
 @inject SignInManager<ApplicationUser> SignInManager
 @inject IdentityRedirectManager RedirectManager
+@inject MonsutaPotaru.Services.Mail.AccountMailService Mails
+@inject NavigationManager NavigationManager
 
 <PageTitle>Inscription</PageTitle>
 
@@ -40,6 +42,7 @@
                     <label for="Input.Email">Adresse mail</label>
                     <HelpTip Class="help-tip-field" Label="Aide : adresse mail">
                         <p>Pour te connecter.</p>
+                        <p>Tu y recevras un lien pour la confirmer : il te servira si tu oublies ton mot de passe.</p>
                         <p>Jamais affichée aux autres.</p>
                     </HelpTip>
                     <ValidationMessage For="() => Input.Email" class="text-danger" />
@@ -106,6 +109,8 @@
             return;
         }
 
+        // Lien de confirmation de l'adresse : pas exigé pour jouer (un bandeau le rappelle), seulement pour « Mot de passe oublié ».
+        await Mails.SendConfirmationAsync(result.User!, NavigationManager.BaseUri);
         await SignInManager.SignInAsync(result.User!, isPersistent: false);
         RedirectManager.RedirectTo(ReturnUrl);
     }

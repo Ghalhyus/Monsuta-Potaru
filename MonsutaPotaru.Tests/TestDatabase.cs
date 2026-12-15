@@ -163,10 +163,17 @@ public sealed class TestDatabase : IDisposable
     }
 }
 
-/// <summary>Journal qui garde ses lignes (texte final, comme dans la console), pour vérifier ce qui y est écrit.</summary>
+/// <summary>
+/// Journal qui garde ses lignes (texte final, comme dans la console), pour vérifier ce qui y est écrit ; avec leur niveau
+/// et leur exception dans <see cref="Entries"/>.
+/// </summary>
 public sealed class RecordingLogger<T> : ILogger<T>
 {
+    public sealed record Entry(LogLevel Level, string Message, Exception? Exception);
+
     public List<string> Lines { get; } = [];
+
+    public List<Entry> Entries { get; } = [];
 
     public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -175,6 +182,9 @@ public sealed class RecordingLogger<T> : ILogger<T>
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
     {
         lock (Lines)
+        {
             Lines.Add(formatter(state, exception));
+            Entries.Add(new(logLevel, Lines[^1], exception));
+        }
     }
 }

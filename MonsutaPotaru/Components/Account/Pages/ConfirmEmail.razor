@@ -1,0 +1,62 @@
+@page "/Account/ConfirmEmail"
+
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Identity
+@using MonsutaPotaru.Data
+@using MonsutaPotaru.Services
+@using MonsutaPotaru.Services.Mail
+
+@inject AccountMailService Mails
+@inject SignInManager<ApplicationUser> SignInManager
+
+<PageTitle>Confirmation de l'adresse</PageTitle>
+
+@* Page des liens de confirmation reçus par mail : adresse du compte (inscription, « Profil »), ou nouvelle adresse
+   (changement demandé dans « Profil » : paramètre email). Le lien agit dès son ouverture, connecté ou non. *@
+<PageHeader Title="Confirmation de l'adresse" Icon="bi-person-nav-menu" />
+<div class="row">
+    <div class="col-lg-6">
+        <Block>
+            <StatusMessage Message="@message" />
+            <AuthorizeView>
+                <Authorized>
+                    <a href="Account/Manage">Aller à « Profil »</a>
+                </Authorized>
+                <NotAuthorized>
+                    <a href="Account/Login">Se connecter</a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </Block>
+    </div>
+</div>
+
+@code {
+    private string? message;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? UserId { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Code { get; set; }
+
+    /// <summary>Nouvelle adresse (lien de changement d'adresse) ; absente pour une simple confirmation.</summary>
+    [SupplyParameterFromQuery]
+    private string? Email { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = Email is null
+            ? await Mails.ConfirmEmailAsync(UserId, Code)
+            : await Mails.ConfirmEmailChangeAsync(UserId, Email, Code);
+        message = result.Ok ? result.Message : AccountService.AsError(result.Message);
+
+        // Nouvelle adresse : le tampon de sécurité a changé. Le compte connecté dans ce navigateur garde sa connexion (les
+        // autres s'arrêtent).
+        if (result is { Ok: true, User: { } user } && Email is not null
+            && HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) == user.Id)
+            await SignInManager.RefreshSignInAsync(user);
+    }
+}
