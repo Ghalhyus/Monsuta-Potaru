@@ -1,8 +1,8 @@
 // Animation d'échange (Shared/TradeAnimation.razor), à la manière de la 4e génération : envoi (le Pokémon rentre dans sa
 // Poké Ball, qui s'envole), voyage, arrivée (l'autre Poké Ball descend et s'ouvre), puis chaque évolution par échange
 // (silhouette blanche qui passe d'une forme à l'autre de plus en plus vite, éclair, nouvelle forme). Les textes viennent
-// de la page (data-ligne) et s'écrivent lettre à lettre. Musiques : fichiers de la bande originale de HeartGold /
-// SoulSilver (images/sons, hors Git), donnés par la page (data-musique-*) seulement s'ils sont sur le serveur : un
+// de la page (data-ligne) et s'écrivent lettre à lettre. Musiques : fichiers libres déposés sur le serveur (images/sons,
+// hors Git ; aucun pour l'instant), donnés par la page (data-musique-*) seulement s'ils sont sur le serveur : un
 // fichier absent ne joue rien. « Passer » : la page retire l'animation et appelle stop(). Le son coupé est retenu par
 // le navigateur (localStorage).
 

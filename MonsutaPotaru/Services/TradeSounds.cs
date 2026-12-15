@@ -1,8 +1,9 @@
 namespace MonsutaPotaru.Services;
 
 /// <summary>
-/// Musiques de l'animation d'échange (<c>Shared/TradeAnimation.razor</c>) : pistes de la bande originale de
-/// HeartGold / SoulSilver, fournies par l'utilisateur. Non redistribuables : hors du dépôt Git, dans
+/// Musiques de l'animation d'échange (<c>Shared/TradeAnimation.razor</c>). Aucune pour l'instant : les pistes de
+/// HeartGold / SoulSilver ont été retirées avant la bêta (musique protégée, diffusée à tous) ; seules des musiques
+/// libres (CC0, CC BY…, citées dans les « Crédits » du README) peuvent y revenir. Hors du dépôt Git, dans
 /// <c>wwwroot/images/sons/</c> (dossier des images, monté depuis le serveur), envoyées par <c>deploy\sons-serveur.cmd</c>.
 /// Un fichier absent ne joue rien (pas de requête vers un fichier manquant) ; sans aucun, l'animation est muette et n'a
 /// pas de bouton du son. Présence regardée à chaque animation : des fichiers envoyés plus tard servent sans redémarrage.

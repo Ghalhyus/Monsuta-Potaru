@@ -108,7 +108,6 @@ Monsuta Potaru s'appuie sur le travail d'autres projets.
 | [SpriteCollab](https://github.com/PMDCollab/SpriteCollab) (PMD Collab) | Sprites animés et portraits du Parc et des Échecs (auteurs dans `wwwroot/images/donjon/credits.txt`) | CC BY-NC 4.0 |
 | [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) (Kenmi) et ses extensions | Tuiles des cartes du Parc (hors Git) | Pack acheté : redistribution interdite |
 | [Bulbagarden Archives](https://archives.bulbagarden.net) | Jaquettes des jeux pour les living dex | © Nintendo ; usage de fan |
-| Bande originale de *Pokémon HeartGold / SoulSilver* | Musiques de l'échange et des combats (hors Git, fournies par l'utilisateur) | © Nintendo / GAME FREAK ; non libre |
 | [Bootstrap Icons](https://icons.getbootstrap.com) | Icônes des menus et des boutons du Parc | MIT |
 
 ### Code et outils
