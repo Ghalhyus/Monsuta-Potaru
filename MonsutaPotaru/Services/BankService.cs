@@ -607,10 +607,26 @@ public sealed class BankService(
     /// <summary>Dossier des copies de sécurité d'un utilisateur (créé au besoin).</summary>
     public static string BackupDirectory(IConfiguration config, IWebHostEnvironment env, string ownerId)
     {
-        var root = Path.Combine(env.ContentRootPath, config["Bank:BackupPath"] ?? "Data/backups"); // Combine ignore ContentRootPath si le chemin configuré est absolu
-        var dir = Path.Combine(root, ownerId);
+        var dir = BackupPathOf(config, env, ownerId);
         Directory.CreateDirectory(dir);
         return dir;
+    }
+
+    /// <summary>
+    /// Efface le dossier des copies de sécurité d'un utilisateur, à la suppression de son compte (droit à l'effacement).
+    /// Rien à faire s'il n'a jamais rien déposé ni retiré.
+    /// </summary>
+    public static void DeleteBackupDirectory(IConfiguration config, IWebHostEnvironment env, string ownerId)
+    {
+        var dir = BackupPathOf(config, env, ownerId);
+        if (Directory.Exists(dir))
+            Directory.Delete(dir, recursive: true);
+    }
+
+    private static string BackupPathOf(IConfiguration config, IWebHostEnvironment env, string ownerId)
+    {
+        var root = Path.Combine(env.ContentRootPath, config["Bank:BackupPath"] ?? "Data/backups"); // Combine ignore ContentRootPath si le chemin configuré est absolu
+        return Path.Combine(root, ownerId);
     }
 
     /// <summary>Copies de sécurité gardées par sauvegarde (les plus anciennes sont supprimées).</summary>

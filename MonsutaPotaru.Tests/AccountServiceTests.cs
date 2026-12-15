@@ -33,7 +33,9 @@ public sealed class AccountServiceTests : IDisposable
             {
                 ["Bank:AdminPseudo"] = AdminPseudo,
                 ["Bank:FailedLoginMinimumMs"] = "0", // durée minimale d'une connexion ratée : à part (FailedLogins_AllTakeTheMinimumTime)
+                ["Bank:BackupPath"] = _db.BackupRoot, // copies de sécurité des joueurs (effacées avec le compte)
             }).Build());
+        services.AddSingleton<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>(new TestDatabase.FakeEnvironment());
         services.AddSingleton<AccountLimiter>();
         services.AddScoped(_ => _db.NewContext());
         services.AddSingleton(_db.Factory);
@@ -340,13 +342,34 @@ public sealed class AccountServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DeletingAnAccount_ErasesItsBackupCopies()
+    {
+        await _accounts.RegisterAsync("Pierre", "pierre@argenta.fr", Password, Invite); // administrateur : Sacha peut partir
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
+        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, Invite)).User!;
+        var env = new TestDatabase.FakeEnvironment();
+        // Copies de sécurité écrites à chaque dépôt ou retrait (Data/backups/<id du compte>/), pour les deux joueurs.
+        var sachaCopies = BankService.BackupDirectory(_db.Config, env, sacha.Id);
+        await File.WriteAllBytesAsync(Path.Combine(sachaCopies, "s1_20261215-101500_rouge_stockee-avant.sav"), [1, 2, 3]);
+        var ondineCopies = BankService.BackupDirectory(_db.Config, env, ondine.Id);
+        await File.WriteAllBytesAsync(Path.Combine(ondineCopies, "s2_20261215-101500_cristal_stockee-avant.sav"), [4, 5, 6]);
+
+        Assert.True((await _accounts.DeleteAccountAsync(sacha, Password)).Ok);
+
+        // Droit à l'effacement : plus rien de Sacha sur le disque ; les copies d'Ondine ne bougent pas.
+        Assert.False(Directory.Exists(sachaCopies));
+        Assert.True(File.Exists(Path.Combine(ondineCopies, "s2_20261215-101500_cristal_stockee-avant.sav")));
+    }
+
+    [Fact]
     public async Task FailedLogins_AllTakeTheMinimumTime()
     {
         var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Bank:FailedLoginMinimumMs"] = "400" }).Build();
         var accounts = new AccountService(_users, _db.Factory, configuration,
-            _provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AccountService>>(), _provider.GetRequiredService<AccountLimiter>());
+            _provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AccountService>>(), _provider.GetRequiredService<AccountLimiter>(),
+            _provider.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>());
 
         // Adresse inconnue ou mauvais mot de passe d'un compte : la même durée minimale, qui ne dit pas si l'adresse a un compte.
         foreach (var (email, password) in new[] { ("ondine@azuria.fr", Password), ("sacha@kanto.fr", "Mauvais-1") })

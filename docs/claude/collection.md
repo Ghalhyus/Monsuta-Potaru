@@ -635,7 +635,8 @@ les déplace, en réécrivant la sauvegarde sur le serveur.
 - **Copies de sécurité** : 20 au plus par sauvegarde (`BankService.KeptBackups`), les plus anciennes supprimées à chaque
   nouvelle. Nom préfixé par la sauvegarde : `s<id>_` (sauvegarde stockée, « Transfert » compris) ; les anciennes
   `t<empreinte de la partie>_` (fichiers envoyés dans « Transfert » avant qu'il ne prenne que des sauvegardes
-  stockées) et les copies d'avant ce préfixe ne sont jamais purgées.
+  stockées) et les copies d'avant ce préfixe ne sont jamais purgées. Tout le dossier du joueur est effacé avec son compte
+  (`docs/claude/comptes.md`, « Suppression du compte »).
 - **Nombre** : 100 sauvegardes et mondes stockés par compte au plus (`StoredSaveService.MaxSavesPerAccount`) ; la taille
   de la collection ne compte que les Pokémon, une partie vide passerait sinon toujours.
 - **Nom de fichier** : il accompagne « Jeu — Dresseur » partout (en dessous, ou « Noire — Ghal · noir.sav » sur une

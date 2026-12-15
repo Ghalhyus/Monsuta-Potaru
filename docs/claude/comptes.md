@@ -36,6 +36,12 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   serveur lancé sans `ADMIN_PSEUDO` donnait le rôle au premier inscrit sous ce pseudo). Le dernier administrateur ne peut
   pas supprimer son compte (`AccountService.DeleteAccountAsync`) : le site resterait sans administrateur, et le premier
   qui prendrait son pseudo le deviendrait.
+- **Suppression du compte** (`DeleteAccountAsync`, page « Supprimer mon compte ») : la base efface tout en cascade, et le
+  dossier des copies de sécurité `Data/backups/<id du compte>/` est effacé juste après (`BankService.DeleteBackupDirectory`,
+  droit à l'effacement du RGPD, corrigé le 2026-12-15 : il restait sur le disque). Un échec du disque n'annule rien (le
+  compte n'existe déjà plus) : erreur au journal des erreurs, dossier à effacer à la main. Restent les archives nocturnes
+  du serveur (`deploy/sauvegarder.sh`), jusqu'à leur purge (14 jours). Toute future suppression (par l'administrateur)
+  passe par la même méthode. Test : `AccountServiceTests.DeletingAnAccount_ErasesItsBackupCopies`.
 - Changer de mot de passe ou d'adresse **délie les 3DS** et efface le code de liaison en attente
   (`AccountService.UnlinkConsolesAsync`) : le jeton d'une console ne dépend pas du mot de passe, un voleur qui en a relié
   une la garderait. Le message de la page le dit (« relie-la à nouveau »).
@@ -364,6 +370,8 @@ ce qui suit, sauf les trois derniers points), « Échecs » (`?onglet=echecs`), 
 - **Premier administrateur** : le pseudo `Bank:AdminPseudo` (`ADMIN_PSEUDO` du `.env` ; « Test » seulement dans
   `appsettings.Development.json`), **tant que le site n'en a aucun** (au démarrage, à l'inscription ou au choix du
   pseudo) ; ignoré ensuite. Le dernier administrateur ne peut pas supprimer son compte (`AccountService.LastAdminMessage`).
+- **Suppression d'un compte** : la base et le dossier `Data/backups/<id>/` des copies de sécurité, toujours ensemble
+  (`AccountService.DeleteAccountAsync`, aussi pour une future suppression par l'administrateur).
 - **Mode debug** (`Services/DebugService.cs`) : **en mémoire** (`DebugMode`), pour le compte, jusqu'à sa déconnexion ou au
   redémarrage ; chaque action revérifie en base que le compte est administrateur. Inventaire : +10 000, +100 000 et
   +1 000 000 ₽ ajoutés à une sauvegarde choisie (montants fixes, tout autre refusé, sans dépasser le maximum du jeu,

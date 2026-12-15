@@ -19,7 +19,7 @@ public enum PasswordCheck { Ok, Wrong, LockedOut }
 /// (« @ », interdit dans un pseudo) : le site lui demande d'en choisir un (<see cref="HasPseudo"/>).
 /// </summary>
 public sealed class AccountService(UserManager<ApplicationUser> userManager, IDbContextFactory<ApplicationDbContext> dbFactory,
-    IConfiguration configuration, ILogger<AccountService> logger, AccountLimiter limiter)
+    IConfiguration configuration, ILogger<AccountService> logger, AccountLimiter limiter, IWebHostEnvironment env)
 {
     public const int PseudoMinLength = 3;
     public const int PseudoMaxLength = 20;
@@ -293,7 +293,8 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
 
     /// <summary>
     /// Supprime le compte, après vérification du mot de passe (<paramref name="password"/> null : compte sans mot de passe).
-    /// Refusé pour le dernier administrateur (<see cref="LastAdminMessage"/>).
+    /// Refusé pour le dernier administrateur (<see cref="LastAdminMessage"/>). Ses copies de sécurité
+    /// (<c>Data/backups/&lt;id&gt;/</c>) sont effacées avec lui : la base les supprime en cascade, pas le disque.
     /// </summary>
     public async Task<AccountResult> DeleteAccountAsync(ApplicationUser user, string? password)
     {
@@ -310,7 +311,25 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
             throw new InvalidOperationException($"Suppression du compte impossible : {Describe(result)}");
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {UserId} supprimé par son propriétaire.", user.Id);
+        DeleteBackups(user.Id);
         return new(true, "Ton compte a été supprimé.");
+    }
+
+    /// <summary>
+    /// Efface les copies de sécurité d'un compte supprimé. Le compte n'existe déjà plus : un échec du disque (fichier
+    /// verrouillé, droits) ne doit pas faire croire au joueur que la suppression a raté ; il va au journal des erreurs
+    /// de l'administration, qui efface le dossier à la main.
+    /// </summary>
+    private void DeleteBackups(string userId)
+    {
+        try
+        {
+            BankService.DeleteBackupDirectory(configuration, env, userId);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(e, "Compte {UserId} supprimé, mais ses copies de sécurité n'ont pas pu être effacées : effacer à la main son dossier dans Data/backups.", userId);
+        }
     }
 
     /// <summary>Thème du compte (clé de <see cref="SiteThemes"/>), le thème par défaut (Ardoise) sans compte ou sans choix.</summary>
