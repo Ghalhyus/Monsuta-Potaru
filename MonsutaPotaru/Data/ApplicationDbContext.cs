@@ -30,6 +30,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SupervisionSnapshot> SupervisionSnapshots => Set<SupervisionSnapshot>(); // administration → « Supervision »
     public DbSet<SiteError> SiteErrors => Set<SiteError>(); // administration → « Supervision », onglet « Erreurs »
     public DbSet<PokemonOrigin> PokemonOrigins => Set<PokemonOrigin>(); // vrai jeu d'origine des Pokémon de la 1re et la 2e génération
+    public DbSet<InviteCode> InviteCodes => Set<InviteCode>(); // administration → « Général » : codes d'invitation à usage unique
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -41,6 +42,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<SupervisionSnapshot>(e => e.HasKey(s => s.Day));
         builder.Entity<SiteError>(e => e.HasIndex(s => s.At));
         builder.Entity<PokemonOrigin>(e => e.HasKey(o => o.Fingerprint));
+        builder.Entity<InviteCode>(e =>
+        {
+            e.HasIndex(c => c.Code).IsUnique();
+            e.Property(c => c.Code).HasMaxLength(32);
+            e.HasOne(c => c.UsedBy).WithMany().HasForeignKey(c => c.UsedById).OnDelete(DeleteBehavior.Cascade);
+        });
 
         builder.Entity<Friendship>(e =>
         {

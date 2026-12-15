@@ -19,6 +19,7 @@ namespace MonsutaPotaru.Tests;
 /// </summary>
 public sealed class SiteFactory : WebApplicationFactory<Program>
 {
+    /// <summary>Premier code d'invitation du serveur neuf (INVITE_CODE du .env) : un seul usage, réservé au premier compte.</summary>
     public const string InviteCode = "code-des-tests";
     public const string Password = "Mot-de-passe-1";
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "monsuta-potaru-site", Guid.NewGuid().ToString("N"));
@@ -78,15 +79,27 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         return (response, await response.Content.ReadAsStringAsync());
     }
 
-    private static Task<(HttpResponseMessage Response, string Html)> Register(HttpClient browser, string pseudo, string email,
-        string invite = SiteFactory.InviteCode) =>
-        Submit(browser, "/Account/Register", "register", new Dictionary<string, string>
+    /// <summary>Nouveau code d'invitation libre (un par inscription : il ne sert qu'une fois), tel qu'un administrateur le crée.</summary>
+    private async Task<string> NewInviteCodeAsync()
+    {
+        using var scope = site.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var code = InviteService.NewCode();
+        db.InviteCodes.Add(new InviteCode { Code = SyncService.NormalizeCode(code), CreatedAt = DateTime.UtcNow, ExpiresAt = DateTime.UtcNow.AddDays(1) });
+        await db.SaveChangesAsync();
+        return code; // « ABCD-EFGH », comme l'administration l'affiche
+    }
+
+    /// <summary>Inscription par le formulaire, avec un nouveau code si <paramref name="invite"/> n'est pas donné.</summary>
+    private async Task<(HttpResponseMessage Response, string Html)> Register(HttpClient browser, string pseudo, string email,
+        string? invite = null) =>
+        await Submit(browser, "/Account/Register", "register", new Dictionary<string, string>
         {
             ["Input.Pseudo"] = pseudo,
             ["Input.Email"] = email,
             ["Input.Password"] = SiteFactory.Password,
             ["Input.ConfirmPassword"] = SiteFactory.Password,
-            ["Input.InviteCode"] = invite,
+            ["Input.InviteCode"] = invite ?? await NewInviteCodeAsync(),
         });
 
     private static Task<(HttpResponseMessage Response, string Html)> Login(HttpClient browser, string email, string password = SiteFactory.Password) =>
@@ -193,7 +206,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
     {
         var browser = site.Browser();
         var (_, wrongCode) = await Register(browser, "Refusé", "refuse@exemple.fr", invite: "mauvais");
-        Assert.Contains("alert-danger", wrongCode);
+        Assert.Equal(AccountService.AsError(InviteService.InvalidCodeMessage), Parser.ParseDocument(wrongCode).QuerySelector(".alert-danger")?.TextContent.Trim());
         var (_, invalid) = await Submit(browser, "/Account/Register", "register", new Dictionary<string, string>
         {
             ["Input.Email"] = "pas une adresse",
@@ -203,6 +216,24 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Contains("text-danger", invalid);
         var (_, login) = await Login(browser, "personne@exemple.fr", "Faux-mot-de-passe-1");
         Assert.Contains("alert-danger", login);
+    }
+
+    [Fact]
+    public async Task Register_ThroughTheInviteLink_TheCodeServesOnce()
+    {
+        var code = await NewInviteCodeAsync();
+        var page = Parser.ParseDocument(await site.Browser().GetStringAsync($"/Account/Register?code={code}"));
+        Assert.Equal(code, page.QuerySelector("input[name='Input.InviteCode']")!.GetAttribute("value"));
+
+        var (registered, _) = await Register(site.Browser(), "Léo", "leo@exemple.fr", code);
+        Assert.Equal(HttpStatusCode.OK, registered.StatusCode);
+        var (_, again) = await Register(site.Browser(), "Léa", "lea@exemple.fr", code);
+        Assert.Equal(AccountService.AsError(InviteService.InvalidCodeMessage), Parser.ParseDocument(again).QuerySelector(".alert-danger")?.TextContent.Trim());
+
+        // Serveur neuf : INVITE_CODE est devenu le premier code, pour le premier administrateur.
+        using var scope = site.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Contains(db.InviteCodes, c => c.Code == "CODEDESTESTS" && c.ExpiresAt == null);
     }
 
     [Fact]

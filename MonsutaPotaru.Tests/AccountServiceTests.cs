@@ -13,7 +13,6 @@ namespace MonsutaPotaru.Tests;
 /// </summary>
 public sealed class AccountServiceTests : IDisposable
 {
-    private const string Invite = "pokeamis";
     private const string Password = "Pikachu-2525"; // 12 caractères : le minimum
     private const string AdminPseudo = "Pierre";
 
@@ -43,16 +42,25 @@ public sealed class AccountServiceTests : IDisposable
             .AddRoles<IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddErrorDescriber<FrenchIdentityErrorDescriber>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<InviteService>();
         services.AddScoped<AccountService>();
         _provider = services.BuildServiceProvider();
         _scope = _provider.CreateScope();
         _accounts = _scope.ServiceProvider.GetRequiredService<AccountService>();
         _users = _scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+    }
 
-        // Code d'invitation en base, comme après le premier démarrage (AdminService.InitializeAsync).
+    private int _codes;
+
+    /// <summary>Nouveau code d'invitation libre en base (un par inscription : il ne sert qu'une fois).</summary>
+    private string NewCode(string? code = null, DateTime? expiresAt = null)
+    {
+        code ??= $"CODE{++_codes:D4}";
         using var db = _db.NewContext();
-        db.SiteSettings.Add(new SiteSetting { Key = SiteSetting.InviteCodeKey, Value = Invite });
+        db.InviteCodes.Add(new InviteCode { Code = code, CreatedAt = DateTime.UtcNow, ExpiresAt = expiresAt });
         db.SaveChanges();
+        return code;
     }
 
     private async Task<string[]> RolesOf(string userId)
@@ -95,9 +103,10 @@ public sealed class AccountServiceTests : IDisposable
     [Fact]
     public async Task Register_ThenLogIn_WithTheEmail_NotThePseudo()
     {
-        Assert.Equal("Code d'invitation invalide.", (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, "mauvais")).Message);
-        Assert.Equal("Code d'invitation invalide.", (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, "")).Message);
+        Assert.Equal(InviteService.InvalidCodeMessage, (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, "mauvais")).Message);
+        Assert.Equal(InviteService.InvalidCodeMessage, (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, "")).Message);
 
+        NewCode("POKEAMIS");
         var created = await _accounts.RegisterAsync("  Sacha  ", "sacha@kanto.fr", Password, " Poke-Amis "); // majuscules, tirets, espaces : peu importe
         Assert.True(created.Ok, created.Message);
         Assert.Equal(("Sacha", "sacha@kanto.fr"), (created.User!.UserName, created.User.Email));
@@ -113,7 +122,7 @@ public sealed class AccountServiceTests : IDisposable
     [Fact]
     public async Task Login_LocksTheAccount_AfterFiveWrongPasswordsInARow()
     {
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
         int Failures() // lu dans la base : les échecs y sont comptés par une requête SQL
         {
             using var db = _db.NewContext();
@@ -145,7 +154,7 @@ public sealed class AccountServiceTests : IDisposable
     [Fact]
     public async Task Login_ParallelWrongPasswords_AllCount_AndLockTheAccount()
     {
-        await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite);
+        await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode());
 
         // Connexions envoyées en même temps : chaque requête a lu le compte avant que les autres comptent leur échec.
         var requests = Enumerable.Range(0, AccountService.MaxFailedLogins + 1).Select(_ => _provider.CreateScope()).ToList();
@@ -181,7 +190,7 @@ public sealed class AccountServiceTests : IDisposable
     [Fact]
     public async Task AccountPages_CountWrongPasswords_WithTheLogin()
     {
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
 
         // 4 échecs à la connexion, le 5e sur la page « Adresse mail » : bloqué.
         for (int i = 0; i < AccountService.MaxFailedLogins - 1; i++)
@@ -202,18 +211,18 @@ public sealed class AccountServiceTests : IDisposable
     [Fact]
     public async Task Register_Refuses_ATakenPseudoOrEmail_AndAWeakPassword_InFrench()
     {
-        Assert.True((await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).Ok);
+        Assert.True((await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).Ok);
 
-        Assert.Equal("Le pseudo « sacha » est déjà pris.", (await _accounts.RegisterAsync("sacha", "autre@kanto.fr", Password, Invite)).Message);
+        Assert.Equal("Le pseudo « sacha » est déjà pris.", (await _accounts.RegisterAsync("sacha", "autre@kanto.fr", Password, NewCode())).Message);
         Assert.Equal("L'adresse mail « Sacha@Kanto.fr » a déjà un compte.",
-            (await _accounts.RegisterAsync("Ondine", "Sacha@Kanto.fr", Password, Invite)).Message);
-        var weak = await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", "psykokwak", Invite);
+            (await _accounts.RegisterAsync("Ondine", "Sacha@Kanto.fr", Password, NewCode())).Message);
+        var weak = await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", "psykokwak", NewCode());
         Assert.False(weak.Ok);
         Assert.Contains("au moins un chiffre", weak.Message);
         Assert.Contains("au moins une majuscule", weak.Message);
         Assert.Contains("au moins 12 caractères", weak.Message);
-        Assert.Contains("au moins 12 caractères", (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", "Psyko-kwak1", Invite)).Message); // 11
-        Assert.Contains("Le pseudo doit faire", (await _accounts.RegisterAsync("O", "ondine@azuria.fr", Password, Invite)).Message);
+        Assert.Contains("au moins 12 caractères", (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", "Psyko-kwak1", NewCode())).Message); // 11
+        Assert.Contains("Le pseudo doit faire", (await _accounts.RegisterAsync("O", "ondine@azuria.fr", Password, NewCode())).Message);
     }
 
     [Fact]
@@ -222,7 +231,7 @@ public sealed class AccountServiceTests : IDisposable
         // Compte d'avant le pseudo : l'adresse comme nom d'utilisateur.
         var old = new ApplicationUser { UserName = "pierre@argenta.fr", Email = "pierre@argenta.fr" };
         Assert.True((await _users.CreateAsync(old, Password)).Succeeded);
-        Assert.True((await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).Ok);
+        Assert.True((await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).Ok);
         Assert.False(AccountService.HasPseudo(old.UserName));
 
         Assert.Equal("Le pseudo « SACHA » est déjà pris.", (await _accounts.ChoosePseudoAsync(old, "SACHA")).Message);
@@ -239,8 +248,8 @@ public sealed class AccountServiceTests : IDisposable
     [Fact]
     public async Task ChangeEmail_NeedsThePassword_AndAFreeAddress()
     {
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
-        Assert.True((await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, Invite)).Ok);
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
+        Assert.True((await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, NewCode())).Ok);
 
         Assert.Equal("Mot de passe incorrect.", (await _accounts.ChangeEmailAsync(sacha, "sacha@johto.fr", "Mauvais-1")).Message);
         Assert.Equal("L'adresse mail « ondine@azuria.fr » a déjà un compte.",
@@ -256,8 +265,8 @@ public sealed class AccountServiceTests : IDisposable
     [Fact]
     public async Task ChangeEmail_IsLimited_PerAccount()
     {
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
-        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, Invite)).User!;
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
+        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, NewCode())).User!;
 
         // Chaque essai d'une adresse prise dit qu'elle a un compte : limité, pour qu'on ne puisse pas en essayer des milliers.
         for (int i = 0; i < AccountLimiter.EmailChangesPerHour; i++)
@@ -271,8 +280,8 @@ public sealed class AccountServiceTests : IDisposable
     [Fact]
     public async Task ChangePasswordOrEmail_UnlinksThe3dsConsoles()
     {
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
-        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, Invite)).User!;
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
+        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, NewCode())).User!;
         await LinkConsolesAsync(sacha.Id, ondine.Id);
 
         // Mauvais mot de passe : rien ne change.
@@ -319,8 +328,8 @@ public sealed class AccountServiceTests : IDisposable
     [Fact]
     public async Task TheLastAdmin_CannotDeleteTheirAccount()
     {
-        var pierre = (await _accounts.RegisterAsync("Pierre", "pierre@argenta.fr", Password, Invite)).User!; // administrateur
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
+        var pierre = (await _accounts.RegisterAsync("Pierre", "pierre@argenta.fr", Password, NewCode())).User!; // administrateur
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
 
         // Supprimé, le dernier administrateur laisserait le site sans administrateur : le premier qui prendrait son pseudo
         // (Bank:AdminPseudo) le deviendrait.
@@ -332,7 +341,7 @@ public sealed class AccountServiceTests : IDisposable
         Assert.Null(await _users.FindByIdAsync(sacha.Id));
 
         // Un autre administrateur : il peut partir.
-        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, Invite)).User!;
+        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, NewCode())).User!;
         Assert.True((await _db.Admin().SetAdminAsync(pierre.Id, ondine.Id, true)).Ok);
         using var request = _provider.CreateScope(); // nouvelle requête : le compte relu (son jeton de concurrence a changé)
         var users = request.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -342,11 +351,38 @@ public sealed class AccountServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Register_UsesTheCodeOnce_AndGivesItBack_WhenTheAccountIsRefused()
+    {
+        var code = NewCode();
+
+        // Mot de passe refusé par Identity : pas de compte, le code resservira.
+        var refused = await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", "trop-court-sans-chiffre", code);
+        Assert.False(refused.Ok);
+        Assert.NotEqual(InviteService.InvalidCodeMessage, refused.Message);
+
+        var created = await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, code);
+        Assert.True(created.Ok, created.Message);
+        await using (var db = _db.NewContext())
+            Assert.Equal(created.User!.Id, (await db.InviteCodes.SingleAsync(c => c.Code == code)).UsedById);
+
+        // Une seule inscription par code.
+        Assert.Equal(InviteService.InvalidCodeMessage, (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, code)).Message);
+    }
+
+    [Fact]
+    public async Task Register_RefusesAnExpiredCode()
+    {
+        var code = NewCode(expiresAt: DateTime.UtcNow.AddMinutes(-1));
+        Assert.Equal(InviteService.InvalidCodeMessage, (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, code)).Message);
+        Assert.Null(await _users.FindByEmailAsync("sacha@kanto.fr"));
+    }
+
+    [Fact]
     public async Task DeletingAnAccount_ErasesItsBackupCopies()
     {
-        await _accounts.RegisterAsync("Pierre", "pierre@argenta.fr", Password, Invite); // administrateur : Sacha peut partir
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
-        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, Invite)).User!;
+        var pierreId = (await _accounts.RegisterAsync("Pierre", "pierre@argenta.fr", Password, NewCode())).User!.Id; // administrateur : Sacha peut partir
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
+        var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, NewCode())).User!;
         var env = new TestDatabase.FakeEnvironment();
         // Copies de sécurité écrites à chaque dépôt ou retrait (Data/backups/<id du compte>/), pour les deux joueurs.
         var sachaCopies = BankService.BackupDirectory(_db.Config, env, sacha.Id);
@@ -356,20 +392,23 @@ public sealed class AccountServiceTests : IDisposable
 
         Assert.True((await _accounts.DeleteAccountAsync(sacha, Password)).Ok);
 
-        // Droit à l'effacement : plus rien de Sacha sur le disque ; les copies d'Ondine ne bougent pas.
+        // Droit à l'effacement : plus rien de Sacha sur le disque ni de son code d'invitation (la note « pour qui ») ;
+        // les copies et le code d'Ondine ne bougent pas.
         Assert.False(Directory.Exists(sachaCopies));
+        await using (var db = _db.NewContext())
+            Assert.Equal([ondine.Id], await db.InviteCodes.Where(c => c.UsedById != null && c.UsedById != pierreId).Select(c => c.UsedById!).ToListAsync());
         Assert.True(File.Exists(Path.Combine(ondineCopies, "s2_20261215-101500_cristal_stockee-avant.sav")));
     }
 
     [Fact]
     public async Task FailedLogins_AllTakeTheMinimumTime()
     {
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Bank:FailedLoginMinimumMs"] = "400" }).Build();
         var accounts = new AccountService(_users, _db.Factory, configuration,
             _provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AccountService>>(), _provider.GetRequiredService<AccountLimiter>(),
-            _provider.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>());
+            _provider.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>(), _scope.ServiceProvider.GetRequiredService<InviteService>());
 
         // Adresse inconnue ou mauvais mot de passe d'un compte : la même durée minimale, qui ne dit pas si l'adresse a un compte.
         foreach (var (email, password) in new[] { ("ondine@azuria.fr", Password), ("sacha@kanto.fr", "Mauvais-1") })
@@ -387,11 +426,11 @@ public sealed class AccountServiceTests : IDisposable
     [Fact]
     public async Task TheAdminPseudo_BecomesAdmin_OnlyWhileThereIsNone()
     {
-        var pierre = (await _accounts.RegisterAsync("pierre", "pierre@argenta.fr", Password, Invite)).User!; // majuscules indifférentes
+        var pierre = (await _accounts.RegisterAsync("pierre", "pierre@argenta.fr", Password, NewCode())).User!; // majuscules indifférentes
         Assert.Equal([SiteRoles.AdminId], await RolesOf(pierre.Id));
         Assert.True(await _db.Admin().IsAdminAsync(pierre.Id));
 
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
         Assert.Equal([SiteRoles.StandardId], await RolesOf(sacha.Id));
 
         // Un administrateur existe déjà : le pseudo de la configuration ne donne plus rien.
@@ -402,7 +441,7 @@ public sealed class AccountServiceTests : IDisposable
     [Fact]
     public async Task Theme_IsArdoiseByDefault_AndFollowsTheAccount()
     {
-        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, Invite)).User!;
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
         Assert.Equal(SiteThemes.Ardoise, await _accounts.ThemeAsync(sacha.Id));
         Assert.Equal(SiteThemes.Ardoise, await _accounts.ThemeAsync(null)); // pas connecté
 

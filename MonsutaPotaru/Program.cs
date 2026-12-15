@@ -52,6 +52,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(AccountService.ConfigureIdenti
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<PreferencesService>();
 builder.Services.AddScoped<AdminService>();
+builder.Services.AddScoped<InviteService>(); // codes d'invitation à usage unique (inscription, administration)
 builder.Services.AddSingleton<MenuRightsService>(); // droits des menus (« Gestion des droits »), gardés en mémoire
 builder.Services.AddSingleton<DebugMode>(); // comptes en mode debug, en mémoire (jusqu'à la déconnexion)
 builder.Services.AddScoped<DebugService>();
@@ -121,7 +122,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await db.Database.MigrateAsync();
-    await AdminService.InitializeAsync(db, app.Configuration, app.Logger); // code d'invitation en base, premier administrateur
+    await AdminService.InitializeAsync(db, app.Configuration, app.Logger); // premier code d'invitation (serveur neuf), premier administrateur
     await BankService.FillSortNamesAsync(db); // nom de tri des Pokémon enregistrés avant son ajout
     await BankService.FillSpriteDetailsAsync(db); // sexe et objet tenu (image) des Pokémon enregistrés avant leur ajout
     await BankService.FillFilterDetailsAsync(db); // types, nature, IV... (filtres de « Ma collection ») des Pokémon plus anciens

@@ -16,7 +16,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Services/Cobblemon/AllTheMonsCompletionData.cs` | Généré par `outils/completion_allthemons.py` : chapitres, quêtes, onglets et succès du modpack (identifiants et titres) |
 | `outils/completion_allthemons.py` | Génère `AllTheMonsCompletionData.cs` d'après une instance All the Mons installée (quêtes de `config/ftbquests`, succès des jars des mods, de Minecraft et du script kubejs, exécuté par Node.js avec des fonctions simulées ; traductions fr_fr puis en_us) |
 | `MonsutaPotaru/Components/Shared/WorldFolderPicker.razor` | Bouton « choisir le dossier du monde » (« Mes sauvegardes ») : reçoit du navigateur les seuls fichiers utiles, les fait revérifier |
-| `MonsutaPotaru/Services/AdminService.cs` | Administration : rôles (donner, retirer, garde-fous), liste des comptes, code d'invitation (lecture, régénération), initialisation au démarrage (code, premier administrateur) |
+| `MonsutaPotaru/Services/AdminService.cs` | Administration : rôles (donner, retirer, garde-fous), liste des comptes, initialisation au démarrage (premier code d'invitation, premier administrateur) |
+| `MonsutaPotaru/Services/InviteService.cs` | Codes d'invitation à usage unique : création (en un clic, 7 jours), liste et états, révocation, réservation à l'inscription et rendu, premier code d'un serveur neuf |
 | `MonsutaPotaru/Services/DebugService.cs` | Mode debug d'un administrateur : comptes actifs en mémoire (`DebugMode`, coupé à la déconnexion), argent ajouté (montants fixes, journal), parc agrandi ou réduit gratuitement |
 | `MonsutaPotaru/Services/SiteMenus.cs` | Les menus principaux et leurs pages (clé, nom, adresse, icône, onglet d'un autre joueur, pastille) : dessinés par les deux menus, réglés dans « Gestion des droits » ; page du menu dont relève une adresse (`PagesFor`) |
 | `MonsutaPotaru/Services/MenuRightsService.cs` | Droits des menus (`MenuRights` : fermés aux joueurs, cachés aux visiteurs ; `MenuAudience`), gardés en base (`SiteSettings`, JSON) et en mémoire, enregistrés par un administrateur, événement `Changed` |
@@ -29,7 +30,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Services/Supervision/SiteErrorLog.cs` | Journal des erreurs : fournisseur du journal (niveaux Erreur et Critique, page retrouvée), file d'attente, `SiteErrorRecorder` (écriture en base, 200 gardées) |
 | `MonsutaPotaru/Data/Supervision.cs` | Tables du relevé quotidien (`SupervisionSnapshot`, chiffres en JSON) et des erreurs gardées (`SiteError`) |
 | `MonsutaPotaru/Components/Layout/MenuGate.razor` | Ferme la page affichée si son menu est interdit (« Page fermée » ; visiteur : connexion), en direct quand les droits changent (`MenuRightsTests`) |
-| `MonsutaPotaru/Components/Pages/Admin.razor` | Page « Général » (Administration) : onglet « Général » (code d'invitation, mode debug, comptes et rôles), onglet « Échecs » (équilibrage, avec ou sans les brouillons) et onglet « Brouillons d'échecs » |
+| `MonsutaPotaru/Components/Pages/Admin.razor` | Page « Général » (Administration) : onglet « Général » (codes d'invitation, mode debug, comptes et rôles), onglet « Échecs » (équilibrage, avec ou sans les brouillons) et onglet « Brouillons d'échecs » |
 | `MonsutaPotaru/Services/PlayerService.cs` | Multijoueurs : recherche par pseudo, joueur consultable selon sa visibilité et le lien avec le visiteur, visibilité du profil |
 | `MonsutaPotaru/Services/FriendService.cs` | Amis : code ami, demandes (par pseudo ou par code), acceptation, refus, annulation, retrait, listes, compteur du menu |
 | `MonsutaPotaru/Components/Pages/Friends.razor` | « Multijoueurs » → « Amis » : onglets Amis (recherche, retrait) et Demandes (code ami, reçues, envoyées) |
@@ -83,6 +84,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Shared/ChessMarkCell.razor` | Case d'une table de type des échecs (×2, ✓, ✗, phrase au survol ; multiplicateur et « sans effet » en plus pour l'administration) : fenêtre « Table de type des pièces », onglet « Échecs » de l'administration |
 | `MonsutaPotaru/Components/Shared/ChessBalanceTables.razor` | Onglet « Échecs » de l'administration : brouillons comptés (case « Avec les brouillons », écarts), synthèse, rois menacés, solde, types, puis les deux grandes tables de chaque équipe contre les lignes de toutes les équipes |
 | `MonsutaPotaru/Components/Shared/ChessTeamDrafts.razor` | Onglet « Brouillons d'échecs » de l'administration : liste des brouillons, éditeur (cases, recherche d'un Pokémon, type, note, compté), remarques, « Copier pour Claude » |
+| `MonsutaPotaru/Components/Shared/AdminInviteCodes.razor` | Bloc « Codes d'invitation » de l'administration : création en un clic, liste et états, « Copier le lien », « Révoquer » |
 | `MonsutaPotaru/Components/Shared/AdminStoredSaves.razor` | Onglet « Sauvegardes » de l'administration : recherche d'une sauvegarde stockée (dresseur, ID, pseudo) et libération |
 | `MonsutaPotaru/Services/MiniGames.cs` | Statistiques des mini-jeux : une partie vue par un joueur, parties gagnées, perdues, nulles, joueurs différents (sans les invités), le plus joué ; `MiniGameService` pour l'onglet Mini-jeux |
 | `MonsutaPotaru/Components/Shared/LivingDexStatsBlock.razor` | Statistiques d'un groupe de living dex (normaux ou chromatiques) : moyennes en barres, living dex complétés |
@@ -107,7 +109,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Layout/SiteMenuBase.cs` | Commun aux menus (`NavMenu`, `ArdoiseLayout`) : adresse de la page, solde, demandes reçues en direct, rubriques ouvertes, menus et pages affichés selon les droits (`SiteMenusTests`) |
 | `MonsutaPotaru/Components/Layout/WalletLink.razor` | Porte-monnaie de la barre du haut (tous les thèmes), tenu à jour en direct ; sans lien si « Banque d'objets » est fermée |
 | `MonsutaPotaru/Components/Layout/Breadcrumbs.cs` | Fil d'Ariane du thème Ardoise, déduit de l'adresse de la page (`BreadcrumbsTests`) |
-| `MonsutaPotaru/Data/SiteSetting.cs` | Table des réglages du site (code d'invitation) et rôles des comptes (`SiteRoles`) |
+| `MonsutaPotaru/Data/SiteSetting.cs` | Table des réglages du site (droits des menus) et rôles des comptes (`SiteRoles`) |
+| `MonsutaPotaru/Data/InviteCode.cs` | Code d'invitation à usage unique : dates de création, d'expiration, de révocation et d'usage, compte créé avec lui |
 | `MonsutaPotaru/Services/AccountService.cs` | Comptes : règles du pseudo, inscription, connexion par l'adresse (blocage après 5 échecs), choix du pseudo des anciens comptes, changement d'adresse ; réglages d'Identity, messages d'Identity en français |
 | `MonsutaPotaru/Services/AccountLimiter.cs` | Limites d'envois par adresse IP : connexion (10 par minute), inscription (10 par heure), codes des parties d'échecs publiques (10 par minute) |
 | `MonsutaPotaru/Components/Account/Pages/` | Pages du compte : connexion, inscription, « Choisis ton pseudo », « Mon compte » (`Manage/` : « Profil » avec pseudo, adresse et mot de passe dans `Index.razor`, données personnelles) |

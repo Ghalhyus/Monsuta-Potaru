@@ -53,5 +53,5 @@ else
     ip=$(curl -fsS --proto '=https' https://api.ipify.org 2> /dev/null || echo IP_DU_VPS)
     echo "  Adresse IP : $ip, en HTTP simple, sans chiffrement (test seulement : pas de HTTPS sans nom de domaine)"
 fi
-echo "  Code d'invitation de départ : $(grep '^INVITE_CODE=' .env | cut -d= -f2-)  (ensuite : page « Administration »)"
+echo "  Code d'invitation du premier administrateur (un seul usage) : $(grep '^INVITE_CODE=' .env | cut -d= -f2-)  (ensuite : un code par personne, page « Administration »)"
 echo "  Déconnecte-toi puis reconnecte-toi pour utiliser « docker » sans sudo."

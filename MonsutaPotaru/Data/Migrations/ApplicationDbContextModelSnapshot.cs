@@ -726,6 +726,42 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("HideSeekRecords");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.InviteCode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UsedById")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("UsedById");
+
+                    b.ToTable("InviteCodes");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.LivingDex", b =>
                 {
                     b.Property<int>("Id")
@@ -1414,6 +1450,16 @@ namespace MonsutaPotaru.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("StoredSave");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.InviteCode", b =>
+                {
+                    b.HasOne("MonsutaPotaru.Data.ApplicationUser", "UsedBy")
+                        .WithMany()
+                        .HasForeignKey("UsedById")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("UsedBy");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.LivingDex", b =>

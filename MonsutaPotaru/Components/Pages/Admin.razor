@@ -11,7 +11,7 @@
 <PageTitle>Général</PageTitle>
 
 @* Administration → Général, réservée aux administrateurs (SiteRoles ; la rubrique a aussi « Gestion des droits »,
-   AccessRights.razor). Onglet « Général » : code d'invitation, mode debug, rôles des comptes ; chaque
+   AccessRights.razor). Onglet « Général » : codes d'invitation (AdminInviteCodes), mode debug, rôles des comptes ; chaque
    action revérifie le rôle en base (AdminService) : le cookie de connexion peut garder un rôle retiré pendant quelques
    minutes. Onglet « Échecs » (?onglet=echecs) : équilibrage des équipes d'échecs (ChessBalanceTables), avec ou sans
    les brouillons (&brouillons=oui). Onglet « Brouillons d'échecs » (?onglet=brouillons-echecs) : équipes proposées,
@@ -32,7 +32,7 @@
 {
     <p class="text-muted">Chargement…</p>
 }
-else if (inviteCode is null)
+else if (!isAdmin)
 {
     <p class="text-danger">@AdminService.NotAdminMessage</p>
 }
@@ -63,28 +63,7 @@ else
     }
     else
     {
-        <Block Title="Code d'invitation">
-            <Help>
-                <p>À donner à qui tu veux voir s'inscrire.</p>
-                <p>Majuscules, tirets et espaces ne comptent pas quand on le tape.</p>
-            </Help>
-            <ChildContent>
-            <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
-                <span class="font-monospace fw-bold fs-3">@inviteCode</span>
-                <button class="btn btn-outline-primary" @onclick="() => confirmRegenerate = true" disabled="@busy">Régénérer</button>
-            </div>
-            @if (confirmRegenerate)
-            {
-                <div class="alert alert-warning small">
-                    Un nouveau code est tiré au hasard ; l'ancien ne permettra plus de s'inscrire (les comptes déjà créés ne changent pas).
-                    <div class="d-flex flex-wrap gap-2 mt-2">
-                        <button class="btn btn-sm btn-warning" @onclick="Regenerate" disabled="@busy">Tirer un nouveau code</button>
-                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => confirmRegenerate = false">Annuler</button>
-                    </div>
-                </div>
-            }
-            </ChildContent>
-        </Block>
+        <AdminInviteCodes UserId="@userId" />
 
         <Block Title="Mode debug">
             <Help>
@@ -174,9 +153,8 @@ else
     private bool busy;
     private string? message;
     private bool messageIsError;
-    private string? inviteCode; // null : pas (ou plus) administrateur
+    private bool isAdmin; // relu en base : un rôle retiré ferme la page
     private List<AdminAccount> accounts = [];
-    private bool confirmRegenerate;
     private bool debugActive; // mode debug de ce compte (DebugService)
     private string tab = ""; // onglet ouvert (Tabs)
     private bool withDrafts; // case « Avec les brouillons » de l'onglet « Échecs »
@@ -208,7 +186,7 @@ else
 
     private async Task Reload()
     {
-        inviteCode = await Administration.InviteCodeAsync(userId);
+        isAdmin = await Administration.IsAdminAsync(userId);
         accounts = await Administration.ListAccountsAsync(userId);
         debugActive = await Debug.IsActiveAsync(userId);
     }
@@ -217,14 +195,6 @@ else
         RunBusy(async () =>
         {
             var result = await Debug.SetActiveAsync(userId, !debugActive);
-            Show(result.Message, !result.Ok);
-        });
-
-    private Task Regenerate() =>
-        RunBusy(async () =>
-        {
-            confirmRegenerate = false;
-            var result = await Administration.RegenerateInviteCodeAsync(userId);
             Show(result.Message, !result.Ok);
         });
 

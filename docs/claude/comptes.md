@@ -27,7 +27,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
 ## Rôles et réglages
 - Rôles exclusifs Standard / Administrateur (`SiteRoles`). `AdminService` revérifie le rôle en base à chaque action (le
   cookie peut le garder 30 minutes).
-- Code d'invitation en base (`SiteSettings`) : `Bank:InviteCode` ne sert qu'au premier démarrage.
+- Codes d'invitation à usage unique en base (`InviteCodes`, `InviteService`) : `Bank:InviteCode` ne sert qu'au premier
+  démarrage d'un serveur neuf (premier code).
 - Mode debug (`DebugService`, « Administration » en fin de fiche) : choix de l'utilisateur, **session seulement** (en mémoire,
   `DebugMode` singleton ; `Account/Logout` le coupe). Toute nouvelle action debug passe par `DebugService.IsActiveAsync`
   (revérifie le rôle) et prend des valeurs fixes côté serveur (`MoneyAmounts`), jamais un montant libre venu du navigateur.
@@ -240,8 +241,11 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 `Services/AccountService.cs`, pages dans `Components/Account` (ASP.NET Identity, messages en français :
 `FrenchIdentityErrorDescriber`). Détails : `docs/claude/comptes.md`.
 
-- **Inscription** : pseudo, adresse, mot de passe, **code d'invitation** (en base, voir « Administration » ; majuscules,
-  tirets et espaces ignorés). Rôle Standard. Mot de passe de 12 caractères au moins (`AccountService.PasswordMinLength`),
+- **Inscription** : pseudo, adresse, mot de passe, **code d'invitation** à usage unique (voir « Administration » ;
+  majuscules, tirets et espaces ignorés ; `?code=` dans l'adresse remplit le champ). Le code est réservé par une mise à
+  jour conditionnelle (deux inscriptions avec le même code : une seule passe), rendu si Identity refuse le compte, relié
+  au compte sinon. Un seul message pour un code faux, révoqué, expiré ou déjà pris (`InviteService.InvalidCodeMessage`) ;
+  les essais sont limités par `AccountLimiter` (10 inscriptions par heure et par adresse IP). Rôle Standard. Mot de passe de 12 caractères au moins (`AccountService.PasswordMinLength`),
   majuscule, minuscule, chiffre, caractère spécial (un ancien compte garde le sien jusqu'au changement).
 - **Pseudo** : 3 à 20 caractères (lettres, accents, chiffres, espaces, tirets, points, tirets bas), lettres d'un seul
   alphabet (latin, cyrillique, grec, japonais… : un « а » cyrillique imiterait le pseudo d'un autre), unique sans la casse,
@@ -361,9 +365,15 @@ seulement ; les autres lisent « Accès refusé ») : « Gestion des droits » (
 ce qui suit, sauf les trois derniers points), « Échecs » (`?onglet=echecs`), « Brouillons d'échecs »
 (`?onglet=brouillons-echecs`) et « Sauvegardes » (`?onglet=sauvegardes`) :
 
-- **Code d'invitation** (`ABCD-EFGH`, sans caractères ambigus) : régénéré après confirmation, l'ancien ne marche plus.
-  Table `SiteSettings` : au premier démarrage, il reprend `Bank:InviteCode` (`INVITE_CODE` du `.env`) ou est tiré au
-  hasard ; ensuite la configuration n'est plus lue.
+- **Codes d'invitation** (`Shared/AdminInviteCodes.razor`, `InviteService`, table `InviteCodes`) : **un code par
+  personne**, `ABCD-EFGH` sans caractères ambigus, créé d'un clic (« Créer un code », rien à remplir) pour être donné à
+  quelqu'un, **un seul usage**, valable **7 jours** (`InviteService.ValidDays`). Liste, plus récents d'abord : libre (jusqu'au…),
+  inscription en cours, utilisé par <pseudo> le…, révoqué, expiré. Pour un code libre : « Copier le lien »
+  (`/Account/Register?code=…`, le lien reste affiché si le presse-papiers est refusé) et « Révoquer ». Le code d'un compte
+  supprimé est effacé avec lui (clé étrangère en cascade). Plus de code commun (la
+  migration `InviteCodes` a retiré celui de `SiteSettings`). **Serveur neuf** (aucun compte, aucun code) :
+  `Bank:InviteCode` (`INVITE_CODE` du `.env`) devient le premier code, pour le premier administrateur, sans expiration ;
+  jamais recréé ensuite.
 - **Comptes** : pseudo et rôle (jamais l'adresse), rôle administrateur donné ou retiré. Pas sur soi-même, et il en reste
   toujours un (vérifié dans la requête même du retrait). Un changement de rôle renouvelle le tampon de sécurité
   (déconnexion sous 30 minutes) ; chaque action revérifie le rôle en base (`AdminService`).

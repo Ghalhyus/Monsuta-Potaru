@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using MonsutaPotaru.Data;
 
@@ -12,8 +11,8 @@ public sealed record AdminAccount(string Id, string? Pseudo, bool IsAdmin);
 public sealed record AdminResult(bool Ok, string Message);
 
 /// <summary>
-/// Administration du site : rôles des comptes (<see cref="SiteRoles"/>, exclusifs) et code d'invitation (gardé en base,
-/// <see cref="SiteSetting.InviteCodeKey"/>). Chaque action revérifie en base que l'appelant est administrateur : le cookie
+/// Administration du site : rôles des comptes (<see cref="SiteRoles"/>, exclusifs) ; les codes d'invitation sont dans
+/// <see cref="InviteService"/>. Chaque action revérifie en base que l'appelant est administrateur : le cookie
 /// de connexion peut garder un rôle retiré jusqu'à sa prochaine vérification. Un changement de rôle renouvelle le
 /// tampon de sécurité du compte : il est déconnecté à la prochaine vérification (30 minutes au plus) et retrouve ses
 /// nouveaux droits en se reconnectant.
@@ -23,28 +22,14 @@ public sealed class AdminService(IDbContextFactory<ApplicationDbContext> dbFacto
     public const string NotAdminMessage = "Tu n'es pas administrateur.";
 
     /// <summary>
-    /// Au démarrage : code d'invitation en base (repris de <c>Bank:InviteCode</c> la première fois, sinon tiré au hasard),
-    /// et premier administrateur (le compte du pseudo <c>Bank:AdminPseudo</c>, seulement s'il n'y en a encore aucun : un
+    /// Au démarrage : premier code d'invitation sur un serveur neuf (<see cref="InviteService.InitializeAsync"/>), et
+    /// premier administrateur (le compte du pseudo <c>Bank:AdminPseudo</c>, seulement s'il n'y en a encore aucun : un
     /// rôle retiré depuis le site ne revient pas au redémarrage). Si ce compte n'existe pas encore, ou n'a pas encore
     /// choisi son pseudo, il le devient à son inscription ou au choix du pseudo (<see cref="PromoteFirstAdminAsync"/>).
     /// </summary>
     public static async Task InitializeAsync(ApplicationDbContext db, IConfiguration configuration, ILogger logger)
     {
-        if (!await db.SiteSettings.AnyAsync(s => s.Key == SiteSetting.InviteCodeKey))
-        {
-            var configured = configuration["Bank:InviteCode"]?.Trim();
-            db.SiteSettings.Add(new SiteSetting
-            {
-                Key = SiteSetting.InviteCodeKey,
-                Value = string.IsNullOrEmpty(configured) ? NewInviteCode() : configured,
-                UpdatedAt = DateTime.UtcNow,
-            });
-            await db.SaveChangesAsync();
-            if (string.IsNullOrEmpty(configured))
-                logger.LogInformation("Code d'invitation tiré au hasard (visible dans « Administration »).");
-            else
-                logger.LogInformation("Code d'invitation repris de la configuration (Bank:InviteCode), puis gardé en base.");
-        }
+        await InviteService.InitializeAsync(db, configuration, logger);
 
         if (await db.UserRoles.AnyAsync(r => r.RoleId == SiteRoles.AdminId))
             return;
@@ -88,21 +73,6 @@ public sealed class AdminService(IDbContextFactory<ApplicationDbContext> dbFacto
         return true;
     }
 
-    /// <summary>Nouveau code d'invitation au hasard : « ABCD-EFGH », sans caractères ambigus (comme le code de liaison 3DS).</summary>
-    public static string NewInviteCode() =>
-        SyncService.FormatCode(new string(RandomNumberGenerator.GetItems<char>(SyncService.PairingAlphabet, 8)));
-
-    /// <summary>Le code tapé est-il le code d'invitation ? Sans tenir compte des majuscules, tirets et espaces.</summary>
-    public static bool InviteCodeMatches(string? expected, string? typed)
-    {
-        var code = SyncService.NormalizeCode(expected);
-        return code.Length > 0 && code == SyncService.NormalizeCode(typed);
-    }
-
-    /// <summary>Code d'invitation actuel (null s'il n'a pas encore été initialisé).</summary>
-    public static Task<string?> ReadInviteCodeAsync(ApplicationDbContext db) =>
-        db.SiteSettings.Where(s => s.Key == SiteSetting.InviteCodeKey).Select(s => s.Value).FirstOrDefaultAsync();
-
     public async Task<bool> IsAdminAsync(string userId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
@@ -111,30 +81,6 @@ public sealed class AdminService(IDbContextFactory<ApplicationDbContext> dbFacto
 
     internal static Task<bool> IsAdminAsync(ApplicationDbContext db, string userId) =>
         db.UserRoles.AnyAsync(r => r.UserId == userId && r.RoleId == SiteRoles.AdminId);
-
-    /// <summary>Code d'invitation, pour un administrateur (null sinon).</summary>
-    public async Task<string?> InviteCodeAsync(string callerId)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync();
-        return await IsAdminAsync(db, callerId) ? await ReadInviteCodeAsync(db) : null;
-    }
-
-    /// <summary>Tire un nouveau code d'invitation : l'ancien ne permet plus de s'inscrire.</summary>
-    public async Task<AdminResult> RegenerateInviteCodeAsync(string callerId)
-    {
-        await using var db = await dbFactory.CreateDbContextAsync();
-        if (!await IsAdminAsync(db, callerId))
-            return new(false, NotAdminMessage);
-        var code = NewInviteCode();
-        var changed = await db.SiteSettings.Where(s => s.Key == SiteSetting.InviteCodeKey)
-            .ExecuteUpdateAsync(u => u.SetProperty(s => s.Value, code).SetProperty(s => s.UpdatedAt, DateTime.UtcNow));
-        if (changed == 0)
-            db.SiteSettings.Add(new SiteSetting { Key = SiteSetting.InviteCodeKey, Value = code, UpdatedAt = DateTime.UtcNow });
-        await db.SaveChangesAsync();
-        if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Compte {User} : nouveau code d'invitation.", callerId);
-        return new(true, $"Nouveau code d'invitation : {code}. L'ancien ne marche plus.");
-    }
 
     /// <summary>Comptes du site, par pseudo (ceux sans pseudo à la fin), pour un administrateur (liste vide sinon).</summary>
     public async Task<List<AdminAccount>> ListAccountsAsync(string callerId)

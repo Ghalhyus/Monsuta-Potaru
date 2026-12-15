@@ -6,7 +6,7 @@ using MonsutaPotaru.Services;
 
 namespace MonsutaPotaru.Tests;
 
-/// <summary>Administration : code d'invitation en base, premier administrateur, rôles (garde-fous), liste des comptes.</summary>
+/// <summary>Administration : premier administrateur, rôles (garde-fous), liste des comptes (codes d'invitation : InviteServiceTests).</summary>
 public sealed class AdminServiceTests : IDisposable
 {
     private readonly TestDatabase _db = new();
@@ -27,8 +27,8 @@ public sealed class AdminServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private static IConfiguration Config(string? invite = null, string? admin = null) => new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?> { ["Bank:InviteCode"] = invite, ["Bank:AdminPseudo"] = admin }).Build();
+    private static IConfiguration Config(string? admin = null) => new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["Bank:AdminPseudo"] = admin }).Build();
 
     private async Task Initialize(IConfiguration config)
     {
@@ -43,53 +43,32 @@ public sealed class AdminServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Initialize_TakesTheConfiguredInviteCode_ThenKeepsTheOneInTheDatabase()
+    public async Task Initialize_NamesTheConfiguredAdmin_OnlyWhenThereIsNone()
     {
-        await Initialize(Config(invite: " pokeamis ", admin: "SACHA"));
-        Assert.Equal("pokeamis", await _admin.InviteCodeAsync("sacha"));
+        await Initialize(Config(admin: "SACHA"));
         Assert.Equal([SiteRoles.AdminId], await RolesOf("sacha")); // majuscules indifférentes
 
-        await Initialize(Config(invite: "autre", admin: "Ondine")); // redémarrage avec d'autres réglages
-        Assert.Equal("pokeamis", await _admin.InviteCodeAsync("sacha"));
+        await Initialize(Config(admin: "Ondine")); // redémarrage avec un autre réglage
         Assert.Equal([SiteRoles.StandardId], await RolesOf("ondine")); // il y a déjà un administrateur
     }
 
     [Fact]
-    public async Task Initialize_WithoutConfiguration_DrawsAnInviteCode_AndNamesNoAdmin()
+    public async Task Initialize_WithoutConfiguration_NamesNoAdmin()
     {
         await Initialize(Config());
         await using var db = _db.NewContext();
-        Assert.Matches("^[A-Z2-9]{4}-[A-Z2-9]{4}$", await AdminService.ReadInviteCodeAsync(db));
         Assert.False(await db.UserRoles.AnyAsync(r => r.RoleId == SiteRoles.AdminId));
 
         await Initialize(Config(admin: "Inconnu")); // aucun compte de ce pseudo : rien
         Assert.False(await db.UserRoles.AnyAsync(r => r.RoleId == SiteRoles.AdminId));
     }
 
-    [Theory]
-    [InlineData("ABCD-EFGH", "abcd efgh", true)]
-    [InlineData("ABCD-EFGH", "ABCDEFGH", true)]
-    [InlineData("pokeamis", "PokeAmis", true)]
-    [InlineData("ABCD-EFGH", "ABCD-EFGJ", false)]
-    [InlineData("", "", false)]
-    [InlineData(null, "", false)]
-    public void InviteCodeMatches(string? expected, string typed, bool matches) =>
-        Assert.Equal(matches, AdminService.InviteCodeMatches(expected, typed));
-
     [Fact]
-    public async Task OnlyAnAdmin_SeesAndRegeneratesTheInviteCode()
+    public async Task OnlyAnAdmin_ListsTheAccounts()
     {
-        await Initialize(Config(invite: "pokeamis", admin: "Sacha"));
-
-        Assert.Null(await _admin.InviteCodeAsync("ondine"));
-        Assert.Equal(AdminService.NotAdminMessage, (await _admin.RegenerateInviteCodeAsync("ondine")).Message);
+        await Initialize(Config(admin: "Sacha"));
         Assert.Empty(await _admin.ListAccountsAsync("ondine"));
-
-        var regenerated = await _admin.RegenerateInviteCodeAsync("sacha");
-        Assert.True(regenerated.Ok, regenerated.Message);
-        var code = await _admin.InviteCodeAsync("sacha");
-        Assert.Matches("^[A-Z2-9]{4}-[A-Z2-9]{4}$", code);
-        Assert.Contains(code!, regenerated.Message);
+        Assert.Equal(4, (await _admin.ListAccountsAsync("sacha")).Count);
     }
 
     [Fact]

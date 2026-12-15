@@ -31,6 +31,7 @@ public abstract class PageTestContext : BunitContext
         Services.AddLogging();
         Services.AddSingleton<PokemonInfo>();
         Services.AddScoped<AdminService>();
+        Services.AddScoped<InviteService>();
         Services.AddSingleton<MenuRightsService>();
         Services.AddScoped<PreferencesService>();
         Services.AddSingleton<DebugMode>();

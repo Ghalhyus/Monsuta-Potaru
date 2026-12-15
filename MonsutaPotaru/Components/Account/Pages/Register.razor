@@ -61,7 +61,10 @@
                 <div class="form-floating mb-3">
                     <InputText @bind-Value="Input.InviteCode" id="Input.InviteCode" class="form-control" autocomplete="off" aria-required="true" placeholder="code" />
                     <label for="Input.InviteCode">Code d'invitation</label>
-                    <HelpTip Class="help-tip-field" Label="Aide : code d'invitation">Le code fourni par l'administrateur du site.</HelpTip>
+                    <HelpTip Class="help-tip-field" Label="Aide : code d'invitation">
+                        <p>Le code que l'administrateur du site t'a donné.</p>
+                        <p>Il ne sert qu'une fois, pendant @InviteService.ValidDays jours.</p>
+                    </HelpTip>
                     <ValidationMessage For="() => Input.InviteCode" class="text-danger" />
                 </div>
                 <button type="submit" class="w-100 btn btn-lg btn-primary">S'inscrire</button>
@@ -82,7 +85,11 @@
     [SupplyParameterFromQuery]
     private string? ReturnUrl { get; set; }
 
-    protected override void OnInitialized() => Input ??= new();
+    /// <summary>Code du lien d'invitation (« Copier le lien » de l'administration) : le champ arrive déjà rempli.</summary>
+    [SupplyParameterFromQuery(Name = "code")]
+    private string? CodeFromLink { get; set; }
+
+    protected override void OnInitialized() => Input ??= new() { InviteCode = CodeFromLink?.Trim() ?? "" };
 
     public async Task RegisterUser(EditContext editContext)
     {

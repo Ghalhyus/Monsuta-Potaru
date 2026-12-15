@@ -6,7 +6,8 @@
   --ConnectionStrings:DefaultConnection="DataSource=<tmp>/test.db;Cache=Shared" --Bank:BackupPath=<tmp>/backups --Bank:KeysPath=<tmp>/keys`.
   Le `.claude/launch.json` correspondant est temporaire (dossier ignoré par Git) : le supprimer après les tests.
 - **Compte de test** : inscription par un script dans la page, qui génère lui-même un mot de passe jetable (l'inscription
-  connecte : le mot de passe n'a jamais à être écrit ni relu). Code d'invitation `pokeamis` sur une base neuve ;
+  connecte : le mot de passe n'a jamais à être écrit ni relu). Base neuve : `--Bank:InviteCode=pokeamis` donne un
+  premier code à usage unique ; les comptes suivants avec un code créé dans « Administration » (lien « Copier le lien ») ;
   administrateur : `--Bank:AdminPseudo=<pseudo>`. Envoyer un formulaire par `fetch` (`FormData` du formulaire) ; après une
   connexion réussie, recharger la page (jeton antiforgery lié à l'ancien compte : 400).
 - **Envoi d'un `.sav`** : servir le dossier avec un petit serveur HTTP local qui autorise CORS, appelé par

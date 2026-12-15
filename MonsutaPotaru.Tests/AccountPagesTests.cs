@@ -173,17 +173,34 @@ public sealed class AccountPagesTests : PageTestContext
     // ---------- Administration ----------
 
     [Fact]
-    public async Task Admin_InviteCodeDebugModeAndRoles()
+    public async Task Admin_InviteCodesDebugModeAndRoles()
     {
         MakeAdmin("sacha");
         await AdminService.InitializeAsync(Db.NewContext(), Db.Config, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
         var cut = Render<Admin>();
-        cut.WaitForText("Code d'invitation");
-        await cut.Click("Régénérer");
-        await cut.Click("Annuler");
-        await cut.Click("Régénérer");
-        await cut.Click("Tirer un nouveau code");
-        cut.WaitForAssertion(() => Assert.Contains("alert-success", cut.Markup));
+        cut.WaitForText("Codes d'invitation");
+        cut.WaitForText("Aucun code pour l'instant.");
+
+        // Un clic : un code à donner à quelqu'un.
+        await cut.Click("Créer un code");
+        cut.WaitForText("valable 7 jours : donne-le à la personne que tu invites.");
+        var code = cut.Find(".admin-invite .font-monospace").TextContent;
+        Assert.Matches("^[A-Z2-9]{4}-[A-Z2-9]{4}$", code);
+        Assert.Contains("Libre jusqu'au", cut.Find(".admin-invite").TextContent);
+
+        // Lien d'inscription, code déjà rempli ; sans presse-papiers, le lien reste affiché pour une copie à la main.
+        JSInterop.SetupVoid("navigator.clipboard.writeText", _ => true).SetVoidResult();
+        await cut.Click("Copier le lien");
+        var link = $"http://localhost/Account/Register?code={code}";
+        Assert.Equal(link, JSInterop.Invocations.Last(i => i.Identifier == "navigator.clipboard.writeText").Arguments[0]);
+        cut.WaitForText("Lien copié : envoie-le à la personne que tu invites.");
+        Assert.Equal(link, cut.Find("#admin-invite-link").TextContent);
+
+        await cut.Click("Révoquer");
+        cut.WaitForText("Code révoqué : il ne permet plus de s'inscrire.");
+        Assert.Contains("Révoqué", cut.Find(".admin-invite").TextContent);
+        Assert.Empty(cut.FindAll(".admin-invite button"));
+
         await cut.Click("Activer");
         cut.WaitForText("Mode debug activé");
         await cut.Click("Désactiver");
@@ -202,7 +219,7 @@ public sealed class AccountPagesTests : PageTestContext
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("administration");
         var cut = Render<Admin>();
-        cut.WaitForText("Code d'invitation");
+        cut.WaitForText("Codes d'invitation");
 
         await cut.Click("Sauvegardes");
         cut.WaitForText("Sauvegardes stockées");
@@ -225,8 +242,21 @@ public sealed class AccountPagesTests : PageTestContext
     public void Admin_NotAnAdministrator_SeesNothing()
     {
         var cut = Render<Admin>();
-        cut.WaitForAssertion(() => Assert.DoesNotContain("Code d'invitation :", cut.Text()));
+        cut.WaitForText(AdminService.NotAdminMessage);
+        Assert.DoesNotContain("Codes d'invitation", cut.Text());
         Assert.Empty(cut.FindAll("[role=tab]"));
+    }
+
+    [Fact]
+    public async Task Admin_InviteLink_ShownForAManualCopy_WhenTheClipboardIsBlocked()
+    {
+        MakeAdmin("sacha");
+        await Services.GetRequiredService<InviteService>().CreateAsync("sacha");
+        JSInterop.SetupVoid("navigator.clipboard.writeText", _ => true).SetException(new Microsoft.JSInterop.JSException("refusé"));
+        var cut = Render<Admin>();
+        await cut.Click("Copier le lien");
+        cut.WaitForText("Copie impossible : sélectionne le lien ci-dessous et copie-le à la main.");
+        Assert.StartsWith("http://localhost/Account/Register?code=", cut.Find("#admin-invite-link").TextContent);
     }
 
     [Fact]
@@ -237,13 +267,13 @@ public sealed class AccountPagesTests : PageTestContext
         var navigation = Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo("administration");
         var cut = Render<Admin>();
-        cut.WaitForText("Code d'invitation");
+        cut.WaitForText("Codes d'invitation");
         Assert.Empty(cut.FindAll(".chess-balance-big"));
 
         await cut.Click("Échecs");
         cut.WaitForText("Rois menacés");
         Assert.EndsWith("administration?onglet=echecs", navigation.Uri);
-        Assert.DoesNotContain("Code d'invitation", cut.Text());
+        Assert.DoesNotContain("Codes d'invitation", cut.Text());
 
         // Synthèse : 7 × 7 parts et la moyenne, celles de ChessBalance
         var psy = ChessTeams.Find("psy")!;
@@ -276,7 +306,7 @@ public sealed class AccountPagesTests : PageTestContext
         Assert.NotNull(cut.Find("#equipe-sol"));
 
         await cut.Click("Général");
-        cut.WaitForText("Code d'invitation");
+        cut.WaitForText("Codes d'invitation");
         Assert.EndsWith("administration", navigation.Uri);
     }
 

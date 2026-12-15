@@ -103,6 +103,28 @@ public sealed class MigrationsTests : IDisposable
     }
 
     /// <summary>
+    /// <c>InviteCodes</c> : l'ancien code commun (SiteSettings) ne permet plus de s'inscrire, les autres réglages restent ;
+    /// le retour enlève la table.
+    /// </summary>
+    [Fact]
+    public async Task InviteCodes_RemovesTheSharedCode_AndKeepsTheOtherSettings()
+    {
+        const string before = "20261211180145_PokemonOrigins"; // juste avant InviteCodes
+        using var db = NewContext();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(before);
+        await db.Database.ExecuteSqlRawAsync("INSERT INTO SiteSettings (Key, Value, UpdatedAt) VALUES ('InviteCode', 'pokeamis', '2026-12-01'), ('MenuRights', 'x', '2026-12-01')");
+
+        await migrator.MigrateAsync();
+        Assert.Equal(["MenuRights"], await db.SiteSettings.Select(s => s.Key).ToListAsync());
+        db.InviteCodes.Add(new InviteCode { Code = "ABCDEFGH", CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+
+        await migrator.MigrateAsync(before); // et retour
+        Assert.Equal(0, await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM sqlite_master WHERE name = 'InviteCodes'").SingleAsync());
+    }
+
+    /// <summary>
     /// Les migrations décrivent tout le modèle (une migration écrite à la main, sans <c>dotnet ef</c>, ne doit rien
     /// oublier) ; la dernière, <c>ChessCaptures</c>, garde les parties déjà enregistrées, à 0 pièce prise.
     /// </summary>

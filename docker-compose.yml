@@ -16,7 +16,8 @@ services:
     restart: unless-stopped
     logging: *journaux
     environment:
-      # Code d'invitation de départ : gardé en base au premier démarrage, puis géré depuis la page « Administration ».
+      # Premier code d'invitation (serveur neuf, un seul usage, pour le premier administrateur) ; ensuite, un code par
+      # personne depuis la page « Administration ».
       - Bank__InviteCode=${INVITE_CODE:?INVITE_CODE manquant dans .env}
       # Pseudo du premier administrateur (tant que le site n'en a aucun).
       - Bank__AdminPseudo=${ADMIN_PSEUDO:-}

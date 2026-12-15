@@ -3,13 +3,12 @@ using Microsoft.AspNetCore.Identity;
 namespace MonsutaPotaru.Data;
 
 /// <summary>
-/// Réglage du site modifiable depuis la page « Administration » (le code d'invitation : <see cref="InviteCodeKey"/>),
-/// gardé en base plutôt que dans la configuration du serveur.
+/// Réglage du site modifiable depuis la page « Administration » (droits des menus…), gardé en base plutôt que dans la
+/// configuration du serveur. L'ancien code d'invitation commun (clé « InviteCode ») a laissé la place aux codes à usage
+/// unique (<see cref="InviteCode"/>, migration InviteCodes).
 /// </summary>
 public class SiteSetting
 {
-    public const string InviteCodeKey = "InviteCode";
-
     public string Key { get; set; } = "";
     public string Value { get; set; } = "";
     public DateTime UpdatedAt { get; set; }

@@ -19,7 +19,7 @@ public enum PasswordCheck { Ok, Wrong, LockedOut }
 /// (« @ », interdit dans un pseudo) : le site lui demande d'en choisir un (<see cref="HasPseudo"/>).
 /// </summary>
 public sealed class AccountService(UserManager<ApplicationUser> userManager, IDbContextFactory<ApplicationDbContext> dbFactory,
-    IConfiguration configuration, ILogger<AccountService> logger, AccountLimiter limiter, IWebHostEnvironment env)
+    IConfiguration configuration, ILogger<AccountService> logger, AccountLimiter limiter, IWebHostEnvironment env, InviteService invites)
 {
     public const int PseudoMinLength = 3;
     public const int PseudoMaxLength = 20;
@@ -105,23 +105,26 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         var value => $"bloc {value >> 7}",
     };
 
-    /// <summary>Crée un compte (rôle Standard), si le code d'invitation est le bon (en base : page « Administration »).</summary>
+    /// <summary>
+    /// Crée un compte (rôle Standard) avec un code d'invitation à usage unique (<see cref="InviteService"/>) : le code est
+    /// réservé, puis relié au compte ; rendu si la création échoue (pseudo pris, mot de passe refusé…).
+    /// </summary>
     public async Task<AccountResult> RegisterAsync(string pseudo, string email, string password, string inviteCode)
     {
-        await using (var db = await dbFactory.CreateDbContextAsync())
-        {
-            if (!AdminService.InviteCodeMatches(await AdminService.ReadInviteCodeAsync(db), inviteCode))
-                return new(false, "Code d'invitation invalide.");
-        }
-
         pseudo = NormalizePseudo(pseudo);
         if (CheckPseudo(pseudo) is { } error)
             return new(false, error);
+        if (await invites.ReserveAsync(inviteCode) is not { } invite)
+            return new(false, InviteService.InvalidCodeMessage);
 
         var user = new ApplicationUser { UserName = pseudo, Email = email.Trim() };
         var result = await userManager.CreateAsync(user, password);
         if (!result.Succeeded)
+        {
+            await invites.ReleaseAsync(invite);
             return new(false, Describe(result));
+        }
+        await invites.AssignAsync(invite, user.Id);
         result = await userManager.AddToRoleAsync(user, SiteRoles.Standard);
         if (!result.Succeeded) // le compte existe : il recevra son rôle d'un administrateur
             logger.LogError("Compte {User} créé sans rôle : {Errors}", user.Id, Describe(result));

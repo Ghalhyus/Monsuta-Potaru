@@ -1,0 +1,134 @@
+@using MonsutaPotaru.Services
+@inject InviteService Invites
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@* Bloc « Codes d'invitation » de l'administration, onglet « Général » : un code à usage unique créé en un clic, à donner à
+   quelqu'un, valable InviteService.ValidDays jours ; lien d'inscription à copier (code déjà rempli), révocation d'un code
+   libre. InviteService revérifie le rôle à chaque action. *@
+
+<Block Title="Codes d'invitation" Id="admin-invites">
+    <Help>
+        <p>Crée un code et donne-le à la personne que tu invites.</p>
+        <p>Il ne sert qu'à une inscription, pendant @InviteService.ValidDays jours.</p>
+        <p>Tu peux aussi lui envoyer le lien : le code est déjà rempli sur la page d'inscription.</p>
+        <p>Un code pas encore utilisé peut être révoqué.</p>
+        <p>Le code d'un compte supprimé disparaît avec lui.</p>
+    </Help>
+    <ChildContent>
+    <button class="btn btn-primary mb-3" id="admin-invite-create" @onclick="Create" disabled="@busy">Créer un code</button>
+
+    @if (message is not null)
+    {
+        <div class="alert @(messageIsError ? "alert-danger" : "alert-success") small" role="alert">@message</div>
+    }
+    @if (copied is not null)
+    {
+        <p class="small text-break">Lien : <span class="font-monospace" id="admin-invite-link">@copied</span></p>
+    }
+
+    @if (codes.Count == 0)
+    {
+        <p class="text-muted mb-0">Aucun code pour l'instant.</p>
+    }
+    else
+    {
+        <div class="list-group">
+            @foreach (var invite in codes)
+            {
+                @CodeRow(invite)
+            }
+        </div>
+    }
+    </ChildContent>
+</Block>
+
+@code {
+    [Parameter, EditorRequired] public string UserId { get; set; } = "";
+
+    private List<InviteCodeView> codes = [];
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+    private string? copied; // dernier lien copié, affiché pour une copie à la main
+
+    private RenderFragment CodeRow(InviteCodeView invite) =>
+        @<div class="list-group-item d-flex flex-wrap align-items-center gap-2 admin-invite">
+            <span class="font-monospace fw-bold">@invite.Code</span>
+            <span class="badge @BadgeOf(invite.State)">@StateText(invite)</span>
+            @if (invite.State == InviteState.Free)
+            {
+                @FreeActions(invite)
+            }
+        </div>;
+
+    private RenderFragment FreeActions(InviteCodeView invite) =>
+        @<div class="d-flex gap-2 ms-auto">
+            <button class="btn btn-sm btn-outline-primary" @onclick="() => CopyLink(invite)">Copier le lien</button>
+            <button class="btn btn-sm btn-outline-danger" @onclick="() => Revoke(invite)" disabled="@busy">Révoquer</button>
+        </div>;
+
+    private static string BadgeOf(InviteState state) => state switch
+    {
+        InviteState.Free => "text-bg-success",
+        InviteState.Used => "text-bg-primary",
+        _ => "text-bg-secondary",
+    };
+
+    /// <summary>État du code en clair (dates à l'heure du serveur, comme le reste du site).</summary>
+    public static string StateText(InviteCodeView invite) => invite.State switch
+    {
+        InviteState.Free when invite.ExpiresAt is { } end => $"Libre jusqu'au {end.ToLocalTime():dd/MM/yyyy 'à' HH:mm}",
+        InviteState.Free => "Libre, sans limite de temps",
+        InviteState.Used when invite.UsedBy is null => "Inscription en cours",
+        InviteState.Used => $"Utilisé par {invite.UsedBy} le {invite.UsedAt!.Value.ToLocalTime():dd/MM/yyyy}",
+        InviteState.Revoked => "Révoqué",
+        _ => "Expiré",
+    };
+
+    /// <summary>Lien d'inscription avec le code déjà rempli (Register.razor, paramètre « code »).</summary>
+    private string LinkOf(InviteCodeView invite) => Navigation.ToAbsoluteUri($"Account/Register?code={Uri.EscapeDataString(invite.Code)}").ToString();
+
+    protected override Task OnParametersSetAsync() => Reload();
+
+    private async Task Reload() => codes = await Invites.ListAsync(UserId);
+
+    private Task Create() =>
+        Run(async () => Show(await Invites.CreateAsync(UserId)));
+
+    private Task Revoke(InviteCodeView invite) => Run(async () => Show(await Invites.RevokeAsync(UserId, invite.Id)));
+
+    private async Task CopyLink(InviteCodeView invite)
+    {
+        copied = LinkOf(invite);
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", copied);
+            Show(new(true, "Lien copié : envoie-le à la personne que tu invites."));
+        }
+        catch (JSException)
+        {
+            Show(new(false, "Copie impossible : sélectionne le lien ci-dessous et copie-le à la main."));
+        }
+    }
+
+    private async Task Run(Func<Task> action)
+    {
+        busy = true;
+        copied = null;
+        try
+        {
+            await action();
+            await Reload();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void Show(AdminResult result)
+    {
+        message = result.Message;
+        messageIsError = !result.Ok;
+    }
+}
