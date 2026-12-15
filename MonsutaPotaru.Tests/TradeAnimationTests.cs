@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.Extensions.DependencyInjection;
 using MonsutaPotaru.Components.Shared;
 using MonsutaPotaru.Services;
 
@@ -6,7 +7,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Animation d'échange (<see cref="TradeAnimation"/>) : textes de chaque moment, œufs, évolutions, et ce que fait la page
-/// avec wwwroot/js/echange.js (lancement, son coupé, fin, arrêt), musiques données seulement si leur fichier est là
+/// avec wwwroot/js/echange.js (lancement, fin, arrêt), bouton du son (<see cref="SoundControl"/>, réglage de tout le site), musiques données seulement si leur fichier est là
 /// (<see cref="TradeSounds"/>). Le déroulé lui-même est vérifié dans le navigateur.
 /// </summary>
 public sealed class TradeAnimationTests : PageTestContext
@@ -93,21 +94,26 @@ public sealed class TradeAnimationTests : PageTestContext
     public async Task Module_PlaysTheShow_MutesTheSound_EndsAndStops()
     {
         var root = WebRootWith(TradeSounds.TradeFile, TradeSounds.EvolutionFile, TradeSounds.CongratulationsFile);
+        Assert.True((await Services.GetRequiredService<PreferencesService>().SetSoundAsync("sacha", 60, false)).Ok);
         var module = JSInterop.SetupModule("./js/echange.js");
-        module.Setup<bool>("muted").SetResult(true); // son coupé lors d'un précédent échange
         module.SetupVoid("play", _ => true).SetVoidResult();
-        module.SetupVoid("setMuted", _ => true).SetVoidResult();
         module.SetupVoid("stop", _ => true).SetVoidResult();
+        var sound = JSInterop.SetupModule("./js/son.js");
+        sound.Setup<bool>("takeOldTradeMuted").SetResult(false);
+        sound.SetupVoid("setSound", _ => true).SetVoidResult();
         var closed = false;
         var cut = Render<TradeAnimation>(p => p
             .Add(a => a.Show, new TradeShow("Ondine", Kadabra with { EvolvedSpecies = null, EvolvedSpriteUrl = null }, Egg))
             .Add(a => a.OnClosed, () => closed = true));
 
         cut.WaitForAssertion(() => Assert.Single(module.VerifyInvoke("play").Arguments.Skip(1)));
-        Assert.Equal("Remettre le son", cut.Find(".trade-show-controls button").GetAttribute("aria-label"));
-        await cut.Find(".trade-show-controls button").ClickAsync(new());
-        Assert.False((bool?)module.VerifyInvoke("setMuted").Arguments[1]);
-        Assert.Equal("Couper le son", cut.Find(".trade-show-controls button").GetAttribute("aria-label"));
+        // Le bouton du son du site, au réglage du compte : couper le son pendant l'animation le coupe partout
+        Assert.Equal("60 %", cut.Find(".trade-show-controls .sound-control-value").TextContent);
+        await cut.Find(".trade-show-controls .sound-control-button").ClickAsync(new());
+        Assert.Equal("Remettre le son", cut.Find(".trade-show-controls .sound-control-button").GetAttribute("aria-label"));
+        var applied = sound.Invocations["setSound"][^1].Arguments;
+        Assert.Equal((60, true), ((int)applied[0]!, (bool)applied[1]!));
+        Assert.True((await Services.GetRequiredService<PreferencesService>().SortsAsync("sacha")).SoundMuted);
 
         await cut.InvokeAsync(cut.Instance.Ended); // fin du déroulé (echange.js)
         await cut.Click("Continuer");

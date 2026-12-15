@@ -236,8 +236,8 @@ public static class SiteSorts
 /// (<see cref="Battle"/>) et son mode agrandi (<see cref="BattleEnlarged"/>), et l'affichage des étapes d'une complétion
 /// (<see cref="CompletionView"/>), et les Pokémon au repos des échecs (<see cref="ChessIdle"/>) et leur contraste élevé
 /// (<see cref="ChessContrast"/>), et le mode compact des vues générales des living dex (<see cref="LivingDexCompact"/>) et
-/// des complétions (<see cref="CompletionCompact"/>). Rangés en JSON dans <see cref="ApplicationUser.SortPreferences"/>, avec les noms de l'adresse :
-/// <c>{"inventaire":{"ct":{"tri":"nom"}},"collection":{"tri":"nom","ordre":"desc"},"completionLieux":{"tri":"completion"},"rubans":{"tri":"completion"},"combat":"cote","combatAgrandi":true,"completionVue":"grille","echecsRepos":false,"echecsContraste":true,"livingdexCompact":true,"completionCompact":true}</c>.
+/// des complétions (<see cref="CompletionCompact"/>), et le son du site (<see cref="SoundVolume"/>, <see cref="SoundMuted"/>). Rangés en JSON dans <see cref="ApplicationUser.SortPreferences"/>, avec les noms de l'adresse :
+/// <c>{"inventaire":{"ct":{"tri":"nom"}},"collection":{"tri":"nom","ordre":"desc"},"completionLieux":{"tri":"completion"},"rubans":{"tri":"completion"},"combat":"cote","combatAgrandi":true,"completionVue":"grille","echecsRepos":false,"echecsContraste":true,"livingdexCompact":true,"completionCompact":true,"sonVolume":80,"sonCoupe":true}</c>.
 /// </summary>
 public sealed record SortPreferences
 {
@@ -279,6 +279,21 @@ public sealed record SortPreferences
     /// <summary>Vue générale des complétions en mode compact : cartes sans le nom du fichier ni le détail des sections.</summary>
     public bool CompletionCompact { get; init; }
 
+    /// <summary>Volume par défaut des sons du site (cris, musiques), en pour cent : celui d'avant le réglage.</summary>
+    public const int DefaultSoundVolume = 50;
+
+    /// <summary>
+    /// Volume des sons du site (cris des Pokémon, musique de l'échange), de 0 à 100 % : bouton du son des pages qui en
+    /// jouent, ou « Préférences ».
+    /// </summary>
+    public int SoundVolume { get; init; } = DefaultSoundVolume;
+
+    /// <summary>Son coupé (le volume est gardé pour le moment où le joueur le remet).</summary>
+    public bool SoundMuted { get; init; }
+
+    /// <summary>Un volume de 0 à 100 % ?</summary>
+    public static bool IsSoundVolume(int volume) => volume is >= 0 and <= 100;
+
     public ItemSort InventoryFor(ItemCategory category) => Inventory.GetValueOrDefault(category);
 
     private static readonly JsonSerializerOptions Json = new()
@@ -302,6 +317,8 @@ public sealed record SortPreferences
         public bool? EchecsContraste { get; set; }
         public bool? LivingdexCompact { get; set; }
         public bool? CompletionCompact { get; set; }
+        public int? SonVolume { get; set; }
+        public bool? SonCoupe { get; set; }
     }
 
     private sealed class StoredSort
@@ -332,11 +349,13 @@ public sealed record SortPreferences
             EchecsContraste = ChessContrast ? true : null,
             LivingdexCompact = LivingDexCompact ? true : null,
             CompletionCompact = CompletionCompact ? true : null,
+            SonVolume = SoundVolume == DefaultSoundVolume ? null : SoundVolume,
+            SonCoupe = SoundMuted ? true : null,
         };
         return stored.Inventaire is null && stored.Collection is null && stored.Livingdex is null && stored.Completion is null
             && stored.CompletionLieux is null && stored.Rubans is null && stored.Combat is null && stored.CombatAgrandi is null && stored.CompletionVue is null
             && stored.EchecsRepos is null && stored.EchecsContraste is null && stored.LivingdexCompact is null
-            && stored.CompletionCompact is null
+            && stored.CompletionCompact is null && stored.SonVolume is null && stored.SonCoupe is null
             ? null
             : JsonSerializer.Serialize(stored, Json);
     }
@@ -377,6 +396,8 @@ public sealed record SortPreferences
             ChessContrast = stored.EchecsContraste == true,
             LivingDexCompact = stored.LivingdexCompact == true,
             CompletionCompact = stored.CompletionCompact == true,
+            SoundVolume = stored.SonVolume is { } volume && IsSoundVolume(volume) ? volume : DefaultSoundVolume,
+            SoundMuted = stored.SonCoupe == true,
         };
     }
 }
@@ -384,7 +405,7 @@ public sealed record SortPreferences
 /// <summary>
 /// Lecture et enregistrement des préférences d'un compte : les tris par défaut, la disposition des écrans d'un combat,
 /// l'affichage des étapes d'une complétion, les Pokémon au repos des échecs et leur contraste élevé, le mode compact des
-/// vues générales des living dex et des complétions.
+/// vues générales des living dex et des complétions, le son du site.
 /// </summary>
 public sealed class PreferencesService(IDbContextFactory<ApplicationDbContext> dbFactory)
 {
@@ -458,6 +479,20 @@ public sealed class PreferencesService(IDbContextFactory<ApplicationDbContext> d
         if (!result.Ok)
             return result;
         return new(true, compact ? "Complétions en mode compact." : "Complétions en affichage complet.");
+    }
+
+    /// <summary>
+    /// Son du site (volume de 0 à 100 %, coupé ou non), choisi par le bouton du son d'une page ou dans les préférences ;
+    /// le reste ne change pas. Le volume vient du navigateur (curseur) : un volume hors de 0 à 100 est refusé.
+    /// </summary>
+    public async Task<AccountResult> SetSoundAsync(string userId, int volume, bool muted)
+    {
+        if (!SortPreferences.IsSoundVolume(volume))
+            return new(false, "Le volume va de 0 à 100 %.");
+        var result = await SetSortsAsync(userId, await SortsAsync(userId) with { SoundVolume = volume, SoundMuted = muted });
+        if (!result.Ok)
+            return result;
+        return new(true, muted ? "Son coupé." : $"Volume du son : {volume} %.");
     }
 
     /// <summary>Mode agrandi des écrans d'un combat, choisi sur la page du combat ; le reste ne change pas.</summary>

@@ -12,7 +12,8 @@ simulé, deux joueurs sur la même page pour les échanges et les combats) ; le 
 (`SiteFactory`, WebApplicationFactory : base, copies et clés dans un dossier temporaire, jamais `Data/app.db`) pour
 l'inscription, la connexion, les pages du compte (formulaires envoyés au serveur), le rendu serveur de chaque page et
 l'API de la 3DS. Couverture mesurée par SonarCloud (lignes et conditions) : environ 88 %, objectif 70 % (voir « Mise en ligne et CI/CD »).
-Le modèle du parc en JavaScript (`wwwroot/js/parc-modele.js` : carte, chemins, hasard, caractère, humeur) a ses tests
+Le modèle du parc en JavaScript (`wwwroot/js/parc-modele.js` : carte, chemins, hasard, caractère, humeur) et le réglage
+du son (`wwwroot/js/son.js`) ont leurs tests
 Node (`MonsutaPotaru.Tests/js/*.test.mjs`, `node --test`), lancés par `ParcJsTests` : `dotnet test` les passe aussi
 (Node.js 22.12 ou plus).
 

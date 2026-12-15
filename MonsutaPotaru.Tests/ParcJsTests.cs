@@ -5,8 +5,8 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Tests JavaScript du parc (<c>MonsutaPotaru.Tests/js/*.test.mjs</c>, sur <c>wwwroot/js/parc-modele.js</c> : cartes, chemins,
-/// hasard, caractère, humeur), lancés par Node (<c>node --test</c>) pour que <c>dotnet test</c> les passe aussi, sur le PC
-/// comme en CI. La couverture du module est écrite au format LCOV (<see cref="LcovFile"/>), lue par SonarCloud.
+/// hasard, caractère, humeur ; et <c>wwwroot/js/son.js</c> : réglage du son du site), lancés par Node (<c>node --test</c>) pour que <c>dotnet test</c> les passe aussi, sur le PC
+/// comme en CI. La couverture des modules est écrite au format LCOV (<see cref="LcovFile"/>), lue par SonarCloud.
 /// </summary>
 public sealed class ParcJsTests
 {
@@ -17,6 +17,7 @@ public sealed class ParcJsTests
     internal const string LcovFile = "MonsutaPotaru.Tests/TestResults/parc-js.lcov";
 
     private const string Module = "MonsutaPotaru/wwwroot/js/parc-modele.js";
+    private const string SoundModule = "MonsutaPotaru/wwwroot/js/son.js";
     private const string Tests = "MonsutaPotaru.Tests/js/*.test.mjs";
 
     [Fact]
@@ -29,12 +30,14 @@ public sealed class ParcJsTests
 
         Directory.CreateDirectory(Path.Combine(root, Path.GetDirectoryName(LcovFile)!));
         var run = Run(root, TimeSpan.FromMinutes(2),
-            "--test", "--experimental-test-coverage", $"--test-coverage-include={Module}",
+            "--test", "--experimental-test-coverage", $"--test-coverage-include={Module}", $"--test-coverage-include={SoundModule}",
             "--test-reporter=spec", "--test-reporter-destination=stdout",
             "--test-reporter=lcov", $"--test-reporter-destination={LcovFile}",
             Tests);
         Assert.True(run.ExitCode == 0, $"Tests JavaScript du parc en échec (node --test {Tests}) :\n{run.Output}");
-        Assert.Contains("parc-modele.js", File.ReadAllText(Path.Combine(root, LcovFile)));
+        var lcov = File.ReadAllText(Path.Combine(root, LcovFile));
+        Assert.Contains("parc-modele.js", lcov);
+        Assert.Contains("son.js", lcov);
     }
 
     /// <summary>Lance Node dans <paramref name="folder"/> ; rend son code de sortie et tout ce qu'il a écrit (sortie et erreurs).</summary>

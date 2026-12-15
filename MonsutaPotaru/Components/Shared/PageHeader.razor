@@ -1,7 +1,7 @@
 @* En-tête d'une page : titre (h1, cible du focus après une navigation), nombre en pastille, aide en infobulle (« ? »),
    description et boutons d'action dessous (jamais collés à droite, sauf Aside : le journal de l'inventaire). Thèmes
    Classique et Pokédex : le titre et sa description comme avant. Thème Ardoise : un bandeau blanc, l'icône de la page dans un carré orange
-   (wwwroot/themes/ardoise.css). *@
+   (wwwroot/themes/ardoise.css). Sound : le bouton du son (SoundControl) à côté du titre, sur les pages qui jouent du son. *@
 
 <header class="page-header @(Small ? "page-header-small" : "")">
     @if (Icon is not null)
@@ -24,6 +24,10 @@
             @if (Help is not null)
             {
                 <HelpTip Label="@($"Aide : {Title}")">@Help</HelpTip>
+            }
+            @if (Sound)
+            {
+                <SoundControl Class="page-header-sound" />
             }
         </div>
         @if (Description is not null)
@@ -50,6 +54,9 @@
 
     /// <summary>Icône du menu (« bi-save-nav-menu », app.css) : affichée par le thème Ardoise seulement.</summary>
     [Parameter] public string? Icon { get; set; }
+
+    /// <summary>La page joue du son (cris, musiques) : le bouton du son à côté du titre.</summary>
+    [Parameter] public bool Sound { get; set; }
 
     /// <summary>Titre plus petit : page d'un autre joueur, sous son en-tête (<c>PlayerHeader</c>).</summary>
     [Parameter] public bool Small { get; set; }

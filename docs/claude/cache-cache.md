@@ -67,6 +67,8 @@ Réponses à mes questions :
   `HideSeekMon` (`Form`, `Context`, `HeldItem`) pour le cri de sa forme. Le clic dans le parc, lui, ne joue rien (pas de
   `cry` dans `setPokemon` : un cri au clic d'un leurre ne dirait rien, celui de la cible arrive avec la révélation).
   Test : `HideSeekPageTests.Game_FromLobbyToRematch` (un cri par page au tour trouvé, aucun au tour raté).
+- **Bouton du son** (`SoundControl`, `images.md`, « Réglage du son ») : à côté du titre hors partie, en tête du panneau
+  pendant la partie (pas d'en-tête alors).
 - **Lancement** : la page de l'hôte lit le pool en base (`HideSeekService.PoolAsync`), tire les tours
   (`HideSeekDraw.Draw`) puis `Start(session, hôte, réglages, joueurs, tours)` ; refusé si les joueurs ou les réglages ont
   changé entre-temps. Les invitations restantes tombent.

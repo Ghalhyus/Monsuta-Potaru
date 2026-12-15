@@ -36,6 +36,13 @@ h1:focus {
 .page-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .75rem; }
 .page-header-aside { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .block { margin-bottom: 1.5rem; }
+/* Bouton du son (Shared/SoundControl.razor) : le haut-parleur (coupe ou remet le son), le curseur du volume, le
+   pourcentage. À côté du titre (PageHeader Sound), dans le panneau du cache-cache, sous l'animation d'échange. */
+.sound-control { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; align-self: center; font-size: 1rem; font-weight: normal; }
+.sound-control-button { display: inline-flex; align-items: center; padding: .15rem .35rem; line-height: 1; }
+.sound-control-range { width: 6.5rem; }
+.sound-control-value { min-width: 3.2em; color: var(--bs-secondary-color, #6c757d); }
+.page-header-sound { margin-left: .5rem; }
 .block-header { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; margin-bottom: .5rem; }
 .block-title { margin-bottom: 0; }
 /* Bloc repliable (Block Collapsible) : le titre est un bouton, un chevron devant (▾ ouvert, ▸ replié) */
@@ -858,6 +865,9 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .preferences-label { flex: 0 0 13rem; }
 .preferences-label > label { padding: 0; }
 .preferences-row > .form-select { width: auto; }
+/* Volume du son : le curseur et son pourcentage restent ensemble. */
+.preferences-sound { display: inline-flex; align-items: center; gap: .5rem; white-space: nowrap; }
+.preferences-sound > .form-range { width: 9rem; }
 @media (max-width: 575.98px) {
     .preferences-label { flex-basis: 100%; }
 }
@@ -975,6 +985,9 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 }
 .trade-show-text-on { visibility: visible; }
 .trade-show-controls { display: flex; justify-content: center; gap: .5rem; }
+.trade-show-controls { align-items: center; }
+.trade-show-sound .sound-control-button { color: #212529; background: #f8f9fa; border-color: #f8f9fa; }
+.trade-show-sound .sound-control-value { color: #f8f9fa; }
 
 /* ---------- GTS (Multijoueurs) : offres, boîte de réception, critères ---------- */
 .gts-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .75rem; }

@@ -146,6 +146,51 @@ public sealed class SortPreferencesTests : IDisposable
     }
 
     [Fact]
+    public void Json_KeepsTheSound_OnlyWhenItIsNotTheSiteOne()
+    {
+        Assert.Equal((50, false), (SortPreferences.Default.SoundVolume, SortPreferences.Default.SoundMuted)); // le volume d'avant le réglage
+        Assert.Null(new SortPreferences { SoundVolume = 50, SoundMuted = false }.ToJson());
+        var quiet = new SortPreferences { SoundVolume = 20 };
+        Assert.Equal("""{"sonVolume":20}""", quiet.ToJson());
+        Assert.Equal((20, false), (SortPreferences.FromJson(quiet.ToJson()).SoundVolume, SortPreferences.FromJson(quiet.ToJson()).SoundMuted));
+        var off = new SortPreferences { SoundVolume = 0, SoundMuted = true };
+        Assert.Equal("""{"sonVolume":0,"sonCoupe":true}""", off.ToJson());
+        Assert.Equal((0, true), (SortPreferences.FromJson(off.ToJson()).SoundVolume, SortPreferences.FromJson(off.ToJson()).SoundMuted));
+        // Trafiqués : le réglage d'origine pour la partie illisible seulement
+        Assert.Equal(50, SortPreferences.FromJson("""{"sonVolume":101,"sonCoupe":true}""").SoundVolume);
+        Assert.True(SortPreferences.FromJson("""{"sonVolume":101,"sonCoupe":true}""").SoundMuted);
+        Assert.Equal(50, SortPreferences.FromJson("""{"sonVolume":-5}""").SoundVolume);
+        Assert.Equal((50, false), (SortPreferences.FromJson("""{"sonVolume":"fort"}""").SoundVolume, SortPreferences.FromJson("""{"sonVolume":"fort"}""").SoundMuted)); // JSON illisible
+    }
+
+    [Fact]
+    public async Task Service_SavesTheSound_WithoutTouchingTheRest_AndRefusesAnImpossibleVolume()
+    {
+        var service = new PreferencesService(_db.Factory);
+        Assert.True((await service.SetSortsAsync("sacha", Sample() with { ChessContrast = true })).Ok);
+        var quiet = await service.SetSoundAsync("sacha", 30, false);
+        Assert.Equal((true, "Volume du son : 30 %."), (quiet.Ok, quiet.Message));
+        var read = await service.SortsAsync("sacha");
+        Assert.Equal((30, false, true), (read.SoundVolume, read.SoundMuted, read.ChessContrast));
+        Assert.Equal(new CollectionSort(CollectionSortBy.Dex, true), read.Collection);
+
+        var off = await service.SetSoundAsync("sacha", 30, true);
+        Assert.Equal((true, "Son coupé."), (off.Ok, off.Message));
+        Assert.Equal((30, true), ((await service.SortsAsync("sacha")).SoundVolume, (await service.SortsAsync("sacha")).SoundMuted));
+
+        // Volume venu du navigateur, trafiqué : refusé, rien ne change
+        foreach (var volume in new[] { -1, 101, int.MaxValue })
+        {
+            var refused = await service.SetSoundAsync("sacha", volume, false);
+            Assert.Equal((false, "Le volume va de 0 à 100 %."), (refused.Ok, refused.Message));
+        }
+        Assert.Equal((30, true), ((await service.SortsAsync("sacha")).SoundVolume, (await service.SortsAsync("sacha")).SoundMuted));
+        Assert.True((await service.SetSoundAsync("sacha", 100, false)).Ok); // les deux bouts sont permis
+        Assert.True((await service.SetSoundAsync("sacha", 0, false)).Ok);
+        Assert.Equal("Ce compte n'existe plus.", (await service.SetSoundAsync("disparu", 40, false)).Message);
+    }
+
+    [Fact]
     public async Task Service_SavesTheCompactModes_WithoutTouchingTheRest()
     {
         var service = new PreferencesService(_db.Factory);

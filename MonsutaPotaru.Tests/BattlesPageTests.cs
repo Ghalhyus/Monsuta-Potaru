@@ -22,6 +22,7 @@ public sealed class BattlesPageTests : PageTestContext
         var sacha = Render<Battles>();
         var ondine = RenderAs<Battles>("ondine");
         sacha.WaitForText("Choisis un ami");
+        Assert.NotNull(sacha.Find(".page-header .sound-control")); // les cris : le bouton du son à côté du titre
         await sacha.ChangeOn("select.battle-friend", "ondine");
         sacha.WaitForText("Proposer le combat");
         await sacha.Click("Proposer le combat");

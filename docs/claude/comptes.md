@@ -228,6 +228,11 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   suite, enregistré dans le compte **qui regarde** (`SetLivingDexCompactAsync`, `SetCompletionCompactAsync`), même chez
   un autre joueur. Pas dans l'adresse (contrairement à celui de « Ma collection »).
 
+## Préférences : son du site (2026-12-15)
+- Même colonne JSON (`"sonVolume":20`, `"sonCoupe":true` ; absents : 50 %, son en marche), bloc « Son » (le dernier),
+  partie « Volume » : curseur `volume` (0 à 100, pas de 5 ; trafiqué : 50) et case `son-coupe`. Aussi réglé par le
+  bouton du son des pages qui en jouent (`SoundControl`) ; détail dans `images.md`, « Réglage du son ».
+
 ## Tests
 - `AccountServiceTests` monte Identity comme `Program.cs` (`AccountService.ConfigureIdentity`) sur la base de test.
 - Les comptes de `TestDatabase` sont créés sans Identity (pas d'adresse) : n'y appeler aucune méthode qui les revalide.
@@ -311,7 +316,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 - Chez un autre joueur, ce sont les tris **du visiteur** ; ceux du propriétaire ne sont jamais lus.
 - Formulaire et adresse lus par les mêmes fonctions (`SiteSorts.*FromQuery`) : une valeur inconnue donne le tri d'origine.
 - **La page est regroupée par page du site** (Ma collection, Inventaire, Living dex, Rubans, Complétion, Combat,
-  Échecs), chacune avec ses sortes de réglages dessous (« Tri par défaut », « Affichage »…). **Un seul formulaire** :
+  Échecs, puis Son), chacune avec ses sortes de réglages dessous (« Tri par défaut », « Affichage »…). **Un seul formulaire** :
   « Enregistrer » écrit tout, « Revenir aux réglages d'origine » remet tout (cases comprises).
 - La même page et la même colonne gardent la **disposition des écrans d'un combat** (`"combat":"empile"` ou `"cote"` ;
   absente : hybride) et leur **mode agrandi** (`"combatAgrandi":true`), voir « Combats ». De même pour l'**affichage des étapes d'une
@@ -321,6 +326,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   boucliers), aussi choisis par les cases de la page d'une partie (voir « Échecs »). Et du **mode compact** des vues
   générales des living dex (`"livingdexCompact":true`) et des complétions (`"completionCompact":true`), aussi choisi par
   l'interrupteur de chacune de ces pages, enregistré dans le compte qui regarde (voir « Living dex » et « Complétion »).
+  Et du **son du site** (`"sonVolume":20`, `"sonCoupe":true` ; absents : 50 %, en marche), aussi réglé par le bouton du
+  son à côté du titre des pages qui en jouent (voir « Images des Pokémon », réglage du son).
 
 ## Thèmes : règles en bref
 

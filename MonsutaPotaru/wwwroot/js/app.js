@@ -91,6 +91,15 @@ document.addEventListener("keydown", e => {
     }
 });
 
+// Curseur d'une page sans Blazor interactif (« Préférences », volume du son) : le pourcentage à côté (data-pourcent : id de
+// l'élément output) suit le curseur.
+document.addEventListener("input", e => {
+    const range = e.target;
+    if (!(range instanceof HTMLInputElement) || !range.dataset.pourcent) return;
+    const output = document.getElementById(range.dataset.pourcent);
+    if (output) output.textContent = `${range.value} %`;
+});
+
 // Cri d'un Pokémon en combat (Battles.razor) : envoyé, ou mis K.O. Le module est chargé au premier cri.
 window.playCry = url => import("./cris.js").then(cries => cries.playCry(url));
 

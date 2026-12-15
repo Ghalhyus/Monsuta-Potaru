@@ -1047,7 +1047,8 @@ chaque paysage, générateurs, types de cases, comportement, tests) : `docs/clau
   sans le malus « attaqué »** (choix de l'utilisateur) ; un clic sur l'un d'eux ouvre sa fiche par-dessus la fenêtre, qui reste ouverte (demande du 2026-12-04) ; retiré du parc depuis sa fiche, la fenêtre se met à jour.
 - Fenêtre « Choisir les Pokémon » : liste « Tous les Pokémon » (par défaut) / « Ceux de ce parc » / « Dans aucun parc »,
   d'après le parc enregistré (rien ne bouge avant « Valider ») ; un filtre d'affichage seulement, `SetAsync` revérifie.
-- Un clic sur un Pokémon joue son **cri** (`ParkPokemon.Cry`, `wwwroot/js/cris.js`), visiteur compris.
+- Un clic sur un Pokémon joue son **cri** (`ParkPokemon.Cry`, `wwwroot/js/cris.js`), visiteur compris ; bouton du son à
+  côté du titre (volume, son coupé : voir « Images », réglage du son).
 - La fiche n'est donnée que pour un Pokémon de ce parc (`ParkService.GetMemberAsync`). Positions et déplacements à la
   souris ne sont pas enregistrés (navigateur seulement). Visiteurs : rien qui modifie.
 - Déplacer un Pokémon : **appui d'une demi-seconde sans bouger** (souris ou doigt), un cercle se remplit à côté de lui ;

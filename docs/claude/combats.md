@@ -9,7 +9,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03).
   revenir.
 - Pour plus tard, questions déjà posées sans réponse : piste au hasard (la même pour les deux) ou choisie dans
   « Préférences », boucle (les pistes finissent par un fondu : reprise au début ou points de boucle), fin du combat (fondu,
-  victoire.mp3 si fournie), bouton du son (à côté d'« Agrandir », réglage partagé avec l'animation d'échange). Modèle à
+  victoire.mp3 si fournie). Le réglage du son existe déjà (`images.md`, « Réglage du son » : `son.js`, bouton à côté du
+  titre de la page) : une musique de combat n'aura qu'à prendre `volume()` et `onSoundChange`. Modèle à
   suivre : `TradeSounds` et la classe `Music` de `wwwroot/js/echange.js` (`docs/claude/multijoueurs.md`).
 
 ## Moteur
@@ -217,7 +218,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   boutons de la page ou dans « Préférences » ; retenue dans le compte (`SortPreferences.Battle`, `PreferencesService.SetBattleLayoutAsync`).
   Sur un écran étroit, toujours empilés.
 - **Cris** : un Pokémon envoyé (début, changement, remplacement) crie, un Pokémon mis K.O. aussi, du même cri à vitesse
-  normale (`Battles.CryOf`, `wwwroot/js/cris.js`, cris de `images/cris`). Pas de bouton du son.
+  normale (`Battles.CryOf`, `wwwroot/js/cris.js`, cris de `images/cris`). Bouton du son à côté du titre de la page
+  (volume, son coupé ; réglage du compte, voir « Images », « Réglage du son »).
 - **Recommencer** (`BattleHub.Rematch`, comme les échanges) : même ami, mêmes sauvegardes, même format ; les équipes
   se choisissent de nouveau.
 - **Résultats** : table `BattleRecords` (`Services/Battle/BattleRecorder.cs`, événement `BattleHub.Finished`), sans clé

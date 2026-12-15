@@ -38,7 +38,7 @@ else
 {
     <PlayerHeader Player="player" Current="PublicPages.Park" />
 }
-<PageHeader Title="Parc" Count="@($"{members.Count} / {Capacity}")" Small="Visitor" Icon="@(Visitor ? null : "bi-tree-nav-menu")">
+<PageHeader Title="Parc" Sound="true" Count="@($"{members.Count} / {Capacity}")" Small="Visitor" Icon="@(Visitor ? null : "bi-tree-nav-menu")">
     <Help>
         <p>@(Visitor ? $"Les Pokémon de {player!.Pseudo} vivent ici." : "Tes Pokémon vivent ici.")</p>
         <p>Ils se promènent, se reposent et rendent visite à leur famille.</p>

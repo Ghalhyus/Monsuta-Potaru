@@ -1,0 +1,154 @@
+@using System.Security.Claims
+@using MonsutaPotaru.Services
+@implements IAsyncDisposable
+@inject PreferencesService PreferenceStore
+@inject IJSRuntime JS
+
+@* Bouton du son des pages qui en jouent (PageHeader Sound : Parc, Combat, Cache-cache ; panneau du cache-cache pendant la
+   partie ; animation d'échange) : le haut-parleur coupe ou remet le son, le curseur règle le volume (0 à 100 %). Un seul
+   réglage pour tout le site (cris et musiques), appliqué par wwwroot/js/son.js. Joueur connecté : gardé dans son compte
+   (comme « Préférences », partie « Son ») ; visiteur : gardé par son navigateur. *@
+<span class="sound-control @Class" role="group" aria-label="Son">
+    <button type="button" class="btn btn-sm btn-outline-secondary sound-control-button" aria-pressed="@(muted ? "true" : "false")"
+            title="@ButtonLabel" aria-label="@ButtonLabel" @onclick="ToggleMutedAsync">
+        @Icon(muted)
+    </button>
+    <input type="range" class="form-range sound-control-range" min="0" max="100" step="5" value="@volume"
+           aria-label="Volume du son" aria-valuetext="@VolumeText" @oninput="OnVolumeInputAsync" @onchange="OnVolumeChangedAsync" />
+    <span class="sound-control-value small" aria-hidden="true">@VolumeText</span>
+    @if (error is not null)
+    {
+        <span class="sound-control-error small text-danger" role="alert">@error</span>
+    }
+</span>
+
+@code {
+    /// <summary>Classe de plus (place dans la page).</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Absent quand le composant est montré seul (tests d'un composant) : comme un visiteur.</summary>
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private string? userId;
+    private int volume = SortPreferences.DefaultSoundVolume;
+    private bool muted;
+    private string? error;
+    private IJSObjectReference? module;
+
+    private string ButtonLabel => muted ? "Remettre le son" : "Couper le son";
+
+    private string VolumeText => muted ? "Coupé" : $"{volume} %";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is null)
+            return;
+        userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var sorts = await PreferenceStore.SortsAsync(userId);
+        volume = sorts.SoundVolume;
+        muted = sorts.SoundMuted;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/son.js");
+        if (module is null)
+            return; // JavaScript simulé (tests)
+        if (userId is null)
+        {
+            // Visiteur : le réglage de son navigateur.
+            if (await module.InvokeAsync<StoredSound?>("stored") is not { } stored)
+                return; // JavaScript simulé sans réponse préparée (tests des pages) : le réglage d'origine
+            volume = SortPreferences.IsSoundVolume(stored.Volume) ? stored.Volume : SortPreferences.DefaultSoundVolume;
+            muted = stored.Muted;
+            StateHasChanged();
+            return;
+        }
+        // L'ancien « son coupé » de l'animation d'échange (navigateur) passe une fois dans le compte.
+        if (await module.InvokeAsync<bool>("takeOldTradeMuted") && !muted)
+        {
+            muted = true;
+            await SaveAsync();
+            StateHasChanged();
+        }
+        await ApplyAsync();
+    }
+
+    /// <summary>Le haut-parleur : coupe le son, ou le remet (à 50 % s'il était à 0 %, sans quoi on n'entendrait rien).</summary>
+    private async Task ToggleMutedAsync()
+    {
+        muted = !muted;
+        if (!muted && volume == 0)
+            volume = SortPreferences.DefaultSoundVolume;
+        await ApplyAsync();
+        await SaveAsync();
+    }
+
+    /// <summary>Le curseur bouge : le son suit tout de suite (et revient s'il était coupé) ; rien n'est encore enregistré.</summary>
+    private async Task OnVolumeInputAsync(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var value) || !SortPreferences.IsSoundVolume(value))
+            return; // valeur trafiquée : rien ne change
+        volume = value;
+        muted = false;
+        await ApplyAsync();
+    }
+
+    /// <summary>Le curseur est lâché : le volume est enregistré.</summary>
+    private async Task OnVolumeChangedAsync(ChangeEventArgs e)
+    {
+        await OnVolumeInputAsync(e);
+        await SaveAsync();
+    }
+
+    /// <summary>Donne le réglage à son.js (sons en cours compris ; retenu par le navigateur).</summary>
+    private async Task ApplyAsync()
+    {
+        if (module is not null)
+            await module.InvokeVoidAsync("setSound", volume, muted);
+    }
+
+    /// <summary>Joueur connecté : le réglage va dans son compte (un visiteur l'a déjà dans son navigateur, par son.js).</summary>
+    private async Task SaveAsync()
+    {
+        if (userId is null)
+            return;
+        var result = await PreferenceStore.SetSoundAsync(userId, volume, muted);
+        error = result.Ok ? null : result.Message;
+    }
+
+    /// <summary>Haut-parleur dessiné : avec ses ondes, ou barré d'une croix quand le son est coupé.</summary>
+    private static RenderFragment Icon(bool off) => __builder =>
+    {
+        <svg class="sound-control-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+            <polygon points="3,9 7,9 12,5 12,19 7,15 3,15" fill="currentColor" />
+            @if (off)
+            {
+                <path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
+            }
+            else
+            {
+                <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
+            }
+        </svg>
+    };
+
+    /// <summary>Réglage retenu par le navigateur (son.js, <c>stored()</c>).</summary>
+    public sealed record StoredSound(int Volume, bool Muted);
+
+    public async ValueTask DisposeAsync()
+    {
+        if (module is null)
+            return;
+        try
+        {
+            await module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // page fermée : plus rien à libérer
+        }
+    }
+}

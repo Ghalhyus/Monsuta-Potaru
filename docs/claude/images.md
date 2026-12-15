@@ -65,11 +65,32 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Mise en li
   tournent en même temps que ceux du site entier (vrai dossier lu par `Program.cs`).
 - Servis en `audio/ogg` (`FileExtensionContentTypeProvider` de `Program.cs` ; par défaut `video/ogg`, que Safari peut
   refuser). Un ancien Safari ne lit pas l'Ogg : Pokémon muet, sans erreur.
-- Joués par `wwwroot/js/cris.js` (`playCry(url)` : volume 0,5, un nouveau cri coupe le précédent ; refus du navigateur
-  ignoré). Toujours à vitesse normale, K.O. compris : le cri ralenti et plus grave des jeux a été essayé puis refusé par
-  l'utilisateur (2026-12-04).
-  Pas de bouton du son (choix de l'utilisateur). Parc : voir `parc.md` ; combats : `combats.md` ; cache-cache (cible
-  trouvée) : `cache-cache.md`.
+- Joués par `wwwroot/js/cris.js` (`playCry(url)` : un nouveau cri coupe le précédent ; refus du navigateur ignoré).
+  Toujours à vitesse normale, K.O. compris : le cri ralenti et plus grave des jeux a été essayé puis refusé par
+  l'utilisateur (2026-12-04). Parc : voir `parc.md` ; combats : `combats.md` ; cache-cache (cible trouvée) :
+  `cache-cache.md`.
+
+## Réglage du son (2026-12-15)
+- Demande de l'utilisateur (avant : volume fixé à 0,5, pas de bouton). Choix : **volume (0 à 100 %) et son coupé**, **un
+  seul réglage** pour les cris et les musiques, **gardé dans le compte** (visiteur non connecté : dans son navigateur),
+  bouton dans l'**en-tête des pages à son** et partie « Son » de « Préférences ».
+- Compte : `SortPreferences.SoundVolume` (50 par défaut, `DefaultSoundVolume`) et `SoundMuted`, JSON `"sonVolume"` /
+  `"sonCoupe"` (pas de migration) ; `PreferencesService.SetSoundAsync` refuse un volume hors de 0 à 100 (valeur du
+  navigateur) ; illisible en base : 50.
+- `wwwroot/js/son.js` : l'état du son de la page (`setSound`, `volume()` de 0 à 1, 0 si coupé, `onSoundChange`), recopié
+  dans `localStorage` (clé `son`, JSON `{volume, muted}`) pour qu'un cri joué avant que la page ait donné le réglage ait
+  le bon volume, et seule source pour un visiteur (`stored()`). Importé par `cris.js` et `echange.js` (un son en cours
+  suit le curseur ; un cri n'est même pas lancé à 0). Ancienne clé `echange-son` (« off ») de l'animation d'échange :
+  lue comme « coupé » par un visiteur, reprise une fois dans le compte d'un joueur (`takeOldTradeMuted`, qui la retire).
+- `Shared/SoundControl.razor` : haut-parleur (coupe / remet ; remis à 0 %, il repart à 50 %), curseur (`input` : appliqué
+  tout de suite ; `change` : enregistré), pourcentage ou « Coupé ». Placé par `PageHeader Sound="true"` (Parc, le sien et
+  celui d'un autre joueur ; Combat ; Cache-cache), dans le panneau du cache-cache pendant la partie (pas d'en-tête), et
+  sous l'animation d'échange quand une musique est là (`TradeAnimation.HasSound`).
+- « Préférences » : bloc « Son » (dernier), curseur `name="volume"` (le pourcentage suit par `app.js`, `data-pourcent`),
+  case `son-coupe`. Pas de lien depuis le bouton.
+- Tests : `SoundControlTests` (compte, visiteur, valeur trafiquée, ancienne clé), `SortPreferencesTests`,
+  `js/son.test.mjs` (Node, couverture LCOV avec celle du parc), `SiteTests` (formulaire), présence du bouton dans les
+  tests du Parc, du Combat et du Cache-cache.
 - Essai dans le navigateur : envelopper `HTMLMediaElement.prototype.play` pour noter `src`, `playbackRate`,
   `preservesPitch` et le résultat de la promesse.
 
@@ -93,7 +114,9 @@ jamais chromatique. Détails : `docs/claude/images.md`.
 **Cris** (`wwwroot/images/cris/`, `outils/images.py cris`, dépôt PokéAPI cries, `.ogg`, hors Git comme les images) : même
 nom que l'image (`25.ogg`, `6-mega-x.ogg`), cri de la forme montrée sinon de l'espèce, aucun pour un œuf
 (`Services/PokemonCries.cs`) ; joués par `wwwroot/js/cris.js` au clic sur un Pokémon du parc, en combat (envoi, K.O.,
-même cri à vitesse normale) et au cache-cache (cible trouvée). Pas de bouton du son.
+même cri à vitesse normale) et au cache-cache (cible trouvée). **Réglage du son** : volume (0 à 100 %, 50 par défaut)
+et son coupé, un seul pour tout le site, gardé dans le compte (visiteur : son navigateur) ; bouton du son à côté du titre
+des pages qui en jouent, et partie « Son » de « Préférences » (`Shared/SoundControl.razor`, `wwwroot/js/son.js`).
 
 ## Images des objets : règles en bref
 

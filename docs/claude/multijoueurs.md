@@ -96,13 +96,16 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
 ## Animation d'échange (`Shared/TradeAnimation.razor`, `wwwroot/js/echange.js`, `Services/TradeShow.cs`)
 - Choix de l'utilisateur (2026-11-15) : à chaque échange (entre amis, interne, GTS), façon 4e génération ; entre amis,
   chacun voit ce qu'il reçoit (pas l'évolution du Pokémon donné) ; échange interne : les deux évolutions (reçu, puis
-  envoyé) ; GTS : celui qui accepte tout de suite, le déposant à la récupération ; boutons « Passer » et son coupé.
+  envoyé) ; GTS : celui qui accepte tout de suite, le déposant à la récupération ; boutons « Passer » et du son.
 - Musiques : `wwwroot/images/sons/echange.mp3`, `evolution.mp3`, `felicitations.mp3` (dossier des images, ignoré et
   monté depuis le serveur, **jamais dans Git**), envoyées par `deploy\sons-serveur.cmd`. **Aucune pour l'instant** : les
   pistes « Trade », « Evolution » et « Congratulations! » de HeartGold / SoulSilver (fournies le 2026-11-15) ont été
   retirées le 2026-12-15, avant la bêta (musique protégée, diffusée à tous : `/images` est servi sans connexion). Seules
   des musiques libres (CC0, CC BY…, citées dans les « Crédits » du README) peuvent revenir. Choix : sans fichier, rien
   (pas de jingle de remplacement) ; l'animation est donc muette, sans bouton du son.
+- Bouton du son : `Shared/SoundControl.razor`, le réglage de tout le site (volume, son coupé, gardé dans le compte ;
+  `images.md`, « Réglage du son ») ; les musiques prennent `volume()` de `son.js` et suivent le curseur (sauf pendant un
+  fondu). L'ancien son coupé de l'animation (`localStorage` `echange-son`) est repris par `son.js`.
 - `Services/TradeSounds` (`Load(webRoot)` dans `Program.cs`) regarde la présence à chaque animation : le composant ne met
   `data-musique-echange` / `-evolution` / `-felicitations` (les deux dernières seulement s'il y a une évolution) que pour un
   fichier présent, sans quoi aucune requête ; sans aucune musique, pas de bouton du son. `TradeAnimationTests` passe par
@@ -278,7 +281,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   accepte, tout de suite, le déposant en récupérant le Pokémon reçu. Musiques (échange,
   évolution, fanfare : `wwwroot/images/sons/`, **hors Git**, `Services/TradeSounds.cs`), **libres seulement** (celles de
   HeartGold / SoulSilver retirées avant la bêta) ; un fichier absent ne joue rien, sans aucun l'animation est muette
-  (le cas aujourd'hui). « Passer » et son coupé (retenu par le navigateur). L'échange est déjà
+  (le cas aujourd'hui). « Passer » et bouton du son (le réglage de tout le site, voir « Images »). L'échange est déjà
   écrit : l'animation ne fait que le montrer, l'évolution ne s'annule pas (seule la Pierre Stase l'empêche). Un œuf est
   dessiné, sans son image (elle révélerait l'espèce).
 - Comptés dans les **statistiques** (voir « Statistiques ») : table `TradeRecords`.

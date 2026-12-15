@@ -10,7 +10,7 @@
 <PageTitle>Préférences</PageTitle>
 
 @* Un bloc par page du site, un par ligne dans l'ordre du menu : Ma collection, Inventaire, Living dex, Rubans,
-   Complétion, Combat, Échecs (un Block dans le Block : un panneau à en-tête dans Ardoise, un sous-titre ailleurs ; pas de
+   Complétion, Combat, Échecs, puis le son de tout le site (un Block dans le Block : un panneau à en-tête dans Ardoise, un sous-titre ailleurs ; pas de
    colonnes, choix de l'utilisateur : les listes y étaient coupées). Dans chaque bloc, ses réglages par sorte (« Tri par défaut », « Affichage »…). Rendu statique : un seul
    formulaire envoyé au serveur, un bouton « Enregistrer » qui écrit tout et un « Revenir aux réglages d'origine ». Les
    tris sont des listes HTML simples (name="tri-…" / "ordre-…") relues avec les règles de l'adresse (SiteSorts) ; une
@@ -35,6 +35,7 @@
         @CompletionBlock
         @BattleBlock
         @ChessBlock
+        @SoundBlock
         <div class="d-flex flex-wrap gap-2 mt-3">
             <button type="submit" name="Action" value="save" class="btn btn-primary">Enregistrer</button>
             <button type="submit" name="Action" value="reset" class="btn btn-outline-secondary">Revenir aux réglages d'origine</button>
@@ -143,10 +144,34 @@
 
     private RenderFragment ChessBlock => __builder =>
     {
-        <Block Title="Échecs" Class="mb-0">
+        <Block Title="Échecs">
             @Part("Affichage", @<text>
                 @Check("echecs-repos", "figes", "Désactiver les animations", !saved.ChessIdle, ChessIdleHelp)
                 @Check("echecs-contraste", "contraste", "Contraste élevé", saved.ChessContrast, ChessContrastHelp)
+            </text>)
+        </Block>
+    };
+
+    /// <summary>
+    /// Le son du site : un curseur de volume (le pourcentage à côté suit le curseur : wwwroot/js/app.js, data-pourcent) et
+    /// la case « Son coupé ». Le même réglage que le bouton du son des pages (SoundControl).
+    /// </summary>
+    private RenderFragment SoundBlock => __builder =>
+    {
+        <Block Title="Son" Class="mb-0">
+            @Part("Volume", @<text>
+                <div class="preferences-row">
+                    <span class="preferences-label">
+                        <label class="col-form-label col-form-label-sm" for="son-volume">Volume</label>
+                        <HelpTip Label="Aide : Volume">@SoundVolumeHelp</HelpTip>
+                    </span>
+                    <span class="preferences-sound">
+                        <input type="range" class="form-range" id="son-volume" name="volume" min="0" max="100" step="5"
+                               value="@saved.SoundVolume" data-pourcent="son-volume-valeur" />
+                        <output id="son-volume-valeur" class="small" for="son-volume">@saved.SoundVolume %</output>
+                    </span>
+                </div>
+                @Check("son-coupe", "son-coupe", "Son coupé", saved.SoundMuted, SoundMutedHelp)
             </text>)
         </Block>
     };
@@ -243,6 +268,19 @@
         </ul>
         <p>Sans ce réglage, ils sont teintés en rouge ou en bleu, avec un petit bouclier.</p>
         <p>Tu peux aussi changer ce réglage pendant une partie.</p>
+    };
+
+    private static readonly RenderFragment SoundVolumeHelp = __builder =>
+    {
+        <p>Le volume des cris des Pokémon et des musiques.</p>
+        <p>Au Parc, en Combat, au Cache-cache et pendant un échange.</p>
+        <p>Tu peux aussi le régler sur ces pages, avec le bouton du son à côté du titre.</p>
+    };
+
+    private static readonly RenderFragment SoundMutedHelp = __builder =>
+    {
+        <p>Plus aucun son sur le site.</p>
+        <p>Le volume est gardé pour quand tu remets le son.</p>
     };
 
     /// <summary>Une sorte de réglages d'une page (« Tri par défaut », « Affichage ») : un sous-titre et ses lignes.</summary>
@@ -361,8 +399,14 @@
             CompletionCompact = Checked("compact-completion"),
             ChessIdle = !Checked("figes"),
             ChessContrast = Checked("contraste"),
+            SoundVolume = SoundVolumeFrom(form["volume"].FirstOrDefault()),
+            SoundMuted = Checked("son-coupe"),
         };
     }
+
+    /// <summary>Volume envoyé ; illisible ou hors de 0 à 100 (trafiqué) : le volume d'origine.</summary>
+    private static int SoundVolumeFrom(string? posted) =>
+        int.TryParse(posted, out var volume) && SortPreferences.IsSoundVolume(volume) ? volume : SortPreferences.DefaultSoundVolume;
 
     /// <summary>Critère et sens envoyés pour une ligne (« tri-ct », « ordre-ct ») ; absents : chaîne vide (tri d'origine).</summary>
     private SortQuery Posted(string key)

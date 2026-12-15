@@ -28,7 +28,7 @@
 }
 else
 {
-    <PageHeader Title="Cache-cache" Icon="bi-search-nav-menu" />
+    <PageHeader Title="Cache-cache" Icon="bi-search-nav-menu" Sound="true" />
 }
 
 @if (message is not null)
@@ -1044,6 +1044,8 @@ else
     private RenderFragment Panel(HideSeekSession s, HideSeekSnapshot shown, HideSeekRound round, bool countdown) => __builder =>
     {
         <div class="hide-seek-panel">
+            @* Pas d'en-tête pendant la partie : le bouton du son est ici. *@
+            <SoundControl Class="hide-seek-sound" />
             <div class="small text-muted hide-seek-round">Tour @shown.RoundNumber sur @shown.Settings.Rounds · @ParkLandscapes.Name(round.Landscape) · @round.Pokemon.Count Pokémon</div>
             @if (shown.Target is { } target && !countdown)
             {

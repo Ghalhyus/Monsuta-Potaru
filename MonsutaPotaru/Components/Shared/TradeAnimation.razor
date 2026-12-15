@@ -6,7 +6,8 @@
    de l'autre arrive et s'ouvre ; puis chaque évolution par échange (silhouette blanche qui passe d'une forme à l'autre,
    de plus en plus vite, éclair, nouvelle forme). Le déroulé, les textes tapés lettre à lettre et les musiques sont dans
    wwwroot/js/echange.js ; ici, la scène, les textes prêts à afficher, et les musiques présentes sur le serveur
-   (TradeSounds : hors Git ; sans fichier, rien n'est joué ni demandé).
+   (TradeSounds : hors Git ; sans fichier, rien n'est joué ni demandé). Bouton du son : SoundControl, le réglage de
+   tout le site (volume, son coupé).
    L'échange est déjà écrit quand l'animation se joue : « Passer » ne change rien, il ferme seulement. *@
 
 <div class="trade-show-backdrop"></div>
@@ -40,8 +41,7 @@
     <div class="trade-show-controls">
         @if (HasSound)
         {
-            <button type="button" class="btn btn-sm btn-light" @onclick="ToggleSound" title="@(muted ? "Remettre le son" : "Couper le son")"
-                    aria-label="@(muted ? "Remettre le son" : "Couper le son")">@(muted ? "🔇" : "🔊")</button>
+            <SoundControl Class="trade-show-sound" />
         }
         <button type="button" class="btn btn-sm @(ended ? "btn-primary" : "btn-light")" @onclick="Close">@(ended ? "Continuer" : "Passer")</button>
     </div>
@@ -58,7 +58,6 @@
     private IJSObjectReference? module;
     private DotNetObjectReference<TradeAnimation>? selfRef;
     private List<TradeShowPokemon> evolutions = [];
-    private bool muted;
     private bool ended;
     private string? tradeMusic, evolutionMusic, congratulationsMusic;
 
@@ -105,8 +104,6 @@
         module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/echange.js");
         if (module is null)
             return; // JavaScript simulé (tests)
-        muted = await module.InvokeAsync<bool>("muted");
-        StateHasChanged();
         selfRef = DotNetObjectReference.Create(this);
         await module.InvokeVoidAsync("play", root, selfRef);
     }
@@ -117,13 +114,6 @@
     {
         ended = true;
         StateHasChanged();
-    }
-
-    private async Task ToggleSound()
-    {
-        muted = !muted;
-        if (module is not null)
-            await module.InvokeVoidAsync("setMuted", root, muted);
     }
 
     private Task Close() => OnClosed.InvokeAsync();

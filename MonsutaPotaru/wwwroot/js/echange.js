@@ -3,15 +3,15 @@
 // (silhouette blanche qui passe d'une forme à l'autre de plus en plus vite, éclair, nouvelle forme). Les textes viennent
 // de la page (data-ligne) et s'écrivent lettre à lettre. Musiques : fichiers libres déposés sur le serveur (images/sons,
 // hors Git ; aucun pour l'instant), donnés par la page (data-musique-*) seulement s'ils sont sur le serveur : un
-// fichier absent ne joue rien. « Passer » : la page retire l'animation et appelle stop(). Le son coupé est retenu par
-// le navigateur (localStorage).
+// fichier absent ne joue rien. « Passer » : la page retire l'animation et appelle stop(). Volume : le réglage du son du
+// site (son.js ; bouton du son de l'animation, Shared/SoundControl.razor).
 
-const SOUND_KEY = "echange-son";
+import { onSoundChange, volume } from "./son.js";
+
 const STOPPED = new Error("Animation arrêtée"); // rejet attendu quand on passe l'animation
 const LETTER = 28; // millisecondes par lettre
 const HOLD = 1100; // temps de lecture après une phrase
 const SILHOUETTE = "brightness(0) invert(1) drop-shadow(0 0 6px rgba(255, 255, 255, .9))";
-const VOLUME = .6;
 const FANFARE_MAX = 8000; // au plus, attente de la fin de la fanfare (fichier qui ne se termine pas)
 
 /** Lance step(item, index) sur chaque élément, chacun après la fin du précédent ; s'arrête au premier refus. */
@@ -19,31 +19,11 @@ const inTurn = (items, step) => items.reduce((done, item, i) => done.then(() => 
 
 const sessions = new WeakMap(); // racine de l'animation → { abort, music }
 
-/** Son coupé par le joueur ? */
-export function muted() {
-    try {
-        return localStorage.getItem(SOUND_KEY) === "off";
-    } catch {
-        return false;
-    }
-}
-
-/** Coupe ou remet le son (et le retient pour les prochains échanges). */
-export function setMuted(root, value) {
-    try {
-        if (value) localStorage.setItem(SOUND_KEY, "off");
-        else localStorage.removeItem(SOUND_KEY);
-    } catch {
-        // stockage refusé : le réglage ne vaut que pour cette animation
-    }
-    sessions.get(root)?.music.setMuted(value);
-}
-
 /** Joue l'animation dans root ; dotnet.Ended() à la fin. */
 export async function play(root, dotnet) {
     stop(root);
     const abort = new AbortController();
-    const music = new Music(root, muted());
+    const music = new Music(root);
     sessions.set(root, { abort, music });
     try {
         await run(root, abort.signal, music);
@@ -196,29 +176,24 @@ async function run(root, signal, music) {
 
 class Music {
     /** Les fichiers que la page donne (data-musique-*) ; ceux qui manquent restent null et ne jouent rien. */
-    constructor(root, muted) {
-        this.muted = muted;
+    constructor(root) {
         this.fades = new Map(); // audio → minuterie du fondu en cours
         const load = (url, loop) => {
             if (!url) return null;
             const audio = new Audio(url);
             audio.preload = "auto";
             audio.loop = loop;
-            audio.muted = muted;
             return audio;
         };
         this.trade = load(root.dataset.musiqueEchange, true);
         this.evolution = load(root.dataset.musiqueEvolution, true);
         this.congratulations = load(root.dataset.musiqueFelicitations, false);
+        // Le bouton du son change le réglage pendant l'animation : les musiques qui ne sont pas en fondu le suivent.
+        this.unsubscribe = onSoundChange(() => this.all().filter(a => !this.fades.has(a)).forEach(a => a.volume = volume()));
     }
 
     all() {
         return [this.trade, this.evolution, this.congratulations].filter(Boolean);
-    }
-
-    setMuted(value) {
-        this.muted = value;
-        this.all().forEach(audio => audio.muted = value);
     }
 
     /** Joue un fichier depuis son début ; promesse : true s'il a démarré (le navigateur peut refuser le son). */
@@ -226,8 +201,7 @@ class Music {
         if (!audio) return Promise.resolve(false);
         this.stopFade(audio);
         audio.currentTime = 0;
-        audio.volume = VOLUME;
-        audio.muted = this.muted;
+        audio.volume = volume();
         return audio.play().then(() => true, () => false);
     }
 
@@ -245,7 +219,7 @@ class Music {
             }
             this.stopFade(audio);
             audio.pause();
-            audio.volume = VOLUME;
+            audio.volume = volume();
         }, 40);
         this.fades.set(audio, timer);
     }
@@ -266,6 +240,7 @@ class Music {
     }
 
     close() {
+        this.unsubscribe();
         for (const audio of this.all()) {
             this.stopFade(audio);
             audio.pause();

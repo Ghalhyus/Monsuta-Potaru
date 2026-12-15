@@ -43,6 +43,7 @@ public sealed class HideSeekPageTests : PageTestContext
         var ondine = RenderAs<HideSeek>("ondine");
         sacha.WaitForText("Créer une partie");
         Assert.Single(sacha.FindAll(".page-header"));
+        Assert.NotNull(sacha.Find(".page-header .sound-control")); // le cri de la cible : le bouton du son à côté du titre
         await sacha.Click("Créer une partie");
         sacha.WaitForText("Salle d'attente");
         Assert.Contains("Joueurs (1 / 8)", sacha.Text());
@@ -165,6 +166,7 @@ public sealed class HideSeekPageTests : PageTestContext
         // cible (le parc caché derrière), sans rappel de la cible dans le panneau
         Assert.Empty(sacha.FindAll(".page-header"));
         Assert.Equal("Cache-cache", sacha.Find("h1.visually-hidden").TextContent);
+        Assert.NotNull(sacha.Find(".hide-seek-panel .sound-control")); // sans en-tête, le bouton du son est dans le panneau
         var target = Shown.Target!;
         var announce = PageTestExtensions.Normalize(ondine.Find(".hide-seek-cover .hide-seek-announce").TextContent);
         Assert.Contains("Tour 1 sur 2 · Forêt", announce);
