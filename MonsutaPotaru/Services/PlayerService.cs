@@ -56,7 +56,9 @@ public sealed class PlayerService(IDbContextFactory<ApplicationDbContext> dbFact
         if (key.Length < MinSearchLength)
             return [];
         await using var db = await dbFactory.CreateDbContextAsync();
-        var names = await db.Users.AsNoTracking().Where(u => u.Audience != ProfileAudience.Nobody).Select(u => u.UserName).ToListAsync();
+        var now = DateTime.UtcNow;
+        var names = await db.Users.AsNoTracking().Where(u => u.Audience != ProfileAudience.Nobody)
+            .Where(NotSuspended(now)).Select(u => u.UserName).ToListAsync();
         return names
             .Where(n => AccountService.HasPseudo(n) && BankPokemon.SortKey(n!).Contains(key, StringComparison.Ordinal))
             .Select(n => n!)
@@ -78,6 +80,7 @@ public sealed class PlayerService(IDbContextFactory<ApplicationDbContext> dbFact
         await using var db = await dbFactory.CreateDbContextAsync();
         var player = await db.Users.AsNoTracking()
             .Where(u => u.NormalizedUserName == normalized && u.Audience != ProfileAudience.Nobody)
+            .Where(NotSuspended(DateTime.UtcNow))
             .Select(u => new { u.Id, u.UserName, u.PublicPages, u.Audience })
             .FirstOrDefaultAsync();
         if (player is null || !AccountService.HasPseudo(player.UserName))
@@ -90,6 +93,13 @@ public sealed class PlayerService(IDbContextFactory<ApplicationDbContext> dbFact
             return null;
         return new(player.Id, player.UserName!, pages, relation, player.Audience == ProfileAudience.Friends);
     }
+
+    /// <summary>
+    /// Compte pas suspendu (<see cref="ModerationService"/>) : un compte suspendu est introuvable et ses pages cachées,
+    /// comme un profil « Personne », jusqu'à la fin de sa suspension.
+    /// </summary>
+    internal static System.Linq.Expressions.Expression<Func<ApplicationUser, bool>> NotSuspended(DateTime now) =>
+        u => u.SuspendedUntil == null || u.SuspendedUntil <= now;
 
     public async Task<ProfileVisibility> VisibilityAsync(string userId)
     {

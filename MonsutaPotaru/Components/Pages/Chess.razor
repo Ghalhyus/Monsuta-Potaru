@@ -539,7 +539,7 @@ else
         contrast = preferences.ChessContrast;
         if (Hub.Active(userId) is { } active) // page rechargée pendant une partie : on la reprend où elle en est
             Join(active);
-        friends = (await FriendStore.ListAsync(userId)).Friends.ToList();
+        friends = (await FriendStore.ListAsync(userId)).Friends.Where(f => !f.Suspended).ToList(); // pas les comptes suspendus
     }
 
     private void Join(ChessSession joined)
@@ -713,7 +713,7 @@ else
     {
         // L'ami est cherché dans la liste relue sur le serveur : une valeur trafiquée de la liste déroulante ne trouve
         // personne, un ami retiré depuis l'ouverture de la page non plus
-        friends = (await FriendStore.ListAsync(userId)).Friends.ToList();
+        friends = (await FriendStore.ListAsync(userId)).Friends.Where(f => !f.Suspended).ToList(); // pas les comptes suspendus
         if (friends.FirstOrDefault(f => f.UserId == friendId) is not { } friend)
         {
             message = "Ce joueur n'est plus dans tes amis.";

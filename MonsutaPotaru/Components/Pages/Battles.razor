@@ -656,7 +656,7 @@ else
         Hub.RequestsChanged += OnRequestsChanged;
         if (Hub.Active(userId) is { } active) // page rechargée pendant un combat : on reprend où il en est
             await Join(active, skipHistory: true);
-        friends = (await FriendStore.ListAsync(userId)).Friends.ToList();
+        friends = (await FriendStore.ListAsync(userId)).Friends.Where(f => !f.Suspended).ToList(); // pas les comptes suspendus
     }
 
     private async Task Join(BattleSession joined, bool skipHistory = false)

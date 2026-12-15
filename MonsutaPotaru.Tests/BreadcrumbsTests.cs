@@ -59,6 +59,7 @@ public class BreadcrumbsTests
     [InlineData("joueurs/Sacha/livingdex", "Multijoueurs › Rechercher un joueur › Sacha › Living dex")]
     [InlineData("Account/Register", "Inscription")]
     [InlineData("Account/Pseudo", "Choix du pseudo")]
+    [InlineData("Account/Suspendu", "Compte suspendu")]
     [InlineData("Account/AccessDenied", "Accès refusé")]
     [InlineData("Account/Manage/Email", "Mon compte")] // fusionnée dans « Profil » : page inconnue
     [InlineData("Account/Manage/Visibility", "Mon compte › Visibilité")]

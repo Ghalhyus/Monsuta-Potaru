@@ -41,8 +41,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   dossier des copies de sécurité `Data/backups/<id du compte>/` est effacé juste après (`BankService.DeleteBackupDirectory`,
   droit à l'effacement du RGPD, corrigé le 2026-12-15 : il restait sur le disque). Un échec du disque n'annule rien (le
   compte n'existe déjà plus) : erreur au journal des erreurs, dossier à effacer à la main. Restent les archives nocturnes
-  du serveur (`deploy/sauvegarder.sh`), jusqu'à leur purge (14 jours). Toute future suppression (par l'administrateur)
-  passe par la même méthode. Test : `AccountServiceTests.DeletingAnAccount_ErasesItsBackupCopies`.
+  du serveur (`deploy/sauvegarder.sh`), jusqu'à leur purge (14 jours). La suppression par l'administrateur
+  (`ModerationService.DeleteAsync`) passe par la même méthode. Test : `AccountServiceTests.DeletingAnAccount_ErasesItsBackupCopies`.
 - Changer de mot de passe ou d'adresse **délie les 3DS** et efface le code de liaison en attente
   (`AccountService.UnlinkConsolesAsync`) : le jeton d'une console ne dépend pas du mot de passe, un voleur qui en a relié
   une la garderait. Le message de la page le dit (« relie-la à nouveau »).
@@ -361,9 +361,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 Rôles Identity **exclusifs** (`Data/SiteSetting.cs`, `SiteRoles`, créés avec la base, identifiants fixes) : **Standard**
 pour tous, **Administrateur** en plus pour ceux qui gèrent le site. Rubrique « Administration » du menu (administrateurs
 seulement ; les autres lisent « Accès refusé ») : « Gestion des droits » (dernier point) et « Général », page
-`/administration` (`Components/Pages/Admin.razor`) en quatre onglets : « Général » (tout
-ce qui suit, sauf les trois derniers points), « Échecs » (`?onglet=echecs`), « Brouillons d'échecs »
-(`?onglet=brouillons-echecs`) et « Sauvegardes » (`?onglet=sauvegardes`) :
+`/administration` (`Components/Pages/Admin.razor`) en cinq onglets : « Général » (tout
+ce qui suit, sauf les trois derniers points et le journal), « Échecs » (`?onglet=echecs`), « Brouillons d'échecs »
+(`?onglet=brouillons-echecs`), « Sauvegardes » (`?onglet=sauvegardes`) et « Journal » (`?onglet=journal`) :
 
 - **Codes d'invitation** (`Shared/AdminInviteCodes.razor`, `InviteService`, table `InviteCodes`) : **un code par
   personne**, `ABCD-EFGH` sans caractères ambigus, créé d'un clic (« Créer un code », rien à remplir) pour être donné à
@@ -374,14 +374,42 @@ ce qui suit, sauf les trois derniers points), « Échecs » (`?onglet=echecs`), 
   migration `InviteCodes` a retiré celui de `SiteSettings`). **Serveur neuf** (aucun compte, aucun code) :
   `Bank:InviteCode` (`INVITE_CODE` du `.env`) devient le premier code, pour le premier administrateur, sans expiration ;
   jamais recréé ensuite.
-- **Comptes** : pseudo et rôle (jamais l'adresse), rôle administrateur donné ou retiré. Pas sur soi-même, et il en reste
-  toujours un (vérifié dans la requête même du retrait). Un changement de rôle renouvelle le tampon de sécurité
-  (déconnexion sous 30 minutes) ; chaque action revérifie le rôle en base (`AdminService`).
+- **Comptes** (`Shared/AdminAccounts.razor`) : pseudo et rôle (jamais l'adresse), rôle administrateur donné ou retiré. Pas
+  sur soi-même, et il en reste toujours un (vérifié dans la requête même du retrait). Un changement de rôle renouvelle le
+  tampon de sécurité (déconnexion sous 30 minutes) ; chaque action revérifie le rôle en base (`AdminService`).
+- **Faire respecter le règlement** (2026-12-15, `Services/ModerationService.cs`, mêmes boutons du bloc « Comptes ») : sur
+  tout compte sauf le sien (autres administrateurs compris), **motif obligatoire** (500 caractères), chaque action au
+  journal. Fenêtre de confirmation (`.admin-account-dialog`, erreurs affichées dedans).
+  - **Suspendre** jusqu'à un jour choisi **inclus** (fin à minuit, heure de Paris, le lendemain) ou **définitivement**
+    (= bannir, `SuspendedUntil = DateTime.MaxValue`) ; « Modifier la suspension », « Lever la suspension ». Colonnes
+    `SuspendedUntil` et `SuspensionReason` d'`AspNetUsers`. Un administrateur suspendu n'a plus ses droits
+    (`AdminService.IsAdminAsync`). Effets immédiats : tampon de sécurité renouvelé ; toute page (même ouverte, par
+    l'évènement `AccountRestrictions.Changed`) mène à `/Account/Suspendu` (date, motif, « Télécharger mes données »,
+    « Supprimer mon compte » : seules pages permises, `PseudoGuard.SuspendedPages`) ; 3DS refusées (403,
+    `SyncEndpoints.SuspendedMessage` ; code de liaison effacé) ; échanges et parties en cours annulés ou quittés
+    (`EndLiveSessions` : une partie quittée compte comme abandonnée) ; offres GTS retirées, Pokémon rendus dans la boîte
+    d'arrivée (note « Ton compte a été suspendu… ») ; introuvable pour les autres (`PlayerService.NotSuspended` :
+    recherche, pages, demandes d'amis) ; chez ses amis : nom sans lien et badge « suspendu », absent des listes
+    d'échanges, de combats et de mini-jeux. Tout revient à la fin (rien à relancer : les requêtes comparent à l'heure).
+  - **Imposer un pseudo** : `UserName` remplacé par « @<id> » (compte sans pseudo : caché partout, comme à
+    l'inscription), le joueur doit en choisir un autre (`/Account/Pseudo`, avec le motif) dès sa page suivante ; l'ancien
+    est refusé. L'administration montre « Pseudo à changer (ancien : X) » (ancien pseudo lu au journal).
+  - **Supprimer** : pseudo retapé (sans casse ; « SUPPRIMER » pour un compte sans pseudo) + motif ; même effacement que
+    par le joueur (`AccountService.DeleteAccountAsync(byAdmin: true)`), puis cookie refusé à la requête suivante
+    (`AccountRestrictions.ValidatePrincipalAsync`, branché sur `OnValidatePrincipal`).
+  - **Journal** (onglet « Journal », `Shared/AdminJournal.razor`, table `AdminActions`, 200 dernières lignes) : date,
+    administrateur, action (suspension, levée, pseudo imposé, suppression, rôle donné ou retiré), compte, motif. Pseudos
+    recopiés (liens mis à null à la suppression d'un compte). Un compte supprimé (par lui ou par un administrateur) :
+    pseudo et motif gardés **un an** (`ForgetAt`), puis effacés par `ModerationCleanup` (tâche quotidienne) ; la ligne
+    reste (« compte supprimé »).
+  - En mémoire : `AccountRestrictions` (singleton, rechargé au démarrage) garde suspensions, pseudos à changer et comptes
+    supprimés, pour ne pas lire la base à chaque page. Tests : `ModerationTests`, `SiteTests.Moderation_…` (administrateur créé dans la base puis retiré :
+    les inscriptions de la classe sont limitées à 10 par heure, et « Sacha » doit rester le premier administrateur).
 - **Premier administrateur** : le pseudo `Bank:AdminPseudo` (`ADMIN_PSEUDO` du `.env` ; « Test » seulement dans
   `appsettings.Development.json`), **tant que le site n'en a aucun** (au démarrage, à l'inscription ou au choix du
   pseudo) ; ignoré ensuite. Le dernier administrateur ne peut pas supprimer son compte (`AccountService.LastAdminMessage`).
 - **Suppression d'un compte** : la base et le dossier `Data/backups/<id>/` des copies de sécurité, toujours ensemble
-  (`AccountService.DeleteAccountAsync`, aussi pour une future suppression par l'administrateur).
+  (`AccountService.DeleteAccountAsync`, aussi pour la suppression par l'administrateur).
 - **Mode debug** (`Services/DebugService.cs`) : **en mémoire** (`DebugMode`), pour le compte, jusqu'à sa déconnexion ou au
   redémarrage ; chaque action revérifie en base que le compte est administrateur. Inventaire : +10 000, +100 000 et
   +1 000 000 ₽ ajoutés à une sauvegarde choisie (montants fixes, tout autre refusé, sans dépasser le maximum du jeu,

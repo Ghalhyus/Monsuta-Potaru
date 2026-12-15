@@ -44,6 +44,7 @@ public sealed class AccountServiceTests : IDisposable
             .AddErrorDescriber<FrenchIdentityErrorDescriber>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<InviteService>();
+        services.AddSingleton<AccountRestrictions>();
         services.AddScoped<AccountService>();
         _provider = services.BuildServiceProvider();
         _scope = _provider.CreateScope();
@@ -408,7 +409,8 @@ public sealed class AccountServiceTests : IDisposable
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Bank:FailedLoginMinimumMs"] = "400" }).Build();
         var accounts = new AccountService(_users, _db.Factory, configuration,
             _provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AccountService>>(), _provider.GetRequiredService<AccountLimiter>(),
-            _provider.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>(), _scope.ServiceProvider.GetRequiredService<InviteService>());
+            _provider.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>(), _scope.ServiceProvider.GetRequiredService<InviteService>(),
+            _provider.GetRequiredService<AccountRestrictions>());
 
         // Adresse inconnue ou mauvais mot de passe d'un compte : la même durée minimale, qui ne dit pas si l'adresse a un compte.
         foreach (var (email, password) in new[] { ("ondine@azuria.fr", Password), ("sacha@kanto.fr", "Mauvais-1") })

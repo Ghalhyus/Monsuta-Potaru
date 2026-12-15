@@ -31,6 +31,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SiteError> SiteErrors => Set<SiteError>(); // administration → « Supervision », onglet « Erreurs »
     public DbSet<PokemonOrigin> PokemonOrigins => Set<PokemonOrigin>(); // vrai jeu d'origine des Pokémon de la 1re et la 2e génération
     public DbSet<InviteCode> InviteCodes => Set<InviteCode>(); // administration → « Général » : codes d'invitation à usage unique
+    public DbSet<AdminAction> AdminActions => Set<AdminAction>(); // administration → « Journal » : suspensions, suppressions, rôles
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -47,6 +48,17 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasIndex(c => c.Code).IsUnique();
             e.Property(c => c.Code).HasMaxLength(32);
             e.HasOne(c => c.UsedBy).WithMany().HasForeignKey(c => c.UsedById).OnDelete(DeleteBehavior.Cascade);
+        });
+        builder.Entity<AdminAction>(e =>
+        {
+            e.HasIndex(a => a.At);
+            e.Property(a => a.ActorPseudo).HasMaxLength(64);
+            e.Property(a => a.TargetPseudo).HasMaxLength(64);
+            e.Property(a => a.Detail).HasMaxLength(128);
+            e.Property(a => a.Reason).HasMaxLength(500);
+            // La ligne reste quand un compte est supprimé : seuls ses liens deviennent null.
+            e.HasOne(a => a.Actor).WithMany().HasForeignKey(a => a.ActorId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(a => a.Target).WithMany().HasForeignKey(a => a.TargetId).OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<Friendship>(e =>

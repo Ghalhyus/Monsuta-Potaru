@@ -16,7 +16,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Services/Cobblemon/AllTheMonsCompletionData.cs` | Généré par `outils/completion_allthemons.py` : chapitres, quêtes, onglets et succès du modpack (identifiants et titres) |
 | `outils/completion_allthemons.py` | Génère `AllTheMonsCompletionData.cs` d'après une instance All the Mons installée (quêtes de `config/ftbquests`, succès des jars des mods, de Minecraft et du script kubejs, exécuté par Node.js avec des fonctions simulées ; traductions fr_fr puis en_us) |
 | `MonsutaPotaru/Components/Shared/WorldFolderPicker.razor` | Bouton « choisir le dossier du monde » (« Mes sauvegardes ») : reçoit du navigateur les seuls fichiers utiles, les fait revérifier |
-| `MonsutaPotaru/Services/AdminService.cs` | Administration : rôles (donner, retirer, garde-fous), liste des comptes, initialisation au démarrage (premier code d'invitation, premier administrateur) |
+| `MonsutaPotaru/Services/AdminService.cs` | Administration : rôles (donner, retirer, garde-fous), liste des comptes (suspension, ancien pseudo), initialisation au démarrage (premier code d'invitation, premier administrateur) |
+| `MonsutaPotaru/Services/ModerationService.cs` | Faire respecter le règlement : suspendre (jusqu'à un jour ou définitivement), lever, imposer un pseudo, supprimer un compte, journal ; `ModerationCleanup` (tâche quotidienne : oubli des comptes supprimés depuis un an) |
+| `MonsutaPotaru/Services/AccountRestrictions.cs` | En mémoire : comptes suspendus, pseudos à changer, comptes supprimés (évènement `Changed` pour les pages ouvertes) ; refus du cookie d'un compte supprimé |
 | `MonsutaPotaru/Services/InviteService.cs` | Codes d'invitation à usage unique : création (en un clic, 7 jours), liste et états, révocation, réservation à l'inscription et rendu, premier code d'un serveur neuf |
 | `MonsutaPotaru/Services/DebugService.cs` | Mode debug d'un administrateur : comptes actifs en mémoire (`DebugMode`, coupé à la déconnexion), argent ajouté (montants fixes, journal), parc agrandi ou réduit gratuitement |
 | `MonsutaPotaru/Services/SiteMenus.cs` | Les menus principaux et leurs pages (clé, nom, adresse, icône, onglet d'un autre joueur, pastille) : dessinés par les deux menus, réglés dans « Gestion des droits » ; page du menu dont relève une adresse (`PagesFor`) |
@@ -85,6 +87,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Shared/ChessBalanceTables.razor` | Onglet « Échecs » de l'administration : brouillons comptés (case « Avec les brouillons », écarts), synthèse, rois menacés, solde, types, puis les deux grandes tables de chaque équipe contre les lignes de toutes les équipes |
 | `MonsutaPotaru/Components/Shared/ChessTeamDrafts.razor` | Onglet « Brouillons d'échecs » de l'administration : liste des brouillons, éditeur (cases, recherche d'un Pokémon, type, note, compté), remarques, « Copier pour Claude » |
 | `MonsutaPotaru/Components/Shared/AdminInviteCodes.razor` | Bloc « Codes d'invitation » de l'administration : création en un clic, liste et états, « Copier le lien », « Révoquer » |
+| `MonsutaPotaru/Components/Shared/AdminAccounts.razor` | Bloc « Comptes » de l'administration : rôle, suspension (jour ou définitive), levée, pseudo imposé, suppression (pseudo retapé), motif dans une fenêtre de confirmation |
+| `MonsutaPotaru/Components/Shared/AdminJournal.razor` | Onglet « Journal » de l'administration : actions des administrateurs (date, auteur, action, compte, motif) |
 | `MonsutaPotaru/Components/Shared/AdminStoredSaves.razor` | Onglet « Sauvegardes » de l'administration : recherche d'une sauvegarde stockée (dresseur, ID, pseudo) et libération |
 | `MonsutaPotaru/Services/MiniGames.cs` | Statistiques des mini-jeux : une partie vue par un joueur, parties gagnées, perdues, nulles, joueurs différents (sans les invités), le plus joué ; `MiniGameService` pour l'onglet Mini-jeux |
 | `MonsutaPotaru/Components/Shared/LivingDexStatsBlock.razor` | Statistiques d'un groupe de living dex (normaux ou chromatiques) : moyennes en barres, living dex complétés |
@@ -110,11 +114,13 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Layout/WalletLink.razor` | Porte-monnaie de la barre du haut (tous les thèmes), tenu à jour en direct ; sans lien si « Banque d'objets » est fermée |
 | `MonsutaPotaru/Components/Layout/Breadcrumbs.cs` | Fil d'Ariane du thème Ardoise, déduit de l'adresse de la page (`BreadcrumbsTests`) |
 | `MonsutaPotaru/Data/SiteSetting.cs` | Table des réglages du site (droits des menus) et rôles des comptes (`SiteRoles`) |
+| `MonsutaPotaru/Data/AdminAction.cs` | Ligne du journal de l'administration (`AdminActions`) : auteur, compte visé, action, détail, motif, date d'oubli |
 | `MonsutaPotaru/Data/InviteCode.cs` | Code d'invitation à usage unique : dates de création, d'expiration, de révocation et d'usage, compte créé avec lui |
 | `MonsutaPotaru/Services/AccountService.cs` | Comptes : règles du pseudo, inscription, connexion par l'adresse (blocage après 5 échecs), choix du pseudo des anciens comptes, changement d'adresse ; réglages d'Identity, messages d'Identity en français |
 | `MonsutaPotaru/Services/AccountLimiter.cs` | Limites d'envois par adresse IP : connexion (10 par minute), inscription (10 par heure), codes des parties d'échecs publiques (10 par minute) |
-| `MonsutaPotaru/Components/Account/Pages/` | Pages du compte : connexion, inscription, « Choisis ton pseudo », « Mon compte » (`Manage/` : « Profil » avec pseudo, adresse et mot de passe dans `Index.razor`, données personnelles) |
-| `MonsutaPotaru/Components/Account/Shared/PseudoGuard.razor` | Renvoie un compte sans pseudo sur « Choisis ton pseudo » (autour du contenu de `MainLayout`) |
+| `MonsutaPotaru/Components/Account/Pages/` | Pages du compte : connexion, inscription, « Choisis ton pseudo », « Compte suspendu » (`Suspended.razor`), « Mon compte » (`Manage/` : « Profil » avec pseudo, adresse et mot de passe dans `Index.razor`, données personnelles) |
+| `MonsutaPotaru/Components/Account/Shared/PseudoGuard.razor` | Renvoie un compte suspendu sur « Compte suspendu », un compte sans pseudo (ou au pseudo imposé) sur « Choisis ton pseudo », même pendant que la page est ouverte (autour du contenu de `MainLayout`) |
+| `MonsutaPotaru/Components/Account/Shared/RedirectToPage.razor` | Redirection forcée vers une page (rechargement complet), pour `PseudoGuard` |
 | `MonsutaPotaru/Services/BankService.cs` | Accès base, validation transactionnelle, copies de sécurité |
 | `MonsutaPotaru/Services/StorageGroupService.cs` | Groupes du stockage interne : liste, création, nom, suppression (Pokémon rendus à « Stockage interne »), déplacement des Pokémon ; valeurs de liste (`KeyOf`, `ParseKey`) |
 | `MonsutaPotaru/Services/CollectionFolders.cs` | Mode compact de « Ma collection » : dossiers par espèce (clé, nombre, place dans le tri) et cases de la grille quand des dossiers sont ouverts |

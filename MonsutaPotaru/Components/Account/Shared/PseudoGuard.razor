@@ -1,16 +1,24 @@
+@implements IDisposable
+@using System.Security.Claims
 @using MonsutaPotaru.Services
 @inject NavigationManager NavigationManager
+@inject AccountRestrictions Restrictions
 
-@* Un compte créé avant le pseudo n'a accès qu'à la page qui le lui fait choisir (voir AccountService.HasPseudo). *@
+@* Garde de toutes les pages (MainLayout) :
+   - compte suspendu (ModerationService) : seulement la page de sa suspension, l'export de ses données et la suppression
+     de son compte ;
+   - compte sans pseudo (créé avant le pseudo, ou pseudo imposé par un administrateur) : seulement la page qui le lui fait
+     choisir (voir AccountService.HasPseudo).
+   Une suspension ou un pseudo imposé pendant qu'une page est ouverte la recharge tout de suite (AccountRestrictions.Changed). *@
 <AuthorizeView>
     <Authorized>
-        @if (AccountService.HasPseudo(context.User.Identity?.Name) || OnPseudoPage)
+        @if (RedirectFor(context.User) is { } target)
         {
-            @ChildContent
+            <RedirectToPage Url="@target" />
         }
         else
         {
-            <RedirectToPseudo />
+            @ChildContent
         }
     </Authorized>
     <NotAuthorized>
@@ -19,8 +27,42 @@
 </AuthorizeView>
 
 @code {
+    public const string SuspendedPage = "Account/Suspendu";
+    public const string PseudoPage = "Account/Pseudo";
+
+    /// <summary>Pages qu'un compte suspendu peut encore ouvrir (droits du RGPD : accès à ses données, effacement).</summary>
+    private static readonly string[] SuspendedPages = [SuspendedPage, "Account/Manage/PersonalData", "Account/Manage/DeletePersonalData"];
+
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    private bool OnPseudoPage =>
-        NavigationManager.ToBaseRelativePath(NavigationManager.Uri).StartsWith("Account/Pseudo", StringComparison.OrdinalIgnoreCase);
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private string? userId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        userId = AuthState is null ? null : (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier);
+        Restrictions.Changed += OnRestrictionsChanged;
+    }
+
+    /// <summary>Page où envoyer ce compte, ou null s'il peut voir la page demandée.</summary>
+    private string? RedirectFor(ClaimsPrincipal user)
+    {
+        var id = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (Restrictions.SuspensionOf(id) is not null)
+            return SuspendedPages.Any(OnPage) ? null : SuspendedPage;
+        var hasPseudo = AccountService.HasPseudo(user.Identity?.Name) && !Restrictions.MustChangePseudo(id);
+        return hasPseudo || OnPage(PseudoPage) ? null : PseudoPage;
+    }
+
+    private bool OnPage(string page) =>
+        NavigationManager.ToBaseRelativePath(NavigationManager.Uri).StartsWith(page, StringComparison.OrdinalIgnoreCase);
+
+    private void OnRestrictionsChanged(string changed)
+    {
+        if (changed == userId)
+            _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose() => Restrictions.Changed -= OnRestrictionsChanged;
 }

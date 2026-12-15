@@ -1,0 +1,276 @@
+@using MonsutaPotaru.Data
+@using MonsutaPotaru.Services
+@inject AdminService Administration
+@inject ModerationService Moderation
+
+@* Bloc « Comptes » de l'administration, onglet « Général » : rôle de chaque compte, et faire respecter le règlement
+   (ModerationService) : suspendre jusqu'à un jour ou définitivement, lever la suspension, imposer un autre pseudo,
+   supprimer (après avoir retapé le pseudo). Jamais sur son propre compte. Chaque action revérifie le rôle en base et
+   s'inscrit au journal (onglet « Journal »). *@
+
+<Block Title="Comptes" Id="admin-accounts">
+    <Help>
+        <p>Rôle Standard pour tous.</p>
+        <p>Un administrateur a aussi accès à cette page.</p>
+        <p>Un changement de rôle prend effet à la prochaine connexion du compte.</p>
+        <p>Le compte est déconnecté dans les 30 minutes.</p>
+        <p>Tu ne peux pas te retirer le rôle toi-même.</p>
+        <p>Il reste toujours au moins un administrateur.</p>
+        <p>Un compte suspendu ne voit plus que sa suspension et son motif, tout de suite.</p>
+        <p>Ses échanges, combats et parties en cours sont annulés, ses offres de la GTS retirées.</p>
+        <p>Les autres joueurs ne le trouvent plus jusqu'à la fin de la suspension.</p>
+        <p>Un pseudo imposé : le joueur doit en choisir un autre à sa prochaine page.</p>
+        <p>Toutes ces actions sont notées dans l'onglet « Journal ».</p>
+    </Help>
+    <ChildContent>
+    @if (message is not null)
+    {
+        <div class="alert @(messageIsError ? "alert-danger" : "alert-success") alert-dismissible" role="alert">
+            @message
+            <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => message = null"></button>
+        </div>
+    }
+    <div class="list-group">
+        @foreach (var account in accounts)
+        {
+            @AccountRow(account)
+        }
+    </div>
+    </ChildContent>
+</Block>
+
+@if (dialog is { } open)
+{
+    <div class="dialog-backdrop" @onclick="Close"></div>
+    <div class="dialog-panel card admin-account-dialog" role="dialog" aria-modal="true" aria-label="@DialogTitle(open)">
+        <div class="card-body">
+            <h5>@DialogTitle(open)</h5>
+            @DialogBody(open)
+            @if (dialogError is not null)
+            {
+                <div class="alert alert-danger small mt-3 mb-0" role="alert">@dialogError</div>
+            }
+            <div class="d-flex justify-content-end gap-2 mt-3">
+                <button type="button" class="btn btn-outline-secondary" @onclick="Close">Annuler</button>
+                <button type="button" class="btn @ConfirmClass(open.Kind)" id="admin-account-confirm" @onclick="Confirm" disabled="@busy">@ConfirmLabel(open.Kind)</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string UserId { get; set; } = "";
+
+    /// <summary>Fenêtre ouverte : quelle action, sur quel compte.</summary>
+    private enum DialogKind { Suspend, Pseudo, Delete }
+
+    private sealed record OpenDialog(DialogKind Kind, AdminAccount Account);
+
+    private List<AdminAccount> accounts = [];
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+
+    private OpenDialog? dialog;
+    private string? dialogError;
+    private string reason = "";
+    private bool definitive;
+    private DateOnly lastDay;
+    private string typedName = "";
+
+    protected override Task OnParametersSetAsync() => Reload();
+
+    private async Task Reload() => accounts = await Administration.ListAccountsAsync(UserId);
+
+    // ---------- Une ligne par compte ----------
+
+    private RenderFragment AccountRow(AdminAccount a) =>
+        @<div class="list-group-item d-flex flex-wrap align-items-center gap-2 admin-account" data-compte="@a.Name">
+            @AccountName(a)
+            <span class="badge @(a.IsAdmin ? "text-bg-primary" : "text-bg-secondary")">@(a.IsAdmin ? SiteRoles.Admin : SiteRoles.Standard)</span>
+            @if (a.Suspension is { } s)
+            {
+                <span class="badge text-bg-danger admin-suspended" title="@s.Reason">@SuspensionText(s)</span>
+            }
+            <div class="d-flex flex-wrap gap-2 ms-auto">
+                @RoleButton(a)
+                @if (a.Id != UserId)
+                {
+                    @ModerationButtons(a)
+                }
+            </div>
+        </div>;
+
+    private RenderFragment AccountName(AdminAccount a) =>
+        @<div>
+            @if (a.Pseudo is { } pseudo)
+            {
+                <strong>@pseudo</strong>
+            }
+            else if (a.FormerPseudo is { } former)
+            {
+                <em class="text-muted">Pseudo à changer (ancien : @former)</em>
+            }
+            else
+            {
+                <em class="text-muted">Pseudo pas encore choisi</em>
+            }
+            @if (a.Id == UserId)
+            {
+                <span class="small text-muted"> (toi)</span>
+            }
+        </div>;
+
+    private RenderFragment RoleButton(AdminAccount a) => a.IsAdmin
+        ? @<span>@if (a.Id != UserId)
+            {
+                <button class="btn btn-sm btn-outline-danger" @onclick="() => SetAdmin(a, false)" disabled="@busy">Retirer le rôle administrateur</button>
+            }</span>
+        : @<button class="btn btn-sm btn-outline-primary" @onclick="() => SetAdmin(a, true)" disabled="@busy">Rendre administrateur</button>;
+
+    private RenderFragment ModerationButtons(AdminAccount a) =>
+        @<span class="d-flex flex-wrap gap-2">
+            <button class="btn btn-sm btn-outline-secondary admin-suspendre" @onclick="() => Open(DialogKind.Suspend, a)" disabled="@busy">@(a.Suspension is null ? "Suspendre" : "Modifier la suspension")</button>
+            @if (a.Suspension is not null)
+            {
+                <button class="btn btn-sm btn-outline-secondary admin-lever" @onclick="() => Lift(a)" disabled="@busy">Lever la suspension</button>
+            }
+            @if (a.Pseudo is not null)
+            {
+                <button class="btn btn-sm btn-outline-secondary admin-pseudo" @onclick="() => Open(DialogKind.Pseudo, a)" disabled="@busy">Imposer un pseudo</button>
+            }
+            <button class="btn btn-sm btn-outline-danger admin-supprimer" @onclick="() => Open(DialogKind.Delete, a)" disabled="@busy">Supprimer</button>
+        </span>;
+
+    /// <summary>« Suspendu jusqu'au 20/12/2026 inclus » ou « Banni ».</summary>
+    public static string SuspensionText(Suspension s) => s.IsDefinitive ? "Banni" : $"Suspendu {ModerationService.Describe(s)}";
+
+    // ---------- Fenêtres ----------
+
+    private static string DialogTitle(OpenDialog d) => d.Kind switch
+    {
+        DialogKind.Suspend => $"Suspendre {d.Account.Name ?? "ce compte"}",
+        DialogKind.Pseudo => $"Imposer un autre pseudo à {d.Account.Name}",
+        _ => $"Supprimer le compte {d.Account.Name ?? ""}".TrimEnd(),
+    };
+
+    /// <summary>Bouton principal du thème (orange dans Ardoise) ; rouge pour la suppression, sans retour possible.</summary>
+    private static string ConfirmClass(DialogKind kind) => kind == DialogKind.Delete ? "btn-danger" : "btn-primary";
+
+    private static string ConfirmLabel(DialogKind kind) => kind switch
+    {
+        DialogKind.Suspend => "Suspendre",
+        DialogKind.Pseudo => "Imposer un pseudo",
+        _ => "Supprimer le compte",
+    };
+
+    private RenderFragment DialogBody(OpenDialog d) => d.Kind switch
+    {
+        DialogKind.Suspend => SuspendFields,
+        DialogKind.Pseudo => PseudoFields,
+        _ => DeleteFields(d.Account),
+    };
+
+    private RenderFragment SuspendFields =>
+        @<div>
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="suspension-definitive" @bind="definitive" />
+                <label class="form-check-label" for="suspension-definitive">Définitivement (bannir)</label>
+            </div>
+            @if (!definitive)
+            {
+                <label class="form-label" for="suspension-jour">Jusqu'au (inclus)</label>
+                <input type="date" class="form-control mb-2" id="suspension-jour" min="@Moderation.Today.ToString("yyyy-MM-dd")" @bind="lastDay" />
+            }
+            @ReasonField("Motif (le joueur le lira)")
+        </div>;
+
+    private RenderFragment PseudoFields =>
+        @<div>
+            <p>Son pseudo disparaît tout de suite : à sa prochaine page, il devra en choisir un autre.</p>
+            @ReasonField("Motif (le joueur le lira)")
+        </div>;
+
+    private RenderFragment DeleteFields(AdminAccount a) =>
+        @<div>
+            <p class="text-danger fw-semibold">Tout ce que contient le compte est effacé, sans retour possible.</p>
+            @ReasonField("Motif (gardé un an au journal)")
+            <label class="form-label mt-2" for="suppression-nom">Retape « @ModerationService.ConfirmationName(a.Name) » pour confirmer</label>
+            <input class="form-control" id="suppression-nom" autocomplete="off" @bind="typedName" @bind:event="oninput" />
+        </div>;
+
+    private RenderFragment ReasonField(string label) =>
+        @<div>
+            <label class="form-label" for="moderation-motif">@label</label>
+            <textarea class="form-control" id="moderation-motif" rows="3" maxlength="@ModerationService.ReasonMaxLength"
+                      @bind="reason" @bind:event="oninput"></textarea>
+        </div>;
+
+    private void Open(DialogKind kind, AdminAccount account)
+    {
+        dialog = new(kind, account);
+        dialogError = null;
+        reason = account.Suspension?.Reason ?? "";
+        definitive = account.Suspension?.IsDefinitive ?? false;
+        lastDay = account.Suspension is { IsDefinitive: false } s ? ModerationService.LastDay(s) : Moderation.Today.AddDays(7);
+        typedName = "";
+        if (kind != DialogKind.Suspend)
+            reason = "";
+    }
+
+    private void Close() => dialog = null;
+
+    private async Task Confirm()
+    {
+        if (dialog is not { } d)
+            return;
+        busy = true;
+        try
+        {
+            var result = d.Kind switch
+            {
+                DialogKind.Suspend => await Moderation.SuspendAsync(UserId, d.Account.Id, definitive ? null : lastDay, reason),
+                DialogKind.Pseudo => await Moderation.RequirePseudoChangeAsync(UserId, d.Account.Id, reason),
+                _ => await Moderation.DeleteAsync(UserId, d.Account.Id, typedName, reason),
+            };
+            if (!result.Ok)
+            {
+                dialogError = result.Message;
+                return;
+            }
+            dialog = null;
+            Show(result);
+            await Reload();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // ---------- Actions directes ----------
+
+    private Task SetAdmin(AdminAccount account, bool admin) => Run(() => Administration.SetAdminAsync(UserId, account.Id, admin));
+
+    private Task Lift(AdminAccount account) => Run(() => Moderation.LiftAsync(UserId, account.Id));
+
+    private async Task Run(Func<Task<AdminResult>> action)
+    {
+        busy = true;
+        try
+        {
+            Show(await action());
+            await Reload();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void Show(AdminResult result)
+    {
+        message = result.Message;
+        messageIsError = !result.Ok;
+    }
+}

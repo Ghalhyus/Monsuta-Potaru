@@ -73,4 +73,6 @@ Toutes sauf la liaison demandent `Authorization: Bearer <jeton>` (401 sinon, jet
 « Synchronisation 3DS » fermée aux joueurs (« Gestion des droits », `docs/claude/comptes.md`) : filtre du groupe
 (`SyncEndpoints.RefuseWhenClosedAsync`), 403 et `SyncEndpoints.ClosedMessage` pour la console d'un joueur, celle d'un
 administrateur passe ; la liaison passe toujours (son code ne s'obtient que sur la page, fermée elle aussi). 403, pas 401 :
-la console ne doit pas croire son jeton perdu.
+la console ne doit pas croire son jeton perdu. Compte **suspendu** (« Faire respecter le règlement », `docs/claude/comptes.md`) :
+même filtre, 403 et `SyncEndpoints.SuspendedMessage` (avant celui des droits, administrateurs compris) ; son code de
+liaison en attente est effacé à la suspension.

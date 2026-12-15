@@ -5,7 +5,8 @@ using MonsutaPotaru.Data;
 namespace MonsutaPotaru.Services;
 
 /// <summary>Un ami, une demande reçue ou envoyée : pseudo (« Pseudo pas encore choisi » pour un ancien compte) et date.</summary>
-public sealed record FriendEntry(string UserId, string? Pseudo, DateTime At, int RequestId = 0);
+/// <param name="Suspended">Compte suspendu par un administrateur : ni échange, ni combat, ni partie avec lui pour l'instant.</param>
+public sealed record FriendEntry(string UserId, string? Pseudo, DateTime At, int RequestId = 0, bool Suspended = false);
 
 /// <summary>Page « Amis » : mes amis, les demandes reçues et celles que j'ai envoyées.</summary>
 public sealed record FriendsOverview(IReadOnlyList<FriendEntry> Friends, IReadOnlyList<FriendEntry> Received, IReadOnlyList<FriendEntry> Sent);
@@ -84,6 +85,7 @@ public sealed class FriendService(IDbContextFactory<ApplicationDbContext> dbFact
         await using var db = await dbFactory.CreateDbContextAsync();
         var target = normalized.Length == 0 ? null : await db.Users
             .Where(u => u.NormalizedUserName == normalized && u.Audience != ProfileAudience.Nobody)
+            .Where(PlayerService.NotSuspended(DateTime.UtcNow))
             .Select(u => new { u.Id, u.UserName }).FirstOrDefaultAsync();
         if (target is null || !AccountService.HasPseudo(target.UserName))
             return new(false, PlayerService.HiddenMessage);
@@ -98,6 +100,7 @@ public sealed class FriendService(IDbContextFactory<ApplicationDbContext> dbFact
             return new(false, "Un code ami fait 8 caractères (ABCD-EFGH).");
         await using var db = await dbFactory.CreateDbContextAsync();
         var target = await db.Users.Where(u => u.FriendCode == SyncService.FormatCode(typed))
+            .Where(PlayerService.NotSuspended(DateTime.UtcNow))
             .Select(u => new { u.Id, u.UserName }).FirstOrDefaultAsync();
         if (target is null)
             return new(false, "Aucun joueur n'a ce code ami.");
@@ -196,14 +199,16 @@ public sealed class FriendService(IDbContextFactory<ApplicationDbContext> dbFact
     public async Task<FriendsOverview> ListAsync(string userId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
+        var now = DateTime.UtcNow;
         var friends = await db.Friendships.AsNoTracking().Where(f => f.UserId == userId)
-            .Select(f => new { f.FriendId, f.Friend!.UserName, f.Since }).ToListAsync();
+            .Select(f => new { f.FriendId, f.Friend!.UserName, f.Since, Suspended = f.Friend.SuspendedUntil != null && f.Friend.SuspendedUntil > now })
+            .ToListAsync();
         var received = await db.FriendRequests.AsNoTracking().Where(r => r.ToId == userId)
             .Select(r => new { r.Id, r.FromId, r.From!.UserName, r.CreatedAt }).ToListAsync();
         var sent = await db.FriendRequests.AsNoTracking().Where(r => r.FromId == userId)
             .Select(r => new { r.Id, r.ToId, r.To!.UserName, r.CreatedAt }).ToListAsync();
         return new(
-            friends.Select(f => new FriendEntry(f.FriendId, Pseudo(f.UserName), f.Since))
+            friends.Select(f => new FriendEntry(f.FriendId, Pseudo(f.UserName), f.Since, Suspended: f.Suspended))
                 .OrderBy(f => f.Pseudo is null).ThenBy(f => BankPokemon.SortKey(f.Pseudo ?? ""), StringComparer.Ordinal).ToList(),
             received.Select(r => new FriendEntry(r.FromId, Pseudo(r.UserName), r.CreatedAt, r.Id)).OrderByDescending(r => r.At).ToList(),
             sent.Select(r => new FriendEntry(r.ToId, Pseudo(r.UserName), r.CreatedAt, r.Id)).OrderByDescending(r => r.At).ToList());

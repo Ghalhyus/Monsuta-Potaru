@@ -193,7 +193,7 @@ else
         Hub.PublicGamesChanged += OnPublicGamesChanged;
         if (Hub.Active(userId) is { } active) // page rechargée pendant une partie : on la reprend où elle en est
             await Join(active);
-        friends = (await FriendStore.ListAsync(userId)).Friends.ToList();
+        friends = (await FriendStore.ListAsync(userId)).Friends.Where(f => !f.Suspended).ToList(); // pas les comptes suspendus
     }
 
     private async Task Join(HideSeekSession joined)

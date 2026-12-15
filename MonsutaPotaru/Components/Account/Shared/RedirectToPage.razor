@@ -1,0 +1,12 @@
+@inject NavigationManager NavigationManager
+
+@* Envoie sur une page du compte (pseudo à choisir, suspension), en rechargeant tout : la page suivante est relue par le serveur. *@
+
+@code {
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+
+    protected override void OnInitialized()
+    {
+        NavigationManager.NavigateTo(Url, forceLoad: true);
+    }
+}

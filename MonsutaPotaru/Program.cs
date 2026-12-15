@@ -28,6 +28,8 @@ builder.Services.AddAuthentication(options =>
         options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
     })
     .AddIdentityCookies();
+// Cookie d'un compte supprimé par un administrateur : refusé tout de suite (AccountRestrictions), sinon tampon de sécurité.
+builder.Services.ConfigureApplicationCookie(options => options.Events.OnValidatePrincipal = AccountRestrictions.ValidatePrincipalAsync);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
@@ -52,6 +54,9 @@ builder.Services.AddIdentityCore<ApplicationUser>(AccountService.ConfigureIdenti
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<PreferencesService>();
 builder.Services.AddScoped<AdminService>();
+builder.Services.AddSingleton<AccountRestrictions>(); // comptes suspendus, pseudos imposés, supprimés : en mémoire
+builder.Services.AddScoped<ModerationService>(); // administration : suspendre, imposer un pseudo, supprimer, journal
+builder.Services.AddHostedService<ModerationCleanup>(); // journal : oubli des comptes supprimés depuis un an
 builder.Services.AddScoped<InviteService>(); // codes d'invitation à usage unique (inscription, administration)
 builder.Services.AddSingleton<MenuRightsService>(); // droits des menus (« Gestion des droits »), gardés en mémoire
 builder.Services.AddSingleton<DebugMode>(); // comptes en mode debug, en mémoire (jusqu'à la déconnexion)
@@ -123,6 +128,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await db.Database.MigrateAsync();
     await AdminService.InitializeAsync(db, app.Configuration, app.Logger); // premier code d'invitation (serveur neuf), premier administrateur
+    await scope.ServiceProvider.GetRequiredService<AccountRestrictions>().LoadAsync(db); // suspensions et pseudos imposés
     await BankService.FillSortNamesAsync(db); // nom de tri des Pokémon enregistrés avant son ajout
     await BankService.FillSpriteDetailsAsync(db); // sexe et objet tenu (image) des Pokémon enregistrés avant leur ajout
     await BankService.FillFilterDetailsAsync(db); // types, nature, IV... (filtres de « Ma collection ») des Pokémon plus anciens

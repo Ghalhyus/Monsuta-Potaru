@@ -69,14 +69,7 @@ else if (!requestsTab)
             {
                 var f = friend;
                 <div class="list-group-item d-flex flex-wrap align-items-center gap-2">
-                    @if (f.Pseudo is { } pseudo)
-                    {
-                        <a class="fw-semibold" href="@PlayerService.Link(pseudo)">@pseudo</a>
-                    }
-                    else
-                    {
-                        <em class="text-muted">@FriendService.NoPseudo</em>
-                    }
+                    @FriendName(f)
                     <span class="small text-muted">ami depuis le @f.At.ToLocalTime().ToString("dd/MM/yyyy")</span>
                     @if (confirmRemove == f.UserId)
                     {
@@ -207,6 +200,14 @@ else
     }
 
     private static string PseudoOf(FriendEntry e) => e.Pseudo ?? FriendService.NoPseudo;
+
+    /// <summary>Pseudo d'un ami : un lien vers sa page, sans lien (et marqué) s'il est suspendu, « sans pseudo » sinon.</summary>
+    private static RenderFragment FriendName(FriendEntry f) => f switch
+    {
+        { Pseudo: { } pseudo, Suspended: false } => @<a class="fw-semibold" href="@PlayerService.Link(pseudo)">@pseudo</a>,
+        { Pseudo: { } pseudo } => @<span><span class="fw-semibold">@pseudo</span> <span class="badge text-bg-secondary friend-suspended">suspendu</span></span>,
+        _ => @<em class="text-muted">@FriendService.NoPseudo</em>,
+    };
 
     private Task SendCode() => Run(async () =>
     {

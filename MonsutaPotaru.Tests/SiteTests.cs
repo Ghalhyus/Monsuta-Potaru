@@ -5,6 +5,7 @@ using AngleSharp.Html.Parser;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MonsutaPotaru.Data;
@@ -581,6 +582,86 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var user = db.Users.Single(u => u.UserName == pseudo).Id;
         return (await scope.ServiceProvider.GetRequiredService<SyncService>().CreatePairingCodeAsync(user)).Code;
+    }
+
+    /// <summary>Identifiant d'un compte inscrit sous ce pseudo.</summary>
+    private string UserId(string pseudo)
+    {
+        using var scope = site.Services.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.Single(u => u.UserName == pseudo).Id;
+    }
+
+    /// <summary>
+    /// Administrateur créé dans la base, sans inscription (10 par heure et par adresse : la classe en fait déjà
+    /// beaucoup) ; à retirer en fin de test (<see cref="RemoveAdminAsync"/>) pour que « Sacha » reste le premier.
+    /// </summary>
+    private async Task<string> AdminAsync(string pseudo)
+    {
+        using var scope = site.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var id = Guid.NewGuid().ToString();
+        db.Users.Add(new ApplicationUser { Id = id, UserName = pseudo, NormalizedUserName = pseudo.ToUpperInvariant(), SecurityStamp = "TAMPON" });
+        db.UserRoles.Add(new IdentityUserRole<string> { UserId = id, RoleId = SiteRoles.AdminId });
+        await db.SaveChangesAsync();
+        return id;
+    }
+
+    private async Task RemoveAdminAsync(string id)
+    {
+        using var scope = site.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.Users.Remove(await db.Users.SingleAsync(u => u.Id == id));
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<AdminResult> ModerateAsync(Func<ModerationService, Task<AdminResult>> action)
+    {
+        using var scope = site.Services.CreateScope();
+        return await action(scope.ServiceProvider.GetRequiredService<ModerationService>());
+    }
+
+    [Fact]
+    public async Task Moderation_SuspendsThePlayerAndItsConsole_ThenLiftsAndDeletes()
+    {
+        var admin = await AdminAsync("Arbitre");
+        try
+        {
+            var browser = site.Browser();
+            await Register(browser, "Tricheur", "tricheur@exemple.fr");
+            var console = site.CreateClient();
+            string code;
+            using (var scope = site.Services.CreateScope())
+                code = (await scope.ServiceProvider.GetRequiredService<SyncService>().CreatePairingCodeAsync(UserId("Tricheur"))).Code;
+            var link = await console.PostAsJsonAsync("/api/sync/liaison", new { code, nom = "3DS" });
+            console.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await link.Content.ReadFromJsonAsync<SyncEndpointsLink>())!.jeton);
+            Assert.Equal(HttpStatusCode.OK, (await console.GetAsync("/api/sync/compte")).StatusCode);
+
+            Assert.True((await ModerateAsync(m => m.SuspendAsync(admin, UserId("Tricheur"), null, "Triche à la GTS."))).Ok);
+
+            var refused = await console.GetAsync("/api/sync/sauvegardes");
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Contains("Ton compte est suspendu", await refused.Content.ReadAsStringAsync());
+            // Toute page mène à la suspension (son motif affiché) ; ses données restent téléchargeables.
+            var page = await browser.GetAsync("/collection");
+            Assert.EndsWith("/Account/Suspendu", page.RequestMessage!.RequestUri!.AbsolutePath);
+            var html = WebUtility.HtmlDecode(await page.Content.ReadAsStringAsync());
+            Assert.Contains("Ton compte est suspendu définitivement.", html);
+            Assert.Contains("Triche à la GTS.", html);
+            Assert.EndsWith("/Account/Manage/PersonalData", (await browser.GetAsync("/Account/Manage/PersonalData")).RequestMessage!.RequestUri!.AbsolutePath);
+
+            // Levée : le site revient.
+            Assert.True((await ModerateAsync(m => m.LiftAsync(admin, UserId("Tricheur")))).Ok);
+            Assert.EndsWith("/collection", (await browser.GetAsync("/collection")).RequestMessage!.RequestUri!.AbsolutePath);
+            Assert.Equal(HttpStatusCode.OK, (await console.GetAsync("/api/sync/compte")).StatusCode);
+
+            // Suppression : déconnecté à la requête suivante.
+            Assert.True((await ModerateAsync(m => m.DeleteAsync(admin, UserId("Tricheur"), "tricheur", "Triche."))).Ok);
+            Assert.StartsWith("/Account/Login", (await browser.GetAsync("/collection")).RequestMessage!.RequestUri!.AbsolutePath);
+        }
+        finally
+        {
+            await RemoveAdminAsync(admin);
+        }
     }
 
     [Fact]

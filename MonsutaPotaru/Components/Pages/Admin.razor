@@ -11,12 +11,13 @@
 <PageTitle>Général</PageTitle>
 
 @* Administration → Général, réservée aux administrateurs (SiteRoles ; la rubrique a aussi « Gestion des droits »,
-   AccessRights.razor). Onglet « Général » : codes d'invitation (AdminInviteCodes), mode debug, rôles des comptes ; chaque
+   AccessRights.razor). Onglet « Général » : codes d'invitation (AdminInviteCodes), mode debug, comptes (AdminAccounts :
+   rôles, suspension, pseudo imposé, suppression) ; chaque
    action revérifie le rôle en base (AdminService) : le cookie de connexion peut garder un rôle retiré pendant quelques
    minutes. Onglet « Échecs » (?onglet=echecs) : équilibrage des équipes d'échecs (ChessBalanceTables), avec ou sans
    les brouillons (&brouillons=oui). Onglet « Brouillons d'échecs » (?onglet=brouillons-echecs) : équipes proposées,
    jamais jouées (ChessTeamDrafts). Onglet « Sauvegardes » (?onglet=sauvegardes) : libérer une partie stockée par un
-   autre compte (AdminStoredSaves). *@
+   autre compte (AdminStoredSaves). Onglet « Journal » (?onglet=journal) : actions des administrateurs (AdminJournal). *@
 
 <PageHeader Title="Général" Icon="bi-lock-nav-menu" />
 
@@ -61,6 +62,10 @@ else
     {
         <AdminStoredSaves UserId="@userId" />
     }
+    else if (tab == JournalTab)
+    {
+        <AdminJournal UserId="@userId" />
+    }
     else
     {
         <AdminInviteCodes UserId="@userId" />
@@ -83,59 +88,14 @@ else
             </ChildContent>
         </Block>
 
-        <Block Title="Comptes">
-            <Help>
-                <p>Rôle Standard pour tous.</p>
-                <p>Un administrateur a aussi accès à cette page.</p>
-                <p>Un changement de rôle prend effet à la prochaine connexion du compte.</p>
-                <p>Le compte est déconnecté dans les 30 minutes.</p>
-                <p>Tu ne peux pas te retirer le rôle toi-même.</p>
-                <p>Il reste toujours au moins un administrateur.</p>
-            </Help>
-            <ChildContent>
-            <div class="list-group">
-                @foreach (var account in accounts)
-                {
-                    var a = account;
-                    <div class="list-group-item d-flex flex-wrap align-items-center gap-2">
-                        <div>
-                            @if (a.Pseudo is null)
-                            {
-                                <em class="text-muted">Pseudo pas encore choisi</em>
-                            }
-                            else
-                            {
-                                <strong>@a.Pseudo</strong>
-                            }
-                            @if (a.Id == userId)
-                            {
-                                <span class="small text-muted"> (toi)</span>
-                            }
-                        </div>
-                        <span class="badge @(a.IsAdmin ? "text-bg-primary" : "text-bg-secondary")">@(a.IsAdmin ? SiteRoles.Admin : SiteRoles.Standard)</span>
-                        @if (a.IsAdmin)
-                        {
-                            @if (a.Id != userId)
-                            {
-                                <button class="btn btn-sm btn-outline-danger ms-auto" @onclick="() => SetAdmin(a, false)" disabled="@busy">Retirer le rôle administrateur</button>
-                            }
-                        }
-                        else
-                        {
-                            <button class="btn btn-sm btn-outline-primary ms-auto" @onclick="() => SetAdmin(a, true)" disabled="@busy">Rendre administrateur</button>
-                        }
-                    </div>
-                }
-            </div>
-            </ChildContent>
-        </Block>
+        <AdminAccounts UserId="@userId" />
     }
 }
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
-    /// <summary>Onglet ouvert, gardé dans l'adresse (« echecs », « brouillons-echecs », « sauvegardes » ; rien : « Général »).</summary>
+    /// <summary>Onglet ouvert, gardé dans l'adresse (« echecs », « brouillons-echecs », « sauvegardes », « journal » ; rien : « Général »).</summary>
     [SupplyParameterFromQuery(Name = "onglet")] private string? TabFromQuery { get; set; }
 
     /// <summary>Case « Avec les brouillons » de l'onglet « Échecs » (« oui »), gardée dans l'adresse d'un onglet à l'autre.</summary>
@@ -144,9 +104,10 @@ else
     private const string ChessTab = "echecs";
     private const string DraftsTab = "brouillons-echecs";
     private const string SavesTab = "sauvegardes";
+    private const string JournalTab = "journal";
 
     /// <summary>Les onglets : valeur dans l'adresse (vide : « Général ») et nom.</summary>
-    private static readonly (string Key, string Label)[] Tabs = [("", "Général"), (ChessTab, "Échecs"), (DraftsTab, "Brouillons d'échecs"), (SavesTab, "Sauvegardes")];
+    private static readonly (string Key, string Label)[] Tabs = [("", "Général"), (ChessTab, "Échecs"), (DraftsTab, "Brouillons d'échecs"), (SavesTab, "Sauvegardes"), (JournalTab, "Journal")];
 
     private string userId = "";
     private bool loaded;
@@ -154,7 +115,6 @@ else
     private string? message;
     private bool messageIsError;
     private bool isAdmin; // relu en base : un rôle retiré ferme la page
-    private List<AdminAccount> accounts = [];
     private bool debugActive; // mode debug de ce compte (DebugService)
     private string tab = ""; // onglet ouvert (Tabs)
     private bool withDrafts; // case « Avec les brouillons » de l'onglet « Échecs »
@@ -187,7 +147,6 @@ else
     private async Task Reload()
     {
         isAdmin = await Administration.IsAdminAsync(userId);
-        accounts = await Administration.ListAccountsAsync(userId);
         debugActive = await Debug.IsActiveAsync(userId);
     }
 
@@ -195,13 +154,6 @@ else
         RunBusy(async () =>
         {
             var result = await Debug.SetActiveAsync(userId, !debugActive);
-            Show(result.Message, !result.Ok);
-        });
-
-    private Task SetAdmin(AdminAccount account, bool admin) =>
-        RunBusy(async () =>
-        {
-            var result = await Administration.SetAdminAsync(userId, account.Id, admin);
             Show(result.Message, !result.Ok);
         });
 

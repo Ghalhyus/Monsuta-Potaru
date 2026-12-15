@@ -7,11 +7,13 @@
 @using MonsutaPotaru.Services
 
 @inject AccountService Accounts
+@inject ModerationService Moderation
 @inject SignInManager<ApplicationUser> SignInManager
 @inject IdentityUserAccessor UserAccessor
 @inject IdentityRedirectManager RedirectManager
 
-@* Comptes créés avant le pseudo : le reste du site attend qu'il soit choisi (PseudoGuard). *@
+@* Comptes créés avant le pseudo, ou à qui un administrateur en a imposé un autre (ModerationService) : le reste du site
+   attend qu'il soit choisi (PseudoGuard). *@
 
 <PageTitle>Choisis ton pseudo</PageTitle>
 
@@ -27,6 +29,13 @@
 <div class="row">
     <div class="col-lg-6">
         <Block>
+            @if (imposedReason is not null)
+            {
+                <div id="pseudo-impose" class="alert alert-warning" role="alert">
+                    <p class="mb-1">Un administrateur t'a demandé de choisir un autre pseudo.</p>
+                    <p class="mb-0">Motif : @imposedReason</p>
+                </div>
+            }
             <StatusMessage Message="@message" />
             <EditForm Model="Input" method="post" OnValidSubmit="OnValidSubmitAsync" FormName="choose-pseudo">
                 <DataAnnotationsValidator />
@@ -50,6 +59,7 @@
 
 @code {
     private string? message;
+    private string? imposedReason; // motif d'un pseudo imposé par un administrateur
     private ApplicationUser? user;
 
     [CascadingParameter]
@@ -65,7 +75,11 @@
         if (user is null)
             return; // redirigé : compte supprimé
         if (AccountService.HasPseudo(user.UserName))
+        {
             RedirectManager.RedirectTo("");
+            return;
+        }
+        imposedReason = await Moderation.PseudoChangeReasonAsync(user.Id);
     }
 
     private async Task OnValidSubmitAsync()

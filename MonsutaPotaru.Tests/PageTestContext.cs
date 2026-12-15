@@ -32,6 +32,15 @@ public abstract class PageTestContext : BunitContext
         Services.AddSingleton<PokemonInfo>();
         Services.AddScoped<AdminService>();
         Services.AddScoped<InviteService>();
+        // Comptes (suppression par un administrateur : ModerationService passe par AccountService et Identity).
+        Services.AddScoped(_ => Db.NewContext());
+        Services.AddIdentityCore<ApplicationUser>(AccountService.ConfigureIdentity)
+            .AddRoles<Microsoft.AspNetCore.Identity.IdentityRole>()
+            .AddEntityFrameworkStores<ApplicationDbContext>()
+            .AddErrorDescriber<FrenchIdentityErrorDescriber>();
+        Services.AddScoped<AccountService>();
+        Services.AddSingleton<AccountRestrictions>();
+        Services.AddScoped<ModerationService>();
         Services.AddSingleton<MenuRightsService>();
         Services.AddScoped<PreferencesService>();
         Services.AddSingleton<DebugMode>();

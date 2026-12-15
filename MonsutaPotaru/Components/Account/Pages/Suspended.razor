@@ -1,0 +1,46 @@
+@page "/Account/Suspendu"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+
+@using System.Security.Claims
+@using MonsutaPotaru.Services
+
+@inject AccountRestrictions Restrictions
+@inject IdentityRedirectManager RedirectManager
+
+@* Seule page d'un compte suspendu par un administrateur (PseudoGuard ; ModerationService), avec l'export de ses données
+   et la suppression de son compte. Sans suspension en cours : retour à l'accueil. *@
+
+<PageTitle>Compte suspendu</PageTitle>
+
+<PageHeader Title="Compte suspendu" Icon="bi-lock-nav-menu" />
+
+@if (suspension is not null)
+{
+    <Block>
+        <p id="suspension-duree" class="fs-5">
+            @(suspension.IsDefinitive
+                ? "Ton compte est suspendu définitivement."
+                : $"Ton compte est suspendu {ModerationService.Describe(suspension)}.")
+        </p>
+        <p class="mb-1"><strong>Motif</strong></p>
+        <p id="suspension-motif" class="suspension-reason">@suspension.Reason</p>
+        <p>Tu ne peux pas utiliser le site pendant ce temps, ni ta 3DS.</p>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="Account/Manage/PersonalData" class="btn btn-outline-primary">Télécharger mes données</a>
+            <a href="Account/Manage/DeletePersonalData" class="btn btn-outline-danger">Supprimer mon compte</a>
+        </div>
+    </Block>
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    private Suspension? suspension;
+
+    protected override void OnInitialized()
+    {
+        suspension = Restrictions.SuspensionOf(HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier));
+        if (suspension is null)
+            RedirectManager.RedirectTo("");
+    }
+}

@@ -114,6 +114,7 @@ public static class Breadcrumbs
                 "login" => [new("Connexion", null)],
                 "register" => [new("Inscription", null)],
                 "pseudo" => [new("Choix du pseudo", null)],
+                "suspendu" => [new("Compte suspendu", null)],
                 "accessdenied" => [new("Accès refusé", null)],
                 _ => [],
             };

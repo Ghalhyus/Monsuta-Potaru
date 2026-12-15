@@ -1,0 +1,78 @@
+@using MonsutaPotaru.Data
+@using MonsutaPotaru.Services
+@inject ModerationService Moderation
+
+@* Onglet « Journal » de l'administration : les dernières actions des administrateurs (suspensions, levées, pseudos
+   imposés, suppressions, rôles), les plus récentes d'abord (ModerationService.JournalAsync). Un compte supprimé garde son
+   pseudo et le motif un an, puis ils sont effacés. *@
+
+<Block Title="Journal" Id="admin-journal" Flush="true">
+    <Help>
+        <p>Les actions des administrateurs, les plus récentes d'abord.</p>
+        <p>Les @ModerationService.JournalSize dernières seulement.</p>
+        <p>Un compte supprimé garde son pseudo et le motif pendant un an, puis ils sont effacés.</p>
+    </Help>
+    <ChildContent>
+    @if (entries is null)
+    {
+        <p class="text-muted m-3">Chargement…</p>
+    }
+    else if (entries.Count == 0)
+    {
+        <p class="text-muted m-3">Aucune action pour l'instant.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0 admin-journal">
+                <thead>
+                    <tr><th>Date</th><th>Administrateur</th><th>Action</th><th>Compte</th><th>Motif</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in entries)
+                    {
+                        @Row(entry)
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    </ChildContent>
+</Block>
+
+@code {
+    [Parameter, EditorRequired] public string UserId { get; set; } = "";
+
+    private List<AdminJournalEntry>? entries;
+
+    protected override async Task OnParametersSetAsync() => entries = await Moderation.JournalAsync(UserId);
+
+    private static RenderFragment Row(AdminJournalEntry e) =>
+        @<tr>
+            <td class="text-nowrap">@ModerationService.ParisTime(e.At).ToString("dd/MM/yyyy HH:mm")</td>
+            <td>@e.Actor</td>
+            <td>@ActionText(e)</td>
+            <td>@TargetText(e)</td>
+            <td class="admin-journal-reason">@e.Reason</td>
+        </tr>;
+
+    /// <summary>« Suspension jusqu'au 20/12/2026 inclus », « Pseudo imposé »…</summary>
+    public static string ActionText(AdminJournalEntry e) => e.Kind switch
+    {
+        AdminActionKind.Suspended => $"Suspension {e.Detail}",
+        AdminActionKind.SuspensionLifted => "Suspension levée",
+        AdminActionKind.PseudoChangeRequired => "Pseudo imposé",
+        AdminActionKind.Deleted => "Compte supprimé",
+        AdminActionKind.AdminGranted => "Rôle administrateur donné",
+        _ => "Rôle administrateur retiré",
+    };
+
+    /// <summary>Pseudo du compte (au moment de l'action), « (supprimé) » s'il n'existe plus, ou « compte supprimé » une fois oublié.</summary>
+    public static string TargetText(AdminJournalEntry e) => (e.Target, e.TargetGone) switch
+    {
+        ({ } pseudo, true) => $"{pseudo} (supprimé)",
+        ({ } pseudo, false) => pseudo,
+        (null, true) => "compte supprimé",
+        _ => "compte sans pseudo",
+    };
+}

@@ -133,19 +133,26 @@ public static class SyncEndpoints
     /// « Synchronisation 3DS » fermée aux joueurs (« Gestion des droits », <see cref="SiteMenus.SyncKey"/>) : la console
     /// d'un joueur est refusée (403, message affiché par la console), celle d'un administrateur passe. La liaison passe
     /// toujours : son code ne s'obtient que sur la page, fermée elle aussi. Jeton absent ou inconnu : l'appel répond 401.
+    /// La console d'un compte suspendu (<see cref="ModerationService"/>) est toujours refusée (403), administrateur compris.
     /// </summary>
     private static async ValueTask<object?> RefuseWhenClosedAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
         var services = http.RequestServices;
-        var rights = await services.GetRequiredService<MenuRightsService>().CurrentAsync();
-        if (rights.Allows(MenuAudience.Players, SiteMenus.SyncKey) || http.Request.Path.StartsWithSegments("/api/sync/liaison"))
+        if (http.Request.Path.StartsWithSegments("/api/sync/liaison"))
             return await next(context);
         var caller = await services.GetRequiredService<SyncService>().AuthenticateAsync(BearerToken(http.Request));
-        if (caller is null || await services.GetRequiredService<AdminService>().IsAdminAsync(caller.OwnerId))
+        if (caller is null) // l'appel répond lui-même 401
+            return await next(context);
+        if (services.GetRequiredService<AccountRestrictions>().SuspensionOf(caller.OwnerId) is not null)
+            return Results.Json(new ErrorResponse(SuspendedMessage), statusCode: StatusCodes.Status403Forbidden);
+        var rights = await services.GetRequiredService<MenuRightsService>().CurrentAsync();
+        if (rights.Allows(MenuAudience.Players, SiteMenus.SyncKey) || await services.GetRequiredService<AdminService>().IsAdminAsync(caller.OwnerId))
             return await next(context);
         return Results.Json(new ErrorResponse(ClosedMessage), statusCode: StatusCodes.Status403Forbidden);
     }
+
+    public const string SuspendedMessage = "Ton compte est suspendu : la synchronisation est refusée. Connecte-toi au site pour en savoir plus.";
 
     /// <summary>Relie la console au compte du code de liaison : elle reçoit son jeton.</summary>
     private static async Task<IResult> LinkAsync(LinkRequest request, SyncService sync)

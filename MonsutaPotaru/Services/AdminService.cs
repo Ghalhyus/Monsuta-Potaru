@@ -3,9 +3,15 @@ using MonsutaPotaru.Data;
 
 namespace MonsutaPotaru.Services;
 
-/// <summary>Compte vu par la page « Administration » : pseudo et rôle seulement (l'adresse mail reste cachée).</summary>
+/// <summary>Compte vu par la page « Administration » : pseudo, rôle et sanctions (l'adresse mail reste cachée).</summary>
 /// <param name="Pseudo">Null pour un compte qui n'a pas encore choisi son pseudo.</param>
-public sealed record AdminAccount(string Id, string? Pseudo, bool IsAdmin);
+/// <param name="Suspension">Suspension en cours, ou null.</param>
+/// <param name="FormerPseudo">Pseudo d'avant, quand un administrateur lui en a imposé un autre qu'il n'a pas encore choisi.</param>
+public sealed record AdminAccount(string Id, string? Pseudo, bool IsAdmin, Suspension? Suspension = null, string? FormerPseudo = null)
+{
+    /// <summary>Nom à montrer et à retaper pour une suppression (<see cref="ModerationService.ConfirmationName"/>).</summary>
+    public string? Name => Pseudo ?? FormerPseudo;
+}
 
 /// <summary>Résultat d'une action d'administration, message prêt à afficher.</summary>
 public sealed record AdminResult(bool Ok, string Message);
@@ -79,21 +85,35 @@ public sealed class AdminService(IDbContextFactory<ApplicationDbContext> dbFacto
         return await IsAdminAsync(db, userId);
     }
 
-    internal static Task<bool> IsAdminAsync(ApplicationDbContext db, string userId) =>
-        db.UserRoles.AnyAsync(r => r.UserId == userId && r.RoleId == SiteRoles.AdminId);
+    /// <summary>Le compte est-il administrateur, et pas suspendu (un administrateur suspendu n'a plus aucun droit) ?</summary>
+    internal static Task<bool> IsAdminAsync(ApplicationDbContext db, string userId)
+    {
+        var now = DateTime.UtcNow;
+        return db.UserRoles.AnyAsync(r => r.UserId == userId && r.RoleId == SiteRoles.AdminId
+            && db.Users.Any(u => u.Id == userId && (u.SuspendedUntil == null || u.SuspendedUntil <= now)));
+    }
 
-    /// <summary>Comptes du site, par pseudo (ceux sans pseudo à la fin), pour un administrateur (liste vide sinon).</summary>
+    /// <summary>
+    /// Comptes du site, par nom (pseudo, ou l'ancien s'il doit en choisir un autre ; ceux sans nom à la fin), avec leur
+    /// suspension en cours, pour un administrateur (liste vide sinon).
+    /// </summary>
     public async Task<List<AdminAccount>> ListAccountsAsync(string callerId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         if (!await IsAdminAsync(db, callerId))
             return [];
         var admins = (await db.UserRoles.Where(r => r.RoleId == SiteRoles.AdminId).Select(r => r.UserId).ToListAsync()).ToHashSet();
-        var users = await db.Users.Select(u => new { u.Id, u.UserName }).ToListAsync();
+        var now = DateTime.UtcNow;
+        var users = await db.Users.Select(u => new { u.Id, u.UserName, u.SuspendedUntil, u.SuspensionReason }).ToListAsync();
+        var former = await db.AdminActions.Where(a => a.TargetId != null && a.Kind == AdminActionKind.PseudoChangeRequired)
+            .OrderBy(a => a.At).ThenBy(a => a.Id).Select(a => new { a.TargetId, a.TargetPseudo }).ToListAsync();
+        var formerPseudos = former.GroupBy(a => a.TargetId!).ToDictionary(g => g.Key, g => g.Last().TargetPseudo);
         return users
-            .Select(u => new AdminAccount(u.Id, AccountService.HasPseudo(u.UserName) ? u.UserName : null, admins.Contains(u.Id)))
-            .OrderBy(a => a.Pseudo is null)
-            .ThenBy(a => a.Pseudo, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), ignoreCase: true))
+            .Select(u => new AdminAccount(u.Id, AccountService.HasPseudo(u.UserName) ? u.UserName : null, admins.Contains(u.Id),
+                u.SuspendedUntil is { } until && until > now ? new Suspension(until, u.SuspensionReason ?? "") : null,
+                AccountService.HasPseudo(u.UserName) ? null : formerPseudos.GetValueOrDefault(u.Id)))
+            .OrderBy(a => a.Name is null)
+            .ThenBy(a => a.Name, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), ignoreCase: true))
             .ToList();
     }
 
@@ -120,6 +140,7 @@ public sealed class AdminService(IDbContextFactory<ApplicationDbContext> dbFacto
             await using (var promote = await db.Database.BeginTransactionAsync())
             {
                 await SetRoleAsync(db, targetId, SiteRoles.AdminId);
+                await ModerationService.NoteAsync(db, callerId, targetId, Pseudo(target.UserName), AdminActionKind.AdminGranted, null, null);
                 await promote.CommitAsync();
             }
             if (logger.IsEnabled(LogLevel.Information))
@@ -140,11 +161,14 @@ public sealed class AdminService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (removed == 0)
             return new(false, "Impossible : il doit toujours rester au moins un administrateur.");
         await SetRoleAsync(db, targetId, SiteRoles.StandardId);
+        await ModerationService.NoteAsync(db, callerId, targetId, Pseudo(target.UserName), AdminActionKind.AdminRemoved, null, null);
         await tx.CommitAsync();
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : rôle administrateur retiré au compte {Target}.", callerId, targetId);
         return new(true, $"{name} n'est plus administrateur (effectif à sa prochaine connexion, 30 minutes au plus).");
     }
+
+    private static string? Pseudo(string? userName) => AccountService.HasPseudo(userName) ? userName : null;
 
     /// <summary>Remplace le rôle du compte (rôles exclusifs) et renouvelle son tampon de sécurité (reconnexion).</summary>
     private static async Task SetRoleAsync(ApplicationDbContext db, string userId, string roleId, bool renewSecurityStamp = true)

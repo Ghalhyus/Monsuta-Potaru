@@ -45,6 +45,16 @@ public class ApplicationUser : IdentityUser
     /// « Jamais vu »).
     /// </summary>
     public DateTime? LastSeenAt { get; set; }
+
+    /// <summary>
+    /// Suspendu par un administrateur jusqu'à cet instant (UTC, exclu) ; <see cref="DateTime.MaxValue"/> : définitivement
+    /// (banni) ; null ou passé : pas suspendu. Voir <see cref="Services.ModerationService"/>.
+    /// </summary>
+    public DateTime? SuspendedUntil { get; set; }
+
+    /// <summary>Motif de la suspension, affiché au joueur (<see cref="Services.ModerationService.ReasonMaxLength"/> caractères au plus).</summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(500)]
+    public string? SuspensionReason { get; set; }
 }
 
 /// <summary>Pages d'un joueur que les autres peuvent consulter (profil public), en lecture seule.</summary>

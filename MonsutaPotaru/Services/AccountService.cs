@@ -19,7 +19,8 @@ public enum PasswordCheck { Ok, Wrong, LockedOut }
 /// (« @ », interdit dans un pseudo) : le site lui demande d'en choisir un (<see cref="HasPseudo"/>).
 /// </summary>
 public sealed class AccountService(UserManager<ApplicationUser> userManager, IDbContextFactory<ApplicationDbContext> dbFactory,
-    IConfiguration configuration, ILogger<AccountService> logger, AccountLimiter limiter, IWebHostEnvironment env, InviteService invites)
+    IConfiguration configuration, ILogger<AccountService> logger, AccountLimiter limiter, IWebHostEnvironment env, InviteService invites,
+    AccountRestrictions restrictions)
 {
     public const int PseudoMinLength = 3;
     public const int PseudoMaxLength = 20;
@@ -212,7 +213,10 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         ? $"Trop de mauvais mots de passe : réessaie dans {LoginLockout.TotalMinutes:0} minutes."
         : "Mot de passe incorrect.";
 
-    /// <summary>Pseudo d'un compte créé avant le pseudo. Définitif : refusé si le compte en a déjà un.</summary>
+    /// <summary>
+    /// Pseudo d'un compte créé avant le pseudo, ou à qui un administrateur en a imposé un autre
+    /// (<see cref="ModerationService.RequirePseudoChangeAsync"/>). Définitif : refusé si le compte en a déjà un.
+    /// </summary>
     public async Task<AccountResult> ChoosePseudoAsync(ApplicationUser user, string pseudo)
     {
         if (HasPseudo(user.UserName))
@@ -220,6 +224,12 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         pseudo = NormalizePseudo(pseudo);
         if (CheckPseudo(pseudo) is { } error)
             return new(false, error);
+        if (restrictions.MustChangePseudo(user.Id))
+        {
+            await using var db = await dbFactory.CreateDbContextAsync();
+            if (string.Equals(await ModerationService.FormerPseudoAsync(db, user.Id), pseudo, StringComparison.OrdinalIgnoreCase))
+                return new(false, "Choisis un pseudo différent de celui que l'administrateur t'a demandé de changer.");
+        }
         // Vérifié avant : un refus d'Identity laisserait le nouveau nom sur l'objet du compte.
         if (await userManager.FindByNameAsync(pseudo) is not null)
             return new(false, userManager.ErrorDescriber.DuplicateUserName(pseudo).Description);
@@ -229,6 +239,7 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
             return new(false, Describe(result));
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : pseudo choisi.", user.Id);
+        restrictions.PseudoChosen(user.Id); // pseudo imposé par un administrateur : c'est fait
         await PromoteIfFirstAdminAsync(user, pseudo);
         return new(true, $"Bienvenue, {pseudo} !", user);
     }
@@ -297,9 +308,11 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     /// <summary>
     /// Supprime le compte, après vérification du mot de passe (<paramref name="password"/> null : compte sans mot de passe).
     /// Refusé pour le dernier administrateur (<see cref="LastAdminMessage"/>). Ses copies de sécurité
-    /// (<c>Data/backups/&lt;id&gt;/</c>) sont effacées avec lui : la base les supprime en cascade, pas le disque.
+    /// (<c>Data/backups/&lt;id&gt;/</c>) sont effacées avec lui : la base les supprime en cascade, pas le disque. Le journal
+    /// d'administration garde son pseudo et les motifs <see cref="ModerationService.KeepDeletedDays"/> jours.
+    /// <paramref name="byAdmin"/> : suppression par un administrateur (<see cref="ModerationService.DeleteAsync"/>).
     /// </summary>
-    public async Task<AccountResult> DeleteAccountAsync(ApplicationUser user, string? password)
+    public async Task<AccountResult> DeleteAccountAsync(ApplicationUser user, string? password, bool byAdmin = false)
     {
         if (password is not null && await CheckPasswordAsync(user, password) is not PasswordCheck.Ok and var refused)
             return new(false, PasswordCheckMessage(refused));
@@ -308,12 +321,13 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
             if (await AdminService.IsAdminAsync(db, user.Id)
                 && !await db.UserRoles.AnyAsync(r => r.RoleId == SiteRoles.AdminId && r.UserId != user.Id))
                 return new(false, LastAdminMessage);
+            await ModerationService.ForgetLaterAsync(db, user.Id, DateTime.UtcNow);
         }
         var result = await userManager.DeleteAsync(user);
         if (!result.Succeeded)
             throw new InvalidOperationException($"Suppression du compte impossible : {Describe(result)}");
         if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("Compte {UserId} supprimé par son propriétaire.", user.Id);
+            logger.LogInformation("Compte {UserId} supprimé par {Who}.", user.Id, byAdmin ? "un administrateur" : "son propriétaire");
         DeleteBackups(user.Id);
         return new(true, "Ton compte a été supprimé.");
     }
