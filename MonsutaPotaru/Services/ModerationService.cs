@@ -264,6 +264,17 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
         db.AdminActions.Where(a => a.TargetId == userId)
             .ExecuteUpdateAsync(u => u.SetProperty(a => a.ForgetAt, now.AddDays(KeepDeletedDays)));
 
+    /// <summary>Libellé d'une action du journal : « Suspension jusqu'au 20/12/2026 inclus », « Pseudo imposé »…</summary>
+    public static string ActionText(AdminActionKind kind, string? detail) => kind switch
+    {
+        AdminActionKind.Suspended => $"Suspension {detail}",
+        AdminActionKind.SuspensionLifted => "Suspension levée",
+        AdminActionKind.PseudoChangeRequired => "Pseudo imposé",
+        AdminActionKind.Deleted => "Compte supprimé",
+        AdminActionKind.AdminGranted => "Rôle administrateur donné",
+        _ => "Rôle administrateur retiré",
+    };
+
     /// <summary>« jusqu'au 20/12/2026 inclus » ou « définitivement ».</summary>
     public static string Describe(Suspension suspension) => suspension.IsDefinitive
         ? "définitivement"

@@ -262,8 +262,24 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 - **Mon compte** : Profil (une seule page, `Manage/Index.razor`, depuis le 2026-12-04 : pseudo en lecture seule,
   adresse mail et mot de passe ; avant, trois entrées du menu ; les adresses `/Account/Manage/Email` et
   `/Account/Manage/ChangePassword` n'existent plus), Thèmes, Préférences (tris par défaut, voir ci-dessous),
-  Visibilité, Données personnelles (JSON ; suppression du compte et de tout ce qu'il contient, refusée au dernier
+  Visibilité, Données personnelles (export en zip, ci-dessous ; suppression du compte et de tout ce qu'il contient, refusée au dernier
   administrateur). Un changement de mot de passe ou d'adresse **délie les 3DS** du compte (`AccountService.UnlinkConsolesAsync`).
+- **Export des données personnelles** (2026-12-15, droit d'accès et de portabilité du RGPD ; `Services/PersonalDataService.cs`,
+  point d'accès `Account/Manage/DownloadPersonalData`) : un zip `donnees-<pseudo>-<date>.zip`, écrit dans un fichier
+  temporaire effacé après l'envoi (un monde pèse plusieurs Mo), 5 par heure et par compte (`AccountLimiter.TryExport`).
+  Permis au compte suspendu (`PseudoGuard.SuspendedPages`). Contenu :
+  - `compte.json` : tout ce que garde le compte, clés en français, dates à l'heure de Paris (compte et préférences,
+    rôles, suspension en cours, actions des administrateurs sur ce compte **sans leur auteur** (donnée d'un autre),
+    stockage interne et groupes, sauvegardes, porte-monnaie, parcs, living dex, complétions, rubans suivis, GTS, amis
+    et demandes, échanges, combats, échecs, cache-cache, consoles 3DS et emplacements). Autres joueurs : leur pseudo,
+    ou « compte sans pseudo », « compte supprimé ».
+  - `pokemon/<groupe>/0001 Pikachu (Pika).pk7` : Pokémon du stockage interne (pas ceux lus dans une sauvegarde : ils
+    sont dans le `.sav`), `pokemon/GTS/`, `rubans-suivis/` ; noms passés par `PersonalDataService.SafeName`.
+  - `sauvegardes/<id> - <nom>` : chaque sauvegarde comme « Télécharger » la donne (`StoredSaveService.ForPlayer` : pour
+    un monde, le dossier pokemon), lues une à une. **Ne compte pas** comme un téléchargement pour la règle anti-copie.
+  - Copies de sécurité : pas jointes, leur nombre par sauvegarde (fichiers `s<id>_…` du dossier du compte).
+  - **Jamais** : mot de passe haché, tampon de sécurité, jeton d'une console, code de liaison. Une nouvelle table liée
+    au compte doit entrer dans l'export (et dans `PersonalDataTests`).
 - **Profil** : adresse mail changée directement (aucun mail envoyé ; 5 essais par heure et par compte, car une adresse
   prise est refusée en le disant). Deux formulaires statiques dans la page (`change-email`, `change-password`), un seul
   message en tête (cookie après réussite ou erreur du formulaire envoyé : deux `StatusMessage` liraient deux fois le

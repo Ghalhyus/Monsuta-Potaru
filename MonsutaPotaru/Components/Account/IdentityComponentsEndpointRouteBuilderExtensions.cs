@@ -1,8 +1,8 @@
 using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using MonsutaPotaru.Components.Account;
 using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
 
@@ -10,13 +10,6 @@ namespace Microsoft.AspNetCore.Routing;
 
 internal static class IdentityComponentsEndpointRouteBuilderExtensions
 {
-    /// <summary>Mise en forme du fichier des données personnelles : indenté, accents lisibles.</summary>
-    private static readonly JsonSerializerOptions PersonalDataJson = new()
-    {
-        WriteIndented = true,
-        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
     // Points d'accès des pages du compte (Components/Account/Pages) : déconnexion, téléchargement des données personnelles.
     public static IEndpointConventionBuilder MapAdditionalIdentityEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -38,34 +31,40 @@ internal static class IdentityComponentsEndpointRouteBuilderExtensions
 
         var manageGroup = accountGroup.MapGroup("/Manage").RequireAuthorization();
 
-        var loggerFactory = endpoints.ServiceProvider.GetRequiredService<ILoggerFactory>();
-        var downloadLogger = loggerFactory.CreateLogger("DownloadPersonalData");
-
+        // Tout ce que garde le compte, en zip (PersonalDataService). Écrit dans un fichier temporaire effacé à la fin de
+        // l'envoi : un monde Minecraft peut peser plusieurs Mo, rien n'est gardé en mémoire.
         manageGroup.MapPost("/DownloadPersonalData", async (
             HttpContext context,
             [FromServices] UserManager<ApplicationUser> userManager,
-            [FromServices] AuthenticationStateProvider authenticationStateProvider) =>
+            [FromServices] PersonalDataService personalData,
+            [FromServices] AccountLimiter limiter) =>
         {
             var user = await userManager.GetUserAsync(context.User);
             if (user is null)
-            {
                 return Results.NotFound("Ce compte n'existe plus.");
+            if (!limiter.TryExport(user.Id))
+            {
+                IdentityRedirectManager.AppendStatus(context, AccountService.AsError(AccountLimiter.TooManyExportsMessage));
+                return Results.LocalRedirect("~/Account/Manage/PersonalData");
             }
 
-            var userId = await userManager.GetUserIdAsync(user);
-            if (downloadLogger.IsEnabled(LogLevel.Information))
-                downloadLogger.LogInformation("Compte {UserId} : données personnelles téléchargées.", userId);
-
-            // Ce que le compte garde sur la personne (ni téléphone ni double authentification : retirés du site).
-            var personalData = new Dictionary<string, string>
+            var file = new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920,
+                FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+            try
             {
-                ["Identifiant"] = user.Id,
-                ["Pseudo"] = user.UserName ?? "",
-                ["Adresse mail"] = user.Email ?? "",
-            };
-            var fileBytes = JsonSerializer.SerializeToUtf8Bytes(personalData, PersonalDataJson);
-
-            return TypedResults.File(fileBytes, contentType: "application/json", fileDownloadName: "donnees-personnelles.json");
+                if (!await personalData.WriteAsync(user.Id, file, context.RequestAborted))
+                {
+                    await file.DisposeAsync();
+                    return Results.NotFound("Ce compte n'existe plus.");
+                }
+            }
+            catch
+            {
+                await file.DisposeAsync(); // fichier temporaire effacé même si l'écriture échoue
+                throw;
+            }
+            file.Position = 0;
+            return Results.File(file, "application/zip", personalData.FileName(user.UserName)); // fermé (donc effacé) après l'envoi
         });
 
         return accountGroup;

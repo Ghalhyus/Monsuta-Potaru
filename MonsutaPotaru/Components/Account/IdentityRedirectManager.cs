@@ -14,6 +14,10 @@ internal sealed class IdentityRedirectManager(NavigationManager navigationManage
         MaxAge = TimeSpan.FromSeconds(5),
     };
 
+    /// <summary>Message affiché par <c>StatusMessage</c> sur la page suivante (cookie de quelques secondes).</summary>
+    public static void AppendStatus(HttpContext context, string message) =>
+        context.Response.Cookies.Append(StatusCookieName, message, StatusCookieBuilder.Build(context));
+
     public void RedirectTo(string? uri)
     {
         uri = LocalPath(uri ?? "");
@@ -45,7 +49,7 @@ internal sealed class IdentityRedirectManager(NavigationManager navigationManage
 
     public void RedirectToWithStatus(string uri, string message, HttpContext context)
     {
-        context.Response.Cookies.Append(StatusCookieName, message, StatusCookieBuilder.Build(context));
+        AppendStatus(context, message);
         RedirectTo(uri);
     }
 

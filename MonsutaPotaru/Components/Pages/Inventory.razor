@@ -868,18 +868,7 @@ else if (panel == SidePanel.Detail && detail is { } d)
         operations = Visitor ? [] : await InventoryStore.ListOperationsAsync(userId); // le journal reste privé
     }
 
-    private static string KindLabel(WalletOperationKind kind) => kind switch
-    {
-        WalletOperationKind.WithdrawFromSave => "Retrait d'une sauvegarde (ancien porte-monnaie)",
-        WalletOperationKind.BuyCollectionSlots => "Achat d'emplacements",
-        WalletOperationKind.WithdrawItemsFromSave => "Objets retirés d'une sauvegarde",
-        WalletOperationKind.DepositItemsToSave => "Objets déposés dans une sauvegarde",
-        WalletOperationKind.TransferItemsBetweenSaves => "Objets transférés entre sauvegardes",
-        WalletOperationKind.ExpandPark => "Agrandissement du parc",
-        WalletOperationKind.BuyPark => "Achat d'un parc",
-        WalletOperationKind.DebugCredit => "Argent ajouté (mode debug)",
-        _ => kind.ToString(),
-    };
+    private static string KindLabel(WalletOperationKind kind) => PersonalDataService.WalletText(kind); // même libellé dans l'export
 
     private static bool IsItemOperation(WalletOperationKind kind) =>
         kind is WalletOperationKind.WithdrawItemsFromSave or WalletOperationKind.DepositItemsToSave or WalletOperationKind.TransferItemsBetweenSaves;

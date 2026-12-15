@@ -425,7 +425,11 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         var download = await browser.PostAsync("/Account/Manage/DownloadPersonalData", new FormUrlEncodedContent(
             tokenPage.QuerySelectorAll("form").First(f => f.GetAttribute("action")?.Contains("DownloadPersonalData") == true)
                 .QuerySelectorAll("input[name]").ToDictionary(i => i.GetAttribute("name")!, i => i.GetAttribute("value") ?? "")));
-        Assert.Contains("sacha2@exemple.fr", await download.Content.ReadAsStringAsync());
+        Assert.Equal("application/zip", download.Content.Headers.ContentType?.MediaType);
+        Assert.StartsWith("donnees-sacha-", download.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+        using (var zip = new System.IO.Compression.ZipArchive(await download.Content.ReadAsStreamAsync()))
+        using (var reader = new StreamReader(zip.GetEntry(PersonalDataService.AccountFile)!.Open()))
+            Assert.Contains("sacha2@exemple.fr", await reader.ReadToEndAsync());
         var home = Parser.ParseDocument(await browser.GetStringAsync("/"));
         var logoutForm = home.QuerySelectorAll("form").First(f => f.GetAttribute("action")?.Contains("Logout") == true);
         var fields = logoutForm.QuerySelectorAll("input[name]").ToDictionary(i => i.GetAttribute("name")!, i => i.GetAttribute("value") ?? "");

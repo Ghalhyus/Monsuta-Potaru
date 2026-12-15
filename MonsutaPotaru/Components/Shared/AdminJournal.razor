@@ -57,15 +57,7 @@
         </tr>;
 
     /// <summary>« Suspension jusqu'au 20/12/2026 inclus », « Pseudo imposé »…</summary>
-    public static string ActionText(AdminJournalEntry e) => e.Kind switch
-    {
-        AdminActionKind.Suspended => $"Suspension {e.Detail}",
-        AdminActionKind.SuspensionLifted => "Suspension levée",
-        AdminActionKind.PseudoChangeRequired => "Pseudo imposé",
-        AdminActionKind.Deleted => "Compte supprimé",
-        AdminActionKind.AdminGranted => "Rôle administrateur donné",
-        _ => "Rôle administrateur retiré",
-    };
+    public static string ActionText(AdminJournalEntry e) => ModerationService.ActionText(e.Kind, e.Detail);
 
     /// <summary>Pseudo du compte (au moment de l'action), « (supprimé) » s'il n'existe plus, ou « compte supprimé » une fois oublié.</summary>
     public static string TargetText(AdminJournalEntry e) => (e.Target, e.TargetGone) switch

@@ -56,6 +56,7 @@ builder.Services.AddScoped<PreferencesService>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddSingleton<AccountRestrictions>(); // comptes suspendus, pseudos imposés, supprimés : en mémoire
 builder.Services.AddScoped<ModerationService>(); // administration : suspendre, imposer un pseudo, supprimer, journal
+builder.Services.AddScoped<PersonalDataService>(); // « Données personnelles » : export du compte en zip
 builder.Services.AddHostedService<ModerationCleanup>(); // journal : oubli des comptes supprimés depuis un an
 builder.Services.AddScoped<InviteService>(); // codes d'invitation à usage unique (inscription, administration)
 builder.Services.AddSingleton<MenuRightsService>(); // droits des menus (« Gestion des droits »), gardés en mémoire

@@ -703,7 +703,7 @@ public sealed class StoredSaveService(
     /// Ce que reçoit le joueur (« Télécharger », suppression) : pour un monde, seulement le dossier pokemon à décompresser
     /// dans le monde (level.dat et stats restent ceux du jeu) ; pour un jeu, le fichier stocké.
     /// </summary>
-    private static byte[] ForPlayer(StoredSave save) =>
+    internal static byte[] ForPlayer(StoredSave save) =>
         IsWorld(save) && CobblemonSave.TryRead(save.Data, out _) is { } world ? world.Write() : save.Data;
 
     /// <summary>Le monde envoyé, avec son identité (level.dat) et son temps de jeu (stats) ; sinon le refus.</summary>

@@ -27,15 +27,20 @@ public sealed class AccountLimiter : IDisposable
     /// </summary>
     public const int EmailChangesPerHour = 5;
 
+    /// <summary>Exports des données personnelles par heure et par compte (chacun relit toutes les sauvegardes du compte).</summary>
+    public const int ExportsPerHour = 5;
+
     public const string TooManyLoginsMessage = "Trop d'essais de connexion : attends une minute et réessaie.";
     public const string TooManyRegistrationsMessage = "Trop d'essais d'inscription : réessaie dans une heure.";
     public const string TooManyChessCodesMessage = "Trop de codes essayés : attends une minute et réessaie.";
     public const string TooManyEmailChangesMessage = "Trop de changements d'adresse mail : réessaie dans une heure.";
+    public const string TooManyExportsMessage = "Tu as déjà téléchargé tes données plusieurs fois : réessaie dans une heure.";
 
     private readonly PartitionedRateLimiter<string> logins = PerAddress(LoginsPerMinute, TimeSpan.FromMinutes(1));
     private readonly PartitionedRateLimiter<string> registrations = PerAddress(RegistrationsPerHour, TimeSpan.FromHours(1));
     private readonly PartitionedRateLimiter<string> chessCodes = PerAddress(ChessCodesPerMinute, TimeSpan.FromMinutes(1));
     private readonly PartitionedRateLimiter<string> emailChanges = PerAddress(EmailChangesPerHour, TimeSpan.FromHours(1)); // par compte
+    private readonly PartitionedRateLimiter<string> exports = PerAddress(ExportsPerHour, TimeSpan.FromHours(1)); // par compte
 
     private static PartitionedRateLimiter<string> PerAddress(int permits, TimeSpan window) =>
         PartitionedRateLimiter.Create<string, string>(ip => RateLimitPartition.GetFixedWindowLimiter(ip, _ =>
@@ -53,6 +58,9 @@ public sealed class AccountLimiter : IDisposable
     /// <summary>Un changement d'adresse mail de plus pour ce compte : faux au-delà de la limite.</summary>
     public bool TryEmailChange(string userId) => TryAcquire(emailChanges, userId);
 
+    /// <summary>Un export de plus des données de ce compte : faux au-delà de la limite.</summary>
+    public bool TryExport(string userId) => TryAcquire(exports, userId);
+
     private static bool TryAcquire(PartitionedRateLimiter<string> limiter, string? ip)
     {
         using var lease = limiter.AttemptAcquire(ip ?? "inconnue");
@@ -65,5 +73,6 @@ public sealed class AccountLimiter : IDisposable
         registrations.Dispose();
         chessCodes.Dispose();
         emailChanges.Dispose();
+        exports.Dispose();
     }
 }
