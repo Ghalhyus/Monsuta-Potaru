@@ -48,23 +48,25 @@ internal static class IdentityComponentsEndpointRouteBuilderExtensions
                 return Results.LocalRedirect("~/Account/Manage/PersonalData");
             }
 
-            var file = new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920,
+            // Nom tiré au hasard et fichier forcément nouveau (CreateNew) : personne ne peut le préparer à l'avance dans le
+            // dossier temporaire partagé pour lire ou remplacer l'archive.
+            var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+            var file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920,
                 FileOptions.DeleteOnClose | FileOptions.Asynchronous);
+            var sent = false;
             try
             {
                 if (!await personalData.WriteAsync(user.Id, file, context.RequestAborted))
-                {
-                    await file.DisposeAsync();
                     return Results.NotFound("Ce compte n'existe plus.");
-                }
+                file.Position = 0;
+                sent = true;
+                return Results.File(file, "application/zip", personalData.FileName(user.UserName)); // fermé (donc effacé) après l'envoi
             }
-            catch
+            finally
             {
-                await file.DisposeAsync(); // fichier temporaire effacé même si l'écriture échoue
-                throw;
+                if (!sent)
+                    await file.DisposeAsync(); // fichier temporaire effacé : compte disparu, ou écriture ratée
             }
-            file.Position = 0;
-            return Results.File(file, "application/zip", personalData.FileName(user.UserName)); // fermé (donc effacé) après l'envoi
         });
 
         return accountGroup;

@@ -19,7 +19,7 @@ public enum PasswordCheck { Ok, Wrong, LockedOut }
 /// (« @ », interdit dans un pseudo) : le site lui demande d'en choisir un (<see cref="HasPseudo"/>).
 /// </summary>
 public sealed class AccountService(UserManager<ApplicationUser> userManager, IDbContextFactory<ApplicationDbContext> dbFactory,
-    IConfiguration configuration, ILogger<AccountService> logger, AccountLimiter limiter, IWebHostEnvironment env, InviteService invites,
+    AccountSettings settings, ILogger<AccountService> logger, AccountLimiter limiter, InviteService invites,
     AccountRestrictions restrictions)
 {
     public const int PseudoMinLength = 3;
@@ -44,12 +44,6 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     /// </summary>
     public const string LastAdminMessage =
         "Tu es le seul administrateur du site : donne d'abord ce rôle à un autre compte (« Administration »), puis supprime le tien.";
-
-    /// <summary>
-    /// Durée minimale d'une connexion ratée, en millisecondes (<c>Bank:FailedLoginMinimumMs</c>, 1 seconde par défaut) :
-    /// une adresse inconnue et un mauvais mot de passe (qui écrit le compteur d'échecs) répondent au même moment.
-    /// </summary>
-    private TimeSpan FailedLoginMinimum => TimeSpan.FromMilliseconds(configuration.GetValue("Bank:FailedLoginMinimumMs", 1000));
 
     /// <summary>Empreinte d'un mot de passe quelconque, vérifiée pour une adresse inconnue (voir <see cref="FindForLoginAsync"/>).</summary>
     private static string? unknownAccountHash;
@@ -164,7 +158,7 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
             return user;
 
         // Un mauvais mot de passe écrit le compteur d'échecs, une adresse inconnue rien : la même attente pour les deux.
-        var remaining = FailedLoginMinimum - Stopwatch.GetElapsedTime(started);
+        var remaining = settings.FailedLoginMinimum - Stopwatch.GetElapsedTime(started);
         if (remaining > TimeSpan.Zero)
             await Task.Delay(remaining);
         return null;
@@ -350,7 +344,7 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     {
         try
         {
-            BankService.DeleteBackupDirectory(configuration, env, userId);
+            settings.DeleteBackups(userId);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -383,7 +377,7 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     private async Task PromoteIfFirstAdminAsync(ApplicationUser user, string pseudo)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var promoted = await AdminService.PromoteFirstAdminAsync(db, configuration, user.Id, pseudo);
+        var promoted = await AdminService.PromoteFirstAdminAsync(db, settings.AdminPseudo, user.Id, pseudo);
         if (promoted && logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} ({Pseudo}) : administrateur (Bank:AdminPseudo).", user.Id, pseudo);
     }

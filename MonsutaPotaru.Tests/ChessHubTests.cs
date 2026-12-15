@@ -286,8 +286,7 @@ public sealed class ChessHubTests : IDisposable
         lock (session!.Gate)
         {
             leave = Task.Run(() => _hub.Leave(session, "sacha"));
-            Thread.Sleep(200);
-            Assert.False(leave.IsCompleted);
+            Assert.False(SpinWait.SpinUntil(() => leave.IsCompleted, TimeSpan.FromMilliseconds(200)));
             Assert.Equal(ChessStage.TeamChoice, session.Stage);
             Assert.Null(_hub.ChooseTeam(session, "sacha", "psy")); // la partie commence
         }

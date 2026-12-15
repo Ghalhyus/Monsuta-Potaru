@@ -21,6 +21,9 @@ public sealed record SiteMenuSection(string Key, string Label, string Icon, IRea
 /// </summary>
 public static class SiteMenus
 {
+    /// <summary>Début de la chaîne de requête ou de l'ancre d'une adresse.</summary>
+    private static readonly char[] QueryOrFragment = ['?', '#'];
+
     public const string PlayersKey = "joueurs";
     public const string SyncKey = "synchronisation-3ds";
 
@@ -87,7 +90,7 @@ public static class SiteMenus
     /// </summary>
     public static IReadOnlyList<SiteMenuPage> PagesFor(string? relativeUrl)
     {
-        var path = (relativeUrl ?? "").Split(['?', '#'])[0];
+        var path = (relativeUrl ?? "").Split(QueryOrFragment)[0];
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(p => p.ToLowerInvariant()).ToArray();
         if (parts.Length == 0)
             return [];

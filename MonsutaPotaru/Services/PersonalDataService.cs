@@ -195,7 +195,7 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
         [property: JsonPropertyName("Jeu d'origine")] string? Game,
         [property: JsonPropertyName("Déposé le")] string? At);
 
-    private async Task<JsonObject> StorageAsync(ApplicationDbContext db, ZipArchive zip, string userId, CancellationToken cancel)
+    private static async Task<JsonObject> StorageAsync(ApplicationDbContext db, ZipArchive zip, string userId, CancellationToken cancel)
     {
         var groups = await db.StorageGroups.AsNoTracking().Where(g => g.OwnerId == userId).OrderBy(g => g.Name).ToListAsync(cancel);
         var pokemon = await db.BankPokemon.AsNoTracking().Where(p => p.OwnerId == userId && p.StoredSaveId == null)
@@ -351,7 +351,7 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
         return [.. rows.Select(c => new ChallengeData(LivingDexGames.Get(c.Game).Name, null, c.Save, null, Date(c.CreatedAt)))];
     }
 
-    private async Task<List<PokemonData>> RibbonsAsync(ApplicationDbContext db, ZipArchive zip, string userId, CancellationToken cancel)
+    private static async Task<List<PokemonData>> RibbonsAsync(ApplicationDbContext db, ZipArchive zip, string userId, CancellationToken cancel)
     {
         var rows = await db.RibbonTrackers.AsNoTracking().Where(r => r.OwnerId == userId).OrderBy(r => r.Id).ToListAsync(cancel);
         var names = new FileNames();
@@ -381,7 +381,7 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
         [property: JsonPropertyName("Arrivé le")] string? Arrived,
         [property: JsonPropertyName("Note")] string? Note);
 
-    private async Task<List<GtsData>> GtsAsync(ApplicationDbContext db, ZipArchive zip, string userId, CancellationToken cancel)
+    private static async Task<List<GtsData>> GtsAsync(ApplicationDbContext db, ZipArchive zip, string userId, CancellationToken cancel)
     {
         var rows = await db.GtsPokemon.AsNoTracking().Where(g => g.OwnerId == userId).OrderBy(g => g.Id).ToListAsync(cancel);
         var names = new FileNames();
@@ -439,12 +439,12 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
         var rows = await db.TradeRecords.AsNoTracking().Where(t => t.FirstId == userId || t.SecondId == userId).OrderBy(t => t.At).ToListAsync(cancel);
         var others = await PseudosAsync(db, rows.Select(t => t.FirstId == userId ? t.SecondId : t.FirstId), cancel);
         return [.. rows.Select(t => t.FirstId == userId
-            ? new TradeData(Date(t.At), others(t.SecondId), Species(t.FirstGave, t.FirstGaveEvolvedTo), Species(t.SecondGave, t.SecondGaveEvolvedTo))
-            : new TradeData(Date(t.At), others(t.FirstId), Species(t.SecondGave, t.SecondGaveEvolvedTo), Species(t.FirstGave, t.FirstGaveEvolvedTo)))];
+            ? new TradeData(Date(t.At), others(t.SecondId), TradedSpecies(t.FirstGave, t.FirstGaveEvolvedTo), TradedSpecies(t.SecondGave, t.SecondGaveEvolvedTo))
+            : new TradeData(Date(t.At), others(t.FirstId), TradedSpecies(t.SecondGave, t.SecondGaveEvolvedTo), TradedSpecies(t.FirstGave, t.FirstGaveEvolvedTo)))];
     }
 
     /// <summary>« Machopeur », ou « Machopeur (devenu Mackogneur) » s'il a évolué à l'échange.</summary>
-    private static string Species(ushort species, ushort? evolvedTo) =>
+    private static string TradedSpecies(ushort species, ushort? evolvedTo) =>
         evolvedTo is { } evolved && evolved != species ? $"{SpeciesName(species)} (devenu {SpeciesName(evolved)})" : SpeciesName(species);
 
     private static string SpeciesName(ushort species) =>
@@ -527,7 +527,7 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
 
     private static async Task AddAsync(ZipArchive zip, string path, byte[] data, CancellationToken cancel)
     {
-        await using var stream = zip.CreateEntry(path, CompressionLevel.Optimal).Open();
+        await using var stream = await zip.CreateEntry(path, CompressionLevel.Optimal).OpenAsync(cancel);
         await stream.WriteAsync(data, cancel);
     }
 

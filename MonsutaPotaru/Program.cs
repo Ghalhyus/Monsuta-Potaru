@@ -51,6 +51,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(AccountService.ConfigureIdenti
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddSignInManager()
     .AddErrorDescriber<FrenchIdentityErrorDescriber>();
+builder.Services.AddSingleton<AccountSettings>(); // réglages des comptes (connexion ratée, premier administrateur, copies)
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<PreferencesService>();
 builder.Services.AddScoped<AdminService>();
@@ -110,6 +111,7 @@ builder.Services.AddHostedService<ChessRecorder>(); // résultats des parties d'
 builder.Services.AddScoped<HideSeekService>(); // cache-cache : Pokémon des collections à tirer, résultats (statistiques)
 builder.Services.AddSingleton<HideSeekHub>(); // parties de cache-cache en cours (Mini-jeux), partagées entre les joueurs
 builder.Services.AddHostedService<HideSeekRecorder>(); // résultats des parties de cache-cache terminées (statistiques)
+builder.Services.AddSingleton<LiveActivity>(); // modération : échanges, combats et parties en cours d'un compte
 builder.Services.AddSyncRateLimits(); // essais de codes de liaison 3DS
 // Administration → Supervision : chiffres, relevé quotidien, présence des joueurs, journal des erreurs.
 builder.Services.TryAddSingleton(TimeProvider.System);

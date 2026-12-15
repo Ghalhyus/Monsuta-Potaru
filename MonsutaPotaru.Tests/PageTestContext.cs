@@ -38,9 +38,11 @@ public abstract class PageTestContext : BunitContext
             .AddRoles<Microsoft.AspNetCore.Identity.IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddErrorDescriber<FrenchIdentityErrorDescriber>();
+        Services.AddSingleton<AccountSettings>();
         Services.AddScoped<AccountService>();
         Services.AddSingleton<AccountRestrictions>();
         Services.AddScoped<ModerationService>();
+        Services.AddSingleton<LiveActivity>();
         Services.AddSingleton<MenuRightsService>();
         Services.AddScoped<PreferencesService>();
         Services.AddSingleton<DebugMode>();

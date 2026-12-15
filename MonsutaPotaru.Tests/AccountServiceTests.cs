@@ -45,6 +45,7 @@ public sealed class AccountServiceTests : IDisposable
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<InviteService>();
         services.AddSingleton<AccountRestrictions>();
+        services.AddSingleton<AccountSettings>();
         services.AddScoped<AccountService>();
         _provider = services.BuildServiceProvider();
         _scope = _provider.CreateScope();
@@ -407,10 +408,10 @@ public sealed class AccountServiceTests : IDisposable
         var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Bank:FailedLoginMinimumMs"] = "400" }).Build();
-        var accounts = new AccountService(_users, _db.Factory, configuration,
+        var settings = new AccountSettings(configuration, _provider.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>());
+        var accounts = new AccountService(_users, _db.Factory, settings,
             _provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AccountService>>(), _provider.GetRequiredService<AccountLimiter>(),
-            _provider.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>(), _scope.ServiceProvider.GetRequiredService<InviteService>(),
-            _provider.GetRequiredService<AccountRestrictions>());
+            _scope.ServiceProvider.GetRequiredService<InviteService>(), _provider.GetRequiredService<AccountRestrictions>());
 
         // Adresse inconnue ou mauvais mot de passe d'un compte : la même durée minimale, qui ne dit pas si l'adresse a un compte.
         foreach (var (email, password) in new[] { ("ondine@azuria.fr", Password), ("sacha@kanto.fr", "Mauvais-1") })
@@ -437,7 +438,7 @@ public sealed class AccountServiceTests : IDisposable
 
         // Un administrateur existe déjà : le pseudo de la configuration ne donne plus rien.
         await using var db = _db.NewContext();
-        Assert.False(await AdminService.PromoteFirstAdminAsync(db, _scope.ServiceProvider.GetRequiredService<IConfiguration>(), sacha.Id, AdminPseudo));
+        Assert.False(await AdminService.PromoteFirstAdminAsync(db, _scope.ServiceProvider.GetRequiredService<AccountSettings>().AdminPseudo, sacha.Id, AdminPseudo));
         Assert.Equal([SiteRoles.StandardId], await RolesOf(sacha.Id));
     }
     [Fact]

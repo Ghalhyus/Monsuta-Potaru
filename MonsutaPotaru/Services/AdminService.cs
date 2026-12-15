@@ -66,9 +66,9 @@ public sealed class AdminService(IDbContextFactory<ApplicationDbContext> dbFacto
     /// <c>Bank:AdminPseudo</c> et que le site n'en a encore aucun. Sans renouveler son tampon de sécurité : il est en train
     /// de se connecter, et sa connexion lira son rôle.
     /// </summary>
-    public static async Task<bool> PromoteFirstAdminAsync(ApplicationDbContext db, IConfiguration configuration, string userId, string pseudo)
+    public static async Task<bool> PromoteFirstAdminAsync(ApplicationDbContext db, string? adminPseudo, string userId, string pseudo)
     {
-        var wanted = AccountService.NormalizePseudo(configuration["Bank:AdminPseudo"]);
+        var wanted = AccountService.NormalizePseudo(adminPseudo);
         if (wanted.Length == 0 || !string.Equals(wanted, AccountService.NormalizePseudo(pseudo), StringComparison.OrdinalIgnoreCase))
             return false;
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -140,7 +140,7 @@ public sealed class AdminService(IDbContextFactory<ApplicationDbContext> dbFacto
             await using (var promote = await db.Database.BeginTransactionAsync())
             {
                 await SetRoleAsync(db, targetId, SiteRoles.AdminId);
-                await ModerationService.NoteAsync(db, callerId, targetId, Pseudo(target.UserName), AdminActionKind.AdminGranted, null, null);
+                await ModerationService.NoteAsync(db, callerId, new(targetId, Pseudo(target.UserName)), AdminActionKind.AdminGranted, null, null);
                 await promote.CommitAsync();
             }
             if (logger.IsEnabled(LogLevel.Information))
@@ -161,7 +161,7 @@ public sealed class AdminService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (removed == 0)
             return new(false, "Impossible : il doit toujours rester au moins un administrateur.");
         await SetRoleAsync(db, targetId, SiteRoles.StandardId);
-        await ModerationService.NoteAsync(db, callerId, targetId, Pseudo(target.UserName), AdminActionKind.AdminRemoved, null, null);
+        await ModerationService.NoteAsync(db, callerId, new(targetId, Pseudo(target.UserName)), AdminActionKind.AdminRemoved, null, null);
         await tx.CommitAsync();
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : rôle administrateur retiré au compte {Target}.", callerId, targetId);

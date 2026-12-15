@@ -72,6 +72,9 @@ public sealed class PresenceTracker(TimeProvider time)
 public sealed class PresenceCircuitHandler(PresenceTracker tracker, AuthenticationStateProvider auth, NavigationManager navigation,
     IDbContextFactory<ApplicationDbContext> dbFactory) : CircuitHandler
 {
+    /// <summary>Début de la chaîne de requête ou de l'ancre d'une adresse.</summary>
+    private static readonly char[] QueryOrFragment = ['?', '#'];
+
     private string? userId;
 
     public override Task OnCircuitOpenedAsync(Circuit circuit, CancellationToken cancellationToken) => OpenAsync(circuit.Id);
@@ -117,6 +120,6 @@ public sealed class PresenceCircuitHandler(PresenceTracker tracker, Authenticati
     internal string? CurrentPage()
     {
         var relative = navigation.ToBaseRelativePath(navigation.Uri);
-        return "/" + relative.Split(['?', '#'])[0];
+        return "/" + relative.Split(QueryOrFragment)[0];
     }
 }

@@ -267,6 +267,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 - **Export des données personnelles** (2026-12-15, droit d'accès et de portabilité du RGPD ; `Services/PersonalDataService.cs`,
   point d'accès `Account/Manage/DownloadPersonalData`) : un zip `donnees-<pseudo>-<date>.zip`, écrit dans un fichier
   temporaire effacé après l'envoi (un monde pèse plusieurs Mo), 5 par heure et par compte (`AccountLimiter.TryExport`).
+  Fichier temporaire au nom tiré au hasard (`Path.GetRandomFileName`) et créé neuf (`FileMode.CreateNew`), jamais
+  `Path.GetTempFileName` (règle de sécurité S5445 de SonarCloud : un nom prévisible se prépare à l'avance).
   Permis au compte suspendu (`PseudoGuard.SuspendedPages`). Contenu :
   - `compte.json` : tout ce que garde le compte, clés en français, dates à l'heure de Paris (compte et préférences,
     rôles, suspension en cours, actions des administrateurs sur ce compte **sans leur auteur** (donnée d'un autre),
@@ -403,7 +405,7 @@ ce qui suit, sauf les trois derniers points et le journal), « Échecs » (`?ong
     l'évènement `AccountRestrictions.Changed`) mène à `/Account/Suspendu` (date, motif, « Télécharger mes données »,
     « Supprimer mon compte » : seules pages permises, `PseudoGuard.SuspendedPages`) ; 3DS refusées (403,
     `SyncEndpoints.SuspendedMessage` ; code de liaison effacé) ; échanges et parties en cours annulés ou quittés
-    (`EndLiveSessions` : une partie quittée compte comme abandonnée) ; offres GTS retirées, Pokémon rendus dans la boîte
+    (`LiveActivity.EndSessions` : une partie quittée compte comme abandonnée) ; offres GTS retirées, Pokémon rendus dans la boîte
     d'arrivée (note « Ton compte a été suspendu… ») ; introuvable pour les autres (`PlayerService.NotSuspended` :
     recherche, pages, demandes d'amis) ; chez ses amis : nom sans lien et badge « suspendu », absent des listes
     d'échanges, de combats et de mini-jeux. Tout revient à la fin (rien à relancer : les requêtes comparent à l'heure).

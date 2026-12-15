@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MonsutaPotaru.Data;
@@ -9,6 +8,9 @@ namespace MonsutaPotaru.Services;
 /// <param name="Target">Pseudo du compte visé ; null : compte sans pseudo ou supprimé depuis plus d'un an.</param>
 /// <param name="TargetGone">Le compte visé a été supprimé depuis.</param>
 public sealed record AdminJournalEntry(DateTime At, string Actor, string? Target, bool TargetGone, AdminActionKind Kind, string? Detail, string? Reason);
+
+/// <summary>Compte visé par une ligne du journal : son identifiant (aucun une fois supprimé) et son pseudo à ce moment.</summary>
+public sealed record AdminTarget(string? Id, string? Pseudo);
 
 /// <summary>
 /// Faire respecter le règlement (« Administration », bloc « Comptes ») : suspendre un compte jusqu'à une date ou
@@ -23,8 +25,8 @@ public sealed record AdminJournalEntry(DateTime At, string Actor, string? Target
 /// parties en cours sont annulés, son tampon de sécurité est renouvelé (déconnexion de ses autres sessions).
 /// </remarks>
 public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> dbFactory, AccountRestrictions restrictions,
-    AccountService accounts, UserManager<ApplicationUser> userManager, TradeHub trades, BattleHub battles, ChessHub chess,
-    HideSeekHub hideSeek, GtsEvents gtsEvents, TimeProvider time, ILogger<ModerationService> logger)
+    AccountService accounts, UserManager<ApplicationUser> userManager, LiveActivity live, TimeProvider time,
+    ILogger<ModerationService> logger)
 {
     /// <summary>Longueur maximale d'un motif.</summary>
     public const int ReasonMaxLength = 500;
@@ -46,8 +48,6 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
     public const string GoneMessage = "Ce compte n'existe plus.";
     public const string ReasonMissingMessage = "Indique le motif : le joueur le lira.";
     public static readonly string ReasonTooLongMessage = $"Le motif fait {ReasonMaxLength} caractères au plus.";
-
-    private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -88,12 +88,12 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
                     .SetProperty(g => g.ArrivedAt, now)
                     .SetProperty(g => g.StoredSaveId, (int?)null)
                     .SetProperty(g => g.Note, g => "Ton compte a été suspendu : ton offre est retirée, " + g.Nickname + " te revient."));
-            await NoteAsync(db, callerId, targetId, target.Name, AdminActionKind.Suspended, Describe(suspension), reason);
+            await NoteAsync(db, callerId, new(targetId, target.Name), AdminActionKind.Suspended, Describe(suspension), reason);
             await tx.CommitAsync();
         }
         restrictions.Suspend(targetId, suspension);
-        EndLiveSessions(targetId);
-        gtsEvents.Notify(targetId);
+        live.EndSessions(targetId);
+        live.NotifyGts(targetId);
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : compte {Target} suspendu ({Detail}).", callerId, targetId, Describe(suspension));
         return new(true, $"{target.Display} est suspendu {Describe(suspension)}.");
@@ -113,7 +113,7 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
             .ExecuteUpdateAsync(u => u.SetProperty(x => x.SuspendedUntil, (DateTime?)null).SetProperty(x => x.SuspensionReason, (string?)null));
         if (lifted == 0)
             return new(false, $"{target.Display} n'est pas suspendu.");
-        await NoteAsync(db, callerId, targetId, target.Name, AdminActionKind.SuspensionLifted, null, null);
+        await NoteAsync(db, callerId, new(targetId, target.Name), AdminActionKind.SuspensionLifted, null, null);
         restrictions.Lift(targetId);
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : suspension du compte {Target} levée.", callerId, targetId);
@@ -145,11 +145,11 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
                 .SetProperty(x => x.UserName, marker)
                 .SetProperty(x => x.NormalizedUserName, marker.ToUpperInvariant()));
             await RenewSecurityStampAsync(db, targetId);
-            await NoteAsync(db, callerId, targetId, target.Pseudo, AdminActionKind.PseudoChangeRequired, null, reason);
+            await NoteAsync(db, callerId, new(targetId, target.Pseudo), AdminActionKind.PseudoChangeRequired, null, reason);
             await tx.CommitAsync();
         }
         restrictions.RequirePseudoChange(targetId);
-        EndLiveSessions(targetId);
+        live.EndSessions(targetId);
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : nouveau pseudo imposé au compte {Target}.", callerId, targetId);
         return new(true, $"{target.Pseudo} devra choisir un autre pseudo à sa prochaine page.");
@@ -189,13 +189,13 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
         if (!string.Equals(AccountService.NormalizePseudo(typedName), expected, StringComparison.OrdinalIgnoreCase))
             return new(false, $"Retape « {expected} » pour confirmer la suppression.");
 
-        EndLiveSessions(targetId);
+        live.EndSessions(targetId);
         var result = await accounts.DeleteAccountAsync(user, password: null, byAdmin: true);
         if (!result.Ok)
             return new(false, result.Message);
         restrictions.Delete(targetId);
         // Le compte n'existe plus : la ligne n'a pas de lien vers lui, et son pseudo sera oublié comme les autres.
-        await NoteAsync(db, callerId, null, target.Name, AdminActionKind.Deleted, null, reason, Now.AddDays(KeepDeletedDays));
+        await NoteAsync(db, callerId, new(null, target.Name), AdminActionKind.Deleted, null, reason, Now.AddDays(KeepDeletedDays));
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : compte {Target} supprimé.", callerId, targetId);
         return new(true, $"Le compte {target.Display} est supprimé.");
@@ -234,11 +234,11 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
     }
 
     /// <summary>
-    /// Ajoute une ligne au journal. Le pseudo de l'administrateur est relu ; <paramref name="targetPseudo"/> est celui du
+    /// Ajoute une ligne au journal. Le pseudo de l'administrateur est relu ; celui de <paramref name="target"/> est celui du
     /// compte visé au moment de l'action.
     /// </summary>
-    internal static async Task NoteAsync(ApplicationDbContext db, string actorId, string? targetId, string? targetPseudo,
-        AdminActionKind kind, string? detail, string? reason, DateTime? forgetAt = null)
+    internal static async Task NoteAsync(ApplicationDbContext db, string actorId, AdminTarget target, AdminActionKind kind,
+        string? detail, string? reason, DateTime? forgetAt = null)
     {
         var actor = await db.Users.Where(u => u.Id == actorId).Select(u => u.UserName).FirstOrDefaultAsync();
         db.AdminActions.Add(new AdminAction
@@ -246,8 +246,8 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
             At = DateTime.UtcNow,
             ActorId = actorId,
             ActorPseudo = AccountService.HasPseudo(actor) ? actor! : "?",
-            TargetId = targetId,
-            TargetPseudo = targetPseudo,
+            TargetId = target.Id,
+            TargetPseudo = target.Pseudo,
             Kind = kind,
             Detail = detail,
             Reason = string.IsNullOrEmpty(reason) ? null : reason,
@@ -354,20 +354,6 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
         await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u
             .SetProperty(x => x.SecurityStamp, securityStamp)
             .SetProperty(x => x.ConcurrencyStamp, concurrencyStamp));
-    }
-
-    /// <summary>Annule les échanges, combats et parties en cours du compte, et refuse les demandes qu'il a reçues.</summary>
-    private void EndLiveSessions(string userId)
-    {
-        const string gone = "L'autre joueur n'est plus disponible : c'est annulé.";
-        foreach (var session in trades.Incoming(userId).Append(trades.Active(userId)).OfType<TradeSession>())
-            trades.Cancel(session, userId, gone);
-        foreach (var session in battles.Incoming(userId).Append(battles.Active(userId)).OfType<BattleSession>())
-            battles.Leave(session, userId, gone);
-        foreach (var session in chess.Incoming(userId).Append(chess.Active(userId)).OfType<ChessSession>())
-            chess.Leave(session, userId, gone);
-        foreach (var session in hideSeek.Incoming(userId).Append(hideSeek.Active(userId)).OfType<HideSeekSession>())
-            hideSeek.Leave(session, userId, gone);
     }
 }
 
