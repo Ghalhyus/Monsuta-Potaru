@@ -9,6 +9,7 @@
 @inject AccountLimiter Limiter
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
+@inject ParkTileTokens TileTokens
 @inject PokemonCries Cries
 
 <PageTitle>Cache-cache</PageTitle>
@@ -563,6 +564,7 @@ else
             size = round.MapSize,
             fullscreen = boardBlock,
             sync = new { seed = round.Seed, startsIn, night },
+            tilesToken = TileTokens.Current, // invités compris : le jeton vient du serveur, pas d'un cookie
         });
         await created.InvokeVoidAsync("setPokemon", round.Pokemon.Select(p => new
         {

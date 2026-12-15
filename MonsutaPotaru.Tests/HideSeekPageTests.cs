@@ -175,8 +175,11 @@ public sealed class HideSeekPageTests : PageTestContext
         Assert.Empty(sacha.FindAll(".hide-seek-panel .hide-seek-target"));
         Assert.Contains("Tour 1 sur 2", sacha.Find(".hide-seek-panel").TextContent);
         // Le parc de chacun : même graine (le tour) et même début de la recherche (le serveur) : mêmes Pokémon aux mêmes endroits
-        var syncs = JSInterop.Invocations["create"]
-            .Select(i => System.Text.Json.JsonSerializer.SerializeToElement(i.Arguments[2]).GetProperty("sync")).ToList();
+        var starts = JSInterop.Invocations["create"].Select(i => System.Text.Json.JsonSerializer.SerializeToElement(i.Arguments[2])).ToList();
+        var syncs = starts.Select(s => s.GetProperty("sync")).ToList();
+        // Le jeton du jour des planches, donné par le serveur (un invité n'a pas de cookie)
+        var tiles = Services.GetRequiredService<ParkTileTokens>();
+        Assert.All(starts, s => Assert.True(tiles.IsValid(s.GetProperty("tilesToken").GetString())));
         Assert.Equal(2, syncs.Count); // Sacha et Ondine
         Assert.All(syncs, s =>
         {

@@ -14,6 +14,7 @@
 @inject StorageGroupService Groups
 @inject PokemonInfo Info
 @inject IJSRuntime JS
+@inject ParkTileTokens TileTokens
 @inject PlayerService Players
 @inject DebugService Debug
 
@@ -503,6 +504,7 @@ else
             map = ParkLandscapes.MapName(current?.Landscape ?? ParkLandscape.Forest),
             size = expansions + 1,
             fullscreen = parkBlock,
+            tilesToken = TileTokens.Current,
         });
         // Relue : temps restant des malus « attaqué » (ParkPokemon.Malus) à jour, même longtemps après le chargement
         if (!await StillVisibleAsync())

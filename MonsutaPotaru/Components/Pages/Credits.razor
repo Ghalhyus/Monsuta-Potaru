@@ -1,0 +1,108 @@
+@page "/credits"
+
+@* Crédits, ouverts à tous (visiteurs compris) : hors du catalogue SiteMenus, donc jamais fermés par « Gestion des droits »
+   (comme l'accueil) ; lien dans le bas de page (Layout/SiteFooter.razor). Seulement ce que le joueur voit ou utilise :
+   avertissement de site de fans, images et sons, outils. La liste complète (données de la complétion, bibliothèques)
+   reste dans la section « Crédits » du README. SpriteCollab (CC BY-NC 4.0) et Cute Fantasy (Kenmi) demandent d'être
+   cités ; les auteurs des sprites sont dans images/donjon/credits.txt (écrit par outils/images.py). *@
+
+<PageTitle>Crédits</PageTitle>
+
+<PageHeader Title="Crédits" Icon="bi-book-nav-menu">
+    <Description>
+        <p>Monsuta Potaru s'appuie sur le travail d'autres projets. Merci à eux !</p>
+    </Description>
+</PageHeader>
+
+<Block Title="Pokémon" Class="credits-fan">
+    <p class="mb-0">
+        Pokémon et les noms des Pokémon sont des marques de Nintendo, Creatures et GAME FREAK ; Pokémon © Nintendo,
+        Creatures, GAME FREAK, The Pokémon Company. Monsuta Potaru est un site de fans non officiel et gratuit, sans lien
+        avec eux.
+    </p>
+</Block>
+
+@foreach (var group in Groups)
+{
+    <Block Title="@group.Title" Flush="true">
+        <table class="table table-sm align-middle mb-0 credits-table">
+            <thead>
+                <tr><th scope="col">Ressource</th><th scope="col">Utilisée pour</th><th scope="col">Licence</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var credit in group.Credits)
+                {
+                    @Row(credit)
+                }
+            </tbody>
+        </table>
+    </Block>
+}
+
+@code {
+    /// <summary>Une ressource reprise d'un autre projet : son nom (lien), son auteur, son usage et sa licence.</summary>
+    /// <param name="Extra">Lien en plus, sous l'usage (les auteurs des sprites de SpriteCollab), ou null.</param>
+    public sealed record Credit(string Name, string Url, string? Author, string Usage, string License, (string Label, string Url)? Extra = null);
+
+    public sealed record CreditGroup(string Title, IReadOnlyList<Credit> Credits);
+
+    /// <summary>Auteurs des sprites de SpriteCollab, un dossier par Pokémon (outils/images.py).</summary>
+    public const string SpriteAuthorsUrl = "images/donjon/credits.txt";
+
+    public static readonly IReadOnlyList<CreditGroup> Groups =
+    [
+        new("Images et sons",
+        [
+            new("PokéAPI sprites", "https://github.com/PokeAPI/sprites", null,
+                "Images des Pokémon, des objets et des CT", "CC0 1.0 ; images © The Pokémon Company"),
+            new("PokéAPI cries", "https://github.com/PokeAPI/cries", null,
+                "Cris des Pokémon", "CC0 1.0 ; sons © The Pokémon Company"),
+            new("PokéSprite", "https://github.com/msikma/pokesprite", "msikma",
+                "Images d'objets absentes de PokéAPI", "MIT ; images © Nintendo"),
+            new("SpriteCollab", "https://github.com/PMDCollab/SpriteCollab", "PMD Collab",
+                "Sprites animés et portraits du Parc, des Échecs et du Cache-cache", "CC BY-NC 4.0",
+                ("Auteurs de chaque sprite", SpriteAuthorsUrl)),
+            new("Cute Fantasy RPG", "https://kenmi-art.itch.io/cute-fantasy-rpg", "Kenmi",
+                "Tuiles des cartes du Parc et du Cache-cache", "Pack acheté ; ni revente ni redistribution"),
+            new("Cobblemon", "https://gitlab.com/cable-mc/cobblemon", null,
+                "Images des Pokémon de Minecraft", "MPL-2.0 ; modèles CC BY-NC 3.0"),
+            new("All the Mons", "https://www.curseforge.com/minecraft/modpacks/all-the-mons", null,
+                "Logo, espèces et formes propres au modpack", "Tous droits réservés ; usage de fan"),
+            new("Bulbagarden Archives", "https://archives.bulbagarden.net", null,
+                "Jaquettes des jeux des living dex", "© Nintendo ; usage de fan"),
+            new("Bootstrap Icons", "https://icons.getbootstrap.com", null,
+                "Icônes des menus et des boutons", "MIT"),
+        ]),
+        new("Outils",
+        [
+            new("PKHeX", "https://github.com/kwsch/PKHeX", "Kaphotics",
+                "Lecture et écriture des sauvegardes, noms français, légalité, images des objets et des rubans", "GPL-3.0"),
+            new("Pokémon Showdown", "https://github.com/smogon/pokemon-showdown", "Smogon",
+                "Simulateur des combats", "MIT"),
+            new("PokéAPI", "https://github.com/PokeAPI/pokeapi", null,
+                "Formes des espèces, Pokédex régionaux, descriptions des talents et des capacités", "BSD-3-Clause"),
+            new("Phaser", "https://phaser.io", null,
+                "Moteur 2D du Parc, des Échecs et du Cache-cache", "MIT"),
+        ]),
+    ];
+
+    /// <summary>Ligne d'une ressource : nom en lien (et auteur), usage (et lien en plus), licence.</summary>
+    private static RenderFragment Row(Credit credit) =>
+        @<tr>
+            <td>
+                <a href="@credit.Url" target="_blank" rel="noopener">@credit.Name</a>
+                @if (credit.Author is not null)
+                {
+                    <span class="credits-author ms-1">(@credit.Author)</span>
+                }
+            </td>
+            <td>
+                @credit.Usage
+                @if (credit.Extra is { } extra)
+                {
+                    <br /><a href="@extra.Url" target="_blank" rel="noopener">@extra.Label</a>
+                }
+            </td>
+            <td>@credit.License</td>
+        </tr>;
+}

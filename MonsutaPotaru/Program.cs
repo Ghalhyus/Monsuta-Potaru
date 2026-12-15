@@ -95,6 +95,7 @@ builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<ParkService>();
 // Cris des Pokémon (images/cris, hors Git) : parc et combats
 builder.Services.AddSingleton(sp => PokemonCries.FromWebRoot(sp.GetRequiredService<IWebHostEnvironment>().WebRootPath));
+builder.Services.AddSingleton<ParkTileTokens>(); // jeton du jour des planches du parc (pack Cute Fantasy, à ne pas redistribuer)
 builder.Services.AddScoped<LivingDexService>();
 builder.Services.AddScoped<CompletionService>();
 builder.Services.AddScoped<RibbonService>(); // « Défis » → « Rubans »
@@ -203,6 +204,18 @@ app.Use(async (context, next) =>
     await next();
 });
 Directory.CreateDirectory(images); // absentes (nouveau poste) : le site affiche les images de remplacement
+// Planches du parc (pack Cute Fantasy, licence : ni redistribution ni revente) : seulement avec le jeton du jour que le
+// serveur met dans la page d'un parc (ParkTileTokens) ; sinon 404, comme un fichier absent.
+var parkTiles = app.Services.GetRequiredService<ParkTileTokens>();
+app.Use(async (context, next) =>
+{
+    if (!parkTiles.Allows(context.Request))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next();
+});
 // Cris des Pokémon (images/cris) : .ogg servi comme du son (« video/ogg » par défaut, que Safari peut refuser pour <audio>).
 var imageTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
 imageTypes.Mappings[".ogg"] = "audio/ogg";

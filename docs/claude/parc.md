@@ -70,6 +70,19 @@ Projet à venir (refuge, IA par espèce) : `docs/projet-parc.md`.
   `tiled.exe --embed-tilesets --export-map json`, vérifie, copie les planches). Planches dans
   `images/parc/tuiles/<nom du fichier du pack>` : **jamais dans Git** (licence : ni redistribution ni revente, même
   modifié), envoyées par `deploy\fond-parc.cmd`, rapatriées par `recuperer-images.cmd`. Sans elles : herbe unie (`GRASS`).
+- **Planches protégées par le jeton du jour** (2026-12-15, `Services/ParkTileTokens.cs`, singleton) : servies seulement
+  avec `?jeton=…`, sinon **404** (Program.cs, avant `UseStaticFiles`). Le jeton = la date UTC signée par Data Protection
+  (`CreateProtector("MonsutaPotaru.ParkTiles")`, clés du serveur : il survit à un redémarrage), **signé une fois par
+  jour** (`Current`, gardé en mémoire : sinon un texte différent à chaque fois, et plus de cache du navigateur) ; celui
+  de la veille reste bon (parc ouvert à minuit), avant-hier refusé. Donné par la page à `parc.js` (option `tilesToken`,
+  ajoutée à `TILES_URL + tileset.image`) : `Park.razor` (`StartEngine`) et `HideSeek.razor` (`StartBoard`, **invités
+  sans compte compris** : ils n'ont pas de cookie, c'est pourquoi ce n'est pas une affaire de connexion). Une planche est
+  reconnue par **le fichier que UseStaticFiles servirait** (`IsTile` : chemin complet sous `images/parc/tuiles/`, sans
+  la casse), pas par le début de l'adresse : `/images//parc/tuiles/…` y mène aussi. Limite connue (dite à
+  l'utilisateur) : qui affiche un parc peut toujours garder les planches de son navigateur ; le jeton empêche les liens
+  permanents, le téléchargement du pack par un script et les robots. Tests : `SiteTests.ParkTiles_AreServedOnlyWithTheTokenOfTheDay`
+  (sans jeton, autre chemin, jeton inventé ou d'un autre usage, hier, avant-hier), `ParkPageTests`, `HideSeekPageTests`.
+  Pour essayer une planche à la main : `/images/parc/tuiles/<fichier>?jeton=<celui de la page>` (onglet Réseau).
 - Pack : `C:\Sources\Asset_Cute_Fantasy` (+ Desert, Dungeons, ShroomLands, Volcano), tuiles 16 px. Les jeux de couleurs
   vont par numéro : `Grass_Tiles_2`, `Grass_2_Middle` et `Water_Tile_2` ont la même herbe.
 - Cartes de l'utilisateur : `C:\Sources\Parcs` (`Parc_1-1.tmx` à `Parc_1-4.tmx` = les cartes du site, `Plage_1-*` : la plage, sorties telles
@@ -1053,3 +1066,6 @@ chaque paysage, générateurs, types de cases, comportement, tests) : `docs/clau
   souris ne sont pas enregistrés (navigateur seulement). Visiteurs : rien qui modifie.
 - Déplacer un Pokémon : **appui d'une demi-seconde sans bouger** (souris ou doigt), un cercle se remplit à côté de lui ;
   bouger avant fait défiler la vue (on ne prend pas un Pokémon en voulant seulement bouger la vue).
+- **Planches du pack Cute Fantasy** (licence : ni revente ni redistribution) : servies seulement avec le jeton du jour
+  que le serveur met dans la page d'un parc (`ParkTileTokens`, option `tilesToken` de `parc.js`, Parc et cache-cache,
+  invités compris) ; sans lui, ou trop vieux (plus d'un jour) : 404. Détail : « Carte (Tiled, pack Cute Fantasy) ».

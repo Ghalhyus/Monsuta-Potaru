@@ -1,7 +1,9 @@
-﻿using System.Net;
+﻿using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using AngleSharp.Html.Parser;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -187,6 +189,14 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/Account/AccessDenied")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/Account/InvalidUser")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/Error")).StatusCode);
+        // Crédits : ouverts sans compte, lien dans le bas de page (même des pages du compte, en rendu statique)
+        var credits = await browser.GetAsync("/credits");
+        Assert.Equal(HttpStatusCode.OK, credits.StatusCode);
+        Assert.Equal("/credits", credits.RequestMessage!.RequestUri!.AbsolutePath);
+        Assert.Contains("Cute Fantasy RPG", WebUtility.HtmlDecode(await credits.Content.ReadAsStringAsync()));
+        Assert.Contains("<footer class=\"site-footer\"><a href=\"credits\">Crédits</a></footer>",
+            WebUtility.HtmlDecode(await browser.GetStringAsync("/")).Replace("\n", "").Replace("\r", "").Replace("    ", ""));
+        Assert.Contains("href=\"credits\"", await browser.GetStringAsync("/Account/Login"));
         var json = await browser.GetAsync("/images/introuvable.json"); // en-tête « no-cache » des descriptions d'images
         Assert.Equal(HttpStatusCode.NotFound, json.StatusCode);
     }
@@ -226,6 +236,66 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         {
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// Planches du pack Cute Fantasy (images/parc/tuiles/) : sa licence interdit de les redistribuer, même modifiées. Elles
+    /// ne sont servies qu'avec le jeton du jour (ou de la veille) que le serveur met dans la page d'un parc ; sans lui, ou
+    /// avec un jeton trop vieux ou inventé : 404, comme un fichier absent.
+    /// </summary>
+    [Fact]
+    public async Task ParkTiles_AreServedOnlyWithTheTokenOfTheDay()
+    {
+        var webRoot = site.Services.GetRequiredService<IWebHostEnvironment>().WebRootPath;
+        var park = Path.Combine(webRoot, "images", "parc");
+        var created = !Directory.Exists(park); // en CI, pas d'images : dossier créé pour le test, puis retiré
+        var folder = Path.Combine(park, "tuiles");
+        Directory.CreateDirectory(folder);
+        var name = "essai-" + Guid.NewGuid().ToString("N") + ".png";
+        await File.WriteAllBytesAsync(Path.Combine(folder, name), [0x89, 0x50, 0x4E, 0x47]);
+        try
+        {
+            var browser = site.Browser();
+            var url = "/images/parc/tuiles/" + name;
+            var tokens = site.Services.GetRequiredService<ParkTileTokens>();
+            var token = tokens.Current;
+            Assert.Equal(token, tokens.Current); // le même toute la journée : le navigateur garde les planches en cache
+            var served = await browser.GetAsync(url + "?jeton=" + Uri.EscapeDataString(token));
+            Assert.Equal(HttpStatusCode.OK, served.StatusCode);
+            Assert.Equal([0x89, 0x50, 0x4E, 0x47], await served.Content.ReadAsByteArrayAsync());
+            // Sans jeton, même par un autre chemin vers le même fichier
+            foreach (var other in new[] { url, url.ToUpperInvariant(), "/images//parc/tuiles/" + name, "/images/parc//tuiles/" + name,
+                         "/images/parc/autre/../tuiles/" + name })
+                Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync(other)).StatusCode);
+            // Jeton inventé, ou d'un autre usage de Data Protection
+            Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync(url + "?jeton=abc")).StatusCode);
+            var protection = site.Services.GetRequiredService<IDataProtectionProvider>();
+            var forged = protection.CreateProtector("autre").Protect(DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync(url + "?jeton=" + Uri.EscapeDataString(forged))).StatusCode);
+            // Jeton d'hier : encore bon (parc ouvert avant minuit) ; d'avant-hier : refusé
+            var environment = site.Services.GetRequiredService<IWebHostEnvironment>();
+            var now = DateTimeOffset.UtcNow;
+            var yesterday = new ParkTileTokens(protection, new ManualTime(now.AddDays(-1)), environment).Current;
+            Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(url + "?jeton=" + Uri.EscapeDataString(yesterday))).StatusCode);
+            var older = new ParkTileTokens(protection, new ManualTime(now.AddDays(-2)), environment).Current;
+            Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync(url + "?jeton=" + Uri.EscapeDataString(older))).StatusCode);
+            // Les autres images n'en demandent pas
+            Assert.False(tokens.IsTile("/images/parc/tuiles-autres/x.png"));
+            Assert.False(tokens.IsTile("/images/pokemon/25.png"));
+            Assert.False(tokens.IsTile("/parc/parc-1-1.json"));
+        }
+        finally
+        {
+            File.Delete(Path.Combine(folder, name));
+            if (created)
+                Directory.Delete(park, recursive: true);
+        }
+    }
+
+    /// <summary>Horloge arrêtée à un instant donné (jeton d'un autre jour).</summary>
+    private sealed class ManualTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     /// <summary>Journal du site gardé en mémoire (catégorie, niveau).</summary>
@@ -847,6 +917,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             var login = await visitor.GetStringAsync("/Account/Login");
             Assert.DoesNotContain("href=\"mini-jeux/echecs\"", login);
             Assert.Contains("href=\"mini-jeux/cache-cache\"", login);
+            Assert.Equal("/credits", (await visitor.GetAsync("/credits")).RequestMessage!.RequestUri!.AbsolutePath); // jamais fermés
 
             // La console d'un administrateur passe
             using (var scope = site.Services.CreateScope())

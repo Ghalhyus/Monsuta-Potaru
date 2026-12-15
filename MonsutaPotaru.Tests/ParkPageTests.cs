@@ -40,6 +40,10 @@ public sealed class ParkPageTests : PageTestContext
         // Le parc démarre dans le navigateur avec la carte de la Forêt, sans agrandissement ; le propriétaire déplace ses Pokémon
         cut.WaitForAssertion(() => Assert.Equal([("parc-1", 1, true)], Starts()));
         Assert.Empty(ShownInThePark());
+        // Avec le jeton du jour des planches (sans lui, le serveur les refuse : licence du pack Cute Fantasy)
+        var token = (string)Option(JSInterop.Invocations["create"][0].Arguments[2]!, "tilesToken")!;
+        Assert.Equal(Services.GetRequiredService<ParkTileTokens>().Current, token);
+        Assert.True(Services.GetRequiredService<ParkTileTokens>().IsValid(token));
 
         await cut.Click("Choisir des Pokémon");
         cut.WaitForText("Pokémon du parc");

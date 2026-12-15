@@ -12,7 +12,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Mise en li
   lui, le navigateur gardait un ancien `AnimData.xml` (voir `parc.md`, « Cache du navigateur »).
 - Rien n'est chargé depuis GitHub par le navigateur.
 - Exceptions, qui ne viennent pas de `images.py` : `parc/tuiles/` (planches de la carte du parc, pack Cute Fantasy
-  acheté), de `outils/carte-parc.py`, envoyé par `deploy\fond-parc.cmd` (voir `parc.md`) ; `sons/` (musiques de
+  acheté ; servies seulement avec le jeton du jour, `ParkTileTokens`, voir `parc.md`), de `outils/carte-parc.py`, envoyé par `deploy\fond-parc.cmd` (voir `parc.md`) ; `sons/` (musiques de
   l'animation d'échange, libres seulement ; vide depuis le retrait de celles de HeartGold / SoulSilver), envoyé par
   `deploy\sons-serveur.cmd` (tous les `.mp3` du dossier ; voir `multijoueurs.md` et `combats.md`).
 - `cris/` vient bien de `images.py` (partie `cris`), même s'il ne s'agit pas d'images : voir « Cris des Pokémon ».

@@ -23,7 +23,7 @@ import { playCry } from "./cris.js";
 // la même taille pour un paysage : seule la zone « Parc » et ce qui la cache autour changent.
 const MAP_URL = (map, size) => `parc/${map}-${size}.json`;
 const VIEW_MARGIN = 6; // cases de forêt qu'on peut voir au-delà de la zone « Parc » en faisant glisser la vue
-const TILES_URL = "images/parc/tuiles/"; // planches du pack, hors de Git (deploy/fond-parc.cmd)
+const TILES_URL = "images/parc/tuiles/"; // planches du pack, hors de Git (deploy/fond-parc.cmd), servies avec le jeton du jour
 const GRASS = 0x33984b; // couleur de l'herbe, sans les planches (absentes, ou pas encore chargées)
 const OUTSIDE = "#132a1c"; // autour de la carte, quand on a dézoomé plus large qu'elle
 // Icônes des boutons sur la carte (Bootstrap Icons : dash-lg, plus-lg, fullscreen, fullscreen-exit)
@@ -359,6 +359,8 @@ export async function create(container, component, options) {
     const fullscreenTarget = options?.fullscreen ?? container; // plein écran : lui, pour que la fiche d'un Pokémon s'y affiche aussi
     const size = Math.max(1, Math.floor(Number(options?.size) || 1));
     const mapName = /^[a-z0-9-]+$/.test(options?.map ?? "") ? options.map : "parc-1";
+    // Jeton du jour des planches (ParkTileTokens, mis par la page) : sans lui, le serveur les refuse (licence du pack)
+    const tilesQuery = options?.tilesToken ? "?jeton=" + encodeURIComponent(options.tilesToken) : "";
     let data = null;
     try { data = await (await fetch(MAP_URL(mapName, size))).json(); }
     catch { /* carte illisible : un pré sans obstacle */ }
@@ -584,7 +586,7 @@ export async function create(container, component, options) {
         input: { mouse: { preventDefaultWheel: false }, activePointers: 2 }, // molette : voir onWheel ; deux doigts : pincement
         scene: {
             preload() {
-                for (const tileset of data?.tilesets ?? []) this.load.image("tuiles:" + tileset.image, TILES_URL + tileset.image);
+                for (const tileset of data?.tilesets ?? []) this.load.image("tuiles:" + tileset.image, TILES_URL + tileset.image + tilesQuery);
                 this.load.on("loaderror", () => { }); // planches absentes (images pas récupérées) : de l'herbe unie
             },
             create() { build(this); ready(); },

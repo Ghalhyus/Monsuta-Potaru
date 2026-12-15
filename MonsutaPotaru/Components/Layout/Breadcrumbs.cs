@@ -54,6 +54,7 @@ public static class Breadcrumbs
             "administration" when parts.Length > 1 && Lower(parts[1]) == "supervision" => [new(Administration, null), new("Supervision", null)],
             "administration" => [new(Administration, null), new("Général", null)],
             "statistiques" => [new("Mon compte", "Account/Manage"), new("Statistiques", null)],
+            "credits" => [new("Crédits", null)],
             "account" => Account(parts.Skip(1).ToArray()),
             _ => [],
         };

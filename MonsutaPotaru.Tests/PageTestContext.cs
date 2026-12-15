@@ -81,6 +81,7 @@ public abstract class PageTestContext : BunitContext
         Services.AddSingleton(_ => new HideSeekHub(TimeProvider.System, ticking: false));
         Services.AddSingleton<AccountLimiter>();
         Services.AddSingleton(TimeProvider.System);
+        Services.AddSingleton<ParkTileTokens>(); // jeton du jour des planches du parc (Parc, cache-cache)
         Services.AddSingleton<PresenceTracker>();
         Services.AddScoped<SupervisionService>();
         Services.AddSingleton(_ => new BattleHub(BattleTests.Showdown(),

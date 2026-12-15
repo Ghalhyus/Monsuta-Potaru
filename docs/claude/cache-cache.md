@@ -139,6 +139,11 @@ Réponses à mes questions :
   2, 3, 4 et retour) ; canvas jusqu'en bas, pas de défilement, Parc inchangé (`fill` absent). Dans une fenêtre étroite,
   le panneau peut couvrir le bord droit de la zone (zoomer et faire glisser) ; sur l'écran de l'utilisateur (21:9), la
   carte laisse de la place de chaque côté.
+- **Bas de page** (lien « Crédits », `SiteFooter`) caché pendant la partie (`:root:has(.hide-seek-board)`, app.css) : le
+  parc remplit la fenêtre jusqu'en bas, le bas de page la faisait défiler de 37 px (vu le 2026-12-15).
+- **Planches** : `create` reçoit `tilesToken` (le jeton du jour, `ParkTileTokens`, voir `parc.md`) : un invité sans
+  compte n'a pas de cookie, c'est la page qui lui donne de quoi charger la carte (vérifié le 2026-12-15 : invité sur
+  `127.0.0.1`, 18 planches du désert en 200).
 - Un nouveau parc à chaque tour (`dispose` puis `create`, comme `StartEngine` du Parc), créé dans `OnAfterRenderAsync`
   (`ShowRound`, l'élément du parc doit être rendu ; `boardRound` empêche d'en créer deux). Options de `create` ajoutées
   pour le jeu : `names: false` (pas de nom au survol, il ferait trouver la cible) ; méthode `focus(id)` (vue centrée,

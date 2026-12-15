@@ -156,8 +156,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
 - **Catalogue** : `Services/SiteMenus.cs` (`SiteMenus.Sections`, clés uniques, ordre du menu). Les deux menus se dessinent
   d'après lui (boucles et petits `RenderFragment` dans `NavMenu` et `ArdoiseLayout`) : une page ajoutée au menu va dans le
   catalogue (clé, nom, adresse, icône, `PlayerTab`, `BadgeTitle`), sa pastille dans `SiteMenuBase.BadgeOf`, son fil dans
-  `Breadcrumbs.For` (`MenuRightsTests.Catalogue_…` vérifie les noms). Accueil, Administration et le menu du compte
-  (paramètres, Statistiques) n'y sont pas : toujours ouverts.
+  `Breadcrumbs.For` (`MenuRightsTests.Catalogue_…` vérifie les noms). Accueil, Administration, le menu du compte
+  (paramètres, Statistiques) et « Crédits » n'y sont pas : toujours ouverts.
 - **Droits** (`MenuRights`, `MenuRightsService`, singleton) : choix de l'utilisateur, **un réglage pour tous** les comptes
   Standard (colonne « Joueurs ») et un pour les visiteurs sans compte ; administrateurs : tout (`MenuAudience` lu dans le
   cookie, `MenuRights.AudienceOf`). Gardés dans `SiteSettings` (clé `MenuRights`, JSON `{"joueurs":[…],"visiteurs":[…]}`,
@@ -272,6 +272,20 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   partie « Volume » : curseur `volume` (0 à 100, pas de 5 ; trafiqué : 50) et case `son-coupe`. Aussi réglé par le
   bouton du son des pages qui en jouent (`SoundControl`) ; détail dans `images.md`, « Réglage du son ».
 
+## Crédits et bas de page (2026-12-15)
+- **Bas de page** de toutes les pages : `Layout/SiteFooter.razor`, dans les deux branches de `MainLayout` (sous
+  `article.content`, dans `main`) et dans `ArdoiseLayout` (après `main.ardoise-content`, dans `.ardoise-main` : en bas de
+  la fenêtre quand la page est courte). Lien simple (marche en rendu statique, pages du compte). Pour l'instant
+  « Crédits » seul ; les pages légales (carte Trello « Pages légales et acceptation du règlement ») viendront s'y ajouter.
+  Caché pendant une partie de cache-cache (voir `cache-cache.md`).
+- **Page `/credits`** (`Pages/Credits.razor`) : ouverte à tous, visiteurs compris, **hors de `SiteMenus`** (jamais fermée
+  par « Gestion des droits »), fil d'Ariane « Crédits ». Avertissement de site de fans (bloc `.credits-fan`), puis deux
+  tableaux, « Images et sons » et « Outils » (`Credits.Groups`, une ligne par ressource : nom en lien vers son projet,
+  auteur, usage, licence). Seulement ce que le joueur voit ou utilise ; la liste complète reste dans le README (section
+  « Crédits ») : une ressource ajoutée au README qui se voit sur le site va aussi dans `Credits.Groups`. Les auteurs
+  de SpriteCollab : lien vers `images/donjon/credits.txt` (écrit par `outils/images.py`). Tests : `CreditsPageTests`,
+  `SiteTests` (ouverte sans compte, lien du bas de page, jamais fermée), `BreadcrumbsTests`.
+
 ## Tests
 - `AccountServiceTests` monte Identity comme `Program.cs` (`AccountService.ConfigureIdentity`) sur la base de test.
 - Les comptes de `TestDatabase` sont créés sans Identity (pas d'adresse) : n'y appeler aucune méthode qui les revalide.
@@ -338,6 +352,10 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   de l'utilisateur, 2026-12-04 : une colonne d'un quart de la largeur laissait trop de vide). Sous 992 px, le menu passe
   en ligne au-dessus de la page (`flex-lg-column`).
 - **Retirés** : téléphone, double authentification, connexions externes (migration `RemovePhoneAndTwoFactor`).
+- **Crédits** (2026-12-15) : page `/credits` ouverte à tous, hors des menus (jamais fermée), lien dans le bas de page de
+  toutes les pages (`SiteFooter`) ; avertissement de site de fans, puis les ressources que le joueur voit, chacune avec
+  son lien, son auteur et sa licence (Kenmi et les auteurs de SpriteCollab doivent être cités). Détail : « Crédits et bas
+  de page ».
 - **Mails** (2026-12-15, `Services/Mail/`, détails : « Mails du compte » plus haut) : envoyés par Gmail (`GMAIL_ADDRESS`,
   `GMAIL_APP_PASSWORD`), en tâche de fond ; sans réglages, écrits dans le journal. **Confirmation de l'adresse** : lien
   de 24 h à l'inscription et depuis « Profil » ; pas exigée pour jouer, rappelée en haut des pages. **Mot de passe

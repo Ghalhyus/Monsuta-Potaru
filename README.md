@@ -58,7 +58,7 @@ Les images, les sons et les données des jeux gardent la licence de leur auteur 
 
 ## Crédits
 
-Monsuta Potaru s'appuie sur le travail d'autres projets.
+Monsuta Potaru s'appuie sur le travail d'autres projets. Ceux que les joueurs voient sont aussi cités sur le site, page « Crédits » (`/credits`).
 
 ### Sauvegardes, combats et données
 
@@ -103,7 +103,7 @@ Monsuta Potaru s'appuie sur le travail d'autres projets.
 | [PokéAPI cries](https://github.com/PokeAPI/cries) | Cris des Pokémon (Parc, combats ; hors Git) | CC0 1.0 ; sons © The Pokémon Company |
 | [PokéSprite](https://github.com/msikma/pokesprite) (msikma) | Images d'objets absentes de PokéAPI | MIT ; images © Nintendo |
 | [SpriteCollab](https://github.com/PMDCollab/SpriteCollab) (PMD Collab) | Sprites animés et portraits du Parc et des Échecs (auteurs dans `wwwroot/images/donjon/credits.txt`) | CC BY-NC 4.0 |
-| [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) (Kenmi) et ses extensions | Tuiles des cartes du Parc (hors Git) | Pack acheté : redistribution interdite |
+| [Cute Fantasy RPG](https://kenmi-art.itch.io/cute-fantasy-rpg) (Kenmi) et ses extensions | Tuiles des cartes du Parc et du Cache-cache (hors Git, servies avec un jeton du jour) | Pack acheté : redistribution interdite |
 | [Bulbagarden Archives](https://archives.bulbagarden.net) | Jaquettes des jeux pour les living dex | © Nintendo ; usage de fan |
 | [Bootstrap Icons](https://icons.getbootstrap.com) | Icônes des menus et des boutons du Parc | MIT |
 

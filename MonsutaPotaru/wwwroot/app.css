@@ -24,6 +24,13 @@ h1:focus {
     outline: none;
 }
 
+/* Bas de page de toutes les pages (Layout/SiteFooter.razor) : discret, sous le contenu ; page « Crédits » (Pages/Credits.razor). */
+.site-footer { padding: 1.5rem 1.5rem 1rem; font-size: .85rem; color: var(--bs-secondary-color); }
+.site-footer a { color: inherit; }
+.credits-author { color: var(--bs-secondary-color); }
+/* Partie de cache-cache : le parc remplit la fenêtre jusqu'en bas (parc.js, option fill) ; le bas de page la ferait défiler */
+:root:has(.hide-seek-board) .site-footer { display: none; }
+
 /* En-tête de page et blocs (Shared/PageHeader.razor, Block.razor) : sans cadre ici, comme les titres d'avant ; le thème
    Ardoise en fait un bandeau et des panneaux blancs (themes/ardoise.css). Les boutons d'action vont sous le titre, jamais
    collés à droite. */
