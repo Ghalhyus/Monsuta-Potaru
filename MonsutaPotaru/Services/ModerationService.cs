@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MonsutaPotaru.Data;
+using MonsutaPotaru.Services.Mail;
 
 namespace MonsutaPotaru.Services;
 
@@ -12,9 +13,13 @@ public sealed record AdminJournalEntry(DateTime At, string Actor, string? Target
 /// <summary>Compte visé par une ligne du journal : son identifiant (aucun une fois supprimé) et son pseudo à ce moment.</summary>
 public sealed record AdminTarget(string? Id, string? Pseudo);
 
+/// <summary>Lien « Nouveau mot de passe » créé par un administrateur (<see cref="ModerationService.PasswordLinkAsync"/>).</summary>
+public sealed record PasswordLinkResult(bool Ok, string Message, string? Link = null);
+
 /// <summary>
 /// Faire respecter le règlement (« Administration », bloc « Comptes ») : suspendre un compte jusqu'à une date ou
-/// définitivement (bannir), lever la suspension, imposer un nouveau pseudo, supprimer un compte ; et le journal de ces
+/// définitivement (bannir), lever la suspension, imposer un nouveau pseudo, supprimer un compte, donner au joueur un lien
+/// de nouveau mot de passe ; et le journal de ces
 /// actions et des changements de rôle (onglet « Journal »). Jamais sur soi-même ; sur tout autre compte, administrateurs
 /// compris : celui qui agit reste administrateur actif, le site en garde donc toujours un. Chaque action revérifie en base
 /// que l'appelant est administrateur et pas suspendu.
@@ -202,6 +207,29 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
     }
 
     /// <summary>
+    /// Lien « Nouveau mot de passe » pour un joueur qui a oublié le sien sans pouvoir le recevoir par mail (adresse pas
+    /// confirmée, ou fausse) : le même que celui du mail (<see cref="AccountMailService.ResetPasswordAsync"/> :
+    /// <see cref="AccountTokens.PasswordResetLifespan"/>, une seule fois, blocage levé, 3DS déliées). L'administrateur le
+    /// donne lui-même au joueur, après s'être assuré que c'est bien lui. Noté au journal ; le lien n'est écrit nulle part.
+    /// </summary>
+    public async Task<PasswordLinkResult> PasswordLinkAsync(string callerId, string targetId, string baseUri)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        if (await CheckCallerAsync(db, callerId, targetId) is { } problem)
+            return new(false, problem);
+        var target = await TargetAsync(db, targetId);
+        if (target is null || await userManager.FindByIdAsync(targetId) is not { } user)
+            return new(false, GoneMessage);
+
+        var link = AccountMailService.ResetPasswordLink(baseUri, user.Id, await userManager.GeneratePasswordResetTokenAsync(user));
+        await NoteAsync(db, callerId, new(targetId, target.Name), AdminActionKind.PasswordLinkCreated, null, null);
+        if (logger.IsEnabled(LogLevel.Information))
+            logger.LogInformation("Compte {User} : lien de mot de passe créé pour le compte {Target}.", callerId, targetId);
+        return new(true, $"Lien créé pour {target.Display} : il marche {AccountTokens.PasswordResetLifespan.TotalMinutes:0} minutes, " +
+            "une seule fois. Donne-le-lui toi-même, en privé : qui a ce lien prend le compte.", link);
+    }
+
+    /// <summary>
     /// Ce qu'il faut retaper pour supprimer un compte : son pseudo, son ancien pseudo s'il doit en choisir un autre, ou
     /// « SUPPRIMER » pour un compte qui n'en a jamais eu.
     /// </summary>
@@ -272,6 +300,7 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
         AdminActionKind.PseudoChangeRequired => "Pseudo imposé",
         AdminActionKind.Deleted => "Compte supprimé",
         AdminActionKind.AdminGranted => "Rôle administrateur donné",
+        AdminActionKind.PasswordLinkCreated => "Lien de mot de passe créé",
         _ => "Rôle administrateur retiré",
     };
 

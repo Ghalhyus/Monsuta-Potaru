@@ -2,10 +2,13 @@
 @using MonsutaPotaru.Services
 @inject AdminService Administration
 @inject ModerationService Moderation
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
 
 @* Bloc « Comptes » de l'administration, onglet « Général » : rôle de chaque compte, et faire respecter le règlement
    (ModerationService) : suspendre jusqu'à un jour ou définitivement, lever la suspension, imposer un autre pseudo,
-   supprimer (après avoir retapé le pseudo). Jamais sur son propre compte. Chaque action revérifie le rôle en base et
+   supprimer (après avoir retapé le pseudo), donner un lien de nouveau mot de passe (affiché dans la fenêtre, à copier :
+   l'administrateur le transmet lui-même). Jamais sur son propre compte. Chaque action revérifie le rôle en base et
    s'inscrit au journal (onglet « Journal »). *@
 
 <Block Title="Comptes" Id="admin-accounts">
@@ -20,6 +23,10 @@
         <p>Ses échanges, combats et parties en cours sont annulés, ses offres de la GTS retirées.</p>
         <p>Les autres joueurs ne le trouvent plus jusqu'à la fin de la suspension.</p>
         <p>Un pseudo imposé : le joueur doit en choisir un autre à sa prochaine page.</p>
+        <p>Lien de mot de passe : pour un joueur qui a oublié le sien.</p>
+        <p>Utile si son adresse mail n'est pas confirmée.</p>
+        <p>Le lien marche 15 minutes, une seule fois.</p>
+        <p>Donne-le-lui toi-même, en privé, après t'être assuré que c'est lui.</p>
         <p>Toutes ces actions sont notées dans l'onglet « Journal ».</p>
     </Help>
     <ChildContent>
@@ -51,8 +58,15 @@
                 <div class="alert alert-danger small mt-3 mb-0" role="alert">@dialogError</div>
             }
             <div class="d-flex justify-content-end gap-2 mt-3">
-                <button type="button" class="btn btn-outline-secondary" @onclick="Close">Annuler</button>
-                <button type="button" class="btn @ConfirmClass(open.Kind)" id="admin-account-confirm" @onclick="Confirm" disabled="@busy">@ConfirmLabel(open.Kind)</button>
+                @if (createdLink is null)
+                {
+                    <button type="button" class="btn btn-outline-secondary" @onclick="Close">Annuler</button>
+                    <button type="button" class="btn @ConfirmClass(open.Kind)" id="admin-account-confirm" @onclick="Confirm" disabled="@busy">@ConfirmLabel(open.Kind)</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-outline-secondary" @onclick="Close">Fermer</button>
+                }
             </div>
         </div>
     </div>
@@ -62,7 +76,7 @@
     [Parameter, EditorRequired] public string UserId { get; set; } = "";
 
     /// <summary>Fenêtre ouverte : quelle action, sur quel compte.</summary>
-    private enum DialogKind { Suspend, Pseudo, Delete }
+    private enum DialogKind { Suspend, Pseudo, Delete, PasswordLink }
 
     private sealed record OpenDialog(DialogKind Kind, AdminAccount Account);
 
@@ -77,6 +91,10 @@
     private bool definitive;
     private DateOnly lastDay;
     private string typedName = "";
+
+    /// <summary>Lien de mot de passe créé, affiché dans la fenêtre (jamais gardé ailleurs).</summary>
+    private string? createdLink;
+    private string? copyMessage;
 
     protected override Task OnParametersSetAsync() => Reload();
 
@@ -139,6 +157,7 @@
             {
                 <button class="btn btn-sm btn-outline-secondary admin-pseudo" @onclick="() => Open(DialogKind.Pseudo, a)" disabled="@busy">Imposer un pseudo</button>
             }
+            <button class="btn btn-sm btn-outline-secondary admin-mot-de-passe" @onclick="() => Open(DialogKind.PasswordLink, a)" disabled="@busy">Lien de mot de passe</button>
             <button class="btn btn-sm btn-outline-danger admin-supprimer" @onclick="() => Open(DialogKind.Delete, a)" disabled="@busy">Supprimer</button>
         </span>;
 
@@ -151,6 +170,7 @@
     {
         DialogKind.Suspend => $"Suspendre {d.Account.Name ?? "ce compte"}",
         DialogKind.Pseudo => $"Imposer un autre pseudo à {d.Account.Name}",
+        DialogKind.PasswordLink => $"Lien de mot de passe pour {d.Account.Name ?? "ce compte"}",
         _ => $"Supprimer le compte {d.Account.Name ?? ""}".TrimEnd(),
     };
 
@@ -161,6 +181,7 @@
     {
         DialogKind.Suspend => "Suspendre",
         DialogKind.Pseudo => "Imposer un pseudo",
+        DialogKind.PasswordLink => "Créer le lien",
         _ => "Supprimer le compte",
     };
 
@@ -168,6 +189,7 @@
     {
         DialogKind.Suspend => SuspendFields,
         DialogKind.Pseudo => PseudoFields,
+        DialogKind.PasswordLink => PasswordLinkFields,
         _ => DeleteFields(d.Account),
     };
 
@@ -190,6 +212,38 @@
             <p>Son pseudo disparaît tout de suite : à sa prochaine page, il devra en choisir un autre.</p>
             @ReasonField("Motif (le joueur le lira)")
         </div>;
+
+    private RenderFragment PasswordLinkFields => createdLink is null ? PasswordLinkWarning : PasswordLinkShown;
+
+    private RenderFragment PasswordLinkWarning =>
+        @<div>
+            <p>Le lien permet de choisir un nouveau mot de passe pour ce compte, pendant 15 minutes, une seule fois.</p>
+            <p class="fw-semibold">Qui a ce lien prend le compte : assure-toi que c'est bien le joueur, et donne-le-lui toi-même, en privé.</p>
+        </div>;
+
+    private RenderFragment PasswordLinkShown =>
+        @<div>
+            <p>Copie ce lien et envoie-le au joueur : il marche 15 minutes, une seule fois.</p>
+            <input class="form-control mb-2" id="admin-password-link" readonly value="@createdLink" aria-label="Lien de mot de passe" />
+            <button type="button" class="btn btn-sm btn-outline-primary admin-copier-lien" @onclick="CopyLink">Copier le lien</button>
+            @if (copyMessage is not null)
+            {
+                <p class="small mt-2 mb-0">@copyMessage</p>
+            }
+        </div>;
+
+    private async Task CopyLink()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", createdLink);
+            copyMessage = "Lien copié.";
+        }
+        catch (JSException)
+        {
+            copyMessage = "Copie impossible : sélectionne le lien ci-dessus et copie-le à la main.";
+        }
+    }
 
     private RenderFragment DeleteFields(AdminAccount a) =>
         @<div>
@@ -214,6 +268,8 @@
         definitive = account.Suspension?.IsDefinitive ?? false;
         lastDay = account.Suspension is { IsDefinitive: false } s ? ModerationService.LastDay(s) : Moderation.Today.AddDays(7);
         typedName = "";
+        createdLink = null;
+        copyMessage = null;
         if (kind != DialogKind.Suspend)
             reason = "";
     }
@@ -227,6 +283,11 @@
         busy = true;
         try
         {
+            if (d.Kind == DialogKind.PasswordLink)
+            {
+                await CreatePasswordLink(d.Account);
+                return;
+            }
             var result = d.Kind switch
             {
                 DialogKind.Suspend => await Moderation.SuspendAsync(UserId, d.Account.Id, definitive ? null : lastDay, reason),
@@ -246,6 +307,19 @@
         {
             busy = false;
         }
+    }
+
+    /// <summary>Lien créé : la fenêtre reste ouverte et l'affiche ; refusé : l'erreur dans la fenêtre.</summary>
+    private async Task CreatePasswordLink(AdminAccount account)
+    {
+        var result = await Moderation.PasswordLinkAsync(UserId, account.Id, Navigation.BaseUri);
+        if (!result.Ok)
+        {
+            dialogError = result.Message;
+            return;
+        }
+        createdLink = result.Link;
+        Show(new(true, result.Message));
     }
 
     // ---------- Actions directes ----------

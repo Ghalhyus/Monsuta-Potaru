@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
+using MonsutaPotaru.Services.Mail;
 
 namespace MonsutaPotaru.Tests;
 
@@ -34,10 +35,14 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<InviteService>();
         // Comptes (suppression par un administrateur : ModerationService passe par AccountService et Identity).
         Services.AddScoped(_ => Db.NewContext());
+        Services.AddDataProtection(); // clés en mémoire : jetons des liens de mot de passe
         Services.AddIdentityCore<ApplicationUser>(AccountService.ConfigureIdentity)
             .AddRoles<Microsoft.AspNetCore.Identity.IdentityRole>()
             .AddEntityFrameworkStores<ApplicationDbContext>()
-            .AddErrorDescriber<FrenchIdentityErrorDescriber>();
+            .AddErrorDescriber<FrenchIdentityErrorDescriber>()
+            .AddAccountTokens();
+        Services.AddSingleton<MailQueue>(); // mails lus dans la file (rien ne les envoie)
+        Services.AddScoped<AccountMailService>();
         Services.AddSingleton<AccountSettings>();
         Services.AddScoped<AccountService>();
         Services.AddSingleton<AccountRestrictions>();

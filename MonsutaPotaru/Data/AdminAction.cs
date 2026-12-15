@@ -9,6 +9,8 @@ public enum AdminActionKind
     Deleted = 3,
     AdminGranted = 4,
     AdminRemoved = 5,
+    /// <summary>Lien « Nouveau mot de passe » créé par un administrateur pour le joueur (ModerationService.PasswordLinkAsync).</summary>
+    PasswordLinkCreated = 6,
 }
 
 /// <summary>

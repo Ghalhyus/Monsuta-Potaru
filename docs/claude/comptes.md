@@ -343,7 +343,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   de 24 h à l'inscription et depuis « Profil » ; pas exigée pour jouer, rappelée en haut des pages. **Mot de passe
   oublié** : lien de 15 min, une seule fois, envoyé seulement à une adresse confirmée, réponse toujours la même ; blocage
   levé et 3DS déliées. **Changement d'adresse** : au clic sur le lien reçu par la nouvelle. 3 mails par heure et par
-  compte. Adresse jamais confirmée : l'administrateur reste le recours.
+  compte. Adresse jamais confirmée : l'administrateur donne un lien (« Lien de mot de passe », voir « Faire respecter le
+  règlement »).
 
 ## Tris par défaut (« Mon compte » → « Préférences ») : règles en bref
 
@@ -467,8 +468,16 @@ ce qui suit, sauf les trois derniers points et le journal), « Échecs » (`?ong
   - **Supprimer** : pseudo retapé (sans casse ; « SUPPRIMER » pour un compte sans pseudo) + motif ; même effacement que
     par le joueur (`AccountService.DeleteAccountAsync(byAdmin: true)`), puis cookie refusé à la requête suivante
     (`AccountRestrictions.ValidatePrincipalAsync`, branché sur `OnValidatePrincipal`).
+  - **Lien de mot de passe** (2026-12-15, `ModerationService.PasswordLinkAsync`, bouton « Lien de mot de passe ») : sans
+    motif. Pour un joueur qui a oublié son mot de passe sans pouvoir le recevoir par mail (adresse pas confirmée). Le
+    même lien que le mail (`AccountMailService.ResetPasswordLink` : 15 min, une fois, blocage levé, 3DS déliées),
+    affiché dans la fenêtre avec « Copier le lien » (presse-papiers refusé : message pour copier à la main) ; jamais
+    envoyé ni écrit ailleurs (ni journal, ni base). L'administrateur le transmet lui-même, en privé. Ligne
+    `PasswordLinkCreated` au journal. Tests : `ModerationTests.PasswordLink_…` et `AdminPage_PasswordLink_…` (comptes de
+    test sans tampon ni adresse : Identity exige l'un pour ses jetons, l'autre pour enregistrer le mot de passe).
   - **Journal** (onglet « Journal », `Shared/AdminJournal.razor`, table `AdminActions`, 200 dernières lignes) : date,
-    administrateur, action (suspension, levée, pseudo imposé, suppression, rôle donné ou retiré), compte, motif. Pseudos
+    administrateur, action (suspension, levée, pseudo imposé, suppression, rôle donné ou retiré, lien de mot de passe
+    créé), compte, motif. Pseudos
     recopiés (liens mis à null à la suppression d'un compte). Un compte supprimé (par lui ou par un administrateur) :
     pseudo et motif gardés **un an** (`ForgetAt`), puis effacés par `ModerationCleanup` (tâche quotidienne) ; la ligne
     reste (« compte supprimé »).

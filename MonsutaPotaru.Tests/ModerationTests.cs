@@ -8,6 +8,7 @@ using MonsutaPotaru.Components.Pages;
 using MonsutaPotaru.Components.Shared;
 using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
+using MonsutaPotaru.Services.Mail;
 
 namespace MonsutaPotaru.Tests;
 
@@ -223,6 +224,86 @@ public sealed class ModerationTests : PageTestContext
     }
 
     // ---------- Pages ----------
+
+    /// <summary>
+    /// Tampon de sécurité et adresse donnés au compte : les comptes de test n'en ont pas, et Identity exige l'un pour ses
+    /// jetons, l'autre pour enregistrer un nouveau mot de passe (adresse obligatoire et unique).
+    /// </summary>
+    private async Task GiveStampAndEmail(string userId)
+    {
+        await using var db = Db.NewContext();
+        await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u
+            .SetProperty(x => x.SecurityStamp, Guid.NewGuid().ToString("N"))
+            .SetProperty(x => x.Email, userId + "@exemple.fr")
+            .SetProperty(x => x.NormalizedEmail, userId.ToUpperInvariant() + "@EXEMPLE.FR"));
+    }
+
+    [Fact]
+    public async Task PasswordLink_WorksOnce_IsInTheJournal_AndOnlyAnAdminGivesIt()
+    {
+        await GiveStampAndEmail("ondine");
+        Assert.Equal(new PasswordLinkResult(false, AdminService.NotAdminMessage), await Moderation.PasswordLinkAsync("pierre", "ondine", "https://monsuta.test/"));
+        Assert.Equal(new PasswordLinkResult(false, ModerationService.SelfMessage), await Moderation.PasswordLinkAsync("sacha", "sacha", "https://monsuta.test/"));
+        Assert.Equal(new PasswordLinkResult(false, ModerationService.GoneMessage), await Moderation.PasswordLinkAsync("sacha", "personne", "https://monsuta.test/"));
+        Assert.Empty(Journal());
+
+        var created = await Moderation.PasswordLinkAsync("sacha", "ondine", "https://monsuta.test/");
+        Assert.Equal("Lien créé pour ondine : il marche 15 minutes, une seule fois. Donne-le-lui toi-même, en privé : qui a ce lien prend le compte.",
+            created.Message);
+        Assert.StartsWith("https://monsuta.test/Account/ResetPassword?userId=ondine&code=", created.Link);
+        Assert.False(Services.GetRequiredService<MailQueue>().Reader.TryRead(out _)); // rien n'est parti par mail
+
+        // Le même lien que celui du mail : un nouveau mot de passe, une seule fois.
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri(created.Link!).Query);
+        var mails = Services.GetRequiredService<AccountMailService>();
+        var reset = await mails.ResetPasswordAsync(query["userId"], query["code"], "Nouveau-mot-2");
+        Assert.True(reset.Ok, reset.Message);
+        Assert.Equal(AccountMailService.InvalidResetLinkMessage, (await mails.ResetPasswordAsync(query["userId"], query["code"], "Encore-autre-3")).Message);
+
+        var line = Assert.Single(Journal());
+        Assert.Equal((AdminActionKind.PasswordLinkCreated, "ondine", "ondine"), (line.Kind, line.TargetId, line.TargetPseudo));
+        Assert.Equal("Lien de mot de passe créé", ModerationService.ActionText(line.Kind, line.Detail));
+    }
+
+    [Fact]
+    public async Task AdminPage_PasswordLink_ShownInTheWindow_ToCopy()
+    {
+        await GiveStampAndEmail("ondine");
+        var cut = Render<Admin>();
+        cut.WaitForText("Comptes");
+        Assert.Empty(cut.FindAll(".admin-account[data-compte='sacha'] .admin-mot-de-passe")); // rien sur soi-même
+
+        await cut.ClickOn(".admin-account[data-compte='ondine'] .admin-mot-de-passe");
+        cut.WaitForText("Lien de mot de passe pour ondine");
+        Assert.Contains("Qui a ce lien prend le compte", cut.Markup);
+        await cut.ClickOn("#admin-account-confirm");
+        cut.WaitForAssertion(() => Assert.StartsWith("http://localhost/Account/ResetPassword?userId=ondine&code=",
+            cut.Find("#admin-password-link").GetAttribute("value")));
+        Assert.Empty(cut.FindAll("#admin-account-confirm")); // plus que « Fermer »
+        var link = cut.Find("#admin-password-link").GetAttribute("value");
+
+        await cut.ClickOn(".admin-copier-lien");
+        cut.WaitForText("Lien copié.");
+        Assert.Equal(link, JSInterop.Invocations.Last(i => i.Identifier == "navigator.clipboard.writeText").Arguments[0]);
+
+        await cut.Click("Fermer");
+        Assert.Empty(cut.FindAll("#admin-password-link"));
+        cut.WaitForText("Lien créé pour ondine");
+        Assert.Equal(AdminActionKind.PasswordLinkCreated, Assert.Single(Journal()).Kind);
+    }
+
+    [Fact]
+    public async Task AdminPage_PasswordLink_CopyBlocked_SaysToCopyByHand()
+    {
+        await GiveStampAndEmail("ondine");
+        JSInterop.SetupVoid("navigator.clipboard.writeText", _ => true).SetException(new Microsoft.JSInterop.JSException("refusé"));
+        var cut = Render<Admin>();
+        cut.WaitForText("Comptes");
+        await cut.ClickOn(".admin-account[data-compte='ondine'] .admin-mot-de-passe");
+        await cut.ClickOn("#admin-account-confirm");
+        await cut.ClickOn(".admin-copier-lien");
+        cut.WaitForText("Copie impossible : sélectionne le lien ci-dessus et copie-le à la main.");
+    }
 
     [Fact]
     public async Task AdminPage_SuspendsLiftsImposesAPseudoAndDeletes_ThenShowsTheJournal()

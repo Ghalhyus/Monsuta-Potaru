@@ -30,7 +30,7 @@ public sealed class AccountMailService(UserManager<ApplicationUser> userManager,
 
     /// <summary>Lien de mot de passe faux, déjà utilisé ou trop vieux.</summary>
     public static readonly string InvalidResetLinkMessage =
-        $"Ce lien ne marche plus : il ne sert qu'une fois, pendant {ResetMinutes}. Redemandes-en un (« Mot de passe oublié ? » sur la page de connexion).";
+        $"Ce lien ne marche plus : il ne sert qu'une fois, pendant {ResetMinutes}. Redemandes-en un (« Mot de passe oublié ? » sur la page de connexion, ou à l'administrateur).";
 
     /// <summary>Lien de confirmation faux, déjà utilisé, trop vieux, ou d'avant un changement de mot de passe.</summary>
     public static readonly string InvalidConfirmationLinkMessage =
@@ -84,8 +84,7 @@ public sealed class AccountMailService(UserManager<ApplicationUser> userManager,
         var user = await userManager.FindByEmailAsync(email.Trim());
         if (user is { EmailConfirmed: true } && limiter.TryAccountMail(user.Id))
         {
-            var code = Encode(await userManager.GeneratePasswordResetTokenAsync(user));
-            var link = $"{baseUri}{ResetPasswordPage}?userId={Uri.EscapeDataString(user.Id)}&code={code}";
+            var link = ResetPasswordLink(baseUri, user.Id, await userManager.GeneratePasswordResetTokenAsync(user));
             queue.Enqueue(Mail(user.Email!, "mot de passe oublié", "Mot de passe oublié", user,
                 "Pour choisir un nouveau mot de passe sur Monsuta Potaru, ouvre ce lien :",
                 link, $"Il marche {ResetMinutes}, une seule fois.",
@@ -179,6 +178,13 @@ public sealed class AccountMailService(UserManager<ApplicationUser> userManager,
             return "C'est déjà ton adresse mail.";
         return owner is null ? null : userManager.ErrorDescriber.DuplicateEmail(newEmail).Description;
     }
+
+    /// <summary>
+    /// Lien de la page « Nouveau mot de passe » avec son jeton : celui du mail « Mot de passe oublié », et celui qu'un
+    /// administrateur donne au joueur (<see cref="ModerationService.PasswordLinkAsync"/>).
+    /// </summary>
+    public static string ResetPasswordLink(string baseUri, string userId, string token) =>
+        $"{baseUri}{ResetPasswordPage}?userId={Uri.EscapeDataString(userId)}&code={Encode(token)}";
 
     // ---- Outils ----
 
