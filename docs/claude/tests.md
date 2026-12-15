@@ -101,3 +101,9 @@ valide ; PKHeX leur en donne une à l'écriture (et marque toutes les boîtes de
 change une fois, puis plus. En 1re et 2e génération, le fichier réécrit n'est pas identique octet pour octet (le contenu l'est) :
 le jeu ne prépare ses boîtes qu'au premier changement de boîte et PKHeX les écrit vides en règle ; et une boîte y est une
 liste sans trou, tassée à l'écriture comme le fait le jeu (un Pokémon déposé dans la banque laisse sa place au suivant).
+
+**Seulement les sauvegardes de l'utilisateur** : le dépôt est public (code sous GPL-3.0, `LICENSE`). Une sauvegarde
+envoyée par un autre joueur (bêta-testeur qui signale un bug) ne va dans `MonsutaPotaru.Tests/Sauvegardes/` qu'avec son
+accord : elle porte son nom de dresseur, son ID et ceux de ses Pokémon. Sans cet accord, s'en servir en local (hors du
+dépôt) et écrire le test sur une sauvegarde fabriquée en mémoire qui reproduit le bug. Même règle pour les copies du
+serveur (`Data/backups/`, `/Backups/`, déjà ignorées).

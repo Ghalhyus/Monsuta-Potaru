@@ -54,11 +54,12 @@ dotnet run --project MonsutaPotaru           # http://localhost:5265, code d'inv
 dotnet test                                 # tous les tests
 ```
 
-## Licence et usage
+## Licence
 
-Usage privé uniquement.
+Copyright (C) 2026 Ghalhyus.
 
-PKHeX est sous GPL-3.0 : si ce code est publié, il doit l'être sous GPL aussi.
+Le code est sous licence [GPL-3.0](LICENSE), version 3 seule (GPL-3.0-only), comme PKHeX dont il dépend. Elle ne couvre que le code.
+Les images, les sons et les données des jeux gardent la licence de leur auteur (voir « Crédits »), et ceux qu'on n'a pas le droit de redistribuer restent hors du dépôt.
 
 ## Crédits
 
