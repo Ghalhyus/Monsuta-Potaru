@@ -69,7 +69,7 @@ else
             {
                 <button type="button" class="btn btn-outline-success" @onclick="OpenExpand" disabled="@busy">Agrandir le parc</button>
             }
-            @if (Purchasable.Count > 0)
+            @if (Purchasable().Count > 0)
             {
                 <button type="button" class="btn btn-outline-success" @onclick="OpenBuy" disabled="@busy">Acheter un parc</button>
             }
@@ -308,7 +308,7 @@ else
             </p>
             <fieldset class="mb-3">
                 <legend class="fs-6 fw-semibold">Paysage</legend>
-                @foreach (var landscape in Purchasable)
+                @foreach (var landscape in Purchasable())
                 {
                     var l = landscape;
                     <div class="form-check mb-2">
@@ -391,7 +391,7 @@ else
     private List<ParkPokemon> members = [];
     private int expansions => current?.Expansions ?? 0; // agrandissements achetés : la taille du parc (sa carte) et sa capacité
     private int Capacity => ParkService.CapacityOf(expansions);
-    private List<ParkLandscape> Purchasable => [.. ParkLandscapes.All.Except(parks.Select(p => p.Landscape))];
+    private List<ParkLandscape> Purchasable() => [.. ParkLandscapes.All.Except(parks.Select(p => p.Landscape))];
     private IReadOnlyList<SaveMoneyInfo>? expandSaves; // fenêtre « Agrandir le parc » ouverte : les sauvegardes qui peuvent payer
     private IReadOnlyList<SaveMoneyInfo>? buySaves; // fenêtre « Acheter un parc » ouverte : les sauvegardes qui peuvent payer
     private int? payer; // sauvegarde choisie pour payer (l'une ou l'autre fenêtre)
@@ -558,7 +558,7 @@ else
     {
         if (Visitor)
             return;
-        buyChoice = Purchasable.Count == 1 ? Purchasable[0] : null;
+        buyChoice = Purchasable() is [var only] ? only : null;
         payer = null;
         buySaves = (await InventoryStore.MoneyAsync(userId)).Saves;
     }

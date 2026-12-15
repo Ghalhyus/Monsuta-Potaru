@@ -296,7 +296,7 @@ public sealed class ModerationTests : PageTestContext
     }
 
     [Fact]
-    public void Guard_SendsASuspendedPlayer_ToItsSuspension_AndAnImposedPseudo_ToItsChoice()
+    public async Task Guard_SendsASuspendedPlayer_ToItsSuspension_AndAnImposedPseudo_ToItsChoice()
     {
         SignIn("ondine");
         var navigation = Services.GetRequiredService<NavigationManager>();
@@ -305,7 +305,7 @@ public sealed class ModerationTests : PageTestContext
         cut.Find("#page");
 
         // Suspendu pendant que la page est ouverte : elle part tout de suite vers la suspension.
-        Assert.True(Moderation.SuspendAsync("sacha", "ondine", InAWeek, Reason).GetAwaiter().GetResult().Ok);
+        Assert.True((await Moderation.SuspendAsync("sacha", "ondine", InAWeek, Reason)).Ok);
         cut.WaitForAssertion(() => Assert.EndsWith("/Account/Suspendu", navigation.Uri));
         Assert.Empty(cut.FindAll("#page"));
 
@@ -315,8 +315,8 @@ public sealed class ModerationTests : PageTestContext
         cut.Find("#page");
 
         // Pseudo imposé : vers le choix du pseudo (une fois la suspension levée).
-        Assert.True(Moderation.LiftAsync("sacha", "ondine").GetAwaiter().GetResult().Ok);
-        Assert.True(Moderation.RequirePseudoChangeAsync("sacha", "ondine", "Pseudo grossier.").GetAwaiter().GetResult().Ok);
+        Assert.True((await Moderation.LiftAsync("sacha", "ondine")).Ok);
+        Assert.True((await Moderation.RequirePseudoChangeAsync("sacha", "ondine", "Pseudo grossier.")).Ok);
         cut.WaitForAssertion(() => Assert.EndsWith("/Account/Pseudo", navigation.Uri));
         cut.Render();
         cut.Find("#page"); // la page du choix s'affiche

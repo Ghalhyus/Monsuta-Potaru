@@ -166,7 +166,7 @@ public sealed class SiteMenusTests : PageTestContext
     {
         SignIn("sacha", SiteRoles.Admin);
 
-        var group = Ardoise(url).FindAll(".ardoise-nav > .ardoise-group").Last();
+        var group = Ardoise(url).FindAll(".ardoise-nav > .ardoise-group")[^1];
         Assert.Contains("ouvert", group.ClassList);
         Assert.Equal([active], group.QuerySelectorAll("a.active .ardoise-label").Select(Text));
         var details = Classic(url).FindAll("nav > .nav-group > details").First(d => Text(d.QuerySelector("summary")!) == "Administration");

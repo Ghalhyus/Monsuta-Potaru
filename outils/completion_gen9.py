@@ -444,6 +444,27 @@ def trainers(c):
 # ---------------------------------------------------------------------------------------------------------------------
 # Rencontres et quêtes
 
+SECOND_COPY = ' (2e exemplaire)'
+
+
+def legend_tail(rest):
+    """Vrai si rest est la fin d'un objectif après le nom : rien, ou le niveau (« niv. 70 », « (niv. 70) ») ou la manière
+    (« en … », « via … »)."""
+    return (rest == '' or rest.startswith((' niv.', ' (niv.'))
+            or any(rest.startswith(cue) and len(rest) > len(cue) for cue in (' en ', ' via ')))
+
+
+def legend_name(text):
+    """Nom du Pokémon d'un objectif de légendaire (« Faire évoluer Ursaring en Ursaking », « Koraidon (2e exemplaire) »,
+    « Ting-Lu niv. 60 ») : le plus court début qui laisse une fin reconnue, sans « Faire évoluer » ni « (2e exemplaire) »."""
+    text = text.removeprefix('Faire évoluer ')
+    for end in range(1, len(text) + 1):
+        rest = text[end:]
+        if (rest.startswith(SECOND_COPY) and legend_tail(rest[len(SECOND_COPY):])) or legend_tail(rest):
+            return text[:end]
+    return text
+
+
 def encounters(c, rows, version):
     scarlet = version == 'SL'
     u = [
@@ -467,8 +488,7 @@ def encounters(c, rows, version):
         if row[CATEGORIE] != 'Légendaire / fixe' or not for_version(row, version):
             continue
         text = row['Objectif'].strip()
-        m = re.match(r"(?:Faire évoluer )?(.+?)(?: \(2e exemplaire\))?(?: \(?niv\..*| en .+| via .+)?$", text)
-        name = m.group(1).strip()
+        name = legend_name(text).strip()
         if name.startswith(('Montrer', 'Obtenir')):
             continue  # pas un Pokémon (Fléaux montrés à Mora, Friandises de Jeffry Andise)
         if text.startswith('Faire évoluer'):

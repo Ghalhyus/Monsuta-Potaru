@@ -255,25 +255,37 @@ def poser_toiles(taille_, forme, bords, rng):
 
 def poser_salles(taille_, rng):
     """Piliers en rangées dans la grande salle (taille 1), cryptes (taille 3), or et coffres oubliés (taille 4)."""
-    # Piliers (1 × 3 : chapiteau et fût dans « Devant », base bloquée), surtout brisés : en rangées dans la grande salle
+    poser_piliers(taille_, rng)
+    if taille_ == 3:
+        poser_cryptes(rng)
+    if taille_ == 4:
+        poser_tresors(rng)
+
+
+def poser_piliers(taille_, rng):
+    """Piliers (1 × 3 : chapiteau et fût dans « Devant », base bloquée), surtout brisés : en rangées dans la grande salle."""
     if taille_ == 1:
         for x in range(32, 49, 4):
             for y in (24, 33):
                 poser(1, "piliers", rng.choice((0, 1, 1, 2, 2)), 0, 1, 3, x, y, devant=2, bloque=(2,), marge=0)
     essayer(taille_, {1: 0, 2: 0, 3: 5, 4: 6}[taille_],
             lambda x, y: poser(taille_, "piliers", rng.choice((1, 2)), 0, 1, 3, x, y, devant=2, bloque=(2,)), rng)
-    # Cryptes (les salles du nord de la taille 3) : tombes en rangées ; statue d'ange au fond
-    if taille_ == 3:
-        for x0 in (13, 62):
-            for x in (x0, x0 + 2, x0 + 4):
-                for y in (15, 19):
-                    poser(3, "objets", rng.choice((3, 4)), 4, 1, 2, x, y, devant=1, bloque=(1,), marge=0)
-            poser(3, "objets", 0, 4, 3, 2, x0 + 1, 22, devant=1, bloque=(1,), marge=0)
-    # Or et coffres oubliés (les grandes salles des bords, à la carte entière)
-    if taille_ == 4:
-        essayer(4, 3, lambda x, y: poser(4, "or", rng.choice((0, 2)), 0, 2, 2, x, y, devant=1, bloque=(1,)), rng)
-        essayer(4, 3, lambda x, y: poser(4, "coffre", 0, 1, 2, 1, x, y, bloque=(0,)), rng)
-        essayer(4, 4, lambda x, y: poser(4, "or", rng.randrange(4), 2, 1, 1, x, y, marge=0), rng)
+
+
+def poser_cryptes(rng):
+    """Cryptes (les salles du nord de la taille 3) : tombes en rangées ; statue d'ange au fond."""
+    for x0 in (13, 62):
+        for x in (x0, x0 + 2, x0 + 4):
+            for y in (15, 19):
+                poser(3, "objets", rng.choice((3, 4)), 4, 1, 2, x, y, devant=1, bloque=(1,), marge=0)
+        poser(3, "objets", 0, 4, 3, 2, x0 + 1, 22, devant=1, bloque=(1,), marge=0)
+
+
+def poser_tresors(rng):
+    """Or et coffres oubliés (les grandes salles des bords, à la carte entière)."""
+    essayer(4, 3, lambda x, y: poser(4, "or", rng.choice((0, 2)), 0, 2, 2, x, y, devant=1, bloque=(1,)), rng)
+    essayer(4, 3, lambda x, y: poser(4, "coffre", 0, 1, 2, 1, x, y, bloque=(0,)), rng)
+    essayer(4, 4, lambda x, y: poser(4, "or", rng.randrange(4), 2, 1, 1, x, y, marge=0), rng)
 
 
 def poser_debris(taille_, rng):

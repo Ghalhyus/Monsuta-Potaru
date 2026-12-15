@@ -28,6 +28,13 @@ internal sealed class IdentityRedirectManager(NavigationManager navigationManage
         navigationManager.NavigateTo(uri);
     }
 
+    public void RedirectTo(string uri, Dictionary<string, object?> queryParameters)
+    {
+        var uriWithoutQuery = navigationManager.ToAbsoluteUri(uri).GetLeftPart(UriPartial.Path);
+        var newUri = navigationManager.GetUriWithQueryParameters(uriWithoutQuery, queryParameters);
+        RedirectTo(newUri);
+    }
+
     /// <summary>
     /// Adresse sur le site seulement (contre les redirections vers un autre site, par le <c>ReturnUrl</c> d'un lien piégé) :
     /// un chemin relatif tel quel, sauf « //hôte » et « /\hôte » que le navigateur lit comme un autre site ; une adresse
@@ -38,13 +45,6 @@ internal sealed class IdentityRedirectManager(NavigationManager navigationManage
         if (Uri.IsWellFormedUriString(uri, UriKind.Relative))
             return uri.StartsWith("//", StringComparison.Ordinal) || uri.StartsWith("/\\", StringComparison.Ordinal) ? "" : uri;
         return uri.StartsWith(navigationManager.BaseUri, StringComparison.OrdinalIgnoreCase) ? navigationManager.ToBaseRelativePath(uri) : "";
-    }
-
-    public void RedirectTo(string uri, Dictionary<string, object?> queryParameters)
-    {
-        var uriWithoutQuery = navigationManager.ToAbsoluteUri(uri).GetLeftPart(UriPartial.Path);
-        var newUri = navigationManager.GetUriWithQueryParameters(uriWithoutQuery, queryParameters);
-        RedirectTo(newUri);
     }
 
     public void RedirectToWithStatus(string uri, string message, HttpContext context)

@@ -294,7 +294,7 @@ public sealed class HideSeekPageTests : PageTestContext
         Assert.Contains("Joueurs (2 / 8)", sacha.Text());
 
         // La liste est le dernier bloc de la page
-        Assert.Equal("Parties publiques", pierre.FindAll("section.block").Last().QuerySelector("h2")!.TextContent.Trim());
+        Assert.Equal("Parties publiques", pierre.FindAll("section.block")[^1].QuerySelector("h2")!.TextContent.Trim());
 
         // Sans compte : pas de liste
         var guest = RenderAnonymous<HideSeek>();

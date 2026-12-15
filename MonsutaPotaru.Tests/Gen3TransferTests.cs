@@ -91,7 +91,7 @@ public sealed class Gen3TransferTests
     private static ushort[] Moves(PKM pk) => [.. new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 }.Where(m => m != 0)];
 
     /// <summary>Pikachu légal de Rouge Feu, avec Éclair, tenant <paramref name="item"/> (numéro de la 3G).</summary>
-    private static PKM Holding(SaveFile sav, int item)
+    private static PK3 Holding(SaveFile sav, int item)
     {
         var pk = Legal(sav, Pikachu);
         pk.SetMoves([ThunderShock]);
@@ -118,7 +118,7 @@ public sealed class Gen3TransferTests
         [SwitchSaves.Old("rubis.sav"), SwitchSaves.Old("rouge-feu.sav"), SwitchSaves.Old("vert-feuille.sav"), new SAV3E()];
 
     [Theory]
-    [MemberData(nameof(Sources))]
+    [MemberData(nameof(Sources), DisableDiscoveryEnumeration = true)] // SaveFile : pas sérialisable
     public void TargetVersions_FromGen3_AreThirdToEighthGenerationGamesAndScarletViolet(SaveFile source)
     {
         GameVersion[] expected =
@@ -164,7 +164,7 @@ public sealed class Gen3TransferTests
     public static TheoryData<SaveFile> GameCubeSaves() => [new SAV3XD(), new SAV3RSBox()];
 
     [Theory]
-    [MemberData(nameof(GameCubeSaves))]
+    [MemberData(nameof(GameCubeSaves), DisableDiscoveryEnumeration = true)] // SaveFile : pas sérialisable
     public void XdAndPokemonBox_AreNotSources(SaveFile source)
     {
         // Choix de l'utilisateur : pas pour l'instant (Pokémon Obscurs, aucune sauvegarde pour essayer). PKHeX ne sait pas

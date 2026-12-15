@@ -298,10 +298,9 @@ public static class CompletionGames
         var byAdventure = places.OrderBy(p => p.Index).ToList();
         if (order.By == CompletionPlaceSort.Default)
             return order.Descending ? [.. byAdventure.OrderByDescending(p => p.Index)] : byAdventure;
-        // Order est stable : à égalité, l'ordre de l'aventure reste.
-        return [.. byAdventure.Order(Comparer<CompletionPlace>.Create((a, b) => order.Descending
-            ? CompletionPlace.CompareShares(b, a)
-            : CompletionPlace.CompareShares(a, b)))];
+        // Le tri est stable dans les deux sens : à égalité, l'ordre de l'aventure reste.
+        var byShare = Comparer<CompletionPlace>.Create(CompletionPlace.CompareShares);
+        return order.Descending ? [.. byAdventure.OrderByDescending(p => p, byShare)] : [.. byAdventure.Order(byShare)];
     }
 
     /// <summary>Jeux possibles pour cette sauvegarde (Rouge ou Bleu, Or ou Argent, Diamant ou Perle : PKHeX ne les distingue pas).</summary>

@@ -12,6 +12,8 @@ namespace MonsutaPotaru.Tests;
 /// </summary>
 public sealed class CompletionGen6Tests : IDisposable
 {
+    private static readonly string[] MedalCategories = ["Aventure", "Combat", "Passe-temps"];
+
     private readonly TestDatabase _db = new("sacha", "ondine", "pierre");
     private readonly StoredSaveService _saves;
     private readonly CompletionService _completions;
@@ -178,8 +180,7 @@ public sealed class CompletionGen6Tests : IDisposable
         var steps = Gen6Completion.Steps(new SAV6XY(), game);
         var medals = steps.Where(s => s.Zone.StartsWith("Médailles : ", StringComparison.Ordinal)).ToList();
         Assert.All(medals, s => Assert.Equal(CompletionSection.Quests, s.Section));
-        Assert.Equal([adventure, battle, fun], new[] { "Aventure", "Combat", "Passe-temps" }
-            .Select(c => medals.Count(s => s.Zone == $"Médailles : {c}")));
+        Assert.Equal([adventure, battle, fun], MedalCategories.Select(c => medals.Count(s => s.Zone == $"Médailles : {c}")));
         Assert.Equal(medals.Count, medals.Select(s => s.Label).Distinct().Count());
         Assert.All(medals, s => Assert.False(string.IsNullOrEmpty(s.Detail)));
         Assert.DoesNotContain(medals, s => s.Done);

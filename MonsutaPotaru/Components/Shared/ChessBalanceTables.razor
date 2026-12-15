@@ -533,21 +533,7 @@ else
         <div class="chess-help-scroll chess-balance-big-scroll">
             <table class="chess-help-table chess-balance-big">
                 <caption>@(attacking ? "Ce que mangent ses pièces (la ligne mange la colonne)" : "Qui peut manger ses pièces (la colonne mange la ligne)")</caption>
-                <thead>
-                    <tr>
-                        <th scope="col" rowspan="2" class="chess-balance-sticky chess-help-corner small text-muted">@(attacking ? "mange →" : "← mangée par")</th>
-                        @foreach (var other in columns)
-                        {
-                            <th scope="colgroup" colspan="@other.Lines(Order).Count" class="chess-balance-group">@(other == team ? "Même équipe" : other.Name)</th>
-                        }
-                    </tr>
-                    <tr>
-                        @foreach (var other in columns)
-                        {
-                            @BigTableHeaders(other)
-                        }
-                    </tr>
-                </thead>
+                @BigTableHead(team, columns, attacking)
                 <tbody>
                     @foreach (var row in team.Lines(Order))
                     {
@@ -564,8 +550,28 @@ else
         </div>
     };
 
+    /// <summary>En-tête de <see cref="BigTable"/> : le nom de chaque équipe au-dessus de ses lignes.</summary>
+    private static RenderFragment BigTableHead(ChessTeam team, List<ChessTeam> columns, bool attacking) => __builder =>
+    {
+                <thead>
+                    <tr>
+                        <th scope="col" rowspan="2" class="chess-balance-sticky chess-help-corner small text-muted">@(attacking ? "mange →" : "← mangée par")</th>
+                        @foreach (var other in columns)
+                        {
+                            <th scope="colgroup" colspan="@other.Lines(Order).Count" class="chess-balance-group">@(other == team ? "Même équipe" : other.Name)</th>
+                        }
+                    </tr>
+                    <tr>
+                        @foreach (var other in columns)
+                        {
+                            @BigTableHeaders(other)
+                        }
+                    </tr>
+                </thead>
+    };
+
     /// <summary>En-têtes de <see cref="BigTable"/> pour les lignes d'une équipe (la première marque le début du groupe).</summary>
-    private RenderFragment BigTableHeaders(ChessTeam other) => __builder =>
+    private static RenderFragment BigTableHeaders(ChessTeam other) => __builder =>
     {
         var lines = other.Lines(Order);
         @foreach (var line in lines)
@@ -575,7 +581,7 @@ else
     };
 
     /// <summary>Cases de <see cref="BigTable"/> d'une ligne contre les lignes d'une équipe.</summary>
-    private RenderFragment BigTableCells(ChessLine row, ChessTeam other, bool attacking) => __builder =>
+    private static RenderFragment BigTableCells(ChessLine row, ChessTeam other, bool attacking) => __builder =>
     {
         var lines = other.Lines(Order);
         @foreach (var column in lines)

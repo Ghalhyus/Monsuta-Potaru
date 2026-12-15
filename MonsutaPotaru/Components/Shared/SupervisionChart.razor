@@ -88,11 +88,14 @@
     /// </summary>
     public static int YStep(int max)
     {
-        for (var power = 1; ; power *= 10)
-            foreach (var step in new[] { power, 2 * power, 5 * power })
-                if ((max + step - 1) / step <= 5)
-                    return step;
+        var power = 1;
+        while (!FitsInFiveSteps(max, 5 * power)) // le plus grand pas de cette puissance de 10 ne suffit pas
+            power *= 10;
+        int[] steps = [power, 2 * power, 5 * power];
+        return steps.First(step => FitsInFiveSteps(max, step));
     }
+
+    private static bool FitsInFiveSteps(int max, int step) => (max + step - 1) / step <= 5;
 
     /// <summary>Haut de l'axe vertical : le premier multiple du pas qui atteint le maximum, 4 au moins (9 → 10 ; 120 → 150).</summary>
     public static int YMax(int max)
@@ -109,9 +112,12 @@
     private double Slot => PlotWidth / Math.Max(1, Points.Count);
 
     /// <summary>Abscisse du milieu du point (ligne) ou de la barre.</summary>
-    private double Center(int index) => Weekly
-        ? Left + Slot * (index + .5)
-        : Left + (Points.Count == 1 ? PlotWidth / 2 : PlotWidth * index / (Points.Count - 1));
+    private double Center(int index)
+    {
+        if (Weekly)
+            return Left + Slot * (index + .5);
+        return Left + (Points.Count == 1 ? PlotWidth / 2 : PlotWidth * index / (Points.Count - 1));
+    }
 
     /// <summary>Points dont la date s'écrit sous l'axe : toutes les semaines ; pour une ligne, le premier, le milieu et le dernier.</summary>
     private IEnumerable<(int Index, string Anchor)> AxisLabels

@@ -408,7 +408,7 @@ pièces », bouton « Types », place d'« Abandonner », cases « Désactiver l
   d'échecs »), ajouté le 2026-11-24 avec les nouvelles équipes.
 - **Cases** (`ChessDraftSlot`) : `PawnA1`/`PawnA2` (a, c, e, g), `PawnB1`/`PawnB2` (b, d, f, h), puis une par pièce. La 2e
   espèce d'un pion a **le type de la première** (la recherche ne propose que ceux qui l'ont) ; changer la première pour un
-  autre type retire la seconde ; vider la première y remonte la seconde. `ChessDraft.Team` (identifiant `brouillon-3`,
+  autre type retire la seconde ; vider la première y remonte la seconde. `ChessDraft.ToTeam()` (identifiant `brouillon-3`,
   `ChessTeam.Draft` = « brouillon 3 », ajouté au nom) : pions A puis B, donc `LinesOf` et `PawnAt` comme les équipes du jeu ;
   null tant qu'une case obligatoire est vide. `MembersOf(équipe)` fait l'inverse (vérifié : mêmes pions aux mêmes colonnes
   pour l'équipe Nidoking).

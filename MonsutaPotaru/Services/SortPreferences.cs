@@ -85,29 +85,32 @@ public static class SiteSorts
     public static readonly IReadOnlyList<(CollectionSortBy By, string Slug, string Label)> CollectionCompactChoices =
         [.. CollectionChoices, (CollectionSortBy.Quantity, "quantite", "Quantité")];
 
+    /// <summary>Le tri par complétion, commun au living dex, à la complétion, à ses lieux et aux rubans.</summary>
+    private const string CompletionSlug = "completion", CompletionLabel = "Complétion";
+
     public static readonly IReadOnlyList<(LivingDexSort By, string Slug, string Label)> LivingDexChoices =
     [
         (LivingDexSort.Generation, "generation", "Génération"),
-        (LivingDexSort.Completion, "completion", "Complétion"),
+        (LivingDexSort.Completion, CompletionSlug, CompletionLabel),
     ];
 
     public static readonly IReadOnlyList<(CompletionSort By, string Slug, string Label)> CompletionChoices =
     [
         (CompletionSort.Generation, "generation", "Génération"),
-        (CompletionSort.Completion, "completion", "Complétion"),
+        (CompletionSort.Completion, CompletionSlug, CompletionLabel),
     ];
 
     public static readonly IReadOnlyList<(CompletionPlaceSort By, string Slug, string Label)> CompletionPlaceChoices =
     [
         (CompletionPlaceSort.Default, "defaut", "Par défaut"),
-        (CompletionPlaceSort.Completion, "completion", "Complétion"),
+        (CompletionPlaceSort.Completion, CompletionSlug, CompletionLabel),
     ];
 
     public static readonly IReadOnlyList<(RibbonSort By, string Slug, string Label)> RibbonChoices =
     [
         (RibbonSort.Arrival, "ajout", "Ajout"),
         (RibbonSort.Name, "nom", "Nom"),
-        (RibbonSort.Completion, "completion", "Complétion"),
+        (RibbonSort.Completion, CompletionSlug, CompletionLabel),
     ];
 
     /// <summary>Dispositions des écrans d'un combat : nom dans les préférences et le formulaire, libellé.</summary>

@@ -793,7 +793,7 @@ public sealed class ChessPageTests : PageTestContext
         ondine.WaitForAssertion(() => Assert.StartsWith("sacha · 5 min par coup Jusqu'à ",
             PageTestExtensions.Normalize(ondine.Find(".chess-public-game").TextContent).Trim()));
         Assert.Single(ondine.FindAll(".chess-public-game"));
-        Assert.Equal("Parties publiques", ondine.FindAll("section.block").Last().QuerySelector("h2")!.TextContent.Trim()); // en dernier
+        Assert.Equal("Parties publiques", ondine.FindAll("section.block")[^1].QuerySelector("h2")!.TextContent.Trim()); // en dernier
         Assert.DoesNotContain("pierre", ondine.Find(".chess-public-games").TextContent);
         hub.Leave(hidden, "pierre");
 

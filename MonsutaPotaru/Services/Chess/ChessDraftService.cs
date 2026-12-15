@@ -77,7 +77,7 @@ public sealed record ChessDraft(int Id, string Note, string? BaseTeam, bool Coun
     /// L'équipe qu'il donnerait (identifiant « brouillon-3 ») : pions du premier type, puis du second, puis les pièces ;
     /// null s'il est incomplet.
     /// </summary>
-    public ChessTeam? Team => Complete
+    public ChessTeam? ToTeam() => Complete
         ? new($"brouillon-{Id}", [.. Enum.GetValues<ChessDraftSlot>().Select(At).OfType<ChessDraftMember>().Select(m => m.ToMon())],
             $"brouillon {Id}")
         : null;
@@ -204,16 +204,16 @@ public sealed class ChessDraftService(IDbContextFactory<ApplicationDbContext> db
     /// </summary>
     public static ChessBalanceTeams Teams(IEnumerable<ChessDraft> drafts)
     {
-        var counted = drafts.Where(d => d.Counted && d.Team is not null).OrderBy(d => d.Id).ToList();
+        var counted = drafts.Where(d => d.Counted && d.Complete).OrderBy(d => d.Id).ToList();
         var teams = new List<ChessTeam>();
         var origins = new Dictionary<string, ChessTeam?>();
         foreach (var game in ChessTeams.All)
         {
-            var team = counted.FirstOrDefault(d => d.BaseTeam == game.Id)?.Team ?? game;
+            var team = counted.FirstOrDefault(d => d.BaseTeam == game.Id)?.ToTeam() ?? game;
             teams.Add(team);
             origins[team.Id] = game;
         }
-        foreach (var team in counted.Where(d => d.Base is null).Select(d => d.Team!))
+        foreach (var team in counted.Where(d => d.Base is null).Select(d => d.ToTeam()!))
         {
             teams.Add(team);
             origins[team.Id] = null;

@@ -87,7 +87,7 @@ public static class SiteMenus
     /// </summary>
     public static IReadOnlyList<SiteMenuPage> PagesFor(string? relativeUrl)
     {
-        var path = (relativeUrl ?? "").Split('?', '#')[0];
+        var path = (relativeUrl ?? "").Split(['?', '#'])[0];
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(p => p.ToLowerInvariant()).ToArray();
         if (parts.Length == 0)
             return [];

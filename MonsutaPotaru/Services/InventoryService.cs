@@ -424,7 +424,7 @@ public sealed class InventoryService(
         }
         foreach (var side in sides)
         {
-            if (Written(side.Save, side.Sav) is not { } written)
+            if (Reread(side.Save, side.Sav) is not { } written)
                 return $"La modification du sac n'est pas prise en charge pour ce jeu ({side.Save.GameName}).";
             changes.Add(new ServerChange(side.Save, written.Data, written.Check, "transfert-objets", m => m.ItemsChanged = true));
         }
@@ -463,7 +463,7 @@ public sealed class InventoryService(
     /// Fichier de la sauvegarde modifiée en mémoire, relu pour vérifier que le jeu a bien pris les quantités du sac et du PC
     /// (le fichier relu à côté) ; null si ce n'est pas le cas.
     /// </summary>
-    private static (byte[] Data, PKHeX.Core.SaveFile Check)? Written(StoredSave save, PKHeX.Core.SaveFile sav)
+    private static (byte[] Data, PKHeX.Core.SaveFile Check)? Reread(StoredSave save, PKHeX.Core.SaveFile sav)
     {
         var expectedBag = SaveBag.ReadItems(sav, BagPlace.Bag);
         var expectedPc = SaveBag.ReadItems(sav, BagPlace.Pc);

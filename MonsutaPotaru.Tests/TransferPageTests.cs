@@ -13,8 +13,12 @@ namespace MonsutaPotaru.Tests;
 /// Pokémon grisés, confirmation (avertissement d'une arrivée illégale vers Let's Go), validation qui réécrit les deux
 /// sauvegardes. Sauvegardes fabriquées ou vraies : <see cref="SwitchSaves"/>.
 /// </summary>
-public sealed class TransferPageTests : PageTestContext
+public sealed partial class TransferPageTests : PageTestContext
 {
+    /// <summary>Suite d'espaces (retours à la ligne du balisage compris), ramenée à une seule dans le texte de la fenêtre.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"\s+")]
+    private static partial System.Text.RegularExpressions.Regex Spaces();
+
     private const int SuperRepel = 76;
     private const ushort Chimchar = 390, Ponyta = 77;
 
@@ -130,7 +134,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
 
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("il ne pourra plus revenir dans un jeu de 6G", dialog);
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO. PKHeX jugera ce Pokémon illégal à l'arrivée.", dialog);
         Assert.Contains("Objet rendu à ton sac : Restes", dialog);
@@ -209,7 +213,7 @@ public sealed class TransferPageTests : PageTestContext
 
         // « Valider » demande d'abord confirmation ; « Annuler » ne change rien.
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Écarlate ?", dialog);
         Assert.Contains("il ne pourra plus revenir dans un jeu de 8G", dialog);
         Assert.Contains("Objet rendu à ton sac : Super Repousse", dialog);
@@ -316,7 +320,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
 
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Y ?", dialog);
         Assert.Contains("il ne pourra plus revenir dans un jeu de 5G", dialog);
         Assert.Contains("Ratentif", dialog);
@@ -365,7 +369,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
         Assert.Contains("4G → 5G", cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Noire ?", dialog);
         Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
         Assert.Contains("Arrive tel quel.", dialog);
@@ -414,7 +418,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
         Assert.Contains("4G → 6G", cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Rubis Oméga ?", dialog);
         Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
         Assert.Contains("Arrive tel quel.", dialog);
@@ -458,7 +462,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
 
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
         Assert.Contains($"Objet rendu à ton sac : {info.ItemName(moving.HeldItem)}", dialog);
@@ -497,7 +501,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
         Assert.Contains("4G → 8G", cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Diamant Étincelant ?", dialog);
         Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
         Assert.Empty(cut.FindAll(".transfer-illegal"));
@@ -544,7 +548,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
         Assert.Contains(route, cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains($"Transférer 1 Pokémon vers {game} ?", dialog);
         Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
         Assert.Empty(cut.FindAll(".transfer-illegal"));
@@ -733,7 +737,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
         Assert.Contains("3G → 4G", cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Diamant / Perle ?", dialog);
         Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
         Assert.Contains("Arrive tel quel.", dialog);
@@ -782,7 +786,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
         Assert.Contains("3G → 5G", cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Noire ?", dialog);
         Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
         Assert.Contains("Arrive tel quel.", dialog);
@@ -825,7 +829,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
         Assert.Contains("3G → 6G", cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Rubis Oméga ?", dialog);
         Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
         Assert.Contains("Arrive tel quel.", dialog);
@@ -869,7 +873,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
 
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
         Assert.Contains("Objet rendu à ton sac : Baie Oran", dialog);
@@ -909,7 +913,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
 
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("il ne pourra plus revenir dans un jeu de 5G", dialog);
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
         Assert.Contains($"Objet rendu à ton sac : {info.ItemName(moving.HeldItem)}", dialog);
@@ -941,7 +945,7 @@ public sealed class TransferPageTests : PageTestContext
         Assert.Contains("5G → 5G", cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
 
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Noire 2 ?", dialog);
         Assert.DoesNotContain("Sans retour", dialog);
         Assert.Contains("Attaques oubliées : Hydrocanon", dialog);
@@ -975,7 +979,7 @@ public sealed class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
 
         await cut.Click("Valider");
-        var dialog = System.Text.RegularExpressions.Regex.Replace(cut.Find(".transfer-confirm").TextContent, @"\s+", " ");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Sans retour pour l'instant : il ne pourra plus revenir dans Ultra-Soleil.", dialog);
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
     }

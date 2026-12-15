@@ -468,7 +468,7 @@ public sealed class AccountPagesTests : PageTestContext
         Assert.Equal(ChessTeams.All.Count, rows.Count);
         Assert.Contains("Équipe Lucario (brouillon 1)", rows[0].TextContent);
         Assert.NotEmpty(cut.FindAll(".chess-balance-delta"));
-        var draft = (await Services.GetRequiredService<ChessDraftService>().ListAsync("sacha"))!.Single().Team!;
+        var draft = (await Services.GetRequiredService<ChessDraftService>().ListAsync("sacha"))!.Single().ToTeam()!;
         var fire = ChessTeams.Find("feu")!;
         var cell = rows[0].QuerySelectorAll("td")[1].TextContent;
         var now = ChessBalance.Points(ChessBalance.Matchup(draft, fire).Edible);

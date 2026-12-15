@@ -98,7 +98,9 @@ def render(folder, name):
 
 def kind(rgb):
     """Mer (True), terre (False), ou icône (None : décidée par ses voisins)."""
-    return True if rgb in SEA else None if rgb == ICON else False
+    if rgb in SEA:
+        return True
+    return None if rgb == ICON else False
 
 
 def sevii_grid(folder):

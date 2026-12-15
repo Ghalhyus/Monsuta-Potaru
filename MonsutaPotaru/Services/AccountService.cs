@@ -96,15 +96,24 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     /// (« Sаcha » avec un « а » cyrillique). Kanji, kana et hangûl comptent comme un seul (ils se mêlent en japonais).
     /// Autres écritures : par bloc de 128 caractères.
     /// </summary>
-    private static string AlphabetOf(Rune letter) => letter.Value switch
+    private static string AlphabetOf(Rune letter)
     {
-        < 0x0250 or (>= 0x1E00 and < 0x1F00) or (>= 0x2C60 and < 0x2C80) or (>= 0xA720 and < 0xA800) or (>= 0xFF21 and < 0xFF5B) => "latin",
-        (>= 0x0370 and < 0x0400) or (>= 0x1F00 and < 0x2000) => "grec",
-        (>= 0x0400 and < 0x0530) or (>= 0x1C80 and < 0x1C90) or (>= 0x2DE0 and < 0x2E00) or (>= 0xA640 and < 0xA6A0) => "cyrillique",
-        (>= 0x1100 and < 0x1200) or (>= 0x3040 and < 0x3190) or (>= 0x31F0 and < 0x3200) or (>= 0x3400 and < 0xA000)
-            or (>= 0xAC00 and < 0xD7B0) or (>= 0xFF66 and < 0xFFDD) or >= 0x20000 => "cjk",
-        var value => $"bloc {value >> 7}",
-    };
+        var value = letter.Value;
+        foreach (var (alphabet, ranges) in Alphabets)
+            if (ranges.Any(r => value >= r.From && value < r.To))
+                return alphabet;
+        return $"bloc {value >> 7}";
+    }
+
+    /// <summary>Plages de caractères (début compris, fin exclue) de chaque alphabet de <see cref="AlphabetOf"/>.</summary>
+    private static readonly (string Alphabet, (int From, int To)[] Ranges)[] Alphabets =
+    [
+        ("latin", [(0, 0x0250), (0x1E00, 0x1F00), (0x2C60, 0x2C80), (0xA720, 0xA800), (0xFF21, 0xFF5B)]),
+        ("grec", [(0x0370, 0x0400), (0x1F00, 0x2000)]),
+        ("cyrillique", [(0x0400, 0x0530), (0x1C80, 0x1C90), (0x2DE0, 0x2E00), (0xA640, 0xA6A0)]),
+        ("cjk", [(0x1100, 0x1200), (0x3040, 0x3190), (0x31F0, 0x3200), (0x3400, 0xA000), (0xAC00, 0xD7B0), (0xFF66, 0xFFDD),
+            (0x20000, 0x110000)]),
+    ];
 
     /// <summary>
     /// Crée un compte (rôle Standard) avec un code d'invitation à usage unique (<see cref="InviteService"/>) : le code est

@@ -279,11 +279,25 @@
     private RenderFragment Column(int side) => __builder =>
     {
         var column = columns[side];
-        var other = columns[1 - side];
         var dropping = dragSide == 1 - side;
         <section class="col-lg-6 bank-zone storage-column @(dropping ? "drop-active" : "")" data-side="@side" @ondrop="() => DropOn(side)">
-            <Block Title="@(side == 0 ? "Groupe de gauche" : "Groupe de droite")" Count="@column.Entries.Count.ToString()">
-                <select class="form-select form-select-sm mb-2" aria-label="@(side == 0 ? "Groupe de gauche" : "Groupe de droite")"
+            <Block Title="@SideName(side)" Count="@column.Entries.Count.ToString()">
+                @GroupPicker(side, column)
+                @if (dropping)
+                {
+                    <div class="drop-hint">Lâche ici pour déplacer dans « @NameOf(column.GroupId) »</div>
+                }
+                @ColumnContent(side, column)
+            </Block>
+        </section>
+    };
+
+    private static string SideName(int side) => side == 0 ? "Groupe de gauche" : "Groupe de droite";
+
+    /// <summary>Choix du groupe de la colonne et recherche dans ce groupe.</summary>
+    private RenderFragment GroupPicker(int side, GroupColumn column) => __builder =>
+    {
+                <select class="form-select form-select-sm mb-2" aria-label="@SideName(side)"
                         value="@StorageGroupService.KeyOf(column.GroupId)" @onchange="e => ChooseGroup(column, e)">
                     @foreach (var g in groups)
                     {
@@ -292,21 +306,18 @@
                 </select>
                 <input class="form-control form-control-sm mb-2" placeholder="Rechercher (espèce ou surnom)…" aria-label="Rechercher un Pokémon"
                        @bind="column.Search" @bind:event="oninput" @bind:after="() => LoadColumn(column)" />
-                @if (dropping)
-                {
-                    <div class="drop-hint">Lâche ici pour déplacer dans « @NameOf(column.GroupId) »</div>
-                }
-                @if (column.Entries.Count == 0)
-                {
-                    <p class="text-muted">@(column.Search.Length > 0 ? "Aucun Pokémon ne correspond." : "Ce groupe est vide.")</p>
-                }
-                else
-                {
-                    @ColumnNav(side, column, other)
-                    @ColumnGrid(side, column)
-                }
-            </Block>
-        </section>
+    };
+
+    /// <summary>Les Pokémon du groupe (pages et grille), ou pourquoi il n'y en a aucun.</summary>
+    private RenderFragment ColumnContent(int side, GroupColumn column) => __builder =>
+    {
+        if (column.Entries.Count == 0)
+        {
+                <p class="text-muted">@(column.Search.Length > 0 ? "Aucun Pokémon ne correspond." : "Ce groupe est vide.")</p>
+            return;
+        }
+                @ColumnNav(side, column, columns[1 - side])
+                @ColumnGrid(side, column)
     };
 
     /// <summary>Pages, « Tout sélectionner » et « Déplacer (N) » vers le groupe de l'autre colonne.</summary>

@@ -238,8 +238,16 @@ else if (view is not null)
         }
         else
         {
-            @* Un lieu (un chapitre ou un onglet pour All the Mons) par ligne, replié au départ : titre, avancement, barre ; un
-               clic le déplie (gardé dans l'adresse : ?ouverts=0,5). Un lieu sans étape à montrer avec ce filtre disparaît. *@
+                @Chapters()
+        }
+    };
+
+    /// <summary>
+    /// Un lieu (un chapitre ou un onglet pour All the Mons) par ligne, replié au départ : titre, avancement, barre ; un clic
+    /// le déplie (gardé dans l'adresse : ?ouverts=0,5). Un lieu sans étape à montrer avec ce filtre disparaît.
+    /// </summary>
+    private RenderFragment Chapters() => __builder =>
+    {
             <div class="completion-chapters">
                 @foreach (var place in CompletionGames.SortPlaces(SectionPlaces(), placeOrder))
                 {
@@ -250,7 +258,6 @@ else if (view is not null)
                     }
                 }
             </div>
-        }
     };
 
     /// <summary>Le Pokédex : la grille d'images, comme un living dex.</summary>
@@ -271,7 +278,7 @@ else if (view is not null)
     /// <summary>Un lieu : sa ligne (bouton qui le déplie, avancement de tout le lieu, barre), puis ses étapes s'il est ouvert.</summary>
     private RenderFragment Chapter(CompletionPlace place, List<CompletionStep> visible) => __builder =>
     {
-        var (index, zone, steps) = place;
+        var (index, zone, placeSteps) = place;
         var open = openChapters.Contains(index);
         var done = place.Done;
                 <div class="completion-chapter @(open ? "open" : "")">
@@ -281,8 +288,8 @@ else if (view is not null)
                             <span class="completion-chapter-arrow" aria-hidden="true">@(open ? "▾" : "▸")</span>
                             <span>@zone</span>
                         </button>
-                        <span class="completion-chapter-count small text-muted">@done / @steps.Count</span>
-                        <LivingDexProgress Owned="done" Total="steps.Count" Class="completion-chapter-bar" />
+                        <span class="completion-chapter-count small text-muted">@done / @placeSteps.Count</span>
+                        <LivingDexProgress Owned="done" Total="placeSteps.Count" Class="completion-chapter-bar" />
                     </div>
                     @if (open)
                     {
@@ -418,9 +425,9 @@ else if (view is not null)
     {
         get
         {
-            var steps = SectionSteps.ToList();
-            var done = steps.Count(s => s.Done);
-            return [(Filter.All, "Toutes", steps.Count), (Filter.Missing, "Manquantes", steps.Count - done), (Filter.Done, "Faites", done)];
+            var inSection = SectionSteps.ToList();
+            var done = inSection.Count(s => s.Done);
+            return [(Filter.All, "Toutes", inSection.Count), (Filter.Missing, "Manquantes", inSection.Count - done), (Filter.Done, "Faites", done)];
         }
     }
 

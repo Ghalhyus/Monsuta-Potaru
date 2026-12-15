@@ -135,7 +135,7 @@ public sealed class ChessDraftTests : IDisposable
         var draft = await Draft(id);
         Assert.Equal("Équipe Lucario", draft.TeamName);
         Assert.False(draft.Complete);
-        Assert.Null(draft.Team);
+        Assert.Null(draft.ToTeam());
     }
 
     [Fact]
@@ -170,12 +170,13 @@ public sealed class ChessDraftTests : IDisposable
         var id = await NewDraft("poison");
         var draft = await Draft(id);
         Assert.Equal("poison", draft.BaseTeam);
+        var team = draft.ToTeam()!;
         Assert.Equal(poison.Members.Select(m => (m.Species, m.Form, m.Type, m.Piece)),
-            draft.Team!.Members.Select(m => (m.Species, m.Form, m.Type, m.Piece)));
-        Assert.Equal("Équipe Nidoking (brouillon " + id + ")", draft.Team.Name);
+            team.Members.Select(m => (m.Species, m.Form, m.Type, m.Piece)));
+        Assert.Equal("Équipe Nidoking (brouillon " + id + ")", team.Name);
         // Mêmes pions aux mêmes colonnes
-        Assert.Equal(Enumerable.Range(0, 8).Select(f => poison.PawnAt(f).Species), Enumerable.Range(0, 8).Select(f => draft.Team.PawnAt(f).Species));
-        Assert.Equal(ChessBalance.Matchup(poison, poison), ChessBalance.Matchup(draft.Team, draft.Team));
+        Assert.Equal(Enumerable.Range(0, 8).Select(f => poison.PawnAt(f).Species), Enumerable.Range(0, 8).Select(f => team.PawnAt(f).Species));
+        Assert.Equal(ChessBalance.Matchup(poison, poison), ChessBalance.Matchup(team, team));
 
         var copy = (await _drafts.DuplicateAsync("sacha", id)).Id!.Value;
         Assert.Equal(draft.Members, (await Draft(copy)).Members);

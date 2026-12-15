@@ -398,7 +398,7 @@ public sealed class SupervisionServiceTests : IDisposable
     {
         var (logger, queue) = ErrorLog();
 
-        logger.LogError(new string('a', 5000));
+        logger.LogError("{Text}", new string('a', 5000));
         using (SiteErrorLoggerProvider.Suppress())
             logger.LogError("Pendant l'écriture des erreurs");
         logger.LogError("Après");

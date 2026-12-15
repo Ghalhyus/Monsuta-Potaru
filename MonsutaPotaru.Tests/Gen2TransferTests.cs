@@ -144,7 +144,7 @@ public sealed class Gen2TransferTests
         [SwitchSaves.Old("argent.sav"), new SAV2(LanguageID.French, GameVersion.C), new SAV2(LanguageID.English, GameVersion.GS)];
 
     [Theory]
-    [MemberData(nameof(Sources))]
+    [MemberData(nameof(Sources), DisableDiscoveryEnumeration = true)] // SaveFile : pas sérialisable
     public void TargetVersions_FromGen2_AreThirdToNinthGenerationGames(SaveFile source)
     {
         GameVersion[] expected =

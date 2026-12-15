@@ -43,15 +43,6 @@ public static class CollectionCapacity
     /// <summary>L'opération fait passer la collection de <c>usage.Used</c> à <paramref name="after"/> Pokémon : refusée si elle grossit au-delà de la limite.</summary>
     public static bool Exceeds(CollectionUsage usage, int after) => after > usage.Limit && after > usage.Used;
 
-    private const string Advice = "Agrandis-la depuis « Ma collection ».";
-
-    private static string FreeText(CollectionUsage usage) => usage.Free switch
-    {
-        0 => "aucun emplacement libre",
-        1 => "1 emplacement libre",
-        var free => $"{FormatCount(free)} emplacements libres",
-    };
-
     public static string SaveFullMessage(CollectionUsage usage, int saveCount, int previousCount = 0)
     {
         var missing = usage.Used - previousCount + saveCount - usage.Limit;

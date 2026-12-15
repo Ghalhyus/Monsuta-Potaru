@@ -65,6 +65,7 @@ public sealed class StoredSaveService(
     /// </summary>
     public const int MaxFileBytes = 8 * 1024 * 1024;
 
+    private const string SaveGoneMessage = "Cette sauvegarde n'existe plus.";
     public const string TooBigMessage = "Fichier trop gros (plus de 8 Mo) : ce n'est pas une sauvegarde Pokémon.";
 
     /// <summary>
@@ -190,7 +191,7 @@ public sealed class StoredSaveService(
         await using var db = await dbFactory.CreateDbContextAsync();
         var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == ownerId);
         if (save is null)
-            return new(StoreStatus.NotFound, "Cette sauvegarde n'existe plus.");
+            return new(StoreStatus.NotFound, SaveGoneMessage);
         if (IsWorld(save))
             return new(StoreStatus.WrongTrainer, "Ce fichier n'est pas ce monde Minecraft : choisis le dossier du monde.");
         if (identity.Key != save.IdentityKey)
@@ -392,7 +393,7 @@ public sealed class StoredSaveService(
         await using var db = await dbFactory.CreateDbContextAsync();
         var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == ownerId);
         if (save is null)
-            return new(StoreStatus.NotFound, "Cette sauvegarde n'existe plus.");
+            return new(StoreStatus.NotFound, SaveGoneMessage);
         if (!save.DownloadedSinceModification && await db.SaveModifications.FindAsync(save.IdentityKey) is { } modification)
             return new(StoreStatus.ModifiedOnServer,
                 $"{Capitalize(DescribeServerChanges(modification))} a modifié cette sauvegarde sur le serveur : télécharge d'abord " +
@@ -423,9 +424,12 @@ public sealed class StoredSaveService(
         if (query.Length == 0 || !await AdminService.IsAdminAsync(db, callerId))
             return [];
         var upper = query.ToUpperInvariant();
+        // LIKE de SQLite : sans tenir compte de la casse (lettres sans accent) ; « % », « _ » et « \ » de la recherche pris tels quels
+        var escaped = query.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+        var pattern = $"%{escaped}%";
         var found = await (from s in db.StoredSaves
                            join u in db.Users on s.OwnerId equals u.Id
-                           where s.TrainerName.ToUpper().Contains(upper) || s.TrainerId.Contains(query)
+                           where EF.Functions.Like(s.TrainerName, pattern, @"\") || s.TrainerId.Contains(query)
                                  || (u.NormalizedUserName != null && u.NormalizedUserName.Contains(upper))
                            orderby s.TrainerName, s.Id
                            select new { s.Id, u.UserName, s.GameName, s.TrainerName, s.TrainerId, s.FileName, s.PokemonCount, s.UpdatedAt })
@@ -448,7 +452,7 @@ public sealed class StoredSaveService(
             return new(false, AdminService.NotAdminMessage);
         var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId);
         if (save is null)
-            return new(false, "Cette sauvegarde n'existe plus.");
+            return new(false, SaveGoneMessage);
         var owner = await db.Users.Where(u => u.Id == save.OwnerId).Select(u => u.UserName).FirstOrDefaultAsync();
         try
         {
@@ -784,7 +788,7 @@ public sealed class StoredSaveService(
         await using var db = await dbFactory.CreateDbContextAsync();
         var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == ownerId);
         if (save is null)
-            return new(StoreStatus.NotFound, "Cette sauvegarde n'existe plus.");
+            return new(StoreStatus.NotFound, SaveGoneMessage);
         if (world.IdentityKey != save.IdentityKey)
             return new(StoreStatus.WrongTrainer, IsWorld(save)
                 ? $"Ce n'est pas le même monde (« {world.WorldName} » au lieu de « {save.TrainerName} », ou une autre graine, ou un autre joueur)."

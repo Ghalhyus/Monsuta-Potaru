@@ -35,30 +35,32 @@ public static class AllTheMonsCompletion
 
     public static List<CompletionStep> Steps(CobblemonSave world)
     {
-        var quests = DoneQuests(world.Quests);
-        var advancements = DoneAdvancements(world.Advancements);
         var steps = new List<CompletionStep>(AllTheMonsCompletionData.Quests.Length + AllTheMonsCompletionData.Advancements.Length);
-        foreach (var q in AllTheMonsCompletionData.Quests)
-        {
-            var done = quests.Contains(q.Id);
-            steps.Add(new(CompletionSection.ModpackQuests, AllTheMonsCompletionData.Chapters[q.Chapter].Zone, null,
-                q.Hidden && !done ? HiddenQuest : q.Title, done ? CompletionState.Done : CompletionState.Missing));
-        }
-        foreach (var a in AllTheMonsCompletionData.Advancements)
-        {
-            var done = advancements.Contains(a.Id);
-            steps.Add(new(CompletionSection.Advancements, AllTheMonsCompletionData.Tabs[a.Tab], null,
-                a.Hidden && !done ? HiddenAdvancement : a.Title, done ? CompletionState.Done : CompletionState.Missing));
-        }
-        var dex = DexRecords(world.Pokedex);
-        foreach (var slot in AllTheMonsLivingDex.Slots(LivingDexMode.National))
-        {
-            dex.TryGetValue(slot.Species, out var caught);
-            steps.Add(new(CompletionSection.Pokedex, "Pokédex", dex.ContainsKey(slot.Species) && !caught ? Seen : null,
-                $"#{slot.Species:000} {slot.Name}", caught ? CompletionState.Done : CompletionState.Missing, slot.Species));
-        }
+        steps.AddRange(QuestSteps(DoneQuests(world.Quests)));
+        steps.AddRange(AdvancementSteps(DoneAdvancements(world.Advancements)));
+        steps.AddRange(DexSteps(DexRecords(world.Pokedex)));
         return steps;
     }
+
+    private static CompletionState StateOf(bool done) => done ? CompletionState.Done : CompletionState.Missing;
+
+    private static IEnumerable<CompletionStep> QuestSteps(HashSet<string> done) =>
+        AllTheMonsCompletionData.Quests.Select(q => new CompletionStep(CompletionSection.ModpackQuests,
+            AllTheMonsCompletionData.Chapters[q.Chapter].Zone, null,
+            q.Hidden && !done.Contains(q.Id) ? HiddenQuest : q.Title, StateOf(done.Contains(q.Id))));
+
+    private static IEnumerable<CompletionStep> AdvancementSteps(HashSet<string> done) =>
+        AllTheMonsCompletionData.Advancements.Select(a => new CompletionStep(CompletionSection.Advancements,
+            AllTheMonsCompletionData.Tabs[a.Tab], null,
+            a.Hidden && !done.Contains(a.Id) ? HiddenAdvancement : a.Title, StateOf(done.Contains(a.Id))));
+
+    private static IEnumerable<CompletionStep> DexSteps(Dictionary<ushort, bool> dex) =>
+        AllTheMonsLivingDex.Slots(LivingDexMode.National).Select(slot =>
+        {
+            var seen = dex.TryGetValue(slot.Species, out var caught);
+            return new CompletionStep(CompletionSection.Pokedex, "Pokédex", seen && !caught ? Seen : null,
+                $"#{slot.Species:000} {slot.Name}", StateOf(caught), slot.Species);
+        });
 
     /// <summary>
     /// Espèces du Pokédex de Cobblemon (<c>speciesRecords</c>) vues ou capturées, par numéro (celui du living dex : national,

@@ -719,13 +719,7 @@
 
         if (e.ShiftKey && saveAnchor is { } anchor)
         {
-            if (!AddsToSelection(e)) selectedSaveSlots.Clear();
-            int from = Math.Min(SlotIndex(anchor), SlotIndex(pos)), to = Math.Max(SlotIndex(anchor), SlotIndex(pos));
-            for (int i = from; i <= to; i++)
-            {
-                var p = SlotAtIndex(i);
-                if (IsMovable(p) || p == pos) selectedSaveSlots.Add(p);
-            }
+            SelectSaveRange(anchor, pos, e);
             return;
         }
 
@@ -739,6 +733,18 @@
             selectedSaveSlots.Add(pos);
         }
         saveAnchor = pos;
+    }
+
+    /// <summary>Maj-clic : les cases déplaçables de l'ancre à la case cliquée (ajoutées à la sélection avec Ctrl).</summary>
+    private void SelectSaveRange((int Box, int Slot) anchor, (int Box, int Slot) pos, MouseEventArgs e)
+    {
+        if (!AddsToSelection(e)) selectedSaveSlots.Clear();
+        int from = Math.Min(SlotIndex(anchor), SlotIndex(pos)), to = Math.Max(SlotIndex(anchor), SlotIndex(pos));
+        for (int i = from; i <= to; i++)
+        {
+            var p = SlotAtIndex(i);
+            if (IsMovable(p) || p == pos) selectedSaveSlots.Add(p);
+        }
     }
 
     private void ClickBank(BankPokemon entry, MouseEventArgs e)

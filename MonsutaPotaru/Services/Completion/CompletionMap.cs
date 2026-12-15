@@ -163,6 +163,9 @@ public static partial class CompletionMaps
     private const string Lavanville = "Lavanville", Carmin = "Carmin sur Mer", Celadopole = "Céladopole", Parmanie = "Parmanie";
     private const string CramoisIle = "Cramois'Île", Safrania = "Safrania", Indigo = "Plateau Indigo";
     private const string RouteVictoire = "Route Victoire";
+    // Lieux de Kanto repris par plusieurs cartes (Rouge, Bleu et Jaune, Let's Go, Or, Argent et Cristal).
+    private const string KantoName = "Kanto", MontSelenite = "Mont Sélénite", Grotte = "Grotte", Centrale = "Centrale";
+    private const string IlesEcume = "Îles Écume", RepaireRocket = "Repaire Rocket", ParcSafari = "Parc Safari";
 
     /// <summary>Bords d'une bande de route dans sa case : la bande fait 0,62 case de large, au milieu.</summary>
     private const double Band = 0.19, E = 1 - Band;
@@ -214,14 +217,14 @@ public static partial class CompletionMaps
     /// </summary>
     private static CompletionMapZone Spot(string zone, double x, double y, Side side, string anchor = "middle")
     {
-        const double R = CompletionMapZone.SpotRadius, Gap = 0.1, Half = 0.16; // police de 0,32 case
+        const double R = CompletionMapZone.SpotRadius, SpotGap = 0.1, Half = 0.16; // police de 0,32 case
         var horizontal = anchor == Start ? x - R : x;
         var (labelX, labelY, labelAnchor) = side switch
         {
-            Side.Above => (horizontal, y - R - Gap - Half, anchor),
-            Side.Below => (horizontal, y + R + Gap + Half, anchor),
-            Side.Left => (x - R - Gap, y, End),
-            _ => (x + R + Gap, y, Start),
+            Side.Above => (horizontal, y - R - SpotGap - Half, anchor),
+            Side.Below => (horizontal, y + R + SpotGap + Half, anchor),
+            Side.Left => (x - R - SpotGap, y, End),
+            _ => (x + R + SpotGap, y, Start),
         };
         return new(zone, CompletionMapShape.Spot, [x, y], zone, labelX, labelY, labelAnchor);
     }
@@ -254,7 +257,7 @@ public static partial class CompletionMaps
     /// sont pas sur la carte (choix de l'utilisateur) : chacun est une catégorie de la page de sa ville. La Route 7 n'a
     /// aucun objectif.
     /// </summary>
-    public static readonly CompletionMap Kanto = new("Kanto", 2, 2, 20, 16,
+    public static readonly CompletionMap Kanto = new(KantoName, 2, 2, 20, 16,
         [
             // Généré par outils/completion_gen1_carte.py : le continent, Cramois'Île et les Îles Écume.
             "M 0.125 0 L 0 0 L 0 12.625 L 0.375 12.125 L 1.375 12 L 1.875 11.625 L 2.5 11.625 L 2.875 11.375 L 4.375 " +
@@ -321,19 +324,19 @@ public static partial class CompletionMaps
             // route ou une ville ; la Centrale à côté de la Route 10 (choix de l'utilisateur), la Grotte étant déjà dessus.
             Spot(RouteVictoire, 3.5, 6.6, Side.Below),
             Spot("Forêt de Jade", 5.5, 7.7, Side.Right),
-            Spot("Mont Sélénite", 10.4, 5.5, Side.Above),
+            Spot(MontSelenite, 10.4, 5.5, Side.Above),
             Spot("Souterrain", 15.5, 6.6, Side.Left),
-            Spot("Grotte", 19.5, 7.35, Side.Left),
-            Spot("Centrale", 20.3, 7, Side.Above, Start),
-            Spot("Îles Écume", 9.3, 16.5, Side.Above),
+            Spot(Grotte, 19.5, 7.35, Side.Left),
+            Spot(Centrale, 20.3, 7, Side.Above, Start),
+            Spot(IlesEcume, 9.3, 16.5, Side.Above),
         ],
         [
             // Les donjons et bâtiments des villes : leurs catégories, dans cet ordre, après celles de la ville.
             ("Caverne Azurée", Azuria),
             ("S.S. Anne", Carmin),
             ("Tour Pokémon", Lavanville),
-            ("Repaire Rocket", Celadopole),
-            ("Parc Safari", Parmanie),
+            (RepaireRocket, Celadopole),
+            (ParcSafari, Parmanie),
             ("Sylphe SARL", Safrania),
             ("Manoir Pokémon", CramoisIle),
         ]);
@@ -364,18 +367,18 @@ public static partial class CompletionMaps
             {
                 "Route 5" => z with { LabelY = 7 }, // plus de Souterrain au-dessus de son numéro
                 // Son nom, plus long, couvrait celui de Safrania : la grotte plus haut sur la Route 10, le numéro en dessous
-                "Grotte" => Spot("Grotte Sombre", 19.5, 6.6, Side.Left),
+                Grotte => Spot("Grotte Sombre", 19.5, 6.6, Side.Left),
                 "Route 10" => z with { LabelY = 7.45 },
                 // Son nom, plus long, sortait de la carte à droite : écrit vers la gauche, au-dessus
-                "Centrale" => Spot("Centrale abandonnée", z.Points[0], z.Points[1], Side.Above, End),
+                Centrale => Spot("Centrale abandonnée", z.Points[0], z.Points[1], Side.Above, End),
                 _ => z with { Zone = LetsGoNames.GetValueOrDefault(z.Zone, z.Zone) },
             }),
             Spot("Grotte Taupiqueur", 16.6, 11.5, Side.Below, Start), // son nom vers la droite, hors de Carmin sur Mer
         ],
         Inside =
         [
-            .. Kanto.Inside.Where(i => i.Zone != "Parc Safari").Select(i => (LetsGoNames.GetValueOrDefault(i.Zone, i.Zone), i.Parent)),
-            ("Kanto", Parmanie),
+            .. Kanto.Inside.Where(i => i.Zone != ParcSafari).Select(i => (LetsGoNames.GetValueOrDefault(i.Zone, i.Zone), i.Parent)),
+            (KantoName, Parmanie),
         ],
         Activities = ["Experts Pokémon", "Après la Ligue"],
     };
@@ -477,7 +480,7 @@ public static partial class CompletionMaps
             ("Tour Ferraille", Rosalia),
             ("Phare d'Oliville", Oliville),
             ("L'Aquaria", Oliville),
-            ("Repaire Rocket", Acajou),
+            (RepaireRocket, Acajou),
             ("Antre du Dragon", Ebenelle),
         ]);
 
@@ -490,7 +493,7 @@ public static partial class CompletionMaps
     /// des lieux de la 2e génération : la Cave Taupiqueur à la place de la Forêt de Jade, plus de Caverne Azurée. Aucun
     /// donjon ni bâtiment n'est dans une ville ; Lavanville et les Routes 7, 16, 22, 23 et 24 n'ont aucun objectif.
     /// </summary>
-    public static readonly CompletionMap Gen2Kanto = new("Kanto", 0, 2, 22, 16,
+    public static readonly CompletionMap Gen2Kanto = new(KantoName, 0, 2, 22, 16,
         [
             // Généré par outils/completion_gen1_carte.py d'après la carte de Rouge Feu / Vert Feuille : le continent,
             // Cramois'Île et les deux Îles Écume.
@@ -551,11 +554,11 @@ public static partial class CompletionMaps
             Spot("Mont Argenté", 1, 10.5, Side.Above, Start),
             Spot(RouteVictoire, 3.5, 6.6, Side.Below),
             Spot("Cave Taupiqueur", 5.5, 7.7, Side.Right),
-            Spot("Mont Sélénite", 10.4, 5.5, Side.Above),
+            Spot(MontSelenite, 10.4, 5.5, Side.Above),
             Spot("Souterrain", 15.5, 6.6, Side.Left),
-            Spot("Grotte", 19.5, 7.35, Side.Left),
-            Spot("Centrale", 20.3, 7, Side.Above, Start),
-            Spot("Îles Écume", 9.3, 16.5, Side.Above),
+            Spot(Grotte, 19.5, 7.35, Side.Left),
+            Spot(Centrale, 20.3, 7, Side.Above, Start),
+            Spot(IlesEcume, 9.3, 16.5, Side.Above),
         ],
         []);
 
@@ -815,7 +818,7 @@ public static partial class CompletionMaps
         Spot("Ruines Désert", 11.5, 6, Side.Right),
         Spot("Tombeau Antique", 16.5, 5.2, Side.Right),
         Spot("Grotte Zénith", 16.5, 6.6, Side.Right),
-        Spot("Parc Safari", 18, 7.5, Side.Above),
+        Spot(ParcSafari, 18, 7.5, Side.Above),
         Spot("Mont Mémoria", 19.5, 9.3, Side.Right),
         Spot("Grotte Tréfonds", 28.3, 6.6, Side.Above),
         Spot("Caverne Fondmer", 28.9, 14.5, Side.Above),
@@ -905,7 +908,7 @@ public static partial class CompletionMaps
     /// Ligue Pokémon à la place du Plateau Indigo, L'Océane (le S.S. Anne) à Carmin sur Mer ; pas de Souterrain (aucune
     /// étape). Dans les villes, comme en 1re génération ; pastilles sur leur route ; la Centrale à côté de la Route 10.
     /// </summary>
-    public static readonly CompletionMap FireRedKanto = new("Kanto", 2, 2, 20, 16, Gen2Kanto.Land,
+    public static readonly CompletionMap FireRedKanto = new(KantoName, 2, 2, 20, 16, Gen2Kanto.Land,
         [
             Route(1, V(5, 11, 13)),
             Route(2, V(5, 7, 10)),
@@ -945,17 +948,17 @@ public static partial class CompletionMaps
             Town(CramoisIle, 5, 16, 1, Side.Left),
             Spot(RouteVictoire, 3.5, 6.6, Side.Below),
             Spot("Forêt de Jade", 5.5, 7.7, Side.Right),
-            Spot("Mont Sélénite", 10.4, 5.5, Side.Above),
-            Spot("Grotte", 19.5, 7.35, Side.Left),
-            Spot("Centrale", 20.3, 7, Side.Above, Start),
-            Spot("Îles Écume", 9.3, 16.5, Side.Above),
+            Spot(MontSelenite, 10.4, 5.5, Side.Above),
+            Spot(Grotte, 19.5, 7.35, Side.Left),
+            Spot(Centrale, 20.3, 7, Side.Above, Start),
+            Spot(IlesEcume, 9.3, 16.5, Side.Above),
         ],
         [
             ("Caverne Azurée", Azuria),
             ("L'Océane", Carmin),
             ("Tour Pokémon", Lavanville),
-            ("Repaire Rocket", Celadopole),
-            ("Parc Safari", Parmanie),
+            (RepaireRocket, Celadopole),
+            (ParcSafari, Parmanie),
             ("Sylphe SARL", Safrania),
             ("Manoir Pokémon", CramoisIle),
         ]);
@@ -1356,7 +1359,7 @@ public static partial class CompletionMaps
             ("Sentier Carillon", Rosalia),
             ("Johto", Rosalia),
             ("Phare", Oliville),
-            ("Repaire Rocket", Acajou),
+            (RepaireRocket, Acajou),
             ("Antre du Dragon", Ebenelle),
             ("Atrium de Combat", "Zone de Combat"),
         ]);
@@ -1414,16 +1417,16 @@ public static partial class CompletionMaps
             Spot(RouteVictoire, 3.5, 6.6, Side.Below),
             Spot("Cave Taupiqueur", 5.5, 7.5, Side.Right),
             Spot("Forêt de Jade", 5.5, 8.3, Side.Right),
-            Spot("Mont Sélénite", 10.4, 5.5, Side.Above),
-            Spot("Grotte", 19.5, 7.35, Side.Left),
-            Spot("Centrale", 20.3, 7, Side.Above, Start),
-            Spot("Îles Écume", 9.3, 16.5, Side.Above),
+            Spot(MontSelenite, 10.4, 5.5, Side.Above),
+            Spot(Grotte, 19.5, 7.35, Side.Left),
+            Spot(Centrale, 20.3, 7, Side.Above, Start),
+            Spot(IlesEcume, 9.3, 16.5, Side.Above),
         ],
         Inside =
         [
             ("Caverne Azurée", Azuria),
             ("Grotte Argentée", "Mont Argenté"),
-            ("Kanto", BourgPalette),
+            (KantoName, BourgPalette),
         ],
     };
 
@@ -2150,9 +2153,13 @@ public static partial class CompletionMaps
     /// Carte ouverte d'après l'adresse : « ?carte=johto » (le nom de la carte), « ?carte=1 » (la première : les anciennes
     /// adresses de Kanto) ; sans carte connue, celle du lieu choisi (« ?lieu=argenta ») ; null sinon (carte fermée).
     /// </summary>
-    public static CompletionMap? Open(IReadOnlyList<CompletionMap> maps, string? map, string? zone) =>
-        (map == "1" ? maps.FirstOrDefault() : maps.FirstOrDefault(m => Slug(m.Name) == map?.ToLowerInvariant()))
-        ?? maps.FirstOrDefault(m => FromSlug(m, zone) is not null);
+    public static CompletionMap? Open(IReadOnlyList<CompletionMap> maps, string? map, string? zone)
+    {
+        var named = map == "1" && maps.Count > 0
+            ? maps[0]
+            : maps.FirstOrDefault(m => string.Equals(Slug(m.Name), map, StringComparison.OrdinalIgnoreCase));
+        return named ?? maps.FirstOrDefault(m => FromSlug(m, zone) is not null);
+    }
 
     /// <summary>
     /// Avancement de chaque lieu de la carte : ses étapes et celles des lieux qu'il contient, toutes sections confondues sauf
@@ -2184,9 +2191,12 @@ public static partial class CompletionMaps
             .GroupBy(s => s.Key).ToDictionary(g => g.Key, g => g.First().Index);
         return [.. chosen.OrderBy(s => s.Category).ThenBy(s => VisitRank(s.Split.Place))
             .ThenBy(s => first[(s.Step.Section, s.Building.Name)]).ThenBy(s => s.Building.Level) // tri stable : sinon l'ordre des tables
-            .Select(s => s.Category > 0 ? s.Step
-                : s.Step with { Zone = s.Split.Place is null ? zone : Capitalize(s.Split.Place), Detail = s.Split.Kind })];
+            .Select(s => s.Category > 0 ? s.Step : InSubPlace(s.Step, s.Split, zone))];
     }
+
+    /// <summary>Étape du lieu lui-même : son sous-lieu devient sa catégorie (le nom du lieu sans sous-lieu), sa nature sa précision.</summary>
+    private static CompletionStep InSubPlace(CompletionStep step, (string? Place, string? Kind) split, string zone) =>
+        step with { Zone = split.Place is null ? zone : Capitalize(split.Place), Detail = split.Kind };
 
     /// <summary>
     /// Bâtiment et niveau d'un sous-lieu : « Tour Radio, 2e étage » → (Tour Radio, rang du 2e étage), pour ranger les étages
@@ -2290,7 +2300,7 @@ public static partial class CompletionMaps
 
     /// <summary>Lieu de l'adresse (« ?lieu=cramois-ile ») ; null s'il n'est pas sur la carte.</summary>
     public static CompletionMapZone? FromSlug(CompletionMap map, string? slug) =>
-        slug is null ? null : map.Zones.FirstOrDefault(z => Slug(z.Zone) == slug.ToLowerInvariant());
+        slug is null ? null : map.Zones.FirstOrDefault(z => string.Equals(Slug(z.Zone), slug, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Nom d'un lieu dans l'adresse : minuscules sans accents, mots séparés par des tirets (« S.S. Anne » → « s-s-anne »).</summary>
     public static string Slug(string zone)

@@ -14,6 +14,9 @@ namespace MonsutaPotaru.Tests;
 /// </summary>
 public sealed class CompletionMapTests
 {
+    /// <summary>Lieux de Kanto sans objectif dans les tables de la 2e génération.</summary>
+    private static readonly string[] KantoWithoutGoal = ["Lavanville", "Route 7", "Route 16", "Route 22", "Route 23", "Route 24"];
+
     /// <summary>Les cartes, par leur nom dans les théories.</summary>
     private static readonly Dictionary<string, CompletionMap> Maps = new()
     {
@@ -141,7 +144,7 @@ public sealed class CompletionMapTests
         // Sans objectif : Lavanville, les Routes 7, 16, 22, 23 et 24 (et la Route 6 en Or et Argent : ses dresseurs n'y sont
         // qu'en Cristal)
         string[] empty = table == nameof(Gen2CompletionData.Crystal) ? [] : ["Route 6"];
-        Assert.Equal(new[] { "Lavanville", "Route 7", "Route 16", "Route 22", "Route 23", "Route 24" }.Concat(empty).Order(StringComparer.Ordinal),
+        Assert.Equal(KantoWithoutGoal.Concat(empty).Order(StringComparer.Ordinal),
             onMap.Except(rows.Select(r => johto.Parent(r.Zone))).Order(StringComparer.Ordinal));
         Assert.Equal("Rosalia", johto.Parent("Tour Ferraille"));
         Assert.Equal("Oliville", johto.Parent("L'Aquaria"));

@@ -42,8 +42,9 @@ TOLERANCE = 1.0  # écart toléré par la simplification, en pixels
 CLOSED_SEA = 250  # en pixels : en dessous, une eau fermée devient de la terre
 # Archives de la carte (fond, table des lieux) et fichier de textes des noms de lieux (a/0/0/2), selon le jeu (code de la
 # cartouche sans sa lettre de langue) : Noir / Blanc, Noir 2 / Blanc 2
-ARCHIVES = {'IRB': ('a/0/8/5', 'a/0/8/6', 89), 'IRA': ('a/0/8/5', 'a/0/8/6', 89),
-            'IRE': ('a/0/8/4', 'a/0/8/5', 109), 'IRD': ('a/0/8/4', 'a/0/8/5', 109)}
+A084, A085, A086 = 'a/0/8/4', 'a/0/8/5', 'a/0/8/6'
+ARCHIVES = {'IRB': (A085, A086, 89), 'IRA': (A085, A086, 89),
+            'IRE': (A084, A085, 109), 'IRD': (A084, A085, 109)}
 
 
 def palette(data):

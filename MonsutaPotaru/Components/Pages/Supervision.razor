@@ -50,7 +50,7 @@ else
                     @AttendanceTab
                     break;
                 case SupervisionTab.Errors:
-                    @ErrorsTab
+                    @ErrorsTab()
                     break;
                 default:
                     @ActivityTab
@@ -371,7 +371,7 @@ else
 
     // ---------- Onglet « Erreurs » ----------
 
-    private RenderFragment ErrorsTab => __builder =>
+    private RenderFragment ErrorsTab() => __builder =>
     {
         @if (errors is null)
         {
@@ -391,32 +391,36 @@ else
                     <button class="btn btn-outline-danger" @onclick="() => confirmClear = true">Tout effacer</button>
                 }
             </Actions>
-            <ChildContent>
-                @if (confirmClear)
-                {
-                    <div class="alert alert-warning small">
-                        Les @errors.Count erreurs gardées seront effacées. Les prochaines s'ajouteront comme avant.
-                        <div class="d-flex flex-wrap gap-2 mt-2">
-                            <button class="btn btn-sm btn-warning" @onclick="ClearErrors">Effacer les erreurs</button>
-                            <button class="btn btn-sm btn-outline-secondary" @onclick="() => confirmClear = false">Annuler</button>
-                        </div>
-                    </div>
-                }
-                @if (errors.Count == 0)
-                {
-                    <p class="text-muted mb-0">Aucune erreur.</p>
-                }
-                else
-                {
-                    <div class="list-group supervision-errors">
-                        @foreach (var error in errors)
-                        {
-                            @ErrorItem(error)
-                        }
-                    </div>
-                }
-            </ChildContent>
+            <ChildContent>@ErrorsContent(errors)</ChildContent>
         </Block>
+    };
+
+    /// <summary>La confirmation de « Tout effacer », puis les erreurs gardées.</summary>
+    private RenderFragment ErrorsContent(IReadOnlyList<SiteError> shown) => __builder =>
+    {
+            @if (confirmClear)
+            {
+                <div class="alert alert-warning small">
+                    Les @shown.Count erreurs gardées seront effacées. Les prochaines s'ajouteront comme avant.
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <button class="btn btn-sm btn-warning" @onclick="ClearErrors">Effacer les erreurs</button>
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => confirmClear = false">Annuler</button>
+                    </div>
+                </div>
+            }
+            @if (shown.Count == 0)
+            {
+                <p class="text-muted mb-0">Aucune erreur.</p>
+            }
+            else
+            {
+                <div class="list-group supervision-errors">
+                    @foreach (var error in shown)
+                    {
+                        @ErrorItem(error)
+                    }
+                </div>
+            }
     };
 
     private static RenderFragment ErrorItem(SiteError error) => __builder =>

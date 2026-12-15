@@ -23,27 +23,29 @@ public static class SupervisionMetrics
     /// <summary>Groupe des chiffres de l'onglet « Fréquentation » (pas affichés dans « Activité »).</summary>
     public const string AttendanceGroup = "Fréquentation";
 
+    private const string PokemonGroup = "Pokémon et sauvegardes", MultiplayerGroup = "Multijoueurs";
+
     public static readonly IReadOnlyList<SupervisionMetric> All =
     [
         new("comptes", "Comptes", "Joueurs", (db, _) => db.Users.CountAsync()),
         new("actifs-7-jours", "Actifs sur 7 jours", AttendanceGroup, (db, now) => ActiveSinceAsync(db, now.AddDays(-7))),
         new("actifs-30-jours", "Actifs sur 30 jours", AttendanceGroup, (db, now) => ActiveSinceAsync(db, now.AddDays(-30))),
         // Tous les emplacements des collections (CollectionCapacity) : stockage interne, sauvegardes stockées, GTS
-        new("pokemon-total", "Pokémon au total", "Pokémon et sauvegardes",
+        new("pokemon-total", "Pokémon au total", PokemonGroup,
             async (db, _) => await db.BankPokemon.CountAsync() + await db.GtsPokemon.CountAsync()),
-        new("sauvegardes", "Sauvegardes stockées", "Pokémon et sauvegardes", (db, _) => db.StoredSaves.CountAsync()),
+        new("sauvegardes", "Sauvegardes stockées", PokemonGroup, (db, _) => db.StoredSaves.CountAsync()),
         // BankPokemon garde aussi une copie des Pokémon des sauvegardes stockées (StoredSaveId) : pas le stockage interne
-        new("pokemon", "Pokémon du stockage interne", "Pokémon et sauvegardes", (db, _) => db.BankPokemon.CountAsync(p => p.StoredSaveId == null)),
-        new("pokemon-parc", "Pokémon au parc", "Pokémon et sauvegardes", (db, _) => db.ParkMembers.CountAsync()),
-        new("consoles-3ds", "Consoles 3DS liées", "Pokémon et sauvegardes", (db, _) => db.SyncDevices.CountAsync()),
+        new("pokemon", "Pokémon du stockage interne", PokemonGroup, (db, _) => db.BankPokemon.CountAsync(p => p.StoredSaveId == null)),
+        new("pokemon-parc", "Pokémon au parc", PokemonGroup, (db, _) => db.ParkMembers.CountAsync()),
+        new("consoles-3ds", "Consoles 3DS liées", PokemonGroup, (db, _) => db.SyncDevices.CountAsync()),
         new("living-dex", "Living dex", "Défis", (db, _) => db.LivingDexes.CountAsync()),
         new("completions", "Complétions", "Défis", (db, _) => db.Completions.CountAsync()),
         new("rubans", "Pokémon suivis (rubans)", "Défis", (db, _) => db.RibbonTrackers.CountAsync()),
         // Une amitié = deux lignes (une par sens, FriendService)
-        new("amities", "Amitiés", "Multijoueurs", async (db, _) => await db.Friendships.CountAsync() / 2),
-        new("echanges", "Échanges", "Multijoueurs", (db, _) => db.TradeRecords.CountAsync()),
-        new("combats", "Combats", "Multijoueurs", (db, _) => db.BattleRecords.CountAsync()),
-        new("offres-gts", "Offres GTS en cours", "Multijoueurs", (db, _) => db.GtsPokemon.CountAsync(g => g.Status == GtsStatus.Offered)),
+        new("amities", "Amitiés", MultiplayerGroup, async (db, _) => await db.Friendships.CountAsync() / 2),
+        new("echanges", "Échanges", MultiplayerGroup, (db, _) => db.TradeRecords.CountAsync()),
+        new("combats", "Combats", MultiplayerGroup, (db, _) => db.BattleRecords.CountAsync()),
+        new("offres-gts", "Offres GTS en cours", MultiplayerGroup, (db, _) => db.GtsPokemon.CountAsync(g => g.Status == GtsStatus.Offered)),
         new("echecs", "Parties d'échecs", "Mini-jeux", (db, _) => db.ChessRecords.CountAsync()),
         // Une ligne par joueur de la partie : les parties sont les GameId différents
         new("cache-cache", "Parties de cache-cache", "Mini-jeux", (db, _) => db.HideSeekRecords.Select(h => h.GameId).Distinct().CountAsync()),

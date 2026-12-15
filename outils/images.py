@@ -397,7 +397,7 @@ def combats_jobs():
 def livingdex_jobs():
     """Sprites des jeux des living dex (PokéAPI, fond transparent), chromatiques compris (chromatique/, living dex
     chromatiques : pas en 1re génération, qui n'en a pas), et jaquettes officielles (Bulbagarden Archives)."""
-    jobs, missing = {}, []
+    jobs = {}
     for folder, (theirs, count) in LIVINGDEX_SPRITES.items():
         variants = {"": ""} if folder in ("rouge-bleu", "jaune") else {"": "", DOSSIER_CHROMATIQUE: "shiny/"}
         for mine_variant, their_variant in variants.items():
@@ -405,6 +405,13 @@ def livingdex_jobs():
                 jobs[f"livingdex/{folder}/{mine_variant}{number}.png"] = f"{POKEAPI}/pokemon/versions/{theirs}/{their_variant}{number}.png"
             for mine, their_file in LIVINGDEX_FORMS.get(folder, {}).items():
                 jobs[f"livingdex/{folder}/{mine_variant}{mine}.png"] = f"{POKEAPI}/pokemon/versions/{theirs}/{their_variant}{their_file}.png"
+    covers, missing = covers_jobs()
+    return jobs | covers, missing
+
+
+def covers_jobs():
+    """Jaquettes officielles des living dex (Bulbagarden Archives) pas encore téléchargées."""
+    jobs, missing = {}, []
     for name, title in LIVINGDEX_COVERS.items():
         if (OUT / "livingdex" / "jaquettes" / f"{name}.png").exists():
             continue

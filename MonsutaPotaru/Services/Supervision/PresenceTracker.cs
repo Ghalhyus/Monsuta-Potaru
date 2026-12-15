@@ -117,6 +117,6 @@ public sealed class PresenceCircuitHandler(PresenceTracker tracker, Authenticati
     internal string? CurrentPage()
     {
         var relative = navigation.ToBaseRelativePath(navigation.Uri);
-        return "/" + relative.Split('?', '#')[0];
+        return "/" + relative.Split(['?', '#'])[0];
     }
 }

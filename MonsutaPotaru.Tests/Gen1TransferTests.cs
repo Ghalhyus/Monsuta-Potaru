@@ -66,7 +66,7 @@ public sealed class Gen1TransferTests
     }
 
     /// <summary>Rouge japonais fabriqué (vide, PKHeX ne le relirait pas : un Ronflex dans l'équipe).</summary>
-    private static SaveFile JapaneseRed()
+    private static SAV1 JapaneseRed()
     {
         var japanese = new SAV1(LanguageID.Japanese, GameVersion.RD);
         japanese.SetPartySlotAtIndex(Pokemon(japanese: true), 0);
@@ -81,7 +81,7 @@ public sealed class Gen1TransferTests
         [SwitchSaves.Old("rouge.sav"), SwitchSaves.Old("bleu.sav"), new SAV1(LanguageID.French, GameVersion.YW), new SAV1(LanguageID.Japanese, GameVersion.GN)];
 
     [Theory]
-    [MemberData(nameof(Sources))]
+    [MemberData(nameof(Sources), DisableDiscoveryEnumeration = true)] // SaveFile : pas sérialisable
     public void TargetVersions_FromGen1_AreItsOwnAndSecondToNinthGenerationGames(SaveFile source)
     {
         GameVersion[] expected =
