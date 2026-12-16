@@ -1540,6 +1540,9 @@ public sealed class LivingDexService(
             .Select(s => new { s.FileName, s.Data, s.IdentityKey }).FirstOrDefaultAsync();
         if (save is null)
             return new(false, "Cette sauvegarde n'existe plus.");
+        // All the Mons fermé à ce compte (« Gestion des droits ») : le jeu n'existe pas pour lui.
+        if (AllTheMonsLivingDex.Is(game) && !await MenuRightsService.AllowsFeatureAsync(db, ownerId, SiteFeatures.AllTheMons))
+            return new(false, "Ce jeu n'a pas de living dex.");
         if (GameRefusal(game, shiny, save.Data, save.FileName, save.IdentityKey) is { } refusal)
             return new(false, refusal);
         var name = LivingDexGames.Get(game, shiny).Name;

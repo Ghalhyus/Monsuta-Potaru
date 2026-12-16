@@ -41,6 +41,21 @@ public sealed class PersonalDataTests : IDisposable
 
     private static string AccountText(ZipArchive zip) => System.Text.Encoding.UTF8.GetString(Read(zip, PersonalDataService.AccountFile));
 
+    /// <summary>Les mondes Minecraft ne sont cités dans l'export que pour un compte qui en a (All the Mons caché aux autres).</summary>
+    [Fact]
+    public async Task Export_TalksOfMinecraftWorlds_OnlyToThoseWhoHaveOne()
+    {
+        static string Content(ZipArchive zip) => (string)JsonNode.Parse(AccountText(zip))!["Export"]!["Contenu"]!;
+
+        using (var zip = await ExportAsync())
+            Assert.DoesNotContain("Minecraft", Content(zip));
+
+        _db.OpenAllTheMons();
+        Assert.True((await _db.StoredSaves().AddAsync("sacha", "Kantalia.zip", CobblemonTests.World())).Ok);
+        using (var zip = await ExportAsync())
+            Assert.Contains("(pour un monde Minecraft : le dossier pokemon)", Content(zip));
+    }
+
     private static byte[] Pikachu() => new PK7 { Species = 25, CurrentLevel = 12, Nickname = "Pika", IsNicknamed = true }.Data.ToArray();
 
     /// <summary>Un compte qui a un peu de tout, avec des secrets qui ne doivent jamais sortir.</summary>

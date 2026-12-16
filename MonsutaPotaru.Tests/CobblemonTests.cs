@@ -16,6 +16,8 @@ public sealed class CobblemonTests : IDisposable
 {
     private readonly TestDatabase _db = new("sacha");
 
+    public CobblemonTests() => _db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : les mondes seraient refusés
+
     public void Dispose() => _db.Dispose();
 
     /// <summary>Le zip du vrai monde (Kantalia).</summary>

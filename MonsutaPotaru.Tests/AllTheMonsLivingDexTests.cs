@@ -15,7 +15,11 @@ public sealed class AllTheMonsLivingDexTests : IDisposable
     private readonly TestDatabase _db = new("sacha", "ondine");
     private readonly LivingDexService _dex;
 
-    public AllTheMonsLivingDexTests() => _dex = new LivingDexService(_db.Factory, NullLogger<LivingDexService>.Instance);
+    public AllTheMonsLivingDexTests()
+    {
+        _db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : les mondes seraient refusés
+        _dex = new LivingDexService(_db.Factory, NullLogger<LivingDexService>.Instance);
+    }
 
     public void Dispose() => _db.Dispose();
 

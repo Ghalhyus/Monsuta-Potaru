@@ -11,7 +11,8 @@
 @* Administration → Gestion des droits : menus ouverts aux joueurs (comptes Standard) et affichés aux visiteurs sans compte,
    une section par menu principal (SiteMenus), une case par menu et par public. Chaque case est indépendante, sauf celle
    d'un menu principal : décochée, elle grise ses pages (qui gardent leur valeur). Rien n'est appliqué avant
-   « Enregistrer » (MenuRightsService.SaveAsync, qui revérifie le rôle) ; « Annuler » revient aux droits enregistrés. *@
+   « Enregistrer » (MenuRightsService.SaveAsync, qui revérifie le rôle) ; « Annuler » revient aux droits enregistrés.
+   En dernier, les fonctionnalités (SiteFeatures, All the Mons) : fermées tant qu'elles ne sont pas cochées. *@
 
 <PageHeader Title="Gestion des droits" Icon="bi-lock-nav-menu">
     <Help>
@@ -27,6 +28,8 @@
             <li>Une page qui demande un compte envoie toujours à la connexion.</li>
             <li>Échecs et Cache-cache décochés se ferment aussi pour les visiteurs.</li>
             <li>Accueil, Administration et le menu du compte restent toujours ouverts.</li>
+            <li>Fonctionnalités : fermées tant que tu ne les coches pas.</li>
+            <li>All the Mons fermé : ils n'en voient rien, même sur tes pages.</li>
         </ul>
     </Help>
     <Actions>
@@ -48,6 +51,7 @@
     {
         @SectionBlock(section)
     }
+    @FeaturesBlock
     <div class="d-flex justify-content-end">
         @SaveButtons
     </div>
@@ -70,6 +74,8 @@
     private MenuRights saved = MenuRights.AllOpen; // droits enregistrés (« Annuler » y revient)
     private HashSet<string> closedPlayers = [];
     private HashSet<string> hiddenVisitors = [];
+    private HashSet<string> featuresPlayers = []; // fonctionnalités ouvertes (cochées)
+    private HashSet<string> featuresVisitors = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -80,7 +86,19 @@
     }
 
     /// <summary>Des cases ont changé depuis le dernier enregistrement.</summary>
-    private bool Dirty => !closedPlayers.SetEquals(saved.ClosedToPlayers) || !hiddenVisitors.SetEquals(saved.HiddenFromVisitors);
+    private bool Dirty => !closedPlayers.SetEquals(saved.ClosedToPlayers) || !hiddenVisitors.SetEquals(saved.HiddenFromVisitors)
+        || !featuresPlayers.SetEquals(saved.FeaturesForPlayers) || !featuresVisitors.SetEquals(saved.FeaturesForVisitors);
+
+    private HashSet<string> Features(MenuAudience audience) => audience == MenuAudience.Players ? featuresPlayers : featuresVisitors;
+
+    private void ToggleFeature(MenuAudience audience, string key, bool on)
+    {
+        if (on)
+            Features(audience).Add(key);
+        else
+            Features(audience).Remove(key);
+        message = null;
+    }
 
     private HashSet<string> Closed(MenuAudience audience) => audience == MenuAudience.Players ? closedPlayers : hiddenVisitors;
 
@@ -99,6 +117,8 @@
     {
         closedPlayers = [.. saved.ClosedToPlayers];
         hiddenVisitors = [.. saved.HiddenFromVisitors];
+        featuresPlayers = [.. saved.FeaturesForPlayers];
+        featuresVisitors = [.. saved.FeaturesForVisitors];
     }
 
     private void Cancel()
@@ -110,7 +130,11 @@
     private async Task Save()
     {
         busy = true;
-        var result = await RightsStore.SaveAsync(userId, new MenuRights(closedPlayers.ToHashSet(), hiddenVisitors.ToHashSet()));
+        var result = await RightsStore.SaveAsync(userId, new MenuRights(closedPlayers.ToHashSet(), hiddenVisitors.ToHashSet())
+        {
+            FeaturesForPlayers = featuresPlayers.ToHashSet(),
+            FeaturesForVisitors = featuresVisitors.ToHashSet(),
+        });
         message = result.Message;
         messageIsError = !result.Ok;
         if (result.Ok)
@@ -154,6 +178,55 @@
                 </tbody>
             </table>
         </Block>
+    };
+
+    /// <summary>Les fonctionnalités, après les menus : une ligne chacune, cochée si elle est ouverte.</summary>
+    private RenderFragment FeaturesBlock => __builder =>
+    {
+        <Block Title="Fonctionnalités" Flush="true">
+            <table class="table table-sm align-middle mb-0 droits" data-section="fonctionnalites">
+                <thead>
+                    <tr>
+                        <th scope="col">Fonctionnalité</th>
+                        @foreach (var column in Columns)
+                        {
+                            <th scope="col" class="text-center droits-colonne">@column.Label</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var feature in SiteFeatures.All)
+                    {
+                        @FeatureRow(feature)
+                    }
+                </tbody>
+            </table>
+        </Block>
+    };
+
+    /// <summary>Ligne d'une fonctionnalité : son nom, ce qu'elle couvre, une case par public.</summary>
+    private RenderFragment FeatureRow(SiteFeature feature) => __builder =>
+    {
+        <tr data-fonction="@feature.Key">
+            <td>
+                <span class="fw-bold">@feature.Label</span>
+                <div class="small text-muted">@feature.Description</div>
+            </td>
+            @foreach (var column in Columns)
+            {
+                @FeatureCell(column, feature)
+            }
+        </tr>
+    };
+
+    /// <summary>Case d'une fonctionnalité pour un public : cochée = ouverte.</summary>
+    private RenderFragment FeatureCell((MenuAudience Audience, string Label, string Id) column, SiteFeature feature) => __builder =>
+    {
+        <td class="text-center">
+            <input type="checkbox" class="form-check-input" id="fonction-@column.Id-@feature.Key"
+                   aria-label="@feature.Label : @column.Label" checked="@Features(column.Audience).Contains(feature.Key)"
+                   disabled="@busy" @onchange="e => ToggleFeature(column.Audience, feature.Key, e.Value is true)" />
+        </td>
     };
 
     /// <summary>Ligne d'un menu (<paramref name="sectionKey"/> null : le menu principal, en gras).</summary>

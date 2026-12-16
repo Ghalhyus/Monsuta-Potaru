@@ -10,6 +10,7 @@
 @inject NavigationManager Navigation
 @inject PlayerService Players
 @inject PreferencesService Preferences
+@inject MenuRightsService RightsStore
 
 <PageTitle>@TabTitle</PageTitle>
 
@@ -493,6 +494,9 @@ else if (view is not null)
         else
             userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
         view = await Completions.GetAsync(userId, Id);
+        // All the Mons fermé à qui regarde (« Gestion des droits ») : cette complétion n'existe pas pour lui.
+        if (view is not null && AllTheMonsLivingDex.Is(view.Game.Game) && !await RightsStore.AllowsAllTheMonsAsync((await AuthState).User))
+            view = null;
         notFound = view is null;
         ApplyMap();
         section = CompletionSections.FromSlug(SectionFromQuery, Sections());

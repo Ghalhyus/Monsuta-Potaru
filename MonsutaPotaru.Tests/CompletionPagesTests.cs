@@ -26,6 +26,7 @@ public sealed class CompletionPagesTests : PageTestContext
     [Fact]
     public async Task List_CreatesACompletion_OnAStoredSave()
     {
+        Db.OpenAllTheMons(); // ouvert : All the Mons est parmi les jeux proposés
         await StoreReal("sacha", "rouge.sav");
         var cut = Render<CompletionList>();
         cut.WaitForText("Tu n'as aucune sauvegarde de suivie.");
@@ -1028,6 +1029,7 @@ public sealed class CompletionPagesTests : PageTestContext
     [Fact]
     public async Task AllTheMons_CreatedOnAStoredWorld_QuestsAdvancementsAndPokedex()
     {
+        Db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : le monde serait refusé
         var stored = await Db.StoredSaves().AddAsync("sacha", "Kantalia.zip", CobblemonTests.World());
         Assert.True(stored.Ok, stored.Message);
         var cut = Render<CompletionList>();
@@ -1114,6 +1116,7 @@ public sealed class CompletionPagesTests : PageTestContext
     [Fact]
     public async Task AllTheMons_ListOrGrid_KeptInTheViewersPreferences()
     {
+        Db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : le monde serait refusé
         Assert.True((await Db.StoredSaves().AddAsync("ondine", "Kantalia.zip", CobblemonTests.World())).Ok);
         var saveId = (await Db.StoredSaves().ListAsync("ondine")).Single().Id;
         var id = (await Completions.CreateAsync("ondine", saveId, LivingDexGame.AllTheMons)).Id!.Value;
@@ -1181,6 +1184,7 @@ public sealed class CompletionPagesTests : PageTestContext
     [Fact]
     public async Task AllTheMons_WorldWithoutProgress_SaysToSendItAgain()
     {
+        Db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : le monde serait refusé
         var files = CobblemonTests.Unzip(CobblemonTests.RealZip());
         files.Remove($"advancements/{CobblemonTests.Player}.json");
         files.Remove($"ftbquests/{CobblemonTests.Player}.snbt");
@@ -1200,6 +1204,7 @@ public sealed class CompletionPagesTests : PageTestContext
     [Fact]
     public async Task AllTheMons_WithoutAWorld_SaysSo()
     {
+        Db.OpenAllTheMons(); // ouvert : All the Mons est proposé
         var cut = Render<CompletionList>();
         await cut.Click("+ Ajouter une sauvegarde");
         await cut.FindAll(".livingdex-generation-toggle")[^1].ClickAsync(new());

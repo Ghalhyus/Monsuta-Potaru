@@ -32,6 +32,27 @@ public sealed class TestDatabase : IDisposable
 
     public ApplicationDbContext NewContext() => new(Options);
 
+    /// <summary>
+    /// Ouvre All the Mons aux joueurs et aux visiteurs, comme « Gestion des droits » : fermé par défaut, un monde
+    /// Minecraft serait refusé aux comptes de test. Pour une page, à appeler avant sa première lecture des droits
+    /// (<see cref="MenuRightsService"/> les garde ensuite en mémoire).
+    /// </summary>
+    public void OpenAllTheMons()
+    {
+        using var db = NewContext();
+        var open = new HashSet<string> { SiteFeatures.AllTheMons };
+        var rights = MenuRights.AllOpen with { FeaturesForPlayers = open, FeaturesForVisitors = open };
+        var setting = db.SiteSettings.FirstOrDefault(s => s.Key == MenuRightsService.SettingKey);
+        if (setting is null)
+        {
+            setting = new SiteSetting { Key = MenuRightsService.SettingKey };
+            db.SiteSettings.Add(setting);
+        }
+        setting.Value = MenuRightsService.Serialize(rights);
+        setting.UpdatedAt = DateTime.UtcNow;
+        db.SaveChanges();
+    }
+
     public IConfiguration Config => new ConfigurationBuilder()
         .AddInMemoryCollection(new Dictionary<string, string?> { ["Bank:BackupPath"] = BackupRoot })
         .Build();

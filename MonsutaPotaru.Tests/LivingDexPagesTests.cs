@@ -152,6 +152,7 @@ public sealed class LivingDexPagesTests : PageTestContext
     [Fact]
     public async Task List_EmptyFilter_SaysSo()
     {
+        Db.OpenAllTheMons(); // ouvert : le message du mode Ultime cite All the Mons
         await Dexes.CreateGlobalAsync("sacha", shiny: true);
         Navigation.NavigateTo("livingdex?filtre=normaux");
         var cut = Render<LivingDexes>();
@@ -373,6 +374,7 @@ public sealed class LivingDexPagesTests : PageTestContext
     [Fact]
     public async Task List_CreatesTheAllTheMonsLivingDex_OnAStoredWorld()
     {
+        Db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : le monde serait refusé
         var stored = await Db.StoredSaves().AddAsync("sacha", "Kantalia.zip", CobblemonTests.World(CobblemonTests.Mon("piglich", 1)));
         Assert.True(stored.Ok, stored.Message);
         var cut = Render<LivingDexes>();
@@ -410,6 +412,7 @@ public sealed class LivingDexPagesTests : PageTestContext
     [Fact]
     public async Task List_AllTheMons_WithoutAWorld_SaysSo()
     {
+        Db.OpenAllTheMons(); // ouvert : All the Mons est proposé
         var cut = Render<LivingDexes>();
         await cut.Click("+ Créer un living dex");
         await cut.FindAll(".livingdex-generation-toggle")[^1].ClickAsync(new());

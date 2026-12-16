@@ -95,7 +95,7 @@ public sealed partial class SaveSession
         // PKHeX peut modifier le tableau : on lui passe une copie pour garder l'original intact.
         if (!SaveUtil.TryGetSaveFile(data.ToArray(), out var sav, fileName))
         {
-            error = "Fichier non reconnu comme une sauvegarde Pokémon (ni le zip du dossier « pokemon » d'un monde All the Mons).";
+            error = "Fichier non reconnu comme une sauvegarde Pokémon.";
             return false;
         }
         if (!sav.HasBox)

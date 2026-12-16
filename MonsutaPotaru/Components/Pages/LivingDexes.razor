@@ -11,6 +11,7 @@
 @inject NavigationManager Navigation
 @inject PlayerService Players
 @inject PreferencesService Preferences
+@inject MenuRightsService RightsStore
 
 <PageTitle>@PageName</PageTitle>
 
@@ -286,6 +287,7 @@ else
     private HashSet<LivingDexGame> taken = []; // jeux qui ont déjà leur living dex normal (globaux compris, même cachés par le mode Ultime)
     private HashSet<LivingDexGame> takenShiny = []; // jeux qui ont déjà leur living dex chromatique
     private List<LivingDexCandidate> candidates = [];
+    private bool allTheMons; // All the Mons ouvert à qui regarde : sinon, ni à créer ni dans la liste
     private bool creating;
     private bool shinyKind; // création d'un living dex chromatique
     private int saveId;
@@ -294,10 +296,13 @@ else
     private string? message;
     private bool messageIsError;
 
-    /// <summary>Jeux proposés à la création : ceux du type choisi (normal ou chromatique), puis All the Mons (normal seulement).</summary>
+    /// <summary>
+    /// Jeux proposés à la création : ceux du type choisi (normal ou chromatique), puis All the Mons (normal seulement, s'il
+    /// est ouvert au compte).
+    /// </summary>
     private IEnumerable<LivingDexGameInfo> CreatableGames =>
         LivingDexGames.All.Where(g => !shinyKind || LivingDexGames.HasShiny(g)).Select(g => LivingDexGames.Get(g.Game, shinyKind))
-            .Concat(shinyKind ? [] : [AllTheMonsLivingDex.Game]);
+            .Concat(shinyKind || !allTheMons ? [] : [AllTheMonsLivingDex.Game]);
 
     /// <summary>Sauvegardes qui peuvent recevoir le living dex du jeu choisi.</summary>
     private List<LivingDexCandidate> Saves() => game is { } g ? candidates.Where(c => c.Games.Contains(g)).ToList() : [];
@@ -312,6 +317,7 @@ else
             var preferences = await Preferences.SortsAsync(viewerId);
             defaultOrder = preferences.LivingDex;
             compact = preferences.LivingDexCompact;
+            allTheMons = await RightsStore.AllowsAllTheMonsAsync((await AuthState).User);
         }
         if (Visitor)
         {
@@ -326,8 +332,9 @@ else
         mode = LivingDexGames.ModeFromSlug(ModeFromQuery);
         (sort, descending) = SiteSorts.LivingDexFromQuery(new(SortFromQuery, OrderFromQuery)) ?? defaultOrder.Value;
         kind = LivingDexGames.KindFromSlug(KindFromQuery);
-        dexes = await Dexes.ListAsync(userId, mode);
-        taken = await Dexes.TakenGamesAsync(userId);
+        dexes = [.. (await Dexes.ListAsync(userId, mode)).Where(d => allTheMons || !AllTheMonsLivingDex.Is(d.Game.Game))];
+        // Sans All the Mons, son living dex n'existe pas pour qui regarde (ni « déjà pris », ni « pas encore de living dex »).
+        taken = [.. (await Dexes.TakenGamesAsync(userId)).Where(g => allTheMons || !AllTheMonsLivingDex.Is(g))];
         takenShiny = await Dexes.TakenGamesAsync(userId, shiny: true);
     }
 
@@ -356,12 +363,18 @@ else
         {
             var create = Visitor ? "." : " : crée-en un avec « + Créer un living dex ».";
             if (mode == LivingDexMode.Ultimate)
-                return kind == LivingDexKind.Shiny ? $"Seul le living dex global chromatique a le mode Ultime{create}"
-                    : $"Seuls les living dex globaux et All the Mons ont le mode Ultime{create}";
+                return kind == LivingDexKind.Shiny ? $"Seul le living dex global chromatique a le mode Ultime{create}" : UltimateMessage(create);
             if (kind != LivingDexKind.Shiny && taken.Any(g => LivingDexGames.RegionalOnly(LivingDexGames.Get(g))))
                 return "Les living dex de 1re génération n'ont que le mode Régional : choisis « Régional » pour les voir.";
             return kind == LivingDexKind.Shiny ? $"Aucun living dex chromatique{create}" : $"Aucun living dex normal{create}";
         }
+    }
+
+    /// <summary>Mode Ultime sans living dex qui l'a : les globaux, et All the Mons pour qui y a accès.</summary>
+    private string UltimateMessage(string create)
+    {
+        var which = allTheMons ? "Seuls les living dex globaux et All the Mons" : "Seuls les living dex globaux";
+        return $"{which} ont le mode Ultime{create}";
     }
 
     /// <summary>Critère de tri choisi, gardé dans l'adresse (le sens ne change pas).</summary>

@@ -10,11 +10,13 @@
 @inject CompletionService Completions
 @inject GtsService Gts
 @inject IJSRuntime JS
+@inject MenuRightsService RightsStore
 
 <PageTitle>Mes sauvegardes</PageTitle>
 
 @* Sauvegardes stockées sur le serveur pour consultation : leurs Pokémon apparaissent dans « Ma collection »
-   en lecture seule. Ajout, mise à jour (même partie uniquement) et suppression (qui rend le fichier). *@
+   en lecture seule. Ajout, mise à jour (même partie uniquement) et suppression (qui rend le fichier). Les mondes
+   Minecraft (bouton et aide) seulement si All the Mons est ouvert au compte (« Gestion des droits »). *@
 
 <PageHeader Title="Mes sauvegardes" Count="@saves.Count.ToString()" Icon="bi-save-nav-menu">
     <Help>
@@ -25,24 +27,21 @@
         </ul>
         <p>Tous les jeux lus par PKHeX sont acceptés.</p>
         <p>Seuls Noir 2 / Blanc 2 ont été testés.</p>
-        <p>Minecraft (All the Mons, monde solo) :</p>
-        <ol>
-            <li>Ferme Minecraft.</li>
-            <li>Clique sur « Ajouter un monde Minecraft ».</li>
-            <li>Choisis le dossier du monde (dans « saves »).</li>
-        </ol>
-        <ul>
-            <li>Seuls ses fichiers Pokémon, level.dat et son temps de jeu sont envoyés.</li>
-            <li>Un zip de ces fichiers marche aussi avec « Ajouter une sauvegarde ».</li>
-        </ul>
+        @if (allTheMons)
+        {
+            @WorldHelp
+        }
     </Help>
     <Actions>
         <label class="btn btn-primary mb-0 @(busy ? "disabled" : "")">
             + Ajouter une sauvegarde
             <InputFile @key="fileInputVersion" class="d-none" OnChange="AddSave" disabled="@busy" />
         </label>
-        <WorldFolderPicker Label="+ Ajouter un monde Minecraft" CssClass="btn btn-outline-primary mb-0" Disabled="@busy"
-                           OnChosen="AddWorld" OnError="e => Show(e, isError: true)" />
+        @if (allTheMons)
+        {
+            <WorldFolderPicker Label="+ Ajouter un monde Minecraft" CssClass="btn btn-outline-primary mb-0" Disabled="@busy"
+                               OnChosen="AddWorld" OnError="e => Show(e, isError: true)" />
+        }
     </Actions>
 </PageHeader>
 
@@ -196,6 +195,22 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
     private string userId = "";
+    private bool allTheMons; // All the Mons ouvert au compte : bouton « Ajouter un monde Minecraft » et son aide
+
+    /// <summary>Aide des mondes Minecraft (All the Mons).</summary>
+    private static RenderFragment WorldHelp => __builder =>
+    {
+        <p>Minecraft (All the Mons, monde solo) :</p>
+        <ol>
+            <li>Ferme Minecraft.</li>
+            <li>Clique sur « Ajouter un monde Minecraft ».</li>
+            <li>Choisis le dossier du monde (dans « saves »).</li>
+        </ol>
+        <ul>
+            <li>Seuls ses fichiers Pokémon, level.dat et son temps de jeu sont envoyés.</li>
+            <li>Un zip de ces fichiers marche aussi avec « Ajouter une sauvegarde ».</li>
+        </ul>
+    };
     private List<StoredSaveInfo> saves = [];
     private Dictionary<int, string> livingDexBySave = []; // nom du jeu de son living dex, supprimé avec elle
     private Dictionary<int, string> completionBySave = []; // nom du jeu de sa complétion, supprimée avec elle
@@ -215,6 +230,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+        allTheMons = await RightsStore.AllowsAllTheMonsAsync((await AuthState).User);
         await RefreshAsync();
     }
 

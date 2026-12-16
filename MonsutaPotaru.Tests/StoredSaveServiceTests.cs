@@ -147,6 +147,7 @@ public sealed class StoredSaveServiceTests : IDisposable
     [Fact]
     public async Task Add_BeyondTheSaveLimit_IsRefused_ForGamesAndWorlds()
     {
+        _db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : le monde serait refusé
         // 100 sauvegardes vides déjà stockées (une partie sans Pokémon ne compte pas dans la taille de la collection).
         using (var db = _db.NewContext())
         {

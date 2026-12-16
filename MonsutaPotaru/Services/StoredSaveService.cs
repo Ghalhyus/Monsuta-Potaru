@@ -121,7 +121,7 @@ public sealed class StoredSaveService(
         // Nom donné par le navigateur ou la console : affiché, écrit dans les journaux et dans le nom des copies de sécurité
         fileName = SyncService.CleanFileName(fileName);
         if (CobblemonSave.IsZip(data))
-            return await AddWorldAsync(ownerId, fileName, data);
+            return await WorldAllowedAsync(ownerId) ? await AddWorldAsync(ownerId, fileName, data) : Invalid();
         if (!TryRead(data, fileName, out var sav))
             return Invalid();
         var identity = SaveIdentity.Of(sav);
@@ -183,7 +183,7 @@ public sealed class StoredSaveService(
         // Nom donné par le navigateur ou la console : affiché, écrit dans les journaux et dans le nom des copies de sécurité
         fileName = SyncService.CleanFileName(fileName);
         if (CobblemonSave.IsZip(data))
-            return await UpdateWorldAsync(ownerId, saveId, fileName, data, acceptOlder);
+            return await WorldAllowedAsync(ownerId) ? await UpdateWorldAsync(ownerId, saveId, fileName, data, acceptOlder) : Invalid();
         if (!TryRead(data, fileName, out var sav))
             return Invalid();
         var identity = SaveIdentity.Of(sav);
@@ -603,6 +603,16 @@ public sealed class StoredSaveService(
         foreach (var save in saves)
             SaveMoney.Fill(save, TryRead(save.Data, save.FileName, out var sav) ? sav : null);
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// All the Mons ouvert à ce compte (« Gestion des droits », relu en base) : sinon, un monde est refusé comme un fichier
+    /// inconnu, sans parler de Minecraft.
+    /// </summary>
+    private async Task<bool> WorldAllowedAsync(string ownerId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await MenuRightsService.AllowsFeatureAsync(db, ownerId, SiteFeatures.AllTheMons);
     }
 
     private static StoreResult Invalid() => new(StoreStatus.Invalid, "Fichier non reconnu comme une sauvegarde Pokémon.");

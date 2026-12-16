@@ -75,6 +75,7 @@ public sealed class BankPageTests : PageTestContext
     [Fact]
     public async Task SaveList_FiltersAsYouType_AndChoosesWithTheKeyboard()
     {
+        Db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : le monde serait refusé
         var ludo = await StoreBw2("sacha", "Ludo");
         var pierre = await StoreBw2("sacha", "Pierre");
         Assert.True((await StoredSaves.AddAsync("sacha", "Kantalia.zip", CobblemonTests.World())).Ok);
@@ -461,6 +462,7 @@ public sealed class BankPageTests : PageTestContext
     [Fact]
     public async Task MinecraftWorld_TeamAndPc_DepositThenWithdraw()
     {
+        Db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : le monde serait refusé
         AddToBank("sacha", 25); // Pikachu d'un jeu : grisé dans un monde Minecraft
         Assert.True((await StoredSaves.AddAsync("sacha", "Kantalia.zip", CobblemonTests.World(CobblemonTests.Mon("eevee", 1)))).Ok);
         var cut = Render<Bank>();

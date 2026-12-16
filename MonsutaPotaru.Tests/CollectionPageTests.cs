@@ -15,6 +15,7 @@ public sealed class CollectionPageTests : PageTestContext
     [Fact]
     public async Task MinecraftPokemon_Card_WithoutFile()
     {
+        Db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : ses Pokémon de Minecraft seraient cachés
         using (var db = Db.NewContext())
         {
             db.BankPokemon.Add(BankService.CreateEntry(Services.GetRequiredService<PokemonInfo>(), CobblemonTests.Mon("eevee", 1),

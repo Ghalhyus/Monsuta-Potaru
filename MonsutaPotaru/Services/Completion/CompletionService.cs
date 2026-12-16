@@ -58,6 +58,9 @@ public sealed class CompletionService(
             CompletionProgress.Of(steps, CompletionSections.For(c.Game)), notice);
     }
 
+    /// <summary>Jeu sans complétion, ou All the Mons pour un compte qui ne l'a pas.</summary>
+    public const string NoCompletionMessage = "Ce jeu n'a pas encore de complétion.";
+
     /// <summary>
     /// Monde envoyé avant la complétion All the Mons ou avant son Pokédex (ou sans ces dossiers dans le zip) : ce qui manque
     /// ne peut pas être compté.
@@ -144,9 +147,12 @@ public sealed class CompletionService(
     public async Task<CompletionResult> CreateAsync(string ownerId, int saveId, LivingDexGame game)
     {
         if (!CompletionGames.All.Contains(game))
-            return new(false, "Ce jeu n'a pas encore de complétion.");
+            return new(false, NoCompletionMessage);
         var gameName = LivingDexGames.Get(game).Name;
         await using var db = await dbFactory.CreateDbContextAsync();
+        // All the Mons fermé à ce compte (« Gestion des droits ») : le jeu n'existe pas pour lui.
+        if (AllTheMonsLivingDex.Is(game) && !await MenuRightsService.AllowsFeatureAsync(db, ownerId, SiteFeatures.AllTheMons))
+            return new(false, NoCompletionMessage);
         var save = await db.StoredSaves.AsNoTracking().Where(s => s.Id == saveId && s.OwnerId == ownerId)
             .Select(s => new { s.FileName, s.Data, s.IdentityKey }).FirstOrDefaultAsync();
         if (save is null)

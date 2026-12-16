@@ -69,7 +69,8 @@ public sealed class HideSeekService(IDbContextFactory<ApplicationDbContext> dbFa
     /// <summary>
     /// Les Pokémon d'où viennent les cibles : « Ma collection » de l'hôte ou de tous les joueurs qui ont un compte
     /// (banque, sauvegardes et mondes Minecraft ; pas les œufs), surnommés seulement si l'option est cochée, avec des
-    /// sprites Donjon Mystère ; ou les Pokémon aléatoires.
+    /// sprites Donjon Mystère ; ou les Pokémon aléatoires. Les Pokémon de Minecraft seulement si tous les joueurs ont
+    /// All the Mons (« Gestion des droits ») : les autres n'en voient rien.
     /// </summary>
     public async Task<IReadOnlyList<HideSeekCandidate>> PoolAsync(HideSeekSettings settings, HideSeekParty host,
         IReadOnlyList<HideSeekParty> players, Func<ushort, bool>? hasSprites = null)
@@ -84,6 +85,8 @@ public sealed class HideSeekService(IDbContextFactory<ApplicationDbContext> dbFa
         var query = db.BankPokemon.AsNoTracking().Where(p => ids.Contains(p.OwnerId) && !p.IsEgg && p.Species >= 1);
         if (settings.Nicknamed)
             query = query.Where(p => p.Nickname != p.SpeciesName && p.Nickname != "");
+        if (!await EveryoneHasAllTheMonsAsync(db, players))
+            query = query.Where(p => p.Extension != CobblemonPokemon.Extension);
         var rows = await query
             .Select(p => new { p.OwnerId, p.Species, p.Form, p.Context, p.IsShiny, p.Gender, p.HeldItem, p.SpeciesName, p.Nickname, p.Type1, p.Type2, p.Nature })
             .ToListAsync();
@@ -91,6 +94,17 @@ public sealed class HideSeekService(IDbContextFactory<ApplicationDbContext> dbFa
             .Select(p => new HideSeekCandidate(owners[p.OwnerId], p.Species, p.Form, (EntityContext)p.Context, p.IsShiny, p.Gender == 1,
                 p.HeldItem ?? 0, p.SpeciesName, p.Nickname, p.Type1, p.Type2, p.Nature ?? 0))
             .ToList();
+    }
+
+    /// <summary>Tous les joueurs de la partie (invités compris : droits des visiteurs) ont All the Mons.</summary>
+    private static async Task<bool> EveryoneHasAllTheMonsAsync(ApplicationDbContext db, IReadOnlyList<HideSeekParty> players)
+    {
+        foreach (var player in players)
+        {
+            if (!await MenuRightsService.AllowsFeatureAsync(db, player.IsGuest ? null : player.UserId, SiteFeatures.AllTheMons))
+                return false;
+        }
+        return true;
     }
 
     /// <summary>Ses parties, vues de son côté (adversaires avec un compte, résultat, cibles trouvées).</summary>

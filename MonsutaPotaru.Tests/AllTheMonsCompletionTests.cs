@@ -23,6 +23,7 @@ public sealed class AllTheMonsCompletionTests : IDisposable
 
     public AllTheMonsCompletionTests()
     {
+        _db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : les mondes seraient refusés
         _saves = _db.StoredSaves();
         _completions = new CompletionService(_db.Factory, NullLogger<CompletionService>.Instance);
     }

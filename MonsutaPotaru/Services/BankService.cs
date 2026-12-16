@@ -24,8 +24,9 @@ public sealed record BankListItem(int Id, ushort Species, string SpeciesName, st
 /// <paramref name="Criteria"/> ajoute les filtres des pastilles (type, nature, IV...) ; <paramref name="Group"/> garde un
 /// seul dossier du mode compact (une espèce, ou les œufs).
 /// </summary>
+/// <param name="HideMinecraft">Sans les Pokémon de Minecraft : All the Mons fermé à celui qui regarde (« Gestion des droits »).</param>
 public readonly record struct CollectionFilter(bool BankOnly = false, int? StoredSaveId = null, PokemonCriteria? Criteria = null,
-    CollectionGroupKey? Group = null, int? StorageGroupId = null)
+    CollectionGroupKey? Group = null, int? StorageGroupId = null, bool HideMinecraft = false)
 {
     public static readonly CollectionFilter All = new();
     /// <summary>Le groupe par défaut du stockage interne, « Stockage interne ».</summary>
@@ -251,6 +252,8 @@ public sealed class BankService(
         }
         else if (filter.StoredSaveId is { } saveId)
             query = query.Where(p => p.StoredSaveId == saveId);
+        if (filter.HideMinecraft)
+            query = query.Where(p => p.Extension != CobblemonPokemon.Extension);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = $"%{search.Trim()}%";

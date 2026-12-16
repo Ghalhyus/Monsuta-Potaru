@@ -98,6 +98,28 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Code : `Mo
 - `ForPlayer` : « Télécharger » et la suppression rendent `Write()` (dossier pokemon seul) ; la copie de sécurité garde
   le paquet entier.
 
+## Fermé par défaut (« Gestion des droits », 2026-12-16)
+- Carte Trello 261 : All the Mons ne sort pas avec le site. Fonctionnalité `SiteFeatures.AllTheMons` de « Gestion des
+  droits » (`docs/claude/comptes.md`) : **fermée** aux joueurs et aux visiteurs tant qu'on ne coche pas sa case,
+  toujours ouverte aux administrateurs. Fermée, rien n'en paraît, même sur les pages d'un compte qui en a.
+- **Serveur** (relu en base, `MenuRightsService.AllowsFeatureAsync`) : `StoredSaveService.AddAsync` / `UpdateAsync`
+  refusent un zip de monde comme un fichier inconnu (« Fichier non reconnu comme une sauvegarde Pokémon. », sans parler
+  de Minecraft) ; `LivingDexService.CreateAsync` et `CompletionService.CreateAsync` refusent All the Mons (cas d'un
+  monde stocké avant une fermeture) ; cache-cache : les Pokémon de Minecraft ne sont tirés que si **tous** les joueurs
+  l'ont (invités : case des visiteurs, `HideSeekService.PoolAsync`).
+- **Pages** (`MenuRightsService.AllowsAllTheMonsAsync`, d'après celui qui regarde) : « Mes sauvegardes » (bouton
+  « Ajouter un monde Minecraft » et son aide), « Transfert » sans sauvegarde (« ou ton monde Minecraft »), living dex
+  (choix du jeu, groupe « Minecraft », message du mode Ultime, carte et page d'un living dex All the Mons : « Ce living
+  dex n'existe plus. »), complétion (aide, choix, carte et page), « Ma collection » (`CollectionFilter.HideMinecraft`,
+  mondes retirés du filtre des origines, fiche refusée), statistiques (`StatisticsService.LivingDexAsync` /
+  `CompletionsAsync`, paramètre `allTheMons`), crédits (`Credit.AllTheMons` : Cobblemon, All the Mons). L'export des
+  données ne cite les mondes que pour un compte qui en a ; le message d'un fichier illisible ne les cite plus.
+- Restent tels quels, car on ne les voit qu'avec un monde : messages de mise à jour d'un monde, refus de la GTS et des
+  rubans, aide du living dex All the Mons. Le README garde All the Mons (jeux testés, crédits).
+- Guide du joueur : les passages sur All the Mons en sont retirés tant que c'est fermé ; leur texte est gardé plus bas
+  (« Passages retirés du guide du joueur ») pour les remettre.
+- Tests : `AllTheMonsAccessTests` ; les autres tests qui envoient un monde ouvrent All the Mons (`TestDatabase.OpenAllTheMons`).
+
 ## Tests
 - `MonsutaPotaru.Tests/Sauvegardes/all-the-mons.zip` : vrai monde (Kantalia) : `pokemon` (un Feunnec dans l'équipe,
   PC vide, pris à 18 h 33), `level.dat` et `stats` (pris à 19 h 02 : 29 598 ticks), `advancements` et `ftbquests` (pris
@@ -112,6 +134,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Code : `Mo
   `WorldFolderPicker.ReceiveAsync` et `OnWorldRefused`). Le vrai script : voir `navigateur.md`.
 
 ## Minecraft (All the Mons, Cobblemon) : règles en bref
+- **Fermé par défaut** (« Gestion des droits », bloc « Fonctionnalités ») : sans la case, le serveur refuse les mondes
+  (comme un fichier inconnu) et ce qui s'en sert, et aucune page n'en montre rien, même chez un autre joueur ; les
+  administrateurs l'ont toujours. Tout texte, bouton ou donnée ajouté sur All the Mons suit cette règle.
 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
 
@@ -155,3 +180,221 @@ les boîtes du PC (100 dans All the Mons, 30 cases).
 - **Refusés** : monde à plusieurs joueurs, format JSON, zip sans équipe, sans PC ou sans `level.dat`, plusieurs mondes
   dans un zip. Un Pokémon dans un enclos (Pasture) est verrouillé (à reprendre dans le jeu).
 - Le joueur décompresse le zip rendu dans le dossier du monde, **Minecraft fermé** (sinon le jeu réécrit ses fichiers).
+
+## Passages retirés du guide du joueur (2026-12-16)
+
+Retirés tant qu'All the Mons est fermé dans « Gestion des droits » ; à remettre à leur place le jour où il est ouvert
+aux joueurs. Les espaces insécables du guide (devant « : » et « ; », dans les guillemets, dans les nombres) sont notées
+ici comme des espaces simples. Un « - » en tête de citation marque un élément de liste à puces.
+
+### Ma collection
+
+« La fiche d'un Pokémon », dernier paragraphe (juste avant « La taille de ta collection ») : phrase raccourcie.
+
+Avant :
+
+> Quand tu passes au Pokémon suivant sans fermer la fiche, l'onglet choisi reste ouvert. Un autre joueur voit la même
+> fiche que toi, sauf ton ID de dresseur. Un Pokémon de Minecraft montre les IV et les EV de ton monde, et n'a pas de
+> rubans.
+
+Après :
+
+> Quand tu passes au Pokémon suivant sans fermer la fiche, l'onglet choisi reste ouvert. Un autre joueur voit la même
+> fiche que toi, sauf ton ID de dresseur.
+
+### Transfert
+
+« Choisir ta sauvegarde », premier paragraphe : phrase raccourcie.
+
+Avant :
+
+> En haut du bloc « Ma sauvegarde », choisis une de tes sauvegardes stockées dans « Mes sauvegardes » (jeux et mondes
+> Minecraft All the Mons).
+
+Après :
+
+> En haut du bloc « Ma sauvegarde », choisis une de tes sauvegardes stockées dans « Mes sauvegardes ».
+
+« Choisir ta sauvegarde », deuxième paragraphe : « le dresseur (ou le nom du monde) » devenu « le dresseur ».
+
+Avant :
+
+> Écris dans la liste pour ne garder que celles dont le jeu, le dresseur (ou le nom du monde) ou le nom du fichier
+> contiennent tes mots, sans tenir compte des majuscules ni des accents. Choisis d'un clic, ou au clavier (flèches, puis
+> Entrée ; Échap ferme la liste).
+
+Sous-section entière retirée, entre la fin de « Le transfert entre générations » (paragraphe « Le même transfert se fait
+quand tu retires de ton stockage interne… ») et le chapitre « Mes groupes ». Titre de niveau 3 « Minecraft (All the
+Mons) », puis six paragraphes :
+
+> Tu peux aussi déposer et retirer les Pokémon d'un monde solo du modpack All the Mons. Ajoute-le d'abord dans « Mes
+> sauvegardes » (voir « Un monde Minecraft »), puis choisis-le dans la liste comme une sauvegarde. Le site affiche ton
+> équipe, puis les boîtes de ton PC.
+>
+> Les Pokémon de Minecraft et ceux des jeux restent séparés : un Pokémon de Minecraft ne retourne que dans un monde All
+> the Mons, et un Pokémon des jeux ne peut pas aller dans Minecraft (il est grisé).
+>
+> Les Pokémon de Minecraft sont dans « Ma collection », mais ils ne vont ni sur la GTS, ni dans le parc, les rubans ou
+> le living dex global. Ils n'ont pas de fichier à télécharger. Ils ont leur propre living dex, All the Mons (voir le
+> chapitre « Living dex »).
+>
+> Un Pokémon dans un enclos est verrouillé : reprends-le dans le jeu avant de le déposer. Les mondes à plusieurs joueurs
+> ne sont pas pris en charge.
+>
+> Après validation, télécharge le monde puis, Minecraft fermé, décompresse le zip dans le dossier de ton monde en
+> remplaçant les fichiers.
+>
+> Comme pour un jeu, le monde est marqué modifié sur le site jusqu'au téléchargement. Si tu rejoues sans remplacer les
+> fichiers, il sera refusé comme vieille copie la prochaine fois.
+
+### Living dex
+
+Liste à puces après « Le site suit tes living dex : », dernier élément retiré ; l'élément d'avant finissait par
+« stockage interne ; », il finit maintenant par « stockage interne. ».
+
+> - un living dex All the Mons pour ton monde Minecraft.
+
+Liste à puces après « Jeux pris en charge : », dernier élément retiré ; l'élément d'avant, « Écarlate et Violet ; »,
+finit maintenant par un point.
+
+> - sur Minecraft, le modpack All the Mons.
+
+Sous-section entière retirée, entre « Le living dex global » (dernier paragraphe : « Le living dex global et le global
+chromatique comptent chacun leur groupe… ») et « Les living dex chromatiques ». Titre de niveau 3 « Le living dex All
+the Mons », puis trois paragraphes, une liste à puces et un paragraphe :
+
+> Un par compte, sur un de tes mondes Minecraft stockés dans « Mes sauvegardes ». Il compte l'équipe et le PC du monde,
+> chromatiques compris (il n'y a pas encore de living dex chromatique All the Mons).
+>
+> Pour le créer : « + Créer un living dex », « Normal », puis All the Mons dans le groupe « Minecraft », et ton monde.
+>
+> Les mêmes modes que le living dex global, adaptés à ce que le modpack contient :
+>
+> - National (1 027 cases) : les 1 025 espèces, puis Piglich et Creepyon, les deux Pokémon propres au modpack ;
+> - Complet (1 336 cases) : comme le global, avec en plus toutes les Méga-Évolutions de Légendes Z-A (Méga-Raichu X,
+>   Méga-Lugulabre…), Stari Patrickyu et Floette Éternelle. Sans Pichu Troizépi, que le modpack n'a pas ;
+> - Ultime (1 594 cases) : comme le global, avec en plus les coupes de Couafarel (celles des jeux et six propres à
+>   Cobblemon) et trois motifs de Prismillon propres à Cobblemon. Sans ce que le modpack n'a pas : Pokémon Dominants,
+>   Pikachu et Évoli Partenaires de Let's Go, capes de Papilord, motifs de Lépidonille et de Pérégrain.
+>
+> Comme dans le global, une Méga-Évolution demande un exemplaire de plus qui tient sa gemme, et parfois une forme
+> précise : une femelle pour Méga-Mistigrix ♀, une Floette Éternelle pour Méga-Floette. L'infobulle de la case le dit.
+
+### Complétion (100 %)
+
+Liste à puces après « Pour l'instant : » (début du chapitre), dernier élément retiré ; l'élément d'avant (« de Rouge /
+Bleu à Écarlate / Violet (…) ; ») finit maintenant par un point.
+
+> - sur Minecraft, le modpack All the Mons (voir plus bas).
+
+« La page d'une complétion », troisième paragraphe : « rangées par lieu (par chapitre ou par onglet pour All the
+Mons). » devenu « rangées par lieu. ».
+
+Avant :
+
+> Dans les autres sections, les étapes sont rangées par lieu (par chapitre ou par onglet pour All the Mons). Chaque lieu
+> est une ligne repliée, avec ses étapes faites sur le total et sa barre. Clique sur un lieu pour voir ses étapes, et de
+> nouveau pour le replier. Un lieu qui n'a rien à montrer avec le filtre choisi disparaît.
+
+Sous-section entière retirée, à la fin du chapitre (après la carte de Hisui de Légendes Arceus, juste avant le titre
+« Multijoueurs »). Titre de niveau 3 « La complétion All the Mons », puis un paragraphe, une liste à puces et trois
+paragraphes :
+
+> Une par compte, sur un de tes mondes Minecraft stockés dans « Mes sauvegardes » : « + Ajouter une sauvegarde », All
+> the Mons dans le groupe « Minecraft », puis ton monde. Elle a trois sections :
+>
+> - Quêtes : toutes les quêtes du livre de quêtes du modpack, optionnelles comprises, rangées par chapitre ;
+> - Succès : tous les succès de l'écran des progrès (ceux de Minecraft et ceux des mods du modpack), rangés par onglet ;
+> - Pokédex : les 1 025 espèces, puis Piglich et Creepyon, les deux espèces du modpack, en images comme le Pokédex des
+>   jeux.
+>
+> Comme pour les jeux, chaque section compte pour un tiers du total. Une espèce du Pokédex compte dès que tu l'as
+> capturée, sous n'importe quelle forme. Seulement vue, elle reste à faire : sa bulle dit « vu, pas encore capturé ».
+>
+> Une quête ou un succès secret s'affiche « Quête cachée » ou « Succès caché » tant que tu ne l'as pas fait. Les titres
+> sont ceux du jeu, en français quand le modpack les traduit, sinon en anglais.
+>
+> Un monde stocké avant l'arrivée de la complétion n'a ni ses quêtes ni ses succès : mets-le à jour dans « Mes
+> sauvegardes » avec le dossier du monde. De même, un monde envoyé avant l'arrivée du Pokédex n'a pas le sien : un
+> conseil s'affiche et le Pokédex reste à 0. Renvoie-le avec « Mettre à jour » en choisissant le dossier du monde, ou un
+> zip avec ses dossiers « advancements », « ftbquests » et « pokedex ».
+
+### Cache-cache
+
+Paragraphe qui suit la liste du déroulé d'une partie : « banque, sauvegardes et mondes Minecraft, » devenu « banque et
+sauvegardes, ».
+
+Avant :
+
+> Les Pokémon viennent de toute la collection choisie : banque, sauvegardes et mondes Minecraft, chromatiques et formes
+> compris, mais seulement ceux qui peuvent aller au parc.
+
+### Mes sauvegardes
+
+« Ajouter une sauvegarde », quatrième paragraphe : « 100 sauvegardes et mondes Minecraft en tout » devenu « 100
+sauvegardes en tout ».
+
+Avant :
+
+> Tu peux stocker au plus 100 sauvegardes et mondes Minecraft en tout. Au-delà, l'ajout est refusé : supprimes-en une
+> d'abord.
+
+Sous-section entière retirée, entre « Rouge Feu ou Vert Feuille » et le chapitre « Synchronisation 3DS ». Titre de
+niveau 3 « Un monde Minecraft », puis neuf paragraphes :
+
+> « + Ajouter un monde Minecraft », Minecraft fermé, puis choisis le dossier de ton monde (dans « saves »).
+>
+> Ton navigateur te demande peut-être si tu veux envoyer tous les fichiers du dossier. Seuls partent vers le site les
+> fichiers Pokémon du monde, son fichier level.dat, ton temps de jeu, tes succès, tes quêtes et ton Pokédex. Le reste ne
+> quitte pas ton ordinateur.
+>
+> Un zip de ces fichiers marche aussi avec « + Ajouter une sauvegarde ».
+>
+> Le monde s'affiche avec son nom (« All the Mons — Kantalia »). Le site le reconnaît à ton joueur et à la graine du
+> monde : un même monde n'est stocké qu'une fois.
+>
+> « Mettre à jour » n'accepte que ce monde, et te demande de confirmer s'il a moins de temps de jeu.
+>
+> Un dépôt ou un retrait dans « Transfert » le marque modifié sur le site, comme une sauvegarde (voir « Une sauvegarde
+> modifiée sur le site »).
+>
+> Ses Pokémon sont dans « Ma collection » en lecture seule et comptent dans sa taille.
+>
+> Le monde ne sert ni aux échanges, ni aux combats, ni à l'inventaire : seulement à « Transfert », au living dex et à la
+> complétion All the Mons.
+>
+> « Télécharger » et la suppression te rendent le dossier « pokemon » en zip, à décompresser dans le dossier du monde,
+> Minecraft fermé.
+
+### Mon compte
+
+« Données personnelles », liste du contenu du zip, dernier élément : « (pour un monde Minecraft, le dossier pokemon) »
+retiré.
+
+Avant :
+
+> - tes sauvegardes stockées, comme « Mes sauvegardes » les donne (pour un monde Minecraft, le dossier pokemon).
+
+### Statistiques
+
+Onglet « Défis », élément « Complétions (100 %) » : « , et le Pokédex compte aussi celui d'All the Mons » retiré
+(l'élément finit maintenant par « quêtes annexes) ; »).
+
+Avant :
+
+> - Complétions (100 %) : la moyenne générale, puis celle de chaque section (histoire, Pokédex, dresseurs, objets,
+>   rencontres uniques, quêtes annexes), et combien sont à 100 %. Chaque section est calculée sur les jeux qui l'ont
+>   (Rouge, Bleu et Jaune n'ont pas de quêtes annexes), et le Pokédex compte aussi celui d'All the Mons ;
+
+### Jeux pris en charge
+
+Fin du guide. La phrase « La complétion (rubrique « Défis ») prend : » suivie de deux éléments à puces est devenue un
+seul paragraphe : « La complétion (rubrique « Défis ») prend les jeux de la 1re à la 9e génération (de Rouge / Bleu à
+Écarlate / Violet ; pas encore Légendes Z-A). ». Le dernier paragraphe du guide est retiré. Texte d'origine :
+
+> La complétion (rubrique « Défis ») prend :
+>
+> - les jeux de la 1re à la 9e génération (de Rouge / Bleu à Écarlate / Violet ; pas encore Légendes Z-A) ;
+> - les mondes du modpack All the Mons.
+>
+> Minecraft : les mondes solo du modpack All the Mons (voir « Minecraft (All the Mons) », dans « Transfert »).

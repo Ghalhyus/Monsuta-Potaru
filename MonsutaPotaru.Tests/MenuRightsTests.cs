@@ -133,14 +133,81 @@ public sealed class MenuRightsTests : PageTestContext
     [Fact]
     public void Serialize_ThenParse_GivesTheSameRights()
     {
-        var rights = new MenuRights(new HashSet<string> { "rubans", "defis" }, new HashSet<string> { "echecs" });
+        var rights = new MenuRights(new HashSet<string> { "rubans", "defis" }, new HashSet<string> { "echecs" })
+        {
+            FeaturesForPlayers = new HashSet<string> { SiteFeatures.AllTheMons },
+        };
 
         var json = MenuRightsService.Serialize(rights);
 
-        Assert.Equal("""{"joueurs":["defis","rubans"],"visiteurs":["echecs"]}""", json);
+        Assert.Equal("""{"joueurs":["defis","rubans"],"visiteurs":["echecs"],"fonctionsJoueurs":["all-the-mons"],"fonctionsVisiteurs":[]}""", json);
         var back = MenuRightsService.Parse(json);
         Assert.Equal(rights.ClosedToPlayers.Order(), back.ClosedToPlayers.Order());
         Assert.Equal(rights.HiddenFromVisitors, back.HiddenFromVisitors);
+        Assert.Equal([SiteFeatures.AllTheMons], back.FeaturesForPlayers);
+        Assert.Empty(back.FeaturesForVisitors);
+    }
+
+    // --- Fonctionnalités (All the Mons) ---
+
+    [Theory]
+    [InlineData(null)] // rien d'enregistré
+    [InlineData("""{"joueurs":["parc"],"visiteurs":[]}""")] // droits d'avant les fonctionnalités
+    [InlineData("""{"fonctionsJoueurs":["inconnue"],"fonctionsVisiteurs":["inconnue"]}""")]
+    [InlineData("pas du JSON")]
+    public void Features_AreClosed_UntilChecked_ButAlwaysOpenToAdministrators(string? json)
+    {
+        var rights = MenuRightsService.Parse(json);
+
+        Assert.False(rights.HasFeature(MenuAudience.Players, SiteFeatures.AllTheMons));
+        Assert.False(rights.HasFeature(MenuAudience.Visitors, SiteFeatures.AllTheMons));
+        Assert.True(rights.HasFeature(MenuAudience.Administrators, SiteFeatures.AllTheMons));
+    }
+
+    [Fact]
+    public void Features_OpenToOneAudience_StayClosedToTheOther()
+    {
+        var rights = MenuRightsService.Parse("""{"fonctionsVisiteurs":["all-the-mons"]}""");
+
+        Assert.True(rights.HasFeature(MenuAudience.Visitors, SiteFeatures.AllTheMons));
+        Assert.False(rights.HasFeature(MenuAudience.Players, SiteFeatures.AllTheMons));
+    }
+
+    [Fact]
+    public async Task AllowsFeature_ReadsTheRoleAndTheRightsInTheDatabase()
+    {
+        MakeAdmin("ondine");
+        await using (var db = Db.NewContext())
+        {
+            Assert.True(await MenuRightsService.AllowsFeatureAsync(db, "ondine", SiteFeatures.AllTheMons));
+            Assert.False(await MenuRightsService.AllowsFeatureAsync(db, "sacha", SiteFeatures.AllTheMons));
+            Assert.False(await MenuRightsService.AllowsFeatureAsync(db, null, SiteFeatures.AllTheMons));
+        }
+
+        var result = await Rights.SaveAsync("ondine", MenuRights.AllOpen with { FeaturesForPlayers = new HashSet<string> { SiteFeatures.AllTheMons } });
+        Assert.True(result.Ok, result.Message);
+
+        await using (var db = Db.NewContext())
+        {
+            Assert.True(await MenuRightsService.AllowsFeatureAsync(db, "sacha", SiteFeatures.AllTheMons));
+            Assert.False(await MenuRightsService.AllowsFeatureAsync(db, null, SiteFeatures.AllTheMons)); // visiteurs : leur propre case
+        }
+    }
+
+    [Fact]
+    public async Task Save_KeepsOnlyKnownFeatures()
+    {
+        MakeAdmin("ondine");
+
+        await Rights.SaveAsync("ondine", MenuRights.AllOpen with
+        {
+            FeaturesForPlayers = new HashSet<string> { SiteFeatures.AllTheMons, "inconnue" },
+            FeaturesForVisitors = new HashSet<string> { "inconnue" },
+        });
+
+        var saved = await Rights.CurrentAsync();
+        Assert.Equal([SiteFeatures.AllTheMons], saved.FeaturesForPlayers);
+        Assert.Empty(saved.FeaturesForVisitors);
     }
 
     // --- Pages fermées ---
@@ -273,6 +340,9 @@ public sealed class MenuRightsTests : PageTestContext
     private static AngleSharp.Dom.IElement Box(IRenderedComponent<AccessRights> cut, string column, string key) =>
         cut.Find($"#droit-{column}-{key}");
 
+    private static AngleSharp.Dom.IElement FeatureBox(IRenderedComponent<AccessRights> cut, string column) =>
+        cut.Find($"#fonction-{column}-{SiteFeatures.AllTheMons}");
+
     private static AngleSharp.Dom.IElement SaveButton(IRenderedComponent<AccessRights> cut) =>
         cut.FindAll("button").First(b => b.TextContent.Trim() == "Enregistrer");
 
@@ -285,11 +355,12 @@ public sealed class MenuRightsTests : PageTestContext
         SignInAdmin();
         var cut = RightsPage();
 
-        Assert.Equal(SiteMenus.Sections.Select(s => s.Key), cut.FindAll("table.droits").Select(t => t.GetAttribute("data-section")));
+        // Les menus, puis les fonctionnalités
+        Assert.Equal([.. SiteMenus.Sections.Select(s => s.Key), "fonctionnalites"], cut.FindAll("table.droits").Select(t => t.GetAttribute("data-section")));
         var games = cut.Find("table[data-section=mini-jeux]");
         Assert.Equal(["Mini-jeux", "Échecs", "Cache-cache"], games.QuerySelectorAll("tbody td:first-child").Select(th => th.TextContent.Trim()));
         Assert.Equal(["Menu", "Joueurs", "Visiteurs"], games.QuerySelectorAll("thead th").Select(th => th.TextContent.Trim()));
-        Assert.All(cut.FindAll("input[type=checkbox]"), box => Assert.True(box.HasAttribute("checked")));
+        Assert.All(cut.FindAll("input[id^=droit-]"), box => Assert.True(box.HasAttribute("checked"))); // menus : tout ouvert
         Assert.True(SaveButton(cut).HasAttribute("disabled")); // rien à enregistrer
     }
 
@@ -365,5 +436,38 @@ public sealed class MenuRightsTests : PageTestContext
 
         cut.WaitForAssertion(() => Assert.Contains(AdminService.NotAdminMessage, cut.Find(".alert-danger").TextContent));
         Assert.True((await Rights.CurrentAsync()).Allows(MenuAudience.Players, "parc"));
+    }
+
+    [Fact]
+    public async Task Page_AllTheMons_ClosedAtFirst_OpenedWithTheButton()
+    {
+        SignInAdmin();
+        var cut = RightsPage();
+
+        var row = cut.Find("tr[data-fonction=all-the-mons]");
+        Assert.Contains("All the Mons", row.TextContent);
+        Assert.Contains("Mondes Minecraft", row.TextContent);
+        Assert.False(FeatureBox(cut, "joueurs").HasAttribute("checked"));
+        Assert.False(FeatureBox(cut, "visiteurs").HasAttribute("checked"));
+
+        FeatureBox(cut, "joueurs").Change(true);
+
+        Assert.Contains("Modifications non enregistrées.", cut.Markup);
+        Assert.False((await Rights.CurrentAsync()).HasFeature(MenuAudience.Players, SiteFeatures.AllTheMons)); // pas encore appliqué
+        SaveButton(cut).Click();
+
+        cut.WaitForAssertion(() => Assert.Contains(MenuRightsService.SavedMessage, cut.Markup));
+        var saved = await Rights.CurrentAsync();
+        Assert.True(saved.HasFeature(MenuAudience.Players, SiteFeatures.AllTheMons));
+        Assert.False(saved.HasFeature(MenuAudience.Visitors, SiteFeatures.AllTheMons));
+        Assert.True(FeatureBox(cut, "joueurs").HasAttribute("checked"));
+
+        // « Annuler » revient à ce qui est enregistré
+        FeatureBox(cut, "joueurs").Change(false);
+        FeatureBox(cut, "visiteurs").Change(true);
+        CancelButton(cut).Click();
+        Assert.True(FeatureBox(cut, "joueurs").HasAttribute("checked"));
+        Assert.False(FeatureBox(cut, "visiteurs").HasAttribute("checked"));
+        Assert.DoesNotContain("Modifications non enregistrées.", cut.Markup);
     }
 }

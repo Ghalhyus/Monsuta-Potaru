@@ -12,6 +12,7 @@
 @inject MiniGameService MiniGameStore
 @inject PlayerService Players
 @inject NavigationManager Navigation
+@inject MenuRightsService RightsStore
 
 <PageTitle>@(player is null ? "Statistiques" : $"Statistiques de {player.Pseudo}")</PageTitle>
 
@@ -337,6 +338,15 @@ else
     private BattleRecordStats? battles;
     private MiniGameOverview? miniGames;
 
+    /// <summary>Onglet « Défis » : living dex, rubans et complétions ; All the Mons seulement pour qui y a accès.</summary>
+    private async Task LoadChallenges(string shown)
+    {
+        var allTheMons = await RightsStore.AllowsAllTheMonsAsync((await AuthState).User);
+        livingDex ??= await Stats.LivingDexAsync(shown, allTheMons);
+        ribbons ??= await Stats.RibbonsAsync(shown);
+        completions ??= await Stats.CompletionsAsync(shown, allTheMons);
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         tab = TabFromSlug(TabFromQuery);
@@ -373,9 +383,7 @@ else
                 money ??= await Stats.MoneyAsync(userId);
                 break;
             case StatsTab.Challenges:
-                livingDex ??= await Stats.LivingDexAsync(userId);
-                ribbons ??= await Stats.RibbonsAsync(userId);
-                completions ??= await Stats.CompletionsAsync(userId);
+                await LoadChallenges(userId);
                 break;
             case StatsTab.MiniGames:
                 miniGames ??= await MiniGameStore.StatsAsync(userId);

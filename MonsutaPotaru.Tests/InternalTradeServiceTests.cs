@@ -87,6 +87,7 @@ public sealed class InternalTradeServiceTests : IDisposable
     [Fact]
     public async Task InternalSaves_LeaveMinecraftWorldsOut()
     {
+        _db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : le monde serait refusé
         var b2 = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [25]));
         var b2Bis = await Store("sacha", "b2-bis.sav", TradeServiceTests.Bw2("Regis", 2, [133]));
         await Store("sacha", "Kantalia.zip", CobblemonTests.World());

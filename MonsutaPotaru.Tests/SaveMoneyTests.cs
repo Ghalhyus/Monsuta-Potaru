@@ -64,6 +64,7 @@ public sealed class SaveMoneyTests : IDisposable
     [Fact]
     public async Task FillMoneyAsync_FillsTheSavesStoredBeforeTheColumns_ButNotTheWorlds()
     {
+        _db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : le monde serait refusé
         var b2 = new SAV5B2W2 { OT = "Ludo", TID16 = 1, SID16 = 2, PlayedHours = 3, Money = 4_200 };
         b2.BattleSubway.BP = 17;
         Assert.True((await _db.StoredSaves().AddAsync("sacha", "b2.sav", b2.Write().ToArray())).Ok);

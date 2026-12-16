@@ -56,11 +56,13 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
         if (user is null)
             return false;
 
+        // Les mondes Minecraft ne sont cités que dans l'export d'un compte qui en a (All the Mons caché aux autres).
+        var hasWorld = await db.StoredSaves.AnyAsync(s => s.OwnerId == userId && s.IdentityKey.StartsWith(CobblemonSave.IdentityPrefix), cancel);
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
         {
             var account = new JsonObject
             {
-                ["Export"] = About(),
+                ["Export"] = About(hasWorld),
                 ["Compte"] = Node(await AccountAsync(db, user, cancel)),
                 ["Actions des administrateurs sur ce compte"] = Node(await ModerationAsync(db, userId, cancel)),
                 ["Stockage interne"] = await StorageAsync(db, zip, userId, cancel),
@@ -87,13 +89,14 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
 
     // ---------- Compte ----------
 
-    private JsonObject About() => new()
+    private JsonObject About(bool hasWorld) => new()
     {
         ["Site"] = "Monsuta Potaru",
         ["Date"] = Date(time.GetUtcNow().UtcDateTime),
         ["Contenu"] = "Tout ce que ton compte garde. Les Pokémon du stockage interne, de la GTS et des rubans suivis sont dans « "
                       + PokemonFolder + " » et « " + RibbonsFolder + " » (fichiers à ouvrir avec PKHeX) ; tes sauvegardes stockées sont dans « "
-                      + SavesFolder + " », telles que « Télécharger » les donne (pour un monde Minecraft : le dossier pokemon). "
+                      + SavesFolder + " », telles que « Télécharger » les donne"
+                      + (hasWorld ? " (pour un monde Minecraft : le dossier pokemon)" : "") + ". "
                       + "Les dates sont à l'heure de Paris.",
         ["Copies de sécurité"] = "Le serveur garde aussi jusqu'à " + BankService.KeptBackups + " anciennes versions de chaque sauvegarde "
                                  + "(avant et après chaque changement fait par le site). Elles ne sont pas dans cet export ; leur nombre est indiqué "

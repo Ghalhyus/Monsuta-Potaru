@@ -2,6 +2,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using MonsutaPotaru.Components.Layout;
 using MonsutaPotaru.Components.Pages;
+using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
 
 namespace MonsutaPotaru.Tests;
@@ -24,8 +25,9 @@ public sealed class CreditsPageTests : PageTestContext
 
         Assert.Equal(["Pokémon", "Images et sons", "Outils"], cut.FindAll(".block-title").Select(t => t.TextContent.Trim()));
         var rows = cut.FindAll(".credits-table tbody tr");
-        Assert.Equal(Credits.Groups.Sum(g => g.Credits.Count), rows.Count);
-        foreach (var (row, credit) in rows.Zip(Credits.Groups.SelectMany(g => g.Credits)))
+        var shown = Credits.Groups.SelectMany(g => g.Credits).Where(c => !c.AllTheMons).ToList(); // All the Mons : fermé
+        Assert.Equal(shown.Count, rows.Count);
+        foreach (var (row, credit) in rows.Zip(shown))
         {
             var cells = row.QuerySelectorAll("td");
             var link = cells[0].QuerySelector("a")!;
@@ -44,6 +46,32 @@ public sealed class CreditsPageTests : PageTestContext
         Assert.Contains("CC BY-NC 4.0", spriteCollab.TextContent);
         Assert.Equal("images/donjon/credits.txt", spriteCollab.QuerySelectorAll("a")[1].GetAttribute("href"));
         Assert.Equal("Auteurs de chaque sprite", spriteCollab.QuerySelectorAll("a")[1].TextContent);
+    }
+
+    /// <summary>Cobblemon et All the Mons : seulement pour qui a All the Mons (« Gestion des droits »).</summary>
+    [Fact]
+    public void Credits_AllTheMons_OnlyForThoseWhoHaveIt()
+    {
+        string[] lines = ["Cobblemon", "All the Mons"];
+        Assert.Equal(lines, Credits.Groups.SelectMany(g => g.Credits).Where(c => c.AllTheMons).Select(c => c.Name));
+
+        string Names(IRenderedComponent<Credits> page) => string.Join("|", page.FindAll(".credits-table tbody td:first-child a").Select(a => a.TextContent));
+
+        MakeAdmin("ondine");
+        SignIn("ondine", SiteRoles.Admin);
+        Assert.All(lines, name => Assert.Contains(name, Names(Render<Credits>())));
+        Assert.All(lines, name => Assert.DoesNotContain(name, Names(RenderAs<Credits>("sacha")))); // un joueur
+    }
+
+    [Fact]
+    public void Credits_AllTheMonsOpened_ShowItsLines_EvenToVisitors()
+    {
+        Db.OpenAllTheMons();
+
+        var cut = RenderAnonymous<Credits>();
+
+        Assert.Equal(Credits.Groups.Sum(g => g.Credits.Count), cut.FindAll(".credits-table tbody tr").Count);
+        Assert.Contains("Images des Pokémon de Minecraft", cut.Markup);
     }
 
     /// <summary>Hors du catalogue des menus : « Gestion des droits » ne peut pas la fermer, même tout fermé.</summary>

@@ -28,7 +28,7 @@ connecteur dans la session, demander à l'utilisateur de le brancher.
 
 | Sujet | Fiche |
 |---|---|
-| Comptes, connexion, rôles, thèmes, pages du compte, mails du compte (Gmail : confirmation de l'adresse, mot de passe oublié, changement d'adresse), aides du site (toutes derrière un « ? »), tris par défaut (« Préférences »), menus (catalogue `SiteMenus`) et « Gestion des droits » (menus ouverts aux joueurs et aux visiteurs, pages fermées) | `docs/claude/comptes.md` |
+| Comptes, connexion, rôles, thèmes, pages du compte, mails du compte (Gmail : confirmation de l'adresse, mot de passe oublié, changement d'adresse), aides du site (toutes derrière un « ? »), tris par défaut (« Préférences »), menus (catalogue `SiteMenus`) et « Gestion des droits » (menus ouverts aux joueurs et aux visiteurs, pages fermées, fonctionnalités fermées par défaut comme All the Mons) | `docs/claude/comptes.md` |
 | Multijoueurs : pages des joueurs, visibilité, amis, échanges (entre amis et « Échange interne », Time Capsule), GTS, valeurs trafiquées | `docs/claude/multijoueurs.md` |
 | Combats (Showdown) | `docs/claude/combats.md` |
 | Échecs Pokémon (Mini-jeux) : règles des types, tour bonus, pion au bout, partie en direct, plateau Phaser en pixel art, équilibrage des équipes (onglet « Échecs » de l'administration), brouillons d'équipes (onglet « Brouillons d'échecs ») | `docs/claude/echecs.md` |
@@ -45,7 +45,7 @@ connecteur dans la session, demander à l'utilisateur de le brancher.
 | Pièges de PKHeX (octets, sauvegardes vides) | `docs/claude/pkhex.md` |
 | Ma collection : colonnes remplies au démarrage, doublons, PID des Pokémon de test ; fiche d'un Pokémon (onglets Générale, Statistiques, Rubans) ; « Transfert » (ex-« Dépôt / Retrait ») : sauvegardes stockées seulement (liste où l'on écrit, écriture sur le serveur), Pokémon incompatibles grisés, transfert entre générations (2G → 3G à 9G par le site seul ; 3G à 8G vers les plus récentes, comme le Parc des Amis, Pokémon Bank ou HOME) ; groupes du stockage interne (« Mes groupes ») | `docs/claude/collection.md` |
 | Tester dans le navigateur : instance de test, compte, envoi d'un `.sav`, deux comptes, anti-copie | `docs/claude/navigateur.md` |
-| Minecraft (All the Mons, Cobblemon) : format NBT, zip ou dossier du monde (envoi filtré), mondes stockés, mondes séparés | `docs/claude/minecraft.md` |
+| Minecraft (All the Mons, Cobblemon) : format NBT, zip ou dossier du monde (envoi filtré), mondes stockés, mondes séparés, fermé par défaut (« Gestion des droits ») | `docs/claude/minecraft.md` |
 | CI/CD : workflows, SonarCloud, déploiement | `docs/claude/ci-cd.md` |
 | Qualité des tests : score CRAP, test de mutation (Stryker), file d'attente des fichiers à passer | `docs/qualite-tests.md` (le suivi) ; outils et pièges : `docs/claude/ci-cd.md`, « Qualité des tests » ; déroulé d'une séance : skill `qualite-tests` (`.claude/skills/`) |
 | Sécurité : règles CA de sécurité, NuGet Audit, `npm audit`, ZAP, audit du code par un plugin ; en-têtes et CSP du site | `docs/claude/securite.md` |

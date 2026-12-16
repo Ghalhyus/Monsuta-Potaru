@@ -15,6 +15,7 @@
 @inject PokemonInfo Info
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
+@inject MenuRightsService RightsStore
 
 <PageTitle>Transfert</PageTitle>
 
@@ -180,6 +181,7 @@
 
     private string userId = "";
     private string userName = ""; // pseudo : dresseur affiché des Pokémon du joueur Minecraft
+    private bool allTheMons; // All the Mons ouvert au compte : les mondes Minecraft sont cités quand il n'a rien de stocké
     private List<BankPokemon> bankEntries = [];
     private List<StorageGroupInfo> groups = []; // groupes du stockage interne
     private int? groupId; // groupe affiché, où vont les dépôts (null : « Stockage interne »)
@@ -213,6 +215,7 @@
         var user = (await AuthState).User;
         userId = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
         userName = user.Identity?.Name ?? "";
+        allTheMons = await RightsStore.AllowsAllTheMonsAsync(user);
         await LoadBank();
         usage = await BankStore.GetUsageAsync(userId);
         saves = await StoredSaves.ListAsync(userId);
@@ -418,7 +421,7 @@
         {
             <p class="text-muted">Tu n'as aucune sauvegarde stockée.</p>
             <p class="text-muted">
-                Ajoute ta sauvegarde de jeu, ou ton monde Minecraft, dans <a href="sauvegardes">Mes sauvegardes</a>.
+                Ajoute ta sauvegarde de jeu@(allTheMons ? ", ou ton monde Minecraft," : "") dans <a href="sauvegardes">Mes sauvegardes</a>.
             </p>
             return;
         }

@@ -16,6 +16,7 @@
 @inject IJSRuntime JS
 @inject PlayerService Players
 @inject PreferencesService Preferences
+@inject MenuRightsService RightsStore
 
 <PageTitle>@PageName</PageTitle>
 
@@ -215,6 +216,7 @@ else
     private PlayerProfile? player; // joueur consulté, si sa collection est publique
     private bool playerChecked;
     private string? viewerId; // compte qui regarde
+    private bool allTheMons; // All the Mons ouvert à qui regarde : sinon, ni Pokémon de Minecraft ni monde
 
     /// <summary>
     /// Visiteur : la collection lui est-elle encore visible ? Revérifié avant chaque lecture (liste, défilement, fiche) : le
@@ -296,7 +298,7 @@ else
     private BankPokemon? selected;
     private PokemonView? selectedView;
 
-    private CollectionFilter Filter => SourceFilter with { Criteria = criteria };
+    private CollectionFilter Filter => SourceFilter with { Criteria = criteria, HideMinecraft = !allTheMons };
 
     /// <summary>Origine choisie : le stockage interne, une sauvegarde, ou tout.</summary>
     private CollectionFilter SourceFilter
@@ -331,6 +333,7 @@ else
         // Le tri par défaut est celui du joueur connecté, même sur la collection d'un autre : sa façon de lire une liste.
         viewerId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier);
         defaultSort = (await Preferences.SortsAsync(viewerId)).Collection;
+        allTheMons = await RightsStore.AllowsAllTheMonsAsync((await AuthState).User);
         if (Visitor)
         {
             player = await Players.FindAsync(viewerId, Pseudo, PublicPages.Collection);
@@ -341,7 +344,7 @@ else
         }
         else
             userId = viewerId ?? "";
-        saves = await Saves.ListAsync(userId);
+        saves = [.. (await Saves.ListAsync(userId)).Where(s => allTheMons || !s.IsMinecraft)];
         storageGroups = await Groups.ListAsync(userId);
         usage = await BankStore.GetUsageAsync(userId);
         abilities = await BankStore.ListAbilitiesAsync(userId);
@@ -600,7 +603,7 @@ else
         if (!await StillVisibleAsync())
             return;
         var entry = await BankStore.GetAsync(userId, item.Id);
-        if (entry is null || BankService.Describe(Info, entry) is not { } view) return;
+        if (entry is null || (!allTheMons && BankService.IsCobblemon(entry)) || BankService.Describe(Info, entry) is not { } view) return;
         selected = entry;
         selectedView = view;
     }

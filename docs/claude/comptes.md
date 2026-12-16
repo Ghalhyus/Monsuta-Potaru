@@ -183,6 +183,15 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   Noms des menus en `<td>` (pas `<th>`) : Ardoise n'ôte la bordure que sous les `td` de la dernière ligne.
   Tableau directement dans un `Block Flush` : la règle d'Ardoise retire le cadre par `border-width: 0`, pas `border: 0`
   (qui remettait la couleur du cadre à celle du texte, héritée par les cellules : lignes noires entre les rangées).
+- **Fonctionnalités** (2026-12-16) : bloc « Fonctionnalités » après les menus (`table.droits[data-section=fonctionnalites]`,
+  cases `#fonction-joueurs-<clé>` / `#fonction-visiteurs-<clé>`), catalogue `SiteFeatures.All` (clé, nom, ce qu'elle
+  couvre). `MenuRights.FeaturesForPlayers` / `FeaturesForVisitors` : les fonctionnalités **ouvertes** (JSON
+  `fonctionsJoueurs`, `fonctionsVisiteurs` ; absentes, inconnues ou JSON illisible : fermées) ; `HasFeature` (toujours
+  vrai pour les administrateurs). Pages : `MenuRightsService.AllowsAllTheMonsAsync(user)` (audience lue dans le cookie,
+  comme les menus). Services : `MenuRightsService.AllowsFeatureAsync(db, userId, clé)`, relu en base (rôle
+  d'administrateur non suspendu, puis la case des joueurs ; `userId` null : celle des visiteurs). Tests :
+  `TestDatabase.OpenAllTheMons()` ouvre All the Mons aux joueurs et aux visiteurs (à appeler avant la première lecture
+  des droits par une page).
 - Tests : `MenuRightsTests`, `SiteMenusTests` (menus), `SiteTests.ClosedMenus_CloseTheirPages_AndThe3dsApi` (remet tout
   ouvert et retire ses administrateurs : la classe partage le site). Dans `PageTestContext.SignIn`, `SetRoles` passe avant
   `SetClaims` (sinon l'identifiant du compte disparaissait) ; se connecter **avant** de lire un service (bUnit refuse
@@ -552,4 +561,7 @@ ce qui suit, sauf les trois derniers points et le journal), « Échecs » (`?ong
   page qui demande un compte envoie toujours à la connexion) ; Échecs et Cache-cache cachés se ferment aussi pour eux, et
   la connexion ne propose plus de les rejoindre. Accueil, Administration et le menu du compte restent ouverts. Gardé en
   base (`SiteSettings`, clé `MenuRights`, en JSON : seuls les refus ; rien = tout ouvert) ; chaque enregistrement
-  revérifie le rôle.
+  revérifie le rôle. En dernier, le bloc **Fonctionnalités** (`Services/SiteFeatures.cs`) : à l'inverse des menus,
+  **fermées tant qu'elles ne sont pas cochées** (seuls les accords sont gardés), toujours ouvertes aux administrateurs.
+  Une seule pour l'instant, **All the Mons** (2026-12-16) : fermée, rien n'en paraît (`docs/claude/minecraft.md`,
+  « Fermé par défaut »).

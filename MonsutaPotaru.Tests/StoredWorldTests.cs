@@ -15,7 +15,11 @@ public sealed class StoredWorldTests : IDisposable
     private readonly TestDatabase _db = new("sacha", "ondine");
     private readonly StoredSaveService _saves;
 
-    public StoredWorldTests() => _saves = _db.StoredSaves();
+    public StoredWorldTests()
+    {
+        _db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : les mondes seraient refusés
+        _saves = _db.StoredSaves();
+    }
 
     public void Dispose() => _db.Dispose();
 

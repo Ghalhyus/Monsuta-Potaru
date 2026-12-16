@@ -78,10 +78,13 @@ public sealed class StatisticsService(IDbContextFactory<ApplicationDbContext> db
         return new(owned, spent);
     }
 
-    /// <summary>Living dex normaux (globaux compris) et chromatiques (des jeux et global), à part.</summary>
-    public async Task<(LivingDexStats Normal, LivingDexStats Shiny)> LivingDexAsync(string userId)
+    /// <summary>
+    /// Living dex normaux (globaux compris) et chromatiques (des jeux et global), à part ; sans celui d'All the Mons pour
+    /// qui ne l'a pas (<paramref name="allTheMons"/> faux : « Gestion des droits »).
+    /// </summary>
+    public async Task<(LivingDexStats Normal, LivingDexStats Shiny)> LivingDexAsync(string userId, bool allTheMons = true)
     {
-        var progress = await livingDexes.ProgressAsync(userId);
+        var progress = (await livingDexes.ProgressAsync(userId)).Where(p => allTheMons || !AllTheMonsLivingDex.Is(p.Game.Game)).ToList();
         return (Summarize(progress.Where(p => !p.Game.Shiny).ToList()), Summarize(progress.Where(p => p.Game.Shiny).ToList()));
     }
 
@@ -92,11 +95,14 @@ public sealed class StatisticsService(IDbContextFactory<ApplicationDbContext> db
         return Summarize(trackers);
     }
 
-    /// <summary>Complétions du joueur : moyenne générale et moyenne de chaque section.</summary>
-    public async Task<CompletionStats> CompletionsAsync(string userId)
+    /// <summary>
+    /// Complétions du joueur : moyenne générale et moyenne de chaque section ; sans celle d'All the Mons (ni ses quêtes et
+    /// succès) pour qui ne l'a pas (<paramref name="allTheMons"/> faux : « Gestion des droits »).
+    /// </summary>
+    public async Task<CompletionStats> CompletionsAsync(string userId, bool allTheMons = true)
     {
         var list = await completions.ListAsync(userId);
-        return Summarize([.. list.Select(c => c.Progress)]);
+        return Summarize([.. list.Where(c => allTheMons || !AllTheMonsLivingDex.Is(c.Game.Game)).Select(c => c.Progress)]);
     }
 
     /// <summary>Moyennes d'un groupe de living dex, chacun dans les modes qu'il a.</summary>

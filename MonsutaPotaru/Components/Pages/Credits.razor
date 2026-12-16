@@ -1,10 +1,12 @@
 @page "/credits"
+@inject MonsutaPotaru.Services.MenuRightsService RightsStore
 
 @* Crédits, ouverts à tous (visiteurs compris) : hors du catalogue SiteMenus, donc jamais fermés par « Gestion des droits »
    (comme l'accueil) ; lien dans le bas de page (Layout/SiteFooter.razor). Seulement ce que le joueur voit ou utilise :
    avertissement de site de fans, images et sons, outils. La liste complète (données de la complétion, bibliothèques)
    reste dans la section « Crédits » du README. SpriteCollab (CC BY-NC 4.0) et Cute Fantasy (Kenmi) demandent d'être
-   cités ; les auteurs des sprites sont dans images/donjon/credits.txt (écrit par outils/images.py). *@
+   cités ; les auteurs des sprites sont dans images/donjon/credits.txt (écrit par outils/images.py). Cobblemon et All the
+   Mons seulement pour qui a All the Mons (« Gestion des droits ») : rien n'en paraît sinon. *@
 
 <PageTitle>Crédits</PageTitle>
 
@@ -30,7 +32,7 @@
                 <tr><th scope="col">Ressource</th><th scope="col">Utilisée pour</th><th scope="col">Licence</th></tr>
             </thead>
             <tbody>
-                @foreach (var credit in group.Credits)
+                @foreach (var credit in group.Credits.Where(c => allTheMons || !c.AllTheMons))
                 {
                     @Row(credit)
                 }
@@ -42,7 +44,16 @@
 @code {
     /// <summary>Une ressource reprise d'un autre projet : son nom (lien), son auteur, son usage et sa licence.</summary>
     /// <param name="Extra">Lien en plus, sous l'usage (les auteurs des sprites de SpriteCollab), ou null.</param>
-    public sealed record Credit(string Name, string Url, string? Author, string Usage, string License, (string Label, string Url)? Extra = null);
+    /// <param name="AllTheMons">Ressource d'All the Mons : cachée à qui ne l'a pas.</param>
+    public sealed record Credit(string Name, string Url, string? Author, string Usage, string License, (string Label, string Url)? Extra = null,
+        bool AllTheMons = false);
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private bool allTheMons;
+
+    protected override async Task OnInitializedAsync() =>
+        allTheMons = await RightsStore.AllowsAllTheMonsAsync(AuthState is null ? null : (await AuthState).User);
 
     public sealed record CreditGroup(string Title, IReadOnlyList<Credit> Credits);
 
@@ -65,9 +76,9 @@
             new("Cute Fantasy RPG", "https://kenmi-art.itch.io/cute-fantasy-rpg", "Kenmi",
                 "Tuiles des cartes du Parc et du Cache-cache", "Pack acheté ; ni revente ni redistribution"),
             new("Cobblemon", "https://gitlab.com/cable-mc/cobblemon", null,
-                "Images des Pokémon de Minecraft", "MPL-2.0 ; modèles CC BY-NC 3.0"),
+                "Images des Pokémon de Minecraft", "MPL-2.0 ; modèles CC BY-NC 3.0", AllTheMons: true),
             new("All the Mons", "https://www.curseforge.com/minecraft/modpacks/all-the-mons", null,
-                "Logo, espèces et formes propres au modpack", "Tous droits réservés ; usage de fan"),
+                "Logo, espèces et formes propres au modpack", "Tous droits réservés ; usage de fan", AllTheMons: true),
             new("Bulbagarden Archives", "https://archives.bulbagarden.net", null,
                 "Jaquettes des jeux des living dex", "© Nintendo ; usage de fan"),
             new("Bootstrap Icons", "https://icons.getbootstrap.com", null,

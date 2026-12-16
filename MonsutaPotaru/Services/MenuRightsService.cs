@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -16,11 +17,27 @@ public enum MenuAudience
 /// <summary>
 /// Droits des menus (« Gestion des droits ») : les menus fermés aux joueurs (comptes Standard) et ceux cachés aux visiteurs
 /// sans compte, par clé (<see cref="SiteMenus"/>). Seuls les refus sont gardés : un menu ajouté au site est ouvert à tous.
-/// Un menu principal fermé ferme ses pages, sans changer leur propre réglage.
+/// Un menu principal fermé ferme ses pages, sans changer leur propre réglage. Les fonctionnalités (<see cref="SiteFeatures"/>)
+/// font l'inverse : seules celles ouvertes sont gardées, une fonctionnalité est fermée tant qu'on ne l'a pas cochée.
 /// </summary>
 public sealed record MenuRights(IReadOnlySet<string> ClosedToPlayers, IReadOnlySet<string> HiddenFromVisitors)
 {
+    /// <summary>Menus tous ouverts, fonctionnalités toutes fermées (rien d'enregistré).</summary>
     public static readonly MenuRights AllOpen = new(new HashSet<string>(), new HashSet<string>());
+
+    /// <summary>Fonctionnalités ouvertes aux joueurs (comptes Standard).</summary>
+    public IReadOnlySet<string> FeaturesForPlayers { get; init; } = FrozenSet<string>.Empty;
+
+    /// <summary>Fonctionnalités ouvertes aux visiteurs sans compte (ce qu'ils voient chez un joueur).</summary>
+    public IReadOnlySet<string> FeaturesForVisitors { get; init; } = FrozenSet<string>.Empty;
+
+    /// <summary>Cette fonctionnalité est ouverte à ce public (toujours aux administrateurs).</summary>
+    public bool HasFeature(MenuAudience audience, string feature) => audience switch
+    {
+        MenuAudience.Players => FeaturesForPlayers.Contains(feature),
+        MenuAudience.Visitors => FeaturesForVisitors.Contains(feature),
+        _ => true,
+    };
 
     /// <summary>Le réglage propre de ce menu (principal ou page), sans regarder son menu principal.</summary>
     public bool IsChecked(MenuAudience audience, string key) => audience switch
@@ -74,6 +91,24 @@ public sealed class MenuRightsService(IDbContextFactory<ApplicationDbContext> db
     /// <summary>Les droits viennent de changer (enregistrés depuis « Gestion des droits »).</summary>
     public event Action? Changed;
 
+    /// <summary>All the Mons est ouvert à ce compte (d'après son cookie, comme les menus) : sinon, rien n'en paraît.</summary>
+    public async Task<bool> AllowsAllTheMonsAsync(ClaimsPrincipal? user) =>
+        (await CurrentAsync()).HasFeature(MenuRights.AudienceOf(user), SiteFeatures.AllTheMons);
+
+    /// <summary>
+    /// Ce compte a cette fonctionnalité, relu en base (pour les services, qui ne croient pas le navigateur) :
+    /// administrateur (pas suspendu), ou fonctionnalité ouverte aux joueurs ; <paramref name="userId"/> null : un visiteur
+    /// sans compte (fonctionnalité ouverte aux visiteurs).
+    /// </summary>
+    internal static async Task<bool> AllowsFeatureAsync(ApplicationDbContext db, string? userId, string feature)
+    {
+        if (userId is not null && await AdminService.IsAdminAsync(db, userId))
+            return true;
+        var json = await db.SiteSettings.Where(s => s.Key == SettingKey).Select(s => s.Value).FirstOrDefaultAsync();
+        var rights = Parse(json);
+        return userId is null ? rights.FeaturesForVisitors.Contains(feature) : rights.FeaturesForPlayers.Contains(feature);
+    }
+
     /// <summary>Droits en vigueur (lus en base la première fois).</summary>
     public async Task<MenuRights> CurrentAsync()
     {
@@ -103,7 +138,11 @@ public sealed class MenuRightsService(IDbContextFactory<ApplicationDbContext> db
         if (!await AdminService.IsAdminAsync(db, callerId))
             return new(false, AdminService.NotAdminMessage);
 
-        var clean = new MenuRights(Known(rights.ClosedToPlayers), Known(rights.HiddenFromVisitors));
+        var clean = new MenuRights(Known(rights.ClosedToPlayers), Known(rights.HiddenFromVisitors))
+        {
+            FeaturesForPlayers = KnownFeatures(rights.FeaturesForPlayers),
+            FeaturesForVisitors = KnownFeatures(rights.FeaturesForVisitors),
+        };
         var setting = await db.SiteSettings.FirstOrDefaultAsync(s => s.Key == SettingKey);
         if (setting is null)
         {
@@ -128,15 +167,19 @@ public sealed class MenuRightsService(IDbContextFactory<ApplicationDbContext> db
 
     private static HashSet<string> Known(IEnumerable<string> keys) => keys.Where(SiteMenus.AllKeys.Contains).ToHashSet();
 
-    /// <summary>Forme gardée en base : les clés fermées, triées.</summary>
-    private sealed record Stored(List<string>? Joueurs, List<string>? Visiteurs);
+    private static HashSet<string> KnownFeatures(IEnumerable<string> keys) => keys.Where(SiteFeatures.IsKnown).ToHashSet();
+
+    /// <summary>Forme gardée en base : les menus fermés et les fonctionnalités ouvertes, triés.</summary>
+    private sealed record Stored(List<string>? Joueurs, List<string>? Visiteurs,
+        List<string>? FonctionsJoueurs = null, List<string>? FonctionsVisiteurs = null);
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     internal static string Serialize(MenuRights rights) =>
-        JsonSerializer.Serialize(new Stored([.. rights.ClosedToPlayers.Order()], [.. rights.HiddenFromVisitors.Order()]), Json);
+        JsonSerializer.Serialize(new Stored([.. rights.ClosedToPlayers.Order()], [.. rights.HiddenFromVisitors.Order()],
+            [.. rights.FeaturesForPlayers.Order()], [.. rights.FeaturesForVisitors.Order()]), Json);
 
-    /// <summary>Droits lus en base ; absents ou illisibles : tout ouvert.</summary>
+    /// <summary>Droits lus en base ; absents ou illisibles : menus tout ouverts, fonctionnalités toutes fermées.</summary>
     internal static MenuRights Parse(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
@@ -144,7 +187,11 @@ public sealed class MenuRightsService(IDbContextFactory<ApplicationDbContext> db
         try
         {
             var stored = JsonSerializer.Deserialize<Stored>(json, Json);
-            return new(Known(stored?.Joueurs ?? []), Known(stored?.Visiteurs ?? []));
+            return new(Known(stored?.Joueurs ?? []), Known(stored?.Visiteurs ?? []))
+            {
+                FeaturesForPlayers = KnownFeatures(stored?.FonctionsJoueurs ?? []),
+                FeaturesForVisitors = KnownFeatures(stored?.FonctionsVisiteurs ?? []),
+            };
         }
         catch (JsonException)
         {

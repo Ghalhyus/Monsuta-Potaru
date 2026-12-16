@@ -12,6 +12,8 @@ namespace MonsutaPotaru.Tests;
 /// </summary>
 public sealed class StoredWorldPageTests : PageTestContext
 {
+    public StoredWorldPageTests() => Db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : ni bouton ni monde
+
     private static Task Receive<T>(IRenderedComponent<T> cut, int picker, byte[] payload, string folder = "Kantalia")
         where T : class, Microsoft.AspNetCore.Components.IComponent =>
         cut.InvokeAsync(() => cut.FindComponents<WorldFolderPicker>()[picker].Instance.ReceiveAsync(folder, payload));

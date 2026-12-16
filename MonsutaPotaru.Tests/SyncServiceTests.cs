@@ -617,6 +617,7 @@ public sealed class SyncServiceTests : IDisposable
     [Fact]
     public async Task ListForDevice_LeavesOutMinecraftWorlds()
     {
+        _db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : le monde serait refusé
         var console = await Linked();
         Assert.True((await _saves.AddAsync("sacha", "Kantalia.zip", CobblemonTests.World(CobblemonTests.Mon("eevee", 1)))).Ok);
         Assert.Equal(SyncUploadStatus.Added, (await _sync.UploadAsync(console, "b2.sav", Save(box: [25]))).Status);

@@ -238,6 +238,36 @@ public sealed class HideSeekDrawTests : IDisposable
         Assert.Equal(2, (await service.PoolAsync(new HideSeekSettings(Pool: HideSeekPool.Random), Sacha, players, s => s is 1 or 2)).Count);
     }
 
+    /// <summary>
+    /// Pokémon de Minecraft : tirés seulement si tous les joueurs ont All the Mons (« Gestion des droits », fermé par
+    /// défaut ; les invités suivent la case des visiteurs), sinon certains en verraient.
+    /// </summary>
+    [Fact]
+    public async Task Pool_MinecraftPokemon_OnlyIfEveryPlayerHasAllTheMons()
+    {
+        using (var db = _db.NewContext())
+        {
+            var minecraft = Row("ondine", 133, "Évoli", "Évoli");
+            minecraft.Extension = CobblemonPokemon.Extension;
+            db.BankPokemon.AddRange(Row("ondine", 7, "Carapuce", "Carapuce"), minecraft);
+            db.UserRoles.Add(new() { UserId = "ondine", RoleId = SiteRoles.AdminId });
+            db.SaveChanges();
+        }
+        var service = new HideSeekService(_db.Factory);
+        var settings = new HideSeekSettings(Pool: HideSeekPool.AllPlayers);
+        async Task<int[]> Species(params HideSeekParty[] players) =>
+            [.. (await service.PoolAsync(settings, Ondine, players, _ => true)).Select(p => (int)p.Species).Order()];
+
+        var adminAlone = await Species(Ondine);
+        var withAPlayer = await Species(Ondine, Sacha); // Sacha, joueur, ne l'a pas
+        _db.OpenAllTheMons();
+        var opened = await Species(Ondine, Sacha, new("invite-123", "Léo (invité)"));
+
+        Assert.Equal([7, 133], adminAlone);
+        Assert.Equal([7], withAPlayer);
+        Assert.Equal([7, 133], opened);
+    }
+
     internal static BankPokemon Row(string owner, ushort species, string name, string nickname, bool egg = false)
     {
         var (type1, type2) = PokemonTraits.Types(species, 0);
