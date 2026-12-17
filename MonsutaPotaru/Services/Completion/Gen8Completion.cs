@@ -42,14 +42,17 @@ public static partial class Gen8Completion
         };
     }
 
-    /// <summary>Légendes Arceus : histoire, puis trois étapes par espèce de Hisui, puis le reste de la table.</summary>
+    /// <summary>
+    /// Légendes Arceus : histoire, puis trois étapes par espèce de Hisui (le Pokémon en texte, l'étape en précision : la
+    /// grille du Pokédex les réunit dans une case à trois pastilles), puis le reste de la table.
+    /// </summary>
     private static List<CompletionStep> HisuiSteps(CompletionFlags flags)
     {
         var steps = Gen8CompletionData.LegendsArceus.Select(r =>
             new CompletionStep(r.Section, r.Zone, r.Detail, CompletionLabels.Of(r, _ => ""), flags.State(r), r.Species, r.Form)).ToList();
         var dex = HisuiPokedex.SelectMany(n => new[] { ("D", "capturé"), ("LC", "recherche au niveau 10"), ("LP", "Parfait") }
-            .Select(task => new CompletionStep(CompletionSection.Pokedex, "Pokédex", null,
-                $"#{n:000} {CompletionLabels.French.specieslist[n]} : {task.Item2}",
+            .Select(task => new CompletionStep(CompletionSection.Pokedex, "Pokédex", task.Item2,
+                $"#{n:000} {CompletionLabels.French.specieslist[n]}",
                 flags.Test($"{task.Item1}:{n}") ? CompletionState.Done : CompletionState.Missing, (ushort)n)));
         return [.. steps.Where(s => s.Section == CompletionSection.Story), .. dex, .. steps.Where(s => s.Section != CompletionSection.Story)];
     }

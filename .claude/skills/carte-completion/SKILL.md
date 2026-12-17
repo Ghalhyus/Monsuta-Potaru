@@ -120,13 +120,28 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    agrandie (alpha compris) avec la grille des cases, et montrer l'aperçu sur l'image du jeu.
    **Let's Go** (Kanto, 2026-12-11) : un remake reprend la carte de son jeu d'origine (`Kanto with { … }`) : renommer les
    lieux d'après ses tables, refaire les pastilles dont le nom s'allonge (les théories `Maps_…` disent lesquelles), ajouter
-   ou retirer les lieux qui diffèrent (fiche, « Carte de Kanto (Let's Go …) »).
+   ou retirer les lieux qui diffèrent (fiche, « Carte de Kanto (Let's Go …) »). Même méthode pour **Diamant Étincelant /
+   Perle Scintillante** (2026-12-12, `Sinnoh with { … }`, `BdspNames`) : comparer d'abord les lieux des deux tables
+   (script Python sur les `new(CompletionSection.…, "Lieu"`) ; lieux sans objectif retirés (une route reste, grise),
+   lieux nouveaux en pastilles sur leur route, Grands Souterrains hors carte.
+   **Légendes Arceus** (Hisui, 2026-12-12) : carte du jeu de Pokébip, régions en surfaces. Sans carte des régions marquées,
+   envoyer à l'utilisateur la carte avec des **secteurs numérotés** (page HTML) et lui demander la région de chacun ;
+   limites communes recalées sur les rivières et lissées (`outils/completion_hisui_carte.py`). **Un lac doit être dans le
+   même chemin de `Land` que sa terre** (sinon tache de terre). Pour regarder un aperçu local : petit serveur
+   `http.server` par `launch.json` (le navigateur ne capture pas un fichier local).
    **Épée / Bouclier** (Galar, Isolarmure, Couronneige, 2026-12-11) : ROM Switch chiffrée, modèles pris sur Pokébip (plan de
    Galar et plan des Terres Sauvages du guide officiel, carte de l'Isolarmure) et capture de Couronneige donnée par
    l'utilisateur (`outils/completion_swsh_carte.py`). Zones ouvertes
    en **surfaces** (`Area`, `SeaArea` pour une mer, sous la terre et à moitié transparente) ; une carte bien plus haute que
    large **défile** (`Scroll`, choix de l'utilisateur). **Une image collée dans la conversation n'arrive pas sur le
    disque** : demander tout de suite le fichier (son chemin).
+   **Écarlate / Violet** (Paldea, Septentria, Terra-Dôme, 2026-12-17) : les cartes de Pokébip et de Poképédia sont
+   l'illustration officielle **en perspective** (inutilisable) : demander des **captures de la carte du jeu vue de dessus**
+   (cette fois collées dans la conversation, elles étaient sur le disque, dossier `images` de la session). Un monde
+   ouvert : zones découpées d'après des **graines** posées à la main (`outils/completion_sv_carte.py`), limites en
+   chaînes communes lissées ; brouillon (zones en couleur, villes, pastilles numérotées sur la capture) validé par
+   l'utilisateur avant le code. Les voisins de chaque lieu : « À proximité » de Pokébip, à relever pour tous les lieux
+   d'un coup (`fetch` des pages depuis le site). Les tables écrivent « nº » (U+00BA), pas « n° ».
    Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
    disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :
    `Trail(nom, …)` (bandes sans texte). Nom de carte au pluriel : `CompletionMap.Title` (« Carte des Îles Sevii »).
