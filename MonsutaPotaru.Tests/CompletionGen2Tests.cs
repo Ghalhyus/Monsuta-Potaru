@@ -139,5 +139,7 @@ public sealed class CompletionGen2Tests : IDisposable
         Assert.DoesNotContain(view.Steps, s => s.State == CompletionState.Missed);
         // Rival de la Tour Cendrée et de la Route Victoire : lus dans la scène de la carte
         Assert.Equal(5, view.Steps.Count(s => s.Label == "Rival" && s.Done));
+        // Zarbi vu mais jamais capturé : le jeu ne l'inscrit pas au Pokédex des Zarbi, aucune étape n'est faite
+        Assert.Equal(26, view.Steps.Count(s => s.Label.StartsWith("Capturer Zarbi ", StringComparison.Ordinal) && !s.Done));
     }
 }

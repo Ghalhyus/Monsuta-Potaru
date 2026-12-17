@@ -239,7 +239,8 @@ def build(d, game, places, checklist, cur):
 
 class Conds:
     """Conditions écrites avec les noms des drapeaux du jeu : E:n (drapeau), W:n:v (variable n ≥ v), B:n (badge n),
-    N (Pokédex National), D:n (Pokémon capturé), Z:n (forme n de Zarbi au Pokédex), M:espèce:forme (forme au Pokédex)."""
+    N (Pokédex National), D:n (Pokémon capturé), Z:n (forme n de Zarbi au Pokédex), ZK:n (forme n de Zarbi capturée,
+    HG / SS : liste unownCaughtOrder du Pokédex, celle que lisent les Ruines d'Alpha), M:espèce:forme (forme au Pokédex)."""
 
     def __init__(self, k, flag_number=None):
         self.k = k
@@ -461,7 +462,7 @@ def hgss_quests(c):
     q += [(RUINES_D_ALPHA, 'salle cachée', f'Ouvrir la salle cachée ({how})', c.f(f'FLAG_OPENED_ALPH_{flag}_SECRET_ROOM'), None, 0)
           for how, flag in (('Corde Sortie', 'ESCAPE_ROPE'), ('Flash', 'FLASH'), ('Pierre Eau', 'WATER_STONE'), ('Ho-Oh', 'HO_OH'))]
     q.append((RUINES_D_ALPHA, 'Centre de Recherche', 'Recevoir le Carnet Zarbi', c.f('FLAG_GOT_UNOWN_REPORT'), None, 0))
-    q += [(RUINES_D_ALPHA, None, f'Zarbi {u} au Pokédex', f'Z:{n}', 'SPECIES_UNOWN', n) for n, u in enumerate(UNOWN)]
+    q += [(RUINES_D_ALPHA, None, f'Capturer Zarbi {u}', f'ZK:{n}', 'SPECIES_UNOWN', n) for n, u in enumerate(UNOWN)]
     q.append(('Zone de Combat', None, 'Obtenir les quatre Photos des Meneurs', c.f('FLAG_GOT_ALL_FOUR_FRONTIER_PRINTS'), None, 0))
     return q
 

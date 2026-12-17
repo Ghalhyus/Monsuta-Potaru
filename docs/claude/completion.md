@@ -221,7 +221,15 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
     d'un drapeau `FLAG_HIDE_*` levé au départ (CS01 d'HG / SS) : exclus ;
   - PKHeX : une sauvegarde vierge (`new SAV4Pt()`) a des zéros au Pokédex des Zarbi (Zarbi A « vu ») et
     `SAV4.SetCaught` n'y fait rien : dans les tests, `Dex.ClearUnownForms()` et `Dex.SetCaught` ;
-  - conditions nouvelles : `B:n`, `N` (Pokédex National), `W:var:v` (variable, 0x4000 retiré), `Z:n` (Zarbi), `M:espèce:forme`.
+  - conditions nouvelles : `B:n`, `N` (Pokédex National), `W:var:v` (variable, 0x4000 retiré), `Z:n` (Zarbi vu),
+    `ZK:n` (Zarbi capturé, HG / SS), `M:espèce:forme`.
+- **Zarbi** (corrigé le 2026-12-17) : comptés **capturés** en HG / SS, comme le jeu (« Capturer Zarbi A ») ; le Pokédex
+  y garde deux listes de 28 octets (0xFF pour une place vide), formes vues (`unownSeenOrder`, la seule que lit PKHeX :
+  `Zukan4.GetUnownForm`) puis formes capturées (`unownCaughtOrder`, à `0x128` du Pokédex, `Completion.UnownCaught`),
+  celle que lisent les scripts des Ruines d'Alpha (`ScrCmd_CheckSeenAllLetterUnown`, `src/pokedex.c` de pokeheartgold).
+  Diamant / Perle / Platine n'ont que la liste des vues : « Zarbi A au Pokédex » (`Z:n`). Vérifié sur `soulsilver.sav`
+  (G et D vus, D seul capturé). En 2e génération, le Pokédex des Zarbi n'est rempli qu'à l'entrée dans l'équipe ou une
+  boîte (`UpdateUnownDex`, appelé par `move_mon.asm`) : déjà des captures (`argent.sav` : Zarbi vu, aucune étape faite).
 - **PokéAthlon** (HG / SS, 2026-11-16, choix de l'utilisateur : « tout débloquer » au musée, d'après
   [Pokébip](https://www.pokebip.com/page/jeux-video/pokemon-heartgold-soulsilver/guide-pokeathlon/salles-musee)) :
   `Services/Completion/CompletionPokeathlon.cs` (écrit à la main, pas dans la table générée), 77 étapes à la fin des quêtes,
@@ -1608,8 +1616,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   Fargas, Ranch Meumeu, pont Pépite, poupée de Copieuse… ; en 3e génération : tableaux des concours de rang Master,
   symboles de la Zone de Combat, Maîtres des capacités à usage unique, baies du Maître des Baies, et à Hoenn les
   **rubans** des 20 concours, Gagnant, Victoire et Effort ; en 4e génération :
-  concours de rang Master, 28 Zarbi, formes de Motisma, Giratina et Shaymin en Platine, puzzles et salles des Ruines
-  d'Alpha en HeartGold / SoulSilver, et les **rubans** des Super Concours Normal à Ultra (Diamant, Perle, Platine), les
+  concours de rang Master, 28 Zarbi (vus au Pokédex en Diamant / Perle / Platine, **capturés** en HG / SS comme le
+  demande le jeu ; capturés aussi en 2e génération), formes de Motisma, Giratina et Shaymin en Platine, puzzles et
+  salles des Ruines d'Alpha en HeartGold / SoulSilver, et les **rubans** des Super Concours Normal à Ultra (Diamant, Perle, Platine), les
   six Aptitude de la Tour de Combat et Effort ; un ruban compte s'il est sur un Pokémon **de la sauvegarde** (équipe ou
   boîtes : parti à la banque, l'étape redevient à faire, choix de l'utilisateur), et le **PokéAthlon** d'HG / SS (77 étapes :
   5 parcours gagnés, trophées et objets exposés des quatre salles du musée, recalculés d'après le bloc PokéAthlon de la

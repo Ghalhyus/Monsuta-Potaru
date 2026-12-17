@@ -16,6 +16,10 @@ public sealed class CompletionGen4Tests : IDisposable
     private readonly StoredSaveService _saves;
     private readonly CompletionService _completions;
 
+    /// <summary>Listes des Zarbi vus et capturés dans le Pokédex d'HG / SS (<c>unownSeenOrder</c>, <c>unownCaughtOrder</c>
+    /// de pokeheartgold).</summary>
+    private const int UnownSeenOrder = 0x10C, UnownCaughtOrder = 0x128;
+
     public CompletionGen4Tests()
     {
         _saves = _db.StoredSaves();
@@ -50,7 +54,7 @@ public sealed class CompletionGen4Tests : IDisposable
                 case "E": Assert.InRange(int.Parse(parts[1]), 1, 2911); break; // 2 912 drapeaux (PKHeX)
                 case "D": Assert.InRange(int.Parse(parts[1]), 1, 493); break;
                 case "B": Assert.InRange(int.Parse(parts[1]), 0, badges - 1); break;
-                case "Z": Assert.InRange(int.Parse(parts[1]), 0, 27); break;
+                case "Z" or "ZK": Assert.InRange(int.Parse(parts[1]), 0, 27); break;
                 case "W": Assert.InRange(int.Parse(parts[1]), 0, 287); break;
                 case "M" or "N": break;
                 default: Assert.Fail($"Condition inattendue en 4e génération : {atom}"); break;
@@ -87,11 +91,15 @@ public sealed class CompletionGen4Tests : IDisposable
         Assert.DoesNotContain(Gen4CompletionData.DiamondPearl, r => r.Species is 491 or 492);
         Assert.DoesNotContain(Gen4CompletionData.Platinum, r => r.Species == 493); // Arceus : Flûte Azur jamais distribuée
         Assert.Contains(Gen4CompletionData.HeartGoldSoulSilver, r => r.Species == 251 && r.Detail == "GS Ball");
-        // 28 Zarbi dans chaque jeu ; formes de Motisma en Platine seulement
-        Assert.All(new[] { Gen4CompletionData.DiamondPearl, Gen4CompletionData.Platinum, Gen4CompletionData.HeartGoldSoulSilver },
+        // 28 Zarbi dans chaque jeu : vus au Pokédex en Diamant / Perle / Platine, capturés en HG / SS (le jeu y garde la
+        // liste des Zarbi capturés, celle que lisent les Ruines d'Alpha) ; formes de Motisma en Platine seulement
+        Assert.All(new[] { Gen4CompletionData.DiamondPearl, Gen4CompletionData.Platinum },
             rows => Assert.Equal(28, rows.Count(r => r.Done.StartsWith("Z:", StringComparison.Ordinal))));
+        Assert.Equal(28, Gen4CompletionData.HeartGoldSoulSilver.Count(r => r.Done.StartsWith("ZK:", StringComparison.Ordinal)));
+        Assert.DoesNotContain(Gen4CompletionData.HeartGoldSoulSilver, r => r.Done.StartsWith("Z:", StringComparison.Ordinal));
         Assert.Equal(5, Gen4CompletionData.Platinum.Count(r => r.Done.StartsWith("M:479:", StringComparison.Ordinal)));
         Assert.Equal("Zarbi ? au Pokédex", Gen4CompletionData.Platinum.Single(r => r.Done == "Z:27").Label);
+        Assert.Equal("Capturer Zarbi ?", Gen4CompletionData.HeartGoldSoulSilver.Single(r => r.Done == "ZK:27").Label);
     }
 
     [Fact]
@@ -147,6 +155,22 @@ public sealed class CompletionGen4Tests : IDisposable
     }
 
     [Fact]
+    public void HeartGold_InMemory_UnownCaughtNotJustSeen()
+    {
+        var sav = new SAV4HGSS();
+        // Le jeu remplit de 0xFF les listes des Zarbi vus puis capturés (28 octets chacune) ; PKHeX les laisse à zéro
+        sav.Dex.Data.Slice(UnownSeenOrder, 2 * 28).Fill(0xFF);
+        bool Done(string label) => Gen4Completion.Steps(sav, LivingDexGame.HeartGold).Single(s => s.Label == label).Done;
+
+        sav.Dex.AddUnownForm(16); // Zarbi Q vu (combat), pas capturé
+        Assert.False(Done("Capturer Zarbi Q"));
+
+        sav.Dex.Data[UnownCaughtOrder] = 16; // Zarbi Q capturé le premier
+        Assert.True(Done("Capturer Zarbi Q"));
+        Assert.False(Done("Capturer Zarbi A"));
+    }
+
+    [Fact]
     public async Task RealPearl_AndSoulSilver_ProgressReadInTheirFlags()
     {
         foreach (var file in new[] { "perle.sav", "soulsilver.sav" })
@@ -178,6 +202,10 @@ public sealed class CompletionGen4Tests : IDisposable
         Assert.True(ss.Steps.Single(s => s.Label == "Chasser la Team Rocket du Puits Ramoloss").Done);
         Assert.True(ss.Steps.Single(s => s.Species == 175 && s.Section == CompletionSection.Encounters).Done);
         Assert.Equal(32, ss.Progress.Sections.Single(s => s.Section == CompletionSection.Trainers).Done);
+        // Zarbi G et D vus, seul D capturé : seul D compte, comme pour le jeu
+        Assert.True(ss.Steps.Single(s => s.Label == "Capturer Zarbi D").Done);
+        Assert.False(ss.Steps.Single(s => s.Label == "Capturer Zarbi G").Done);
+        Assert.Equal(1, ss.Steps.Count(s => s.Label.StartsWith("Capturer Zarbi ", StringComparison.Ordinal) && s.Done));
     }
 
     [Fact]
