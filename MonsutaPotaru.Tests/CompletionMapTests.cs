@@ -9,7 +9,7 @@ namespace MonsutaPotaru.Tests;
 /// et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh ; Johto et Kanto de HeartGold et SoulSilver ;
 /// Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y ; Hoenn de Rubis Oméga et Saphir Alpha ; les quatre îles
 /// d'Alola de Soleil et Lune (routes en courbes) ; Galar, l'Isolarmure et Couronneige d'Épée et Bouclier (zones ouvertes en
-/// surfaces).
+/// surfaces) ; Hisui de Légendes Arceus ; Paldea, Septentria et le Terra-Dôme d'Écarlate et Violet.
 /// Lieux, formes, couleurs, étapes d'un lieu, adresses.
 /// </summary>
 public sealed class CompletionMapTests
@@ -53,6 +53,10 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.IsleOfArmor)] = CompletionMaps.IsleOfArmor,
         [nameof(CompletionMaps.CrownTundra)] = CompletionMaps.CrownTundra,
         [nameof(CompletionMaps.Hisui)] = CompletionMaps.Hisui,
+        [nameof(CompletionMaps.Paldea)] = CompletionMaps.Paldea,
+        [nameof(CompletionMaps.VioletPaldea)] = CompletionMaps.VioletPaldea,
+        [nameof(CompletionMaps.Septentria)] = CompletionMaps.Septentria,
+        [nameof(CompletionMaps.TerraDome)] = CompletionMaps.TerraDome,
     };
 
     /// <summary>Les cartes aux routes en courbes (Alola), par leur nom dans les théories.</summary>
@@ -350,6 +354,60 @@ public sealed class CompletionMapTests
         Assert.Equal(7, CompletionMaps.ZoneSteps(map, steps, "Rusti-Cité").Count(s => s.Label.StartsWith("Flamme Étrange", StringComparison.Ordinal)));
         var unown = Assert.Single(CompletionMaps.ZoneSteps(map, steps, "Plaines Obsidiennes"), s => s.Label == "Zarbi E");
         Assert.Equal(("Bocage Agité", null), (unown.Zone, unown.Detail)); // rangé sous son sous-lieu dans la page
+    }
+
+    [Theory]
+    [InlineData(nameof(Gen9CompletionData.Scarlet))]
+    [InlineData(nameof(Gen9CompletionData.Violet))]
+    public void ScarletViolet_PaldeaKitakamiAndTheTerarium_EveryPlaceOnOneMap_TheRematchesAtTheirPlace(string table)
+    {
+        var scarlet = table == nameof(Gen9CompletionData.Scarlet);
+        var rows = scarlet ? Gen9CompletionData.Scarlet : Gen9CompletionData.Violet;
+        var maps = CompletionMaps.For(scarlet ? LivingDexGame.Scarlet : LivingDexGame.Violet);
+        Assert.Equal(["Carte de Paldea", "Carte de Septentria", "Carte du Terra-Dôme"], maps.Select(m => m.Title));
+        // Leurs noms un peu plus grands (demande de l'utilisateur), pas ceux des autres cartes
+        Assert.All(maps, m => Assert.True(m.LargerNames));
+        Assert.Equal(4, Maps.Values.Count(m => m.LargerNames)); // Paldea (deux versions), Septentria, Terra-Dôme
+        Assert.Equal(["paldea", "septentria", "terra-dome"], maps.Select(m => CompletionMaps.Slug(m.Name)));
+        // « nº » des tables : un « o » dans l'adresse
+        Assert.Equal("Zone Sud nº 1", CompletionMaps.FromSlug(maps[0], "zone-sud-no-1")!.Zone);
+        // Un monde ouvert : des surfaces, des villes, des pastilles, aucune route
+        Assert.DoesNotContain(maps.SelectMany(m => m.Zones), z => z.Shape is CompletionMapShape.Route or CompletionMapShape.Road);
+        Assert.Equal(22, maps[0].Zones.Count(z => z.Shape == CompletionMapShape.Area)); // 20 zones, le Cratère et la Zone Zéro
+        Assert.Equal(["Mer du Nord de Paldea", "Mer de l'Est de Paldea", "Mer du Sud de Paldea", "Mer de l'Ouest de Paldea"],
+            maps[0].Zones.Where(z => z.Shape == CompletionMapShape.Water).Select(z => z.Zone));
+        Assert.Equal(12, maps[0].Zones.Count(z => z.Shape == CompletionMapShape.Town));
+        Assert.Equal(10, maps[1].Zones.Count(z => z.Shape == CompletionMapShape.Area)); // les Terres Vierges comprises
+        Assert.Equal(["Zone Polaire", "Zone Côtière", "Zone Savane", "Zone Canyon"],
+            maps[2].Zones.Where(z => z.Shape == CompletionMapShape.Area).Select(z => z.Zone));
+        // Chaque lieu sur une seule carte ; hors carte (choix de l'utilisateur) : CT, raids, pieux, Mordudor, Billy et O'Nare,
+        // diplômes ; les revanches vont au lieu de leur précision
+        var placed = maps.SelectMany(m => m.Zones.Select(z => z.Zone).Concat(m.Inside.Select(i => i.Zone))).ToList();
+        Assert.Equal(placed.Count, placed.Distinct().Count());
+        Assert.All(maps, m => Assert.All(m.Inside, i => Assert.Contains(i.Parent, m.Zones.Select(z => z.Zone))));
+        Assert.Equal(["Diplômes du Pokédex", "Machine à CT", "Mordudor", "Pieux des Fléaux", "Quête de Billy et O'Nare",
+            "Raids Téracristal", "Revanches d'Arène", "Revanches de la Team Star"],
+            rows.Select(r => r.Zone).Distinct().Except(placed).Order(StringComparer.Ordinal));
+        Assert.Equal("Mesaledo", maps[0].Parent(scarlet ? "Académie Orange" : "Académie Raisin"));
+        Assert.Equal("Zone Zéro", maps[0].Parent("Abîme Zéro"));
+        Assert.Equal("Mont Nappé", maps[0].Parent("Glisse du Mont Nappé"));
+        Assert.Equal("Parc Adorami", maps[1].Parent("Chasse aux Monstres"));
+        Assert.Equal(["Terra-Dôme", "Club de la Ligue"], maps[2].Inside.Select(i => i.Zone));
+        var steps = rows.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, r.Label ?? "", CompletionState.Missing)).ToList();
+        var rematches = steps.Where(s => s.Zone.StartsWith("Revanches", StringComparison.Ordinal)).Select(maps[0].Located).ToList();
+        Assert.Equal(14, rematches.Count);
+        Assert.All(rematches, s => Assert.Contains(maps[0].Zones, z => z.Zone == s.Zone));
+        Assert.Equal("Repaire du Groupe Segin", rematches.Single(s => s.Label == "Revanche contre Brome").Zone);
+        Assert.Equal("Mesaledo", rematches.Single(s => s.Label == "Revanche contre Pania").Zone);
+        Assert.Equal("Mont Nappé", rematches.Single(s => s.Label == "Revanche contre Grusha (visite d'inspection)").Zone);
+        // Gris (aucun objectif) : rien
+        Assert.DoesNotContain(maps.SelectMany(m => CompletionMaps.Areas(m, steps)), a => a.Total == 0);
+        // Le Lac Asrol et le bassin de Mesaledo sont de l'eau dans la terre ; la neige et le fond du Cratère, de la terre
+        Assert.All(new[] { (8.5, 13.5), (19.5, 34) }, lake => Assert.False(OnLand(maps[0], lake)));
+        Assert.All(new[] { (22, 10), (19.5, 25.6) }, land => Assert.True(OnLand(maps[0], land)));
+        // Le dôme est un disque : son milieu, pas ses coins
+        Assert.True(OnLand(maps[2], (20, 20)));
+        Assert.False(OnLand(maps[2], (2, 2)));
     }
 
     [Theory]
@@ -888,6 +946,10 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.IsleOfArmor)] = [],
         [nameof(CompletionMaps.CrownTundra)] = [],
         [nameof(CompletionMaps.Hisui)] = [], // aucune route
+        [nameof(CompletionMaps.Paldea)] = [],
+        [nameof(CompletionMaps.VioletPaldea)] = [],
+        [nameof(CompletionMaps.Septentria)] = [],
+        [nameof(CompletionMaps.TerraDome)] = [],
     };
 
     [Theory]
@@ -947,13 +1009,20 @@ public sealed class CompletionMapTests
     /// Rectangle d'un nom : environ 0,22 case par lettre pour une ville (gras de 0,4 case, mesuré dans le navigateur),
     /// 0,18 pour une pastille (0,32 case).
     /// </summary>
-    private static Box Label(CompletionMapZone zone)
+    /// <summary>
+    /// Boîte du nom d'une ville (0,22 case par lettre, police de 0,4) ou d'une pastille (0,18, police de 0,32) ; plus grande
+    /// d'autant sur une carte aux noms plus grands (<see cref="CompletionMap.LargerNames"/>).
+    /// </summary>
+    private static Box Label(CompletionMapZone zone, double scale = 1)
     {
-        var (letter, half) = zone.Shape == CompletionMapShape.Town ? (0.22, 0.2) : (0.18, 0.16);
+        var (letter, half) = zone.Shape == CompletionMapShape.Town ? (0.22 * scale, 0.2 * scale) : (0.18 * scale, 0.16 * scale);
         var width = zone.Label.Length * letter;
         var left = zone.Anchor switch { "start" => zone.LabelX, "end" => zone.LabelX - width, _ => zone.LabelX - width / 2 };
         return new(zone.Zone, left, zone.LabelY - half, left + width, zone.LabelY + half);
     }
+
+    /// <summary>Taille des noms d'une carte : 1, ou plus sur une carte aux noms plus grands (Écarlate / Violet).</summary>
+    private static double NameScale(CompletionMap map) => map.LargerNames ? CompletionMap.LargerScale : 1;
 
     private static Box Square(CompletionMapZone town, double edge)
     {
@@ -1054,6 +1123,10 @@ public sealed class CompletionMapTests
         [nameof(CompletionMaps.IsleOfArmor)] = WithoutBands(CompletionMaps.IsleOfArmor),
         [nameof(CompletionMaps.CrownTundra)] = WithoutBands(CompletionMaps.CrownTundra),
         [nameof(CompletionMaps.Hisui)] = WithoutBands(CompletionMaps.Hisui),
+        [nameof(CompletionMaps.Paldea)] = WithoutBands(CompletionMaps.Paldea),
+        [nameof(CompletionMaps.VioletPaldea)] = WithoutBands(CompletionMaps.VioletPaldea),
+        [nameof(CompletionMaps.Septentria)] = WithoutBands(CompletionMaps.Septentria),
+        [nameof(CompletionMaps.TerraDome)] = WithoutBands(CompletionMaps.TerraDome),
     };
 
     /// <summary>Les pastilles d'une carte sans bandes droites : aucune n'est sur une bande.</summary>
@@ -1206,10 +1279,10 @@ public sealed class CompletionMapTests
                 Assert.True(Math.Sqrt(Math.Pow(other.Points[0] - cx, 2) + Math.Pow(other.Points[1] - cy, 2)) >= 2 * outer, $"{spot.Zone} touche {other.Zone}");
             Assert.True(cx - outer >= map.Left && cy - outer >= map.Top && cx + outer <= map.Left + map.Width, spot.Zone);
             // Son nom (au survol) : dans la carte, sur aucune ville ni aucun nom de ville
-            var label = Label(spot);
+            var label = Label(spot, NameScale(map));
             Assert.True(label.X >= map.Left && label.Right <= map.Left + map.Width && label.Y >= map.Top, $"{spot.Zone} : nom coupé");
             Assert.All(map.Zones.Where(z => z.Shape == CompletionMapShape.Town), t =>
-                Assert.False(label.Overlaps(Square(t, 0.08)) || label.Overlaps(Label(t)), $"Le nom de {spot.Zone} couvre {t.Zone}"));
+                Assert.False(label.Overlaps(Square(t, 0.08)) || label.Overlaps(Label(t, NameScale(map))), $"Le nom de {spot.Zone} couvre {t.Zone}"));
         }
     }
 
@@ -1224,11 +1297,12 @@ public sealed class CompletionMapTests
         foreach (var town in map.Zones.Where(z => z.Shape == CompletionMapShape.Town))
         {
             var square = Square(town, 0);
-            // Collé au carré : à 0,12 de son bord, au plus (la moitié de la hauteur du nom en plus, au-dessus ou en dessous)
+            // Collé au carré : à 0,12 de son bord, au plus (la moitié de la hauteur du nom en plus, au-dessus ou en dessous ;
+            // un nom plus grand, plus haut)
             var dx = Math.Max(Math.Max(square.X - town.LabelX, 0), town.LabelX - square.Right);
             var dy = Math.Max(Math.Max(square.Y - town.LabelY, 0), town.LabelY - square.Bottom);
-            Assert.True(dx <= 0.12 + 1e-9 && dy <= 0.12 + 0.2 + 1e-9, $"{town.Zone} : nom loin de son carré");
-            var label = Label(town);
+            Assert.True(dx <= 0.12 + 1e-9 && dy <= 0.12 + 0.2 * NameScale(map) + 1e-9, $"{town.Zone} : nom loin de son carré");
+            var label = Label(town, NameScale(map));
             Assert.True(label.X >= map.Left && label.Right <= map.Left + map.Width && label.Y >= map.Top, $"{town.Zone} : nom coupé");
             Assert.All(others.Where(o => o.Zone != town.Zone), o => Assert.False(label.Overlaps(o), $"Le nom de {town.Zone} couvre {o.Zone}"));
             Assert.All(labels, o => Assert.False(label.Overlaps(o), $"Le nom de {town.Zone} couvre celui de {o.Zone}"));
@@ -1607,6 +1681,9 @@ public sealed class CompletionMapTests
     {
         [nameof(CompletionMaps.Galar)] = [("Œil du Lac", "Lac Coupenotte Est")],
         [nameof(CompletionMaps.CrownTundra)] = [("Cimetière Ancien", "Repos du Géant"), ("Butte du Dynarbre", "Lac Poké Ball")],
+        // Le fond du Cratère (la Zone Zéro) posé sur son disque
+        [nameof(CompletionMaps.Paldea)] = [("Zone Zéro", "Cratère de Paldea")],
+        [nameof(CompletionMaps.VioletPaldea)] = [("Zone Zéro", "Cratère de Paldea")],
     };
 
     [Theory]
@@ -1641,7 +1718,7 @@ public sealed class CompletionMapTests
             $"Le nom de {z.Zone} est {(z.Shape == CompletionMapShape.Area ? "en mer" : "sur la terre")}"));
         // Celui d'une mer, dessiné sous la terre, en mer sur toute sa largeur (0,18 case par lettre)
         Assert.All(surfaces.Where(z => z.Shape == CompletionMapShape.Water), z =>
-            Assert.False(Enumerable.Range(0, 11).Select(k => (z.LabelX + (k / 10.0 - 0.5) * z.Label.Length * 0.18, z.LabelY)).Any(p => OnLand(map, p)),
+            Assert.False(Enumerable.Range(0, 11).Select(k => (z.LabelX + (k / 10.0 - 0.5) * z.Label.Length * 0.18 * NameScale(map), z.LabelY)).Any(p => OnLand(map, p)),
                 $"Le nom de {z.Zone} passe sous la terre"));
         foreach (var z in surfaces)
             foreach (var other in surfaces.Where(o => o != z && o.Shape == z.Shape && !islands.Contains((z.Zone, o.Zone))))

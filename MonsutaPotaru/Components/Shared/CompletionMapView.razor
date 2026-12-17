@@ -7,7 +7,8 @@
     <svg viewBox="@ViewBox" role="group" aria-label="@Map.Title" style="--map-ratio: @N((double)Map.Width / Map.Height)"
          class="@SvgClass">
         @* Mer et herbe unies, sans vagues ni quadrillage (demande de l'utilisateur) ; l'Ultra-Dimension : fond violet nuit,
-           noms des pastilles toujours écrits (app.css, svg.space) ; Hisui : noms des régions en grand (svg.regions). *@
+           noms des pastilles toujours écrits (app.css, svg.space) ; Hisui : noms des régions en grand (svg.regions) ;
+           Écarlate / Violet : tous les noms un peu plus grands (svg.larger). *@
         <rect class="completion-map-sea" x="@Map.Left" y="@Map.Top" width="@Map.Width" height="@Map.Height" />
         @{ var areas = CompletionMaps.Areas(Map, Steps); }
         @* Les zones de mer (l'Isolarmure) sous la terre : la côte les coupe. *@
@@ -178,11 +179,15 @@
     /// </summary>
     private string ViewBox => $"{Map.Left} {Map.Top} {Map.Width} {Map.Height}";
 
-    /// <summary>Classe du dessin : <c>space</c> (Ultra-Dimension), <c>regions</c> (grandes régions de Hisui) ou aucune.</summary>
-    private string? SvgClass => (Map.Space, Map.Regions) switch
+    /// <summary>
+    /// Classe du dessin : <c>space</c> (Ultra-Dimension), <c>regions</c> (grandes régions de Hisui), <c>larger</c> (noms un
+    /// peu plus grands d'Écarlate / Violet) ou aucune.
+    /// </summary>
+    private string? SvgClass => (Map.Space, Map.Regions, Map.LargerNames) switch
     {
-        (true, _) => "space",
-        (_, true) => "regions",
+        (true, _, _) => "space",
+        (_, true, _) => "regions",
+        (_, _, true) => "larger",
         _ => null,
     };
 

@@ -126,6 +126,16 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
     public bool Regions { get; init; }
 
     /// <summary>
+    /// Des noms plus grands, de <see cref="LargerScale"/> fois (Écarlate / Violet : villes, zones, mers et pastilles ;
+    /// demande de l'utilisateur : « trop petits », puis « encore un peu » après 1,3) : app.css, <c>svg.larger</c> ;
+    /// les noms des villes et des pastilles se placent d'après cette taille (<c>scale</c> de Town et Spot).
+    /// </summary>
+    public bool LargerNames { get; init; }
+
+    /// <summary>Taille des noms d'une carte <see cref="LargerNames"/>, par rapport aux autres.</summary>
+    public const double LargerScale = 1.5;
+
+    /// <summary>
     /// L'étape à son lieu de la carte : une étape d'une activité dont la précision commence par un lieu de la carte, ou un
     /// lieu qu'il contient, passe à ce lieu, la suite de la précision restant sa précision (« Zygarde », « Route 1, jour » →
     /// « Route 1 », « jour ») ; les autres restent telles quelles.
@@ -143,10 +153,11 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 
     /// <summary>
     /// Titre du bouton et de la carte : « Carte de Kanto », « Carte des Îles Sevii », « Carte d'Unys », « Carte de
-    /// l'Ultra-Dimension », « Carte de l'Isolarmure ».
+    /// l'Ultra-Dimension », « Carte de l'Isolarmure », « Carte du Terra-Dôme ».
     /// </summary>
     public string Title => Name switch
     {
+        "Terra-Dôme" => $"Carte du {Name}",
         _ when Name.StartsWith("Îles ", StringComparison.Ordinal) => $"Carte des {Name}",
         _ when Name.StartsWith("Ultra-", StringComparison.Ordinal) || Name == "Isolarmure" => $"Carte de l'{Name}",
         _ when "AEIOUYÉÎ".Contains(Name[0], StringComparison.Ordinal) => $"Carte d'{Name}",
@@ -159,7 +170,8 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 /// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh de Diamant, Perle et Platine ;
 /// Johto et Kanto de HeartGold et SoulSilver ; Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y ; Hoenn de
 /// Rubis Oméga et Saphir Alpha ; Mele-Mele, Akala, Ula-Ula et Poni de Soleil et Lune ; Kanto de Let's Go Pikachu / Évoli ;
-/// Sinnoh de Diamant Étincelant et Perle Scintillante ; Hisui de Légendes Arceus) : chaque lieu des tables colorié selon
+/// Sinnoh de Diamant Étincelant et Perle Scintillante ; Hisui de Légendes Arceus ; Paldea, Septentria et le Terra-Dôme
+/// d'Écarlate et Violet) : chaque lieu des tables colorié selon
 /// son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui n'a pas de lieu).
 /// </summary>
 public static partial class CompletionMaps
@@ -196,17 +208,19 @@ public static partial class CompletionMaps
     /// collé au carré (au milieu du côté ; au-dessus ou en dessous, <paramref name="anchor"/> <c>start</c> l'aligne sur le
     /// bord gauche du carré, <c>end</c> sur le bord droit).
     /// </summary>
-    private static CompletionMapZone Town(string zone, double x, double y, double size, Side side, string anchor = "middle")
+    private static CompletionMapZone Town(string zone, double x, double y, double size, Side side, string anchor = "middle",
+        double scale = 1)
     {
         var (left, top) = (x + (1 - size) / 2, y + (1 - size) / 2);
         var horizontal = anchor switch { Start => left, End => left + size, _ => x + 0.5 };
+        var half = LabelHalf * scale; // un nom plus grand (CompletionMap.LargerNames) : plus loin du carré
         var (labelX, labelY, labelAnchor) = side switch
         {
-            Side.Above => (horizontal, top - LabelGap - LabelHalf, anchor),
-            Side.Below => (horizontal, top + size + LabelGap + LabelHalf, anchor),
+            Side.Above => (horizontal, top - LabelGap - half, anchor),
+            Side.Below => (horizontal, top + size + LabelGap + half, anchor),
             Side.Left => (left - LabelGap, y + 0.5, End),
-            Side.AboveRight => (left + size, top - LabelGap - LabelHalf, Start),
-            Side.BelowLeft => (left, top + size + LabelGap + LabelHalf, End),
+            Side.AboveRight => (left + size, top - LabelGap - half, Start),
+            Side.BelowLeft => (left, top + size + LabelGap + half, End),
             _ => (left + size + LabelGap, y + 0.5, Start),
         };
         return new(zone, CompletionMapShape.Town, [x, y, size], zone, labelX, labelY, labelAnchor);
@@ -217,14 +231,15 @@ public static partial class CompletionMaps
     /// au survol), là où il ne couvre ni une ville ni le numéro de la route (au-dessus ou en dessous, <paramref name="anchor"/>
     /// <c>start</c> l'aligne sur le bord gauche de la pastille).
     /// </summary>
-    private static CompletionMapZone Spot(string zone, double x, double y, Side side, string anchor = "middle")
+    private static CompletionMapZone Spot(string zone, double x, double y, Side side, string anchor = "middle", double scale = 1)
     {
-        const double R = CompletionMapZone.SpotRadius, Gap = 0.1, Half = 0.16; // police de 0,32 case
+        const double R = CompletionMapZone.SpotRadius, Gap = 0.1;
+        var half = 0.16 * scale; // police de 0,32 case, ou plus grande (CompletionMap.LargerNames)
         var horizontal = anchor == Start ? x - R : x;
         var (labelX, labelY, labelAnchor) = side switch
         {
-            Side.Above => (horizontal, y - R - Gap - Half, anchor),
-            Side.Below => (horizontal, y + R + Gap + Half, anchor),
+            Side.Above => (horizontal, y - R - Gap - half, anchor),
+            Side.Below => (horizontal, y + R + Gap + half, anchor),
             Side.Left => (x - R - Gap, y, End),
             _ => (x + R + Gap, y, Start),
         };
@@ -2192,7 +2207,8 @@ public static partial class CompletionMaps
     /// Oméga et Saphir Alpha (deux versions) ; les quatre îles d'Alola pour Soleil et Lune (Ula-Ula et Poni en deux versions),
     /// et pour Ultra-Soleil et Ultra-Lune avec l'Ultra-Dimension ; Kanto pour Let's Go Pikachu et Évoli ; Galar, l'Isolarmure
     /// et Couronneige pour Épée et Bouclier (mêmes lieux dans les deux versions) ; Sinnoh pour Diamant Étincelant et Perle
-    /// Scintillante (celle de Diamant et Perle) ; Hisui pour Légendes Arceus ; aucune pour les autres.
+    /// Scintillante (celle de Diamant et Perle) ; Hisui pour Légendes Arceus ; Paldea, Septentria et le Terra-Dôme pour
+    /// Écarlate et Violet (Paldea en deux versions : l'Académie) ; aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -2219,6 +2235,8 @@ public static partial class CompletionMaps
         LivingDexGame.Sword or LivingDexGame.Shield => [Galar, IsleOfArmor, CrownTundra],
         LivingDexGame.BrilliantDiamond or LivingDexGame.ShiningPearl => [BdspSinnoh],
         LivingDexGame.LegendsArceus => [Hisui],
+        LivingDexGame.Scarlet => [Paldea, Septentria, TerraDome],
+        LivingDexGame.Violet => [VioletPaldea, Septentria, TerraDome],
         _ => [],
     };
 
@@ -2368,11 +2386,14 @@ public static partial class CompletionMaps
     public static CompletionMapZone? FromSlug(CompletionMap map, string? slug) =>
         slug is null ? null : map.Zones.FirstOrDefault(z => Slug(z.Zone) == slug.ToLowerInvariant());
 
-    /// <summary>Nom d'un lieu dans l'adresse : minuscules sans accents, mots séparés par des tirets (« S.S. Anne » → « s-s-anne »).</summary>
+    /// <summary>
+    /// Nom d'un lieu dans l'adresse : minuscules sans accents, mots séparés par des tirets (« S.S. Anne » → « s-s-anne ») ;
+    /// les lettres en exposant ramenées à la ligne (« Zone Sud nº 1 » → « zone-sud-no-1 »).
+    /// </summary>
     public static string Slug(string zone)
     {
         var slug = new StringBuilder();
-        foreach (var c in zone.Normalize(NormalizationForm.FormD))
+        foreach (var c in zone.Normalize(NormalizationForm.FormKD))
         {
             if (char.IsLetterOrDigit(c))
                 slug.Append(char.ToLowerInvariant(c));

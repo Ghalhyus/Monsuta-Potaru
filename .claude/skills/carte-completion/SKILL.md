@@ -135,6 +135,13 @@ Argent et Cristal ont Johto **et** Kanto → deux cartes ?).
    en **surfaces** (`Area`, `SeaArea` pour une mer, sous la terre et à moitié transparente) ; une carte bien plus haute que
    large **défile** (`Scroll`, choix de l'utilisateur). **Une image collée dans la conversation n'arrive pas sur le
    disque** : demander tout de suite le fichier (son chemin).
+   **Écarlate / Violet** (Paldea, Septentria, Terra-Dôme, 2026-12-17) : les cartes de Pokébip et de Poképédia sont
+   l'illustration officielle **en perspective** (inutilisable) : demander des **captures de la carte du jeu vue de dessus**
+   (cette fois collées dans la conversation, elles étaient sur le disque, dossier `images` de la session). Un monde
+   ouvert : zones découpées d'après des **graines** posées à la main (`outils/completion_sv_carte.py`), limites en
+   chaînes communes lissées ; brouillon (zones en couleur, villes, pastilles numérotées sur la capture) validé par
+   l'utilisateur avant le code. Les voisins de chaque lieu : « À proximité » de Pokébip, à relever pour tous les lieux
+   d'un coup (`fetch` des pages depuis le site). Les tables écrivent « nº » (U+00BA), pas « n° ».
    Un jeu dont les îles sont sur plusieurs cartes (Îles Sevii) : groupes d'îles déplacés d'un nombre entier de cases,
    disposition proposée en aperçu texte dans le formulaire (un caractère par case) avant de coder. Chemins sans numéro :
    `Trail(nom, …)` (bandes sans texte). Nom de carte au pluriel : `CompletionMap.Title` (« Carte des Îles Sevii »).

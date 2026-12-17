@@ -776,6 +776,48 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task Map_Scarlet_PaldeaKitakamiAndTheTerarium_MesaledoWithItsAcademy()
+    {
+        var added = await StoredSaves.AddAsync("sacha", "ecarlate.sav", SwitchSaves.File(SwitchSaves.Scarlet()));
+        Assert.True(added.Ok, added.Message);
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Scarlet)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Paldea", "Carte de Septentria", "Carte du Terra-Dôme", "Supprimer cette complétion"],
+            cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Paldea");
+        Assert.Contains("carte=paldea", Navigation.Uri);
+
+        // Paldea : 22 zones et 4 mers en surfaces (seules les zones coupées à la côte), 12 villes, 14 pastilles ; rien de
+        // fait dans une partie neuve : tout en rouge
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        Assert.Equal(26, map.FindAll(".completion-map-fill").Count);
+        Assert.Equal(22, map.FindAll(".completion-map-zone.area .completion-map-edge[clip-path]").Count);
+        Assert.Equal(52, map.FindAll(".completion-map-zone").Count);
+        Assert.Contains("carte=paldea&lieu=zone-sud-no-1", MapZone(map, "Zone Sud nº 1").GetAttribute("href"));
+        Assert.Contains("low", MapZone(map, "Mesaledo").ClassList);
+
+        // Mesaledo : ses étapes, puis l'Académie Orange ; la revanche de Pania dans ses quêtes
+        Navigation.NavigateTo($"completion/{id}?carte=paldea&lieu=mesaledo&ouverts={EveryChapter}");
+        var town = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        town.WaitForText("Pouvoir chevaucher Koraidon");
+        Assert.Contains("selected", MapZone(town, "Mesaledo").ClassList);
+        Assert.Contains("Battre Cassiopée (Pania), cheffe de la Team Star", town.Markup);
+        Navigation.NavigateTo($"completion/{id}?carte=paldea&lieu=mesaledo&section=quetes&ouverts={EveryChapter}");
+        var quests = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        quests.WaitForText("Revanche contre Pania");
+
+        // Le Terra-Dôme : ses quatre biomes, l'Institut Myrtille (le Club de la Ligue dedans)
+        Navigation.NavigateTo($"completion/{id}?carte=terra-dome&lieu=institut-myrtille&section=quetes&ouverts={EveryChapter}");
+        var dome = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        dome.WaitForText("Club de la Ligue");
+        Assert.Equal(4, dome.FindAll(".completion-map-fill").Count);
+        Assert.Contains("selected", MapZone(dome, "Institut Myrtille").ClassList);
+    }
+
+    [Fact]
     public async Task Map_SixthGeneration_OmegaRubyHoenn_TheMiragesInTheSea()
     {
         var saveId = await StoreReal("sacha", "rubis-omega.sav");

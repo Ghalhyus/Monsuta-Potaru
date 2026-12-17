@@ -638,7 +638,8 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   les trois échanges de Paldea (`FEVT_SUB_044_TRADE_A` à `C`). **Laissés de côté, sans trace** : échanges du Club de la
   Ligue (30), Miaouss de Galar de Salvio, Œuf de Jacq, Caninos de Hisui, Goinfrex chromatique (le Pokédex ne distingue
   pas la forme ni le chromatique), Fléaux montrés à Mora.
-- Quêtes : pieux des Fléaux (32), revanches d'Arène (`gym_*_leader_02`) et de la Team Star (`dan_*_boss_02`, `botan_02`) :
+- Quêtes : pieux des Fléaux (32), revanches d'Arène (`gym_*_leader_02`, précision : la ville de l'Arène) et de la Team
+  Star (`dan_*_boss_02`, `botan_02` ; précision : le repaire du chef, Pania à Mesaledo, pour la carte, 2026-12-17) :
   **clés de dresseur de type EVENT, à vérifier**, raids 3★ à 6★ débloqués, glisse du Mont Nappé (3 parcours), Chasse aux
   Monstres (3 modes), quête de Billy et O'Nare (3), diplômes du Pokédex (3), coachs spéciaux du Club de la Ligue (15),
   Gromago. Pas de trace trouvée : Grand Tournoi, contrôles de l'Académie, biomes du Terra-Dôme.
@@ -1510,6 +1511,74 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   `Map_LegendsArceus_…` (`SwitchSaves.Arceus`, deux Flammes des Plaines Obsidiennes). Vérifié dans le navigateur sur
   `exemple-legendes-arceus.sav` (sauvegarde vide : tout en rouge), à 2 293 × 960 ; les trois lacs visibles.
 
+## Cartes de Paldea, de Septentria et du Terra-Dôme (Écarlate, Violet, 2026-12-17)
+- **Trois cartes** (choix de l'utilisateur) : `CompletionMaps.Paldea` (`VioletPaldea` pour Violet : l'Académie Raisin
+  au lieu de l'Académie Orange), `Septentria` et `TerraDome`, dans `Services/Completion/CompletionMapPaldea.cs` ; « Carte
+  de Paldea », « Carte de Septentria », « Carte du Terra-Dôme » (`CompletionMap.Title` : « du » pour lui),
+  `?carte=paldea`, `septentria`, `terra-dome`.
+- **Modèles** (choix de l'utilisateur, après refus des images de Pokébip et Poképédia : la carte de Paldea y est
+  l'illustration officielle **en perspective**, les cartes des DLC de Pokébip font 365 pixels) : **captures de la carte du
+  jeu vue de dessus**, données par l'utilisateur (WebP, converties en PNG avec le décodeur de Windows) : Paldea 1024 ×
+  1024, Septentria 1200 × 1200, le Terra-Dôme (une carte interactive Leaflet du Disque Indigo, filigrane NGA, coupée en
+  haut et en bas). Hors dépôt, crédit dans le README. Cette fois, les images collées dans la conversation sont arrivées
+  sur le disque (dossier `images` de la session).
+- **Placement validé sur un brouillon** (image des zones en couleur, villes et pastilles numérotées, sur la capture) :
+  les zones d'après les voisins de chaque lieu du guide des lieux de Pokébip (« À proximité », relevés pour tous les
+  lieux ; Poképédia pour les sanctuaires : Bois Mourant dans la Zone Sud nº 1, Froid Cruel dans la Zone Ouest nº 1, Sol
+  Corrompu dans la Forêt Toastée, Feu Ravageur dans la Zone Nord nº 2).
+- **Outil** : `python outils/completion_sv_carte.py <dossier> [--images]` (lancé sans `-I` : il importe les autres outils)
+  écrit `paldea.cs.txt`, `septentria.cs.txt`, `terra-dome.cs.txt` (côte, puis `Area` / `SeaArea` avec leur nom posé), à
+  recopier dans `CompletionMapPaldea.cs` (la partie générée entre les commentaires « Généré par… », le reste écrit à la
+  main : villes, pastilles, `Inside`). Zones : chaque pixel à la zone de la **graine** la plus proche (`PALDEA_SEEDS`,
+  `SEPT_SEEDS`, plusieurs par zone), mer comprise ; **les limites sont des chaînes communes** (bords de pixels entre deux
+  zones, d'un nœud où trois zones se rencontrent à un autre), lissées une seule fois (simplifiées, recalées sur les
+  rivières proches, Chaikin, Douglas-Peucker) : aucun trou ni chevauchement. Le nom d'une zone au point de sa terre le
+  plus loin de ses bords.
+- **Paldea** : cases de 24 pixels, montrée de -4 à 42 (de la mer à gauche pour le nom de la Mer de l'Ouest) et de 4 à
+  42. Eau = turquoise (r < 120, g − r > 40, b − r > 50) : la neige bleu clair du Mont Nappé et le fond gris du Cratère
+  sont de la terre ; le Lac Asrol, le bassin de Mesaledo et la rivière de Levalendura restent des trous. **Le Cratère est
+  un disque** (centre 19,5 ; 25,6, rayon 5,3) et **la Zone Zéro**, son fond gris tracé à part (à une demi-case au moins du
+  bord du disque), **posée dessus** (`SurfaceIslands` des tests). Les **quatre mers** (`SeaArea`) entre des rayons partis
+  du milieu de l'île, qui passent entre les zones que chacune longe (Pokébip) ; le nom de chacune au plus près d'un
+  repère au large de sa côte, tout entier en mer (sinon les noms allaient dans les coins). 12 villes (Mesaledo en 1,3),
+  14 pastilles (Ligue, Route de Cuchalaga, trois grottes, cinq repaires, quatre sanctuaires). Dans un lieu : l'Académie
+  (Mesaledo), l'Abîme Zéro (Zone Zéro), la Glisse (Mont Nappé). **Activités** : « Revanches d'Arène » et « Revanches de la
+  Team Star » ; pour ces dernières, la précision de la table est devenue **le repaire du chef** (Pania : Mesaledo), dans
+  le générateur `outils/completion_gen9.py` et dans `Gen9CompletionData.cs`. Hors carte (choix de l'utilisateur) :
+  Machine à CT, raids, Pieux des Fléaux, Mordudor, Quête de Billy et O'Nare, diplômes du Pokédex.
+- **Septentria** : cases de 30 pixels, montrée de 5 à 39 et de 4 à 40. La terre est un carré (pas de mer), ses grands
+  lacs et rivières en trous (eau : b − r > 45, g − r > 30 ; petites mares comblées) ; **les zones couvrent toute la
+  carte**, forêt du pourtour comprise (demande de l'utilisateur, 2026-12-17 : d'abord grise, hors de `PLAYABLE`) ; leur
+  nom reste dans la partie jouable (`PLAYABLE`). 10 zones, les **Terres Vierges** comprises (choix de l'utilisateur,
+  d'abord proposées hors carte) ; Jaderaude en carré ; Septemplion, Parc Adorami (la Chasse aux Monstres dedans) et les lieux du
+  Mont Strueux en pastilles (Val Infernal, Lac Cristallin, Gueule du Monstre, Grotte Douche Froide, Antre Interdit).
+- **Terra-Dôme** : un disque (rayon 19, 96 côtés) coupé en quatre quarts (Polaire au nord-ouest, Côtière au nord-est,
+  Savane au sud-est, Canyon au sud-ouest, comme sur la capture), qui débordent du disque ; Poste Central au milieu (le
+  lieu « Terra-Dôme », pouvoir Vol et objets du cœur, dedans), Postes Savane et Polaire, Caverne Électrolithe, Dédale des
+  Torches en pastilles ; l'**Institut Myrtille** en carré dans la mer au sud-est (choix de l'utilisateur ; le Club de la
+  Ligue dedans).
+- **Noms plus grands** (demande de l'utilisateur : « trop petits », « certains cachés derrière des pastilles »,
+  « sans que ça soit trop gros » ; 1,3 fois d'abord, puis « encore un peu ») : `CompletionMap.LargerNames` sur les trois
+  cartes, **1,5 fois** (`LargerScale`) ; app.css, `svg.larger` : villes 0,6 case, zones, mers et pastilles 0,48. `Town` et `Spot` prennent `scale` (le nom plus
+  loin du carré ou de la pastille) ; les tests mesurent les noms d'après `NameScale(map)`. **Le nom d'une zone ne couvre
+  plus ni ville, ni nom de ville, ni pastille** : l'outil lit les `Town(...)` et `Spot(...)` de la carte dans
+  `CompletionMapPaldea.cs` (boîtes avec une marge : 0,3 autour d'une pastille) et prend le point le plus loin des bords de
+  la zone où tout le nom (0,265 case par lettre, 0,6 de haut) tient sans les toucher. Paldea montrée de -4 (le nom de la
+  Mer de l'Ouest, plus long, tient en mer). Hisui garde `Regions` (0,55) ; les autres cartes, leurs petits noms.
+- **Pièges** :
+  - les tables écrivent **« nº »** (o en exposant, U+00BA), pas « n° » (degré) ; `CompletionMaps.Slug` normalise
+    maintenant en **FormKD** (« Zone Sud nº 1 » → `zone-sud-no-1`) ;
+  - en assemblant les boucles des zones, une chaîne mise bout à bout était **modifiée sur place** (la liste servait aussi
+    à la zone voisine) : la copier ;
+  - arguments d'un script PowerShell lancé par `powershell -File` : des **chaînes**, `"24" * "1.2"` répète la chaîne
+    (aperçu décalé) ; l'appeler depuis PowerShell avec `&` ;
+  - un premier découpage des mers par des rayons mal placés : le nom de la Mer de l'Ouest ne tenait pas en mer ;
+  - Septentria montrée jusqu'à 41 avec une terre jusqu'à 40 : une **bande de mer** en bas (vu dans le navigateur).
+- Tests : `ScarletViolet_PaldeaKitakamiAndTheTerarium_…` (les deux versions), les théories `Maps_…` (surfaces sans
+  chevauchement, la Zone Zéro dans le Cratère, noms des mers en mer) ; page : `Map_Scarlet_…`
+  (`SwitchSaves.Scarlet`, Mesaledo et l'Académie, l'Institut Myrtille). Vérifié dans le navigateur sur
+  `exemple-ecarlate.sav` (sauvegarde vide : tout en rouge, les mers violettes), à 2 293 × 960 et 1 280 × 900.
+
 ## Pokédex de Légendes Arceus : une case, trois pastilles (2026-12-12)
 - Demande de l'utilisateur : la grille montrait **trois cases identiques par Pokémon** (une par étape). Choix : une case
   par espèce, trois pastilles (capturé, recherche au niveau 10, Parfait ; pleine = faite) ; le **compte reste celui des
@@ -1794,7 +1863,12 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   remake, le Parc Rosa Rugosa et la Tour Perdue en plus, sans Café ni Grand Lac ; Concours à Unionpolis, Zarbi aux Ruines
   de Bonville ; les Grands Souterrains sur aucune carte ; la Route 201 en gris) ; **Hisui** pour Légendes Arceus (la carte
   du jeu redessinée, les cinq régions en surfaces aux limites lissées le long des rivières, Rusti-Cité en carré ; arènes
-  et temples dans leur région, Flammes Étranges et Zarbi à la région de leur précision) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  et temples dans leur région, Flammes Étranges et Zarbi à la région de leur précision) ; **Paldea, Septentria et le
+  Terra-Dôme** pour Écarlate et Violet (trois boutons ; un monde ouvert sans routes : zones en surfaces aux limites
+  lissées, villes en carrés, grottes, repaires, sanctuaires et postes en pastilles ; le Cratère en disque et la Zone Zéro
+  posée dessus ; les quatre mers de Paldea ; les revanches d'Arène et de la Team Star au lieu de leur précision ;
+  « Carte du Terra-Dôme » ; Septentria couverte de zones jusqu'aux bords ; tous les noms 1,5 fois plus grands, ceux des
+  zones posés hors des villes et des pastilles) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,
