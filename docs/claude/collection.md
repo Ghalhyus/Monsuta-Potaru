@@ -231,11 +231,12 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   taux de capture est retiré : en 1G il ne tenait rien) ; `GenerationTransfer.FromGen1`. Japonais acceptés (langue
   japonaise). Dresseur d'un échange in-game de la 1G (symbole « TRAINER » en une case, noté « * » par PKHeX, que la 3G
   ne sait pas écrire : le nom arrivait vide, Canarticho « DUX » de bleu.sav) → « TRAINER » (choix de l'utilisateur ;
-  `Gen2Transfer.TradeTrainerName`). Vers Rubis (version de groupe RS), le jeu d'origine noté est Émeraude
+  `Gen2Transfer.TradeTrainerName`). Vers Rubis / Saphir (version de groupe RS), le jeu d'origine noté est celui que
+  le site reconnaît (`PokemonOrigins.ArrivalGame`, voir « Jeu exact d'une sauvegarde » ; 2026-12-17), sinon Émeraude
   (`LearnVersion`), comme depuis la 2G. 1G → 3G commité le 2026-12-11, puis 1G → 4G (même jour, « go » de
   l'utilisateur, mêmes règles) : Diamant, Perle, Platine, HeartGold, SoulSilver ; console « Nintendo DS », lieu « Échange
-  Link (PNJ) » (2001). Vers une sauvegarde de Diamant / Perle (version de groupe DP), le jeu d'origine noté est SoulSilver
-  (`LearnVersion` : dernier jeu du format), comme depuis la 2G. 1G → 4G commité le 2026-12-11, puis 1G → 5G (même
+  Link (PNJ) » (2001). Vers une sauvegarde de Diamant / Perle (version de groupe DP), le jeu d'origine noté est celui que le site
+  reconnaît (Perle pour `perle.sav`), sinon SoulSilver (`LearnVersion` : dernier jeu du format), comme depuis la 2G. 1G → 4G commité le 2026-12-11, puis 1G → 5G (même
   jour, « go », mêmes règles) : Noire, Blanche, Noire 2, Blanche 2 ; lieu « Échange Link (PNJ) » (30002), jamais le
   talent caché ; un Pokémon sans surnom prend le nom de l'espèce tel que l'écrit la 5G (« Diglett », plus en capitales).
   1G → 5G commité le 2026-12-11, puis 1G → 6G (même jour, « go », mêmes règles) : X, Y, Rubis Oméga, Saphir Alpha ;
@@ -553,7 +554,8 @@ Pokémon de Rouge transféré prenait le jeu d'arrivée) :
 - **Écrit dans le Pokémon dès la 7G** (Soleil à Écarlate, pas Let's Go), comme Poké Transporter depuis la Console
   virtuelle : `PokemonOrigins.ArrivalVersion`, appelé par `Gen2Transfer.Arrive` (`GenerationTransfer.Convert` reçoit
   `origin`). Jeu inconnu ou de groupe : le jeu d'arrivée, comme avant. De la 2G à la 6G, le format ne le permet pas
-  (aucune case en 2G, 4 bits pour les jeux GBA en 3G, jeux inconnus de la 4G à la 6G).
+  (aucune case en 2G, 4 bits pour les jeux GBA en 3G, jeux inconnus de la 4G à la 6G) : le jeu d'arrivée, celui que le
+  site reconnaît (Rubis, Perle… : `PokemonOrigins.ArrivalGame`), sinon le dernier jeu du format.
 - **Retenu par le site** (`Data/PokemonOrigin`, table `PokemonOrigins`, une ligne par empreinte pour tout le serveur : le
   souvenir suit le Pokémon chez un autre joueur, choix de l'utilisateur) : à chaque enregistrement d'une sauvegarde de 1G
   ou 2G (`StoredSaveService` : envoi, mise à jour, écriture par le serveur), le jeu de la sauvegarde pour chacun de ses
@@ -644,10 +646,32 @@ les déplace, en réécrivant la sauvegarde sur le serveur.
   de la collection ne compte que les Pokémon, une partie vide passerait sinon toujours.
 - **Nom de fichier** : il accompagne « Jeu — Dresseur » partout (en dessous, ou « Noire — Ghal · noir.sav » sur une
   ligne). Le journal garde le nom du moment de l'opération (`WalletOperation.SaveLabelOf` ; migration `JournalFileNames`).
-- **Rouge Feu ou Vert Feuille** : même format, PKHeX répond toujours Rouge Feu. `SaveVersion` (à chaque lecture, rien
-  d'écrit dans le fichier) nomme la sauvegarde Vert Feuille si les Pokémon du dresseur (même nom, ID et ID secret) en
-  viennent en majorité ; son Deoxys prend alors la forme Défense en combat. `SaveIdentity` garde Rouge Feu pour les deux,
-  pour que l'empreinte ne change pas. Les anciennes sont renommées au démarrage (`StoredSaveService.FillGameNamesAsync`).
+- **Jeu exact d'une sauvegarde** (choix de l'utilisateur, 2026-12-17 : partout sur le site, en secours de PKHeX).
+  PKHeX ne donne que le groupe pour Rouge / Bleu, Or / Argent, Rubis / Saphir et Diamant / Perle (même format), et
+  « Rouge Feu » pour Vert Feuille. `SaveVersion.Exact(sav, nom du fichier)` devine le jeu (rien d'écrit dans le fichier) :
+  - Rubis / Saphir, Diamant / Perle, Rouge Feu / Vert Feuille : d'abord **les Pokémon du dresseur** (même nom, ID et
+    ID secret, œufs exclus), qui gardent leur jeu d'origine (majorité ; venu d'Émeraude ou de Platine : pas un indice),
+    puis **le nom du fichier** (« rubis.sav », « Rubin-Edition », « Version Vert Feuille », « パール » ; mot entier, nom de
+    deux mots comme deux mots qui se suivent, japonais partout dans le nom, accents latins retirés mais pas les signes du
+    japonais). Choix de l'utilisateur : les Pokémon d'abord, l'indice le plus sûr ;
+  - Rouge / Bleu, Or / Argent : `GameBoyGame` (nom du fichier, puis exclusivités : voir « Vrai jeu d'origine… ») ;
+  - sans indice, ou à égalité : **le groupe reste** (« Rubis / Saphir », choix de l'utilisateur).
+  **Jeu d'arrivée** d'un Pokémon de la 1G ou de la 2G transféré jusqu'à la 6G (aucune case pour les jeux Game Boy) :
+  le jeu reconnu de la sauvegarde d'arrivée (`PokemonOrigins.ArrivalGame` : `Exact` sans le nom du fichier, inconnu à
+  cet endroit ; les Pokémon du dresseur suffisent pour Rubis / Saphir et Diamant / Perle), sinon le dernier jeu du format
+  (Émeraude, SoulSilver). Les attaques apprises restent cherchées dans ce dernier (`LearnVersion`, sans changement).
+  La **version de PKHeX ne change pas** (`SAV4DP.Version` ignore toute écriture, `SAV2` lit ses adresses d'après elle,
+  `SaveIdentity` en fait l'empreinte) : seul le nom change, `PokemonInfo.GameName(sav, nom du fichier)` (Bleu occidental
+  / Vert japonais : `PokemonOrigins.GameName`). Exception, Vert Feuille : `SaveVersion.Refine` change la version (à chaque
+  lecture : `StoredSaveService.TryRead`, `SaveSession.Load`, `SaveSession.ReadGameSave` pour une cible), pour son Deoxys
+  en forme Défense en combat ; `SaveIdentity` garde Rouge Feu pour l'empreinte.
+  Où : `StoredSave.GameName` (enregistrement : listes, Transfert, GTS, échanges, inventaire, synchronisation 3DS ; la
+  famille envoyée au homebrew ne change pas), sauvegarde ouverte et cible de « Transfert » (`SaveSession.GameName`,
+  `TransferTarget.GameName`), living dex et complétion (sauvegarde reconnue en tête, voir `living-dex.md`). Les
+  sauvegardes déjà notées sous un groupe ou « Rouge Feu » sont relues au démarrage (`StoredSaveService.FillGameNamesAsync` ;
+  une sauvegarde sans indice garde son nom et sera relue au démarrage suivant). Vérifié sur les vraies sauvegardes :
+  `rubis.sav` → Rubis, `perle.sav` → Perle, `argent.sav` → Argent, `rouge.sav` → Rouge, `bleu.sav` → Bleu,
+  `vert-feuille.sav` → Vert Feuille (`SaveVersionTests`).
 - **Modifiée sur le serveur** (règle anti-copie, `SaveModification`, écrite par `InventoryService.SaveServerChangeAsync`) :
   après un paiement (ou un ancien retrait d'argent), un transfert d'objets, un échange, la GTS ou un dépôt / retrait de Pokémon
   (migration `PokemonMoved`), la mise à jour est bloquée tant que la version

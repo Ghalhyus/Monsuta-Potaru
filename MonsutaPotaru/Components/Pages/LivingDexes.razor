@@ -304,8 +304,12 @@ else
         LivingDexGames.All.Where(g => !shinyKind || LivingDexGames.HasShiny(g)).Select(g => LivingDexGames.Get(g.Game, shinyKind))
             .Concat(shinyKind || !allTheMons ? [] : [AllTheMonsLivingDex.Game]);
 
-    /// <summary>Sauvegardes qui peuvent recevoir le living dex du jeu choisi.</summary>
-    private List<LivingDexCandidate> Saves() => game is { } g ? candidates.Where(c => c.Games.Contains(g)).ToList() : [];
+    /// <summary>
+    /// Sauvegardes qui peuvent recevoir le living dex du jeu choisi ; celles que le site reconnaît comme une partie de ce
+    /// jeu d'abord (la première est proposée d'office), les autres ensuite (Or / Argent : au joueur de choisir).
+    /// </summary>
+    private List<LivingDexCandidate> Saves() =>
+        game is { } g ? [.. candidates.Where(c => c.Games.Contains(g)).OrderBy(c => c.Exact != g)] : [];
 
     protected override async Task OnParametersSetAsync()
     {

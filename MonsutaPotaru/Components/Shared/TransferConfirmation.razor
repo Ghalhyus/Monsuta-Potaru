@@ -9,7 +9,7 @@
 
 <div class="card">
     <div class="card-body">
-        <h2 class="h5">Transférer @Count(Target.Transfers.Count) vers @Info.GameName(Target.Save) ?</h2>
+        <h2 class="h5">Transférer @Count(Target.Transfers.Count) vers @Target.GameName ?</h2>
 
         @if (!GenerationTransfer.CanTransfer(Target.Save, Source))
         {
@@ -46,6 +46,9 @@
     /// <summary>La sauvegarde ouverte, d'où partent les Pokémon.</summary>
     [Parameter, EditorRequired] public SaveFile Source { get; set; } = default!;
 
+    /// <summary>Nom du jeu de la sauvegarde ouverte (<see cref="SaveSession.GameName"/>).</summary>
+    [Parameter, EditorRequired] public string SourceGameName { get; set; } = "";
+
     /// <summary>Boutons « Transférer » et « Annuler ».</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
@@ -63,7 +66,7 @@
     /// <summary>Pourquoi aucun vrai jeu ne fait ce transfert (voir <see cref="GenerationTransfer.ArrivesIllegal"/>).</summary>
     private string IllegalReason() => Target.Save switch
     {
-        { Context: EntityContext.Gen7b } => $"{Info.GameName(Target.Save)} ne reçoit que des Pokémon de Pokémon GO",
+        { Context: EntityContext.Gen7b } => $"{Target.GameName} ne reçoit que des Pokémon de Pokémon GO",
         { Generation: 7 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, avec d'autres règles",
         { Generation: 8 or 9 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, Pokémon Bank et HOME, avec d'autres règles",
         _ => $"les jeux Game Boy n'échangent pas avec ceux de la {TargetConsole()}",
@@ -82,7 +85,7 @@
     /// Let's Go : PKHeX ne sait pas faire le chemin inverse).
     /// </summary>
     private string Origin() => Source.Generation == Target.Save.Generation
-        ? Info.GameName(Source)
+        ? SourceGameName
         : $"un jeu de {GenerationTransfer.GenerationLabel(Source)}";
 
     /// <summary>Un Pokémon : son nom, puis ce qui change à l'arrivée (rien à dire : « Arrive tel quel »).</summary>

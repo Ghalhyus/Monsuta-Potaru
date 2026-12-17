@@ -163,8 +163,11 @@ public sealed record LivingDexModeProgress(LivingDexMode Mode, int Owned, int To
     public bool Complete => Total > 0 && Owned == Total;
 }
 
-/// <summary>Sauvegarde stockée qui peut recevoir un living dex, et les jeux possibles (Rouge ou Bleu, Or ou Argent : au choix).</summary>
-public sealed record LivingDexCandidate(int SaveId, string Label, IReadOnlyList<LivingDexGame> Games);
+/// <summary>
+/// Sauvegarde stockée qui peut recevoir un living dex, et les jeux possibles (Rouge ou Bleu, Or ou Argent : au choix) ;
+/// <paramref name="Exact"/> : celui que le site devine (<see cref="LivingDexGames.Exact"/>), proposé d'abord.
+/// </summary>
+public sealed record LivingDexCandidate(int SaveId, string Label, IReadOnlyList<LivingDexGame> Games, LivingDexGame? Exact = null);
 
 public sealed record LivingDexResult(bool Ok, string Message, int? Id = null);
 
@@ -693,10 +696,37 @@ public static class LivingDexGames
         game.Shiny && !GlobalLivingDex.IsGlobal(game.Game) && GlobalLivingDex.ShinyLockedSpecies.Contains(slot.Species);
 
     /// <summary>
+    /// Parmi les jeux possibles d'une sauvegarde de groupe (<see cref="For"/>), celui que le site devine
+    /// (<see cref="SaveVersion.Exact"/> : ses Pokémon, le nom de son fichier) ; null sans indice, ou si un seul jeu est
+    /// possible. Les deux restent proposés (choix de l'utilisateur, 2026-12-17) : celui-ci passe d'abord.
+    /// </summary>
+    public static LivingDexGame? Exact(SaveFile sav, string fileName)
+    {
+        var games = For(sav);
+        if (games.Count < 2)
+            return null;
+        LivingDexGame? exact = SaveVersion.Exact(sav, fileName) switch
+        {
+            GameVersion.RD => LivingDexGame.Red,
+            GameVersion.GN or GameVersion.BU => LivingDexGame.Blue,
+            GameVersion.GD => LivingDexGame.Gold,
+            GameVersion.SI => LivingDexGame.Silver,
+            GameVersion.R => LivingDexGame.Ruby,
+            GameVersion.S => LivingDexGame.Sapphire,
+            GameVersion.FR => LivingDexGame.FireRed,
+            GameVersion.LG => LivingDexGame.LeafGreen,
+            GameVersion.D => LivingDexGame.Diamond,
+            GameVersion.P => LivingDexGame.Pearl,
+            _ => null,
+        };
+        return exact is { } game && games.Contains(game) ? game : null;
+    }
+
+    /// <summary>
     /// Jeux possibles pour une sauvegarde : PKHeX reconnaît Jaune, Cristal, Émeraude et Platine, mais pas Rouge de Bleu, Or
     /// d'Argent, Rubis de Saphir, Rouge Feu de Vert Feuille, Diamant de Perle ni HeartGold de SoulSilver (même format) : au
-    /// joueur de choisir. Pour Rouge Feu / Vert Feuille, PKHeX répond « Rouge Feu » faute de mieux (<see cref="SaveVersion"/>
-    /// devine d'après les Pokémon du dresseur) : les deux sont toujours proposés. À partir de la 5e génération, chaque
+    /// joueur de choisir. Le site devine souvent lequel (<see cref="Exact"/>, proposé d'abord), mais les deux restent
+    /// proposés (Rouge Feu / Vert Feuille aussi, même devinés par <see cref="SaveVersion"/>). À partir de la 5e génération, chaque
     /// sauvegarde dit son jeu. Aucun pour une sauvegarde d'une autre génération, ni pour Colosseum / XD.
     /// </summary>
     public static IReadOnlyList<LivingDexGame> For(SaveFile sav) => sav.Generation switch
@@ -1507,7 +1537,7 @@ public sealed class LivingDexService(
                 continue;
             var games = LivingDexGames.For(sav).Where(g => !shiny || LivingDexGames.HasShiny(LivingDexGames.Get(g))).Except(taken).ToList();
             if (games.Count > 0)
-                candidates.Add(new(s.Id, $"{s.GameName} — {SaveLabel(s.TrainerName, s.FileName)}", games));
+                candidates.Add(new(s.Id, $"{s.GameName} — {SaveLabel(s.TrainerName, s.FileName)}", games, LivingDexGames.Exact(sav, s.FileName)));
         }
         return candidates;
     }

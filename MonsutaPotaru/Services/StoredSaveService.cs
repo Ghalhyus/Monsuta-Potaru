@@ -570,7 +570,7 @@ public sealed class StoredSaveService(
         // PKHeX peut modifier le tableau : on lui passe une copie pour stocker le fichier d'origine intact.
         if (!CobblemonSave.IsZip(data) && SaveUtil.TryGetSaveFile(data.ToArray(), out var parsed, fileName))
         {
-            SaveVersion.Refine(parsed); // Vert Feuille, que PKHeX prend pour Rouge Feu
+            SaveVersion.Refine(parsed, fileName); // Vert Feuille, que PKHeX prend pour Rouge Feu
             sav = parsed;
             return true;
         }
@@ -579,18 +579,23 @@ public sealed class StoredSaveService(
     }
 
     /// <summary>
-    /// Renomme les sauvegardes de Vert Feuille enregistrées comme « Rouge Feu » avant <see cref="SaveVersion"/> ; appelé au
-    /// démarrage. Relit seulement les sauvegardes notées Rouge Feu (les vraies le restent, sans autre changement).
+    /// Donne leur jeu exact (<see cref="SaveVersion"/> : leurs Pokémon, le nom de leur fichier) aux sauvegardes enregistrées
+    /// sous le nom d'un groupe (« Rouge / Bleu », « Or / Argent », « Rubis / Saphir », « Diamant / Perle ») ou comme
+    /// « Rouge Feu » (peut-être Vert Feuille) ; appelé au démarrage. Une sauvegarde sans indice garde son nom (relue au
+    /// démarrage suivant, sans autre changement).
     /// </summary>
     public static async Task FillGameNamesAsync(ApplicationDbContext db, PokemonInfo info)
     {
-        var fireRed = info.GameName(GameVersion.FR);
-        var saves = await db.StoredSaves.Where(s => s.Generation == 3 && s.GameName == fireRed).ToListAsync();
+        string[] names = [info.GameName(GameVersion.FR), .. Groups.Select(info.GameName)];
+        var saves = await db.StoredSaves.Where(s => names.Contains(s.GameName)).ToListAsync();
         foreach (var save in saves)
             if (TryRead(save.Data, save.FileName, out var sav))
-                save.GameName = info.GameName(sav);
+                save.GameName = info.GameName(sav, save.FileName);
         await db.SaveChangesAsync();
     }
+
+    /// <summary>Groupes de jeux que PKHeX donne pour une sauvegarde dont il ne connaît pas le jeu exact.</summary>
+    private static readonly GameVersion[] Groups = [GameVersion.RB, GameVersion.GS, GameVersion.RS, GameVersion.DP];
 
     /// <summary>
     /// Remplit l'argent et les PCo (<see cref="StoredSave.Money"/>) des sauvegardes enregistrées avant ces colonnes ; appelé
@@ -621,7 +626,7 @@ public sealed class StoredSaveService(
     {
         save.FileName = fileName;
         save.Data = data;
-        save.GameName = info.GameName(sav);
+        save.GameName = info.GameName(sav, fileName);
         save.Generation = identity.Generation;
         save.TrainerName = identity.TrainerName;
         save.TrainerId = identity.TrainerId;

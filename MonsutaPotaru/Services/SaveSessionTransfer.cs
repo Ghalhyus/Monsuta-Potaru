@@ -34,6 +34,12 @@ public sealed class TransferTarget
     public int StoredVersion { get; private set; }
 
     public string FileName { get; }
+
+    /// <summary>Nom de son jeu, exact quand le site le devine (<see cref="SaveVersion.Exact"/>).</summary>
+    public string GameName => Names.GameName(Save, FileName);
+
+    private static readonly PokemonInfo Names = new();
+
     public List<PendingTransfer> Transfers { get; } = [];
 
     public int BoxCount => Save.BoxCount;
@@ -112,8 +118,13 @@ public sealed partial class SaveSession
     public const string BadEggTransferRefusal = "Un Œuf raté (données abîmées) ne peut pas changer de génération.";
 
     /// <summary>Sauvegarde de jeu lue par PKHeX (sur une copie : PKHeX écrit dans le tableau), ou null si non reconnue.</summary>
-    internal static SaveFile? ReadGameSave(byte[] data, string fileName) =>
-        SaveUtil.TryGetSaveFile(data.ToArray(), out var sav, fileName) ? sav : null;
+    internal static SaveFile? ReadGameSave(byte[] data, string fileName)
+    {
+        if (!SaveUtil.TryGetSaveFile(data.ToArray(), out var sav, fileName))
+            return null;
+        SaveVersion.Refine(sav, fileName); // Vert Feuille, que PKHeX prend pour Rouge Feu
+        return sav;
+    }
 
     /// <summary>
     /// Choisit cette sauvegarde stockée comme cible : seulement une sauvegarde de jeu vers laquelle la sauvegarde ouverte
@@ -131,7 +142,7 @@ public sealed partial class SaveSession
         else if (ReadGameSave(data, fileName) is not { } sav)
             error = "Fichier non reconnu comme une sauvegarde Pokémon.";
         else if (!GenerationTransfer.CanTransfer(Save, sav))
-            error = $"Le transfert {De(Names.GameName(Save))} vers {Names.GameName(sav)} n'est pas encore possible.";
+            error = $"Le transfert {De(GameName)} vers {Names.GameName(sav, fileName)} n'est pas encore possible.";
         else
             Target = new TransferTarget(sav, storedSaveId, version, data, fileName);
         return error.Length == 0;
@@ -178,7 +189,7 @@ public sealed partial class SaveSession
         if (targetBox < 0)
             (targetBox, targetSlot) = target.FindFreeSlot(0, 0);
         if (targetBox < 0) { error = "Aucun emplacement libre dans les boîtes de la sauvegarde cible."; return false; }
-        if (returned != 0 && SaveBag.Deposit(Save, InBag(returned), _ => Names.ItemName(returned), Names.GameName(Save)) is { } refused)
+        if (returned != 0 && SaveBag.Deposit(Save, InBag(returned), _ => Names.ItemName(returned), GameName) is { } refused)
         {
             error = refused;
             return false;
@@ -258,9 +269,9 @@ public sealed partial class SaveSession
         var name = Names.ItemName(item);
         var key = SaveBag.BagKey(Save!, item);
         if (!SaveBag.Capacity(Save!).TryGetValue(key, out var max))
-            return $"Son objet ({name}) n'existe pas dans {Names.GameName(Target!.Save)} et ne peut pas revenir dans ton sac.";
+            return $"Son objet ({name}) n'existe pas dans {Target!.GameName} et ne peut pas revenir dans ton sac.";
         return SaveBag.ReadItems(Save!, BagPlace.Bag).GetValueOrDefault(key) < max
             ? null
-            : $"Son objet ({name}) n'existe pas dans {Names.GameName(Target!.Save)} et ton sac en est déjà plein.";
+            : $"Son objet ({name}) n'existe pas dans {Target!.GameName} et ton sac en est déjà plein.";
     }
 }

@@ -221,7 +221,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Api/SyncEndpoints.cs` | API du homebrew PokeBank Sync (`/api/sync/...`) et limite d'essais de codes |
 | `MonsutaPotaru/Services/StoredSaveService.cs` | Stockage, mise à jour et suppression des sauvegardes stockées |
 | `MonsutaPotaru/Services/SaveIdentity.cs` | Empreinte d'une sauvegarde (unicité sur le serveur) |
-| `MonsutaPotaru/Services/SaveVersion.cs` | Rouge Feu ou Vert Feuille : jeu d'une sauvegarde deviné d'après le jeu d'origine des Pokémon du dresseur ; Rouge ou Bleu, Or ou Argent d'après le nom du fichier (en plusieurs langues), puis les exclusivités |
+| `MonsutaPotaru/Services/SaveVersion.cs` | Jeu exact d'une sauvegarde quand PKHeX ne donne que le groupe, en secours, pour tout le site : Rubis ou Saphir, Diamant ou Perle, Rouge Feu ou Vert Feuille d'après le jeu d'origine des Pokémon du dresseur, puis le nom du fichier ; Rouge ou Bleu, Or ou Argent d'après le nom du fichier (en plusieurs langues), puis les exclusivités |
 | `MonsutaPotaru/Services/PokemonOrigins.cs` | Vrai jeu d'origine des Pokémon de 1G et 2G : retenu par empreinte (sauvegardes enregistrées, arrivées dans un autre format), écrit dans le Pokémon dès la 7G, lu par la fiche (`PokemonOriginService`) |
 | `MonsutaPotaru/Services/InventoryService.cs` | Inventaire : Pokédollars et PCo des sauvegardes stockées (totaux, détail), paiement d'un achat par une sauvegarde (`PayAsync`), crédit du mode debug, objets des sauvegardes, transfert direct entre deux sauvegardes, achat d'emplacements, journal |
 | `MonsutaPotaru/Services/SaveMoney.cs` | Argent et PCo d'une sauvegarde (bloc de chaque jeu) recopiés dans les colonnes de `StoredSave` |

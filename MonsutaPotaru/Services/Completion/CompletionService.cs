@@ -14,8 +14,11 @@ public sealed record CompletionSummary(int Id, LivingDexGameInfo Game, string Sa
 public sealed record CompletionView(int Id, LivingDexGameInfo Game, string SaveLabel, string PublicSaveLabel,
     IReadOnlyList<CompletionStep> Steps, CompletionProgress Progress, string? Notice = null);
 
-/// <summary>Sauvegarde stockée qui peut recevoir une complétion, et ses jeux possibles (Rouge ou Bleu : au choix).</summary>
-public sealed record CompletionCandidate(int SaveId, string Label, IReadOnlyList<LivingDexGame> Games);
+/// <summary>
+/// Sauvegarde stockée qui peut recevoir une complétion, et ses jeux possibles (Rouge ou Bleu : au choix) ;
+/// <paramref name="Exact"/> : celui que le site devine (<see cref="LivingDexGames.Exact"/>), proposé d'abord.
+/// </summary>
+public sealed record CompletionCandidate(int SaveId, string Label, IReadOnlyList<LivingDexGame> Games, LivingDexGame? Exact = null);
 
 public sealed record CompletionResult(bool Ok, string Message, int? Id = null);
 
@@ -118,7 +121,7 @@ public sealed class CompletionService(
                 continue;
             var games = CompletionGames.For(sav).Except(taken).ToList();
             if (games.Count > 0)
-                candidates.Add(new(s.Id, $"{s.GameName} — {SaveLabel(s.TrainerName, s.FileName)}", games));
+                candidates.Add(new(s.Id, $"{s.GameName} — {SaveLabel(s.TrainerName, s.FileName)}", games, LivingDexGames.Exact(sav, s.FileName)));
         }
         return candidates;
     }

@@ -60,6 +60,12 @@ public sealed partial class SaveSession
     private GameVersion OriginOf(PKM pk) =>
         pk is GBPKM && Origins.TryGetValue(PokemonFingerprint.Of(pk), out var origin) ? origin : GameVersion.Any;
 
+    /// <summary>
+    /// Nom du jeu de la sauvegarde ouverte, exact quand le site le devine (<see cref="SaveVersion.Exact"/> : ses Pokémon,
+    /// le nom de son fichier), sinon celui du groupe ; vide sans sauvegarde de jeu.
+    /// </summary>
+    public string GameName => Save is null ? "" : Names.GameName(Save, FileName);
+
     public bool IsLoaded => Save is not null || Minecraft is not null;
     public bool HasChanges => Deposits.Count > 0 || Withdrawals.Count > 0 || Target?.Transfers.Count > 0;
 
@@ -103,7 +109,7 @@ public sealed partial class SaveSession
             error = "Cette sauvegarde n'a pas de boîtes PC.";
             return false;
         }
-        SaveVersion.Refine(sav); // Vert Feuille, que PKHeX prend pour Rouge Feu
+        SaveVersion.Refine(sav, fileName); // Vert Feuille, que PKHeX prend pour Rouge Feu
 
         Opened(sav, null, data, fileName);
         error = "";

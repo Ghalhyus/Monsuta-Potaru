@@ -282,6 +282,17 @@ public sealed class Gen2TransferTests
         Assert.False(Arrived(Pokemon(), FireRed()).FatefulEncounter);
     }
 
+    [Fact]
+    public void IntoRubyOrPearl_TheArrivalGameIsTheRecognisedOne()
+    {
+        // PKHeX ne lit que « Rubis / Saphir » ou « Diamant / Perle » : le jeu reconnu d'après les Pokémon de la sauvegarde
+        // (SaveVersion), comme dans tout le site ; sans indice, le dernier jeu du format, comme avant (Émeraude).
+        Assert.Equal(GameVersion.R, Arrived(Pokemon(), SwitchSaves.Old("rubis.sav")).Version);
+        Assert.Equal(GameVersion.P, Arrived(Pokemon(), SwitchSaves.Old("perle.sav")).Version);
+        Assert.Equal(GameVersion.E, Arrived(Pokemon(), new SAV3RS()).Version);
+        Assert.Equal(GameVersion.SS, Arrived(Pokemon(), new SAV4DP()).Version);
+    }
+
     [Theory]
     [InlineData("heartgold.sav", 2001)]
     [InlineData("noire-2.sav", 30002)]

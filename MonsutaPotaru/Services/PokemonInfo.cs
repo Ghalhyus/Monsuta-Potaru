@@ -86,9 +86,19 @@ public sealed partial class PokemonInfo
     public string GameName(GameVersion version) =>
         GroupNames.TryGetValue(version, out var name) ? name : Get(_strings.gamelist, (int)version, version.ToString());
 
-    /// <summary>Nom du jeu d'une sauvegarde ; certaines ne précisent pas la version exacte (« Any » pour PKHeX).</summary>
-    public string GameName(SaveFile sav) =>
-        sav.Version == GameVersion.Any ? $"Jeu de génération {sav.Generation}" : GameName(sav.Version);
+    /// <summary>
+    /// Nom du jeu d'une sauvegarde, exact quand le site le devine (<see cref="SaveVersion.Exact"/> : ses Pokémon, le nom de
+    /// son fichier <paramref name="fileName"/>), sinon celui du groupe (« Rubis / Saphir ») ; certaines ne précisent pas
+    /// la version (« Any » pour PKHeX). Bleu occidental et Vert japonais : <see cref="PokemonOrigins.GameName"/>.
+    /// </summary>
+    public string GameName(SaveFile sav, string fileName)
+    {
+        if (sav.Version == GameVersion.Any)
+            return $"Jeu de génération {sav.Generation}";
+        var version = SaveVersion.Exact(sav, fileName);
+        var japanese = sav is SAV1 { Japanese: true } or SAV2 { Japanese: true };
+        return sav is SAV1 or SAV2 ? PokemonOrigins.GameName(version, japanese) : GameName(version);
+    }
 
     /// <summary>
     /// Noms des groupes de jeux, absents des listes de PKHeX : une sauvegarde de Rouge/Bleu, d'Or/Argent, de Rubis/Saphir,

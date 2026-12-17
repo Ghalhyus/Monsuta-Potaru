@@ -226,6 +226,14 @@ public sealed class Gen1TransferTests
 
     // ---------- Vers la 3e génération et suivantes ----------
 
+    /// <summary>Jeu des sauvegardes d'arrivée jusqu'à la 6G, tel que le site le reconnaît.</summary>
+    private static readonly Dictionary<string, GameVersion> ArrivalGames = new()
+    {
+        ["rouge-feu.sav"] = GameVersion.FR, ["vert-feuille.sav"] = GameVersion.LG, ["rubis.sav"] = GameVersion.R,
+        ["perle.sav"] = GameVersion.P, ["heartgold.sav"] = GameVersion.HG, ["soulsilver.sav"] = GameVersion.SS,
+        ["noir.sav"] = GameVersion.B, ["noire-2.sav"] = GameVersion.B2, ["y.sav"] = GameVersion.Y, ["rubis-omega.sav"] = GameVersion.OR,
+    };
+
     [Theory]
     [InlineData("rouge.sav", "rouge-feu.sav", 254)]
     [InlineData("bleu.sav", "vert-feuille.sav", 254)]
@@ -281,9 +289,9 @@ public sealed class Gen1TransferTests
             Assert.NotEqual(4, to.AbilityNumber); // jamais le talent caché (dès la 5G)
             if (to is IRegionOrigin origin && target is IRegionOrigin console) // dès la 6G : pays et région de la console d'arrivée
                 Assert.Equal((console.Country, console.Region, console.ConsoleRegion), (origin.Country, origin.Region, origin.ConsoleRegion));
-            // Jusqu'à la 6G, le jeu d'arrivée (Rubis / Saphir ne dit pas lequel : Émeraude) ; dès la 7G, celui d'où part le
-            // Pokémon, comme Poké Transporter (PokemonOrigins).
-            Assert.Equal(to.Format >= 7 ? game : GenerationTransfer.LearnVersion(target), to.Version);
+            // Jusqu'à la 6G, le jeu d'arrivée, celui que le site reconnaît (Rubis, Perle, Vert Feuille : PKHeX ne lit que le
+            // groupe) ; dès la 7G, celui d'où part le Pokémon, comme Poké Transporter (PokemonOrigins).
+            Assert.Equal(to.Format >= 7 ? game : ArrivalGames[targetFile], to.Version);
         }
         Assert.All(session.Target.Transfers, t => Assert.Equal(0, t.ReturnedItem));
         if (file == "bleu.sav")

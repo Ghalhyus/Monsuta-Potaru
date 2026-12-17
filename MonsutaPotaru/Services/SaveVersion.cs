@@ -3,30 +3,63 @@ using PKHeX.Core;
 namespace MonsutaPotaru.Services;
 
 /// <summary>
-/// Précise le jeu d'une sauvegarde quand PKHeX ne peut pas le lire dans le fichier. Rouge Feu et Vert Feuille ont le même
-/// format : PKHeX répond toujours « Rouge Feu ». Mais les Pokémon attrapés par le dresseur gardent leur jeu d'origine :
-/// s'ils viennent en majorité de Vert Feuille, la sauvegarde est celle de Vert Feuille. Sans Pokémon du dresseur (début de
-/// partie), la réponse de PKHeX reste. Rien n'est écrit dans le fichier (le jeu n'y est pas).
+/// Précise le jeu d'une sauvegarde quand PKHeX ne peut pas le lire dans le fichier (choix de l'utilisateur, 2026-12-17 :
+/// partout sur le site, en secours de PKHeX). Deux jeux d'une même paire écrivent parfois la même sauvegarde : PKHeX
+/// répond alors par le groupe (Rouge / Bleu, Or / Argent, Rubis / Saphir, Diamant / Perle) ou par le premier des deux
+/// (Rouge Feu pour Vert Feuille). Indices, dans l'ordre :
+/// <list type="bullet">
+/// <item>de la 3e génération à Diamant / Perle, les Pokémon attrapés par le dresseur, qui gardent leur jeu d'origine
+/// (majorité), puis le nom du fichier ;</item>
+/// <item>en 1re et 2e génération, dont les Pokémon ne le gardent pas, le nom du fichier, puis les espèces exclusives à
+/// l'un des deux jeux (<see cref="GameBoyGame"/>).</item>
+/// </list>
+/// Sans indice, ou à égalité, la réponse de PKHeX reste. Rien n'est écrit dans le fichier (le jeu n'y est pas), et la
+/// version de PKHeX ne change pas (il s'en sert pour lire la sauvegarde ; l'empreinte <see cref="SaveIdentity"/> aussi),
+/// sauf pour Vert Feuille (<see cref="Refine"/>).
 /// </summary>
 public static class SaveVersion
 {
-    public static void Refine(SaveFile sav)
+    /// <summary>
+    /// Vert Feuille, que PKHeX prend pour Rouge Feu (même format) : la sauvegarde change de jeu, pour ses statistiques
+    /// (Deoxys en forme Défense dans Vert Feuille, en combat).
+    /// </summary>
+    public static void Refine(SaveFile sav, string fileName = "")
     {
-        if (sav is not SAV3FRLG frlg || !sav.HasBox)
-            return;
-        int fireRed = 0, leafGreen = 0;
-        foreach (var pk in sav.BoxData.Concat(sav.PartyData))
-        {
-            if (pk.Species == 0 || !IsTrainers(sav, pk))
-                continue;
-            if (pk.Version == GameVersion.FR)
-                fireRed++;
-            else if (pk.Version == GameVersion.LG)
-                leafGreen++;
-        }
-        if (leafGreen > fireRed)
+        if (sav is SAV3FRLG { HasBox: true } frlg
+            && (ByOrigin(sav, GameVersion.FR, GameVersion.LG) ?? NamedGame(fileName, FireRedLeafGreen)) == GameVersion.LG)
             Use(frlg, GameVersion.LG);
     }
+
+    /// <summary>
+    /// Le jeu exact de cette sauvegarde (voir la classe), ou la réponse de PKHeX sans indice. Vert Feuille est déjà dans
+    /// sa version (<see cref="Refine"/>, appelé à chaque lecture).
+    /// </summary>
+    public static GameVersion Exact(SaveFile sav, string fileName) => sav switch
+    {
+        SAV1 or SAV2 => GameBoyGame(sav, fileName),
+        SAV3RS when sav.Version == GameVersion.RS =>
+            ByOrigin(sav, GameVersion.R, GameVersion.S) ?? NamedGame(fileName, RubySapphire) ?? sav.Version,
+        SAV4DP => ByOrigin(sav, GameVersion.D, GameVersion.P) ?? NamedGame(fileName, DiamondPearl) ?? sav.Version,
+        _ => sav.Version,
+    };
+
+    /// <summary>
+    /// <paramref name="first"/> ou <paramref name="second"/>, d'où vient la majorité des Pokémon du dresseur (œufs
+    /// exclus) ; null sans Pokémon de ces jeux, ou à égalité.
+    /// </summary>
+    private static GameVersion? ByOrigin(SaveFile sav, GameVersion first, GameVersion second)
+    {
+        var own = OwnPokemon(sav);
+        var (forFirst, forSecond) = (own.Count(pk => pk.Version == first), own.Count(pk => pk.Version == second));
+        if (forFirst == forSecond)
+            return null;
+        return forFirst > forSecond ? first : second;
+    }
+
+    /// <summary>Pokémon du dresseur de la sauvegarde, dans les boîtes et l'équipe (œufs exclus).</summary>
+    private static List<PKM> OwnPokemon(SaveFile sav) => !sav.HasBox
+        ? [.. sav.PartyData.Where(pk => pk.Species != 0 && !pk.IsEgg && IsTrainers(sav, pk))]
+        : [.. sav.BoxData.Concat(sav.PartyData).Where(pk => pk.Species != 0 && !pk.IsEgg && IsTrainers(sav, pk))];
 
     /// <summary>
     /// Le jeu exact d'une sauvegarde de la 1re ou de la 2e génération, que PKHeX ne lit pas dans le fichier (Rouge et Bleu,
@@ -67,24 +100,51 @@ public static class SaveVersion
     private static readonly (GameVersion Game, string[] Names)[] Gen2 = [(GameVersion.GD, GoldNames), (GameVersion.SI, SilverNames)];
 
     /// <summary>
+    /// Noms de Rubis, Saphir, Rouge Feu, Vert Feuille, Diamant et Perle, dans les mêmes langues (« Rubin-Edition »,
+    /// « Edición Zafiro », « Versione Rosso Fuoco » ; japonais en katakana, coréen pour Diamant et Perle). Un nom de deux
+    /// mots se cherche comme deux mots qui se suivent.
+    /// </summary>
+    private static readonly (GameVersion Game, string[] Names)[] RubySapphire =
+    [
+        (GameVersion.R, ["ruby", "rubis", "rubin", "rubi", "rubino", "ルビー"]),
+        (GameVersion.S, ["sapphire", "saphir", "zafiro", "zaffiro", "サファイア"]),
+    ];
+
+    private static readonly (GameVersion Game, string[] Names)[] FireRedLeafGreen =
+    [
+        (GameVersion.FR, ["firered", "fire red", "rouge feu", "feuerrote", "feuerrot", "rojo fuego", "rosso fuoco", "ファイアレッド"]),
+        (GameVersion.LG, ["leafgreen", "leaf green", "vert feuille", "blattgrune", "blattgrun", "verde hoja", "verde foglia", "リーフグリーン"]),
+    ];
+
+    private static readonly (GameVersion Game, string[] Names)[] DiamondPearl =
+    [
+        (GameVersion.D, ["diamond", "diamant", "diamante", "ダイヤモンド", "다이아몬드"]),
+        (GameVersion.P, ["pearl", "perle", "perla", "パール", "펄"]),
+    ];
+
+    /// <summary>
     /// Le seul des <paramref name="games"/> que nomme le fichier, ou null (aucun, ou plusieurs : « rouge-bleu.sav »). Un nom
-    /// compte comme un mot entier (« or » de « Version Or », pas celui de « original ») ; un kanji, partout dans le nom
-    /// (« ポケットモンスター赤.sav » n'a pas d'espace).
+    /// compte comme un mot entier (« or » de « Version Or », pas celui de « original »), un nom de deux mots comme deux mots
+    /// qui se suivent (« Rouge Feu ») ; un nom japonais, partout dans le nom du fichier (« ポケットモンスター赤.sav » n'a pas
+    /// d'espace ; un nom coréen reste un mot : « 은 » est aussi une syllabe d'autres mots).
     /// </summary>
     private static GameVersion? NamedGame(string fileName, (GameVersion Game, string[] Names)[] games)
     {
         var name = WithoutAccents(Path.GetFileNameWithoutExtension(fileName)).ToLowerInvariant();
-        var words = name.Split(name.Where(c => !char.IsLetterOrDigit(c)).Distinct().ToArray(), StringSplitOptions.RemoveEmptyEntries).ToHashSet();
-        var named = games.Where(g => g.Names.Any(n => IsKanji(n) ? name.Contains(n, StringComparison.Ordinal) : words.Contains(n))).ToList();
+        var words = $" {string.Join(' ', name.Split(name.Where(c => !char.IsLetterOrDigit(c)).Distinct().ToArray(), StringSplitOptions.RemoveEmptyEntries))} ";
+        var named = games.Where(g => g.Names.Any(n => IsJapanese(n) ? name.Contains(n, StringComparison.Ordinal) : words.Contains($" {n} ", StringComparison.Ordinal))).ToList();
         return named.Count == 1 ? named[0].Game : null;
     }
 
-    private static bool IsKanji(string word) => word.Length == 1 && word[0] is >= '\u4E00' and <= '\u9FFF';
+    /// <summary>Nom japonais (kanji, kana) : cherché partout, sans découpe en mots.</summary>
+    private static bool IsJapanese(string word) => word[0] is >= '\u3000' and <= '\u9FFF';
 
-    /// <summary>« Pokémon Grüne » → « Pokemon Grune » (les syllabes coréennes, décomposées le temps de retirer les accents, sont recomposées).</summary>
+    /// <summary>
+    /// « Pokémon Grüne » → « Pokemon Grune » : seuls les accents latins partent (les signes du japonais, comme celui de
+    /// « パ », restent ; les syllabes coréennes et japonaises, décomposées le temps de retirer les accents, sont recomposées).
+    /// </summary>
     private static string WithoutAccents(string text) =>
-        new string([.. text.Normalize(System.Text.NormalizationForm.FormD)
-            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)])
+        new string([.. text.Normalize(System.Text.NormalizationForm.FormD).Where(c => c is < '\u0300' or > '\u036F')])
             .Normalize(System.Text.NormalizationForm.FormC);
 
     /// <summary>Familles exclusives à Rouge (Abo, Mystherbe, Férosinge, Caninos, Insécateur, Élektek), versions occidentales.</summary>
@@ -108,7 +168,7 @@ public static class SaveVersion
     /// </summary>
     private static GameVersion ByExclusives(SaveFile sav, HashSet<ushort> firstOnly, HashSet<ushort> secondOnly, GameVersion first, GameVersion second)
     {
-        var own = sav.BoxData.Concat(sav.PartyData).Where(pk => pk.Species != 0 && !pk.IsEgg && IsTrainers(sav, pk)).ToList();
+        var own = OwnPokemon(sav);
         var (forFirst, forSecond) = (own.Count(pk => firstOnly.Contains(pk.Species)), own.Count(pk => secondOnly.Contains(pk.Species)));
         if (forFirst == forSecond)
             return sav.Version;

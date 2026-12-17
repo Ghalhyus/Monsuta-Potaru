@@ -152,7 +152,7 @@
 {
     <div class="collection-backdrop" @onclick="() => confirming = false"></div>
     <div class="collection-dialog transfer-confirm" role="dialog" aria-modal="true" aria-label="Confirmer le transfert">
-        <TransferConfirmation Target="confirmTarget" Source="Session.Save!">
+        <TransferConfirmation Target="confirmTarget" Source="Session.Save!" SourceGameName="@Session.GameName">
             <button class="btn btn-primary btn-sm" @onclick="ConfirmTransfer" disabled="@busy">Transférer</button>
             <button class="btn btn-secondary btn-sm" @onclick="() => confirming = false" disabled="@busy">Annuler</button>
         </TransferConfirmation>
@@ -446,7 +446,7 @@
         <div class="d-flex flex-wrap align-items-center gap-2 my-2 small">
             @if (Session.Save is { } sav)
             {
-                <span class="badge bg-secondary">@Info.GameName(sav)</span>
+                <span class="badge bg-secondary">@Session.GameName</span>
                 <span>Dresseur : <strong>@sav.OT</strong> (@sav.DisplayTID.ToString("00000"))</span>
             }
             else
@@ -913,7 +913,7 @@
 
     /// <summary>« Écarlate — Ghal », comme dans la liste des sauvegardes.</summary>
     private string TargetLabel(TransferTarget target) =>
-        saves.FirstOrDefault(s => s.Id == target.StoredSaveId)?.Label ?? Info.GameName(target.Save);
+        saves.FirstOrDefault(s => s.Id == target.StoredSaveId)?.Label ?? target.GameName;
 
     /// <summary>
     /// Sauvegardes stockées proposées comme cible : celles des jeux où les Pokémon de la sauvegarde ouverte peuvent aller

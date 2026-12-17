@@ -49,6 +49,21 @@ public sealed class LivingDexPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task List_RecognisedSaveFirst_TheOtherGameStillOffered()
+    {
+        await StoreReal("sacha", "bleu.sav");
+        var red = await StoreReal("sacha", "rouge.sav");
+        var cut = Render<LivingDexes>();
+        await cut.Click("+ Créer un living dex");
+        await cut.FindAll(".livingdex-generation-toggle")[0].ClickAsync(new());
+        var redGame = cut.FindAll(".livingdex-game").First(l => l.TextContent.Contains("Pokémon Rouge")).QuerySelector("input")!;
+        await redGame.ChangeAsync(new() { Value = true });
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("#dexSave option").Count));
+        Assert.Contains("rouge.sav", cut.Find("#dexSave option").TextContent); // reconnue : d'abord, choisie d'office
+        Assert.Equal(red.ToString(), cut.Find("#dexSave").GetAttribute("value"));
+    }
+
+    [Fact]
     public async Task List_CreatesAGameLivingDex_OnAStoredSave()
     {
         var saveId = await StoreReal("sacha", "noir.sav");

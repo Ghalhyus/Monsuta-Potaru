@@ -6,9 +6,13 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Jeux et mo
 - Son entrée dans `All` : jaquette, dossier de sprites, Pokédex régional, dernier numéro national.
 - `For(SaveFile)` : quelle sauvegarde. PKHeX ne distingue pas Rouge de Bleu, Or d'Argent, Rubis de Saphir, Rouge Feu de
   Vert Feuille, ni Diamant de Perle. HeartGold de SoulSilver, si (depuis PKHeX 26 : `soulsilver.sav` est reconnue SoulSilver).
-  Rouge Feu / Vert Feuille : `SaveVersion.Refine` (appelé par `StoredSaveService.TryRead` et `SaveSession.TryLoad`) met
-  `sav.Version` à LG d'après les Pokémon du dresseur ; `For` propose quand même les deux. Une sauvegarde lue directement
-  par `SaveUtil` (certains tests) reste FR. `SaveIdentity` force FR pour ne pas changer la clé.
+  Rouge Feu / Vert Feuille : `SaveVersion.Refine` (appelé par `StoredSaveService.TryRead`, `SaveSession.TryLoad` et la
+  lecture d'une cible de transfert) met `sav.Version` à LG d'après les Pokémon du dresseur, puis le nom du fichier ; `For`
+  propose quand même les deux. Une sauvegarde lue directement par `SaveUtil` (certains tests) reste FR. `SaveIdentity`
+  force FR pour ne pas changer la clé. Les autres paires : `LivingDexGames.Exact` (jeu deviné, voir « Jeu exact d'une
+  sauvegarde » dans `collection.md`) ; `For` propose toujours les deux, et la sauvegarde reconnue passe **en tête** de
+  la liste du jeu choisi, choisie d'office (`LivingDexCandidate.Exact`, `CompletionCandidate.Exact`, tri de `Saves()`
+  dans `LivingDexes.razor` et `CompletionList.razor` ; choix de l'utilisateur, 2026-12-17).
 - Les formes du mode Complet (`Forms`) : régionales, Méga, Gigamax, d'aspect, lettres de Zarbi ; pas le sexe ;
   **seulement celles qu'une sauvegarde du jeu peut contenir** :
   - les formes de Morphéo n'existent qu'en combat ;
@@ -194,7 +198,7 @@ Peut recouper les sections ci-dessus : en cas de désaccord, le code fait foi, c
   « Living dex chromatique d'un jeu »), puis une de ses **sauvegardes** stockées pas encore liées. PKHeX reconnaît Jaune, Cristal,
   Émeraude, Platine, et depuis PKHeX 26 HeartGold et SoulSilver, mais pas Rouge de Bleu, Or d'Argent, Rubis de Saphir,
   Rouge Feu de Vert Feuille ni Diamant de Perle (même format) : une sauvegarde Rouge / Bleu est proposée pour Rouge comme
-  pour Bleu, de même pour les autres paires (pour Rouge Feu / Vert Feuille, PKHeX répond toujours « Rouge Feu » faute de mieux ; le site devine Vert Feuille d'après les Pokémon du dresseur, voir « Rouge Feu ou Vert Feuille », mais propose toujours les deux). À partir
+  pour Bleu, de même pour les autres paires (le site devine souvent lequel, voir « Jeu exact d'une sauvegarde » : celle-ci passe en tête de la liste du jeu deviné et y est choisie d'office, mais elle reste proposée pour l'autre jeu). À partir
   de la 5e génération, chaque sauvegarde dit son jeu (Let's Go, Légendes Arceus et Écarlate / Violet compris). **Un living dex par jeu** et par compte, une
   sauvegarde pour un seul living dex (index uniques).
 - **Comptage** : un Pokémon est enregistré s'il est dans l'**équipe ou les boîtes** de la sauvegarde liée (pas les œufs) ;

@@ -1168,9 +1168,9 @@ public sealed class InventoryServiceTests : IDisposable
     public void GameNames_OfFirstAndSecondGenerationGroups_AreReadable()
     {
         var info = new PokemonInfo();
-        Assert.Equal("Rouge / Bleu", info.GameName(Red()));
+        Assert.Equal("Rouge / Bleu", info.GameName(Red(), "partie.sav")); // sans indice : le groupe
         Assert.Equal("Or / Argent", info.GameName(GameVersion.GS));
-        Assert.Equal("Cristal", info.GameName(new SAV2(LanguageID.French, GameVersion.C)));
+        Assert.Equal("Cristal", info.GameName(new SAV2(LanguageID.French, GameVersion.C), ""));
     }
 
     [Fact]

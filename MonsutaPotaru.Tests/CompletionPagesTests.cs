@@ -73,6 +73,24 @@ public sealed class CompletionPagesTests : PageTestContext
     }
 
     [Fact]
+    public async Task List_RecognisedSaveFirst_TheOtherGameStillOffered()
+    {
+        // PKHeX lit les deux comme « Rouge / Bleu » ; le site reconnaît Rouge et Bleu (noms des fichiers, Pokémon)
+        await StoreReal("sacha", "bleu.sav");
+        await StoreReal("sacha", "rouge.sav");
+        var cut = Render<CompletionList>();
+        await cut.Click("+ Ajouter une sauvegarde");
+        await cut.FindAll(".livingdex-generation-toggle")[0].ClickAsync(new());
+
+        string[] Offered() => [.. cut.FindAll("#completionSave option").Select(o => o.TextContent)];
+        await cut.FindAll("input[name=completionGame]")[0].ChangeAsync(new() { Value = true }); // Rouge
+        cut.WaitForAssertion(() => Assert.Equal(["Rouge — Red · rouge.sav", "Bleu — Ghal · bleu.sav"], Offered()));
+        await cut.FindAll("input[name=completionGame]")[1].ChangeAsync(new() { Value = true }); // Bleu
+        cut.WaitForAssertion(() => Assert.Equal(["Bleu — Ghal · bleu.sav", "Rouge — Red · rouge.sav"], Offered()));
+        Assert.Equal(cut.Find("#completionSave option").GetAttribute("value"), cut.Find("#completionSave").GetAttribute("value"));
+    }
+
+    [Fact]
     public async Task List_CreationRefused_SaysWhy()
     {
         var saveId = await StoreReal("sacha", "rouge.sav");

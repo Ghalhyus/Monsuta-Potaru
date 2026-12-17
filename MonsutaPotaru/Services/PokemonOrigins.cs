@@ -30,10 +30,20 @@ public static class PokemonOrigins
     /// <summary>
     /// Jeu d'origine à noter dans un Pokémon arrivé de la 1re ou de la 2e génération : dès la 7e génération (sauf Let's Go,
     /// où tout vient de Pokémon GO), le jeu Game Boy d'où il vient, comme par Poké Transporter, s'il est connu exactement ;
-    /// sinon (format qui ne connaît pas les jeux Game Boy, jeu inconnu ou de groupe comme Rouge / Bleu) le jeu d'arrivée.
+    /// sinon (format qui ne connaît pas les jeux Game Boy, jeu inconnu ou de groupe comme Rouge / Bleu) le jeu d'arrivée
+    /// (<see cref="ArrivalGame"/>).
     /// </summary>
     public static GameVersion ArrivalVersion(PKM arrived, SaveFile to, GameVersion origin) =>
-        arrived.Format >= 7 && arrived is not PB7 && VirtualConsole.Contains(origin) ? origin : GenerationTransfer.LearnVersion(to);
+        arrived.Format >= 7 && arrived is not PB7 && VirtualConsole.Contains(origin) ? origin : ArrivalGame(to);
+
+    /// <summary>
+    /// Le jeu de la sauvegarde d'arrivée : celui que le site reconnaît quand PKHeX ne lit que le groupe (Rubis / Saphir,
+    /// Diamant / Perle : d'après les Pokémon du dresseur, <see cref="SaveVersion.Exact"/> ; le nom du fichier n'est pas connu
+    /// ici), sinon le dernier jeu du format (<see cref="GenerationTransfer.LearnVersion"/> : Émeraude, SoulSilver). Les
+    /// attaques apprises restent cherchées dans ce dernier, sans changement.
+    /// </summary>
+    private static GameVersion ArrivalGame(SaveFile to) =>
+        SaveVersion.Exact(to, "") is var exact && exact.IsValidSavedVersion() ? exact : GenerationTransfer.LearnVersion(to);
 
     /// <summary>
     /// Nom affiché d'un jeu d'origine : PKHeX nomme Bleu occidental et Vert japonais d'un seul nom (même valeur) ; une

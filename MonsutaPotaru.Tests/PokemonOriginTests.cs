@@ -284,11 +284,11 @@ public sealed class PokemonOriginTests : PageTestContext
     [Fact]
     public async Task Commit_FromRedIntoRuby_RemembersRed_AndTheCardShowsIt()
     {
-        // La 3G ne connaît pas les jeux Game Boy : le Pokémon note Émeraude (Rubis / Saphir ne dit pas lequel), le site
-        // retient Rouge, et sa fiche l'affiche.
+        // La 3G ne connaît pas les jeux Game Boy : le Pokémon note le jeu d'arrivée, Rubis (reconnu d'après les Pokémon de
+        // rubis.sav : PKHeX ne lit que « Rubis / Saphir »), le site retient Rouge, et sa fiche l'affiche.
         var arrived = await TransferFirstAndCommit(await OpenStoredPair("rouge.sav", "rubis.sav"));
 
-        Assert.Equal(GameVersion.E, arrived.Version);
+        Assert.Equal(GameVersion.R, arrived.Version);
         Assert.Equal(((int)GameVersion.RD, "Rouge"), (await OriginsAsync())[PokemonFingerprint.Of(arrived)]);
         var card = Render<PokemonCard>(p => p.Add(c => c.Pokemon, Services.GetRequiredService<PokemonInfo>().Describe(arrived, false)));
         card.WaitForAssertion(() => Assert.Equal("Rouge", OriginShown(card)));

@@ -637,7 +637,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.EndsWith(" · argent.sav (1G → 2G)", options[1]);
         var targetId = Db.StoredSaveId("sacha", "argent.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Or / Argent");
+        cut.WaitForText("Sauvegarde cible : Argent"); // reconnue (nom du fichier) : PKHeX ne lit que « Or / Argent »
 
         await SaveSlots(cut)[index].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -727,10 +727,10 @@ public sealed partial class TransferPageTests : PageTestContext
         var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
         Assert.Equal(2, options.Count);
         Assert.Equal("Stockage interne", options[0]);
-        Assert.Matches(@"^Diamant / Perle — .+ · perle\.sav \(3G → 4G\)$", options[1]);
+        Assert.Matches(@"^Perle — .+ · perle\.sav \(3G → 4G\)$", options[1]);
         var targetId = Db.StoredSaveId("sacha", "perle.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Diamant / Perle");
+        cut.WaitForText("Sauvegarde cible : Perle"); // reconnue d'après ses Pokémon : PKHeX ne lit que « Diamant / Perle »
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -738,7 +738,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains("3G → 4G", cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
-        Assert.Contains("Transférer 1 Pokémon vers Diamant / Perle ?", dialog);
+        Assert.Contains("Transférer 1 Pokémon vers Perle ?", dialog);
         Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
         Assert.Contains("Arrive tel quel.", dialog);
         Assert.Empty(cut.FindAll(".transfer-illegal"));
@@ -775,7 +775,7 @@ public sealed partial class TransferPageTests : PageTestContext
 
         var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
         Assert.Equal(3, options.Count);
-        Assert.Matches(@"^Diamant / Perle — .+ · perle\.sav \(3G → 4G\)$", options[1]);
+        Assert.Matches(@"^Perle — .+ · perle\.sav \(3G → 4G\)$", options[1]);
         Assert.Matches(@"^Noire — .+ · noir\.sav \(3G → 5G\)$", options[2]);
         var targetId = Db.StoredSaveId("sacha", "noir.sav");
         await ChooseTarget(cut, targetId);
