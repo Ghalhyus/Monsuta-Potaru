@@ -117,6 +117,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `MigrationsTests.StorageGroups_LeavesEverythingInTheDefaultGroup`.
 
 ## « Transfert » : disposition
+- Sauvegarde et stockage interne (ou sauvegarde cible) **de même largeur** (demandé le 2026-12-17 : la sauvegarde
+  était plus large, `col-xl-5` contre `col-xl-4`) : les deux en `col-xl` se partagent à parts égales la place laissée par
+  les modifications en attente (`col-xl-3`) ; en dessous de 1200 px, `col-lg-6` chacune.
 - Trois colonnes : sauvegarde, stockage interne, modifications en attente (`PendingChanges` : déposés puis retirés, une
   `PokemonSlot` par Pokémon dans `.pending-item`, bouton `.pending-undo` « × » qui annule ; « Valider » / « Tout annuler »
   dessous). Un déposé se lit dans `PendingDeposit` (case d'origine dans le titre), un retiré dans sa case de la sauvegarde.

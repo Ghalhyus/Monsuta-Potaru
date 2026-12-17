@@ -64,7 +64,9 @@
 
 <div class="row g-4">
     @* ---------- Sauvegarde ---------- *@
-    <section class="col-xl-5 col-lg-6">
+    @* « col-xl » ici et pour le stockage interne : les deux fenêtres se partagent à parts égales la place laissée par les
+       modifications en attente (col-xl-3). *@
+    <section class="col-xl col-lg-6">
         <Block Title="Ma sauvegarde">
             <Help>
                 <p>Glisse un Pokémon, ou toute ta sélection, vers le stockage interne pour le déposer.</p>
@@ -108,7 +110,7 @@
 
     @* ---------- Stockage interne, ou sauvegarde cible d'un transfert ---------- *@
     @* Toute la colonne sert de zone de dépôt quand on glisse un Pokémon de la sauvegarde. *@
-    <section class="col-xl-4 col-lg-6 bank-zone @(dragSource == DragSource.Save ? "drop-active" : "")"
+    <section class="col-xl col-lg-6 bank-zone @(dragSource == DragSource.Save ? "drop-active" : "")"
              @ondrop="DropOnBank">
         <Block Title="@(Session.Target is null ? "Stockage interne" : "Sauvegarde cible")"
                Count="@(Session.Target is null ? bankEntries.Count.ToString() : null)">
