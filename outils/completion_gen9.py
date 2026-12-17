@@ -561,9 +561,11 @@ def quests(c):
                ('esper', 'Alforneira', 'Tully'), ('koori', MONT_NAPPE, 'Grusha')]
     for gym, town, leader in leaders:
         q.append(("Revanches d'Arène", town, f"Revanche contre {leader} (visite d'inspection)", c.tr(f'gym_{gym}_leader_02')))
-    for squad, boss in (('aku', 'Brome'), ('hono', 'Meloco'), ('doku', 'Erio'), ('fairy', 'Ortiga'), ('kakutou', 'Nèflie')):
-        q.append(('Revanches de la Team Star', 'repaires de la Team Star', f'Revanche contre {boss}', c.tr(f'dan_{squad}_boss_02')))
-    q.append(('Revanches de la Team Star', 'repaires de la Team Star', 'Revanche contre Pania', c.tr('botan_02')))
+    # La précision : le repaire du chef (la carte de Paldea y range sa revanche) ; Pania, à l'Académie (Mesaledo)
+    for squad, boss, crew in (('aku', 'Brome', 'Segin'), ('hono', 'Meloco', 'Schedar'), ('doku', 'Erio', 'Tsih'),
+                              ('fairy', 'Ortiga', 'Ruchbah'), ('kakutou', 'Nèflie', 'Caph')):
+        q.append(('Revanches de la Team Star', f'Repaire du Groupe {crew}', f'Revanche contre {boss}', c.tr(f'dan_{squad}_boss_02')))
+    q.append(('Revanches de la Team Star', 'Mesaledo', 'Revanche contre Pania', c.tr('botan_02')))
     for n in range(3, 7):
         q.append(('Raids Téracristal', None, f'Débloquer les raids {n}★', c.f(f'FSYS_RAID_DIFFICTLTY{n}_RELEASE')))
     for flag, course in (('NORMAL', 'normal'), ('HARD', 'difficile'), ('VERY_HARD', 'très difficile')):

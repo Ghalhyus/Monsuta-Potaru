@@ -536,7 +536,9 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   c'est-à-dire les trois Pokédex régionaux (584 espèces, une forme suffit : `Gen8Completion.SwordShieldPokedex`, d'après
   `PokeDexIndex`, `ArmorDexIndex` et `CrownDexIndex` de PKHeX ; pas ceux qui ne viennent que de HOME, comme Mew) ;
   DÉ/PS : national de 493 ; Légendes Arceus : les 242 de Hisui, **trois étapes par espèce** (capturé, recherche au
-  niveau 10, Parfait : `PokedexSave8a.IsComplete` / `IsPerfect`), soit 726 étapes dans la section Pokédex ; **pas de
+  niveau 10, Parfait : `PokedexSave8a.IsComplete` / `IsPerfect`), soit 726 étapes dans la section Pokédex (texte
+  « #722 Brindibou », l'étape en précision ; **une case par espèce** dans la grille, à trois pastilles : voir « Pokédex
+  de Légendes Arceus : une case, trois pastilles ») ; **pas de
   dresseurs** ; **CT et DT par possession** (une DT apprise sort du sac et redevient « à faire » : choix assumé) ;
   missions d'Arceus laissées de côté en attendant une sauvegarde ; quêtes : Tour de Combat, collections (Taupiqueur,
   Flammes Étranges, Zarbi), concours et souterrains de DÉ/PS, rangs et Monarques d'Arceus, **quand une trace existe**.
@@ -644,7 +646,8 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   les trois échanges de Paldea (`FEVT_SUB_044_TRADE_A` à `C`). **Laissés de côté, sans trace** : échanges du Club de la
   Ligue (30), Miaouss de Galar de Salvio, Œuf de Jacq, Caninos de Hisui, Goinfrex chromatique (le Pokédex ne distingue
   pas la forme ni le chromatique), Fléaux montrés à Mora.
-- Quêtes : pieux des Fléaux (32), revanches d'Arène (`gym_*_leader_02`) et de la Team Star (`dan_*_boss_02`, `botan_02`) :
+- Quêtes : pieux des Fléaux (32), revanches d'Arène (`gym_*_leader_02`, précision : la ville de l'Arène) et de la Team
+  Star (`dan_*_boss_02`, `botan_02` ; précision : le repaire du chef, Pania à Mesaledo, pour la carte, 2026-12-17) :
   **clés de dresseur de type EVENT, à vérifier**, raids 3★ à 6★ débloqués, glisse du Mont Nappé (3 parcours), Chasse aux
   Monstres (3 modes), quête de Billy et O'Nare (3), diplômes du Pokédex (3), coachs spéciaux du Club de la Ligue (15),
   Gromago. Pas de trace trouvée : Grand Tournoi, contrôles de l'Académie, biomes du Terra-Dôme.
@@ -1445,6 +1448,163 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   `Map_EighthGeneration_Sword_…` (`epee.sav`). Vérifié dans le navigateur sur `epee.sav` (sans DLC : Isolarmure et
   Couronneige toutes rouges), à 2 293 × 960.
 
+## Carte de Sinnoh (Diamant Étincelant, Perle Scintillante, 2026-12-12)
+- **La carte de Diamant et Perle reprise** (choix de l'utilisateur : « la map de la 4g, elle est très bien ») :
+  `CompletionMaps.BdspSinnoh = Sinnoh with { … }` (même côte, mêmes villes, mêmes routes), bouton « Carte de Sinnoh »,
+  `?carte=sinnoh` ; la même pour les deux versions (mêmes lieux dans les deux tables). Diamant, Perle et Platine gardent
+  la leur.
+- **Noms du remake** (`BdspNames`, pastilles et lieux d'`Inside`, parents compris) : Entrée de Charbourg, Forêt de
+  Vestigion, Parc Éolien (Les Éoliennes), Grotte des Égarés (Grotte Revêche), Grotte du Ruinophile et Grotte du Retour
+  (Route 214), Rive du Lac Vérité / Courage / Savoir, Mine de Charbourg, Pré de Floraville, Ruines de Bonville, QG Team
+  Galaxie, Temple de Frimapic. Aucun nom allongé ne gêne les théories `Maps_…` (noms des pastilles au survol).
+- **En moins** (aucun objectif dans les tables, choix de l'utilisateur) : le Café (Route 210) et le Grand Lac
+  (Route 213, son numéro revenu au milieu de la bande) ; dans une ville : Féli-Télé, École de Dresseurs, Fleuriste,
+  Boutique de Vélo, Centre Commercial, Restaurant (Lac Courage). La **Route 201** reste, grise : elle mène au Lac Vérité.
+- **En plus** : le **Parc Rosa Rugosa** (légendaires ; il remplace le Parc des Amis) au bout de la Route 221, allongée
+  jusqu'à la case 10 (elle n'est plus un bout dans le vide) ; la **Tour Perdue** (un lieu à part dans les tables, un
+  sous-lieu de la Route 209 en Diamant / Perle) sur la bande verticale de la Route 209, sous Bonville. Dans leur ville
+  (`Inside`) : les huit arènes, le Musée Minier de Charbourg, la Tour de Combat (Aire de Combat).
+- **À leur lieu** (`Activities`) : « Concours » (précision « Unionpolis, Salle de Concours » → Unionpolis, catégorie
+  « Salle de Concours ») et « Zarbi » (précision « Ruines de Bonville » → dans Bonville).
+- **Hors carte** (choix de l'utilisateur) : « Grands Souterrains » (objets des cavernes) et « Statues des Grands
+  Souterrains » (434 statues) : sous toute la région, ils ne comptent que dans « Toute la partie ».
+- Tests : `BdspSinnoh_HasEveryPlaceOfTheTables_…` (les deux versions), les théories `Maps_…` ; page :
+  `Map_BrilliantDiamond_…` (`SwitchSaves.BrilliantDiamond`, badge de Pierrick et Concours Beauté). Vérifié dans le
+  navigateur sur `exemple-diamant-etincelant.sav` (`WriteSwitchSamples`, sauvegarde vide : tout en rouge, la Route 201
+  en gris), à 2 293 × 960.
+
+## Carte de Hisui (Légendes Arceus, 2026-12-12)
+- **Une carte** (`CompletionMaps.Hisui`, `Services/Completion/CompletionMapHisui.cs`), « Carte de Hisui », `?carte=hisui`.
+  L'utilisateur a choisi une **carte redessinée** d'après la carte du jeu, plutôt que la côte de Sinnoh reprise.
+- **Modèle** : la carte de Hisui du jeu, sur Pokébip (guide des lieux de Légendes Arceus, `hisui.png`, 1920 × 1080,
+  téléchargée hors dépôt avec l'accord de l'utilisateur, crédit dans le README). Les plans des régions du même guide
+  (`plaines-obsidiennes.png`…) sont tournés et à leur propre échelle : ils ne se superposent pas à la carte. Aucune carte
+  avec les régions marquées trouvée (ni Pokébip ni Poképédia).
+- **Côte** (`HisuiLand`) : `outils/completion_hisui_carte.py <hisui.png>`, cases de 48 pixels, partie montrée de la case
+  3 à 38 et de 0 à 22. Eau = turquoise (g − r > 40, b − r > 30) ; nuages et contours sombres incertains. Les quatre
+  nuages du large sont forcés en mer (`SEA`). Celui du sud-ouest cache la côte : elle y est **devinée** (`hidden_coast`,
+  la terre rejoint la presqu'île du bas). Les lacs Vérité, Courage et Savoir restent des trous (`CLOSED_SEA` = 60).
+- **Piège** : chaque chemin de `Land` est dessiné à part (`evenodd` dans le chemin seul). Un lac mis dans un autre chemin
+  que sa terre y devient une tache de terre, et la couleur des régions le couvre (vu dans le navigateur). La côte de
+  Hisui est donc **un seul chemin**. Le test `Maps_ALakeIsInThePathOfItsLand_NotDrawnAsAPatchOfLand` le vérifie pour
+  toutes les cartes. Il a trouvé un contour sur la terre dans Hoenn (3e chemin de `HoennLand`, cases x 18,7 à 21,1,
+  y 8,9 à 10,2), plus ancien : laissé tel quel (`LoopsOnLand`), signalé à l'utilisateur.
+- **Les cinq régions en surfaces** (`Area`, comme les Terres Sauvages). L'utilisateur les a placées sur une image
+  numérotée de 13 secteurs :
+  - **Terres Immaculées** : le nord enneigé ;
+  - **Contrefort Couronné** : le Mont Couronné et le grand massif du sud ;
+  - **Plaines Obsidiennes** : le Lac Vérité, le plateau entre les rivières, l'île du sud ;
+  - **Marais Carmin** : la zone brune autour du Lac Courage ;
+  - **Côte Lazuli** : la plaine au nord-est du Mont Couronné, les montagnes de l'est, la « main », l'île Crache-Feu.
+
+  Le nord-ouest au-dessus de Rusti-Cité et la presqu'île du sud-ouest ne sont dans **aucune région** (terre grise).
+- **Limites** : des chaînes communes aux deux régions qu'elles séparent (`LIMITS` de l'outil), donc sans chevauchement.
+  L'utilisateur a jugé la première version « pas assez propre ». Les limites qui suivent une rivière sont recalées sur
+  le milieu de la rivière (pixels d'eau dans la terre, rayon d'une demi-case). Toutes sont lissées (Chaikin, trois
+  passes) puis simplifiées (Douglas-Peucker à 0,03 case) ; les bouts ne bougent pas. Le bout est du plateau des Plaines
+  Obsidiennes est arrondi (demande de l'utilisateur : « la petite pointe à droite »). L'outil sort les appels
+  `Area(...)` ; le nom de chaque région est posé à la main (`with { LabelX, LabelY }`), car le milieu de sa forme,
+  mer comprise, tombe ailleurs.
+- **Noms des régions en grand** (demande de l'utilisateur : à 0,32 case, la taille des zones de Galar, « trop petit ») :
+  `CompletionMap.Regions` met la classe `regions` sur le SVG, et `app.css` y écrit le nom des surfaces à 0,55 case
+  (toujours au survol seulement ; 0,75 était « un peu trop gros »). Largeur mesurée dans le navigateur
+  (`getComputedTextLength`) : 0,3 case par lettre en gras, plus le contour blanc ; le test vérifie que chaque nom tient dans sa région et sur la terre (noms déplacés pour
+  ça : Terres Immaculées plus bas, Plaines Obsidiennes au-dessus du Lac Vérité, Contrefort Couronné hors du plateau,
+  Côte Lazuli à l'ouest de ses montagnes).
+- **Rusti-Cité** : un carré de ville, son nom à gauche. **Dans leur région** (`Inside`, choix de l'utilisateur) : les cinq
+  arènes des Nobles, le Temple de Sinnoh (Contrefort Couronné), la Vallée Enneigée (Terres Immaculées), le Siège Groupe
+  Galaxie et « Rangs du Groupe Galaxie » (Rusti-Cité). **À leur région** (`Activities`) : « Flammes Étranges »
+  (précision = la région) et « Zarbi » (« Plaines Obsidiennes, Bocage Agité » : rangé dans la page sous son sous-lieu).
+- Tests : `Hisui_FiveRegionsAsSurfaces_…`, les théories `Maps_…` (surfaces sans chevauchement, noms sur la terre) ; page :
+  `Map_LegendsArceus_…` (`SwitchSaves.Arceus`, deux Flammes des Plaines Obsidiennes). Vérifié dans le navigateur sur
+  `exemple-legendes-arceus.sav` (sauvegarde vide : tout en rouge), à 2 293 × 960 ; les trois lacs visibles.
+
+## Cartes de Paldea, de Septentria et du Terra-Dôme (Écarlate, Violet, 2026-12-17)
+- **Trois cartes** (choix de l'utilisateur) : `CompletionMaps.Paldea` (`VioletPaldea` pour Violet : l'Académie Raisin
+  au lieu de l'Académie Orange), `Septentria` et `TerraDome`, dans `Services/Completion/CompletionMapPaldea.cs` ; « Carte
+  de Paldea », « Carte de Septentria », « Carte du Terra-Dôme » (`CompletionMap.Title` : « du » pour lui),
+  `?carte=paldea`, `septentria`, `terra-dome`.
+- **Modèles** (choix de l'utilisateur, après refus des images de Pokébip et Poképédia : la carte de Paldea y est
+  l'illustration officielle **en perspective**, les cartes des DLC de Pokébip font 365 pixels) : **captures de la carte du
+  jeu vue de dessus**, données par l'utilisateur (WebP, converties en PNG avec le décodeur de Windows) : Paldea 1024 ×
+  1024, Septentria 1200 × 1200, le Terra-Dôme (une carte interactive Leaflet du Disque Indigo, filigrane NGA, coupée en
+  haut et en bas). Hors dépôt, crédit dans le README. Cette fois, les images collées dans la conversation sont arrivées
+  sur le disque (dossier `images` de la session).
+- **Placement validé sur un brouillon** (image des zones en couleur, villes et pastilles numérotées, sur la capture) :
+  les zones d'après les voisins de chaque lieu du guide des lieux de Pokébip (« À proximité », relevés pour tous les
+  lieux ; Poképédia pour les sanctuaires : Bois Mourant dans la Zone Sud nº 1, Froid Cruel dans la Zone Ouest nº 1, Sol
+  Corrompu dans la Forêt Toastée, Feu Ravageur dans la Zone Nord nº 2).
+- **Outil** : `python outils/completion_sv_carte.py <dossier> [--images]` (lancé sans `-I` : il importe les autres outils)
+  écrit `paldea.cs.txt`, `septentria.cs.txt`, `terra-dome.cs.txt` (côte, puis `Area` / `SeaArea` avec leur nom posé), à
+  recopier dans `CompletionMapPaldea.cs` (la partie générée entre les commentaires « Généré par… », le reste écrit à la
+  main : villes, pastilles, `Inside`). Zones : chaque pixel à la zone de la **graine** la plus proche (`PALDEA_SEEDS`,
+  `SEPT_SEEDS`, plusieurs par zone), mer comprise ; **les limites sont des chaînes communes** (bords de pixels entre deux
+  zones, d'un nœud où trois zones se rencontrent à un autre), lissées une seule fois (simplifiées, recalées sur les
+  rivières proches, Chaikin, Douglas-Peucker) : aucun trou ni chevauchement. Le nom d'une zone au point de sa terre le
+  plus loin de ses bords.
+- **Paldea** : cases de 24 pixels, montrée de -4 à 42 (de la mer à gauche pour le nom de la Mer de l'Ouest) et de 4 à
+  42. Eau = turquoise (r < 120, g − r > 40, b − r > 50) : la neige bleu clair du Mont Nappé et le fond gris du Cratère
+  sont de la terre ; le Lac Asrol, le bassin de Mesaledo et la rivière de Levalendura restent des trous. **Le Cratère est
+  un disque** (centre 19,5 ; 25,6, rayon 5,3) et **la Zone Zéro**, son fond gris tracé à part (à une demi-case au moins du
+  bord du disque), **posée dessus** (`SurfaceIslands` des tests). Les **quatre mers** (`SeaArea`) entre des rayons partis
+  du milieu de l'île, qui passent entre les zones que chacune longe (Pokébip) ; le nom de chacune au plus près d'un
+  repère au large de sa côte, tout entier en mer (sinon les noms allaient dans les coins). 12 villes (Mesaledo en 1,3),
+  14 pastilles (Ligue, Route de Cuchalaga, trois grottes, cinq repaires, quatre sanctuaires). Dans un lieu : l'Académie
+  (Mesaledo), l'Abîme Zéro (Zone Zéro), la Glisse (Mont Nappé). **Activités** : « Revanches d'Arène » et « Revanches de la
+  Team Star » ; pour ces dernières, la précision de la table est devenue **le repaire du chef** (Pania : Mesaledo), dans
+  le générateur `outils/completion_gen9.py` et dans `Gen9CompletionData.cs`. Hors carte (choix de l'utilisateur) :
+  Machine à CT, raids, Pieux des Fléaux, Mordudor, Quête de Billy et O'Nare, diplômes du Pokédex.
+- **Septentria** : cases de 30 pixels, montrée de 5 à 39 et de 4 à 40. La terre est un carré (pas de mer), ses grands
+  lacs et rivières en trous (eau : b − r > 45, g − r > 30 ; petites mares comblées) ; **les zones couvrent toute la
+  carte**, forêt du pourtour comprise (demande de l'utilisateur, 2026-12-17 : d'abord grise, hors de `PLAYABLE`) ; leur
+  nom reste dans la partie jouable (`PLAYABLE`). 10 zones, les **Terres Vierges** comprises (choix de l'utilisateur,
+  d'abord proposées hors carte) ; Jaderaude en carré ; Septemplion, Parc Adorami (la Chasse aux Monstres dedans) et les lieux du
+  Mont Strueux en pastilles (Val Infernal, Lac Cristallin, Gueule du Monstre, Grotte Douche Froide, Antre Interdit).
+- **Terra-Dôme** : un disque (rayon 19, 96 côtés) coupé en quatre quarts (Polaire au nord-ouest, Côtière au nord-est,
+  Savane au sud-est, Canyon au sud-ouest, comme sur la capture), qui débordent du disque ; Poste Central au milieu (le
+  lieu « Terra-Dôme », pouvoir Vol et objets du cœur, dedans), Postes Savane et Polaire, Caverne Électrolithe, Dédale des
+  Torches en pastilles ; l'**Institut Myrtille** en carré dans la mer au sud-est (choix de l'utilisateur ; le Club de la
+  Ligue dedans).
+- **Noms plus grands** (demande de l'utilisateur : « trop petits », « certains cachés derrière des pastilles »,
+  « sans que ça soit trop gros » ; 1,3 fois d'abord, puis « encore un peu ») : `CompletionMap.LargerNames` sur les trois
+  cartes, **1,5 fois** (`LargerScale`) ; app.css, `svg.larger` : villes 0,6 case, zones, mers et pastilles 0,48. `Town` et `Spot` prennent `scale` (le nom plus
+  loin du carré ou de la pastille) ; les tests mesurent les noms d'après `NameScale(map)`. **Le nom d'une zone ne couvre
+  plus ni ville, ni nom de ville, ni pastille** : l'outil lit les `Town(...)` et `Spot(...)` de la carte dans
+  `CompletionMapPaldea.cs` (boîtes avec une marge : 0,3 autour d'une pastille) et prend le point le plus loin des bords de
+  la zone où tout le nom (0,265 case par lettre, 0,6 de haut) tient sans les toucher. Paldea montrée de -4 (le nom de la
+  Mer de l'Ouest, plus long, tient en mer). Hisui garde `Regions` (0,55) ; les autres cartes, leurs petits noms.
+- **Pièges** :
+  - les tables écrivent **« nº »** (o en exposant, U+00BA), pas « n° » (degré) ; `CompletionMaps.Slug` normalise
+    maintenant en **FormKD** (« Zone Sud nº 1 » → `zone-sud-no-1`) ;
+  - en assemblant les boucles des zones, une chaîne mise bout à bout était **modifiée sur place** (la liste servait aussi
+    à la zone voisine) : la copier ;
+  - arguments d'un script PowerShell lancé par `powershell -File` : des **chaînes**, `"24" * "1.2"` répète la chaîne
+    (aperçu décalé) ; l'appeler depuis PowerShell avec `&` ;
+  - un premier découpage des mers par des rayons mal placés : le nom de la Mer de l'Ouest ne tenait pas en mer ;
+  - Septentria montrée jusqu'à 41 avec une terre jusqu'à 40 : une **bande de mer** en bas (vu dans le navigateur).
+- Tests : `ScarletViolet_PaldeaKitakamiAndTheTerarium_…` (les deux versions), les théories `Maps_…` (surfaces sans
+  chevauchement, la Zone Zéro dans le Cratère, noms des mers en mer) ; page : `Map_Scarlet_…`
+  (`SwitchSaves.Scarlet`, Mesaledo et l'Académie, l'Institut Myrtille). Vérifié dans le navigateur sur
+  `exemple-ecarlate.sav` (sauvegarde vide : tout en rouge, les mers violettes), à 2 293 × 960 et 1 280 × 900.
+
+## Pokédex de Légendes Arceus : une case, trois pastilles (2026-12-12)
+- Demande de l'utilisateur : la grille montrait **trois cases identiques par Pokémon** (une par étape). Choix : une case
+  par espèce, trois pastilles (capturé, recherche au niveau 10, Parfait ; pleine = faite) ; le **compte reste celui des
+  étapes** (726) ; filtre « Manquantes » : la case reste **tant qu'une étape manque** (jusqu'à Parfait), « Faites » : au
+  moins une étape faite ; la case garde toujours ses trois pastilles.
+- Code : `CompletionDex.Slots` (`Completion.cs`) réunit les étapes d'un même Pokémon (espèce et forme), dans l'ordre ;
+  les autres jeux ont une étape par Pokémon : une case, sans pastilles (rien ne change). `CompletionPage.DexSlot` : image
+  noire tant que la **première** étape (la capture) manque ; bulle « #722 Brindibou — capturé : fait, recherche au
+  niveau 10 : à faire, Parfait : à faire » (`DexTitle`). Étapes de Hisui : texte « #722 Brindibou », l'étape en
+  `Detail`. CSS `.completion-dex-pips`.
+- Pièges : dans Légendes Arceus, **`SetCaught` ne fait rien** (PKHeX) : un Pokémon capturé se fabrique par
+  `PokedexSave.SetPokeObtainFlags(espèce, 0, 1)` ; une **recherche finie ne se fabrique pas** dans une sauvegarde de
+  `SwitchSaves.Arceus` (`SetResearchTaskProgressByForce` refuse les tâches « formes » et « quête », et le rapport,
+  `UpdateSpecificReportPoke`, plante sur les blocs sans type) : le cas « Parfait » du filtre est testé sur des étapes
+  marquées à la main.
+- Tests : `Pokedex_LegendsArceus_OneSlotPerSpecies_WithItsThreeSteps` (page), `LegendsArceus_DexSlots_…`
+  (`CompletionGen8Tests`), et `Page_FromTheAddress` (Rouge : pas de pastilles).
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1597,7 +1757,8 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   Lune et de 807 en Ultra-Soleil / Ultra-Lune, Mew, Celebi, Jirachi, Deoxys, Arceus, Genesect et Marshadow compris ;
   Let's Go : les 151 de Kanto, Meltan et Melmetal ; Épée / Bouclier : les 584 des Pokédex de Galar, de l'Isolarmure et de
   Couronneige, les DLC comptent toujours ; Diamant Étincelant / Perle Scintillante : le national de 493 ; Légendes Arceus :
-  les 242 de Hisui, chacun en trois étapes, capturé, recherche au niveau 10 et Parfait ; Écarlate / Violet : les 692
+  les 242 de Hisui, chacun en trois étapes, capturé, recherche au niveau 10 et Parfait, réunies dans une case à trois
+  pastilles ; Écarlate / Violet : les 692
   présents dans le jeu, Paldea, Septentria, Myrtille et légendaires des Friandises, les DLC comptent toujours), Dresseurs (chacun, rival
   compris ; 1re génération : pas le Conseil 4, remis à zéro après le Panthéon ; 4e génération : seulement les dresseurs
   qui gardent une trace, pas les combats lancés par un script comme ceux du rival ; 6e génération : les dresseurs des
@@ -1707,7 +1868,16 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   vue ; routes en courbes ; **zones ouvertes en surfaces** coloriées, coupées à la côte : les Terres Sauvages, toute
   l'Isolarmure, ses mers à moitié transparentes sous la terre ; le Taupiqueur d'Alola à sa zone ; « Terres Sauvages » et
   « Couronneige » sur aucune carte) ; **Couronneige** aussi pour Épée et Bouclier (toute en surfaces, la Mer Banquise en
-  mer) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
+  mer) ; **Sinnoh** pour Diamant Étincelant et Perle Scintillante (la carte de Diamant et Perle, ses lieux sous leur nom du
+  remake, le Parc Rosa Rugosa et la Tour Perdue en plus, sans Café ni Grand Lac ; Concours à Unionpolis, Zarbi aux Ruines
+  de Bonville ; les Grands Souterrains sur aucune carte ; la Route 201 en gris) ; **Hisui** pour Légendes Arceus (la carte
+  du jeu redessinée, les cinq régions en surfaces aux limites lissées le long des rivières, Rusti-Cité en carré ; arènes
+  et temples dans leur région, Flammes Étranges et Zarbi à la région de leur précision) ; **Paldea, Septentria et le
+  Terra-Dôme** pour Écarlate et Violet (trois boutons ; un monde ouvert sans routes : zones en surfaces aux limites
+  lissées, villes en carrés, grottes, repaires, sanctuaires et postes en pastilles ; le Cratère en disque et la Zone Zéro
+  posée dessus ; les quatre mers de Paldea ; les revanches d'Arène et de la Team Star au lieu de leur précision ;
+  « Carte du Terra-Dôme » ; Septentria couverte de zones jusqu'aux bords ; tous les noms 1,5 fois plus grands, ceux des
+  zones posés hors des villes et des pastilles) ; aussi chez les autres. Bouton « Carte de Kanto » (puis « Toute la partie » pour la refermer ;
   l'autre bouton reste, pour passer d'une carte à l'autre), `?carte=kanto` (`?carte=1` : la première, anciennes
   adresses) ; villes (nom collé au carré), routes, et une pastille par donjon d'une route, posée
   au milieu de la route (Mont Sélénite… ; la Centrale à côté en 1re génération), chacun vert si tout est fait,

@@ -120,6 +120,22 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
     public bool Scroll { get; init; }
 
     /// <summary>
+    /// Une carte de grandes régions (Hisui : cinq surfaces de plusieurs cases chacune) : le nom de chaque surface écrit en
+    /// grand (app.css, <c>svg.regions</c> ; demande de l'utilisateur : « trop petit » à la taille des zones de Galar).
+    /// </summary>
+    public bool Regions { get; init; }
+
+    /// <summary>
+    /// Des noms plus grands, de <see cref="LargerScale"/> fois (Écarlate / Violet : villes, zones, mers et pastilles ;
+    /// demande de l'utilisateur : « trop petits », puis « encore un peu » après 1,3) : app.css, <c>svg.larger</c> ;
+    /// les noms des villes et des pastilles se placent d'après cette taille (<c>scale</c> de Town et Spot).
+    /// </summary>
+    public bool LargerNames { get; init; }
+
+    /// <summary>Taille des noms d'une carte <see cref="LargerNames"/>, par rapport aux autres.</summary>
+    public const double LargerScale = 1.5;
+
+    /// <summary>
     /// L'étape à son lieu de la carte : une étape d'une activité dont la précision commence par un lieu de la carte, ou un
     /// lieu qu'il contient, passe à ce lieu, la suite de la précision restant sa précision (« Zygarde », « Route 1, jour » →
     /// « Route 1 », « jour ») ; les autres restent telles quelles.
@@ -137,10 +153,11 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 
     /// <summary>
     /// Titre du bouton et de la carte : « Carte de Kanto », « Carte des Îles Sevii », « Carte d'Unys », « Carte de
-    /// l'Ultra-Dimension », « Carte de l'Isolarmure ».
+    /// l'Ultra-Dimension », « Carte de l'Isolarmure », « Carte du Terra-Dôme ».
     /// </summary>
     public string Title => Name switch
     {
+        "Terra-Dôme" => $"Carte du {Name}",
         _ when Name.StartsWith("Îles ", StringComparison.Ordinal) => $"Carte des {Name}",
         _ when Name.StartsWith("Ultra-", StringComparison.Ordinal) || Name == "Isolarmure" => $"Carte de l'{Name}",
         _ when "AEIOUYÉÎ".Contains(Name[0], StringComparison.Ordinal) => $"Carte d'{Name}",
@@ -152,10 +169,10 @@ public sealed record CompletionMap(string Name, int Left, int Top, int Width, in
 /// Cartes des complétions (Kanto de Rouge, Bleu et Jaune ; Johto et Kanto d'Or, Argent et Cristal ; Hoenn de Rubis,
 /// Saphir et Émeraude ; Kanto et les Îles Sevii de Rouge Feu et Vert Feuille ; Sinnoh de Diamant, Perle et Platine ;
 /// Johto et Kanto de HeartGold et SoulSilver ; Unys de Noire et Blanche, de Noire 2 et Blanche 2 ; Kalos de X et Y ; Hoenn de
-/// Rubis Oméga et Saphir Alpha ; Mele-Mele, Akala, Ula-Ula et Poni de Soleil et Lune ; Kanto de Let's Go Pikachu / Évoli) :
-/// chaque lieu des
-/// tables colorié selon son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui
-/// n'a pas de lieu).
+/// Rubis Oméga et Saphir Alpha ; Mele-Mele, Akala, Ula-Ula et Poni de Soleil et Lune ; Kanto de Let's Go Pikachu / Évoli ;
+/// Sinnoh de Diamant Étincelant et Perle Scintillante ; Hisui de Légendes Arceus ; Paldea, Septentria et le Terra-Dôme
+/// d'Écarlate et Violet) : chaque lieu des tables colorié selon
+/// son avancement ; un clic montre la page de la complétion réduite à ce lieu (sans le Pokédex, qui n'a pas de lieu).
 /// </summary>
 public static partial class CompletionMaps
 {
@@ -194,17 +211,19 @@ public static partial class CompletionMaps
     /// collé au carré (au milieu du côté ; au-dessus ou en dessous, <paramref name="anchor"/> <c>start</c> l'aligne sur le
     /// bord gauche du carré, <c>end</c> sur le bord droit).
     /// </summary>
-    private static CompletionMapZone Town(string zone, double x, double y, double size, Side side, string anchor = "middle")
+    private static CompletionMapZone Town(string zone, double x, double y, double size, Side side, string anchor = "middle",
+        double scale = 1)
     {
         var (left, top) = (x + (1 - size) / 2, y + (1 - size) / 2);
         var horizontal = anchor switch { Start => left, End => left + size, _ => x + 0.5 };
+        var half = LabelHalf * scale; // un nom plus grand (CompletionMap.LargerNames) : plus loin du carré
         var (labelX, labelY, labelAnchor) = side switch
         {
-            Side.Above => (horizontal, top - LabelGap - LabelHalf, anchor),
-            Side.Below => (horizontal, top + size + LabelGap + LabelHalf, anchor),
+            Side.Above => (horizontal, top - LabelGap - half, anchor),
+            Side.Below => (horizontal, top + size + LabelGap + half, anchor),
             Side.Left => (left - LabelGap, y + 0.5, End),
-            Side.AboveRight => (left + size, top - LabelGap - LabelHalf, Start),
-            Side.BelowLeft => (left, top + size + LabelGap + LabelHalf, End),
+            Side.AboveRight => (left + size, top - LabelGap - half, Start),
+            Side.BelowLeft => (left, top + size + LabelGap + half, End),
             _ => (left + size + LabelGap, y + 0.5, Start),
         };
         return new(zone, CompletionMapShape.Town, [x, y, size], zone, labelX, labelY, labelAnchor);
@@ -215,14 +234,15 @@ public static partial class CompletionMaps
     /// au survol), là où il ne couvre ni une ville ni le numéro de la route (au-dessus ou en dessous, <paramref name="anchor"/>
     /// <c>start</c> l'aligne sur le bord gauche de la pastille).
     /// </summary>
-    private static CompletionMapZone Spot(string zone, double x, double y, Side side, string anchor = "middle")
+    private static CompletionMapZone Spot(string zone, double x, double y, Side side, string anchor = "middle", double scale = 1)
     {
-        const double R = CompletionMapZone.SpotRadius, SpotGap = 0.1, Half = 0.16; // police de 0,32 case
+        const double R = CompletionMapZone.SpotRadius, SpotGap = 0.1;
+        var half = 0.16 * scale; // police de 0,32 case, ou plus grande (CompletionMap.LargerNames)
         var horizontal = anchor == Start ? x - R : x;
         var (labelX, labelY, labelAnchor) = side switch
         {
-            Side.Above => (horizontal, y - R - SpotGap - Half, anchor),
-            Side.Below => (horizontal, y + R + SpotGap + Half, anchor),
+            Side.Above => (horizontal, y - R - SpotGap - half, anchor),
+            Side.Below => (horizontal, y + R + SpotGap + half, anchor),
             Side.Left => (x - R - SpotGap, y, End),
             _ => (x + R + SpotGap, y, Start),
         };
@@ -1222,6 +1242,74 @@ public static partial class CompletionMaps
     };
 
     /// <summary>
+    /// Noms de Diamant Étincelant et Perle Scintillante des lieux de Sinnoh de Diamant et Perle qui en ont changé (les autres
+    /// gardent le leur).
+    /// </summary>
+    private static readonly Dictionary<string, string> BdspNames = new()
+    {
+        ["Entrée Charbourg"] = "Entrée de Charbourg",
+        [ForetVestigion] = "Forêt de Vestigion",
+        ["Les Éoliennes"] = "Parc Éolien",
+        ["Grotte Revêche"] = "Grotte des Égarés",
+        ["Rive Lac Vérité"] = "Rive du Lac Vérité",
+        ["Rive Lac Courage"] = "Rive du Lac Courage",
+        ["Rive Lac Savoir"] = "Rive du Lac Savoir",
+        ["Mine Charbourg"] = "Mine de Charbourg",
+        ["Pré Floraville"] = "Pré de Floraville",
+        ["Ruines Bonville"] = "Ruines de Bonville",
+        ["QG Galaxie"] = "QG Team Galaxie",
+        ["Temple Frimapic"] = "Temple de Frimapic",
+    };
+
+    /// <summary>
+    /// Sinnoh de Diamant Étincelant et Perle Scintillante : la carte de Diamant et Perle reprise (choix de l'utilisateur :
+    /// le remake garde la carte de son jeu d'origine), mêmes côte, villes et routes, sous les noms du remake
+    /// (<see cref="BdspNames"/>). Sans les lieux qui n'ont aucun objectif dans ses tables (Café, Grand Lac ; dans une ville :
+    /// Féli-Télé, École de Dresseurs, Fleuriste, Boutique de Vélo, Centre Commercial ; le Restaurant du Lac Courage) ; la
+    /// Route 201 en reste, grise, pour mener au Lac Vérité. En plus : le Parc Rosa Rugosa au bout de la Route 221, allongée
+    /// (il remplace le Parc des Amis), la Tour Perdue sur la Route 209 (un lieu à part dans les tables) ; dans leur ville :
+    /// les arènes, le Musée Minier de Charbourg, la Tour de Combat (Aire de Combat). Concours et Zarbi à leur lieu
+    /// (Unionpolis, Ruines de Bonville). Les Grands Souterrains et leurs statues sont hors carte (choix de l'utilisateur) :
+    /// ils ne comptent que dans « Toute la partie ».
+    /// </summary>
+    public static readonly CompletionMap BdspSinnoh = Sinnoh with
+    {
+        Zones =
+        [
+            .. SinnohZones.Where(z => z.Zone is not ("Café" or "Grand Lac")).Select(z => z.Zone switch
+            {
+                "Route 213" => z with { LabelX = z.Points[0] + z.Points[2] / 2 }, // plus de Grand Lac : au milieu de sa bande
+                "Route 221" => Route(221, H(7 + Gap, 10, 28)), // jusqu'au Parc Rosa Rugosa
+                _ => Renamed(z),
+            }),
+            Spot("Grotte du Ruinophile", 22.5, 20, Side.Right),
+            Spot("Grotte du Retour", 22.5, 22.6, Side.Right),
+            Spot("Tour Perdue", 17.5, 21.6, Side.Right),
+            Spot("Parc Rosa Rugosa", 9.6, 28.5, Side.Below),
+        ],
+        Inside =
+        [
+            .. SinnohInside().Where(i => i.Zone is not ("École de Dresseurs" or "Fleuriste" or "Boutique de Vélo" or "Restaurant"))
+                .Select(i => (BdspNames.GetValueOrDefault(i.Zone, i.Zone), BdspNames.GetValueOrDefault(i.Parent, i.Parent))),
+            ("Arène de Charbourg", Charbourg),
+            ("Musée Minier de Charbourg", Charbourg),
+            ("Arène de Vestigion", Vestigion),
+            ("Arène de Voilaroc", Voilaroc),
+            ("Arène de Verchamps", Verchamps),
+            ("Arène d'Unionpolis", Unionpolis),
+            ("Arène de Joliberges", Joliberges),
+            ("Arène de Frimapic", Frimapic),
+            ("Arène de Rivamar", "Rivamar"),
+            ("Tour de Combat", AireDeCombat),
+        ],
+        Activities = ["Concours", "Zarbi"],
+    };
+
+    /// <summary>Un lieu de Sinnoh sous son nom de Diamant Étincelant et Perle Scintillante.</summary>
+    private static CompletionMapZone Renamed(CompletionMapZone zone) =>
+        BdspNames.TryGetValue(zone.Zone, out var name) ? zone with { Zone = name, Label = name } : zone;
+
+    /// <summary>
     /// Lieux des tables de Diamant, Perle et Platine qui sont dans un autre : les rives des lacs dans leur lac, le Vieux
     /// Château dans la Forêt Vestigion, les Colonnes Lances dans le Mont Couronné, le Restaurant au Lac Courage, les
     /// bâtiments et jardins des villes dans leur ville (le Grand Marais à Verchamps, le Parc des Combats à l'Aire de Combat).
@@ -2121,7 +2209,9 @@ public static partial class CompletionMaps
     /// Unys pour Noire et Blanche, et pour Noire 2 et Blanche 2 (deux versions chacun) ; Kalos pour X et Y ; Hoenn pour Rubis
     /// Oméga et Saphir Alpha (deux versions) ; les quatre îles d'Alola pour Soleil et Lune (Ula-Ula et Poni en deux versions),
     /// et pour Ultra-Soleil et Ultra-Lune avec l'Ultra-Dimension ; Kanto pour Let's Go Pikachu et Évoli ; Galar, l'Isolarmure
-    /// et Couronneige pour Épée et Bouclier (mêmes lieux dans les deux versions) ; aucune pour les autres.
+    /// et Couronneige pour Épée et Bouclier (mêmes lieux dans les deux versions) ; Sinnoh pour Diamant Étincelant et Perle
+    /// Scintillante (celle de Diamant et Perle) ; Hisui pour Légendes Arceus ; Paldea, Septentria et le Terra-Dôme pour
+    /// Écarlate et Violet (Paldea en deux versions : l'Académie) ; aucune pour les autres.
     /// </summary>
     public static IReadOnlyList<CompletionMap> For(LivingDexGame game) => game switch
     {
@@ -2146,6 +2236,10 @@ public static partial class CompletionMaps
         LivingDexGame.UltraSun => [UltraMeleMele, UltraAkala, UltraUlaUla, UltraPoni, UltraSpace],
         LivingDexGame.UltraMoon => [UltraMeleMele, UltraAkala, UltraMoonUlaUla, UltraPoni, UltraSpace],
         LivingDexGame.Sword or LivingDexGame.Shield => [Galar, IsleOfArmor, CrownTundra],
+        LivingDexGame.BrilliantDiamond or LivingDexGame.ShiningPearl => [BdspSinnoh],
+        LivingDexGame.LegendsArceus => [Hisui],
+        LivingDexGame.Scarlet => [Paldea, Septentria, TerraDome],
+        LivingDexGame.Violet => [VioletPaldea, Septentria, TerraDome],
         _ => [],
     };
 
@@ -2302,11 +2396,14 @@ public static partial class CompletionMaps
     public static CompletionMapZone? FromSlug(CompletionMap map, string? slug) =>
         slug is null ? null : map.Zones.FirstOrDefault(z => string.Equals(Slug(z.Zone), slug, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Nom d'un lieu dans l'adresse : minuscules sans accents, mots séparés par des tirets (« S.S. Anne » → « s-s-anne »).</summary>
+    /// <summary>
+    /// Nom d'un lieu dans l'adresse : minuscules sans accents, mots séparés par des tirets (« S.S. Anne » → « s-s-anne ») ;
+    /// les lettres en exposant ramenées à la ligne (« Zone Sud nº 1 » → « zone-sud-no-1 »).
+    /// </summary>
     public static string Slug(string zone)
     {
         var slug = new StringBuilder();
-        foreach (var c in zone.Normalize(NormalizationForm.FormD))
+        foreach (var c in zone.Normalize(NormalizationForm.FormKD))
         {
             if (char.IsLetterOrDigit(c))
                 slug.Append(char.ToLowerInvariant(c));

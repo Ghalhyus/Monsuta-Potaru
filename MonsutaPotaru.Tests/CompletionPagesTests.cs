@@ -167,7 +167,51 @@ public sealed class CompletionPagesTests : PageTestContext
         var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
         cut.WaitForText(expected);
         if (query.Contains("pokedex"))
+        {
             Assert.Equal(query.Contains("faits") ? 47 : 151, cut.FindAll(".completion-dex .livingdex-slot img[data-remplacement]").Count);
+            Assert.Empty(cut.FindAll(".completion-dex-pips")); // une étape par espèce : pas de pastilles
+        }
+    }
+
+    [Fact]
+    public async Task Pokedex_LegendsArceus_OneSlotPerSpecies_WithItsThreeSteps()
+    {
+        // Légendes Arceus fabriquée : Brindibou et Keunotor capturés (recherche à faire), les autres jamais capturés. Une
+        // recherche finie ne se fabrique pas (PKHeX ne fait le rapport que dans une vraie sauvegarde) : voir
+        // CompletionGen8Tests.LegendsArceus_DexSlots_OneSlotPerSpecies_KeptWhileAStepIsShown
+        var sav = (SAV8LA)SwitchSaves.Arceus();
+        sav.PokedexSave.SetPokeObtainFlags(722, 0, 1); // SetCaught ne fait rien dans Légendes Arceus
+        sav.PokedexSave.SetPokeObtainFlags(399, 0, 1);
+        Assert.True((await StoredSaves.AddAsync("sacha", "legendes-arceus.sav", SwitchSaves.File(sav))).Ok);
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.LegendsArceus)).Id!.Value;
+
+        // Une case par espèce de Hisui, trois pastilles ; le compte reste celui des étapes (trois par espèce)
+        Navigation.NavigateTo($"completion/{id}?section=pokedex");
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("#722");
+        var slots = cut.FindAll(".completion-dex .livingdex-slot");
+        Assert.Equal(242, slots.Count);
+        Assert.Equal("Toutes (726)", cut.Button("Toutes").TextContent.Trim());
+        var rowlet = slots.Single(s => s.TextContent.Contains("#722"));
+        Assert.DoesNotContain("missing", rowlet.ClassList);
+        Assert.Equal("#722 Brindibou — capturé : fait, recherche au niveau 10 : à faire, Parfait : à faire", rowlet.GetAttribute("title"));
+        Assert.Equal(["done", "missing", "missing"], rowlet.QuerySelectorAll(".completion-dex-pips span").Select(p => p.ClassName));
+        var pikachu = slots.Single(s => s.TextContent.Contains("#025"));
+        Assert.Contains("missing", pikachu.ClassList); // grisé tant qu'il n'est pas capturé
+        Assert.Equal(["missing", "missing", "missing"], pikachu.QuerySelectorAll(".completion-dex-pips span").Select(p => p.ClassName));
+
+        // Manquants : tant qu'une étape manque (toutes ici), avec ses trois pastilles ; faits : au moins une étape faite
+        Navigation.NavigateTo($"completion/{id}?section=pokedex&filtre=manquants");
+        var missing = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        missing.WaitForText("#722");
+        Assert.Equal(242, missing.FindAll(".completion-dex .livingdex-slot").Count);
+        Assert.Equal(["done", "missing", "missing"], missing.FindAll(".completion-dex .livingdex-slot")
+            .Single(s => s.TextContent.Contains("#722")).QuerySelectorAll(".completion-dex-pips span").Select(p => p.ClassName));
+        Navigation.NavigateTo($"completion/{id}?section=pokedex&filtre=faits");
+        var done = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        done.WaitForText("#722");
+        Assert.Equal(["#399", "#722"], done.FindAll(".completion-dex .livingdex-slot > span:not(.completion-dex-pips)").Select(s => s.TextContent));
     }
 
     [Fact]
@@ -675,6 +719,121 @@ public sealed class CompletionPagesTests : PageTestContext
         route4.WaitForText("Battre l'Expert Bulbizarre");
         Assert.Contains("selected", MapZone(route4, "Route 4").ClassList);
         Assert.DoesNotContain("Battre l'Expert Taupiqueur", route4.Markup); // dans la Grotte Taupiqueur
+    }
+
+    [Fact]
+    public async Task Map_BrilliantDiamond_TheSinnohOfDiamondAndPearl_ItsNames_TheContestsInUnionpolis()
+    {
+        // Une sauvegarde de Diamant Étincelant fabriquée : le badge de Pierrick, le Concours Beauté au rang Master
+        var sav = (SAV8BS)SwitchSaves.BrilliantDiamond();
+        sav.FlagWork.SetSystemFlag(124, true);
+        sav.FlagWork.SetSystemFlag(10, true);
+        var added = await StoredSaves.AddAsync("sacha", "diamant-etincelant.sav", SwitchSaves.File(sav));
+        Assert.True(added.Ok, added.Message);
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.BrilliantDiamond)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Sinnoh", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Sinnoh");
+        Assert.Contains("carte=sinnoh", Navigation.Uri);
+
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        // 30 routes et chenaux, le Mont Couronné, 18 villes, 18 pastilles ; la Route 201 en gris (aucun objectif)
+        Assert.Equal(67, map.FindAll(".completion-map-zone").Count);
+        Assert.Equal(["Route 201 : rien à faire"], map.FindAll("g.completion-map-zone").Select(z => z.GetAttribute("aria-label")));
+        Assert.Contains("carte=sinnoh&lieu=parc-rosa-rugosa", MapZone(map, "Parc Rosa Rugosa").GetAttribute("href"));
+        Assert.Throws<InvalidOperationException>(() => MapZone(map, "Café")); // Diamant et Perle seulement
+        Assert.Contains("low", MapZone(map, "Charbourg").ClassList); // son arène, faite, parmi ses objets
+
+        // Unionpolis, ses quêtes : les concours, celui de la Beauté fait
+        Navigation.NavigateTo($"completion/{id}?carte=sinnoh&lieu=unionpolis&section=quetes&ouverts={EveryChapter}");
+        var hearthome = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        hearthome.WaitForText("Super Show Concours Beauté : rang Master");
+        Assert.Contains("selected", MapZone(hearthome, "Unionpolis").ClassList);
+        Assert.Contains("Super Show Concours Grâce : rang Master", hearthome.Markup);
+        Assert.DoesNotContain("Zarbi A", hearthome.Markup); // aux Ruines de Bonville
+    }
+
+    [Fact]
+    public async Task Map_LegendsArceus_Hisui_FiveRegionsAsSurfaces_TheWispsInTheirRegion()
+    {
+        // Une sauvegarde de Légendes Arceus fabriquée : 2 Flammes Étranges des Plaines Obsidiennes trouvées
+        var sav = (SAV8LA)SwitchSaves.Arceus();
+        var block = sav.Accessor.GetBlock(0x8B18AC32);
+        block.ChangeStoredType(SCTypeCode.UInt32);
+        block.SetValue(2u);
+        var added = await StoredSaves.AddAsync("sacha", "legendes-arceus.sav", SwitchSaves.File(sav));
+        Assert.True(added.Ok, added.Message);
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.LegendsArceus)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Hisui", "Supprimer cette complétion"], cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Hisui");
+        Assert.Contains("carte=hisui", Navigation.Uri);
+
+        // Les cinq régions en surfaces coupées à la côte, Rusti-Cité en carré
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        Assert.Equal("regions", map.Find(".completion-map svg").GetAttribute("class")); // le nom des régions en grand
+        Assert.Equal(5, map.FindAll(".completion-map-fill").Count);
+        Assert.Equal(5, map.FindAll(".completion-map-zone.area .completion-map-edge[clip-path]").Count);
+        Assert.Equal(6, map.FindAll(".completion-map-zone").Count);
+        Assert.Contains("carte=hisui&lieu=cote-lazuli", MapZone(map, "Côte Lazuli").GetAttribute("href"));
+        Assert.StartsWith("Plaines Obsidiennes : 2 / ", MapZone(map, "Plaines Obsidiennes").GetAttribute("aria-label"));
+        Assert.Contains("low", MapZone(map, "Plaines Obsidiennes").ClassList);
+
+        // Les Plaines Obsidiennes, leurs quêtes : les deux premières Flammes faites, les Zarbi des Plaines
+        Navigation.NavigateTo($"completion/{id}?carte=hisui&lieu=plaines-obsidiennes&section=quetes&ouverts={EveryChapter}");
+        var plains = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        plains.WaitForText("Flamme Étrange n° 3 (Plaines Obsidiennes)");
+        Assert.Contains("selected", MapZone(plains, "Plaines Obsidiennes").ClassList);
+        Assert.Contains("Zarbi E", plains.Markup);
+        Assert.DoesNotContain("Flamme Étrange n° 1 (Marais Carmin)", plains.Markup);
+    }
+
+    [Fact]
+    public async Task Map_Scarlet_PaldeaKitakamiAndTheTerarium_MesaledoWithItsAcademy()
+    {
+        var added = await StoredSaves.AddAsync("sacha", "ecarlate.sav", SwitchSaves.File(SwitchSaves.Scarlet()));
+        Assert.True(added.Ok, added.Message);
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.Scarlet)).Id!.Value;
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("Sauvegarde :");
+        Assert.Equal(["Carte de Paldea", "Carte de Septentria", "Carte du Terra-Dôme", "Supprimer cette complétion"],
+            cut.FindAll(".livingdex-header .btn").Select(b => b.TextContent.Trim()));
+        await cut.Click("Carte de Paldea");
+        Assert.Contains("carte=paldea", Navigation.Uri);
+
+        // Paldea : 22 zones et 4 mers en surfaces (seules les zones coupées à la côte), 12 villes, 14 pastilles ; rien de
+        // fait dans une partie neuve : tout en rouge
+        var map = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        map.WaitForText("Clique sur un lieu");
+        Assert.Equal(26, map.FindAll(".completion-map-fill").Count);
+        Assert.Equal(22, map.FindAll(".completion-map-zone.area .completion-map-edge[clip-path]").Count);
+        Assert.Equal(52, map.FindAll(".completion-map-zone").Count);
+        Assert.Contains("carte=paldea&lieu=zone-sud-no-1", MapZone(map, "Zone Sud nº 1").GetAttribute("href"));
+        Assert.Contains("low", MapZone(map, "Mesaledo").ClassList);
+
+        // Mesaledo : ses étapes, puis l'Académie Orange ; la revanche de Pania dans ses quêtes
+        Navigation.NavigateTo($"completion/{id}?carte=paldea&lieu=mesaledo&ouverts={EveryChapter}");
+        var town = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        town.WaitForText("Pouvoir chevaucher Koraidon");
+        Assert.Contains("selected", MapZone(town, "Mesaledo").ClassList);
+        Assert.Contains("Battre Cassiopée (Pania), cheffe de la Team Star", town.Markup);
+        Navigation.NavigateTo($"completion/{id}?carte=paldea&lieu=mesaledo&section=quetes&ouverts={EveryChapter}");
+        var quests = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        quests.WaitForText("Revanche contre Pania");
+
+        // Le Terra-Dôme : ses quatre biomes, l'Institut Myrtille (le Club de la Ligue dedans)
+        Navigation.NavigateTo($"completion/{id}?carte=terra-dome&lieu=institut-myrtille&section=quetes&ouverts={EveryChapter}");
+        var dome = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        dome.WaitForText("Club de la Ligue");
+        Assert.Equal(4, dome.FindAll(".completion-map-fill").Count);
+        Assert.Contains("selected", MapZone(dome, "Institut Myrtille").ClassList);
     }
 
     [Fact]

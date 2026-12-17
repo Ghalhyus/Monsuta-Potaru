@@ -235,7 +235,7 @@ else if (view is not null)
         }
         else if (section == CompletionSection.Pokedex)
         {
-                @DexGrid(shown)
+                @DexGrid()
         }
         else
         {
@@ -261,20 +261,50 @@ else if (view is not null)
             </div>
     };
 
-    /// <summary>Le Pokédex : la grille d'images, comme un living dex.</summary>
-    private RenderFragment DexGrid(List<CompletionStep> shown) => __builder =>
+    /// <summary>
+    /// Le Pokédex : la grille d'images, comme un living dex, une case par Pokémon (ses étapes réunies : en Légendes Arceus,
+    /// capturé, recherche au niveau 10 et Parfait).
+    /// </summary>
+    private RenderFragment DexGrid() => __builder =>
     {
             <div class="livingdex-grid completion-dex">
-                @foreach (var step in shown)
+                @foreach (var slot in CompletionDex.Slots(SectionSteps, Shown))
                 {
-                    var title = $"{step.Label} — {DexState(step)}";
-                    <div class="livingdex-slot @(step.Done ? "" : "missing")" title="@title" aria-label="@title">
-                        <img src="@Sprite(step)" alt="" loading="lazy" data-remplacement="@Fallback(step)" />
-                        <span>#@step.Species.ToString("000")</span>
-                    </div>
+                    @DexSlot(slot)
                 }
             </div>
     };
+
+    /// <summary>
+    /// Une case du Pokédex : image (noire tant que la première étape, la capture, manque), numéro, et une pastille par étape
+    /// quand il y en a plusieurs (pleine : faite) ; la bulle donne l'état de chaque étape.
+    /// </summary>
+    private RenderFragment DexSlot(IReadOnlyList<CompletionStep> slot) => __builder =>
+    {
+        var first = slot[0];
+        var title = DexTitle(slot);
+                    <div class="livingdex-slot @(first.Done ? "" : "missing")" title="@title" aria-label="@title">
+                        <img src="@Sprite(first)" alt="" loading="lazy" data-remplacement="@Fallback(first)" />
+                        <span>#@first.Species.ToString("000")</span>
+                        @if (slot.Count > 1)
+                        {
+                            <span class="completion-dex-pips" aria-hidden="true">
+                                @foreach (var step in slot)
+                                {
+                                    <span class="@StateClass(step)"></span>
+                                }
+                            </span>
+                        }
+                    </div>
+    };
+
+    /// <summary>
+    /// Bulle d'une case du Pokédex : « #025 Pikachu — capturé » ; plusieurs étapes : « #722 Brindibou — capturé : fait,
+    /// recherche au niveau 10 : à faire, Parfait : à faire ».
+    /// </summary>
+    private static string DexTitle(IReadOnlyList<CompletionStep> slot) => slot is [var step]
+        ? $"{step.Label} — {DexState(step)}"
+        : $"{slot[0].Label} — {string.Join(", ", slot.Select(s => $"{s.Detail} : {StateText(s)}"))}";
 
     /// <summary>Un lieu : sa ligne (bouton qui le déplie, avancement de tout le lieu, barre), puis ses étapes s'il est ouvert.</summary>
     private RenderFragment Chapter(CompletionPlace place, List<CompletionStep> visible) => __builder =>

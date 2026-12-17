@@ -98,6 +98,18 @@ public sealed record CompletionStep(CompletionSection Section, string Zone, stri
     public bool Done => State == CompletionState.Done;
 }
 
+/// <summary>Cases de la grille du Pokédex d'une complétion.</summary>
+public static class CompletionDex
+{
+    /// <summary>
+    /// Une case par Pokémon (espèce et forme), avec ses étapes dans l'ordre : une seule dans la plupart des jeux, trois en
+    /// Légendes Arceus (capturé, recherche au niveau 10, Parfait : ses pastilles). Une case reste tant qu'une de ses étapes
+    /// passe le filtre (« Manquantes » : jusqu'à la dernière étape faite), avec toutes ses étapes.
+    /// </summary>
+    public static List<IReadOnlyList<CompletionStep>> Slots(IEnumerable<CompletionStep> steps, Func<CompletionStep, bool> shown) =>
+        [.. steps.GroupBy(s => (s.Species, s.Form)).Where(slot => slot.Any(shown)).Select(slot => (IReadOnlyList<CompletionStep>)[.. slot])];
+}
+
 /// <summary>Progression d'une section : étapes faites, ratées, et en tout.</summary>
 public sealed record CompletionSectionProgress(CompletionSection Section, int Done, int Missed, int Total)
 {
