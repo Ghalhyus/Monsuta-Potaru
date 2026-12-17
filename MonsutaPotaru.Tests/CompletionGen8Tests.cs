@@ -187,8 +187,8 @@ public sealed class CompletionGen8Tests : IDisposable
         var empty = Gen8Completion.Steps(sav, LivingDexGame.LegendsArceus);
         Assert.Equal(0, CompletionProgress.Of(empty).Tenths);
         Assert.Equal(726, empty.Count(s => s.Section == CompletionSection.Pokedex));
-        Assert.Equal(["#722 Brindibou : capturé", "#722 Brindibou : recherche au niveau 10", "#722 Brindibou : Parfait"],
-            empty.Where(s => s.Section == CompletionSection.Pokedex && s.Species == 722).Select(s => s.Label));
+        Assert.Equal([("#722 Brindibou", "capturé"), ("#722 Brindibou", "recherche au niveau 10"), ("#722 Brindibou", "Parfait")],
+            empty.Where(s => s.Section == CompletionSection.Pokedex && s.Species == 722).Select(s => (s.Label, s.Detail)));
         Assert.DoesNotContain(empty, s => s.Section == CompletionSection.Items);
         // Histoire, Pokédex, rencontres, quêtes (ni dresseurs ni objets)
         Assert.Equal("Chaque section compte pour un quart du total.", CompletionProgress.Of(empty).Weighting);
@@ -212,6 +212,37 @@ public sealed class CompletionGen8Tests : IDisposable
         Assert.False(steps.Single(s => s.Label == "Flamme Étrange n° 3 (Plaines Obsidiennes)").Done);
         Assert.False(steps.Single(s => s.Label == "Flamme Étrange n° 1 (Marais Carmin)").Done);
         Assert.InRange(CompletionProgress.Of(steps).Tenths, 1, 999);
+    }
+
+    [Fact]
+    public void LegendsArceus_DexSlots_OneSlotPerSpecies_KeptWhileAStepIsShown()
+    {
+        // Le Pokédex de Hisui : Keunotor capturé, recherche au niveau 10 et Parfait ; Brindibou seulement capturé (une
+        // recherche finie ne se fabrique pas dans une sauvegarde vierge : les étapes sont marquées à la main)
+        var dex = Gen8Completion.Steps(new SAV8LA(), LivingDexGame.LegendsArceus)
+            .Where(s => s.Section == CompletionSection.Pokedex)
+            .Select(s => s.Species == 399 || s.Species == 722 && s.Detail == "capturé" ? s with { State = CompletionState.Done } : s)
+            .ToList();
+
+        var all = CompletionDex.Slots(dex, _ => true);
+        Assert.Equal(242, all.Count);
+        Assert.All(all, slot => Assert.Equal(3, slot.Count));
+        Assert.Equal(Gen8Completion.HisuiPokedex, all.Select(slot => (int)slot[0].Species));
+        var rowlet = all.Single(slot => slot[0].Species == 722);
+        Assert.Equal(["capturé", "recherche au niveau 10", "Parfait"], rowlet.Select(s => s.Detail));
+        Assert.Equal([true, false, false], rowlet.Select(s => s.Done));
+
+        // Manquantes : Keunotor, Parfait, n'y est plus ; Brindibou y reste avec ses trois étapes. Faites : les deux.
+        var missing = CompletionDex.Slots(dex, s => !s.Done);
+        Assert.Equal(241, missing.Count);
+        Assert.DoesNotContain(missing, slot => slot[0].Species == 399);
+        Assert.Equal(3, missing.Single(slot => slot[0].Species == 722).Count);
+        Assert.Equal([399, 722], CompletionDex.Slots(dex, s => s.Done).Select(slot => (int)slot[0].Species));
+
+        // Les autres jeux : une étape, une case
+        var red = new[] { new CompletionStep(CompletionSection.Pokedex, "Pokédex", null, "#001 Bulbizarre", CompletionState.Done, 1),
+            new CompletionStep(CompletionSection.Pokedex, "Pokédex", null, "#002 Herbizarre", CompletionState.Missing, 2) };
+        Assert.Equal([1, 1], CompletionDex.Slots(red, _ => true).Select(slot => slot.Count));
     }
 
     [Fact]

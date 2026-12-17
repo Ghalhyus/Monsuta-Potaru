@@ -148,7 +148,51 @@ public sealed class CompletionPagesTests : PageTestContext
         var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
         cut.WaitForText(expected);
         if (query.Contains("pokedex"))
+        {
             Assert.Equal(query.Contains("faits") ? 47 : 151, cut.FindAll(".completion-dex .livingdex-slot img[data-remplacement]").Count);
+            Assert.Empty(cut.FindAll(".completion-dex-pips")); // une étape par espèce : pas de pastilles
+        }
+    }
+
+    [Fact]
+    public async Task Pokedex_LegendsArceus_OneSlotPerSpecies_WithItsThreeSteps()
+    {
+        // Légendes Arceus fabriquée : Brindibou et Keunotor capturés (recherche à faire), les autres jamais capturés. Une
+        // recherche finie ne se fabrique pas (PKHeX ne fait le rapport que dans une vraie sauvegarde) : voir
+        // CompletionGen8Tests.LegendsArceus_DexSlots_OneSlotPerSpecies_KeptWhileAStepIsShown
+        var sav = (SAV8LA)SwitchSaves.Arceus();
+        sav.PokedexSave.SetPokeObtainFlags(722, 0, 1); // SetCaught ne fait rien dans Légendes Arceus
+        sav.PokedexSave.SetPokeObtainFlags(399, 0, 1);
+        Assert.True((await StoredSaves.AddAsync("sacha", "legendes-arceus.sav", SwitchSaves.File(sav))).Ok);
+        var saveId = (await StoredSaves.ListAsync("sacha")).Single().Id;
+        var id = (await Completions.CreateAsync("sacha", saveId, LivingDexGame.LegendsArceus)).Id!.Value;
+
+        // Une case par espèce de Hisui, trois pastilles ; le compte reste celui des étapes (trois par espèce)
+        Navigation.NavigateTo($"completion/{id}?section=pokedex");
+        var cut = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        cut.WaitForText("#722");
+        var slots = cut.FindAll(".completion-dex .livingdex-slot");
+        Assert.Equal(242, slots.Count);
+        Assert.Equal("Toutes (726)", cut.Button("Toutes").TextContent.Trim());
+        var rowlet = slots.Single(s => s.TextContent.Contains("#722"));
+        Assert.DoesNotContain("missing", rowlet.ClassList);
+        Assert.Equal("#722 Brindibou — capturé : fait, recherche au niveau 10 : à faire, Parfait : à faire", rowlet.GetAttribute("title"));
+        Assert.Equal(["done", "missing", "missing"], rowlet.QuerySelectorAll(".completion-dex-pips span").Select(p => p.ClassName));
+        var pikachu = slots.Single(s => s.TextContent.Contains("#025"));
+        Assert.Contains("missing", pikachu.ClassList); // grisé tant qu'il n'est pas capturé
+        Assert.Equal(["missing", "missing", "missing"], pikachu.QuerySelectorAll(".completion-dex-pips span").Select(p => p.ClassName));
+
+        // Manquants : tant qu'une étape manque (toutes ici), avec ses trois pastilles ; faits : au moins une étape faite
+        Navigation.NavigateTo($"completion/{id}?section=pokedex&filtre=manquants");
+        var missing = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        missing.WaitForText("#722");
+        Assert.Equal(242, missing.FindAll(".completion-dex .livingdex-slot").Count);
+        Assert.Equal(["done", "missing", "missing"], missing.FindAll(".completion-dex .livingdex-slot")
+            .Single(s => s.TextContent.Contains("#722")).QuerySelectorAll(".completion-dex-pips span").Select(p => p.ClassName));
+        Navigation.NavigateTo($"completion/{id}?section=pokedex&filtre=faits");
+        var done = Render<CompletionPage>(p => p.Add(x => x.Id, id));
+        done.WaitForText("#722");
+        Assert.Equal(["#399", "#722"], done.FindAll(".completion-dex .livingdex-slot > span:not(.completion-dex-pips)").Select(s => s.TextContent));
     }
 
     [Fact]

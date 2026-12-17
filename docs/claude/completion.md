@@ -528,7 +528,9 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   c'est-à-dire les trois Pokédex régionaux (584 espèces, une forme suffit : `Gen8Completion.SwordShieldPokedex`, d'après
   `PokeDexIndex`, `ArmorDexIndex` et `CrownDexIndex` de PKHeX ; pas ceux qui ne viennent que de HOME, comme Mew) ;
   DÉ/PS : national de 493 ; Légendes Arceus : les 242 de Hisui, **trois étapes par espèce** (capturé, recherche au
-  niveau 10, Parfait : `PokedexSave8a.IsComplete` / `IsPerfect`), soit 726 étapes dans la section Pokédex ; **pas de
+  niveau 10, Parfait : `PokedexSave8a.IsComplete` / `IsPerfect`), soit 726 étapes dans la section Pokédex (texte
+  « #722 Brindibou », l'étape en précision ; **une case par espèce** dans la grille, à trois pastilles : voir « Pokédex
+  de Légendes Arceus : une case, trois pastilles ») ; **pas de
   dresseurs** ; **CT et DT par possession** (une DT apprise sort du sac et redevient « à faire » : choix assumé) ;
   missions d'Arceus laissées de côté en attendant une sauvegarde ; quêtes : Tour de Combat, collections (Taupiqueur,
   Flammes Étranges, Zarbi), concours et souterrains de DÉ/PS, rangs et Monarques d'Arceus, **quand une trace existe**.
@@ -1508,6 +1510,24 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   `Map_LegendsArceus_…` (`SwitchSaves.Arceus`, deux Flammes des Plaines Obsidiennes). Vérifié dans le navigateur sur
   `exemple-legendes-arceus.sav` (sauvegarde vide : tout en rouge), à 2 293 × 960 ; les trois lacs visibles.
 
+## Pokédex de Légendes Arceus : une case, trois pastilles (2026-12-12)
+- Demande de l'utilisateur : la grille montrait **trois cases identiques par Pokémon** (une par étape). Choix : une case
+  par espèce, trois pastilles (capturé, recherche au niveau 10, Parfait ; pleine = faite) ; le **compte reste celui des
+  étapes** (726) ; filtre « Manquantes » : la case reste **tant qu'une étape manque** (jusqu'à Parfait), « Faites » : au
+  moins une étape faite ; la case garde toujours ses trois pastilles.
+- Code : `CompletionDex.Slots` (`Completion.cs`) réunit les étapes d'un même Pokémon (espèce et forme), dans l'ordre ;
+  les autres jeux ont une étape par Pokémon : une case, sans pastilles (rien ne change). `CompletionPage.DexSlot` : image
+  noire tant que la **première** étape (la capture) manque ; bulle « #722 Brindibou — capturé : fait, recherche au
+  niveau 10 : à faire, Parfait : à faire » (`DexTitle`). Étapes de Hisui : texte « #722 Brindibou », l'étape en
+  `Detail`. CSS `.completion-dex-pips`.
+- Pièges : dans Légendes Arceus, **`SetCaught` ne fait rien** (PKHeX) : un Pokémon capturé se fabrique par
+  `PokedexSave.SetPokeObtainFlags(espèce, 0, 1)` ; une **recherche finie ne se fabrique pas** dans une sauvegarde de
+  `SwitchSaves.Arceus` (`SetResearchTaskProgressByForce` refuse les tâches « formes » et « quête », et le rapport,
+  `UpdateSpecificReportPoke`, plante sur les blocs sans type) : le cas « Parfait » du filtre est testé sur des étapes
+  marquées à la main.
+- Tests : `Pokedex_LegendsArceus_OneSlotPerSpecies_WithItsThreeSteps` (page), `LegendsArceus_DexSlots_…`
+  (`CompletionGen8Tests`), et `Page_FromTheAddress` (Rouge : pas de pastilles).
+
 ## Reste à faire (toutes générations)
 - **Oublis et écarts avec les check-lists** : `completion-ecarts.md` (CS et CT offertes absentes en 4e et 5e génération,
   Meneurs de la Zone de Combat de Platine, Conseil 4 et Ruines Tanoby de Rouge Feu / Vert Feuille, Pokémon fixes
@@ -1660,7 +1680,8 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   Lune et de 807 en Ultra-Soleil / Ultra-Lune, Mew, Celebi, Jirachi, Deoxys, Arceus, Genesect et Marshadow compris ;
   Let's Go : les 151 de Kanto, Meltan et Melmetal ; Épée / Bouclier : les 584 des Pokédex de Galar, de l'Isolarmure et de
   Couronneige, les DLC comptent toujours ; Diamant Étincelant / Perle Scintillante : le national de 493 ; Légendes Arceus :
-  les 242 de Hisui, chacun en trois étapes, capturé, recherche au niveau 10 et Parfait ; Écarlate / Violet : les 692
+  les 242 de Hisui, chacun en trois étapes, capturé, recherche au niveau 10 et Parfait, réunies dans une case à trois
+  pastilles ; Écarlate / Violet : les 692
   présents dans le jeu, Paldea, Septentria, Myrtille et légendaires des Friandises, les DLC comptent toujours), Dresseurs (chacun, rival
   compris ; 1re génération : pas le Conseil 4, remis à zéro après le Panthéon ; 4e génération : seulement les dresseurs
   qui gardent une trace, pas les combats lancés par un script comme ceux du rival ; 6e génération : les dresseurs des
