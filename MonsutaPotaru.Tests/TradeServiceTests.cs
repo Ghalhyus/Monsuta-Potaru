@@ -66,6 +66,33 @@ public sealed class TradeServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task PublicSaves_EachWithItsFamily_OnlyThePlayers()
+    {
+        var b2 = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25]));
+        var platinum = await Store("sacha", "platine.sav", SaveSessionTests.CreatePlatinumSave(3));
+        await Store("ondine", "b2.sav", Bw2("Ondine", 2, [133]));
+
+        var saves = await _trades.PublicSavesAsync("sacha");
+        Assert.Equal([(platinum, EntityContext.Gen4), (b2, EntityContext.Gen5)],
+            saves.Select(p => (p.Save.Id, p.Family.Context)).OrderBy(p => p.Context).ToList());
+        Assert.Empty(await _trades.PublicSavesAsync("pierre"));
+    }
+
+    [Fact]
+    public async Task PublicPair_WithoutFriendship_ButStillCompatibleAndOwned()
+    {
+        var sachaB2 = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25]));
+        var sachaPlatinum = await Store("sacha", "platine.sav", SaveSessionTests.CreatePlatinumSave(3));
+        var pierreB2 = await Store("pierre", "b2.sav", Bw2("Pierre", 3, [74]));
+
+        var pair = await _trades.PublicPairAsync("sacha", sachaB2, "pierre", pierreB2); // pas amis : « Recommencer » un échange public
+        Assert.Equal((sachaB2, pierreB2, "Pierre"), (pair!.Mine.Id, pair.Theirs.Id, pair.Theirs.TrainerName));
+        Assert.Null(await _trades.PublicPairAsync("sacha", sachaPlatinum, "pierre", pierreB2)); // plus compatibles
+        Assert.Null(await _trades.PublicPairAsync("sacha", pierreB2, "pierre", sachaB2)); // sauvegardes d'un autre compte
+        Assert.Null(await _trades.PublicPairAsync("sacha", sachaB2, "sacha", sachaB2));
+    }
+
+    [Fact]
     public async Task SavePairs_NothingFromSomeoneWhoIsNotAFriend()
     {
         await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25]));

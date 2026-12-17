@@ -238,4 +238,134 @@ public sealed class TradeHubTests : IDisposable
         Assert.Null(none);
         Assert.Equal("Ondine est déjà en train d'échanger : réessaie plus tard.", message);
     }
+
+    // ---------- Échanges publics ----------
+
+    private static readonly TradeFamily Gen5 = new(PKHeX.Core.EntityContext.Gen5, GameBoyRegion.International);
+    private static readonly TradeFamily Gen4 = new(PKHeX.Core.EntityContext.Gen4, GameBoyRegion.International);
+
+    private TradeSession OpenedBySacha(string? note = null)
+    {
+        var (session, message) = _hub.OpenPublic(Sacha, Gen5, note);
+        Assert.Equal("Ton échange public est ouvert : attends qu'un joueur demande à échanger avec toi.", message);
+        return session!;
+    }
+
+    [Fact]
+    public void PublicTrade_IsListed_ThenTheHostChoosesAmongTheRequests()
+    {
+        var listChanged = 0;
+        _hub.PublicTradesChanged += () => listChanged++;
+        var session = OpenedBySacha("  Je cherche\n un Ectoplasma  ");
+        Assert.Equal(1, listChanged);
+        Assert.Equal((TradeStage.Open, true, "Je cherche un Ectoplasma"), (session.Stage, session.IsPublic, session.PublicMessage));
+        Assert.Same(session, Assert.Single(_hub.PublicTrades("ondine")));
+        Assert.Empty(_hub.PublicTrades("sacha")); // pas le sien
+        Assert.Same(session, _hub.Active("sacha"));
+        Assert.Null(_hub.Request(Sacha, Ondine).Session); // un échange à la fois
+        Assert.Equal("Tu as déjà un échange en cours.", _hub.OpenPublic(Sacha, Gen5, null).Message);
+
+        var changes = 0;
+        session.Changed += () => changes++;
+        var (ondine, sent) = _hub.RequestJoin(session, Ondine, Gen5);
+        Assert.Equal("Demande envoyée à Sacha : en attente de sa réponse.", sent);
+        var (pierre, _) = _hub.RequestJoin(session, Pierre, Gen5);
+        Assert.Equal(2, changes); // la page de l'hôte voit chaque demande
+        Assert.Equal([ondine, pierre], _hub.JoinRequests(session));
+        Assert.Same(ondine, _hub.PendingJoin("ondine"));
+        Assert.Null(_hub.Request(Ondine, Sacha).Session); // en attente : pas d'autre échange
+        Assert.Equal("Tu as déjà un échange en cours.", _hub.RequestJoin(session, Ondine, Gen5).Message);
+
+        Assert.Equal("Cette demande n'est plus valable.", _hub.AcceptJoin(pierre!, "ondine")); // seul l'hôte accepte
+        Assert.Null(_hub.AcceptJoin(pierre!, "sacha"));
+        Assert.Equal((TradeStage.Choosing, true, Pierre), (session.Stage, session.Accepted, session.Second));
+        Assert.Equal((TradeJoinStatus.Accepted, TradeJoinStatus.Refused), (pierre!.Status, ondine!.Status));
+        Assert.Equal("Sacha a choisi un autre joueur.", ondine.Notice);
+        Assert.Same(session, _hub.Active("pierre"));
+        Assert.Null(_hub.Active("ondine"));
+        Assert.Null(_hub.PendingJoin("ondine"));
+        Assert.Empty(_hub.JoinRequests(session));
+        Assert.Empty(_hub.PublicTrades("ondine")); // il a trouvé son joueur
+        Assert.Equal(2, listChanged);
+        Assert.Equal("Cette demande n'est plus valable.", _hub.AcceptJoin(ondine, "sacha"));
+        Assert.NotNull(_hub.Request(Ondine, Pierre with { UserId = "brock" }).Session); // Ondine est de nouveau libre
+    }
+
+    [Fact]
+    public void PublicTrade_RefusesAnIncompatibleSave_ItsHost_AndATooLongMessage()
+    {
+        Assert.Equal(("Ton message dépasse 80 caractères : raccourcis-le.", null),
+            (_hub.OpenPublic(Sacha, Gen5, new string('a', 81)).Message, _hub.OpenPublic(Sacha, Gen5, new string('a', 81)).Session));
+        Assert.Null(_hub.Active("sacha"));
+        var session = OpenedBySacha(new string('a', 80));
+        Assert.Equal(new string('a', 80), session.PublicMessage);
+
+        Assert.Equal((null, "Ta sauvegarde « Blanche 2 — Ondine » ne peut pas échanger avec celle de Sacha."),
+            _hub.RequestJoin(session, Ondine, Gen4));
+        Assert.Equal((null, "C'est ton propre échange public."), _hub.RequestJoin(session, Sacha, Gen5));
+        Assert.Empty(_hub.JoinRequests(session));
+        Assert.Null(_hub.PendingJoin("ondine"));
+    }
+
+    [Fact]
+    public void PublicTrade_RefusedOrWithdrawnRequest_KeepsItOpen_AndItNeverExpires()
+    {
+        var session = OpenedBySacha();
+        Assert.Null(session.PublicMessage); // message vide : aucun
+        var (ondine, _) = _hub.RequestJoin(session, Ondine, Gen5);
+        _hub.RefuseJoin(ondine!, "ondine"); // pas l'hôte : sans effet
+        Assert.Equal(TradeJoinStatus.Pending, ondine!.Status);
+        _hub.RefuseJoin(ondine, "sacha");
+        Assert.Equal((TradeJoinStatus.Refused, "Sacha a refusé ta demande."), (ondine.Status, ondine.Notice));
+        Assert.Null(_hub.PendingJoin("ondine"));
+
+        var (pierre, _) = _hub.RequestJoin(session, Pierre, Gen5);
+        _hub.WithdrawJoin(pierre!, "sacha"); // pas son auteur : sans effet
+        Assert.Same(pierre, _hub.PendingJoin("pierre"));
+        _hub.WithdrawJoin(pierre!, "pierre");
+        Assert.Equal((TradeJoinStatus.Refused, null), (pierre!.Status, pierre.Notice));
+        Assert.Empty(_hub.JoinRequests(session));
+
+        _time.Now += TimeSpan.FromDays(1);
+        _hub.ExpireRequests();
+        Assert.Equal(TradeStage.Open, session.Stage);
+        Assert.Same(session, Assert.Single(_hub.PublicTrades("ondine")));
+    }
+
+    [Fact]
+    public void PublicTrade_ClosedByItsHost_DropsTheRequests_AndLeavesTheList()
+    {
+        var session = OpenedBySacha();
+        var (ondine, _) = _hub.RequestJoin(session, Ondine, Gen5);
+        var listChanged = 0;
+        _hub.PublicTradesChanged += () => listChanged++;
+        _hub.Cancel(session, "ondine"); // une demande ne donne pas le droit de fermer
+        _hub.Cancel(session, ""); // ni l'identifiant vide de la place encore libre
+        Assert.Equal(TradeStage.Open, session.Stage);
+
+        _hub.Cancel(session, "sacha");
+        Assert.Equal(TradeStage.Cancelled, session.Stage);
+        Assert.Equal((TradeJoinStatus.Refused, "Sacha a fermé son échange public."), (ondine!.Status, ondine.Notice));
+        Assert.Equal(1, listChanged);
+        Assert.Empty(_hub.PublicTrades("ondine"));
+        Assert.Null(_hub.PendingJoin("ondine"));
+        Assert.Null(_hub.Active("sacha"));
+        Assert.Equal("Cet échange public n'est plus ouvert.", _hub.RequestJoin(session, Pierre, Gen5).Message);
+    }
+
+    [Fact]
+    public void PublicTrade_Rematch_StaysPublic()
+    {
+        var session = OpenedBySacha();
+        var (ondine, _) = _hub.RequestJoin(session, Ondine, Gen5);
+        Assert.Null(_hub.AcceptJoin(ondine!, "sacha"));
+        _hub.Cancel(session, "ondine");
+
+        var (rematch, _) = _hub.Rematch(session, Ondine, Sacha);
+        Assert.True(rematch!.IsPublic); // « Recommencer » sans être amis
+        Assert.Equal(TradeStage.Requested, rematch.Stage);
+        Assert.Null(rematch.PublicFamily); // une demande ordinaire, pas dans la liste
+        Assert.Empty(_hub.PublicTrades("pierre"));
+        Assert.False(_hub.Request(Pierre, Pierre with { UserId = "brock" }).Session!.IsPublic); // entre amis : jamais public
+    }
 }

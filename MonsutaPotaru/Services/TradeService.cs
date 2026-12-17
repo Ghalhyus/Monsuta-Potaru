@@ -85,6 +85,9 @@ public readonly record struct TradeFamily(EntityContext Context, GameBoyRegion R
     }
 }
 
+/// <summary>Une sauvegarde du joueur et ce qui décide avec quels jeux elle échange (échanges publics).</summary>
+public sealed record PublicTradeSave(StoredSaveInfo Save, TradeFamily Family);
+
 /// <summary>Une sauvegarde du joueur, et ses autres sauvegardes avec lesquelles elle peut échanger (échange interne).</summary>
 public sealed record InternalTradeSave(StoredSaveInfo Save, IReadOnlyList<int> Partners);
 
@@ -138,6 +141,31 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         var families = await FamiliesAsync(saves.Select(s => s.Id));
         return [.. saves.Select(s => new InternalTradeSave(s,
             [.. saves.Where(o => o.Id != s.Id && CanTrade(families, s.Id, o.Id)).Select(o => o.Id)]))];
+    }
+
+    /// <summary>
+    /// Échanges publics : les sauvegardes stockées du joueur qui peuvent échanger (ordre de « Mes sauvegardes » ; ni monde
+    /// Minecraft, ni sauvegarde illisible), avec leur famille. Relue à l'ouverture et à chaque demande : l'identifiant de
+    /// la sauvegarde choisie vient du navigateur.
+    /// </summary>
+    public async Task<List<PublicTradeSave>> PublicSavesAsync(string userId)
+    {
+        var saves = (await storedSaves.ListAsync(userId)).Where(s => s.Generation > 0).ToList();
+        var families = await FamiliesAsync(saves.Select(s => s.Id));
+        return [.. saves.Where(s => families.ContainsKey(s.Id)).Select(s => new PublicTradeSave(s, families[s.Id]))];
+    }
+
+    /// <summary>
+    /// « Recommencer » un échange public : la paire relue (sauvegardes encore là, aux mêmes comptes, toujours compatibles),
+    /// sans exiger d'amitié ; null sinon.
+    /// </summary>
+    public async Task<TradeSavePair?> PublicPairAsync(string userId, int mySaveId, string otherId, int otherSaveId)
+    {
+        if (await ReadPairAsync(userId, mySaveId, otherId, otherSaveId) is null)
+            return null;
+        var mine = (await storedSaves.ListAsync(userId)).Find(s => s.Id == mySaveId);
+        var theirs = (await storedSaves.ListAsync(otherId)).Find(s => s.Id == otherSaveId);
+        return mine is null || theirs is null ? null : new TradeSavePair(mine, theirs);
     }
 
     private static bool CanTrade(Dictionary<int, TradeFamily> families, int a, int b) =>

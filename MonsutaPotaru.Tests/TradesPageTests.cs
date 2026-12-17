@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MonsutaPotaru.Components.Pages;
@@ -207,10 +208,134 @@ public sealed class TradesPageTests : PageTestContext
     public async Task WithoutFriend_OrMatchingSave_SaysSo()
     {
         var alone = Render<Trades>();
-        alone.WaitForText("Il te faut un ami pour échanger");
+        alone.WaitForText("Il te faut un ami pour lui proposer un échange");
         await MakeFriends("sacha", "pierre");
         var cut = Render<Trades>();
         await cut.Find("select.trade-friend").ChangeAsync(new() { Value = "pierre" });
         cut.WaitForText("aucune paire de sauvegardes stockées qui puissent échanger");
+    }
+
+    // ---------- Échanges publics (joueurs qui ne sont pas amis) ----------
+
+    private async Task<int> StorePlatinum(string owner)
+    {
+        var result = await StoredSaves.AddAsync(owner, "platine.sav", SaveSessionTests.CreatePlatinumSave(3));
+        Assert.True(result.Ok, result.Message);
+        return (await StoredSaves.ListAsync(owner)).Single(s => s.FileName == "platine.sav").Id;
+    }
+
+    /// <summary>Sacha ouvre un échange public (Noire 2) ; Ondine (Noire 2) le voit, Pierre (Perle seulement) non.</summary>
+    private async Task<(IRenderedComponent<Trades> Sacha, IRenderedComponent<Trades> Ondine, IRenderedComponent<Trades> Pierre)> Opened()
+    {
+        await StoreBw2("sacha", "Sacha");
+        await StoreBw2("ondine", "Ondine");
+        await StoreReal("pierre", "perle.sav");
+        var sacha = Render<Trades>();
+        var ondine = RenderAs<Trades>("ondine");
+        var pierre = RenderAs<Trades>("pierre");
+        ondine.WaitForText("Aucun échange public avec un jeu compatible");
+        sacha.WaitForText("Ouvrir l'échange public");
+        await sacha.ChangeOn(".trade-open-message", "Je cherche un Ectoplasma");
+        await sacha.Click("Ouvrir l'échange public");
+        sacha.WaitForText("Personne n'a encore demandé à échanger avec toi.");
+        Assert.Contains("Ton message : « Je cherche un Ectoplasma »", sacha.Text());
+        ondine.WaitForAssertion(() => Assert.Contains("« Je cherche un Ectoplasma »", ondine.Find(".trade-public").TextContent)); // en direct
+        Assert.Contains("— Sacha", ondine.Find(".trade-public").TextContent);
+        Assert.Empty(pierre.FindAll(".trade-public")); // aucun de ses jeux n'échange avec Noire 2
+        return (sacha, ondine, pierre);
+    }
+
+    [Fact]
+    public async Task PublicTrade_RequestedAccepted_Traded_ThenRematched_WithoutBeingFriends()
+    {
+        var (sacha, ondine, _) = await Opened();
+        await ondine.Click("Demander à échanger");
+        ondine.WaitForText("En attente de la réponse de sacha");
+        sacha.WaitForAssertion(() => Assert.Matches("ondine veut échanger avec sa sauvegarde « [^»]+ — Ondine ».",
+            PageTestExtensions.Normalize(sacha.Find(".trade-join-request").TextContent)));
+
+        await sacha.Click("Accepter");
+        sacha.WaitForText("Pokémon de ondine que ta sauvegarde peut recevoir");
+        ondine.WaitForText("Pokémon de sacha que ta sauvegarde peut recevoir");
+        Assert.Contains("Échange avec ondine", sacha.Text());
+        Assert.Contains("Échange avec sacha", ondine.Text());
+        await sacha.ClickOn(".trade-candidate");
+        ondine.WaitForAssertion(() => Assert.DoesNotContain("n'a pas encore choisi", ondine.Text()));
+        await ondine.ClickOn(".trade-candidate");
+        sacha.WaitForText("Valider l'échange");
+        await sacha.Click("Valider l'échange");
+        ondine.WaitForText("sacha a validé.");
+        await ondine.Click("Valider l'échange");
+        sacha.WaitForAssertion(() => Assert.True(sacha.HasButton("Recommencer avec ondine")), TimeSpan.FromSeconds(10));
+        await using (var db = Db.NewContext())
+            Assert.Equal(1, await db.TradeRecords.CountAsync()); // compté dans les statistiques
+
+        // « Recommencer » sans être amis : la paire est relue sans exiger d'amitié
+        await sacha.Click("Recommencer avec ondine");
+        sacha.WaitForText("En attente de la réponse de ondine");
+        ondine.WaitForAssertion(() => Assert.Single(ondine.FindAll(".trade-rematch-offer")));
+        await ondine.ClickOn(".trade-rematch-accept");
+        sacha.WaitForText("Pokémon de ondine que ta sauvegarde peut recevoir");
+        await DisposeComponentsAsync();
+    }
+
+    [Fact]
+    public async Task PublicTrade_RequestRefused_ThenClosed_LeavesTheListLive()
+    {
+        var (sacha, ondine, _) = await Opened();
+        await ondine.Click("Demander à échanger");
+        sacha.WaitForAssertion(() => Assert.Single(sacha.FindAll(".trade-join-request")));
+        await sacha.Click("Refuser");
+        ondine.WaitForText("sacha a refusé ta demande.");
+        Assert.Single(ondine.FindAll(".trade-public")); // toujours ouvert : elle peut redemander
+
+        await ondine.Click("Demander à échanger");
+        ondine.WaitForText("En attente de la réponse de sacha");
+        await ondine.Click("Annuler ma demande");
+        ondine.WaitForText("Ta demande est annulée.");
+        sacha.WaitForText("Personne n'a encore demandé à échanger avec toi.");
+
+        await ondine.Click("Demander à échanger");
+        sacha.WaitForAssertion(() => Assert.Single(sacha.FindAll(".trade-join-request")));
+        await sacha.Click("Fermer l'échange public");
+        sacha.WaitForText("Ton échange public est fermé.");
+        Assert.True(sacha.HasButton("Ouvrir l'échange public")); // la page reste là, on peut le rouvrir
+        ondine.WaitForText("sacha a fermé son échange public.");
+        ondine.WaitForAssertion(() => Assert.Empty(ondine.FindAll(".trade-public")));
+    }
+
+    [Fact]
+    public async Task PublicTrade_JoinerPicksAmongHisCompatibleSaves_AndForgedSavesAreRefused()
+    {
+        var (sacha, ondine, pierre) = await Opened();
+        await StoreBw2("ondine", "Misty");
+        var platinum = await StorePlatinum("ondine");
+        var pierreSave = (await StoredSaves.ListAsync("pierre")).Single().Id;
+
+        // Ses sauvegardes sont relues à chaque demande : une première demande (puis annulée) montre les nouvelles
+        await ondine.Click("Demander à échanger");
+        await ondine.Click("Annuler ma demande");
+        ondine.WaitForAssertion(() => Assert.Single(ondine.FindAll(".trade-public-save")));
+        Assert.Equal(2, ondine.FindAll(".trade-public-save option").Count); // ses deux Noire 2, pas Platine
+        await ondine.ChangeOn(".trade-public-save", pierreSave.ToString()); // valeur trafiquée : la sauvegarde de Pierre
+        await ondine.Click("Demander à échanger");
+        ondine.WaitForText("Cette sauvegarde ne peut pas échanger : choisis-en une autre.");
+        await ondine.ChangeOn(".trade-public-save", platinum.ToString()); // la sienne, mais pas compatible
+        await ondine.Click("Demander à échanger");
+        ondine.WaitForText("Ta sauvegarde « Platine");
+        Assert.Contains("ne peut pas échanger avec celle de sacha", ondine.Text());
+        Assert.Empty(sacha.FindAll(".trade-join-request"));
+
+        var misty = (await StoredSaves.ListAsync("ondine")).Single(s => s.TrainerName == "Misty").Id;
+        await ondine.ChangeOn(".trade-public-save", misty.ToString());
+        await ondine.Click("Demander à échanger");
+        sacha.WaitForAssertion(() => Assert.Contains(" — Misty »", sacha.Find(".trade-join-request").TextContent));
+
+        // Ouverture avec une sauvegarde d'un autre compte : refusée, rien d'ouvert
+        await pierre.ChangeOn(".trade-open-save", misty.ToString());
+        await pierre.Click("Ouvrir l'échange public");
+        pierre.WaitForText("Cette sauvegarde ne peut pas échanger : choisis-en une autre.");
+        Assert.True(pierre.HasButton("Ouvrir l'échange public"));
+        await DisposeComponentsAsync();
     }
 }

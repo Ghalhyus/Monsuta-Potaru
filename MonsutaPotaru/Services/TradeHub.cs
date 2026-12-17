@@ -1,7 +1,27 @@
 namespace MonsutaPotaru.Services;
 
-/// <summary>Étape d'un échange en direct.</summary>
-public enum TradeStage { Requested, Choosing, Confirming, Trading, Done, Cancelled }
+/// <summary>
+/// Étape d'un échange en direct. <see cref="Open"/> : échange public qui attend un joueur (l'hôte accepte une des demandes
+/// reçues, <see cref="TradeHub.AcceptJoin"/>).
+/// </summary>
+public enum TradeStage { Requested, Open, Choosing, Confirming, Trading, Done, Cancelled }
+
+/// <summary>Où en est une demande pour rejoindre un échange public.</summary>
+public enum TradeJoinStatus { Pending, Accepted, Refused }
+
+/// <summary>
+/// Demande d'un joueur pour rejoindre l'échange public <see cref="Session"/>, avec sa sauvegarde. La page du joueur suit
+/// <see cref="TradeSession.Changed"/> de cette session : acceptée, elle y entre ; refusée, elle affiche <see cref="Notice"/>.
+/// </summary>
+public sealed class TradeJoinRequest(TradeSession session, TradeParty party, DateTime at)
+{
+    public TradeSession Session { get; } = session;
+    public TradeParty Party { get; } = party;
+    public DateTime At { get; } = at;
+    public TradeJoinStatus Status { get; internal set; }
+    /// <summary>Pourquoi la demande est tombée (« … a choisi un autre joueur. ») ; null si son auteur l'a annulée.</summary>
+    public string? Notice { get; internal set; }
+}
 
 /// <summary>Un joueur dans un échange : compte, pseudo, sauvegarde.</summary>
 public sealed record TradeParty(string UserId, string Pseudo, int SaveId, string SaveLabel);
@@ -15,13 +35,23 @@ public sealed class TradeSession(TradeParty first, TradeParty second, DateTime c
     public Guid Id { get; } = Guid.NewGuid();
     /// <summary>Celui qui a demandé l'échange.</summary>
     public TradeParty First { get; } = first;
-    public TradeParty Second { get; } = second;
+    /// <summary>L'autre joueur ; pour un échange public encore ouvert, personne (<see cref="TradeHub.NoOne"/>).</summary>
+    public TradeParty Second { get; internal set; } = second;
     public DateTime CreatedAt { get; } = createdAt;
     public DateTime ExpiresAt => CreatedAt + TradeHub.RequestLifetime;
     /// <summary>Échange fini dont celui-ci est la revanche (« Recommencer »), null pour une demande ordinaire.</summary>
     public Guid? RematchOf { get; internal init; }
     /// <summary>La demande a été acceptée : une fois l'échange fini (ou annulé en cours de route), on peut le recommencer.</summary>
     public bool Accepted { get; internal set; }
+    /// <summary>
+    /// Échange public, ou « Recommencer » d'un échange public : les deux joueurs n'ont pas besoin d'être amis (la paire de
+    /// sauvegardes est quand même revérifiée, <see cref="TradeService.PublicPairAsync"/>).
+    /// </summary>
+    public bool IsPublic { get; internal init; }
+    /// <summary>Échange public : jeux avec lesquels la sauvegarde de l'hôte échange (liste et demandes filtrées).</summary>
+    public TradeFamily? PublicFamily { get; internal init; }
+    /// <summary>Échange public : message de l'hôte (<see cref="TradeHub.PublicMessageLength"/> caractères au plus), ou null.</summary>
+    public string? PublicMessage { get; internal init; }
 
     public TradeStage Stage { get; internal set; }
     /// <summary>Pokémon de <see cref="Second"/> que <see cref="First"/> veut recevoir (et l'inverse).</summary>
@@ -57,9 +87,14 @@ public sealed class TradeSession(TradeParty first, TradeParty second, DateTime c
 public sealed class TradeHub : IDisposable
 {
     public static readonly TimeSpan RequestLifetime = TimeSpan.FromMinutes(10);
+    /// <summary>Longueur maximale du message d'un échange public.</summary>
+    public const int PublicMessageLength = 80;
+    /// <summary>L'autre joueur d'un échange public tant que personne n'a été accepté.</summary>
+    public static readonly TradeParty NoOne = new("", "", 0, "");
 
     private readonly Lock gate = new();
     private readonly List<TradeSession> sessions = [];
+    private readonly List<TradeJoinRequest> joins = [];
     private readonly Timer expiry;
     private readonly TimeProvider time;
 
@@ -73,6 +108,9 @@ public sealed class TradeHub : IDisposable
 
     /// <summary>Demandes reçues ou annulées pour ce compte (compteur du menu, liste de la page « Échanges »).</summary>
     public event Action<string>? RequestsChanged;
+
+    /// <summary>Un échange public vient d'ouvrir, d'être fermé ou de trouver son joueur : les pages relisent <see cref="PublicTrades"/>.</summary>
+    public event Action? PublicTradesChanged;
 
     /// <summary>Échange en cours de ce joueur (demande comprise), s'il en a un.</summary>
     public TradeSession? Active(string userId)
@@ -89,7 +127,7 @@ public sealed class TradeHub : IDisposable
     }
 
     /// <summary>Envoie une demande d'échange (l'appelant a vérifié l'amitié et les sauvegardes).</summary>
-    public (TradeSession? Session, string Message) Request(TradeParty first, TradeParty second) => Create(first, second, null);
+    public (TradeSession? Session, string Message) Request(TradeParty first, TradeParty second) => Create(first, second, null, false);
 
     /// <summary>
     /// « Recommencer » : nouvelle demande au même ami, entre les mêmes sauvegardes (l'appelant a revérifié l'amitié et la
@@ -106,7 +144,7 @@ public sealed class TradeHub : IDisposable
             offer = OfferLocked(previous, first.UserId);
         }
         if (offer is null)
-            return Create(first, second, previous.Id);
+            return Create(first, second, previous.Id, previous.IsPublic);
         return Accept(offer, first.UserId) is { } error ? (null, error) : (offer, "");
     }
 
@@ -120,7 +158,7 @@ public sealed class TradeHub : IDisposable
     private TradeSession? OfferLocked(TradeSession previous, string userId) =>
         sessions.FirstOrDefault(s => s.Stage == TradeStage.Requested && s.RematchOf == previous.Id && s.Second.UserId == userId);
 
-    private (TradeSession? Session, string Message) Create(TradeParty first, TradeParty second, Guid? rematchOf)
+    private (TradeSession? Session, string Message) Create(TradeParty first, TradeParty second, Guid? rematchOf, bool isPublic)
     {
         TradeSession session;
         lock (gate)
@@ -129,14 +167,146 @@ public sealed class TradeHub : IDisposable
                 return (null, "Tu as déjà un échange en cours.");
             if (sessions.Any(s => !s.IsOver && s.Stage != TradeStage.Requested && s.Involves(second.UserId)))
                 return (null, $"{second.Pseudo} est déjà en train d'échanger : réessaie plus tard.");
-            session = new TradeSession(first, second, time.GetUtcNow().UtcDateTime) { RematchOf = rematchOf };
+            session = new TradeSession(first, second, time.GetUtcNow().UtcDateTime) { RematchOf = rematchOf, IsPublic = isPublic };
             sessions.Add(session);
         }
         RequestsChanged?.Invoke(second.UserId);
         return (session, $"Demande envoyée à {second.Pseudo} : en attente de sa réponse.");
     }
 
-    private bool Busy(string userId) => sessions.Any(s => !s.IsOver && s.Involves(userId) && (s.Stage != TradeStage.Requested || s.IsFirst(userId)));
+    /// <summary>Un échange en cours (demande envoyée et échange public ouvert compris), ou une demande pour en rejoindre un.</summary>
+    private bool Busy(string userId) =>
+        sessions.Any(s => !s.IsOver && s.Involves(userId) && (s.Stage != TradeStage.Requested || s.IsFirst(userId)))
+        || joins.Exists(j => j.Party.UserId == userId);
+
+    // ---------- Échanges publics ----------
+
+    /// <summary>
+    /// Ouvre un échange public : la sauvegarde de <paramref name="host"/> (l'appelant l'a relue sur le serveur, d'où
+    /// <paramref name="family"/>) attend un joueur, sans limite de temps, tant que l'hôte reste sur la page.
+    /// </summary>
+    public (TradeSession? Session, string Message) OpenPublic(TradeParty host, TradeFamily family, string? note)
+    {
+        var text = new string([.. (note ?? "").Where(c => !char.IsControl(c))]).Trim();
+        if (text.Length > PublicMessageLength)
+            return (null, $"Ton message dépasse {PublicMessageLength} caractères : raccourcis-le.");
+        TradeSession session;
+        lock (gate)
+        {
+            if (Busy(host.UserId))
+                return (null, "Tu as déjà un échange en cours.");
+            session = new TradeSession(host, NoOne, time.GetUtcNow().UtcDateTime)
+            {
+                Stage = TradeStage.Open, IsPublic = true, PublicFamily = family, PublicMessage = text.Length == 0 ? null : text,
+            };
+            sessions.Add(session);
+        }
+        PublicTradesChanged?.Invoke();
+        return (session, "Ton échange public est ouvert : attends qu'un joueur demande à échanger avec toi.");
+    }
+
+    /// <summary>Échanges publics ouverts, sauf celui de ce joueur, les plus anciens d'abord (la page garde ceux de ses jeux).</summary>
+    public List<TradeSession> PublicTrades(string userId)
+    {
+        lock (gate)
+            return [.. sessions.Where(s => s.Stage == TradeStage.Open && s.First.UserId != userId).OrderBy(s => s.CreatedAt)];
+    }
+
+    /// <summary>
+    /// Demande à rejoindre un échange public avec la sauvegarde de <paramref name="joiner"/> (relue sur le serveur par
+    /// l'appelant, d'où <paramref name="family"/>) ; l'hôte l'accepte ou la refuse.
+    /// </summary>
+    public (TradeJoinRequest? Request, string Message) RequestJoin(TradeSession session, TradeParty joiner, TradeFamily family)
+    {
+        TradeJoinRequest request;
+        lock (gate)
+        {
+            if (session.Stage != TradeStage.Open)
+                return (null, "Cet échange public n'est plus ouvert.");
+            if (session.IsFirst(joiner.UserId))
+                return (null, "C'est ton propre échange public.");
+            if (session.PublicFamily is not { } hostFamily || !family.CanTradeWith(hostFamily))
+                return (null, $"Ta sauvegarde « {joiner.SaveLabel} » ne peut pas échanger avec celle de {session.First.Pseudo}.");
+            if (Busy(joiner.UserId))
+                return (null, "Tu as déjà un échange en cours.");
+            request = new TradeJoinRequest(session, joiner, time.GetUtcNow().UtcDateTime);
+            joins.Add(request);
+        }
+        session.Notify();
+        return (request, $"Demande envoyée à {session.First.Pseudo} : en attente de sa réponse.");
+    }
+
+    /// <summary>Demandes reçues par un échange public ouvert, les plus anciennes d'abord.</summary>
+    public List<TradeJoinRequest> JoinRequests(TradeSession session)
+    {
+        lock (gate)
+            return [.. joins.Where(j => j.Session == session).OrderBy(j => j.At)];
+    }
+
+    /// <summary>Demande de ce joueur pour rejoindre un échange public, en attente de réponse, s'il en a une.</summary>
+    public TradeJoinRequest? PendingJoin(string userId)
+    {
+        lock (gate)
+            return joins.Find(j => j.Party.UserId == userId);
+    }
+
+    /// <summary>L'hôte accepte une demande : on passe au choix des Pokémon ; les autres demandes tombent.</summary>
+    public string? AcceptJoin(TradeJoinRequest request, string hostId)
+    {
+        var session = request.Session;
+        lock (gate)
+        {
+            if (request.Status != TradeJoinStatus.Pending || session.Stage != TradeStage.Open || !session.IsFirst(hostId))
+                return "Cette demande n'est plus valable.";
+            session.Second = request.Party;
+            session.Stage = TradeStage.Choosing;
+            session.Accepted = true;
+            session.Notice = null;
+            request.Status = TradeJoinStatus.Accepted;
+            DropJoinsLocked(session, $"{session.First.Pseudo} a choisi un autre joueur.");
+        }
+        session.Notify();
+        PublicTradesChanged?.Invoke();
+        return null;
+    }
+
+    /// <summary>L'hôte refuse une demande : l'échange public reste ouvert.</summary>
+    public void RefuseJoin(TradeJoinRequest request, string hostId)
+    {
+        lock (gate)
+        {
+            if (request.Status != TradeJoinStatus.Pending || !request.Session.IsFirst(hostId))
+                return;
+            request.Status = TradeJoinStatus.Refused;
+            request.Notice = $"{request.Session.First.Pseudo} a refusé ta demande.";
+            joins.Remove(request);
+        }
+        request.Session.Notify();
+    }
+
+    /// <summary>Son auteur annule sa demande (bouton, page quittée).</summary>
+    public void WithdrawJoin(TradeJoinRequest request, string userId)
+    {
+        lock (gate)
+        {
+            if (request.Status != TradeJoinStatus.Pending || request.Party.UserId != userId)
+                return;
+            request.Status = TradeJoinStatus.Refused;
+            joins.Remove(request);
+        }
+        request.Session.Notify();
+    }
+
+    /// <summary>Fait tomber les demandes encore en attente de cet échange public, avec la raison.</summary>
+    private void DropJoinsLocked(TradeSession session, string notice)
+    {
+        foreach (var other in joins.Where(j => j.Session == session && j.Status == TradeJoinStatus.Pending))
+        {
+            other.Status = TradeJoinStatus.Refused;
+            other.Notice = notice;
+        }
+        joins.RemoveAll(j => j.Session == session);
+    }
 
     /// <summary>Accepte une demande reçue : les autres demandes reçues restent, mais on ne peut plus en accepter.</summary>
     public string? Accept(TradeSession session, string userId)
@@ -242,13 +412,20 @@ public sealed class TradeHub : IDisposable
         session.Notify();
     }
 
-    /// <summary>Annule (bouton « Annuler », page quittée, demande refusée) ; sans effet sur un échange fini ou en cours d'écriture.</summary>
+    /// <summary>
+    /// Annule (bouton « Annuler », page quittée, demande refusée, échange public fermé) ; sans effet sur un échange fini ou
+    /// en cours d'écriture.
+    /// </summary>
     public void Cancel(TradeSession session, string userId, string? reason = null)
     {
+        bool wasOpen;
         lock (gate)
         {
-            if (session.IsOver || session.Stage == TradeStage.Trading || !session.Involves(userId))
+            if (session.IsOver || session.Stage == TradeStage.Trading || !session.Involves(userId) || userId.Length == 0)
                 return;
+            wasOpen = session.Stage == TradeStage.Open;
+            if (wasOpen)
+                DropJoinsLocked(session, $"{session.First.Pseudo} a fermé son échange public.");
             var refused = session.Stage == TradeStage.Requested && !session.IsFirst(userId);
             session.Stage = TradeStage.Cancelled;
             session.Notice = reason ?? (refused ? $"{session.Me(userId).Pseudo} a refusé la demande d'échange."
@@ -256,7 +433,10 @@ public sealed class TradeHub : IDisposable
             Forget(session);
         }
         session.Notify();
-        RequestsChanged?.Invoke(session.Second.UserId);
+        if (wasOpen)
+            PublicTradesChanged?.Invoke();
+        else
+            RequestsChanged?.Invoke(session.Second.UserId);
     }
 
     /// <summary>Demandes restées sans réponse trop longtemps : annulées.</summary>

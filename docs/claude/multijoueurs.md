@@ -75,6 +75,35 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
     sauvegarde de 1re ou 2e génération créée vide n'est pas relue (`pkhex.md`) ;
   - `ConvertFor` et `Get` sont `internal` sans `InternalsVisibleTo` : tests par les méthodes publiques.
 
+## Échanges publics (demandés le 2026-12-17)
+- Demande : comme une partie publique des mini-jeux, ouvrir un échange à tous ; celui qui rejoint doit avoir une
+  sauvegarde compatible avec celle de l'hôte. Choix de l'utilisateur : liste réduite aux échanges **compatibles** avec
+  une de ses sauvegardes (il choisit laquelle en demandant) ; **l'hôte accepte** une demande parmi celles reçues (file ;
+  les autres tombent : « … a choisi un autre joueur. ») ; **pas d'expiration**, ouvert tant que la page de l'hôte l'est ;
+  **« Recommencer » pour tous**, même sans être amis ; profil « Personne » admis, sous son pseudo (sans lien) ; **message
+  libre** de 80 caractères (`TradeHub.PublicMessageLength`), sans modération (seul recours : la suspension) ; deux blocs en
+  bas de la page, « Ouvrir un échange public » puis « Échanges publics ».
+- `TradeStage.Open` : session publique qui attend ; `Second` vaut `TradeHub.NoOne` (identifiant vide : `Cancel` refuse
+  un identifiant vide, sinon `Involves("")` laissait n'importe qui la fermer) jusqu'à `AcceptJoin`, qui y met le joueur
+  accepté et passe à `Choosing`. `ExpireRequests` ne touche que `Requested`. `IsPublic` (gardé par `Rematch`) : la
+  page relit la paire par `TradeService.PublicPairAsync` (sauvegardes aux comptes, compatibles, sans amitié) au lieu de
+  `SavePairsAsync`. `PublicFamily` : `TradeFamily` de la sauvegarde de l'hôte, lue sur le serveur à l'ouverture.
+- Demandes : `TradeJoinRequest` (statut `Pending` / `Accepted` / `Refused`, `Notice`), liste `joins` du hub. `Busy`
+  compte une demande en attente et un échange public ouvert : un seul échange (ou demande) à la fois. La page de celui
+  qui demande suit `Session.Changed` (`Follow`, `OnJoinChanged`) : acceptée, elle entre dans l'échange ; refusée, elle
+  affiche `Notice`. `RefuseJoin`, `WithdrawJoin` (bouton, page jetée si `interactive`), `Cancel` d'une session `Open`
+  (« … a fermé son échange public. ») ; `PublicTradesChanged` (ouverture, acceptation, fermeture) fait relire la liste.
+- Valeurs du navigateur : la sauvegarde choisie (ouverture, demande) est relue par `PublicSavesAsync` (au compte, ni
+  monde Minecraft, ni illisible) et le hub revérifie la compatibilité (`RequestJoin` avec la famille lue sur le serveur).
+  L'identifiant choisi est gardé **avant** la relecture (`LoadMySaves` remet la première sauvegarde quand la choisie
+  n'existe plus : sinon on ouvrait en silence avec une autre).
+- Compte suspendu : sa page est rechargée (`PseudoGuard`), donc jetée : son échange public se ferme, sa demande tombe.
+- « Fermer l'échange public » reste sur la page (« Ton échange public est fermé. ») ; « Annuler l'échange » d'un échange
+  commencé ramène toujours à l'accueil. Quitter la page avec un échange ouvert demande confirmation (`NavigationLock`).
+- Tests : `TradeHubTests` (`PublicTrade_…` : liste, file, acceptation, refus, retrait, fermeture, sans expiration,
+  message, « Recommencer » public), `TradeServiceTests` (`PublicSaves_…`, `PublicPair_…`), `TradesPageTests`
+  (`PublicTrade_…` : trois joueurs sans amitié, échange fait puis recommencé, liste en direct, valeurs trafiquées).
+
 ## Recommencer (échange entre amis, combat, échecs ; demandé le 2026-11-22)
 - But de l'utilisateur : ne pas renvoyer une demande pour refaire la même chose avec le même joueur. Choix de
   l'utilisateur : la proposition s'affiche **sur l'écran de fin de l'autre** (Accepter / Refuser, sans passer par la
@@ -249,7 +278,7 @@ Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
 
 `/echanges`, `Pages/Trades.razor` ; mécanique `Services/TradeService.cs`, déroulé en direct `Services/TradeHub.cs`
-(singleton : un redémarrage annule les échanges en cours).
+(singleton : un redémarrage annule les échanges en cours et ferme les échanges publics).
 
 - Entre deux sauvegardes stockées **qui échangent sur console** (`TradeFamily`, même règle pour l'échange interne) : même
   contexte de jeu de PKHeX (Noire ↔ Noire 2, Platine ↔ HeartGold ; pas Let's Go ↔ Soleil, ni Épée ↔ Diamant Étincelant),
@@ -284,7 +313,13 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   (le cas aujourd'hui). « Passer » et bouton du son (le réglage de tout le site, voir « Images »). L'échange est déjà
   écrit : l'animation ne fait que le montrer, l'évolution ne s'annule pas (seule la Pierre Stase l'empêche). Un œuf est
   dessiné, sans son image (elle révélerait l'espèce).
-- Comptés dans les **statistiques** (voir « Statistiques ») : table `TradeRecords`.
+- **Échange public** (détails : `docs/claude/multijoueurs.md`, « Échanges publics ») : n'importe quel joueur ouvre une de
+  ses sauvegardes à tous (« Ouvrir un échange public », message facultatif de 80 caractères), sans limite de temps tant
+  qu'il reste sur la page. Le bloc « Échanges publics » montre en direct ceux avec lesquels une de ses sauvegardes peut
+  échanger (même règle `TradeFamily`) ; il demande à échanger avec la sauvegarde de son choix, l'hôte accepte une des
+  demandes reçues (les autres tombent) ou les refuse. Ensuite, comme entre amis (sans exiger d'amitié, « Recommencer »
+  compris). Sauvegarde choisie revérifiée sur le serveur (au compte, compatible).
+- Comptés dans les **statistiques** (voir « Statistiques ») : table `TradeRecords` (échanges publics compris).
 - **Échange interne** (`/echange-interne?de=3&vers=5`, rubrique « Mes Pokémon », `Pages/InternalTrade.razor`) : entre deux
   sauvegardes stockées du même compte (deux parties du même jeu comprises, jamais une avec elle-même), en 4 étapes (les
   sauvegardes, le Pokémon envoyé par la première, celui qu'elle reçoit de la seconde, la confirmation avec les évolutions

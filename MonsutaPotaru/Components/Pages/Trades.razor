@@ -16,7 +16,9 @@
 @* Multijoueurs → Échanges : avec un ami, entre deux sauvegardes stockées compatibles (TradeFamily : comme sur console). Demande (valable
    TradeHub.RequestLifetime), puis chacun choisit le Pokémon de l'autre qu'il veut, les deux valident, et le site échange
    les deux Pokémon dans les deux sauvegardes (TradeService). En direct : les deux pages suivent la même TradeSession.
-   Quitter la page pendant un échange demande confirmation, puis l'annule pour les deux. *@
+   Quitter la page pendant un échange demande confirmation, puis l'annule pour les deux.
+   Échange public : l'hôte ouvre sa sauvegarde à tous (TradeHub.OpenPublic), les joueurs dont une sauvegarde est compatible
+   demandent à échanger (RequestJoin), l'hôte en accepte un (AcceptJoin) ; ensuite, comme entre amis. *@
 <NavigationLock ConfirmExternalNavigation="InTrade" OnBeforeInternalNavigation="BeforeLeaving" />
 
 <PageHeader Title="Échange" Icon="bi-list-nested-nav-menu" />
@@ -33,15 +35,15 @@
 {
     var me = s.Me(userId);
     var other = s.Other(userId);
-    <Block Title="@($"Échange avec {other.Pseudo}")">
+    <Block Title="@SessionTitle(s)">
         <Actions>
             @if (!s.IsOver && s.Stage != TradeStage.Trading)
             {
-                <button type="button" class="btn btn-outline-danger" @onclick="CancelTrade">Annuler l'échange</button>
+                <button type="button" class="btn btn-outline-danger" @onclick="CancelTrade">@CancelLabel(s)</button>
             }
         </Actions>
         <ChildContent>
-            <p class="small text-muted">Ta sauvegarde : @me.SaveLabel · Sa sauvegarde : @other.SaveLabel</p>
+            <p class="small text-muted">Ta sauvegarde : @me.SaveLabel@(s.Stage == TradeStage.Open ? "" : $" · Sa sauvegarde : {other.SaveLabel}")</p>
 
             @if (s.Notice is { } notice && s.Stage != TradeStage.Cancelled)
             {
@@ -52,6 +54,10 @@
             {
                 case TradeStage.Requested:
                     <p>En attente de la réponse de @other.Pseudo… La demande vaut jusqu'à @s.ExpiresAt.ToLocalTime().ToString("HH:mm"), tant que tu restes sur cette page.</p>
+                    break;
+
+                case TradeStage.Open:
+                    @OpenTrade(s)
                     break;
 
                 case TradeStage.Choosing:
@@ -176,6 +182,10 @@
         <TradeAnimation Show="show" OnClosed="() => closedShow = s.Id" />
     }
 }
+else if (pendingJoin is { } pending)
+{
+    @PendingJoinBlock(pending)
+}
 else
 {
     @* ---------- Demandes reçues ---------- *@
@@ -220,7 +230,7 @@ else
             }
             else if (friends.Count == 0)
             {
-                <p class="text-muted">Il te faut un ami pour échanger : ajoute-en dans <a href="amis">Amis</a>.</p>
+                <p class="text-muted">Il te faut un ami pour lui proposer un échange : ajoute-en dans <a href="amis">Amis</a>, ou ouvre un échange public ci-dessous.</p>
             }
             else
             {
@@ -265,6 +275,9 @@ else
             }
         </ChildContent>
     </Block>
+
+    @OpenPublicBlock
+    @PublicTradesBlock
 }
 
 @code {
@@ -291,6 +304,11 @@ else
     private bool busy;
     private string? message;
     private bool messageIsError;
+    private List<PublicTradeSave>? mySaves; // échanges publics : mes sauvegardes, avec les jeux avec lesquels elles échangent
+    private int openSaveId;
+    private string openMessage = "";
+    private readonly Dictionary<TradeSession, int> joinSaveIds = []; // sauvegarde choisie pour chaque échange public de la liste
+    private TradeJoinRequest? pendingJoin; // ma demande pour rejoindre un échange public, en attente de l'hôte
 
     /// <summary>Un échange est en cours : quitter la page l'annulerait.</summary>
     private bool InTrade => session is { IsOver: false };
@@ -301,9 +319,20 @@ else
         userId = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
         pseudo = user.Identity?.Name ?? "";
         Hub.RequestsChanged += OnRequestsChanged;
+        Hub.PublicTradesChanged += OnPublicTradesChanged;
         if (Hub.Active(userId) is { } active) // page rechargée pendant un échange
             await Join(active);
+        else if (Hub.PendingJoin(userId) is { } pending) // ou pendant une demande pour rejoindre un échange public
+            Follow(pending);
         friends = (await FriendStore.ListAsync(userId)).Friends.Where(f => !f.Suspended).ToList(); // pas les comptes suspendus
+        await LoadMySaves();
+    }
+
+    private async Task LoadMySaves()
+    {
+        mySaves = await TradeStore.PublicSavesAsync(userId);
+        if (!mySaves.Exists(p => p.Save.Id == openSaveId))
+            openSaveId = mySaves.Count > 0 ? mySaves[0].Save.Id : 0;
     }
 
     private async Task Join(TradeSession joined)
@@ -336,6 +365,8 @@ else
         await Refresh();
         StateHasChanged();
     });
+
+    private void OnPublicTradesChanged() => InvokeAsync(StateHasChanged);
 
     private void OnRequestsChanged(string user)
     {
@@ -427,8 +458,9 @@ else
         {
             var me = s.Me(userId);
             var other = s.Other(userId);
-            // Les sauvegardes ont pu être supprimées, l'amitié retirée : la paire est relue sur le serveur
-            var pair = (await TradeStore.SavePairsAsync(userId, other.UserId)).FirstOrDefault(p => p.Mine.Id == me.SaveId && p.Theirs.Id == other.SaveId);
+            // Les sauvegardes ont pu être supprimées, l'amitié retirée : la paire est relue sur le serveur (échange public : sans amitié)
+            var pair = s.IsPublic ? await TradeStore.PublicPairAsync(userId, me.SaveId, other.UserId, other.SaveId)
+                : (await TradeStore.SavePairsAsync(userId, other.UserId)).FirstOrDefault(p => p.Mine.Id == me.SaveId && p.Theirs.Id == other.SaveId);
             if (pair is null)
             {
                 message = "Ces deux sauvegardes ne peuvent plus échanger ensemble (sauvegarde supprimée, ami retiré…) : propose un nouvel échange.";
@@ -485,9 +517,17 @@ else
         }
     }
 
-    /// <summary>« Annuler l'échange » : annulé pour les deux, retour à l'accueil.</summary>
+    /// <summary>« Annuler l'échange » : annulé pour les deux, retour à l'accueil ; « Fermer l'échange public » : on reste sur la page.</summary>
     private void CancelTrade()
     {
+        if (session is { Stage: TradeStage.Open } open)
+        {
+            Reset();
+            Hub.Cancel(open, userId);
+            message = "Ton échange public est fermé.";
+            messageIsError = false;
+            return;
+        }
         if (session is not null)
             Hub.Cancel(session, userId);
         Navigation.NavigateTo("");
@@ -497,7 +537,9 @@ else
     {
         if (!InTrade)
             return;
-        if (!await JS.InvokeAsync<bool>("confirm", "Quitter cette page annule l'échange en cours, pour toi et pour ton ami. Continuer ?"))
+        var question = session!.Stage == TradeStage.Open ? "Quitter cette page ferme ton échange public. Continuer ?"
+            : "Quitter cette page annule l'échange en cours, pour toi et pour l'autre joueur. Continuer ?";
+        if (!await JS.InvokeAsync<bool>("confirm", question))
         {
             context.PreventNavigation();
             return;
@@ -521,11 +563,290 @@ else
         theirs = null;
     }
 
+    // ---------- Échanges publics ----------
+
+    private string SessionTitle(TradeSession s) =>
+        s.Stage == TradeStage.Open ? "Ton échange public" : $"Échange avec {s.Other(userId).Pseudo}";
+
+    private static string CancelLabel(TradeSession s) => s.Stage == TradeStage.Open ? "Fermer l'échange public" : "Annuler l'échange";
+
+    /// <summary>Mes sauvegardes qui peuvent échanger avec celle de l'hôte de cet échange public.</summary>
+    private List<PublicTradeSave> Compatible(TradeSession listed) =>
+        mySaves is null || listed.PublicFamily is not { } family ? [] : mySaves.FindAll(p => p.Family.CanTradeWith(family));
+
+    /// <summary>
+    /// Sauvegarde choisie pour cet échange public (la première compatible par défaut). Valeur du navigateur : revérifiée par
+    /// <see cref="RequestJoin"/> (au compte) et par le hub (compatible).
+    /// </summary>
+    private int JoinSaveId(TradeSession listed, List<PublicTradeSave> compatible) =>
+        joinSaveIds.TryGetValue(listed, out var id) ? id : compatible[0].Save.Id;
+
+    private static int ParseId(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var id) ? id : 0;
+
+    /// <summary>Ouvre l'échange public avec la sauvegarde choisie, relue sur le serveur (l'identifiant vient du navigateur).</summary>
+    private async Task OpenPublic()
+    {
+        busy = true;
+        try
+        {
+            var saveId = openSaveId; // avant la relecture, qui remet la première sauvegarde si celle-ci n'est plus là
+            await LoadMySaves();
+            if (mySaves!.Find(p => p.Save.Id == saveId) is not { } chosen)
+            {
+                message = "Cette sauvegarde ne peut pas échanger : choisis-en une autre.";
+                messageIsError = true;
+                return;
+            }
+            var (opened, text) = Hub.OpenPublic(new TradeParty(userId, pseudo, chosen.Save.Id, chosen.Save.Label), chosen.Family, openMessage);
+            if (opened is null)
+            {
+                message = text;
+                messageIsError = true;
+                return;
+            }
+            message = null; // le bloc de l'échange ouvert dit déjà la même chose
+            openMessage = "";
+            await Join(opened);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>Demande à rejoindre un échange public avec la sauvegarde choisie (relue sur le serveur, compatibilité revérifiée par le hub).</summary>
+    private async Task RequestJoin(TradeSession listed, int saveId)
+    {
+        busy = true;
+        try
+        {
+            await LoadMySaves();
+            if (mySaves!.Find(p => p.Save.Id == saveId) is not { } chosen)
+            {
+                message = "Cette sauvegarde ne peut pas échanger : choisis-en une autre.";
+                messageIsError = true;
+                return;
+            }
+            var (request, text) = Hub.RequestJoin(listed, new TradeParty(userId, pseudo, chosen.Save.Id, chosen.Save.Label), chosen.Family);
+            if (request is null)
+            {
+                message = text;
+                messageIsError = true;
+                return;
+            }
+            message = null;
+            Follow(request);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    /// <summary>Suit ma demande : l'hôte l'accepte (on entre dans l'échange) ou elle tombe (message).</summary>
+    private void Follow(TradeJoinRequest request)
+    {
+        pendingJoin = request;
+        request.Session.Changed += OnJoinChanged;
+    }
+
+    private void OnJoinChanged() => InvokeAsync(async () =>
+    {
+        if (pendingJoin is { Status: not TradeJoinStatus.Pending } answered)
+        {
+            answered.Session.Changed -= OnJoinChanged;
+            pendingJoin = null;
+            if (answered.Status == TradeJoinStatus.Accepted)
+                await Join(answered.Session);
+            else if (answered.Notice is { } notice)
+            {
+                message = notice;
+                messageIsError = true;
+            }
+        }
+        StateHasChanged();
+    });
+
+    private void WithdrawJoin()
+    {
+        if (pendingJoin is not { } pending)
+            return;
+        pending.Session.Changed -= OnJoinChanged;
+        pendingJoin = null;
+        Hub.WithdrawJoin(pending, userId);
+        message = "Ta demande est annulée.";
+        messageIsError = false;
+    }
+
+    private void AcceptJoin(TradeJoinRequest request)
+    {
+        if (Hub.AcceptJoin(request, userId) is { } error)
+        {
+            message = error;
+            messageIsError = true;
+        }
+    }
+
+    /// <summary>Chez l'hôte : son échange public ouvert, son message et les demandes reçues.</summary>
+    private RenderFragment OpenTrade(TradeSession s) => __builder =>
+    {
+        <p>Ton échange public est visible des joueurs dont une sauvegarde peut échanger avec la tienne. Il reste ouvert tant que tu restes sur cette page.</p>
+        @if (s.PublicMessage is { } note)
+        {
+            <p class="small">Ton message : « @note »</p>
+        }
+        <h3 class="h6 mt-3">Demandes reçues</h3>
+        var requests = Hub.JoinRequests(s);
+        @if (requests.Count == 0)
+        {
+            <p class="text-muted small">Personne n'a encore demandé à échanger avec toi.</p>
+        }
+        else
+        {
+            <div class="list-group">
+                @foreach (var request in requests)
+                {
+                    @JoinRequestRow(request)
+                }
+            </div>
+        }
+    };
+
+    private RenderFragment JoinRequestRow(TradeJoinRequest r) => __builder =>
+    {
+        <div class="list-group-item d-flex flex-wrap align-items-center gap-2 trade-join-request">
+            <span>
+                <strong>@r.Party.Pseudo</strong> veut échanger avec sa sauvegarde « @r.Party.SaveLabel ».
+                <span class="d-block small text-muted">Depuis @r.At.ToLocalTime().ToString("HH:mm").</span>
+            </span>
+            <button type="button" class="btn btn-sm btn-primary ms-auto" @onclick="() => AcceptJoin(r)">Accepter</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => Hub.RefuseJoin(r, userId)">Refuser</button>
+        </div>
+    };
+
+    /// <summary>Chez celui qui demande : en attente de la réponse de l'hôte.</summary>
+    private RenderFragment PendingJoinBlock(TradeJoinRequest pending) => __builder =>
+    {
+        <Block Title="@($"Échange public de {pending.Session.First.Pseudo}")">
+            <Actions>
+                <button type="button" class="btn btn-outline-danger" @onclick="WithdrawJoin">Annuler ma demande</button>
+            </Actions>
+            <ChildContent>
+                <p class="small text-muted">Ta sauvegarde : @pending.Party.SaveLabel · Sa sauvegarde : @pending.Session.First.SaveLabel</p>
+                <p>En attente de la réponse de @pending.Session.First.Pseudo… Ta demande tient tant que tu restes sur cette page.</p>
+            </ChildContent>
+        </Block>
+    };
+
+    /// <summary>« Ouvrir un échange public » : une de mes sauvegardes et un message facultatif.</summary>
+    private RenderFragment OpenPublicBlock => __builder =>
+    {
+        <Block Title="Ouvrir un échange public">
+            <Help>
+                <p>Un échange public est ouvert à tous les joueurs, pas seulement à tes amis.</p>
+                <p>Il apparaît chez ceux dont une sauvegarde stockée peut échanger avec la tienne.</p>
+                <p>Chacun peut te demander à échanger : tu choisis avec qui.</p>
+                <p>Il reste ouvert tant que tu restes sur cette page.</p>
+                <p>Ton message est lu par tous : reste correct.</p>
+            </Help>
+            <ChildContent>
+                @if (mySaves is null)
+                {
+                    <p class="text-muted">Chargement…</p>
+                }
+                else if (mySaves.Count == 0)
+                {
+                    <p class="text-muted">Il te faut une sauvegarde stockée : envoie-en une dans <a href="sauvegardes">Mes sauvegardes</a>.</p>
+                }
+                else
+                {
+                    <div class="row g-2 align-items-center">
+                        <div class="col-lg-4">
+                            <select class="form-select trade-open-save" aria-label="Ta sauvegarde" value="@openSaveId" @onchange="e => openSaveId = ParseId(e)">
+                                @foreach (var p in mySaves)
+                                {
+                                    <option value="@p.Save.Id">@p.Save.Label</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-lg">
+                            <input type="text" class="form-control trade-open-message" maxlength="@TradeHub.PublicMessageLength" aria-label="Message"
+                                   placeholder="Message (facultatif)" title="Par exemple : « Je cherche un Ectoplasma »" @bind="openMessage" />
+                        </div>
+                        <div class="col-lg-auto">
+                            <button type="button" class="btn btn-primary" @onclick="OpenPublic" disabled="@busy">Ouvrir l'échange public</button>
+                        </div>
+                    </div>
+                }
+            </ChildContent>
+        </Block>
+    };
+
+    /// <summary>« Échanges publics » : ceux des autres avec lesquels une de mes sauvegardes peut échanger, en direct.</summary>
+    private RenderFragment PublicTradesBlock => __builder =>
+    {
+        <Block Title="Échanges publics" Flush="true">
+            @{
+                var listed = Hub.PublicTrades(userId).Select(t => (Trade: t, Saves: Compatible(t))).Where(t => t.Saves.Count > 0).ToList();
+            }
+            @if (listed.Count == 0)
+            {
+                <p class="text-muted p-3 mb-0">Aucun échange public avec un jeu compatible avec tes sauvegardes pour l'instant.</p>
+            }
+            else
+            {
+                <div class="list-group">
+                    @foreach (var (trade, saves) in listed)
+                    {
+                        @PublicTradeRow(trade, saves)
+                    }
+                </div>
+            }
+        </Block>
+    };
+
+    private RenderFragment PublicTradeRow(TradeSession t, List<PublicTradeSave> saves) => __builder =>
+    {
+        var saveId = JoinSaveId(t, saves);
+        <div class="list-group-item d-flex flex-wrap align-items-center gap-2 trade-public">
+            <span>
+                <strong>@t.First.Pseudo</strong> · @t.First.SaveLabel
+                @if (t.PublicMessage is { } note)
+                {
+                    <span class="d-block fst-italic">« @note »</span>
+                }
+                <span class="d-block small text-muted">Ouvert depuis @t.CreatedAt.ToLocalTime().ToString("HH:mm").</span>
+            </span>
+            @if (saves.Count > 1)
+            {
+                <select class="form-select form-select-sm w-auto ms-auto trade-public-save" aria-label="Ta sauvegarde" value="@saveId"
+                        @onchange="e => joinSaveIds[t] = ParseId(e)">
+                    @foreach (var p in saves)
+                    {
+                        <option value="@p.Save.Id">@p.Save.Label</option>
+                    }
+                </select>
+            }
+            else
+            {
+                <span class="small text-muted ms-auto">avec « @saves[0].Save.Label »</span>
+            }
+            <button type="button" class="btn btn-sm btn-primary" @onclick="() => RequestJoin(t, saveId)" disabled="@busy">Demander à échanger</button>
+        </div>
+    };
+
     protected override void OnAfterRender(bool firstRender) => interactive = true; // jamais appelé pendant le pré-rendu
 
     public void Dispose()
     {
         Hub.RequestsChanged -= OnRequestsChanged;
+        Hub.PublicTradesChanged -= OnPublicTradesChanged;
+        if (pendingJoin is { } pending)
+        {
+            pending.Session.Changed -= OnJoinChanged;
+            if (interactive)
+                Hub.WithdrawJoin(pending, userId); // page quittée : la demande tombe
+        }
         if (session is null)
             return;
         session.Changed -= OnSessionChanged;
