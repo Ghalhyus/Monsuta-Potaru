@@ -718,24 +718,6 @@ namespace MonsutaPotaru.Migrations
                     b.Property<string>("TradeShow")
                         .HasColumnType("TEXT");
 
-                    b.Property<byte?>("WantedGender")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("WantedLegalOnly")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<byte?>("WantedMaxLevel")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<byte?>("WantedMinLevel")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool?>("WantedShiny")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<ushort>("WantedSpecies")
-                        .HasColumnType("INTEGER");
-
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerId");
@@ -745,6 +727,42 @@ namespace MonsutaPotaru.Migrations
                     b.HasIndex("Status", "Species");
 
                     b.ToTable("GtsPokemon");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.GtsWish", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte?>("Gender")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("GtsPokemonId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("LegalOnly")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte?>("MaxLevel")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte?>("MinLevel")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("Shiny")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<ushort>("Species")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GtsPokemonId");
+
+                    b.HasIndex("Species");
+
+                    b.ToTable("GtsWishes");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.HideSeekRecord", b =>
@@ -1525,6 +1543,17 @@ namespace MonsutaPotaru.Migrations
                     b.Navigation("StoredSave");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.GtsWish", b =>
+                {
+                    b.HasOne("MonsutaPotaru.Data.GtsPokemon", "GtsPokemon")
+                        .WithMany("Wishes")
+                        .HasForeignKey("GtsPokemonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GtsPokemon");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.InviteCode", b =>
                 {
                     b.HasOne("MonsutaPotaru.Data.ApplicationUser", "UsedBy")
@@ -1680,6 +1709,11 @@ namespace MonsutaPotaru.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("StoredSave");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.GtsPokemon", b =>
+                {
+                    b.Navigation("Wishes");
                 });
 #pragma warning restore 612, 618
         }

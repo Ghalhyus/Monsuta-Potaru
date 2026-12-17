@@ -203,7 +203,17 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
 - Famille de l'offre (`FamilyContext`, `FamilyRegion`) : celle de la sauvegarde, ou `TradeFamily.Of(PKM)` au stockage
   interne (région des cartouches Game Boy lue dans le Pokémon). Celui qui accepte depuis le stockage interne garde les
   deux formats tels quels.
-- Échange : la demande est revérifiée sur le Pokémon lu (niveau, sexe, chromatique, **légalité recalculée** : la colonne
+- Demandes (2026-12-17, choix de l'utilisateur) : une à `GtsService.MaxWishes` (3) par offre, table `GtsWish` (cascade
+  avec l'offre), toutes **équivalentes** (pas d'ordre de préférence : `Matches` sur l'une d'elles suffit), chacune avec
+  ses critères. La même espèce deux fois est permise si les critères diffèrent ; deux demandes identiques sont refusées
+  (`CheckWishes` : égalité du record `GtsWanted`). Toute requête qui lit une offre charge ses demandes (`Include`, ou
+  projection `g.Wishes` recopiée dans `Offer.Wishes`) ; ordre d'affichage = ordre de saisie (`Id`). `OwnedAsync` et
+  `CandidatesAsync` cherchent les espèces de toutes les demandes. Migration `GtsWishes` (écrite à la main) : les anciennes
+  colonnes `Wanted…` de `GtsPokemon` deviennent la première demande ; le retour ne garde que la première.
+  Texte : `Describe(IReadOnlyList<GtsWanted>)`, « « A », « B » ou « C » » dès deux demandes (leurs critères ont des
+  virgules). Page : `wishForms` (liste de `WantedForm`), `@key` sur chaque bloc pour que « × Retirer » ne décale pas les
+  champs ; une seule `datalist` partagée (`SpeciesList`) ; message « Demande 2 : … » quand il y en a plusieurs.
+- Échange : les demandes sont revérifiées sur le Pokémon lu (niveau, sexe, chromatique, **légalité recalculée** : la colonne
   `IsLegal` n'est qu'un affichage). L'offre est prise par `ExecuteUpdateAsync` conditionnel (`Status == Offered`, pas
   expirée) dans la transaction : un second joueur reçoit « n'est plus disponible ». Le Pokémon donné évolue par échange
   avant d'aller dans la boîte du déposant.
@@ -213,7 +223,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
   par un autre joueur, expiration, annulation, récupération). La page GTS s'y abonne aussi (boîte et offres relues).
 - Suppression d'une sauvegarde : `GtsService.EndOffersOfSaveAsync` dans la transaction de `StoredSaveService.RemoveAsync`
   (avant la suppression : la clé étrangère `StoredSaveId` est en `SetNull`). « Mes sauvegardes » annonce les offres retirées.
-- Tests : `GtsServiceTests` (service), `GtsPageTests` (page, deux joueurs avec `RenderAs`, boîte mise à jour en direct).
+- Tests : `GtsServiceTests` (service ; plusieurs demandes : `Deposit_UpToThreeWishes_NeverTwiceTheSame`,
+  `Accept_APokemonForAnyOfTheWishes`), `GtsPageTests` (page, deux joueurs avec `RenderAs`, boîte mise à jour en direct ;
+  `Deposit_SeveralWishes_AddedRemoved_AndShownWithOr`), `MigrationsTests.GtsWishes_TheWantedPokemonBecomesTheFirstWish`.
   Les Pokémon de test doivent avoir réellement le niveau demandé (pas seulement la colonne `Level`) : la légalité et le
   niveau sont relus dans les octets.
 - Test de mutation du 2026-11-28 (Stryker, `GtsService.cs`, tests `Gts`, `StoredWorld`, `Cobblemon`) : 61,7 % puis
@@ -341,11 +353,14 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   temps de la page ; `Shared/CollectionPicker.razor`, grisés : `GtsService.PickProblem`).
   Il quitte aussitôt sa place : sauvegarde modifiée sur le serveur (`SaveModification.GtsChanged`, « un passage par la
   GTS »), à télécharger. 5 offres en ligne par compte, 30 jours chacune.
-- **Demande** : une espèce que le jeu du Pokémon connaît (`IsPresentInGame`), niveaux « de » / « à », sexe (refusé si
-  l'espèce ne l'a pas), chromatique ou non, refus des illégaux (légalité PKHeX). Les mêmes critères pour **chercher** parmi
-  les offres des autres (les 100 plus récentes), plus « Uniquement si je possède le Pokémon demandé ».
+- **Demandes** : une à trois par offre (« + Ajouter une autre demande », « × Retirer » sauf la dernière restante),
+  équivalentes (l'une suffit pour accepter), jamais deux identiques (même espèce permise avec d'autres critères ; table
+  `GtsWish`). Chacune : une espèce que le jeu du Pokémon connaît (`IsPresentInGame`), niveaux « de » / « à », sexe (refusé
+  si l'espèce ne l'a pas), chromatique ou non, refus des illégaux (légalité PKHeX). Les mêmes critères pour **chercher**
+  parmi les offres des autres (les 100 plus récentes, sur le Pokémon proposé), plus « Uniquement si je possède le
+  Pokémon demandé » (l'un des demandés).
 - **Échange** : comme sur console (`TradeFamily` de la sauvegarde d'où vient le Pokémon, ou de son format au stockage
-  interne). Celui qui accepte donne un Pokémon de sa collection qui répond à la demande (revérifiée sur le Pokémon,
+  interne). Celui qui accepte donne un Pokémon de sa collection qui répond à l'une des demandes (revérifiée sur le Pokémon,
   légalité recalculée) et reçoit l'offre à sa place (même case, ou même groupe du stockage interne) ; évolution par échange
   des deux côtés.
   L'offre est prise par une mise à jour conditionnelle : deux joueurs en même temps, un seul l'obtient. Compté dans

@@ -51,19 +51,60 @@ public sealed class MigrationsTests : IDisposable
     /// Pikachu ajouté en SQL au stockage interne d'un compte, avec les seules colonnes que la table a à cette étape (les
     /// autres colonnes obligatoires à 0, ou vides) ; son numéro.
     /// </summary>
-    private static async Task<int> AddPikachuAsync(ApplicationDbContext db, string owner)
+    private static Task<int> AddPikachuAsync(ApplicationDbContext db, string owner) => InsertAsync(db, "BankPokemon", new()
     {
-        var columns = await db.Database.SqlQueryRaw<ColumnRow>("SELECT name AS Name, type AS Type, \"notnull\" AS IsRequired, pk AS IsKey FROM pragma_table_info('BankPokemon')").ToListAsync();
-        var known = new Dictionary<string, object>
-        {
-            ["OwnerId"] = owner, ["Species"] = 25, ["SpeciesName"] = "Pikachu", ["Nickname"] = "Pikachu", ["Level"] = 10,
-            ["DepositedAt"] = DateTime.UtcNow, ["Data"] = new byte[] { 1 },
-        };
-        var values = columns.Where(c => c.IsKey == 0 && (c.IsRequired == 1 || known.ContainsKey(c.Name)))
+        ["OwnerId"] = owner, ["Species"] = 25, ["SpeciesName"] = "Pikachu", ["Nickname"] = "Pikachu", ["Level"] = 10,
+        ["DepositedAt"] = DateTime.UtcNow, ["Data"] = new byte[] { 1 },
+    });
+
+    /// <summary>
+    /// Ligne ajoutée en SQL avec les valeurs <paramref name="known"/> et les seules colonnes que la table a à cette étape
+    /// (les autres colonnes obligatoires à 0, ou vides) ; son numéro.
+    /// </summary>
+    private static async Task<int> InsertAsync(ApplicationDbContext db, string table, Dictionary<string, object?> known)
+    {
+        var columns = await db.Database.SqlQueryRaw<ColumnRow>($"SELECT name AS Name, type AS Type, \"notnull\" AS IsRequired, pk AS IsKey FROM pragma_table_info('{table}')").ToListAsync();
+        var values = columns.Where(c => known.ContainsKey(c.Name) || (c.IsKey == 0 && c.IsRequired == 1))
             .Select(c => (c.Name, Value: known.GetValueOrDefault(c.Name) ?? (c.Type == "TEXT" ? "" : 0))).ToList();
-        var sql = $"INSERT INTO BankPokemon ({string.Join(", ", values.Select(v => v.Name))}) VALUES ({string.Join(", ", values.Select((_, i) => $"{{{i}}}"))})";
+        var sql = $"INSERT INTO {table} ({string.Join(", ", values.Select(v => v.Name))}) VALUES ({string.Join(", ", values.Select((_, i) => $"{{{i}}}"))})";
         await db.Database.ExecuteSqlRawAsync(sql, values.Select(v => v.Value));
         return await db.Database.SqlQueryRaw<int>("SELECT CAST(last_insert_rowid() AS INTEGER) AS Value").SingleAsync();
+    }
+
+    /// <summary>
+    /// <c>GtsWishes</c> : la demande de chaque offre (colonnes <c>Wanted…</c>) devient sa première demande, critères compris ;
+    /// le retour la remet dans les colonnes.
+    /// </summary>
+    [Fact]
+    public async Task GtsWishes_TheWantedPokemonBecomesTheFirstWish()
+    {
+        const string before = "20261215180000_Moderation";
+        await using var db = NewContext();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync(before);
+        await InsertAsync(db, "AspNetUsers", new() { ["Id"] = "sacha", ["UserName"] = "sacha" });
+        var strict = await InsertAsync(db, "GtsPokemon", new()
+        {
+            ["OwnerId"] = "sacha", ["Species"] = 64, ["WantedSpecies"] = 67, ["WantedMinLevel"] = 20, ["WantedMaxLevel"] = 40,
+            ["WantedGender"] = 1, ["WantedShiny"] = true, ["WantedLegalOnly"] = true,
+        });
+        var any = await InsertAsync(db, "GtsPokemon", new() { ["OwnerId"] = "sacha", ["Species"] = 120, ["WantedSpecies"] = 25 });
+
+        await migrator.MigrateAsync();
+        var wishes = await db.GtsWishes.AsNoTracking().OrderBy(w => w.GtsPokemonId).ToListAsync();
+        Assert.Equal(2, wishes.Count);
+        Assert.Equal((strict, (ushort)67, (byte?)20, (byte?)40, (byte?)1, (bool?)true, true),
+            (wishes[0].GtsPokemonId, wishes[0].Species, wishes[0].MinLevel, wishes[0].MaxLevel, wishes[0].Gender, wishes[0].Shiny, wishes[0].LegalOnly));
+        Assert.Equal((any, (ushort)25, (byte?)null, (byte?)null, (byte?)null, (bool?)null, false),
+            (wishes[1].GtsPokemonId, wishes[1].Species, wishes[1].MinLevel, wishes[1].MaxLevel, wishes[1].Gender, wishes[1].Shiny, wishes[1].LegalOnly));
+        // Une deuxième demande, perdue au retour : seule la première revient dans les colonnes.
+        db.GtsWishes.Add(new GtsWish { GtsPokemonId = strict, Species = 1 });
+        await db.SaveChangesAsync();
+
+        await migrator.MigrateAsync(before); // et retour
+        var back = await db.Database.SqlQueryRaw<int>("SELECT WantedSpecies AS Value FROM GtsPokemon ORDER BY Id").ToListAsync();
+        Assert.Equal([67, 25], back);
+        Assert.Equal(20, await db.Database.SqlQueryRaw<int>($"SELECT WantedMinLevel AS Value FROM GtsPokemon WHERE Id = {strict}").SingleAsync());
     }
 
     private sealed class ColumnRow

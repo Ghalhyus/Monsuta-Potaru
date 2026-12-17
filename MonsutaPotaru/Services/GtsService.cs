@@ -38,11 +38,15 @@ public sealed record GtsPokemonView(ushort Species, string Name, string SpeciesN
     public string FullName => Name == SpeciesName ? SpeciesName : $"{Name} ({SpeciesName})";
 }
 
+/// <summary>Un Pokémon demandé par une offre, tel que la GTS l'affiche : « Pikachu ♀, N.30 ou plus » et son image.</summary>
+public sealed record GtsWishView(string Text, string SpriteUrl);
+
 /// <summary>
-/// Une offre de la GTS : le Pokémon déposé, ce qui est demandé, qui l'a déposé (null : son profil est réglé sur
-/// « Personne »), les jeux qui peuvent l'accepter, et si celui qui regarde a un Pokémon qui convient (<paramref name="Owned"/>).
+/// Une offre de la GTS : le Pokémon déposé, les Pokémon demandés (un à trois, équivalents), qui l'a déposée (null : son
+/// profil est réglé sur « Personne »), les jeux qui peuvent l'accepter, et si celui qui regarde a un Pokémon qui répond à
+/// l'une des demandes (<paramref name="Owned"/>).
 /// </summary>
-public sealed record GtsOfferView(int Id, GtsPokemonView Pokemon, string Wanted, string WantedSpriteUrl, string? Pseudo, string Games,
+public sealed record GtsOfferView(int Id, GtsPokemonView Pokemon, IReadOnlyList<GtsWishView> Wishes, string? Pseudo, string Games,
     DateTime CreatedAt, DateTime ExpiresAt, bool Owned, string Origin);
 
 /// <summary>Une case de la boîte de réception, et les sauvegardes où elle peut aller (le stockage interne : toujours).</summary>
@@ -86,7 +90,8 @@ public sealed class GtsEvents
 
 /// <summary>
 /// GTS (Multijoueurs → GTS) : un joueur dépose un Pokémon de sa collection (stockage interne, ou équipe et boîtes d'une
-/// sauvegarde stockée) et demande une espèce en échange, avec des critères ; un autre joueur qui a ce Pokémon accepte, et
+/// sauvegarde stockée) et demande en échange un à <see cref="MaxWishes"/> Pokémon, chacun avec ses critères ; un autre
+/// joueur qui a l'un d'eux accepte, et
 /// l'échange se fait aussitôt, comme sur console (<see cref="TradeFamily"/>, évolution par échange). Le Pokémon reçu par
 /// le déposant, comme celui d'une offre expirée (<see cref="Lifetime"/>), annulée ou retirée avec sa sauvegarde, attend
 /// dans sa boîte de réception : aucune sauvegarde n'est écrite sans que son joueur soit là. Il le récupère dans le
@@ -97,6 +102,9 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
 {
     /// <summary>Offres en ligne en même temps, par compte.</summary>
     public const int MaxOffers = 5;
+
+    /// <summary>Pokémon demandés au plus par une offre (équivalents : l'un d'eux suffit).</summary>
+    public const int MaxWishes = 3;
 
     /// <summary>Durée d'une offre : ensuite, son Pokémon revient dans la boîte de réception.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromDays(30);
@@ -162,6 +170,18 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         return text;
     }
 
+    /// <summary>
+    /// Les demandes d'une offre : « Pikachu ♀ » pour une seule, « « Pikachu ♀, N.30 ou plus », « Évoli » ou « Ectoplasma » »
+    /// pour plusieurs (leurs critères ont des virgules).
+    /// </summary>
+    public static string Describe(IReadOnlyList<GtsWanted> wishes)
+    {
+        if (wishes.Count == 1)
+            return Describe(wishes[0]);
+        var quoted = wishes.Select(w => $"« {Describe(w)} »").ToList();
+        return $"{string.Join(", ", quoted.Take(quoted.Count - 1))} ou {quoted[^1]}";
+    }
+
     /// <summary>Jeux d'une famille, pour « Pour : Noire, Blanche, Noire 2, Blanche 2 ».</summary>
     public static string Games(TradeFamily family)
     {
@@ -189,8 +209,13 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         };
     }
 
-    private static GtsWanted WantedOf(GtsPokemon g) =>
-        new(g.WantedSpecies, g.WantedMinLevel, g.WantedMaxLevel, g.WantedGender, g.WantedShiny, g.WantedLegalOnly);
+    private static GtsWanted WantedOf(GtsWish w) => new(w.Species, w.MinLevel, w.MaxLevel, w.Gender, w.Shiny, w.LegalOnly);
+
+    /// <summary>Les demandes d'une offre (chargées avec elle), dans l'ordre où le déposant les a écrites.</summary>
+    private static List<GtsWanted> WishesOf(GtsPokemon g) => [.. g.Wishes.OrderBy(w => w.Id).Select(WantedOf)];
+
+    private static GtsWishView WishView(GtsWanted w) =>
+        new(Describe(w), PokemonSprites.Url(w.Species ?? 0, 0, EntityContext.Gen9, w.Gender == 1, 0, w.Shiny == true, false));
 
     private static string GenderText(byte gender) => gender switch { 0 => "♂", 1 => "♀", _ => "" };
 
@@ -392,17 +417,14 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     public async Task<List<GtsOfferView>> MyOffersAsync(string userId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var rows = await db.GtsPokemon.AsNoTracking().Where(g => g.OwnerId == userId && g.Status == GtsStatus.Offered)
+        var rows = await db.GtsPokemon.AsNoTracking().Include(g => g.Wishes)
+            .Where(g => g.OwnerId == userId && g.Status == GtsStatus.Offered)
             .OrderByDescending(g => g.CreatedAt).ThenByDescending(g => g.Id).ToListAsync();
         return [.. rows.Select(g => OfferView(g, null, owned: false))];
     }
 
-    private static GtsOfferView OfferView(GtsPokemon g, string? pseudo, bool owned)
-    {
-        var wanted = WantedOf(g);
-        return new(g.Id, View(g), Describe(wanted), PokemonSprites.Url(g.WantedSpecies, 0, EntityContext.Gen9, g.WantedGender == 1, 0, g.WantedShiny == true, false),
-            pseudo, Games(FamilyOf(g)), g.CreatedAt, g.ExpiresAt, owned, g.Origin);
-    }
+    private static GtsOfferView OfferView(GtsPokemon g, string? pseudo, bool owned) =>
+        new(g.Id, View(g), [.. WishesOf(g).Select(WishView)], pseudo, Games(FamilyOf(g)), g.CreatedAt, g.ExpiresAt, owned, g.Origin);
 
     /// <summary>Le Pokémon choisi pour un dépôt (étape 2) : null s'il n'est plus dans la collection.</summary>
     public async Task<GtsDepositChoice?> DepositChoiceAsync(string userId, int bankId)
@@ -467,11 +489,11 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     }
 
     /// <summary>
-    /// Dépose ce Pokémon sur la GTS contre <paramref name="wanted"/> pendant <see cref="Lifetime"/>. Il quitte aussitôt sa
-    /// place : le stockage interne, ou sa sauvegarde (alors modifiée sur le serveur, à télécharger). <see cref="MaxOffers"/>
-    /// offres au plus.
+    /// Dépose ce Pokémon sur la GTS contre l'un des Pokémon de <paramref name="wishes"/> (un à <see cref="MaxWishes"/>,
+    /// jamais deux identiques) pendant <see cref="Lifetime"/>. Il quitte aussitôt sa place : le stockage interne, ou sa
+    /// sauvegarde (alors modifiée sur le serveur, à télécharger). <see cref="MaxOffers"/> offres au plus.
     /// </summary>
-    public async Task<GtsResult> DepositAsync(string userId, int bankId, GtsWanted wanted)
+    public async Task<GtsResult> DepositAsync(string userId, int bankId, IReadOnlyList<GtsWanted> wishes)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var source = await ReadSourceAsync(db, userId, bankId);
@@ -479,7 +501,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             return new(false, "Ce Pokémon n'est plus dans ta collection : recharge la page.");
         if (source.Problem is { } problem)
             return new(false, problem);
-        if (CheckWanted(wanted, source) is { } refused)
+        if (CheckWishes(wishes, source) is { } refused)
             return new(false, refused);
 
         var now = DateTime.UtcNow;
@@ -493,12 +515,10 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             FamilyRegion = (byte)source.Family.Region,
             Origin = source.Origin,
             StoredSaveId = source.Save?.Id,
-            WantedSpecies = wanted.Species!.Value,
-            WantedMinLevel = wanted.MinLevel,
-            WantedMaxLevel = wanted.MaxLevel,
-            WantedGender = wanted.Gender,
-            WantedShiny = wanted.Shiny,
-            WantedLegalOnly = wanted.LegalOnly,
+            Wishes = [.. wishes.Select(w => new GtsWish
+            {
+                Species = w.Species!.Value, MinLevel = w.MinLevel, MaxLevel = w.MaxLevel, Gender = w.Gender, Shiny = w.Shiny, LegalOnly = w.LegalOnly,
+            })],
             CreatedAt = now,
             ExpiresAt = now + Lifetime,
         };
@@ -527,10 +547,26 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         if (source.Save is { } after)
             await storedSaves.WriteBackupAsync(userId, after, "gts-apres");
         if (logger.IsEnabled(LogLevel.Information))
-            logger.LogInformation("GTS : le compte {User} dépose l'espèce {Species} contre l'espèce {Wanted}.", userId, pk.Species, row.WantedSpecies);
+            logger.LogInformation("GTS : le compte {User} dépose l'espèce {Species} contre les espèces {Wanted}.", userId, pk.Species,
+                string.Join(", ", wishes.Select(w => w.Species)));
 
-        var message = $"{view.Nickname} est sur la GTS jusqu'au {Date(row.ExpiresAt)}, contre {Describe(wanted)}.";
+        var message = $"{view.Nickname} est sur la GTS jusqu'au {Date(row.ExpiresAt)}, contre {Describe(wishes)}.";
         return new(true, source.Save is null ? message : $"{message} Il a quitté « {source.Origin} ». {DownloadAdvice}");
+    }
+
+    /// <summary>
+    /// Les demandes d'un dépôt : une à <see cref="MaxWishes"/>, jamais deux identiques (même espèce permise avec d'autres
+    /// critères), chacune possible pour ce jeu (<see cref="CheckWanted"/>). Null si oui.
+    /// </summary>
+    private static string? CheckWishes(IReadOnlyList<GtsWanted> wishes, Source source)
+    {
+        if (wishes.Count == 0)
+            return "Choisis le Pokémon que tu demandes en échange.";
+        if (wishes.Count > MaxWishes)
+            return $"Tu peux demander {MaxWishes} Pokémon au plus.";
+        if (wishes.Distinct().Count() < wishes.Count)
+            return "Deux de tes demandes sont identiques : change ou retire l'une d'elles.";
+        return wishes.Select(w => CheckWanted(w, source)).FirstOrDefault(problem => problem is not null);
     }
 
     /// <summary>La demande est possible pour ce jeu : une espèce qu'il connaît, un sexe que l'espèce peut avoir. Null si oui.</summary>
@@ -593,8 +629,10 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         if (search.LegalOnly)
             query = query.Where(g => g.IsLegal);
         var rows = await query.OrderByDescending(g => g.CreatedAt).ThenByDescending(g => g.Id)
-            .Select(g => new { Offer = g, Pseudo = g.Owner!.Audience == ProfileAudience.Nobody ? null : g.Owner.UserName })
+            .Select(g => new { Offer = g, g.Wishes, Pseudo = g.Owner!.Audience == ProfileAudience.Nobody ? null : g.Owner.UserName })
             .ToListAsync();
+        foreach (var r in rows)
+            r.Offer.Wishes = r.Wishes;
 
         var owned = await OwnedAsync(db, userId, rows.Select(r => r.Offer).ToList());
         return [.. rows.Where(r => !onlyOwned || owned.Contains(r.Offer.Id)).Take(MaxResults)
@@ -608,10 +646,11 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         await using var db = await dbFactory.CreateDbContextAsync();
         var row = await db.GtsPokemon.AsNoTracking()
             .Where(g => g.Id == offerId && g.Status == GtsStatus.Offered && g.ExpiresAt > now && g.OwnerId != userId)
-            .Select(g => new { Offer = g, Pseudo = g.Owner!.Audience == ProfileAudience.Nobody ? null : g.Owner.UserName })
+            .Select(g => new { Offer = g, g.Wishes, Pseudo = g.Owner!.Audience == ProfileAudience.Nobody ? null : g.Owner.UserName })
             .FirstOrDefaultAsync();
         if (row is null)
             return null;
+        row.Offer.Wishes = row.Wishes;
         var owned = await OwnedAsync(db, userId, [row.Offer]);
         return OfferView(row.Offer, row.Pseudo, owned.Contains(row.Offer.Id));
     }
@@ -620,12 +659,15 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     private sealed record OwnedRow(int Id, ushort Species, byte Level, byte? Gender, bool IsShiny, bool IsLegal, bool IsEgg, int? StoredSaveId,
         string? Location, byte Context, byte[]? Data);
 
-    /// <summary>Offres (parmi <paramref name="offers"/>) pour lesquelles le joueur a un Pokémon qui convient, d'un jeu compatible.</summary>
+    /// <summary>
+    /// Offres (parmi <paramref name="offers"/>, chargées avec leurs demandes) pour lesquelles le joueur a un Pokémon qui
+    /// répond à l'une des demandes, d'un jeu compatible.
+    /// </summary>
     private static async Task<HashSet<int>> OwnedAsync(ApplicationDbContext db, string userId, List<GtsPokemon> offers)
     {
         if (offers.Count == 0)
             return [];
-        var species = offers.Select(o => o.WantedSpecies).Distinct().ToList();
+        var species = offers.SelectMany(o => o.Wishes).Select(w => w.Species).Distinct().ToList();
         var rows = await OwnedRowsAsync(db, userId, species);
         if (rows.Count == 0)
             return [];
@@ -633,9 +675,9 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         var result = new HashSet<int>();
         foreach (var offer in offers)
         {
-            var wanted = WantedOf(offer);
+            var wishes = WishesOf(offer);
             var family = FamilyOf(offer);
-            if (rows.Any(r => Fits(r, wanted) && FamilyOf(r, families) is { } f && f.CanTradeWith(family)))
+            if (rows.Any(r => Fits(r, wishes) && FamilyOf(r, families) is { } f && f.CanTradeWith(family)))
                 result.Add(offer.Id);
         }
         return result;
@@ -647,8 +689,9 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
                 p.Context == (byte)EntityContext.Gen1 || p.Context == (byte)EntityContext.Gen2 ? p.Data : null))
             .ToListAsync();
 
-    private static bool Fits(OwnedRow r, GtsWanted wanted) =>
-        wanted.Matches(r.Species, r.Level, r.Gender ?? 2, r.IsShiny, r.IsLegal, r.IsEgg)
+    /// <summary>Ce Pokémon de la collection répond à l'une des demandes, et peut partir (équipe, boîtes, stockage interne).</summary>
+    private static bool Fits(OwnedRow r, List<GtsWanted> wishes) =>
+        wishes.Exists(w => w.Matches(r.Species, r.Level, r.Gender ?? 2, r.IsShiny, r.IsLegal, r.IsEgg))
         && (r.StoredSaveId is null || InPartyOrBox(r.Location));
 
     /// <summary>Famille d'échange d'un Pokémon déposé sur la GTS.</summary>
@@ -685,7 +728,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     // ---------- Échange ----------
 
     /// <summary>
-    /// Pokémon du joueur qui répondent à la demande de l'offre (équipe et boîtes de ses sauvegardes, stockage interne),
+    /// Pokémon du joueur qui répondent à l'une des demandes de l'offre (équipe et boîtes de ses sauvegardes, stockage interne),
     /// ceux d'un jeu qui ne peut pas échanger avec l'offre ou qui ne peut pas recevoir son Pokémon restant dans la liste,
     /// grisés avec la raison. Vide si l'offre n'est plus en ligne.
     /// </summary>
@@ -695,8 +738,9 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         var offer = await OnlineOfferAsync(db, userId, offerId);
         if (offer is null || ToPkm(offer) is not { } offered)
             return [];
-        var wanted = WantedOf(offer);
-        var rows = (await OwnedRowsAsync(db, userId, [offer.WantedSpecies])).Where(r => Fits(r, wanted)).Select(r => r.Id).ToList();
+        var wishes = WishesOf(offer);
+        var species = wishes.Select(w => w.Species!.Value).Distinct().ToList();
+        var rows = (await OwnedRowsAsync(db, userId, species)).Where(r => Fits(r, wishes)).Select(r => r.Id).ToList();
         var entries = await db.BankPokemon.AsNoTracking().Where(p => rows.Contains(p.Id))
             .OrderBy(p => p.StoredSaveId == null).ThenBy(p => p.StoredSaveId).ThenBy(p => p.Position).ThenBy(p => p.Id).ToListAsync();
         var saves = (await ReadSavesAsync(db, userId)).ToDictionary(s => s.Save.Id);
@@ -736,7 +780,8 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     private static Task<GtsPokemon?> OnlineOfferAsync(ApplicationDbContext db, string userId, int offerId)
     {
         var now = DateTime.UtcNow;
-        return db.GtsPokemon.FirstOrDefaultAsync(g => g.Id == offerId && g.Status == GtsStatus.Offered && g.ExpiresAt > now && g.OwnerId != userId);
+        return db.GtsPokemon.Include(g => g.Wishes)
+            .FirstOrDefaultAsync(g => g.Id == offerId && g.Status == GtsStatus.Offered && g.ExpiresAt > now && g.OwnerId != userId);
     }
 
     /// <summary>
@@ -777,9 +822,11 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             return (null, "Ce Pokémon n'est plus dans ta collection : choisis-en un autre.");
         if (stored is not null && SlotAt(stored.Sav, entry.Position) is { } slot && TradeService.Get(stored.Sav, slot) is { Species: > 0 } inSave)
             pk = inSave;
-        // La demande, revérifiée sur le Pokémon lui-même (légalité recalculée) : la liste vient du navigateur.
-        if (!WantedOf(offer).Matches(pk.Species, pk.CurrentLevel, pk.Gender, pk.IsShiny, PokemonInfo.IsLegal(pk), pk.IsEgg))
-            return (null, $"Ce Pokémon ne répond pas à la demande de l'offre ({Describe(WantedOf(offer))}).");
+        // Les demandes, revérifiées sur le Pokémon lui-même (légalité recalculée) : la liste vient du navigateur.
+        var wishes = WishesOf(offer);
+        var legal = PokemonInfo.IsLegal(pk);
+        if (!wishes.Exists(w => w.Matches(pk.Species, pk.CurrentLevel, pk.Gender, pk.IsShiny, legal, pk.IsEgg)))
+            return (null, $"Ce Pokémon ne répond pas à la demande de l'offre ({Describe(wishes)}).");
         if (GiveProblem(entry, pk, stored, FamilyOf(offer), offered) is { } giveProblem)
             return (null, giveProblem);
 

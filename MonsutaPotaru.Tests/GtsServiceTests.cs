@@ -111,7 +111,7 @@ public sealed class GtsServiceTests : IDisposable
         Assert.DoesNotContain(choice.Species, s => s.Id > 649); // espèces de la 5e génération au plus
         Assert.Equal(["Abo", "Abra", "Absol"], choice.Species.Take(3).Select(s => s.Name)); // ordre alphabétique
 
-        var result = await _gts.DepositAsync("sacha", kadabra, new GtsWanted(Machoke, 20, 40));
+        var result = await _gts.DepositAsync("sacha", kadabra, [new GtsWanted(Machoke, 20, 40)]);
         Assert.True(result.Ok, result.Message);
         var expires = Assert.Single(Rows()).ExpiresAt.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("fr-FR"));
         Assert.Equal($"Kadabra est sur la GTS jusqu'au {expires}, contre Machopeur, N.20 à 40. Il a quitté « Jeu de génération 5 — Sacha ». {DownloadAdvice}",
@@ -127,7 +127,7 @@ public sealed class GtsServiceTests : IDisposable
 
         var offer = Assert.Single(await _gts.MyOffersAsync("sacha"));
         Assert.Equal("Kadabra", offer.Pokemon.Name);
-        Assert.Equal("Machopeur, N.20 à 40", offer.Wanted);
+        Assert.Equal("Machopeur, N.20 à 40", Assert.Single(offer.Wishes).Text);
         Assert.Equal("Jeu de génération 5 — Sacha", offer.Origin);
         Assert.False(offer.Owned); // sa propre offre : jamais « tu as ce Pokémon »
         Assert.Equal(GtsStatus.Offered, Assert.Single(Rows()).Status);
@@ -141,7 +141,7 @@ public sealed class GtsServiceTests : IDisposable
     public async Task Deposit_ACopyOfAPokemonOnTheGts_IsRefusedAsADuplicate()
     {
         var bank = AddToBank("sacha", Kadabra);
-        Assert.True((await _gts.DepositAsync("sacha", bank, new GtsWanted(Machoke))).Ok);
+        Assert.True((await _gts.DepositAsync("sacha", bank, [new GtsWanted(Machoke)])).Ok);
         using (var db = _db.NewContext())
             Assert.False(db.BankPokemon.Any(p => p.Id == bank)); // il a quitté le stockage interne
 
@@ -159,31 +159,79 @@ public sealed class GtsServiceTests : IDisposable
         var save = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [Pikachu], Charmander, Kadabra, Staryu, Machoke, 1, 7));
         // Les offres d'Ondine ne comptent pas dans les cinq de Sacha.
         for (int i = 0; i < GtsService.MaxOffers; i++)
-            Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Pikachu, 30, 100 + i), new GtsWanted(Kadabra))).Ok);
+            Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Pikachu, 30, 100 + i), [new GtsWanted(Kadabra)])).Ok);
 
         // Le dernier Pokémon de l'équipe ne la quitte pas.
         Assert.Equal(new GtsResult(false, "C'est le dernier Pokémon (hors œufs) de l'équipe : il ne peut pas la quitter."),
-            await _gts.DepositAsync("sacha", BankId("sacha", Pikachu, save), new GtsWanted(Machoke)));
+            await _gts.DepositAsync("sacha", BankId("sacha", Pikachu, save), [new GtsWanted(Machoke)]));
 
         // Une espèce que le jeu ne connaît pas, un sexe que l'espèce n'a pas.
         var kadabra = BankId("sacha", Kadabra, save);
-        var unknown = await _gts.DepositAsync("sacha", kadabra, new GtsWanted(900));
+        var unknown = await _gts.DepositAsync("sacha", kadabra, [new GtsWanted(900)]);
         Assert.False(unknown.Ok);
         Assert.EndsWith(" n'existe pas dans le jeu de ce Pokémon : choisis-en un autre.", unknown.Message);
         Assert.Equal(new GtsResult(false, "Stari n'a pas de sexe : choisis « Peu importe »."),
-            await _gts.DepositAsync("sacha", kadabra, new GtsWanted(Staryu, Gender: 1)));
-        Assert.Equal(new GtsResult(false, "Tauros est toujours mâle."), await _gts.DepositAsync("sacha", kadabra, new GtsWanted(128, Gender: 1)));
-        Assert.Equal(new GtsResult(false, "Leveinard est toujours femelle."), await _gts.DepositAsync("sacha", kadabra, new GtsWanted(113, Gender: 0)));
-        var male = await _gts.DepositAsync("sacha", kadabra, new GtsWanted(Machoke, Gender: 1));
+            await _gts.DepositAsync("sacha", kadabra, [new GtsWanted(Staryu, Gender: 1)]));
+        Assert.Equal(new GtsResult(false, "Tauros est toujours mâle."), await _gts.DepositAsync("sacha", kadabra, [new GtsWanted(128, Gender: 1)]));
+        Assert.Equal(new GtsResult(false, "Leveinard est toujours femelle."), await _gts.DepositAsync("sacha", kadabra, [new GtsWanted(113, Gender: 0)]));
+        var male = await _gts.DepositAsync("sacha", kadabra, [new GtsWanted(Machoke, Gender: 1)]);
         Assert.True(male.Ok, male.Message); // Machopeur peut être femelle
 
         // Cinq offres au plus (la sauvegarde a été modifiée par le dépôt : on la relit à chaque fois).
         foreach (var species in new ushort[] { Charmander, Staryu, Machoke, 1 })
-            Assert.True((await _gts.DepositAsync("sacha", BankId("sacha", species, save), new GtsWanted(Pikachu))).Ok);
+            Assert.True((await _gts.DepositAsync("sacha", BankId("sacha", species, save), [new GtsWanted(Pikachu)])).Ok);
         Assert.Equal(new GtsResult(false, "Tu as déjà 5 offres sur la GTS : annule-en une, ou attends qu'elle se termine."),
-            await _gts.DepositAsync("sacha", BankId("sacha", 7, save), new GtsWanted(Pikachu)));
+            await _gts.DepositAsync("sacha", BankId("sacha", 7, save), [new GtsWanted(Pikachu)]));
         // Les plus récentes d'abord.
         Assert.Equal(new ushort[] { 1, Machoke, Staryu, Charmander, Kadabra }, (await _gts.MyOffersAsync("sacha")).Select(o => o.Pokemon.Species));
+    }
+
+    [Fact]
+    public async Task Deposit_UpToThreeWishes_NeverTwiceTheSame()
+    {
+        var kadabra = AddToBank("sacha", Kadabra, 30, 1);
+        Assert.Equal(new GtsResult(false, "Choisis le Pokémon que tu demandes en échange."), await _gts.DepositAsync("sacha", kadabra, []));
+        Assert.Equal(new GtsResult(false, "Tu peux demander 3 Pokémon au plus."),
+            await _gts.DepositAsync("sacha", kadabra, [new(Pikachu), new(Machoke), new(Staryu), new(Charmander)]));
+        Assert.Equal(new GtsResult(false, "Deux de tes demandes sont identiques : change ou retire l'une d'elles."),
+            await _gts.DepositAsync("sacha", kadabra, [new(Machoke, 20, 40), new(Pikachu), new(Machoke, 20, 40)]));
+        // Chaque demande est vérifiée, pas seulement la première.
+        Assert.Equal(new GtsResult(false, "Stari n'a pas de sexe : choisis « Peu importe »."),
+            await _gts.DepositAsync("sacha", kadabra, [new(Pikachu), new(Staryu, Gender: 1)]));
+        Assert.Empty(Rows());
+
+        // La même espèce deux fois, avec d'autres critères : permis ; les demandes gardent leur ordre.
+        var result = await _gts.DepositAsync("sacha", kadabra, [new(Machoke, 20, 40), new(Machoke, Shiny: true), new(Staryu)]);
+        var expires = Assert.Single(Rows()).ExpiresAt.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("fr-FR"));
+        Assert.Equal(new GtsResult(true,
+            $"Kadabra est sur la GTS jusqu'au {expires}, contre « Machopeur, N.20 à 40 », « Machopeur, chromatique » ou « Stari »."), result);
+        var offer = Assert.Single(await _gts.MyOffersAsync("sacha"));
+        Assert.Equal(["Machopeur, N.20 à 40", "Machopeur, chromatique", "Stari"], offer.Wishes.Select(w => w.Text));
+        Assert.Contains("/120", offer.Wishes[2].SpriteUrl);
+    }
+
+    [Fact]
+    public async Task Accept_APokemonForAnyOfTheWishes()
+    {
+        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Kadabra, 30, 1),
+            [new(Machoke, 20, 40), new(Pikachu, Shiny: true), new(Staryu)])).Ok);
+        var offerId = Rows().Single().Id;
+        AddToBank("pierre", Staryu, 30, 2); // celui de Pierre ne compte pas pour Sacha
+        var plain = AddToBank("sacha", Pikachu, 30, 3); // pas chromatique : ne répond à aucune demande
+        Assert.False(Assert.Single(await _gts.SearchAsync("sacha", new GtsWanted(null), onlyOwned: false)).Owned);
+        Assert.Empty(await _gts.CandidatesAsync("sacha", offerId));
+
+        // Un Stari répond à la troisième demande : l'offre est « à lui », seul ce Pokémon est proposé.
+        var staryu = AddToBank("sacha", Staryu, 30, 4);
+        Assert.True(Assert.Single(await _gts.SearchAsync("sacha", new GtsWanted(null), onlyOwned: true)).Owned);
+        Assert.Equal([staryu], (await _gts.CandidatesAsync("sacha", offerId)).Select(c => c.BankId));
+
+        // Le Pikachu, choisi quand même (identifiant venu du navigateur) : refusé, avec toutes les demandes.
+        Assert.Equal(new GtsResult(false, "Ce Pokémon ne répond pas à la demande de l'offre (« Machopeur, N.20 à 40 », « Pikachu, chromatique » ou « Stari »)."),
+            await _gts.AcceptAsync("sacha", offerId, plain));
+        var accepted = await _gts.AcceptAsync("sacha", offerId, staryu);
+        Assert.True(accepted.Ok, accepted.Message);
+        Assert.Equal("Échange avec sacha : tu as reçu Stari contre ton Kadabra.", Assert.Single(await _gts.InboxAsync("ondine")).Note);
     }
 
     [Fact]
@@ -203,11 +251,11 @@ public sealed class GtsServiceTests : IDisposable
 
         // Le Pokémon d'un autre compte (identifiant venu du navigateur), un œuf : refusés.
         Assert.Equal(new GtsResult(false, "Ce Pokémon n'est plus dans ta collection : recharge la page."),
-            await _gts.DepositAsync("sacha", hers, new GtsWanted(Machoke)));
-        Assert.Equal(new GtsResult(false, "Un œuf ne peut pas aller sur la GTS."), await _gts.DepositAsync("sacha", egg, new GtsWanted(Machoke)));
+            await _gts.DepositAsync("sacha", hers, [new GtsWanted(Machoke)]));
+        Assert.Equal(new GtsResult(false, "Un œuf ne peut pas aller sur la GTS."), await _gts.DepositAsync("sacha", egg, [new GtsWanted(Machoke)]));
 
         // Genesect, dernière espèce de la 5e génération, peut être demandé.
-        var result = await _gts.DepositAsync("sacha", kadabra, new GtsWanted(Genesect));
+        var result = await _gts.DepositAsync("sacha", kadabra, [new GtsWanted(Genesect)]);
         var expires = Assert.Single(Rows()).ExpiresAt.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("fr-FR"));
         Assert.Equal(new GtsResult(true, $"Kadabra est sur la GTS jusqu'au {expires}, contre Genesect."), result);
         using var db = _db.NewContext();
@@ -231,7 +279,7 @@ public sealed class GtsServiceTests : IDisposable
             await db.SaveChangesAsync();
         }
         Assert.Equal(new GtsResult(false, "Ce Pokémon a changé de place dans sa sauvegarde : recharge la page."),
-            await _gts.DepositAsync("sacha", kadabra, new GtsWanted(Pikachu)));
+            await _gts.DepositAsync("sacha", kadabra, [new GtsWanted(Pikachu)]));
         Assert.Empty(Rows());
     }
 
@@ -239,7 +287,7 @@ public sealed class GtsServiceTests : IDisposable
     public async Task Deposit_FromTheParty_LeavesAPokemonThatIsNotAnEgg()
     {
         var save = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [Pikachu, Kadabra, Machoke]));
-        Assert.True((await _gts.DepositAsync("sacha", BankId("sacha", Kadabra, save), new GtsWanted(Pikachu))).Ok);
+        Assert.True((await _gts.DepositAsync("sacha", BankId("sacha", Kadabra, save), [new GtsWanted(Pikachu)])).Ok);
         Assert.Equal([Pikachu, Machoke], (await Read(save)).PartyData.Select(p => p.Species)); // l'équipe se resserre
 
         // Avec seulement un œuf à côté, il est le dernier.
@@ -250,7 +298,7 @@ public sealed class GtsServiceTests : IDisposable
         sav.SetPartySlotAtIndex(SaveSessionTests.CreatePk5(Kadabra, 30, "Ondine", 1), 1);
         var hers = await Store("ondine", "b2.sav", sav.Write().ToArray());
         Assert.Equal(new GtsResult(false, "C'est le dernier Pokémon (hors œufs) de l'équipe : il ne peut pas la quitter."),
-            await _gts.DepositAsync("ondine", BankId("ondine", Kadabra, hers), new GtsWanted(Pikachu)));
+            await _gts.DepositAsync("ondine", BankId("ondine", Kadabra, hers), [new GtsWanted(Pikachu)]));
     }
 
     [Fact]
@@ -267,10 +315,10 @@ public sealed class GtsServiceTests : IDisposable
     [Fact]
     public async Task Search_FiltersOthersOffers_ShowsWhoAndWhetherIOwnTheWantedPokemon()
     {
-        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Kadabra, 30, 1), new GtsWanted(Machoke, 20, 40))).Ok);
-        Assert.True((await _gts.DepositAsync("pierre", AddToBank("pierre", Kadabra, 50, 2), new GtsWanted(Pikachu))).Ok);
-        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Kadabra, 30, 3), new GtsWanted(Pikachu))).Ok);
-        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Staryu, 10, 4), new GtsWanted(Pikachu))).Ok);
+        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Kadabra, 30, 1), [new GtsWanted(Machoke, 20, 40)])).Ok);
+        Assert.True((await _gts.DepositAsync("pierre", AddToBank("pierre", Kadabra, 50, 2), [new GtsWanted(Pikachu)])).Ok);
+        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Kadabra, 30, 3), [new GtsWanted(Pikachu)])).Ok);
+        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Staryu, 10, 4), [new GtsWanted(Pikachu)])).Ok);
         HideProfile("pierre");
 
         // Jamais les siennes ; les plus récentes d'abord ; sans pseudo pour un profil caché.
@@ -303,7 +351,7 @@ public sealed class GtsServiceTests : IDisposable
         var only = Assert.Single(owned);
         Assert.Equal("ondine", only.Pseudo);
         Assert.True(only.Owned);
-        Assert.Equal("Machopeur, N.20 à 40", only.Wanted);
+        Assert.Equal("Machopeur, N.20 à 40", Assert.Single(only.Wishes).Text);
         Assert.True((await _gts.OfferAsync("sacha", hersKadabra.Id))!.Owned);
     }
 
@@ -316,7 +364,7 @@ public sealed class GtsServiceTests : IDisposable
             pk.CurrentLevel = 10;
             return pk;
         }
-        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Gen2(Chikorita, false)), new GtsWanted(Pikachu))).Ok);
+        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Gen2(Chikorita, false)), [new GtsWanted(Pikachu)])).Ok);
         var offerId = Rows().Single().Id;
 
         // Les Pikachu japonais (région lue dans leurs octets, 1re et 2e générations) ne peuvent pas échanger avec
@@ -338,9 +386,9 @@ public sealed class GtsServiceTests : IDisposable
     public async Task Accept_FromASave_SwapsBothWays_EvolvesBoth_AndCountsInStats()
     {
         var hers = await Store("ondine", "b2.sav", TradeServiceTests.Bw2("Ondine", 2, [Pikachu], Kadabra));
-        Assert.True((await _gts.DepositAsync("ondine", BankId("ondine", Kadabra, hers), new GtsWanted(Machoke, 20, 40))).Ok);
+        Assert.True((await _gts.DepositAsync("ondine", BankId("ondine", Kadabra, hers), [new GtsWanted(Machoke, 20, 40)])).Ok);
         var mine = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [Pikachu, Machoke]));
-        Assert.True((await _gts.DepositAsync("pierre", AddToBank("pierre", Staryu, 30, 9), new GtsWanted(Pikachu))).Ok);
+        Assert.True((await _gts.DepositAsync("pierre", AddToBank("pierre", Staryu, 30, 9), [new GtsWanted(Pikachu)])).Ok);
         var offer = Assert.Single(await _gts.SearchAsync("sacha", new GtsWanted(Kadabra), onlyOwned: true));
         _notified.Clear();
 
@@ -397,7 +445,7 @@ public sealed class GtsServiceTests : IDisposable
     {
         var bob = SaveSessionTests.CreatePk5(Staryu, 30, "ondine", 1);
         bob.SetNickname("Bob");
-        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", bob), new GtsWanted(Pikachu))).Ok);
+        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", bob), [new GtsWanted(Pikachu)])).Ok);
         var pikachu = AddToBank("sacha", Pikachu, 30, 2);
         AddToBank("sacha", Charmander, 30, 3);
         var offer = Assert.Single(await _gts.SearchAsync("sacha", new GtsWanted(null), onlyOwned: true));
@@ -420,7 +468,7 @@ public sealed class GtsServiceTests : IDisposable
     [Fact]
     public async Task Accept_RechecksTheWantedPokemonAndTheGames()
     {
-        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Kadabra, 30, 1), new GtsWanted(Machoke, 20, 40))).Ok);
+        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Kadabra, 30, 1), [new GtsWanted(Machoke, 20, 40)])).Ok);
         var offerId = Rows().Single().Id;
 
         // Trop haut : pas dans la liste, et refusé si l'identifiant vient du navigateur.
@@ -443,7 +491,7 @@ public sealed class GtsServiceTests : IDisposable
         Assert.Equal(new GtsResult(false, "Ce Pokémon n'est plus dans ta collection : choisis-en un autre."), await _gts.AcceptAsync("sacha", offerId, hers));
 
         // Une offre annulée n'est plus disponible, même si une autre est en ligne.
-        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Staryu, 30, 7), new GtsWanted(Machoke))).Ok);
+        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Staryu, 30, 7), [new GtsWanted(Machoke)])).Ok);
         var cancelled = Rows().Max(r => r.Id);
         Assert.True((await _gts.CancelAsync("ondine", cancelled)).Ok);
         const string gone = "Cette offre n'est plus disponible (acceptée par quelqu'un d'autre, annulée ou expirée).";
@@ -471,14 +519,14 @@ public sealed class GtsServiceTests : IDisposable
     public async Task Cancel_Expiry_AndSaveDeletion_FillTheInbox()
     {
         var save = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [Pikachu], Kadabra, Machoke));
-        Assert.True((await _gts.DepositAsync("sacha", BankId("sacha", Kadabra, save), new GtsWanted(Pikachu))).Ok);
-        Assert.True((await _gts.DepositAsync("sacha", BankId("sacha", Machoke, save), new GtsWanted(Pikachu))).Ok);
-        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Staryu), new GtsWanted(Pikachu))).Ok);
+        Assert.True((await _gts.DepositAsync("sacha", BankId("sacha", Kadabra, save), [new GtsWanted(Pikachu)])).Ok);
+        Assert.True((await _gts.DepositAsync("sacha", BankId("sacha", Machoke, save), [new GtsWanted(Pikachu)])).Ok);
+        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Staryu), [new GtsWanted(Pikachu)])).Ok);
         var (kadabra, machoke, staryu) = (Rows()[0].Id, Rows()[1].Id, Rows()[2].Id);
         // Ondine : une offre venue d'une sauvegarde, et une annulée (dans sa boîte de réception).
         var hers = await Store("ondine", "b2.sav", TradeServiceTests.Bw2("Ondine", 2, [Pikachu], Kadabra));
-        Assert.True((await _gts.DepositAsync("ondine", BankId("ondine", Kadabra, hers), new GtsWanted(Pikachu))).Ok);
-        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Staryu, 30, 8), new GtsWanted(Pikachu))).Ok);
+        Assert.True((await _gts.DepositAsync("ondine", BankId("ondine", Kadabra, hers), [new GtsWanted(Pikachu)])).Ok);
+        Assert.True((await _gts.DepositAsync("ondine", AddToBank("ondine", Staryu, 30, 8), [new GtsWanted(Pikachu)])).Ok);
         Assert.True((await _gts.CancelAsync("ondine", Rows().Max(r => r.Id))).Ok);
 
         _notified.Clear();
@@ -501,7 +549,7 @@ public sealed class GtsServiceTests : IDisposable
 
         // La sauvegarde est supprimée (après téléchargement de la version modifiée) : l'offre du Machopeur est retirée,
         // pas celle du stockage interne, ni celle d'Ondine.
-        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Charmander, 30, 9), new GtsWanted(Pikachu))).Ok);
+        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Charmander, 30, 9), [new GtsWanted(Pikachu)])).Ok);
         Assert.Equal(new Dictionary<int, int> { [save] = 1 }, await _gts.OffersBySaveAsync("sacha"));
         Assert.NotNull(await _saves.DeleteAsync("sacha", save));
         Assert.Equal(Charmander, Assert.Single(await _gts.MyOffersAsync("sacha")).Pokemon.Species);
@@ -523,8 +571,8 @@ public sealed class GtsServiceTests : IDisposable
     [Fact]
     public async Task Retrieve_ToInternalStorage_OrToTheFirstFreeBoxSlotOfASave()
     {
-        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Kadabra, 30, 1), new GtsWanted(Pikachu))).Ok);
-        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Staryu, 30, 2), new GtsWanted(Pikachu))).Ok);
+        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Kadabra, 30, 1), [new GtsWanted(Pikachu)])).Ok);
+        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Staryu, 30, 2), [new GtsWanted(Pikachu)])).Ok);
         foreach (var row in Rows())
             await _gts.CancelAsync("sacha", row.Id);
         var save = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [Pikachu], Charmander));
@@ -572,7 +620,7 @@ public sealed class GtsServiceTests : IDisposable
     {
         var box = Enumerable.Range(1, 30).Select(i => (ushort)i).ToArray();
         var save = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [Pikachu], box));
-        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Kadabra), new GtsWanted(Pikachu))).Ok);
+        Assert.True((await _gts.DepositAsync("sacha", AddToBank("sacha", Kadabra), [new GtsWanted(Pikachu)])).Ok);
         Assert.True((await _gts.CancelAsync("sacha", Rows().Single().Id)).Ok);
 
         var result = await _gts.RetrieveAsync("sacha", Assert.Single(await _gts.InboxAsync("sacha")).Id, save);
@@ -580,7 +628,7 @@ public sealed class GtsServiceTests : IDisposable
         Assert.Equal(Kadabra, (await Read(save)).GetBoxSlotAtIndex(1, 0).Species);
 
         // Il repart de la boîte 2 (sa place dans « Ma collection » vient après les 30 de la boîte 1).
-        Assert.True((await _gts.DepositAsync("sacha", BankId("sacha", Kadabra, save), new GtsWanted(Pikachu))).Ok);
+        Assert.True((await _gts.DepositAsync("sacha", BankId("sacha", Kadabra, save), [new GtsWanted(Pikachu)])).Ok);
         var sav = await Read(save);
         Assert.Equal(0, sav.GetBoxSlotAtIndex(1, 0).Species);
         Assert.Equal(30, sav.GetBoxSlotAtIndex(0, 29).Species); // la boîte 1 n'a pas bougé

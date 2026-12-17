@@ -35,12 +35,12 @@ public sealed class GtsPageTests : PageTestContext
         await Slot(cut, "Kadabra");
         await cut.Click("Valider");
 
-        cut.WaitForText("2. Choisis le Pokémon demandé");
+        cut.WaitForText("2. Choisis les Pokémon demandés");
         Assert.Contains("Jeu de génération 5 — Sacha · pour : Noire, Blanche, Noire 2, Blanche 2", cut.Text());
         Assert.Contains("ton jeu l'a encore", cut.Text());
         await cut.Click("Déposer");
         cut.WaitForText("Choisis le Pokémon que tu demandes en échange.");
-        await cut.Find("#gts-wanted-species").InputAsync(new ChangeEventArgs { Value = "machopeur" });
+        await cut.Find("#gts-wanted-0-species").InputAsync(new ChangeEventArgs { Value = "machopeur" });
         await cut.FindAll("input.gts-level")[0].ChangeAsync(new ChangeEventArgs { Value = "20" });
         await cut.Click("Déposer");
         cut.WaitForText("Kadabra est sur la GTS jusqu'au");
@@ -91,6 +91,50 @@ public sealed class GtsPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task Deposit_SeveralWishes_AddedRemoved_AndShownWithOr()
+    {
+        AddToBank("sacha", 64);
+        var cut = Render<Gts>();
+        cut.WaitForText("Mes offres");
+        await cut.Click("Déposer un Pokémon");
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".collection-picker .slot")));
+        await Slot(cut, "Kadabra");
+        await cut.Click("Valider");
+        cut.WaitForText("2. Choisis les Pokémon demandés");
+        Assert.Single(cut.FindAll(".gts-wish-form"));
+        Assert.Empty(cut.FindAll(".gts-remove-wish")); // la première demande ne se retire pas
+
+        // Trois demandes au plus : le bouton disparaît à la troisième.
+        await cut.Click("+ Ajouter une autre demande");
+        await cut.Click("+ Ajouter une autre demande");
+        Assert.Equal(3, cut.FindAll(".gts-wish-form").Count);
+        Assert.Empty(cut.FindAll(".gts-add-wish"));
+        await cut.Find("#gts-wanted-0-species").InputAsync(new ChangeEventArgs { Value = "Machopeur" });
+        await cut.Find("#gts-wanted-1-species").InputAsync(new ChangeEventArgs { Value = "Pikachu" });
+        await cut.Click("Déposer");
+        cut.WaitForText("Demande 3 : choisis le Pokémon que tu demandes en échange.");
+
+        // Retirer la deuxième : la troisième (vide) prend sa place, la première garde son espèce.
+        await cut.ClickOn(c => c.Find("[aria-label='Retirer la demande 2']"));
+        Assert.Equal(2, cut.FindAll(".gts-wish-form").Count);
+        Assert.Equal("Machopeur", cut.Find("#gts-wanted-0-species").GetAttribute("value"));
+        Assert.Equal("", cut.Find("#gts-wanted-1-species").GetAttribute("value") ?? "");
+        Assert.Single(cut.FindAll(".gts-add-wish"));
+        await cut.Find("#gts-wanted-1-species").InputAsync(new ChangeEventArgs { Value = "Stari" });
+        await cut.Click("Déposer");
+        cut.WaitForText("Kadabra est sur la GTS jusqu'au");
+        Assert.Contains("contre « Machopeur » ou « Stari ».", cut.Text());
+        var wishes = cut.FindAll(".gts-mine .gts-wish");
+        Assert.Equal(["Machopeur", "ou Stari"], wishes.Select(w => PageTestExtensions.Normalize(w.TextContent)));
+
+        // Ondine a un Stari : l'offre est « à elle ».
+        AddToBank("ondine", 120);
+        var hers = RenderAs<Gts>("ondine");
+        hers.WaitForText("Tu as ce Pokémon");
+        Assert.Equal(2, hers.FindAll(".gts-results .gts-wish").Count);
+    }
+
+    [Fact]
     public async Task Picker_GraysEggs_AndCancelSendsToTheInbox()
     {
         var ids = AddToBank("sacha", 25, 133);
@@ -114,7 +158,7 @@ public sealed class GtsPageTests : PageTestContext
         cut.WaitForAssertion(() => Assert.Contains("--columns: 4", cut.Find(".collection-picker").GetAttribute("style"))); // gardé par la page
         await cut.Click("Retour");
 
-        Assert.True((await Gts.DepositAsync("sacha", ids[0], new GtsWanted(1))).Ok);
+        Assert.True((await Gts.DepositAsync("sacha", ids[0], [new GtsWanted(1)])).Ok);
         cut.Dispose();
         cut = Render<Gts>();
         cut.WaitForText("Bulbizarre");
@@ -130,7 +174,7 @@ public sealed class GtsPageTests : PageTestContext
         int pikachu;
         using (var db = Db.NewContext())
             pikachu = db.BankPokemon.Single(p => p.StoredSaveId == save && p.Species == 25).Id;
-        Assert.True((await Gts.DepositAsync("sacha", pikachu, new GtsWanted(1))).Ok);
+        Assert.True((await Gts.DepositAsync("sacha", pikachu, [new GtsWanted(1)])).Ok);
         var cut = Render<Saves>();
         await cut.Click("Supprimer");
         cut.WaitForText("Son offre de la GTS sera retirée (leur Pokémon ira dans ta boîte de réception).");

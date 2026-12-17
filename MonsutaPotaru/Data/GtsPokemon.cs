@@ -9,7 +9,7 @@ public enum GtsStatus : byte { Offered, Received, Expired, Cancelled, SaveDelete
 /// <summary>
 /// Un Pokémon confié à la GTS (Multijoueurs → GTS) : il a quitté la collection de son propriétaire (stockage interne ou
 /// sauvegarde stockée) au dépôt. Tant que <see cref="Status"/> vaut <see cref="GtsStatus.Offered"/>, c'est une offre : ce
-/// Pokémon contre celui décrit par les colonnes <c>Wanted…</c>. Ensuite, c'est une case de la boîte de réception : le
+/// Pokémon contre l'un de ceux que décrivent ses <see cref="Wishes"/>. Ensuite, c'est une case de la boîte de réception : le
 /// Pokémon reçu en échange (les octets sont remplacés), ou le Pokémon déposé, rendu. Il compte dans la taille de la
 /// collection et dans les doublons tant qu'il est ici (<see cref="Services.CollectionCapacity"/>,
 /// <see cref="Services.PokemonFingerprint"/>).
@@ -57,17 +57,8 @@ public class GtsPokemon
     public int? StoredSaveId { get; set; }
     public StoredSave? StoredSave { get; set; }
 
-    /// <summary>Espèce demandée en échange.</summary>
-    public ushort WantedSpecies { get; set; }
-    /// <summary>Niveaux minimal et maximal demandés, compris ; null : pas de borne.</summary>
-    public byte? WantedMinLevel { get; set; }
-    public byte? WantedMaxLevel { get; set; }
-    /// <summary>Sexe demandé : 0 mâle, 1 femelle ; null : peu importe.</summary>
-    public byte? WantedGender { get; set; }
-    /// <summary>Chromatique demandé ou refusé ; null : peu importe.</summary>
-    public bool? WantedShiny { get; set; }
-    /// <summary>Refuse les Pokémon que l'analyse de légalité de PKHeX signale.</summary>
-    public bool WantedLegalOnly { get; set; }
+    /// <summary>Pokémon demandés en échange : un à trois, équivalents (<see cref="GtsWish"/>).</summary>
+    public List<GtsWish> Wishes { get; set; } = [];
 
     public DateTime CreatedAt { get; set; }
     public DateTime ExpiresAt { get; set; }

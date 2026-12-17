@@ -14,17 +14,18 @@
 
 <PageTitle>GTS</PageTitle>
 
-@* Multijoueurs → GTS : un joueur dépose un Pokémon de sa collection et demande une espèce en échange (niveaux, sexe,
-   chromatique, légalité) ; les autres cherchent parmi les offres et acceptent s'ils ont le Pokémon demandé, dans un jeu
+@* Multijoueurs → GTS : un joueur dépose un Pokémon de sa collection et demande en échange un à trois Pokémon,
+   équivalents, chacun avec ses critères (niveaux, sexe, chromatique, légalité) ; les autres cherchent parmi les offres et
+   acceptent s'ils ont un Pokémon qui répond à l'une des demandes, dans un jeu
    qui échange avec l'offre (GtsService). Le Pokémon reçu par le déposant, et celui d'une offre expirée, annulée ou retirée
    avec sa sauvegarde, attendent dans sa boîte de réception. Rien dans l'adresse : les étapes restent en mémoire. *@
 
 <PageHeader Title="GTS" Icon="bi-globe-nav-menu">
     <Help>
         <p>La GTS échange des Pokémon avec tous les joueurs du site, sans rendez-vous.</p>
-        <p>Dépose un Pokémon et dis lequel tu veux en échange.</p>
+        <p>Dépose un Pokémon et dis lequel tu veux en échange : jusqu'à @GtsService.MaxWishes au choix.</p>
         <p>Il quitte ta collection pendant @GtsService.Lifetime.Days jours au plus.</p>
-        <p>Un joueur qui a le Pokémon demandé peut accepter : l'échange se fait aussitôt.</p>
+        <p>Un joueur qui a l'un des Pokémon demandés peut accepter : l'échange se fait aussitôt.</p>
         <p>Le Pokémon que tu reçois t'attend dans ta boîte de réception.</p>
         <p>Le tien aussi, si personne n'en veut.</p>
     </Help>
@@ -112,7 +113,7 @@
             <Help>
                 <p>Les offres des autres joueurs, les plus récentes d'abord.</p>
                 <p>Le Pokémon proposé répond à tes critères.</p>
-                <p>« Échanger » demande d'avoir le Pokémon demandé :</p>
+                <p>« Échanger » demande d'avoir l'un des Pokémon demandés :</p>
                 <ul>
                     <li>dans ton stockage interne ;</li>
                     <li>ou dans une sauvegarde qui échange avec les jeux de l'offre, comme sur console.</li>
@@ -120,7 +121,8 @@
             </Help>
             <ChildContent>
                 <form class="gts-form" @onsubmit="Search" @onsubmit:preventDefault>
-                    @WantedFields(searchForm, "gts-search", GtsService.AllSpecies, "Tous")
+                    @WantedFields(searchForm, "gts-search", "gts-search-species-list", "Tous")
+                    @SpeciesList("gts-search-species-list", GtsService.AllSpecies)
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" id="gts-search-owned" @bind="onlyOwned" />
                         <label class="form-check-label" for="gts-search-owned">Uniquement si je possède le Pokémon demandé</label>
@@ -145,7 +147,7 @@
                         {
                             var o = offer;
                             @Offer(o, mine: false, @<button type="button" class="btn btn-primary btn-sm mt-2" disabled="@(busy || !o.Owned)"
-                                                            title="@(o.Owned ? null : "Tu n'as aucun Pokémon qui réponde à la demande, dans un jeu compatible.")"
+                                                            title="@(o.Owned ? null : "Tu n'as aucun Pokémon qui réponde à l'une des demandes, dans un jeu compatible.")"
                                                             @onclick="() => StartAccept(o)">Échanger</button>)
                         }
                     </div>
@@ -174,7 +176,12 @@
         break;
 
     case Mode.DepositWanted:
-        <Block Title="2. Choisis le Pokémon demandé">
+        <Block Title="2. Choisis les Pokémon demandés">
+            <Help>
+                <p>Demande jusqu'à @GtsService.MaxWishes Pokémon, chacun avec ses critères.</p>
+                <p>Ils sont équivalents : un joueur qui a l'un d'eux peut accepter ton offre.</p>
+                <p>Plusieurs demandes trouvent plus vite preneur.</p>
+            </Help>
             <Actions>
                 <button type="button" class="btn btn-outline-secondary" disabled="@busy" @onclick="() => mode = Mode.DepositPick">← Retour</button>
                 <button type="button" class="btn btn-primary" disabled="@busy" @onclick="Deposit">Déposer</button>
@@ -187,9 +194,7 @@
                         <div class="small text-muted mt-1">@depositChoice.Origin · pour : @depositChoice.Games</div>
                     </div>
                 </div>
-                <div class="gts-form">
-                    @WantedFields(wantedForm, "gts-wanted", depositChoice.Species, null)
-                </div>
+                @WishForms(depositChoice.Species)
                 @if (depositChoice.FromSave)
                 {
                     <div class="alert alert-warning small mt-3 mb-0">
@@ -217,7 +222,7 @@
                 }
                 else if (candidates.Count == 0)
                 {
-                    <p class="text-muted small mb-0">Tu n'as aucun Pokémon qui réponde à la demande.</p>
+                    <p class="text-muted small mb-0">Tu n'as aucun Pokémon qui réponde à l'une des demandes.</p>
                 }
                 else
                 {
@@ -324,7 +329,7 @@
     private List<GtsOfferView>? results;
     private readonly WantedForm searchForm = new();
     private bool onlyOwned;
-    private WantedForm wantedForm = new();
+    private List<WantedForm> wishForms = [new()]; // demandes du dépôt : une à GtsService.MaxWishes
     private BankListItem? picked;
     private int? pickerColumns; // colonnes choisies au curseur du dépôt (null : selon la fenêtre), gardées le temps de la page
     private GtsDepositChoice? depositChoice;
@@ -456,7 +461,7 @@
         saves = await Saves.ListAsync(userId);
         defaultSort = (await Preferences.SortsAsync(userId)).Collection;
         picked = null;
-        wantedForm = new();
+        wishForms = [new()];
         mode = Mode.DepositPick;
     }
 
@@ -481,22 +486,52 @@
         mode = Mode.DepositWanted;
     }
 
+    /// <summary>Les demandes du formulaire, ou le message qui dit laquelle corriger (espèce vide ou inconnue de ce jeu).</summary>
+    private (List<GtsWanted>? Wishes, string? Problem) ReadWishes(IReadOnlyList<GtsSpecies> present)
+    {
+        var wishes = new List<GtsWanted>();
+        for (int i = 0; i < wishForms.Count; i++)
+        {
+            var form = wishForms[i];
+            if (GtsService.FindSpecies(form.Species, present) is not { } species)
+                return (null, WhichWish(i, string.IsNullOrWhiteSpace(form.Species)
+                    ? "Choisis le Pokémon que tu demandes en échange."
+                    : $"« {form.Species} » n'est pas un Pokémon de ce jeu : choisis-le dans la liste."));
+            wishes.Add(form.ToWanted(species));
+        }
+        return (wishes, null);
+    }
+
+    /// <summary>« Demande 2 : choisis… » quand il y en a plusieurs ; le message seul sinon.</summary>
+    private string WhichWish(int index, string problem) =>
+        wishForms.Count == 1 ? problem : $"Demande {index + 1} : {char.ToLowerInvariant(problem[0])}{problem[1..]}";
+
+    private void AddWish()
+    {
+        if (wishForms.Count < GtsService.MaxWishes)
+            wishForms.Add(new());
+    }
+
+    private void RemoveWish(WantedForm form)
+    {
+        if (wishForms.Count > 1)
+            wishForms.Remove(form);
+    }
+
     private async Task Deposit()
     {
         if (picked is null || depositChoice is null || busy)
             return;
-        var species = GtsService.FindSpecies(wantedForm.Species, depositChoice.Species);
-        if (species is null)
+        var (wishes, problem) = ReadWishes(depositChoice.Species);
+        if (problem is not null)
         {
-            Show(string.IsNullOrWhiteSpace(wantedForm.Species)
-                ? "Choisis le Pokémon que tu demandes en échange."
-                : $"« {wantedForm.Species} » n'est pas un Pokémon de ce jeu : choisis-le dans la liste.", error: true);
+            Show(problem, error: true);
             return;
         }
         busy = true;
         try
         {
-            var result = await GtsStore.DepositAsync(userId, picked.Id, wantedForm.ToWanted(species));
+            var result = await GtsStore.DepositAsync(userId, picked.Id, wishes!);
             Show(result.Message, !result.Ok);
             if (result.Ok)
             {
@@ -611,17 +646,17 @@
         </div>
     };
 
-    /// <summary>Une offre : le Pokémon proposé, la demande, les jeux, qui l'a déposée et jusqu'à quand.</summary>
+    /// <summary>Une offre : le Pokémon proposé, les demandes, les jeux, qui l'a déposée et jusqu'à quand.</summary>
     private static RenderFragment Offer(GtsOfferView offer, bool mine, RenderFragment? actions) => __builder =>
     {
         <div class="card gts-card gts-offer">
             <div class="card-body">
                 @Pokemon(offer.Pokemon)
-                <div class="small mt-2 d-flex align-items-center gap-1">
-                    <span>Contre :</span>
-                    <img src="@offer.WantedSpriteUrl" alt="" width="32" height="32" class="gts-wanted-sprite" data-remplacement="images/pokemon/inconnu.png" />
-                    <strong>@offer.Wanted</strong>
-                </div>
+                <div class="small mt-2">Contre :</div>
+                @for (int i = 0; i < offer.Wishes.Count; i++)
+                {
+                    @Wish(offer.Wishes[i], first: i == 0)
+                }
                 <div class="small text-muted">Pour : @offer.Games</div>
                 <div class="small text-muted">
                     @if (mine)
@@ -647,23 +682,73 @@
         </div>
     };
 
+    /// <summary>Une demande d'une offre (image et critères), précédée de « ou » après la première.</summary>
+    private static RenderFragment Wish(GtsWishView wish, bool first) => __builder =>
+    {
+        <div class="small d-flex align-items-center gap-1 gts-wish">
+            @if (!first)
+            {
+                <span class="text-muted">ou</span>
+            }
+            <img src="@wish.SpriteUrl" alt="" width="32" height="32" class="gts-wanted-sprite" data-remplacement="images/pokemon/inconnu.png" />
+            <strong>@wish.Text</strong>
+        </div>
+    };
+
     /// <summary>
-    /// Champs d'une demande : l'espèce (parmi <paramref name="species"/>, liste de suggestions), les niveaux, le sexe, chromatique
+    /// Les demandes d'un dépôt : une à GtsService.MaxWishes, chacune avec ses champs, « × » pour en retirer une (s'il en
+    /// reste au moins une) et « + Ajouter une autre demande ». Une seule liste de suggestions pour toutes.
+    /// </summary>
+    private RenderFragment WishForms(IReadOnlyList<GtsSpecies> species) => __builder =>
+    {
+        @SpeciesList("gts-wanted-species-list", species)
+        @for (int i = 0; i < wishForms.Count; i++)
+        {
+            @WishForm(wishForms[i], i)
+        }
+        @if (wishForms.Count < GtsService.MaxWishes)
+        {
+            <button type="button" class="btn btn-outline-primary btn-sm gts-add-wish" disabled="@busy" @onclick="AddWish">+ Ajouter une autre demande</button>
+        }
+    };
+
+    private RenderFragment WishForm(WantedForm form, int index) => __builder =>
+    {
+        <div class="gts-form gts-wish-form mb-3" @key="form">
+            @if (wishForms.Count > 1)
+            {
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <strong class="small">Demande @(index + 1)</strong>
+                    <button type="button" class="btn btn-sm btn-link text-danger p-0 gts-remove-wish" aria-label="Retirer la demande @(index + 1)"
+                            disabled="@busy" @onclick="() => RemoveWish(form)">× Retirer</button>
+                </div>
+            }
+            @WantedFields(form, $"gts-wanted-{index}", "gts-wanted-species-list", null)
+        </div>
+    };
+
+    /// <summary>Liste de suggestions des espèces (<c>datalist</c>), partagée par les champs « Pokémon » qui la citent.</summary>
+    private static RenderFragment SpeciesList(string id, IReadOnlyList<GtsSpecies> species) => __builder =>
+    {
+        <datalist id="@id">
+            @foreach (var s in species)
+            {
+                <option value="@s.Name"></option>
+            }
+        </datalist>
+    };
+
+    /// <summary>
+    /// Champs d'une demande : l'espèce (suggestions de la liste <paramref name="listId"/>), les niveaux, le sexe, chromatique
     /// et la légalité. <paramref name="anySpecies"/> : texte d'aide d'une espèce facultative (recherche).
     /// </summary>
-    private RenderFragment WantedFields(WantedForm form, string id, IReadOnlyList<GtsSpecies> species, string? anySpecies) => __builder =>
+    private RenderFragment WantedFields(WantedForm form, string id, string listId, string? anySpecies) => __builder =>
     {
         <div class="gts-fields">
             <div>
                 <label class="form-label small mb-1" for="@id-species">Pokémon</label>
-                <input id="@id-species" class="form-control form-control-sm gts-species" list="@id-species-list" autocomplete="off"
+                <input id="@id-species" class="form-control form-control-sm gts-species" list="@listId" autocomplete="off"
                        placeholder="@(anySpecies ?? "Nom du Pokémon")" @bind="form.Species" @bind:event="oninput" />
-                <datalist id="@id-species-list">
-                    @foreach (var s in species)
-                    {
-                        <option value="@s.Name"></option>
-                    }
-                </datalist>
             </div>
             <div>
                 <span class="form-label small mb-1 d-block">Niveau</span>

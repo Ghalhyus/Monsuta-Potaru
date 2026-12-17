@@ -27,6 +27,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<ChessTeamDraft> ChessTeamDrafts => Set<ChessTeamDraft>(); // administration → « Brouillons d'échecs »
     public DbSet<HideSeekRecord> HideSeekRecords => Set<HideSeekRecord>();
     public DbSet<GtsPokemon> GtsPokemon => Set<GtsPokemon>();
+    public DbSet<GtsWish> GtsWishes => Set<GtsWish>(); // Pokémon demandés par chaque offre de la GTS (un à trois)
     public DbSet<SupervisionSnapshot> SupervisionSnapshots => Set<SupervisionSnapshot>(); // administration → « Supervision »
     public DbSet<SiteError> SiteErrors => Set<SiteError>(); // administration → « Supervision », onglet « Erreurs »
     public DbSet<PokemonOrigin> PokemonOrigins => Set<PokemonOrigin>(); // vrai jeu d'origine des Pokémon de la 1re et la 2e génération
@@ -100,6 +101,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasOne(g => g.Owner).WithMany().HasForeignKey(g => g.OwnerId).OnDelete(DeleteBehavior.Cascade);
             // La suppression de la sauvegarde retire d'abord l'offre (StoredSaveService.RemoveAsync) ; le lien tombe ensuite.
             e.HasOne(g => g.StoredSave).WithMany().HasForeignKey(g => g.StoredSaveId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<GtsWish>(e =>
+        {
+            e.HasIndex(w => w.Species); // « Uniquement si je possède le Pokémon demandé »
+            e.HasOne(w => w.GtsPokemon).WithMany(g => g.Wishes).HasForeignKey(w => w.GtsPokemonId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<FriendRequest>(e =>

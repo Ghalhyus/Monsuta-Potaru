@@ -247,7 +247,7 @@ public sealed class StorageGroupsPageTests : PageTestContext
         var ids = AddToBank("sacha", 25);
         var shiny = await Create("Chromatiques");
         var gts = Services.GetRequiredService<GtsService>();
-        Assert.True((await gts.DepositAsync("sacha", ids[0], new GtsWanted(1))).Ok);
+        Assert.True((await gts.DepositAsync("sacha", ids[0], [new GtsWanted(1)])).Ok);
         var offer = (await gts.MyOffersAsync("sacha")).Single();
         Assert.True((await gts.CancelAsync("sacha", offer.Id)).Ok);
 
@@ -275,7 +275,7 @@ public sealed class StorageGroupsPageTests : PageTestContext
         var ids = AddToBank("sacha", 25);
         var hers = await Create("Les miens", "ondine");
         var gts = Services.GetRequiredService<GtsService>();
-        Assert.True((await gts.DepositAsync("sacha", ids[0], new GtsWanted(1))).Ok);
+        Assert.True((await gts.DepositAsync("sacha", ids[0], [new GtsWanted(1)])).Ok);
         var offer = (await gts.MyOffersAsync("sacha")).Single();
         Assert.True((await gts.CancelAsync("sacha", offer.Id)).Ok);
         var item = (await gts.InboxAsync("sacha")).Single();
