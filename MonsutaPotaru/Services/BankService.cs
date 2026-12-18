@@ -164,8 +164,11 @@ public sealed class BankService(
     private static readonly System.Linq.Expressions.Expression<Func<BankPokemon, int>> DexKey = p => p.IsEgg ? 0 : p.Species;
     private static readonly System.Linq.Expressions.Expression<Func<BankPokemon, int>> FormKey = p => p.IsEgg ? 0 : p.Form;
 
-    /// <summary>Tri choisi dans « Ma collection » (voir <see cref="CollectionSort"/>).</summary>
-    private static IQueryable<BankPokemon> Sorted(IQueryable<BankPokemon> query, CollectionSort sort)
+    /// <summary>
+    /// Tri choisi dans « Ma collection » (voir <see cref="CollectionSort"/>) ; aussi appliqué en mémoire aux Pokémon à
+    /// choisir d'un échange (<see cref="PickerArrangement"/>), pour qu'ils tombent dans le même ordre.
+    /// </summary>
+    internal static IQueryable<BankPokemon> Sorted(IQueryable<BankPokemon> query, CollectionSort sort)
     {
         var eggsLast = query.OrderBy(p => p.IsEgg);
         var sorted = (sort.By, sort.Reversed) switch

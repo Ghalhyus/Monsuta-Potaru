@@ -2,10 +2,12 @@
 @implements IAsyncDisposable
 @inject BankService BankStore
 @inject StorageGroupService Groups
+@inject PokemonInfo Info
 @inject IJSRuntime JS
 @* Choix d'un Pokémon dans toute « Ma collection » (dépôt sur la GTS) : la même recherche, la même origine, le même tri et
    les mêmes pastilles que « Ma collection », sans le mode compact ; rien dans l'adresse. Les Pokémon arrivent par
-   tranches (« Afficher plus ») ; ceux qui ne peuvent pas être choisis sont grisés (Problem), un clic donne la raison.
+   tranches (« Afficher plus ») ; ceux qui ne peuvent pas être choisis sont grisés (Problem), un clic donne la raison. Un
+   double clic ouvre la fiche du Pokémon, comme dans « Ma collection » (grisé compris).
    Nombre de colonnes au curseur, comme « Ma collection » : sans choix, il suit la largeur de la fenêtre (GridColumns). *@
 <div class="collection-toolbar">
     <input class="form-control form-control-sm" placeholder="Rechercher (espèce ou surnom)…" aria-label="Rechercher un Pokémon"
@@ -73,7 +75,8 @@ else
                          Marker="@(it.StoredSaveId is null ? null : "💾")"
                          Selected="@(SelectedId == it.Id)"
                          Locked="@(problem is not null)"
-                         OnClick="() => Click(it, problem)" />
+                         OnClick="() => Click(it, problem)"
+                         OnDoubleClick="() => OpenCard(it)" />
         }
     </div>
     @if (items.Count < total)
@@ -82,6 +85,17 @@ else
             <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="More">Afficher plus (@(total - items.Count) restants)</button>
         </div>
     }
+}
+
+@* ---------- Fiche du Pokémon double-cliqué ---------- *@
+@if (card is not null)
+{
+    <div class="collection-backdrop" @onclick="CloseCard"></div>
+    <div class="collection-dialog" role="dialog" aria-modal="true" aria-label="@card.Nickname">
+        <PokemonCard Pokemon="@card">
+            <button type="button" class="btn btn-secondary btn-sm" @onclick="CloseCard">Fermer</button>
+        </PokemonCard>
+    </div>
 }
 
 @code {
@@ -223,17 +237,7 @@ else
         selfRef?.Dispose();
     }
 
-    private bool Descending => SiteSorts.IsDescending(sort);
-
-    private string OrderLabel => (sort.By, Descending) switch
-    {
-        (CollectionSortBy.Arrival, true) => "↓ Récents d'abord",
-        (CollectionSortBy.Arrival, false) => "↑ Anciens d'abord",
-        (CollectionSortBy.Name, false) => "↑ A → Z",
-        (CollectionSortBy.Name, true) => "↓ Z → A",
-        (_, false) => "↑ Croissant",
-        (_, true) => "↓ Décroissant",
-    };
+    private string OrderLabel => SiteSorts.CollectionOrderLabel(sort);
 
     private async Task SortChanged(ChangeEventArgs e)
     {
@@ -252,6 +256,14 @@ else
         criteria = value;
         await Reload();
     }
+
+    private PokemonView? card; // fiche ouverte par un double clic
+
+    /// <summary>Fiche du Pokémon double-cliqué, relue dans la collection du joueur (rien s'il n'y est plus).</summary>
+    private async Task OpenCard(BankListItem item) =>
+        card = await BankStore.GetAsync(UserId, item.Id) is { } entry ? BankService.Describe(Info, entry) : null;
+
+    private void CloseCard() => card = null;
 
     private async Task Click(BankListItem item, string? problem)
     {

@@ -226,8 +226,119 @@ public sealed class InternalTradePageTests : PageTestContext
         await cut.Click("Valider");
         cut.WaitForText("3. Choisis le Pokémon reçu");
         var eggButton = cut.FindAll(".trade-candidate").Single(b => b.TextContent.Contains("Œuf"));
-        Assert.True(eggButton.HasAttribute("disabled"));
+        Assert.Equal("true", eggButton.GetAttribute("aria-disabled"));
         Assert.Contains("garderait seulement des œufs", eggButton.GetAttribute("title"));
         Assert.Equal(PokemonSprites.EggUrl, eggButton.QuerySelector("img")!.GetAttribute("src")); // l'image de l'œuf, pas celle d'Évoli
+
+        // Grisé, il ne se choisit pas, mais sa fiche s'ouvre (sans rien de son contenu : c'est un œuf)
+        await cut.InvokeAsync(() => cut.FindAll(".trade-candidate").Single(b => b.TextContent.Contains("Œuf")).ClickAsync(new()));
+        Assert.Empty(cut.FindAll(".trade-candidate.selected"));
+        Assert.True(cut.Button("Valider").HasAttribute("disabled"));
+        await cut.InvokeAsync(() => cut.FindAll(".trade-candidate").Single(b => b.TextContent.Contains("Œuf")).DoubleClickAsync(new()));
+        Assert.DoesNotContain("Évoli", cut.Find(".collection-dialog").TextContent);
+        Assert.Contains("Œuf", cut.Find(".collection-dialog").TextContent);
+
+        // Condensé : une petite case grisée, la raison dans sa bulle
+        await cut.ChangeOn("#picker-condense", true);
+        var eggSlot = cut.FindAll(".picker-collection .slot").Single(s => s.GetAttribute("title")!.StartsWith("Œuf"));
+        Assert.Contains("locked", eggSlot.ClassName);
+        Assert.Contains("garderait seulement des œufs", eggSlot.GetAttribute("title"));
+    }
+
+    [Fact]
+    public async Task DoubleClick_ShowsTheFullCard_OfEachSidesPokemon()
+    {
+        var (sacha, regis) = await StoreTwo();
+        Navigation.NavigateTo($"echange-interne?de={sacha}&vers={regis}");
+        var cut = Render<InternalTrade>();
+        cut.WaitForText("2. Choisis le Pokémon envoyé");
+
+        // Ses propres Pokémon : la fiche complète, ID du dresseur compris ; le double clic choisit aussi le Pokémon
+        await cut.DoubleClickOn(".trade-candidate", 1);
+        await cut.ClickOn(".trade-candidate", 1);
+        var dialog = cut.Find(".collection-dialog");
+        Assert.Contains("Kadabra", dialog.TextContent);
+        Assert.Contains("Ludo (12345)", dialog.TextContent);
+        Assert.Contains("Kadabra", cut.Find(".trade-candidate.selected").TextContent);
+        await cut.InvokeAsync(() => cut.Find(".collection-dialog button.btn-secondary").ClickAsync(new()));
+
+        // Étape 3 : ceux de la seconde sauvegarde, lus dans celle-ci
+        await cut.Click("Valider");
+        cut.WaitForText("3. Choisis le Pokémon reçu");
+        await cut.ChangeOn("#picker-condense", true);
+        await cut.DoubleClickOn(".picker-collection .slot", 1);
+        Assert.Contains("Ludo (12345)", cut.Find(".collection-dialog").TextContent);
+        Assert.Contains("Carapuce", cut.Find(".collection-dialog").TextContent);
+    }
+
+    [Fact]
+    public async Task Condensed_HasTheCollectionBar_SortCompactFoldersColumnsAndSearch()
+    {
+        // Sacha : Pikachu dans l'équipe, puis en boîte Kadabra, Pikachu, Bulbizarre ; son compte trie « Ma collection » par numéro
+        Assert.True((await StoredSaves.AddAsync("sacha", "sacha.sav", TradeServiceTests.Bw2("Sacha", 1, [25], 64, 25, 1))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "regis.sav", TradeServiceTests.Bw2("Regis", 2, [120], 7))).Ok);
+        var saves = await StoredSaves.ListAsync("sacha");
+        SetSorts("sacha", new SortPreferences { TradeCondensed = true, Collection = new(CollectionSortBy.Dex) });
+        Navigation.NavigateTo($"echange-interne?de={saves.Single(s => s.FileName == "sacha.sav").Id}&vers={saves.Single(s => s.FileName == "regis.sav").Id}");
+        var cut = Render<InternalTrade>();
+        cut.WaitForText("2. Choisis le Pokémon envoyé");
+        string[] Shown() => [.. cut.FindAll(".picker-collection .slot").Select(s => s.GetAttribute("title")!.Split(" · ")[0])];
+
+        // La barre de « Ma collection », sans « Origine » (une seule sauvegarde) ; le tri du compte
+        Assert.Empty(cut.FindAll(".picker-toolbar select.collection-filter"));
+        Assert.Equal(["Tri : Arrivée", "Tri : Nom", "Tri : N° Pokédex"], cut.FindAll(".picker-toolbar .collection-sort option").Select(o => o.TextContent));
+        Assert.Equal("pokedex", cut.Find(".picker-toolbar .collection-sort select").GetAttribute("value"));
+        Assert.Equal(["Bulbizarre", "Pikachu", "Pikachu", "Kadabra"], Shown());
+        await cut.ChangeOn(".picker-toolbar .collection-sort select", "nom");
+        Assert.Equal(["Bulbizarre", "Kadabra", "Pikachu", "Pikachu"], Shown());
+        await cut.ClickOn(".picker-toolbar .collection-sort button");
+        Assert.Equal("↓ Z → A", cut.Find(".picker-toolbar .collection-sort button").TextContent.Trim());
+        Assert.Equal(["Pikachu", "Pikachu", "Kadabra", "Bulbizarre"], Shown());
+        await cut.ChangeOn(".picker-toolbar .collection-sort select", "arrivee");
+        Assert.Equal(["Pikachu", "Kadabra", "Pikachu", "Bulbizarre"], Shown()); // l'ordre de la sauvegarde : équipe, puis boîtes
+
+        // « Condenser » a pris la place de « Mode compact », juste après le tri : pas de dossiers, pas de quantité
+        Assert.Empty(cut.FindAll("#picker-compact, .picker-collection .slot.folder"));
+        Assert.NotNull(cut.Find(".picker-toolbar .collection-sort + .collection-compact #picker-condense"));
+        Assert.Equal("Condenser", cut.Find("label[for=picker-condense]").TextContent);
+        await cut.ClickOn(".picker-collection .slot", 2);
+        Assert.Contains("Pikachu", cut.Find(".internal-trade-choice").TextContent);
+
+        // Colonnes au curseur (bornées), recherche
+        await cut.InvokeAsync(() => cut.Find(".picker-toolbar input[type=range]").InputAsync(new ChangeEventArgs { Value = "7" }));
+        Assert.Contains("--columns: 7", cut.Find(".picker-collection").GetAttribute("style"));
+        await cut.InvokeAsync(() => cut.Find(".picker-toolbar input[type=range]").InputAsync(new ChangeEventArgs { Value = "99" }));
+        Assert.Contains("--columns: 20", cut.Find(".picker-collection").GetAttribute("style"));
+        await cut.InputOn(".picker-toolbar > input", "kada");
+        Assert.Equal(["Kadabra"], Shown());
+        await cut.InputOn(".picker-toolbar > input", "zzz");
+        Assert.Contains("Aucun Pokémon ne correspond.", cut.Text());
+
+        // La recherche vaut aussi en grandes cases
+        await cut.ChangeOn("#picker-condense", false);
+        Assert.Empty(cut.FindAll(".trade-candidate"));
+        await cut.InputOn(".pokemon-picker-search input", "bulbi");
+        Assert.Contains("Bulbizarre", Assert.Single(cut.FindAll(".trade-candidate")).TextContent);
+    }
+
+    [Fact]
+    public async Task DoubleClick_OnAPokemonThatChangedSinceTheList_SaysSo()
+    {
+        var (sacha, regis) = await StoreTwo();
+        Navigation.NavigateTo($"echange-interne?de={sacha}&vers={regis}");
+        var cut = Render<InternalTrade>();
+        cut.WaitForText("2. Choisis le Pokémon envoyé");
+
+        // Kadabra quitte la sauvegarde (mise à jour depuis le jeu) après l'affichage de la liste
+        var sav = await Read(sacha);
+        sav.SetBoxSlotAtIndex(sav.BlankPKM, 0, 0);
+        await using (var db = Db.NewContext())
+        {
+            (await db.StoredSaves.SingleAsync(s => s.Id == sacha)).Data = sav.Write().ToArray();
+            await db.SaveChangesAsync();
+        }
+        await cut.DoubleClickOn(".trade-candidate", 1);
+        Assert.Empty(cut.FindAll(".collection-dialog"));
+        Assert.Contains("Ce Pokémon a changé depuis l'affichage de la liste", cut.Text());
     }
 }

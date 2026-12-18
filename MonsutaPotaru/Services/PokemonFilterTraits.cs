@@ -10,9 +10,10 @@ namespace MonsutaPotaru.Services;
 /// </summary>
 /// <param name="Nickname">Nom affiché (« Œuf » pour un œuf) ; <paramref name="SpeciesName"/> vide pour un œuf : la
 /// recherche ne révèle pas l'espèce d'un œuf, même de l'ami.</param>
+/// <param name="Form">Forme, second critère des tris par nom et par numéro (comme <see cref="BankPokemon.Form"/>).</param>
 public sealed record PokemonFilterTraits(ushort Species, bool IsEgg, string Nickname, string SpeciesName, byte Level, byte Gender,
     bool IsShiny, byte Type1, byte Type2, byte Nature, int Ability, byte IvHp, byte IvAtk, byte IvDef, byte IvSpA, byte IvSpD,
-    byte IvSpe, FormKind FormKind, bool MegaReady)
+    byte IvSpe, FormKind FormKind, bool MegaReady, byte Form = 0)
 {
     /// <summary>Caractéristiques d'un Pokémon, calculées comme celles de « Ma collection » (<see cref="PokemonTraits.Fill"/>).</summary>
     public static PokemonFilterTraits Of(PKM pk, PokemonView view)
@@ -21,8 +22,13 @@ public sealed record PokemonFilterTraits(ushort Species, bool IsEgg, string Nick
         PokemonTraits.Fill(row, pk);
         return new PokemonFilterTraits(pk.Species, pk.IsEgg, pk.IsEgg ? "Œuf" : view.Nickname, pk.IsEgg ? "" : view.SpeciesName,
             pk.CurrentLevel, pk.Gender, pk.IsShiny && !pk.IsEgg, row.Type1, row.Type2, row.Nature ?? 0, row.Ability,
-            row.IvHp, row.IvAtk, row.IvDef, row.IvSpA, row.IvSpD, row.IvSpe, row.FormKind, row.MegaReady);
+            row.IvHp, row.IvAtk, row.IvDef, row.IvSpA, row.IvSpD, row.IvSpe, row.FormKind, row.MegaReady, pk.Form);
     }
+
+    /// <summary>Caractéristiques d'un Pokémon de la collection (GTS : Pokémon à donner), lues sur sa ligne.</summary>
+    public static PokemonFilterTraits Of(BankPokemon p) =>
+        new(p.Species, p.IsEgg, p.IsEgg ? "Œuf" : p.Nickname, p.IsEgg ? "" : p.SpeciesName, p.Level, p.Gender ?? 2, p.IsShiny && !p.IsEgg,
+            p.Type1, p.Type2, p.Nature ?? 0, p.Ability, p.IvHp, p.IvAtk, p.IvDef, p.IvSpA, p.IvSpD, p.IvSpe, p.FormKind, p.MegaReady, p.Form);
 
     /// <summary>Ligne de collection équivalente, pour appliquer les filtres en mémoire avec le code de la base.</summary>
     public BankPokemon ToRow() => new()
@@ -30,6 +36,7 @@ public sealed record PokemonFilterTraits(ushort Species, bool IsEgg, string Nick
         Species = Species, IsEgg = IsEgg, Nickname = Nickname, SpeciesName = SpeciesName, Level = Level, Gender = Gender,
         IsShiny = IsShiny, Type1 = Type1, Type2 = Type2, Nature = Nature, Ability = Ability, IvHp = IvHp, IvAtk = IvAtk,
         IvDef = IvDef, IvSpA = IvSpA, IvSpD = IvSpD, IvSpe = IvSpe, FormKind = FormKind, MegaReady = MegaReady,
+        Form = Form, SortName = BankPokemon.SortKey(SpeciesName),
     };
 }
 

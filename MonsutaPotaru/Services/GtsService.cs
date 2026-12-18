@@ -58,9 +58,13 @@ public sealed record GtsDestination(int SaveId, string Label);
 
 /// <summary>
 /// Pokémon que le joueur peut donner pour une offre : son identifiant dans la collection, d'où il vient, et pourquoi il
-/// ne peut pas être choisi (<paramref name="Problem"/>, null s'il le peut).
+/// ne peut pas être choisi (<paramref name="Problem"/>, null s'il le peut). La grille de choix reprend la vue de « Ma
+/// collection » : <paramref name="Traits"/> (recherche, pastilles, tri, dossiers), <paramref name="Arrival"/> (tri
+/// « Arrivée »), et son origine (sauvegarde stockée <paramref name="StoredSaveId"/>, sinon groupe du stockage interne
+/// <paramref name="StorageGroupId"/>, null pour « Stockage interne »).
 /// </summary>
-public sealed record GtsCandidate(int BankId, GtsPokemonView Pokemon, string Origin, string? Problem);
+public sealed record GtsCandidate(int BankId, GtsPokemonView Pokemon, string Origin, string? Problem, PokemonFilterTraits Traits,
+    PickerArrival Arrival, int? StoredSaveId, int? StorageGroupId);
 
 /// <summary>
 /// Pokémon choisi pour un dépôt : sa vue, son origine, pourquoi il ne peut pas aller sur la GTS (null s'il le peut), et
@@ -754,7 +758,8 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             if (entry.StoredSaveId is not null && stored is null)
                 continue;
             var origin = stored is null ? InternalStorage : $"{Label(stored.Save)} · {entry.Location}";
-            candidates.Add(new(entry.Id, View(pk, entry.IsLegal), origin, GiveProblem(entry, pk, stored, family, offered)));
+            candidates.Add(new(entry.Id, View(pk, entry.IsLegal), origin, GiveProblem(entry, pk, stored, family, offered),
+                PokemonFilterTraits.Of(entry), new(entry.DepositedAt, entry.Position, entry.Id), entry.StoredSaveId, entry.StorageGroupId));
         }
         return candidates;
     }

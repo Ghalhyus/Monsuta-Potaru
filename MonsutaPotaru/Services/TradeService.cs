@@ -214,6 +214,19 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     }
 
     /// <summary>
+    /// Fiche d'un Pokémon de la grille (double clic), relu dans la sauvegarde de <paramref name="ownerId"/> avec la même
+    /// règle que la liste (<see cref="CandidatesAsync"/>) : null si les deux sauvegardes ne peuvent plus échanger, ou si
+    /// ce Pokémon a changé depuis (empreinte).
+    /// </summary>
+    public async Task<PokemonView?> CardAsync(string ownerId, int ownerSaveId, string receiverId, int receiverSaveId, TradeCandidate candidate)
+    {
+        var pair = await ReadPairAsync(ownerId, ownerSaveId, receiverId, receiverSaveId);
+        return pair is not null && Get(pair.From, candidate.Slot) is { Species: > 0 } pk && FingerprintOf(pk) == candidate.Fingerprint
+            ? info.Describe(pk)
+            : null;
+    }
+
+    /// <summary>
     /// Échange interne, troisième étape : les Pokémon de la seconde sauvegarde que la première peut recevoir à la place de
     /// <paramref name="firstGives"/>. Ceux qui laisseraient une équipe avec seulement des œufs restent dans la liste, avec la
     /// raison (<see cref="TradeCandidate.Problem"/>).

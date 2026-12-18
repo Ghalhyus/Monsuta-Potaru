@@ -5,6 +5,7 @@
 @using MonsutaPotaru.Components.Shared
 @using MonsutaPotaru.Services
 @inject TradeService TradeStore
+@inject PreferencesService Preferences
 @inject NavigationManager Navigation
 
 <PageTitle>Échange interne</PageTitle>
@@ -118,7 +119,7 @@ else
                 </Block>
             </div>
             <Block Class="internal-trade-grid">
-                @Grid(sendable, sent, c => sent = c, sendFilter,
+                @Grid(sendable, sent, c => sent = c, c => TradeStore.CardAsync(userId, firstId!.Value, userId, secondId!.Value, c), sendFilter,
                     $"Aucun : « {Second.Label} » ne peut recevoir aucun Pokémon de « {First.Label} ».")
             </Block>
             break;
@@ -142,7 +143,7 @@ else
                 </Block>
             </div>
             <Block Class="internal-trade-grid">
-                @Grid(receivable, received, c => received = c, receiveFilter,
+                @Grid(receivable, received, c => received = c, c => TradeStore.CardAsync(userId, secondId!.Value, userId, firstId!.Value, c), receiveFilter,
                     $"Aucun : « {First.Label} » ne peut recevoir aucun Pokémon de « {Second.Label} ».")
             </Block>
             break;
@@ -228,8 +229,9 @@ else
     private List<TradeCandidate>? sendable, receivable;
     private TradeCandidate? sent, received;
     private TradePreview? preview;
-    private readonly PickerFilter sendFilter = new(), receiveFilter = new(); // recherche et pastilles de chaque étape (gardées au retour)
+    private PickerView sendFilter = new(), receiveFilter = new(); // recherche, pastilles, tri, colonnes de chaque étape (gardés au retour)
     private bool busy;
+    private bool condensed; // Pokémon à choisir en petites cases (réglage du compte, bouton « Condenser »)
     private string? message;
     private bool messageIsError;
 
@@ -244,6 +246,9 @@ else
     protected override async Task OnInitializedAsync()
     {
         userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
+        var preferences = await Preferences.SortsAsync(userId);
+        condensed = preferences.TradeCondensed;
+        (sendFilter, receiveFilter) = (new(preferences.Collection), new(preferences.Collection)); // le tri de « Ma collection » du compte
         saves = await TradeStore.InternalSavesAsync(userId);
     }
 
@@ -398,13 +403,6 @@ else
         Navigation.NavigateTo("echange-interne");
     }
 
-    /// <summary>Recherche (espèce ou surnom) et pastilles de « Ma collection » d'une étape.</summary>
-    private sealed class PickerFilter
-    {
-        public string Search { get; set; } = "";
-        public PokemonCriteria Criteria { get; set; } = PokemonCriteria.None;
-    }
-
     /// <summary>« modifiée par le site, pas encore téléchargée » sous une sauvegarde choisie.</summary>
     private static RenderFragment SaveWarning(StoredSaveInfo? save) => __builder =>
     {
@@ -452,19 +450,25 @@ else
         </ol>
     };
 
-    /// <summary>Recherche et pastilles de « Ma collection » au-dessus de la grille ; absentes s'il n'y a aucun Pokémon.</summary>
-    private RenderFragment Search(List<TradeCandidate>? candidates, PickerFilter filter) => __builder =>
+    /// <summary>
+    /// Barre au-dessus de la grille : recherche et pastilles, ou, condensée, celle de « Ma collection » ; puis « Condenser ».
+    /// Absente s'il n'y a aucun Pokémon.
+    /// </summary>
+    private RenderFragment Search(List<TradeCandidate>? candidates, PickerView filter) => __builder =>
     {
         @if (candidates is { Count: > 0 })
         {
-            <PokemonPickerSearch @bind-Search="filter.Search" @bind-Criteria="filter.Criteria"
-                                 Abilities="PokemonSearch.Abilities(candidates, c => c.Traits)" />
+            <PokemonPickerBar View="filter" @bind-Condensed="condensed" Changed="StateHasChanged"
+                              Abilities="PokemonSearch.Abilities(candidates, c => c.Traits)" />
         }
     };
 
-    /// <summary>Grille de Pokémon filtrée par la recherche et les pastilles ; un Pokémon avec une raison est grisé.</summary>
+    /// <summary>
+    /// Grille de Pokémon filtrée par la recherche et les pastilles ; un Pokémon avec une raison est grisé. Double clic : sa
+    /// fiche (<paramref name="card"/>, relue dans sa sauvegarde ; complète, ce sont les Pokémon du joueur).
+    /// </summary>
     private RenderFragment Grid(List<TradeCandidate>? candidates, TradeCandidate? chosen, Action<TradeCandidate> choose,
-        PickerFilter filter, string empty) => __builder =>
+        Func<TradeCandidate, Task<PokemonView?>> card, PickerView filter, string empty) => __builder =>
     {
         @if (candidates is null)
         {
@@ -476,32 +480,9 @@ else
         }
         else
         {
-            var shown = PokemonSearch.Filter(candidates, filter.Search, filter.Criteria, c => c.Traits);
-            @if (shown.Count == 0)
-            {
-                <p class="text-muted small mb-0">Aucun Pokémon ne correspond.</p>
-            }
-            <div class="trade-candidates">
-                @foreach (var candidate in shown)
-                {
-                    @CandidateButton(candidate, chosen, choose)
-                }
-            </div>
+            <PokemonPickerGrid TItem="TradeCandidate" Items="candidates" View="filter" Traits="c => c.Traits"
+                               Describe="PickerPokemon.Of" IsSelected="c => chosen == c"
+                               OnChoose="choose" Disabled="busy" Condensed="condensed" LoadCard="card" />
         }
-    };
-
-    /// <summary>Un Pokémon de la grille : choisi, ou grisé avec sa raison s'il ne peut pas être échangé.</summary>
-    private RenderFragment CandidateButton(TradeCandidate c, TradeCandidate? chosen, Action<TradeCandidate> choose) => __builder =>
-    {
-        <button type="button" class="trade-candidate @(chosen == c ? "selected" : "")" title="@(c.Problem ?? c.Location)"
-                disabled="@(busy || c.Problem is not null)" @onclick="() => choose(c)">
-            <TradeSprite Url="@c.SpriteUrl" />
-            <span class="trade-candidate-name">@c.Name@(c.IsShiny ? " ✨" : "")</span>
-            <span class="small text-muted">@(c.IsEgg ? "Œuf" : $"N.{c.Level}") · @c.Location</span>
-            @if (c.Problem is not null)
-            {
-                <span class="small text-danger">Impossible</span>
-            }
-        </button>
     };
 }

@@ -174,6 +174,54 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
 - Un œuf a `SpeciesName` vide dans ses caractéristiques : la recherche ne révèle pas son espèce.
 - Combat : `NoEggs` retire la pastille « Œuf ».
 
+## Grille des Pokémon à choisir : « Condenser » et fiche (échanges, GTS ; demandé le 2026-12-18)
+- `Shared/PokemonPickerGrid.razor` (générique : `TradeCandidate` des échanges entre amis, publics et interne,
+  `GtsCandidate` de la GTS « Choisis le Pokémon que tu donnes ») et sa barre `Shared/PokemonPickerBar.razor`, qui
+  partagent un `Shared/PickerView.cs` (recherche, pastilles, origine, tri, mode compact, dossiers ouverts, colonnes ;
+  gardé par la page, un par grille, rien dans l'adresse). La page donne toute la liste ; la grille filtre (origine en
+  condensé, `PokemonSearch.Filter`) et trie. Chaque page donne `Traits` et `Describe` (→
+  `Shared/PickerPokemon.cs` : image, nom, niveau, ligne de détail, place, raison du refus, pictogramme ;
+  `PickerPokemon.Of` pour un `TradeCandidate`). Pas l'équipe de combat (choix de l'utilisateur : les échanges et la GTS).
+- Deux affichages : grandes cases (`.trade-candidate`, dans l'ordre de la liste) avec la recherche et les pastilles
+  (`PokemonPickerSearch`) ; ou, **condensé**, **la vue de « Ma collection »** (demandé le 2026-12-18 : « les mêmes
+  filtres et options ») : sa barre (`.collection-toolbar.picker-toolbar` : recherche, origine, tri et sens,
+  « Condenser » à la place de « Mode compact », colonnes, pastilles) et sa grille (`.collection.picker-collection` > `.collection-row`, `PokemonSlot`, mêmes
+  couleurs dans les thèmes) ; nom et place dans la bulle (`PickerPokemon.Tooltip`), un Pokémon impossible grisé.
+- **Pas de mode compact** (choix de l'utilisateur, 2026-12-18 : « le bouton Condenser doit remplacer le bouton
+  compact ») : l'interrupteur « Condenser » prend sa place et son allure (`.collection-compact`, `#picker-condense`) ;
+  ni dossiers ni tri « Quantité » dans les échanges et à la GTS.
+- **Même ordre que la collection** : `Services/PickerArrangement.cs` fait des lignes de collection en mémoire
+  (`PokemonFilterTraits.ToRow`, avec `SortName` et `Form`) et leur applique `BankService.Sorted` (le tri de la base,
+  `internal`). « Arrivée » : `PickerArrival` (date,
+  place, identifiant) ; échanges : une seule sauvegarde, donc la place dans la liste (équipe, puis boîtes), comme la
+  collection range une sauvegarde stockée ; GTS : date, place et id de la ligne (`GtsCandidate.Arrival`). Vérifié contre
+  la base par `PickerArrangementTests` (mêmes ordres que `GetRangeAsync`). La recherche
+  ignore les accents (en base : `LIKE`), comme avant.
+- Choix de l'utilisateur : tout sauf « Origine » dans les échanges (une seule sauvegarde) ; à la GTS, « Origine » comme
+  la collection (« Stockage interne », groupes, sauvegardes : `GtsCandidate.StoredSaveId` / `StorageGroupId`, valeurs
+  `PickerView.BankOrigin`, `StorageGroupService.KeyOf`, id ; une valeur inconnue vaut « Tout ») et 💾 sur les Pokémon
+  d'une sauvegarde. Tri de départ : celui du compte pour « Ma collection » ; colonnes selon la fenêtre
+  (`watchScreenSize`, comme la collection). Les Pokémon que la sauvegarde ne peut pas recevoir restent absents.
+- Interrupteur « Condenser » (`Shared/CondenseButton.razor`, aide derrière son « ? ») : après le tri en condensé, au bout
+  de la recherche et des pastilles en grandes cases. Réglage **du compte**
+  (`SortPreferences.TradeCondensed`, JSON `echangesCondenses`, `PreferencesService.SetTradeCondensedAsync`), aussi dans
+  « Préférences » (bloc « Échanges », case « Affichage condensé ») ; la page le lit à son ouverture (GTS : à
+  « Échanger »).
+- Un clic choisit, un **double clic ouvre la fiche** (`PokemonCard`, fenêtre de « Ma collection »), dans les deux
+  affichages. Un Pokémon qu'on ne peut pas choisir (raison, action en cours, échange déjà validé) a `aria-disabled` et
+  non `disabled` : un bouton `disabled` ne reçoit pas le double clic ; la grille ignore alors le clic.
+- Fiche relue sur le serveur à chaque double clic : `TradeService.CardAsync` (même règle que `CandidatesAsync` :
+  sauvegardes aux comptes, compatibles ; empreinte comparée, sinon « Ce Pokémon a changé depuis l'affichage de la
+  liste ») ; GTS : `BankService.GetAsync` du joueur. Pokémon d'un autre joueur (échange entre amis ou public) : fiche
+  sans l'ID du dresseur (`HideTrainerId`, comme sa collection) ; échange interne et GTS : ses propres Pokémon, fiche
+  complète.
+- Le double clic envoie aussi deux clics : `Trades.Choose` n'envoie pas au hub le Pokémon déjà choisi
+  (`TradeHub.Choose` remet les validations à zéro : sinon revoir sa fiche annulait la validation de l'autre).
+- Tests : `PickerArrangementTests` (tri et dossiers comparés à la base), `TradesPageTests` (`Grid_Condensed_…`,
+  `DoubleClick_OnTheChosenPokemon_…`, `AfterValidating_…`, `Grid_CondensedFromTheStart_…`), `InternalTradePageTests`
+  (`Condensed_HasTheCollectionBar_…`, `DoubleClick_…`, œuf grisé), `GtsPageTests` (origine), `TradeServiceTests.Card_…`,
+  `SortPreferencesTests`, `SiteTests` (Préférences).
+
 ## Échange interne (`Pages/InternalTrade.razor`)
 - Étapes : `Step` (Saves, Send, Receive, Confirm, Done). Seule la paire est dans l'adresse (`?de=&vers=`, traitée dans
   `OnParametersSetAsync`, une fois par paire : `shownPair`) ; les Pokémon choisis restent en mémoire. « Retour » de
@@ -302,7 +350,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 - Chacun choisit le Pokémon qu'il **reçoit** (équipe et boîtes, hors cases verrouillées, œufs compris), parmi ceux que sa
   sauvegarde accepte (`SaveFile.IsCompatiblePKM` après conversion) ; un œuf de l'ami s'affiche avec l'image de l'œuf.
   Validation par les deux, chacun de l'offre que sa page affiche (ignorée si l'autre vient d'en changer). Recherche et pastilles de
-  « Ma collection » au-dessus des Pokémon de l'ami (voir « Filtres de « Ma collection » »).
+  « Ma collection » au-dessus des Pokémon de l'ami (voir « Filtres de « Ma collection » »). Bouton « Condenser » (la vue
+  de « Ma collection » : sa barre, son tri, ses colonnes, sans mode compact ; réglage du compte) et fiche au double clic, sans l'ID du dresseur de l'ami, relue sur le
+  serveur ; de même à l'échange interne et à la GTS (voir « Grille des Pokémon à choisir »).
 - **Échange** : chaque Pokémon prend la place de l'autre, au format de l'autre jeu, avec le joueur comme dresseur actuel
   (`EntityImportSettings.All`) ; évolution par échange selon PKHeX (simple, objet tenu consommé, Carabing ↔ Escargaume ;
   ni œuf, ni Pierre Stase). Refusé si un Pokémon a changé depuis le choix (`TradeService.FingerprintOf` : identité et
@@ -350,7 +400,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 - **Dépôt** : un Pokémon de toute « Ma collection » (stockage interne, ou équipe et boîtes d'une sauvegarde stockée ; ni œuf,
   ni pension, ni case verrouillée, ni dernier Pokémon hors œufs de l'équipe), choisi avec la recherche, l'origine, le tri et
   les pastilles de « Ma collection » (sans mode compact ; colonnes au curseur, sinon selon la largeur de la fenêtre, gardées le
-  temps de la page ; `Shared/CollectionPicker.razor`, grisés : `GtsService.PickProblem`).
+  temps de la page ; `Shared/CollectionPicker.razor`, grisés : `GtsService.PickProblem`). Double clic : la fiche du
+  Pokémon (`PokemonCard`, relue par `BankService.GetAsync` du joueur), grisé compris, comme dans « Ma collection ».
   Il quitte aussitôt sa place : sauvegarde modifiée sur le serveur (`SaveModification.GtsChanged`, « un passage par la
   GTS »), à télécharger. 5 offres en ligne par compte, 30 jours chacune.
 - **Demandes** : une à trois par offre (« + Ajouter une autre demande », « × Retirer » sauf la dernière restante),

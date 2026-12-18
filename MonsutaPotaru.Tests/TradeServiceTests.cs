@@ -360,6 +360,34 @@ public sealed class TradeServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Card_ShowsTheChosenPokemon_AsItIsInItsSave()
+    {
+        var sachaSave = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25], 4));
+        var ondineSave = await Store("ondine", "b2.sav", Bw2("Ondine", 2, [133], 7));
+        var offered = await _trades.CandidatesAsync("ondine", ondineSave, "sacha", sachaSave);
+        var squirtle = offered.Single(c => c.Species == 7);
+
+        // Double clic de Sacha sur la Carapuce d'Ondine : sa fiche, lue dans la boîte 1 de sa sauvegarde
+        var card = await _trades.CardAsync("ondine", ondineSave, "sacha", sachaSave, squirtle);
+        Assert.NotNull(card);
+        Assert.Equal((7, "Carapuce", 30, "Ludo", "12345"), (card.Species, card.SpeciesName, card.Level, card.OriginalTrainer, card.TrainerId));
+        Assert.Equal(133, (await _trades.CardAsync("ondine", ondineSave, "sacha", sachaSave, offered.Single(c => c.Species == 133)))!.Species);
+    }
+
+    [Fact]
+    public async Task Card_Refused_WhenThePokemonChanged_OrTheSavesCannotTradeAnymore()
+    {
+        var sachaSave = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25], 4));
+        var ondineSave = await Store("ondine", "b2.sav", Bw2("Ondine", 2, [133], 7));
+        var eevee = (await _trades.CandidatesAsync("ondine", ondineSave, "sacha", sachaSave)).Single(c => c.Species == 133);
+
+        Assert.Null(await _trades.CardAsync("ondine", ondineSave, "sacha", sachaSave, eevee with { Fingerprint = "autre" })); // changé depuis la liste
+        Assert.Null(await _trades.CardAsync("ondine", ondineSave, "sacha", sachaSave, eevee with { Slot = new TradeSlot(0, 5) })); // case vide
+        Assert.Null(await _trades.CardAsync("sacha", ondineSave, "sacha", sachaSave, eevee)); // sauvegarde d'un autre compte
+        Assert.Null(await _trades.CardAsync("ondine", ondineSave, "sacha", 999, eevee)); // sauvegarde supprimée
+    }
+
+    [Fact]
     public async Task Candidates_DoNotShowWhatIsInAnEgg()
     {
         var sachaSave = await Store("sacha", "b2.sav", Bw2("Sacha", 1, [25], 4));

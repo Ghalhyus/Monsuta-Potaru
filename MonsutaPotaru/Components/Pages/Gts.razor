@@ -11,6 +11,8 @@
 @inject StoredSaveService Saves
 @inject StorageGroupService Groups
 @inject PreferencesService Preferences
+@inject BankService BankStore
+@inject PokemonInfo Info
 
 <PageTitle>GTS</PageTitle>
 
@@ -226,22 +228,11 @@
                 }
                 else
                 {
-                    <div class="trade-candidates">
-                        @foreach (var candidate in candidates)
-                        {
-                            var c = candidate;
-                            <button type="button" class="trade-candidate @(given == c ? "selected" : "")" title="@(c.Problem ?? c.Origin)"
-                                    disabled="@(busy || c.Problem is not null)" @onclick="() => given = c">
-                                <img src="@c.Pokemon.SpriteUrl" alt="" loading="lazy" data-remplacement="images/pokemon/inconnu.png" />
-                                <span class="trade-candidate-name">@c.Pokemon.Name@(c.Pokemon.IsShiny ? " ✨" : "")</span>
-                                <span class="small text-muted">N.@c.Pokemon.Level @c.Pokemon.Gender · @c.Origin</span>
-                                @if (c.Problem is not null)
-                                {
-                                    <span class="small text-danger">Impossible</span>
-                                }
-                            </button>
-                        }
-                    </div>
+                    <PokemonPickerBar View="pick" @bind-Condensed="condensed" Changed="StateHasChanged" Origins="Origins"
+                                      Abilities="PokemonSearch.Abilities(candidates, c => c.Traits)" />
+                    <PokemonPickerGrid TItem="GtsCandidate" Items="candidates" View="pick" Traits="c => c.Traits" Arrival="c => c.Arrival"
+                                       OriginOf="OriginOf" Describe="Picker" IsSelected="c => given == c"
+                                       OnChoose="c => given = c" Disabled="busy" Condensed="condensed" LoadCard="CardOf" />
                 }
             </ChildContent>
         </Block>
@@ -336,6 +327,8 @@
     private GtsOfferView? accepting;
     private List<GtsCandidate>? candidates;
     private GtsCandidate? given;
+    private bool condensed; // Pokémon à donner en petites cases (réglage du compte, bouton « Condenser »)
+    private PickerView pick = new(); // recherche, pastilles, origine, tri, colonnes des Pokémon à donner (une vue par offre)
     private GtsPreview? preview;
     private TradeShow? show; // animation de l'échange : offre acceptée, ou Pokémon reçu récupéré
     private bool busy;
@@ -556,8 +549,38 @@
         given = null;
         mode = Mode.AcceptPick;
         candidates = null;
+        var preferences = await Preferences.SortsAsync(userId);
+        condensed = preferences.TradeCondensed;
+        pick = new(preferences.Collection); // le tri de « Ma collection » du compte
+        saves = await Saves.ListAsync(userId); // la liste « Origine »
+        groups = await Groups.ListAsync(userId);
         candidates = await GtsStore.CandidatesAsync(userId, offer.Id);
     }
+
+    /// <summary>Un Pokémon à donner dans la grille : son niveau, son sexe et d'où il vient (💾 : d'une sauvegarde stockée).</summary>
+    private static PickerPokemon Picker(GtsCandidate c) =>
+        new(c.Pokemon.SpriteUrl, c.Pokemon.Name, c.Pokemon.IsShiny, c.Pokemon.Level, $"N.{c.Pokemon.Level} {c.Pokemon.Gender} · {c.Origin}",
+            c.Origin, c.Problem, c.StoredSaveId is null ? null : "💾");
+
+    /// <summary>Choix de la liste « Origine », comme dans « Ma collection » : stockage interne, ses groupes, les sauvegardes.</summary>
+    private List<(string Key, string Label)> Origins =>
+    [
+        (PickerView.BankOrigin, StorageGroupService.DefaultName),
+        .. groups.Where(g => !g.IsDefault).Select(g => (g.Key, $"Groupe « {g.Name} »")),
+        .. saves.Select(s => (s.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), $"💾 {s.LabelAndFile}")),
+    ];
+
+    /// <summary>Origine d'un Pokémon à donner, valeur de la liste « Origine ».</summary>
+    private static string OriginOf(GtsCandidate c) => (c.StoredSaveId, c.StorageGroupId) switch
+    {
+        ({ } saveId, _) => saveId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        (null, { } groupId) => StorageGroupService.KeyOf(groupId),
+        _ => PickerView.BankOrigin,
+    };
+
+    /// <summary>Fiche d'un Pokémon à donner (double clic), relue dans « Ma collection » du joueur ; null s'il n'y est plus.</summary>
+    private async Task<PokemonView?> CardOf(GtsCandidate c) =>
+        await BankStore.GetAsync(userId, c.BankId) is { } entry ? BankService.Describe(Info, entry) : null;
 
     private async Task BackToCandidates()
     {

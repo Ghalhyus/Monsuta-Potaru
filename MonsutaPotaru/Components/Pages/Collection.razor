@@ -380,20 +380,8 @@ else
         return fromAddress is { } s && (compactMode || s.By != CollectionSortBy.Quantity) ? s : defaultSort;
     }
 
-    private bool Descending => SiteSorts.IsDescending(sort);
-
     /// <summary>Texte du bouton de sens : l'ordre affiché (cliquer l'inverse).</summary>
-    private string OrderLabel => (sort.By, Descending) switch
-    {
-        (CollectionSortBy.Arrival, true) => "↓ Récents d'abord",
-        (CollectionSortBy.Arrival, false) => "↑ Anciens d'abord",
-        (CollectionSortBy.Name, false) => "↑ A → Z",
-        (CollectionSortBy.Name, true) => "↓ Z → A",
-        (CollectionSortBy.Quantity, true) => "↓ Plus nombreux d'abord",
-        (CollectionSortBy.Quantity, false) => "↑ Moins nombreux d'abord",
-        (_, false) => "↑ Croissant",
-        (_, true) => "↓ Décroissant",
-    };
+    private string OrderLabel => SiteSorts.CollectionOrderLabel(sort);
 
     private async Task SortChanged(ChangeEventArgs e)
     {

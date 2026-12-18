@@ -933,9 +933,13 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
     position: relative; display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .4rem; color: inherit; text-align: center;
     border: 2px solid var(--bs-border-color); border-radius: .6rem; background: var(--bs-body-bg); cursor: pointer;
 }
-.trade-candidate:hover:not(:disabled) { border-color: var(--bs-primary); }
+.trade-candidate:hover:not([aria-disabled="true"]) { border-color: var(--bs-primary); }
 .trade-candidate.selected { border-color: var(--bs-primary); box-shadow: 0 0 0 .2rem rgba(var(--bs-primary-rgb), .25); }
-.trade-candidate:disabled { cursor: default; opacity: .7; }
+/* Pas « disabled » : un bouton disabled ne reçoit pas le double clic qui ouvre la fiche (Shared/PokemonPickerGrid.razor). */
+.trade-candidate[aria-disabled="true"] { cursor: default; opacity: .7; }
+/* Affichage condensé (interrupteur « Condenser ») : la barre et la grille de « Ma collection », avec leurs classes
+   (.collection-toolbar, .collection-compact, .collection, .collection-row : Shared/PokemonPickerBar.razor et
+   PokemonPickerGrid.razor). */
 .trade-candidate img, .trade-pokemon-sprite { width: 56px; height: 56px; object-fit: contain; image-rendering: pixelated; }
 /* Recherche de « Ma collection » au-dessus des Pokémon à choisir (échanges, équipe de combat). */
 .pokemon-picker-search { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; margin-bottom: .75rem; }

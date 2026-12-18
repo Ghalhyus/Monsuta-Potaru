@@ -89,7 +89,8 @@ migration `RibbonTrackers`), `Services/RibbonService.cs`, rubans comptés dans `
   envoyé par le navigateur est revérifié (Pokémon du compte).
 - **Ajout** : choix dans toute la collection avec `Shared/CollectionPicker.razor` (comme le dépôt GTS : recherche, origine,
   tri, colonnes, pastilles de « Ma collection », rien dans l'adresse) ; œufs, Pokémon sans empreinte et déjà suivis grisés
-  avec leur raison (`RibbonService.UnavailableAsync`, mêmes messages que `AddAsync`, qui revérifie).
+  avec leur raison (`RibbonService.UnavailableAsync`, mêmes messages que `AddAsync`, qui revérifie). Double clic : la
+  fiche du Pokémon, comme dans « Ma collection ».
 - Chaque lecture reprend l'état du Pokémon dans le compte (le plus récent s'il y en a plusieurs) ; **parti** du compte, le
   suivi garde son dernier état connu (octets et affichage) et se remet à jour s'il revient. Arrêter le suivi ne touche pas
   au Pokémon.

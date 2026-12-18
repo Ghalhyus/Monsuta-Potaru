@@ -390,16 +390,16 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         // arrivée décroissante, combat hybride en taille normale, étapes en liste, cases décochées
         var (_, before) = await Submit(browser, "/Account/Manage/Preferences", "preferences", new Dictionary<string, string> { ["Action"] = "reset" });
         var start = Parser.ParseDocument(before);
-        Assert.Equal(["Préférences", "Ma collection", "Inventaire", "Living dex", "Rubans", "Complétion", "Combat", "Échecs", "Son"],
+        Assert.Equal(["Préférences", "Ma collection", "Inventaire", "Living dex", "Rubans", "Complétion", "Échanges", "Combat", "Échecs", "Son"],
             start.QuerySelectorAll("h2.block-title").Select(h => h.TextContent.Trim()));
-        Assert.Equal(["Tri par défaut", "Tri par défaut", "Tri par défaut", "Affichage", "Tri par défaut", "Tris par défaut", "Affichage", "Écrans", "Affichage", "Volume"],
+        Assert.Equal(["Tri par défaut", "Tri par défaut", "Tri par défaut", "Affichage", "Tri par défaut", "Tris par défaut", "Affichage", "Affichage", "Écrans", "Affichage", "Volume"],
             start.QuerySelectorAll("legend").Select(l => l.FirstChild!.TextContent.Trim())); // le titre, sans son « ? »
         // Chaque réglage a son aide dans un « ? » (plus de texte sous les champs) ; l'inventaire, sur sa partie
         Assert.Empty(start.QuerySelectorAll(".form-text"));
         Assert.Contains("Un tri pour chaque onglet.", start.QuerySelectorAll("legend")[1].QuerySelector(".help-tip-bubble")!.TextContent);
         Assert.Contains("Les œufs restent toujours à la fin.",
             start.QuerySelector("label[for=tri-collection]")!.ParentElement!.QuerySelector(".help-tip-bubble")!.TextContent);
-        Assert.Equal(6, start.QuerySelectorAll(".form-check details.help-tip").Length); // les six cases à cocher
+        Assert.Equal(7, start.QuerySelectorAll(".form-check details.help-tip").Length); // les sept cases à cocher
         Assert.Single(start.QuerySelectorAll("form[method=post] button[value=save]"));
         Assert.Equal("arrivee", start.QuerySelector("select[name=tri-collection] option[selected]")?.GetAttribute("value"));
         Assert.Equal("desc", start.QuerySelector("select[name=ordre-collection] option[selected]")?.GetAttribute("value")); // les plus récents d'abord
@@ -407,11 +407,12 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal("liste", start.QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
         Assert.Equal("Désactiver les animations", start.QuerySelector("label[for=echecs-repos]")?.TextContent);
         Assert.Equal("Contraste élevé", start.QuerySelector("label[for=echecs-contraste]")?.TextContent);
+        Assert.Equal("Affichage condensé", start.QuerySelector("label[for=echanges-condenses]")?.TextContent);
         // Son : curseur à 50 % (le pourcentage à côté), son en marche
         Assert.Equal("50", start.QuerySelector("input[type=range][name=volume]")?.GetAttribute("value"));
         Assert.Equal("50 %", start.QuerySelector("output#son-volume-valeur")?.TextContent);
         Assert.Contains("bouton du son", start.QuerySelector("label[for=son-volume]")!.ParentElement!.QuerySelector(".help-tip-bubble")!.TextContent);
-        foreach (var box in new[] { "agrandi", "compact-livingdex", "compact-completion", "figes", "contraste", "son-coupe" })
+        foreach (var box in new[] { "agrandi", "compact-livingdex", "compact-completion", "echanges-condenses", "figes", "contraste", "son-coupe" })
             Assert.False(start.QuerySelector($"input[name={box}]")?.HasAttribute("checked") ?? true, box);
 
         // Tout enregistré d'un coup (une valeur trafiquée donne le réglage d'origine), puis affiché
@@ -435,6 +436,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             ["completionVue"] = "grille",
             ["compact-livingdex"] = "oui",
             ["compact-completion"] = "oui",
+            ["echanges-condenses"] = "oui",
             ["figes"] = "oui",
             ["contraste"] = "oui",
             ["volume"] = "35",
@@ -455,7 +457,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal("completion", saved.QuerySelector("select[name=tri-rubans] option[selected]")?.GetAttribute("value"));
         Assert.Equal("cote", saved.QuerySelector("select[name=combat] option[selected]")?.GetAttribute("value"));
         Assert.Equal("grille", saved.QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
-        foreach (var box in new[] { "agrandi", "compact-livingdex", "compact-completion", "figes", "contraste", "son-coupe" })
+        foreach (var box in new[] { "agrandi", "compact-livingdex", "compact-completion", "echanges-condenses", "figes", "contraste", "son-coupe" })
             Assert.True(saved.QuerySelector($"input[name={box}]")?.HasAttribute("checked"), box);
         Assert.Equal("35", saved.QuerySelector("input[name=volume]")?.GetAttribute("value"));
         Assert.Equal("35 %", saved.QuerySelector("output#son-volume-valeur")?.TextContent);
@@ -471,6 +473,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             ["compact-livingdex"] = "oui",
             ["agrandi"] = "",
             ["compact-completion"] = "",
+            ["echanges-condenses"] = "",
             ["figes"] = "",
             ["contraste"] = "",
             ["volume"] = "250",
@@ -482,13 +485,13 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal("hybride", partly.QuerySelector("select[name=combat] option[selected]")?.GetAttribute("value"));
         Assert.Equal("liste", partly.QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
         Assert.True(partly.QuerySelector("input[name=compact-livingdex]")?.HasAttribute("checked"));
-        foreach (var box in new[] { "agrandi", "compact-completion", "figes", "contraste", "son-coupe" })
+        foreach (var box in new[] { "agrandi", "compact-completion", "echanges-condenses", "figes", "contraste", "son-coupe" })
             Assert.False(partly.QuerySelector($"input[name={box}]")?.HasAttribute("checked") ?? true, box);
 
         // « Revenir aux réglages d'origine » remet tout, cases comprises
         await Submit(browser, "/Account/Manage/Preferences", "preferences", new Dictionary<string, string>
         {
-            ["Action"] = "save", ["combat"] = "empile", ["completionVue"] = "grille", ["figes"] = "oui", ["contraste"] = "oui",
+            ["Action"] = "save", ["combat"] = "empile", ["completionVue"] = "grille", ["echanges-condenses"] = "oui", ["figes"] = "oui", ["contraste"] = "oui",
             ["volume"] = "80", ["son-coupe"] = "oui",
         });
         var (_, reset) = await Submit(browser, "/Account/Manage/Preferences", "preferences", new Dictionary<string, string> { ["Action"] = "reset" });
@@ -500,7 +503,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal("asc", original.QuerySelector("select[name=ordre-completion-lieux] option[selected]")?.GetAttribute("value"));
         Assert.Equal("hybride", original.QuerySelector("select[name=combat] option[selected]")?.GetAttribute("value"));
         Assert.Equal("liste", original.QuerySelector("select[name=completionVue] option[selected]")?.GetAttribute("value"));
-        foreach (var box in new[] { "agrandi", "compact-livingdex", "compact-completion", "figes", "contraste", "son-coupe" })
+        foreach (var box in new[] { "agrandi", "compact-livingdex", "compact-completion", "echanges-condenses", "figes", "contraste", "son-coupe" })
             Assert.False(original.QuerySelector($"input[name={box}]")?.HasAttribute("checked") ?? true, box);
         Assert.Equal("50", original.QuerySelector("input[name=volume]")?.GetAttribute("value"));
 

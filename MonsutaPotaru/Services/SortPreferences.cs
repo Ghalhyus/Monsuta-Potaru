@@ -166,6 +166,22 @@ public static class SiteSorts
     public static bool IsDescending(CollectionSort sort) => DescendingByDefault(sort.By) != sort.Reversed;
 
     /// <summary>
+    /// Texte du bouton de sens d'un tri de « Ma collection » (et des grilles qui la reprennent) : l'ordre affiché, qu'un clic
+    /// inverse.
+    /// </summary>
+    public static string CollectionOrderLabel(CollectionSort sort) => (sort.By, IsDescending(sort)) switch
+    {
+        (CollectionSortBy.Arrival, true) => "↓ Récents d'abord",
+        (CollectionSortBy.Arrival, false) => "↑ Anciens d'abord",
+        (CollectionSortBy.Name, false) => "↑ A → Z",
+        (CollectionSortBy.Name, true) => "↓ Z → A",
+        (CollectionSortBy.Quantity, true) => "↓ Plus nombreux d'abord",
+        (CollectionSortBy.Quantity, false) => "↑ Moins nombreux d'abord",
+        (_, false) => "↑ Croissant",
+        (_, true) => "↓ Décroissant",
+    };
+
+    /// <summary>
     /// Tri de la collection lu dans l'adresse (sens par défaut du critère, sauf « ordre » contraire) ; null si elle n'en dit
     /// rien. La quantité n'est reconnue qu'avec <paramref name="compact"/> (sinon, comme une valeur inconnue : l'arrivée).
     /// </summary>
@@ -236,8 +252,8 @@ public static class SiteSorts
 /// (<see cref="Battle"/>) et son mode agrandi (<see cref="BattleEnlarged"/>), et l'affichage des étapes d'une complétion
 /// (<see cref="CompletionView"/>), et les Pokémon au repos des échecs (<see cref="ChessIdle"/>) et leur contraste élevé
 /// (<see cref="ChessContrast"/>), et le mode compact des vues générales des living dex (<see cref="LivingDexCompact"/>) et
-/// des complétions (<see cref="CompletionCompact"/>), et le son du site (<see cref="SoundVolume"/>, <see cref="SoundMuted"/>). Rangés en JSON dans <see cref="ApplicationUser.SortPreferences"/>, avec les noms de l'adresse :
-/// <c>{"inventaire":{"ct":{"tri":"nom"}},"collection":{"tri":"nom","ordre":"desc"},"completionLieux":{"tri":"completion"},"rubans":{"tri":"completion"},"combat":"cote","combatAgrandi":true,"completionVue":"grille","echecsRepos":false,"echecsContraste":true,"livingdexCompact":true,"completionCompact":true,"sonVolume":80,"sonCoupe":true}</c>.
+/// des complétions (<see cref="CompletionCompact"/>), et la grille condensée des échanges (<see cref="TradeCondensed"/>), et le son du site (<see cref="SoundVolume"/>, <see cref="SoundMuted"/>). Rangés en JSON dans <see cref="ApplicationUser.SortPreferences"/>, avec les noms de l'adresse :
+/// <c>{"inventaire":{"ct":{"tri":"nom"}},"collection":{"tri":"nom","ordre":"desc"},"completionLieux":{"tri":"completion"},"rubans":{"tri":"completion"},"combat":"cote","combatAgrandi":true,"completionVue":"grille","echecsRepos":false,"echecsContraste":true,"livingdexCompact":true,"completionCompact":true,"echangesCondenses":true,"sonVolume":80,"sonCoupe":true}</c>.
 /// </summary>
 public sealed record SortPreferences
 {
@@ -279,6 +295,12 @@ public sealed record SortPreferences
     /// <summary>Vue générale des complétions en mode compact : cartes sans le nom du fichier ni le détail des sections.</summary>
     public bool CompletionCompact { get; init; }
 
+    /// <summary>
+    /// Pokémon à choisir d'un échange (entre amis, public, interne, GTS) en petites cases, comme dans « Ma collection » :
+    /// interrupteur « Condenser » de la page, ou « Préférences ».
+    /// </summary>
+    public bool TradeCondensed { get; init; }
+
     /// <summary>Volume par défaut des sons du site (cris, musiques), en pour cent : celui d'avant le réglage.</summary>
     public const int DefaultSoundVolume = 50;
 
@@ -317,6 +339,7 @@ public sealed record SortPreferences
         public bool? EchecsContraste { get; set; }
         public bool? LivingdexCompact { get; set; }
         public bool? CompletionCompact { get; set; }
+        public bool? EchangesCondenses { get; set; }
         public int? SonVolume { get; set; }
         public bool? SonCoupe { get; set; }
     }
@@ -349,13 +372,14 @@ public sealed record SortPreferences
             EchecsContraste = ChessContrast ? true : null,
             LivingdexCompact = LivingDexCompact ? true : null,
             CompletionCompact = CompletionCompact ? true : null,
+            EchangesCondenses = TradeCondensed ? true : null,
             SonVolume = SoundVolume == DefaultSoundVolume ? null : SoundVolume,
             SonCoupe = SoundMuted ? true : null,
         };
         return stored.Inventaire is null && stored.Collection is null && stored.Livingdex is null && stored.Completion is null
             && stored.CompletionLieux is null && stored.Rubans is null && stored.Combat is null && stored.CombatAgrandi is null && stored.CompletionVue is null
             && stored.EchecsRepos is null && stored.EchecsContraste is null && stored.LivingdexCompact is null
-            && stored.CompletionCompact is null && stored.SonVolume is null && stored.SonCoupe is null
+            && stored.CompletionCompact is null && stored.EchangesCondenses is null && stored.SonVolume is null && stored.SonCoupe is null
             ? null
             : JsonSerializer.Serialize(stored, Json);
     }
@@ -396,6 +420,7 @@ public sealed record SortPreferences
             ChessContrast = stored.EchecsContraste == true,
             LivingDexCompact = stored.LivingdexCompact == true,
             CompletionCompact = stored.CompletionCompact == true,
+            TradeCondensed = stored.EchangesCondenses == true,
             SoundVolume = stored.SonVolume is { } volume && IsSoundVolume(volume) ? volume : DefaultSoundVolume,
             SoundMuted = stored.SonCoupe == true,
         };
@@ -405,7 +430,7 @@ public sealed record SortPreferences
 /// <summary>
 /// Lecture et enregistrement des préférences d'un compte : les tris par défaut, la disposition des écrans d'un combat,
 /// l'affichage des étapes d'une complétion, les Pokémon au repos des échecs et leur contraste élevé, le mode compact des
-/// vues générales des living dex et des complétions, le son du site.
+/// vues générales des living dex et des complétions, la grille condensée des échanges, le son du site.
 /// </summary>
 public sealed class PreferencesService(IDbContextFactory<ApplicationDbContext> dbFactory)
 {
@@ -479,6 +504,15 @@ public sealed class PreferencesService(IDbContextFactory<ApplicationDbContext> d
         if (!result.Ok)
             return result;
         return new(true, compact ? "Complétions en mode compact." : "Complétions en affichage complet.");
+    }
+
+    /// <summary>Pokémon à choisir d'un échange en petites cases (interrupteur « Condenser » de la page) ; le reste ne change pas.</summary>
+    public async Task<AccountResult> SetTradeCondensedAsync(string userId, bool condensed)
+    {
+        var result = await SetSortsAsync(userId, await SortsAsync(userId) with { TradeCondensed = condensed });
+        if (!result.Ok)
+            return result;
+        return new(true, condensed ? "Échanges en affichage condensé." : "Échanges en affichage détaillé.");
     }
 
     /// <summary>

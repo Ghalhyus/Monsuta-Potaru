@@ -48,7 +48,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Data/GtsPokemon.cs` | Table des Pokémon de la GTS : offres en ligne et boîte de réception (`GtsStatus`) |
 | `MonsutaPotaru/Data/GtsWish.cs` | Pokémon demandés par une offre de la GTS : un à trois, équivalents, chacun avec ses critères |
 | `MonsutaPotaru/Components/Pages/Gts.razor` | « Multijoueurs » → « GTS » (`/gts`) : boîte de réception, mes offres, recherche, dépôt en deux étapes, échange (choix, confirmation) |
-| `MonsutaPotaru/Components/Shared/CollectionPicker.razor` | Choix d'un Pokémon dans toute « Ma collection » (recherche, origine, tri, pastilles, colonnes au curseur ; grisés), par tranches : dépôt GTS, ajout d'un suivi de rubans |
+| `MonsutaPotaru/Components/Shared/CollectionPicker.razor` | Choix d'un Pokémon dans toute « Ma collection » (recherche, origine, tri, pastilles, colonnes au curseur ; grisés ; fiche au double clic), par tranches : dépôt GTS, ajout d'un suivi de rubans |
 | `showdown/` | Simulateur des combats : `package.json` (`@pkmn/sim`, version fixée), `combat.js` (pont : Pokémon par numéros, PP Plus, choix seulement ; ajoute à la requête les PP, PV maximum et types de chaque Pokémon de l'équipe) |
 | `MonsutaPotaru/Components/Pages/Battles.razor` | « Multijoueurs » → « Combat » (`/combats`) : demandes, ami et sauvegardes, choix de l'équipe, combat en direct (deux écrans façon 4e génération, empilés, côte à côte ou hybride), fiche d'un Pokémon de l'équipe, « Recommencer » sur l'écran de fin |
 | `MonsutaPotaru/Services/Battle/BattleSheet.cs` | Fiche d'un Pokémon de l'équipe pendant un combat, lue dans la requête : résumé, capacités, détail d'une capacité |
@@ -86,6 +86,11 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Shared/ParkMoods.razor` | Fenêtre « Humeurs » du parc : ses Pokémon en trois groupes (heureux, neutres, malheureux, selon l'habitat), avec la raison ; un clic ouvre la fiche |
 | `MonsutaPotaru/Components/Shared/PokemonCard.razor` | Fiche détaillée d'un Pokémon (fenêtre de « Ma collection », « Transfert », parc, living dex, rubans), en onglets Générale / Statistiques / Rubans ; un œuf n'y montre que le dresseur et le jeu d'origine |
 | `MonsutaPotaru/Components/Shared/PokemonPickerSearch.razor` | Recherche et pastilles de « Ma collection » au-dessus des Pokémon à choisir (échanges, équipe de combat) |
+| `MonsutaPotaru/Components/Shared/PokemonPickerGrid.razor` | Grille des Pokémon à choisir d'un échange ou de la GTS : grandes cases ou vue de « Ma collection », fiche au double clic |
+| `MonsutaPotaru/Components/Shared/PokemonPickerBar.razor` | Barre de cette grille : recherche et pastilles, ou barre de « Ma collection » (origine, tri, colonnes ; « Condenser » à la place du mode compact) |
+| `MonsutaPotaru/Components/Shared/PickerView.cs` | Réglages de cette vue, partagés par la barre et la grille, gardés par la page |
+| `MonsutaPotaru/Components/Shared/PickerPokemon.cs` | Ce que cette grille montre d'un Pokémon (image, nom, niveau, détail, raison du refus) |
+| `MonsutaPotaru/Components/Shared/CondenseButton.razor` | Interrupteur « Condenser » de cette grille, enregistré dans les préférences du compte |
 | `MonsutaPotaru/Components/Pages/Statistics.razor` | Statistiques du joueur (menu du pseudo, ou profil d'un joueur) : onglets Générale (argent), Défis (living dex, rubans, complétion), Multijoueurs (échanges, combats), Mini-jeux (général, échecs, cache-cache) |
 | `MonsutaPotaru/Components/Shared/ChessTeamList.razor` | Les six Pokémon d'une équipe d'échecs (image, nom, type, pièce ; chromatiques pour les noirs d'une partie à même équipe) : choix des équipes, fenêtre « Pièces », équipe favorite des statistiques |
 | `MonsutaPotaru/Components/Shared/ChessMarkCell.razor` | Case d'une table de type des échecs (×2, ✓, ✗, phrase au survol ; multiplicateur et « sans effet » en plus pour l'administration) : fenêtre « Table de type des pièces », onglet « Échecs » de l'administration |
@@ -240,6 +245,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Shared/ItemSprite.razor` | Image d'un objet ; celle de l'objet inconnu quand le site n'en a pas |
 | `MonsutaPotaru/Services/PokemonCriteria.cs` | Filtres de « Ma collection » : valeurs choisies, requête en base, lecture et écriture dans l'adresse |
 | `MonsutaPotaru/Services/PokemonFilterTraits.cs` | Caractéristiques des filtres d'un Pokémon lu dans une sauvegarde, recherche et filtres en mémoire (`PokemonSearch`) pour les Pokémon à choisir |
+| `MonsutaPotaru/Services/PickerArrangement.cs` | Tri de « Ma collection » appliqué en mémoire aux Pokémon à choisir d'un échange ou de la GTS |
 | `MonsutaPotaru/Services/PokemonTraits.cs` | Caractéristiques d'un Pokémon enregistrées pour ces filtres (types récents, nature, talent, IV, forme, Méga) |
 | `MonsutaPotaru/Services/PokemonCries.cs` | Cri d'un Pokémon (`images/cris/`, hors Git) : forme montrée sinon espèce, aucun pour un œuf ; service singleton lu au démarrage |
 | `MonsutaPotaru/Services/ParkTileTokens.cs` | Jeton du jour des planches du parc (Data Protection, signé une fois par jour, celui de la veille accepté) ; reconnaît une planche demandée (`IsTile`), contrôle de `Program.cs` (404 sans jeton) |

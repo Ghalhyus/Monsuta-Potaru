@@ -8,6 +8,7 @@
 @inject TradeHub Hub
 @inject TradeService TradeStore
 @inject FriendService FriendStore
+@inject PreferencesService Preferences
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
@@ -128,24 +129,13 @@
                     }
                     else
                     {
-                        <PokemonPickerSearch @bind-Search="search" @bind-Criteria="criteria" Abilities="PokemonSearch.Abilities(theirs, c => c.Traits)" />
-                        var shown = PokemonSearch.Filter(theirs, search, criteria, c => c.Traits);
-                        @if (shown.Count == 0)
-                        {
-                            <p class="text-muted small">Aucun Pokémon ne correspond.</p>
-                        }
-                        <div class="trade-candidates">
-                            @foreach (var candidate in shown)
-                            {
-                                var c = candidate;
-                                <button type="button" class="trade-candidate @(wants?.Slot == c.Slot ? "selected" : "")" title="@c.Location"
-                                        @onclick="() => Choose(c)" disabled="@(busy || s.Confirmed(userId))">
-                                    <TradeSprite Url="@c.SpriteUrl" />
-                                    <span class="trade-candidate-name">@c.Name@(c.IsShiny ? " ✨" : "")</span>
-                                    <span class="small text-muted">@(c.IsEgg ? "Œuf" : $"N.{c.Level}") · @c.Location</span>
-                                </button>
-                            }
-                        </div>
+                        <PokemonPickerBar View="pick" @bind-Condensed="condensed" Changed="StateHasChanged"
+                                          Abilities="PokemonSearch.Abilities(theirs, c => c.Traits)" />
+                        @* Pokémon de l'autre joueur : sa fiche sans l'ID du dresseur, comme dans sa collection. *@
+                        <PokemonPickerGrid TItem="TradeCandidate" Items="theirs" View="pick" Traits="c => c.Traits"
+                                           Describe="PickerPokemon.Of" IsSelected="c => wants?.Slot == c.Slot"
+                                           OnChoose="Choose" Disabled="@(busy || s.Confirmed(userId))" Condensed="condensed"
+                                           LoadCard="c => TheirCard(s, c)" HideTrainerId="true" />
                     }
                     break;
 
@@ -296,8 +286,8 @@ else
     private TradeStage? shownStage; // pour recharger les Pokémon de l'autre à chaque retour au choix
     private Guid? closedShow; // échange dont l'animation est déjà fermée
     private List<TradeCandidate>? theirs;
-    private string search = ""; // recherche et pastilles de « Ma collection » sur ses Pokémon, gardées le temps de la page
-    private PokemonCriteria criteria = PokemonCriteria.None;
+    private PickerView pick = new(); // recherche, pastilles, tri, colonnes de « Ma collection » sur ses Pokémon, gardés le temps de la page
+    private bool condensed; // Pokémon à choisir en petites cases (réglage du compte, bouton « Condenser »)
     private List<FriendEntry>? friends;
     private string friendId = "";
     private List<TradeSavePair>? pairs;
@@ -324,6 +314,9 @@ else
             await Join(active);
         else if (Hub.PendingJoin(userId) is { } pending) // ou pendant une demande pour rejoindre un échange public
             Follow(pending);
+        var preferences = await Preferences.SortsAsync(userId);
+        condensed = preferences.TradeCondensed;
+        pick = new(preferences.Collection); // le tri de « Ma collection » du compte
         friends = (await FriendStore.ListAsync(userId)).Friends.Where(f => !f.Suspended).ToList(); // pas les comptes suspendus
         await LoadMySaves();
     }
@@ -486,10 +479,21 @@ else
         }
     }
 
+    /// <summary>
+    /// Le Pokémon voulu. Celui déjà choisi ne repart pas au hub : le double clic qui ouvre sa fiche annulerait sinon la
+    /// validation de l'autre joueur.
+    /// </summary>
     private void Choose(TradeCandidate wanted)
     {
-        if (session is not null)
+        if (session is not null && session.Wants(userId) != wanted)
             Hub.Choose(session, userId, wanted);
+    }
+
+    /// <summary>Fiche d'un Pokémon de l'autre joueur (double clic), relue dans sa sauvegarde.</summary>
+    private Task<PokemonView?> TheirCard(TradeSession s, TradeCandidate candidate)
+    {
+        var other = s.Other(userId);
+        return TradeStore.CardAsync(other.UserId, other.SaveId, userId, s.Me(userId).SaveId, candidate);
     }
 
     /// <summary>

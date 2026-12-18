@@ -200,7 +200,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
 ## Préférences : la page, regroupée par page du site (2026-12-04)
 - Page `Manage/Preferences.razor` (« Préférences », après Thèmes) : un bloc « Préférences » (aide, message), puis **un
   bloc par page du site**, **un par ligne** dans l'ordre du menu : Ma collection, Inventaire, Living dex, Rubans,
-  Complétion, Combat, Échecs. Pas de colonnes (choix de l'utilisateur : deux colonnes empilées « en briques » coupaient
+  Complétion, Échanges (affichage condensé des Pokémon à choisir, voir `multijoueurs.md`), Combat, Échecs. Pas de colonnes (choix de l'utilisateur : deux colonnes empilées « en briques » coupaient
   le texte des listes). Dans chaque bloc, une partie par sorte de réglages (`fieldset.preferences-part`, `legend.h6` :
   « Tri par défaut », « Tris par défaut », « Affichage », « Écrans »). Une ligne de réglage (`.preferences-row`,
   `app.css`) : libellé de largeur fixe (13rem), listes à la largeur de leur texte (`width: auto`, jamais coupé) ; sur un
@@ -388,7 +388,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   ses tris dans le navigateur ; un tri changé dans un onglet est gardé pendant la visite.
 - Chez un autre joueur, ce sont les tris **du visiteur** ; ceux du propriétaire ne sont jamais lus.
 - Formulaire et adresse lus par les mêmes fonctions (`SiteSorts.*FromQuery`) : une valeur inconnue donne le tri d'origine.
-- **La page est regroupée par page du site** (Ma collection, Inventaire, Living dex, Rubans, Complétion, Combat,
+- **La page est regroupée par page du site** (Ma collection, Inventaire, Living dex, Rubans, Complétion, Échanges, Combat,
   Échecs, puis Son), chacune avec ses sortes de réglages dessous (« Tri par défaut », « Affichage »…). **Un seul formulaire** :
   « Enregistrer » écrit tout, « Revenir aux réglages d'origine » remet tout (cases comprises).
 - La même page et la même colonne gardent la **disposition des écrans d'un combat** (`"combat":"empile"` ou `"cote"` ;
@@ -399,7 +399,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   boucliers), aussi choisis par les cases de la page d'une partie (voir « Échecs »). Et du **mode compact** des vues
   générales des living dex (`"livingdexCompact":true`) et des complétions (`"completionCompact":true`), aussi choisi par
   l'interrupteur de chacune de ces pages, enregistré dans le compte qui regarde (voir « Living dex » et « Complétion »).
-  Et du **son du site** (`"sonVolume":20`, `"sonCoupe":true` ; absents : 50 %, en marche), aussi réglé par le bouton du
+  Et de l'**affichage condensé des Pokémon à choisir d'un échange** (`"echangesCondenses":true`, la vue de « Ma
+  collection » ; absent : grandes cases ; son tri de départ est celui de « Ma collection »), aussi choisi par l'interrupteur « Condenser » des échanges et de la GTS (voir « Multijoueurs », « Grille des Pokémon
+  à choisir »). Et du **son du site** (`"sonVolume":20`, `"sonCoupe":true` ; absents : 50 %, en marche), aussi réglé par le bouton du
   son à côté du titre des pages qui en jouent (voir « Images des Pokémon », réglage du son).
 
 ## Thèmes : règles en bref

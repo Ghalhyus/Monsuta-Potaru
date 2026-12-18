@@ -84,6 +84,104 @@ public sealed class TradesPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task Grid_Condensed_SavedInTheAccount_AndTheFriendsCardWithoutTrainerId()
+    {
+        var (sacha, ondine) = await Requested();
+        await ondine.Click("Accepter");
+        sacha.WaitForText("Pokémon de ondine que ta sauvegarde peut recevoir");
+        Assert.Equal(2, sacha.FindAll(".trade-candidate").Count); // grandes cases par défaut
+        Assert.False(sacha.Find("#picker-condense").HasAttribute("checked"));
+
+        // « Condenser » : la vue de « Ma collection » (nom et place dans la bulle), gardé dans le compte
+        await sacha.ChangeOn("#picker-condense", true);
+        Assert.Empty(sacha.FindAll(".trade-candidate"));
+        var slots = sacha.FindAll(".picker-collection .slot");
+        Assert.Equal(["Pikachu · N.5 · Boîte 1, case 1", "Salamèche · N.12 · Boîte 1, case 2"], slots.Select(s => s.GetAttribute("title")));
+        Assert.Equal(["N.5", "N.12"], slots.Select(s => s.QuerySelector(".lvl")!.TextContent));
+        Assert.True(sacha.Find("#picker-condense").HasAttribute("checked"));
+        var preferences = Services.GetRequiredService<PreferencesService>();
+        Assert.True((await preferences.SortsAsync("sacha")).TradeCondensed);
+        Assert.False((await preferences.SortsAsync("ondine")).TradeCondensed);
+
+        // Un clic choisit le Pokémon, encadré comme dans « Ma collection »
+        await sacha.ClickOn(".picker-collection .slot", 1);
+        sacha.WaitForAssertion(() => Assert.Contains("Salamèche", sacha.Find(".picker-collection .slot.selected").GetAttribute("title")));
+        ondine.WaitForAssertion(() => Assert.DoesNotContain("n'a pas encore choisi", ondine.Text()));
+
+        // Double clic : la fiche du Pokémon d'Ondine, comme dans sa collection (sans l'ID de son dresseur)
+        await sacha.DoubleClickOn(".picker-collection .slot", 0);
+        var dialog = sacha.Find(".collection-dialog");
+        Assert.Contains("Pikachu", dialog.TextContent);
+        Assert.Contains("Ludo", dialog.TextContent); // son dresseur d'origine
+        Assert.DoesNotContain("12345", dialog.TextContent);
+        await sacha.InvokeAsync(() => dialog.QuerySelector("button.btn-secondary")!.ClickAsync(new()));
+        Assert.Empty(sacha.FindAll(".collection-dialog"));
+
+        // Rouverte, la page reprend l'affichage condensé ; « Condenser » de nouveau : les grandes cases
+        await sacha.ChangeOn("#picker-condense", false);
+        Assert.Equal(2, sacha.FindAll(".trade-candidate").Count);
+        Assert.False((await preferences.SortsAsync("sacha")).TradeCondensed);
+        await DisposeComponentsAsync();
+    }
+
+    [Fact]
+    public async Task DoubleClick_OnTheChosenPokemon_KeepsTheOtherPlayersValidation()
+    {
+        var (sacha, ondine) = await Requested();
+        await ondine.Click("Accepter");
+        sacha.WaitForText("Pokémon de ondine que ta sauvegarde peut recevoir");
+        await sacha.ClickOn(".trade-candidate");
+        await ondine.ClickOn(".trade-candidate");
+        ondine.WaitForText("Valider l'échange");
+        await ondine.Click("Valider l'échange");
+        sacha.WaitForText("ondine a validé.");
+
+        // Sacha double-clique sur le Pokémon qu'il a choisi pour revoir sa fiche : la validation d'Ondine tient
+        await sacha.DoubleClickOn(".trade-candidate");
+        await sacha.ClickOn(".trade-candidate");
+        Assert.Contains("Pikachu", sacha.Find(".collection-dialog").TextContent);
+        Assert.Contains("ondine a validé.", sacha.Text());
+        Assert.Contains("✓ Validé", ondine.Text());
+
+        await DisposeComponentsAsync();
+    }
+
+    [Fact]
+    public async Task AfterValidating_TheCardsStillOpen_ButTheChoiceStays()
+    {
+        var (sacha, ondine) = await Requested();
+        await ondine.Click("Accepter");
+        sacha.WaitForText("Pokémon de ondine que ta sauvegarde peut recevoir");
+        await ondine.ClickOn(".trade-candidate");
+        await sacha.ClickOn(".trade-candidate", 0);
+        sacha.WaitForText("Valider l'échange");
+        await sacha.Click("Valider l'échange");
+        ondine.WaitForText("sacha a validé.");
+
+        // Salamèche double-cliqué : sa fiche s'ouvre, mais Sacha veut toujours Pikachu et sa validation tient
+        Assert.Equal("true", sacha.FindAll(".trade-candidate")[1].GetAttribute("aria-disabled"));
+        await sacha.DoubleClickOn(".trade-candidate", 1);
+        await sacha.ClickOn(".trade-candidate", 1);
+        Assert.Contains("Salamèche", sacha.Find(".collection-dialog").TextContent);
+        Assert.Contains("Pikachu", sacha.Find(".trade-candidate.selected").TextContent);
+        Assert.Contains("sacha a validé.", ondine.Text());
+        await DisposeComponentsAsync();
+    }
+
+    [Fact]
+    public async Task Grid_CondensedFromTheStart_WhenTheAccountChoseIt()
+    {
+        SetSorts("sacha", new SortPreferences { TradeCondensed = true });
+        var (sacha, ondine) = await Requested();
+        await ondine.Click("Accepter");
+        sacha.WaitForText("Pokémon de ondine que ta sauvegarde peut recevoir");
+        Assert.Equal(2, sacha.FindAll(".picker-collection .slot").Count);
+        ondine.WaitForText("Pokémon de sacha que ta sauvegarde peut recevoir");
+        Assert.Equal(2, ondine.FindAll(".trade-candidate").Count); // le réglage de Sacha seulement
+        await DisposeComponentsAsync();
+    }
+
+    [Fact]
     public async Task SearchAndChips_FilterTheFriendsPokemon()
     {
         var (sacha, ondine) = await Requested();

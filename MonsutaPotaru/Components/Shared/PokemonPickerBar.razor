@@ -1,0 +1,156 @@
+@using MonsutaPotaru.Services
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@* Barre au-dessus des Pokémon à choisir d'un échange ou de la GTS (PokemonPickerGrid). En grandes cases : la recherche et
+   les pastilles (PokemonPickerSearch), puis « Condenser ». Condensée : la barre de « Ma collection » (mêmes classes, même
+   allure) : recherche, origine (GTS seulement : Origins), tri et sens, « Condenser » à la place de « Mode compact » (choix
+   de l'utilisateur : pas de dossiers ici), colonnes, pastilles. Les réglages vont
+   dans View (PickerView, gardé par la page) ; Changed fait redessiner la page et sa grille. Rien dans l'adresse. *@
+@if (Condensed)
+{
+    <div class="collection-toolbar picker-toolbar">
+        <input class="form-control form-control-sm" placeholder="Rechercher (espèce ou surnom)…" aria-label="Rechercher un Pokémon"
+               value="@View.Search" @oninput="SearchChanged" />
+        @if (Origins is not null)
+        {
+            <select class="form-select form-select-sm collection-filter" aria-label="Origine des Pokémon" value="@View.Origin" @onchange="OriginChanged">
+                <option value="">Tout</option>
+                @foreach (var (key, label) in Origins)
+                {
+                    <option value="@key">@label</option>
+                }
+            </select>
+        }
+        <div class="collection-sort">
+            <select class="form-select form-select-sm" aria-label="Trier par" value="@SortChoices.First(c => c.By == View.Sort.By).Slug" @onchange="SortChanged">
+                @foreach (var choice in SortChoices)
+                {
+                    <option value="@choice.Slug">Tri : @choice.Label</option>
+                }
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" title="Inverser l'ordre" @onclick="ReverseSort">
+                @SiteSorts.CollectionOrderLabel(View.Sort)
+            </button>
+        </div>
+        <CondenseButton Value="Condensed" ValueChanged="CondensedChanged" />
+        <label class="collection-columns small">
+            Colonnes
+            <input type="range" class="form-range" min="@GridColumns.Min" max="@GridColumns.Max" value="@View.ShownColumns" @oninput="ColumnsChanged" />
+            <span class="fw-semibold">@View.ShownColumns</span>
+        </label>
+        <CollectionFilterChips Value="View.Criteria" ValueChanged="CriteriaChanged" Abilities="Abilities" />
+    </div>
+}
+else
+{
+    <PokemonPickerSearch Search="@View.Search" SearchChanged="SearchTyped" Criteria="View.Criteria" CriteriaChanged="CriteriaChanged" Abilities="Abilities">
+        <CondenseButton Value="Condensed" ValueChanged="CondensedChanged" />
+    </PokemonPickerSearch>
+}
+
+@code {
+    [Parameter, EditorRequired] public PickerView View { get; set; } = default!;
+
+    /// <summary>Petites cases et barre de « Ma collection » (bouton « Condenser », réglage du compte).</summary>
+    [Parameter] public bool Condensed { get; set; }
+    [Parameter] public EventCallback<bool> CondensedChanged { get; set; }
+
+    /// <summary>Un réglage a changé : la page se redessine, sa grille avec.</summary>
+    [Parameter] public EventCallback Changed { get; set; }
+
+    /// <summary>Talents des Pokémon à choisir (<see cref="PokemonSearch.Abilities"/>) : les seuls proposés par « Talent ».</summary>
+    [Parameter] public IReadOnlyCollection<int> Abilities { get; set; } = [];
+
+    /// <summary>Choix de la liste « Origine » (valeur, texte), après « Tout » ; null : pas de liste (une seule sauvegarde).</summary>
+    [Parameter] public IReadOnlyList<(string Key, string Label)>? Origins { get; set; }
+
+    private DotNetObjectReference<PokemonPickerBar>? selfRef;
+    private IJSObjectReference? screenWatcher;
+
+    /// <summary>Les tris de « Ma collection », sans la quantité (pas de mode compact ici).</summary>
+    private static IReadOnlyList<(CollectionSortBy By, string Slug, string Label)> SortChoices => SiteSorts.CollectionChoices;
+
+    private Task SearchChanged(ChangeEventArgs e) => SearchTyped(e.Value?.ToString() ?? "");
+
+    private Task SearchTyped(string text)
+    {
+        View.Search = text;
+        return Changed.InvokeAsync();
+    }
+
+    private Task CriteriaChanged(PokemonCriteria criteria)
+    {
+        View.Criteria = criteria;
+        return Changed.InvokeAsync();
+    }
+
+    /// <summary>Une origine inconnue de la liste (valeur trafiquée) vaut « Tout ».</summary>
+    private Task OriginChanged(ChangeEventArgs e)
+    {
+        var key = e.Value?.ToString() ?? "";
+        View.Origin = Origins?.Any(o => o.Key == key) == true ? key : "";
+        return Changed.InvokeAsync();
+    }
+
+    /// <summary>Nouveau critère : son sens par défaut (une valeur inconnue : le premier critère).</summary>
+    private Task SortChanged(ChangeEventArgs e)
+    {
+        View.Sort = new(SortChoices.FirstOrDefault(c => c.Slug == e.Value?.ToString(), SortChoices[0]).By);
+        return Changed.InvokeAsync();
+    }
+
+    private Task ReverseSort()
+    {
+        View.Sort = View.Sort with { Reversed = !View.Sort.Reversed };
+        return Changed.InvokeAsync();
+    }
+
+    /// <summary>Valeur du curseur bornée ici (une valeur envoyée à la main) ; revenir à celle de la fenêtre lui rend la main.</summary>
+    private Task ColumnsChanged(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var columns))
+            return Task.CompletedTask;
+        columns = GridColumns.Clamp(columns);
+        View.Columns = columns == View.ScreenColumns ? null : columns;
+        return Changed.InvokeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        selfRef = DotNetObjectReference.Create(this);
+        screenWatcher = await JS.InvokeAsync<IJSObjectReference>("watchScreenSize", GridColumns.NarrowWidth, GridColumns.WindowWidths, selfRef);
+        await ApplyScreenSize(await screenWatcher.InvokeAsync<int>("size"));
+    }
+
+    /// <summary>Appelé par le navigateur quand la largeur de la fenêtre change de tranche.</summary>
+    [JSInvokable]
+    public Task OnScreenSizeChanged(int size) => InvokeAsync(() => ApplyScreenSize(size));
+
+    private Task ApplyScreenSize(int size)
+    {
+        var columns = GridColumns.ForScreen(size);
+        if (columns == View.ScreenColumns)
+            return Task.CompletedTask;
+        View.ScreenColumns = columns;
+        return Changed.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (screenWatcher is not null)
+        {
+            try
+            {
+                await screenWatcher.InvokeVoidAsync("dispose");
+                await screenWatcher.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // onglet fermé : plus rien à nettoyer côté navigateur
+            }
+        }
+        selfRef?.Dispose();
+    }
+}

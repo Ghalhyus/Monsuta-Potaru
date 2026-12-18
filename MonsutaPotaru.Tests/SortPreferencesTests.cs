@@ -146,6 +146,18 @@ public sealed class SortPreferencesTests : IDisposable
     }
 
     [Fact]
+    public void Json_KeepsTheCondensedTrades_OnlyWhenChosen()
+    {
+        Assert.False(SortPreferences.Default.TradeCondensed); // grandes cases par défaut
+        var condensed = new SortPreferences { TradeCondensed = true };
+        Assert.Equal("""{"echangesCondenses":true}""", condensed.ToJson());
+        Assert.True(SortPreferences.FromJson(condensed.ToJson()).TradeCondensed);
+        Assert.Null(new SortPreferences { TradeCondensed = false }.ToJson()); // réglage d'origine
+        Assert.False(SortPreferences.FromJson("""{"echangesCondenses":false}""").TradeCondensed);
+        Assert.False(SortPreferences.FromJson("""{"echangesCondenses":"oui"}""").TradeCondensed); // trafiquée : réglages d'origine
+    }
+
+    [Fact]
     public void Json_KeepsTheSound_OnlyWhenItIsNotTheSiteOne()
     {
         Assert.Equal((50, false), (SortPreferences.Default.SoundVolume, SortPreferences.Default.SoundMuted)); // le volume d'avant le réglage
@@ -209,6 +221,22 @@ public sealed class SortPreferencesTests : IDisposable
         Assert.False((await service.SortsAsync("sacha")).CompletionCompact);
         Assert.Equal("Ce compte n'existe plus.", (await service.SetLivingDexCompactAsync("disparu", true)).Message);
         Assert.Equal("Ce compte n'existe plus.", (await service.SetCompletionCompactAsync("disparu", true)).Message);
+    }
+
+    [Fact]
+    public async Task Service_SavesTheCondensedTrades_WithoutTouchingTheRest()
+    {
+        var service = new PreferencesService(_db.Factory);
+        Assert.True((await service.SetSortsAsync("sacha", Sample() with { CompletionCompact = true })).Ok);
+        var condensed = await service.SetTradeCondensedAsync("sacha", true);
+        Assert.Equal((true, "Échanges en affichage condensé."), (condensed.Ok, condensed.Message));
+        var read = await service.SortsAsync("sacha");
+        Assert.Equal((true, true), (read.TradeCondensed, read.CompletionCompact));
+        Assert.Equal(new CollectionSort(CollectionSortBy.Dex, true), read.Collection);
+
+        Assert.Equal("Échanges en affichage détaillé.", (await service.SetTradeCondensedAsync("sacha", false)).Message);
+        Assert.Equal((false, true), ((await service.SortsAsync("sacha")).TradeCondensed, (await service.SortsAsync("sacha")).CompletionCompact));
+        Assert.Equal("Ce compte n'existe plus.", (await service.SetTradeCondensedAsync("disparu", true)).Message);
     }
 
     [Fact]

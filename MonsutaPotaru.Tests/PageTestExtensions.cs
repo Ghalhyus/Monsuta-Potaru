@@ -39,6 +39,10 @@ internal static class PageTestExtensions
     public static Task ClickOn<T>(this IRenderedComponent<T> cut, Func<IRenderedComponent<T>, IElement> find) where T : IComponent =>
         cut.InvokeAsync(() => find(cut).ClickAsync(new()));
 
+    /// <summary>Double-clique sur l'élément n° <paramref name="index"/> de ce sélecteur (fiche d'un Pokémon), trouvé et double-cliqué d'un seul tenant (voir <see cref="Click{T}"/>).</summary>
+    public static Task DoubleClickOn<T>(this IRenderedComponent<T> cut, string selector, int index = 0) where T : IComponent =>
+        cut.InvokeAsync(() => cut.FindAll(selector)[index].DoubleClickAsync(new()));
+
     /// <summary>Change la valeur du premier élément de ce sélecteur (liste, case, champ), trouvé et changé d'un seul tenant (voir <see cref="Click{T}"/>).</summary>
     public static Task ChangeOn<T>(this IRenderedComponent<T> cut, string selector, object? value) where T : IComponent =>
         cut.InvokeAsync(() => cut.Find(selector).ChangeAsync(new() { Value = value }));

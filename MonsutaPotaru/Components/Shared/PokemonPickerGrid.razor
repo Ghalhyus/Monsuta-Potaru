@@ -1,0 +1,162 @@
+@typeparam TItem where TItem : class
+@using MonsutaPotaru.Services
+@* Pokémon à choisir d'un échange (entre amis, public, interne) ou de la GTS, filtrés par la recherche et les pastilles de
+   leur barre (PokemonPickerBar, mêmes réglages : View). Deux affichages : grandes cases (image, nom, niveau, place), dans
+   l'ordre de la liste ; ou, condensé (interrupteur « Condenser », réglage du compte), la vue de « Ma collection » : mêmes
+   petites cases, même grille, même tri (PickerArrangement), mêmes colonnes, origine à la GTS ; sans mode compact
+   (« Condenser » a pris sa place). Un clic choisit le Pokémon, un double clic ouvre sa fiche (LoadCard : relue sur le
+   serveur). Un Pokémon qui ne peut pas être choisi reste ouvrable : aria-disabled et non disabled, car un bouton
+   disabled ne reçoit pas le double clic. *@
+
+@if (cardMissing)
+{
+    <div class="alert alert-warning alert-dismissible small py-2" role="alert">
+        Ce Pokémon a changé depuis l'affichage de la liste : sa fiche n'est plus disponible.
+        <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => cardMissing = false"></button>
+    </div>
+}
+
+@{
+    var shown = Shown();
+}
+@if (shown.Count == 0)
+{
+    <p class="text-muted small mb-0">Aucun Pokémon ne correspond.</p>
+}
+else if (Condensed)
+{
+    <div class="collection picker-collection" style="--columns: @View.ShownColumns">
+        <div class="collection-row">
+            @foreach (var item in PickerArrangement.Sort(shown, View.Sort, Traits, ArrivalOf))
+            {
+                @ItemSlot(item)
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="trade-candidates">
+        @foreach (var item in shown)
+        {
+            @Candidate(item)
+        }
+    </div>
+}
+
+@if (card is not null)
+{
+    <div class="collection-backdrop" @onclick="CloseCard"></div>
+    <div class="collection-dialog" role="dialog" aria-modal="true" aria-label="@card.Nickname">
+        <PokemonCard Pokemon="@card" HideTrainerId="HideTrainerId">
+            <button type="button" class="btn btn-secondary btn-sm" @onclick="CloseCard">Fermer</button>
+        </PokemonCard>
+    </div>
+}
+
+@code {
+    /// <summary>Tous les Pokémon à choisir ; la grille les filtre, les trie et les regroupe.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
+
+    /// <summary>Recherche, pastilles, origine, tri, mode compact et colonnes, partagés avec la barre.</summary>
+    [Parameter, EditorRequired] public PickerView View { get; set; } = default!;
+
+    /// <summary>Ce que regardent la recherche, les pastilles, le tri et les dossiers.</summary>
+    [Parameter, EditorRequired] public Func<TItem, PokemonFilterTraits> Traits { get; set; } = default!;
+
+    /// <summary>Place pour le tri « Arrivée » ; sans elle, l'ordre de <see cref="Items"/> (une seule sauvegarde).</summary>
+    [Parameter] public Func<TItem, PickerArrival>? Arrival { get; set; }
+
+    /// <summary>Origine d'un Pokémon (valeur de la liste « Origine » de la barre) ; sans elle, pas de filtre d'origine.</summary>
+    [Parameter] public Func<TItem, string>? OriginOf { get; set; }
+
+    /// <summary>Ce que la grille montre de chaque Pokémon.</summary>
+    [Parameter, EditorRequired] public Func<TItem, PickerPokemon> Describe { get; set; } = default!;
+
+    /// <summary>Le Pokémon choisi (encadré).</summary>
+    [Parameter, EditorRequired] public Func<TItem, bool> IsSelected { get; set; } = default!;
+
+    [Parameter] public EventCallback<TItem> OnChoose { get; set; }
+
+    /// <summary>Plus aucun choix possible (action en cours, échange déjà validé) ; les fiches s'ouvrent toujours.</summary>
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Petites cases de « Ma collection » au lieu des grandes.</summary>
+    [Parameter] public bool Condensed { get; set; }
+
+    /// <summary>Fiche du Pokémon double-cliqué, relue sur le serveur ; null s'il a changé depuis la liste.</summary>
+    [Parameter, EditorRequired] public Func<TItem, Task<PokemonView?>> LoadCard { get; set; } = default!;
+
+    /// <summary>Pokémon d'un autre joueur : sa fiche sans l'ID du dresseur, comme dans sa collection.</summary>
+    [Parameter] public bool HideTrainerId { get; set; }
+
+    private PokemonView? card;
+    private bool cardMissing;
+    private IReadOnlyList<TItem>? indexed; // liste dont les places sont dans positions
+    private Dictionary<TItem, int> positions = [];
+
+    /// <summary>Pokémon de l'origine choisie (affichage condensé), qui passent la recherche et les pastilles.</summary>
+    private List<TItem> Shown()
+    {
+        var fromOrigin = Condensed && OriginOf is not null ? Items.Where(i => View.FromOrigin(OriginOf(i))) : Items;
+        return PokemonSearch.Filter(fromOrigin, View.Search, View.Criteria, Traits);
+    }
+
+    /// <summary>Place pour le tri « Arrivée » : celle donnée par la page, sinon le rang dans la liste.</summary>
+    private PickerArrival ArrivalOf(TItem item)
+    {
+        if (Arrival is not null)
+            return Arrival(item);
+        if (!ReferenceEquals(indexed, Items))
+        {
+            positions = new Dictionary<TItem, int>(ReferenceEqualityComparer.Instance);
+            for (var i = 0; i < Items.Count; i++)
+                positions[Items[i]] = i;
+            indexed = Items;
+        }
+        return new(default, positions.GetValueOrDefault(item), 0);
+    }
+
+    /// <summary>Case d'un Pokémon de la vue collection.</summary>
+    private RenderFragment ItemSlot(TItem item) => __builder =>
+    {
+        var p = Describe(item);
+        <PokemonSlot Sprite="@p.SpriteUrl"
+                     Title="@p.Tooltip"
+                     Level="p.Level"
+                     Shiny="p.IsShiny"
+                     Marker="@p.Marker"
+                     Selected="IsSelected(item)"
+                     Locked="p.Problem is not null"
+                     OnClick="() => Choose(item, p)"
+                     OnDoubleClick="() => OpenCard(item)" />
+    };
+
+    private RenderFragment Candidate(TItem item) => __builder =>
+    {
+        var p = Describe(item);
+        <button type="button" class="trade-candidate @(IsSelected(item) ? "selected" : "")" title="@(p.Problem ?? p.Place)"
+                aria-disabled="@(Disabled || p.Problem is not null ? "true" : null)"
+                @onclick="() => Choose(item, p)" @ondblclick="() => OpenCard(item)">
+            <TradeSprite Url="@p.SpriteUrl" />
+            <span class="trade-candidate-name">@p.Name@(p.IsShiny ? " ✨" : "")</span>
+            <span class="small text-muted">@p.Detail</span>
+            @if (p.Problem is not null)
+            {
+                <span class="small text-danger">Impossible</span>
+            }
+        </button>
+    };
+
+    private Task Choose(TItem item, PickerPokemon shown) =>
+        Disabled || shown.Problem is not null ? Task.CompletedTask : OnChoose.InvokeAsync(item);
+
+    private async Task OpenCard(TItem item)
+    {
+        var loaded = await LoadCard(item);
+        cardMissing = loaded is null;
+        card = loaded;
+    }
+
+    private void CloseCard() => card = null;
+}

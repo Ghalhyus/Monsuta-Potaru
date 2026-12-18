@@ -10,7 +10,7 @@
 <PageTitle>Préférences</PageTitle>
 
 @* Un bloc par page du site, un par ligne dans l'ordre du menu : Ma collection, Inventaire, Living dex, Rubans,
-   Complétion, Combat, Échecs, puis le son de tout le site (un Block dans le Block : un panneau à en-tête dans Ardoise, un sous-titre ailleurs ; pas de
+   Complétion, Échanges, Combat, Échecs, puis le son de tout le site (un Block dans le Block : un panneau à en-tête dans Ardoise, un sous-titre ailleurs ; pas de
    colonnes, choix de l'utilisateur : les listes y étaient coupées). Dans chaque bloc, ses réglages par sorte (« Tri par défaut », « Affichage »…). Rendu statique : un seul
    formulaire envoyé au serveur, un bouton « Enregistrer » qui écrit tout et un « Revenir aux réglages d'origine ». Les
    tris sont des listes HTML simples (name="tri-…" / "ordre-…") relues avec les règles de l'adresse (SiteSorts) ; une
@@ -33,6 +33,7 @@
         @LivingDexBlock
         @RibbonBlock
         @CompletionBlock
+        @TradeBlock
         @BattleBlock
         @ChessBlock
         @SoundBlock
@@ -132,6 +133,15 @@
         </Block>
     };
 
+    private RenderFragment TradeBlock => __builder =>
+    {
+        <Block Title="Échanges">
+            @Part("Affichage", @<text>
+                @Check("echanges-condenses", "echanges-condenses", "Affichage condensé", saved.TradeCondensed, TradeCondensedHelp)
+            </text>)
+        </Block>
+    };
+
     private RenderFragment BattleBlock => __builder =>
     {
         <Block Title="Combat">
@@ -197,6 +207,13 @@
     {
         <p>Des cartes plus courtes sur la vue générale.</p>
         <p>Sans le nom du fichier de sauvegarde.</p>
+        <p>Tu peux aussi changer ce réglage sur la page.</p>
+    };
+
+    private static readonly RenderFragment TradeCondensedHelp = __builder =>
+    {
+        <p>Les Pokémon à choisir dans la vue de « Ma collection » : petites cases, tri, colonnes.</p>
+        <p>Échange entre amis, échange public, échange interne et GTS.</p>
         <p>Tu peux aussi changer ce réglage sur la page.</p>
     };
 
@@ -397,6 +414,7 @@
             CompletionView = SiteSorts.CompletionViewFrom(form["completionVue"].FirstOrDefault()),
             LivingDexCompact = Checked("compact-livingdex"),
             CompletionCompact = Checked("compact-completion"),
+            TradeCondensed = Checked("echanges-condenses"),
             ChessIdle = !Checked("figes"),
             ChessContrast = Checked("contraste"),
             SoundVolume = SoundVolumeFrom(form["volume"].FirstOrDefault()),

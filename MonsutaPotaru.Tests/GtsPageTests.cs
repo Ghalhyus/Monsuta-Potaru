@@ -2,6 +2,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using MonsutaPotaru.Components.Pages;
+using MonsutaPotaru.Components.Shared;
 using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
 
@@ -32,6 +33,13 @@ public sealed class GtsPageTests : PageTestContext
         cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll(".collection-picker .slot").Count));
         await cut.Find(".collection-toolbar input").InputAsync(new ChangeEventArgs { Value = "kada" }); // la recherche de « Ma collection »
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".collection-picker .slot")));
+        // Double clic : la fiche complète du Pokémon, comme dans « Ma collection » ; « Fermer » la referme
+        await cut.DoubleClickOn(".collection-picker .slot");
+        var card = cut.Find(".collection-dialog");
+        Assert.Contains("Kadabra", card.TextContent);
+        Assert.Contains("Ludo (12345)", card.TextContent);
+        await cut.InvokeAsync(() => card.QuerySelector("button.btn-secondary")!.ClickAsync(new()));
+        Assert.Empty(cut.FindAll(".collection-dialog"));
         await Slot(cut, "Kadabra");
         await cut.Click("Valider");
 
@@ -47,10 +55,16 @@ public sealed class GtsPageTests : PageTestContext
         Assert.Contains("1 / 5", cut.Text());
         Assert.Contains("Machopeur, N.20 ou plus", cut.Text());
 
-        // Ondine le trouve, avec un Machopeur N.30 du stockage interne.
+        // Ondine le trouve, avec un Machopeur N.30 du stockage interne, et un N.25 dans son groupe « Combat ».
         using (var db = Db.NewContext())
         {
             db.BankPokemon.Add(BankService.CreateEntry(new PokemonInfo(), SaveSessionTests.CreatePk5(67, 30, "ondine", 1), "ondine", DateTime.UtcNow));
+            var fighters = new StorageGroup { OwnerId = "ondine", Name = "Combat", CreatedAt = DateTime.UtcNow };
+            db.StorageGroups.Add(fighters);
+            db.SaveChanges();
+            var inGroup = BankService.CreateEntry(new PokemonInfo(), SaveSessionTests.CreatePk5(67, 25, "ondine", 2), "ondine", DateTime.UtcNow.AddDays(-1));
+            inGroup.StorageGroupId = fighters.Id;
+            db.BankPokemon.Add(inGroup);
             db.SaveChanges();
         }
         UpdateUser("ondine", u => u.UserName = "Ondine");
@@ -66,7 +80,26 @@ public sealed class GtsPageTests : PageTestContext
         hers.WaitForText("1 offre.");
         await hers.Click("Échanger");
         hers.WaitForText("Choisis le Pokémon que tu donnes");
-        await hers.FindAll(".trade-candidate").Single().ClickAsync(new());
+        // Double clic : la fiche complète de son Machopeur ; « Condenser » : la vue de « Ma collection »
+        await hers.DoubleClickOn(".trade-candidate");
+        Assert.Contains("Machopeur", hers.Find(".collection-dialog").TextContent);
+        Assert.Contains("Ludo (12345)", hers.Find(".collection-dialog").TextContent);
+        await hers.InvokeAsync(() => hers.Find(".collection-dialog button.btn-secondary").ClickAsync(new()));
+        await hers.ChangeOn("#picker-condense", true);
+        Assert.Equal(["Machopeur · N.30 ♂ · Stockage interne", "Machopeur · N.25 ♂ · Stockage interne"],
+            hers.FindAll(".picker-collection .slot").Select(s => s.GetAttribute("title"))); // arrivée : le plus récent d'abord
+        // « Origine », comme « Ma collection » : le stockage interne, puis ses groupes ; une valeur trafiquée vaut « Tout »
+        Assert.Equal(["Tout", "Stockage interne", "Groupe « Combat »"],
+            hers.FindAll(".picker-toolbar select.collection-filter option").Select(o => o.TextContent));
+        var combat = hers.FindAll(".picker-toolbar select.collection-filter option")[2].GetAttribute("value");
+        await hers.ChangeOn(".picker-toolbar select.collection-filter", combat);
+        Assert.Contains("N.25", Assert.Single(hers.FindAll(".picker-collection .slot")).GetAttribute("title"));
+        await hers.ChangeOn(".picker-toolbar select.collection-filter", PickerView.BankOrigin);
+        Assert.Contains("N.30", Assert.Single(hers.FindAll(".picker-collection .slot")).GetAttribute("title"));
+        await hers.ChangeOn(".picker-toolbar select.collection-filter", "pirate");
+        Assert.Equal(2, hers.FindAll(".picker-collection .slot").Count);
+        await hers.ChangeOn("#picker-condense", false);
+        await hers.FindAll(".trade-candidate").First(b => b.TextContent.Contains("N.30")).ClickAsync(new());
         await hers.Click("Valider");
         hers.WaitForText("Kadabra évoluera en Alakazam en arrivant dans ton stockage interne.");
         Assert.DoesNotContain("ton jeu n'a pas encore", hers.Text()); // rien à télécharger : stockage interne
