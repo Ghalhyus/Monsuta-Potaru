@@ -593,9 +593,11 @@ a.ardoise-link.active {
 [data-theme="ardoise"] main .item-tile-button:hover,
 [data-theme="ardoise"] main .item-tile-button.selected { border-color: var(--ard-accent); }
 
-/* Boîtes (Transfert) et grilles de Pokémon (Ma collection, choix du parc) : gris ardoise clair à la place du bleu ciel */
+/* Boîtes (Transfert) et grilles de Pokémon (Ma collection, choix de la GTS et des rubans, choix du parc) : gris ardoise
+   clair à la place du bleu ciel */
 [data-theme="ardoise"] main .box-grid,
 [data-theme="ardoise"] main .collection,
+[data-theme="ardoise"] main .collection-picker,
 [data-theme="ardoise"] main .park-candidates {
     background: #e3e7ec;
     box-shadow: inset 0 0 0 1px #d3d9e0;

@@ -260,9 +260,11 @@ html[data-theme="pokedex"] .sidebar a.nav-link.active .bi { filter: invert(1); }
     --bs-btn-hover-border-color: var(--dex-frame);
 }
 
-/* Boîtes (Transfert) et grilles de Pokémon (Ma collection, choix du parc) : des écrans gris-bleu, à la place du bleu ciel */
+/* Boîtes (Transfert) et grilles de Pokémon (Ma collection, choix de la GTS et des rubans, choix du parc) : des écrans
+   gris-bleu, à la place du bleu ciel */
 [data-theme="pokedex"] main .box-grid,
 [data-theme="pokedex"] main .collection,
+[data-theme="pokedex"] main .collection-picker,
 [data-theme="pokedex"] main .park-candidates {
     background: linear-gradient(180deg, #dbe3e8, #c6d2d9);
     box-shadow: inset 0 0 0 2px var(--dex-frame);

@@ -370,10 +370,10 @@ h1:focus {
     gap: 4px;
     padding-bottom: 4px; /* dans la ligne (et non en marge) pour que Virtualize mesure la bonne hauteur */
 }
-/* Survol (« Ma collection » et boîtes de « Transfert ») : la case sous la souris ressort (fond blanc, contour à la
-   couleur du thème), pour ne pas s'y perdre dans une grande grille ; la case choisie et le dossier ouvert gardent leur
-   propre contour, une case verrouillée ou en cours de glissement ne change pas. */
-:is(.collection, .box-grid) .slot:hover:not(.empty, .selected, .open, .locked, .dragging) {
+/* Survol (« Ma collection », son choix pour la GTS et les rubans, boîtes de « Transfert ») : la case sous la souris
+   ressort (fond blanc, contour à la couleur du thème), pour ne pas s'y perdre dans une grande grille ; la case choisie
+   et le dossier ouvert gardent leur propre contour, une case verrouillée ou en cours de glissement ne change pas. */
+:is(.collection, .collection-picker, .box-grid) .slot:hover:not(.empty, .selected, .open, .locked, .dragging) {
     background: #fff; border-color: rgba(var(--bs-primary-rgb), .7);
 }
 
@@ -1021,10 +1021,11 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .gts-species { width: 14rem; }
 .gts-level { width: 4.75rem; }
 .gts-destination { max-width: 20rem; }
-/* Choix d'un Pokémon dans toute la collection (dépôt) : des cases comme « Ma collection », colonnes au curseur. */
+/* Choix d'un Pokémon dans toute la collection (dépôt GTS, rubans) : des cases comme « Ma collection », colonnes au
+   curseur, sur le même fond (bleu uni de .collection ; les thèmes le remplacent pour les deux). */
 .collection-picker {
     display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 4px; padding: 8px; border-radius: 10px;
-    background: linear-gradient(180deg, #7fb7e8, #5a92cc);
+    background: #6fa5da;
 }
 
 /* ---------- Échange interne : étapes numérotées, choix des sauvegardes ---------- */
