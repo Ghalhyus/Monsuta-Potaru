@@ -28,18 +28,18 @@ public static class Gen3Transfer
     private const int Gen2UnownLetters = 26;
 
     /// <summary>
-    /// Le Pokémon au format de la 2G, ou null (<paramref name="result"/>) : œuf (NoTransferRoute), lettre de Zarbi absente de
+    /// Le Pokémon au format de la 2G (aussi l'étape vers la 1G : <paramref name="to"/> de la 1G), ou null (<paramref name="result"/>) : œuf (NoTransferRoute), lettre de Zarbi absente de
     /// la 2G (IncompatibleForm), cartouche japonaise vers un jeu non japonais ou l'inverse, ou jeu coréen, qu'aucun Pokémon
     /// de la 3G ne peut rejoindre (IncompatibleLanguageGB). L'espèce est vérifiée avant (<see cref="SaveSession"/>).
     /// </summary>
-    public static PK2? Convert(PK3 pk, SAV2 to, out EntityConverterResult result)
+    public static PK2? Convert(PK3 pk, SaveFile to, out EntityConverterResult result)
     {
         var japanese = pk.Language == (int)LanguageID.Japanese;
         result = pk switch
         {
             { IsEgg: true } => EntityConverterResult.NoTransferRoute,
             { Species: Unown, Form: >= Gen2UnownLetters } => EntityConverterResult.IncompatibleForm,
-            _ when to.Korean || japanese != to.Japanese => EntityConverterResult.IncompatibleLanguageGB,
+            _ when to is SAV2 { Korean: true } || japanese != IsJapanese(to) => EntityConverterResult.IncompatibleLanguageGB,
             _ => EntityConverterResult.Success,
         };
         if (result != EntityConverterResult.Success)
@@ -78,11 +78,14 @@ public static class Gen3Transfer
     /// Langue du nom de l'espèce d'un Pokémon sans surnom : la sienne (le japonais pour une cartouche japonaise), sauf une
     /// langue inconnue : celle de la sauvegarde d'arrivée, sinon l'anglais.
     /// </summary>
-    private static int NameLanguage(PK3 pk, SAV2 to) => pk.Language switch
+    private static int NameLanguage(PK3 pk, SaveFile to) => pk.Language switch
     {
         (int)LanguageID.Japanese or (int)LanguageID.English or (int)LanguageID.French or (int)LanguageID.German or (int)LanguageID.Spanish or (int)LanguageID.Italian => pk.Language,
         _ => to.Language > 0 ? to.Language : (int)LanguageID.English,
     };
+
+    /// <summary>Sauvegarde d'une cartouche japonaise de la 1G ou de la 2G.</summary>
+    private static bool IsJapanese(SaveFile sav) => sav is SAV1 { Japanese: true } or SAV2 { Japanese: true };
 
     /// <summary>Expérience de stats de la 2G pour un EV de la 3G : son carré, la 2G comptant la racine carrée.</summary>
     private static int StatExp(int ev) => ev * ev;

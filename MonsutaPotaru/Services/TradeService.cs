@@ -309,15 +309,16 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     /// l'autre jeu n'a pas est oubliée (choix de l'utilisateur, 2026-12-08 : Lame Pangéenne d'un Groudon de Rubis Oméga vers Y).
     /// Time Capsule de la 2G vers la 1G, mêmes règles que « Transfert » (choix de l'utilisateur, 2026-12-18) : attaques de la
     /// 2G oubliées, un Pokémon qui tient un objet refusé (un échange ne peut pas le rendre au sac : <see cref="HeldItemProblem"/>).
-    /// <paramref name="memory"/> : le souvenir de la 2G d'un Pokémon de la 1G (<see cref="Gen2Memories"/>), rendu à l'arrivée en 2G.
+    /// <paramref name="memory"/> : le souvenir de la 2G d'un Pokémon de la 1G (<see cref="Gen2Memories"/>), rendu à l'arrivée en 2G ;
+    /// <paramref name="gen3"/> : son souvenir de la 3G (<see cref="Gen3Memories"/>), dont il reprend en 2G le bonheur et le Pokérus.
     /// </summary>
-    internal static PKM? ConvertFor(PKM pk, SaveFile to, Gen2Memory? memory = null)
+    internal static PKM? ConvertFor(PKM pk, SaveFile to, Gen2Memory? memory = null, Gen3Memory? gen3 = null)
     {
         if (pk.IsEgg && to.Generation == 1)
             return null;
         var converted = pk.GetType() == to.PKMType
             ? GenerationTransfer.WithoutAbsentMoves(pk.Clone(), to)
-            : GenerationTransfer.Convert(pk, to, out _, memory: memory);
+            : GenerationTransfer.Convert(pk, to, out _, memory: memory, gen3: gen3);
         // Comme Pokémon Bank ou HOME (traceur, objet tenu remis) ; refusé si l'objet tenu n'existe pas dans l'autre jeu.
         if (converted is not null && GenerationTransfer.IsSupportedTransfer(pk, to) && !GenerationTransfer.Complete(pk, converted, to))
             return null;
@@ -437,8 +438,8 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
             return (null, TradeOutcome.Failed("Une équipe garderait seulement des œufs : choisis un autre Pokémon."));
 
         // Souvenir de la 2G d'un Pokémon de la 1G, rendu s'il part en 2G (Time Capsule).
-        var toB = ConvertFor(pkA, savB, await Gen2Memories.OfAsync(db, pkA));
-        var toA = ConvertFor(pkB, savA, await Gen2Memories.OfAsync(db, pkB));
+        var toB = ConvertFor(pkA, savB, await Gen2Memories.OfAsync(db, pkA), await Gen3Memories.OfAsync(db, pkA));
+        var toA = ConvertFor(pkB, savA, await Gen2Memories.OfAsync(db, pkB), await Gen3Memories.OfAsync(db, pkB));
         if (toA is null || toB is null)
             return (null, TradeOutcome.Failed("Un des deux Pokémon ne peut plus aller dans l'autre jeu : choisis-en un autre."));
         var receivedByA = ReceivedName(toA); // avant l'évolution : « tu as reçu Kadabra, qui a évolué en Alakazam »

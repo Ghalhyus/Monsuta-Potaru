@@ -119,7 +119,8 @@ public sealed class Gen1TransferTests
         {
             Assert.True(GenerationTransfer.CanTransfer(source, target));
             Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
-            Assert.False(GenerationTransfer.CanTransfer(target, source)); // « sans retour »
+            // Le retour existe depuis la 3G (2026-12-18), pas encore depuis les suivantes : « sans retour ».
+            Assert.Equal(target.Generation == 3, GenerationTransfer.CanTransfer(target, source));
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // ni Pokémon Box,
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni Colosseum, ni XD

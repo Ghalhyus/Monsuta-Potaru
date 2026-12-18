@@ -836,7 +836,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             return (null, giveProblem);
 
         // Stockage interne : le Pokémon reçu y reste à son format.
-        var received = stored is null ? offered.Clone() : TradeService.ConvertFor(offered, stored.Sav, await Gen2Memories.OfAsync(db, offered))!;
+        var received = stored is null ? offered.Clone() : TradeService.ConvertFor(offered, stored.Sav, await Gen2Memories.OfAsync(db, offered), await Gen3Memories.OfAsync(db, offered))!;
         var given = pk.Clone();
         var receivedName = FullName(received);
         var givenName = FullName(given);

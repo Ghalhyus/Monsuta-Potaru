@@ -310,9 +310,23 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (`PokemonOrigins.RecordFromNewerAsync`), sinon la sauvegarde d'Argent prendrait sa place à son enregistrement.
   Plus de « sans retour » de la 2G vers la 3G. Piège : deux Pokémon de la 3G du même dresseur, de la même famille et
   aux IV proches peuvent avoir la même empreinte en 2G (pris pour des copies).
+  3G → 2G commité le 2026-12-18, puis **3G → 1G** (même jour, « go » ; la 3G a alors ses cibles descendantes) : sources de
+  la 3G comme ci-dessus ; cibles Rouge, Bleu, Vert, Jaune. Choix de l'utilisateur : **les deux transferts enchaînés**
+  (`GenerationTransfer.Convert` : `Gen3Transfer.Convert` vers un PK2, qui accepte aussi une sauvegarde de 1G pour la
+  langue, puis `ToGen1`) : espèces de la 1G seulement, DV gardant chromatique et sexe (pour un passage en 2G ensuite),
+  EV², attaques absentes de la 1G oubliées (`KeepsAllMoves`), objet tenu **toujours rendu au sac de la 3G**
+  (`HeldItemIn` (_, 1) = 0 ; Lettre refusée ; au retrait du stockage interne : refusé), japonais ↔ japonais seulement,
+  avertissement d'arrivée illégale. Souvenir de la 3G (`Gen3Memories.RecordAsync` : PK3 arrivé en 1G ou en 2G) rendu en
+  revenant en 3G et après, depuis la 1G (`FromGen1` → `FromGen2`) ou depuis la 2G. **Escale en 2G** (choix de
+  l'utilisateur) : de la 1G vers la 2G (transfert, retrait, échanges, GTS : `TradeService.ConvertFor(…, gen3)`), il y
+  reprend le bonheur et le Pokérus de son souvenir (`Gen3Memories.RestoreInGen2`, puis le souvenir de la 2G s'il en a
+  un, plus récent) ; le souvenir reste jusqu'à la 3G. Confirmation : « Gardés par le site, rendus s'il revient en 3G :
+  … » (sans phrase de sexe : la 1G n'en a pas), « Retrouve ce qu'il avait en 3G : bonheur (180), Pokérus. » à l'escale
+  (`PendingTransfer.Restored3`, posé dès que la cible est plus récente que la sauvegarde Game Boy ouverte). Plus de
+  « sans retour » de la 1G vers la 3G.
 - **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
-  vers Or / Argent coréens) ; Gen1 → Gen2 (Time Capsule ; pas
+  vers Or / Argent coréens) ; Gen3 → Gen1 (`Gen3Transfer` puis `ToGen1`) ; Gen1 → Gen2 (Time Capsule ; pas
   vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (Time Capsule puis
   `Gen2Transfer`, sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
   sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
@@ -337,7 +351,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   répondent `NoTransferRoute` ou réussissent) ; un tel Pokémon du stockage interne figeait le site dès l'ouverture d'une
   sauvegarde de 3G (`WithdrawalProblem` sur chaque Pokémon), et la GTS de même. Toute conversion passe donc par
   `GenerationTransfer.Convert` (retrait, page, `TradeService.ConvertFor`) : un Pokémon Game Boy vers PK3 n'est jamais
-  confié à PKHeX (PK1 → `NoTransferRoute`, PK2 coréen vers la 3G → `IncompatibleLanguageGB` →
+  confié à PKHeX, ni aucun autre Pokémon qui n'est pas de la 3G (2026-12-18 : PK4 à PK9 bloquent aussi ; seuls PK3, CK3
+  et XK3 lui sont confiés vers PK3) (PK1 → `NoTransferRoute`, PK2 coréen vers la 3G → `IncompatibleLanguageGB` →
   `SaveSession.KoreanRefusal`, œuf → `EggTransferRefusal`) ; PK2 → PK4, que PKHeX refuse (`NoTransferRoute`), passe aussi
   par `Gen2Transfer`, comme PK2 → PK5, PK6, PK7, PB7, PK8, PB8, PA8 et PK9 (PKHeX saurait faire PK2 → PK7, comme la Console virtuelle :
   pas utilisé, choix de l'utilisateur). **Vers la 4G et après** : le Pokémon est bâti en PK3 (PID, IV,
@@ -505,7 +520,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
   Dresseur » » ensuite.
 - Tests : `GenerationTransferTests`, `Gen2ToGen1TransferTests` (2G → 1G, souvenir de la 2G), `Gen3ToGen2TransferTests`
-  (3G → 2G, souvenir de la 3G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+  (3G → 2G, souvenir de la 3G), `Gen3ToGen1TransferTests` (3G → 1G, escale en 2G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -586,7 +601,9 @@ Cristal), qu'aucun vrai jeu ne fait (avertissement) : DV tirés des IV en gardan
 (une femelle chromatique d'une espèce à 87,5 % de mâles devient mâle, annoncé), EV changés en expérience de stats,
 attaques de la 3G oubliées, objet gardé s'il existe en 2G sinon rendu au sac, Lettre refusée ; le site garde le
 Pokémon de la 3G entier et le rend quand il quitte la 2G (« souvenir de la 3G » : même PID, nature, talent, IV, EV,
-Ball, rubans, avec ce qu'il a gagné en 2G). Un Pokémon y passe directement
+Ball, rubans, avec ce qu'il a gagné en 2G) ; et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time
+Capsule (espèces de la 1G, objet toujours rendu au sac), le souvenir de la 3G rendu au retour en 3G, et son bonheur et
+son Pokérus dès une escale en 2G. Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu
 cible partent (s'il n'en reste aucune, il prend ses attaques apprises par niveau). Son objet tenu le suit si le jeu

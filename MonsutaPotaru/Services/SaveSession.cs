@@ -477,8 +477,8 @@ public sealed partial class SaveSession
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pikachu, Form: not 0, Context: EntityContext.Gen6 } => CosplayPikachuRefusal,
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pichu, Form: not 0, Context: EntityContext.Gen4 } => SpikyPichuRefusal,
         EntityConverterResult.IncompatibleForm => FormAbsentRefusal,
-        EntityConverterResult.IncompatibleLanguageGB when sav is SAV1 => TimeCapsuleRegionRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK3 => Gen3RegionRefusal,
+        EntityConverterResult.IncompatibleLanguageGB when sav is SAV1 => TimeCapsuleRegionRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK2 { Korean: true } => KoreanRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK1 => TimeCapsuleRegionRefusal,
         EntityConverterResult.NoTransferRoute when pk.IsEgg => EggTransferRefusal,
@@ -496,8 +496,8 @@ public sealed partial class SaveSession
         "Le Time Capsule n'échange pas entre une cartouche japonaise et une non japonaise, ni avec Or ou Argent coréen : ce Pokémon ne peut pas y aller.";
 
     /// <summary>
-    /// Refus d'un Pokémon de la 3e génération vers la 2e entre une cartouche japonaise et une non japonaise (comme le Time
-    /// Capsule), ou vers Or / Argent coréens, qu'aucun jeu de la 3G (jamais en coréen) ne rejoint.
+    /// Refus d'un Pokémon de la 3e génération vers la 2e ou la 1re entre une cartouche japonaise et une non japonaise (comme
+    /// le Time Capsule), ou vers Or / Argent coréens, qu'aucun jeu de la 3G (jamais en coréen) ne rejoint.
     /// </summary>
     public const string Gen3RegionRefusal =
         "Un Pokémon japonais ne va que dans un jeu japonais, et inversement ; aucun ne va dans Or ou Argent coréen.";

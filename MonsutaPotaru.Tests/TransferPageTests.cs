@@ -661,6 +661,65 @@ public sealed partial class TransferPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task FromFireRed_IntoRed_ThenIntoSilver_AnnouncesKeptMemory_ThenWhatItGetsBack()
+    {
+        // Rouge Feu (3G) → Rouge (1G), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-18) : Surchauffe oubliée,
+        // Restes rendus au sac, le Pokémon de la 3G gardé par le site ; puis Rouge → Argent : escale en 2G, il y retrouve
+        // son bonheur et son Pokérus de la 3G.
+        const ushort snorlax = 143, tid = 4321;
+        var fromGba = new PK3
+        {
+            Species = snorlax, Language = (int)LanguageID.French, PID = 0x12345678, TID16 = tid, SID16 = 1234, OriginalTrainerName = "SACHA",
+            Version = GameVersion.FR, Move1 = 33, Move2 = 315, HeldItem = ItemConverter.GetItemOld3(234), OriginalTrainerFriendship = 180,
+            PokerusStrain = 1, PokerusDays = 2,
+        };
+        fromGba.CurrentLevel = 30;
+        fromGba.Nickname = "RONFLEX";
+        fromGba.HealPP();
+        fromGba.RefreshChecksum();
+        var fireRed = SwitchSaves.Old("rouge-feu.sav");
+        fireRed.SetBoxSlotAtIndex(fromGba, 0, 0);
+        Assert.True((await StoredSaves.AddAsync("sacha", "rouge-feu.sav", SwitchSaves.File(fireRed))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "rouge.sav", SwitchSaves.File(SwitchSaves.Old("rouge.sav")))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "argent.sav", SwitchSaves.File(SwitchSaves.Old("argent.sav")))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "rouge-feu.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+        Assert.Contains(cut.FindAll("#bank-target option"), o => o.TextContent.Trim().EndsWith(" · rouge.sav (3G → 1G)", StringComparison.Ordinal));
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", "rouge.sav"));
+        cut.WaitForText("Sauvegarde cible : Rouge");
+
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+        var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Game Boy Advance n'échangent pas avec ceux de la Game Boy.", dialog);
+        Assert.Contains("Attaques oubliées : Surchauffe", dialog);
+        Assert.Contains("Objet rendu à ton sac : Restes", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 3G : nature", dialog);
+        Assert.DoesNotContain("Sera un", dialog); // la 1G n'a pas de sexe
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        await Choose(cut, "rouge.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", "argent.sav"));
+        cut.WaitForText("Sauvegarde cible : Argent");
+        // Sa boîte dans Rouge : la première case libre de la cible l'a reçu.
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", "rouge.sav")), out var red));
+        var index = Enumerable.Range(0, red!.SlotCount).First(i => red.GetBoxSlotAtIndex(i) is { Species: snorlax, TID16: tid });
+        await cut.FindAll(".box-nav select")[0].ChangeAsync(new() { Value = (index / red.BoxSlotCount).ToString() });
+        await SaveSlots(cut)[index % red.BoxSlotCount].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+        dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("Retrouve ce qu'il avait en 3G : bonheur (180), Pokérus.", dialog);
+    }
+
+    [Fact]
     public async Task FromFireRed_IntoSilver_WarnsIllegal_AnnouncesMovesItemKeptMemoryAndGender()
     {
         // Rouge Feu (3G) → Argent (2G), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-18) : une Héricendre
@@ -806,7 +865,8 @@ public sealed partial class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
         await cut.Click("Valider");
         var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 1G", dialog);
+        // Le retour existe depuis la 3G (3G → 1G, 2026-12-18), pas encore depuis les suivantes.
+        Assert.Equal(generation != 3, dialog.Contains("il ne pourra plus revenir dans un jeu de 1G", StringComparison.Ordinal));
         Assert.Contains($"Transfert impossible dans le vrai jeu : {reason}.", dialog);
         var nature = new PokemonInfo().NatureName((byte)(moving.EXP % 25));
         Assert.Contains($"Nature {nature}, talent ", dialog);

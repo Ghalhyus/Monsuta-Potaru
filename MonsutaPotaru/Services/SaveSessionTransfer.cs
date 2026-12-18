@@ -201,7 +201,8 @@ public sealed partial class SaveSession
 
         target.Put(converted, targetBox, targetSlot);
         var restored = target.Save.Generation > 1 ? MemoryOf(pk) : null;
-        var restored3 = target.Save.Generation > 2 ? Gen3MemoryOf(pk) : null;
+        // En montant depuis la 1G ou la 2G : vers la 3G et après, il redevient le Pokémon de la 3G ; en 2G, il y reprend son bonheur.
+        var restored3 = target.Save.Generation > Save.Generation ? Gen3MemoryOf(pk) : null;
         target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3));
         Clear(box, slot);
         return true;

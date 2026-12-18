@@ -6,7 +6,7 @@ namespace MonsutaPotaru.Services;
 
 /// <summary>
 /// Souvenir de la 3e génération (<see cref="Gen3Memory"/>, choix de l'utilisateur, 2026-12-18 : « tout rendu ») : un
-/// Pokémon de la 3G parti en 2G y perd son PID, sa nature, son talent, ses IV, ses EV, sa Ball, ses rubans, son lieu de
+/// Pokémon de la 3G parti en 2G (ou en 1G) y perd son PID, sa nature, son talent, ses IV, ses EV, sa Ball, ses rubans, son lieu de
 /// capture, sa langue, son ID secret et son jeu d'origine (la 2G n'a aucune case pour eux). Le site garde le Pokémon de la
 /// 3G entier à son arrivée en 2G (transfert, retrait, GTS), sous son empreinte de la 2G, et le lui rend quand il quitte
 /// la 2G (ou la 1G, où l'empreinte est la même) vers la 3G ou plus loin (<see cref="Restore"/>) : la ligne est alors
@@ -61,15 +61,36 @@ public static class Gen3Memories
     }
 
     /// <summary>
+    /// Escale en 2G d'un Pokémon venu de la 3G par la 1G (choix de l'utilisateur, 2026-12-18) : il y retrouve le bonheur et
+    /// le Pokérus de son souvenir, que la 1G a perdus ; le reste attend son retour en 3G. Rien sans souvenir.
+    /// </summary>
+    public static void RestoreInGen2(PK2 pk, Gen3Memory? memory)
+    {
+        if (memory is null)
+            return;
+        var gen3 = new PK3(memory.Data.ToArray());
+        pk.CurrentFriendship = gen3.OriginalTrainerFriendship;
+        pk.PokerusStrain = gen3.PokerusStrain;
+        pk.PokerusDays = gen3.PokerusDays;
+    }
+
+    /// <summary>Ce qu'un Pokémon reprend de son souvenir en 2G, pour la confirmation : « bonheur (180), Pokérus ».</summary>
+    public static string DescribeInGen2(Gen3Memory memory)
+    {
+        var gen3 = new PK3(memory.Data.ToArray());
+        return gen3.PokerusState != 0 ? $"bonheur ({gen3.OriginalTrainerFriendship}), Pokérus" : $"bonheur ({gen3.OriginalTrainerFriendship})";
+    }
+
+    /// <summary>
     /// Retient ou consomme les souvenirs des Pokémon qui viennent de changer de format, dans la transaction de l'appelant :
-    /// un Pokémon de la 3G arrivé en 2G laisse le sien (remplace l'ancien) ; un Pokémon de la 1G ou de la 2G arrivé dans un
+    /// un Pokémon de la 3G arrivé en 2G ou en 1G laisse le sien (remplace l'ancien) ; un Pokémon de la 1G ou de la 2G arrivé dans un
     /// format plus récent a retrouvé le sien (<see cref="Restore"/>), supprimé.
     /// </summary>
     public static async Task RecordAsync(ApplicationDbContext db, IEnumerable<(PKM Source, PKM Arrived)> moves, DateTime now)
     {
         foreach (var (source, arrived) in moves)
         {
-            if (source is PK3 pk3 && arrived is PK2)
+            if (source is PK3 pk3 && arrived is GBPKM)
             {
                 var m = Of(pk3, arrived);
                 await db.Database.ExecuteSqlInterpolatedAsync($"""
