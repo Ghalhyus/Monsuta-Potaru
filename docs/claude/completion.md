@@ -102,6 +102,8 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
     l'étape redevient à faire) ;
   - **Conseil 4** : chaque membre ou la Ligue déjà gagnée (`EVENT_BEAT_ELITE_FOUR`), leurs drapeaux servent aux revanches ;
   - Lokhlass revient chaque vendredi, les chiens légendaires errent (Or / Argent) : comptés par le Pokédex (`D:n`) ;
+  - **chiens légendaires** rangés là où on les lâche, la **Tour Cendrée** (« errant dans Johto »), sauf le Suicune de
+    Cristal, affronté à la Tour Ferraille (correction de l'utilisateur, 2026-12-18 : ils étaient sur la Route 29) ;
   - drapeaux levés au départ : `InitializeEventsScript` (`engine/events/std_scripts.asm`) ;
   - Or / Argent : on peut passer à côté du sous-sol de la Tour Cendrée (chiens légendaires) ;
   - les macros de `item_constants.asm` (`add_tm`) : celles de la 1re génération, même lecteur.
@@ -1088,7 +1090,7 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   l'Atrium de Combat dedans), Tourb'Îles (Chenal 41), Mont Creuset (42), Route de Glace (44), Chutes Tohjo (27), Portail
   Falaise, Grotte Falaise et Tour Enfouie (47), Portail Safari (bout de la 48) ; **sans route** : Ruines Sinjoh et Aquaria
   (dans la mer), à leur place du Pokématos. Dans les villes : Tour Chétiflor, Puits Ramoloss, Tour Radio et
-  Doublon-Tunnel, Tour Cendrée, Tour Carillon, Sentier Carillon et les errants « Johto » (Rosalia), Phare, Repaire
+  Doublon-Tunnel, Tour Cendrée (et les chiens errants, Raikou et Entei), Tour Carillon, Sentier Carillon (Rosalia), Phare, Repaire
   Rocket, Antre du Dragon. Bout dans le vide : le haut de la Route 26 (vers Kanto).
 - **Kanto : la forme de la carte d'Or, Argent et Cristal** (`HgssKanto = Gen2Kanto with { Zones, Inside }` : même côte,
   routes et villes sur sa grille ; demande de l'utilisateur, le 2026-12-06 : le premier Kanto, d'après le Pokématos,
@@ -1099,6 +1101,9 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
   côté de la Route 10 (la Route 10 d'Or est trop courte pour deux pastilles et son numéro). Dans un lieu : Caverne Azurée
   (Azuria), Grotte Argentée (Mont Argenté), errant « Kanto » (Bourg Palette, chez le Prof. Chen). **Gris** : Lavanville,
   Routes 16, 22, 24. Bout dans le vide : la Route 25.
+- **Chiens légendaires** (`hgss_encounters`) : Raikou et Entei dans la Tour Cendrée, où on les lâche (« errant », par le
+  Pokédex), Suicune sur la **Route 25**, où on l'affronte (correction de l'utilisateur, 2026-12-18 : Suicune était à la
+  Tour Chétiflor, les deux autres dans un lieu « Johto » posé dans Rosalia, retiré de la carte).
 - **Natures** ajoutées à `Kinds` : errant, prêt, Léo, Doyen, Karatéka, Prof. Chen, Pierre Rochard (« Sylphe SARL, Pierre
   Rochard » : sous-lieu Sylphe SARL), les orbes, avec Arceus, et entières « échange, Jasmine / Major Bob / Pierre / Pierre
   Rochard », « œuf, Centre Pokémon », « œuf, assistant du Prof. Orme » (sinon « échange » ou « œuf » devenait un
@@ -1892,7 +1897,7 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   dans la Zone de Combat) ; quelques pastilles sans route : la Route Victoire, à côté d'Éternara, et les îles. En Sinnoh,
   la rive d'un lac est dans son lac, le Vieux Château dans la Forêt Vestigion, les Colonnes Lances et le Monde
   Distorsion dans le Mont Couronné, les oiseaux errants de Platine (« Sinnoh ») dans Vestigion. En HeartGold / SoulSilver,
-  les errants « Johto » à Rosalia, « Kanto » à Bourg Palette, la Grotte Argentée dans le Mont Argenté. En Unys, les
+  Raikou et Entei (errants) dans la Tour Cendrée, les errants « Kanto » à Bourg Palette, la Grotte Argentée dans le Mont Argenté. En Unys, les
   errants « Unys » sur la Route 7, le Château Enfoui dans le Désert Délassant, l'Espace Guide dans la Grotte Parsemille,
   les Ruines des Abysses dans la Baie Vaguelone.
 - **Lieux repliables** (toutes les complétions, sauf le Pokédex qui garde sa grille d'images) : chaque lieu (chapitre ou

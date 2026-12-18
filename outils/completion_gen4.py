@@ -414,9 +414,10 @@ def hgss_story(c):
 def hgss_encounters(c):
     u = [('Tour Carillon', None, 'SPECIES_HO_OH', c.f('FLAG_CAUGHT_HO_OH'), 'Ho-Oh (HeartGold)'),
          ('Tourb\'Îles', None, 'SPECIES_LUGIA', c.f('FLAG_CAUGHT_LUGIA'), 'Lugia (SoulSilver)'),
-         ('Tour Chétiflor', None, 'SPECIES_SUICUNE', c.f('FLAG_CAUGHT_SUICUNE'), None),
-         ('Johto', 'errant', 'SPECIES_RAIKOU', 'D:243', None),
-         ('Johto', 'errant', 'SPECIES_ENTEI', 'D:244', None),
+         # Chiens légendaires : Suicune affronté sur la Route 25 ; Raikou et Entei lâchés dans la Tour Cendrée, puis errants
+         ('Route 25', None, 'SPECIES_SUICUNE', c.f('FLAG_CAUGHT_SUICUNE'), None),
+         ('Tour Cendrée', 'errant', 'SPECIES_RAIKOU', 'D:243', None),
+         ('Tour Cendrée', 'errant', 'SPECIES_ENTEI', 'D:244', None),
          ('Route 36', None, 'SPECIES_SUDOWOODO', c.f('FLAG_CAUGHT_SUDOWOODO'), None),
          ('Lac Colère', None, 'SPECIES_GYARADOS', c.f('FLAG_CAUGHT_RED_GYARADOS'), 'Léviator rouge'),
          ('Route 11', None, 'SPECIES_SNORLAX', c.f('FLAG_CAUGHT_SNORLAX'), None),

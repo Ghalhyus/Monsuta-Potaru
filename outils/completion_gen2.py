@@ -354,12 +354,13 @@ def build(d, game):
     def enc(zone, detail, done, species, label=None, give=0, order=0):
         rows_u.append((ZONES.index(zone), order, {'zone': zone, 'detail': detail, 'done': done, 'species': species, 'label': label, 'give': give}))
 
+    # Chiens légendaires : lâchés dans la Tour Cendrée, puis errants ; le Suicune de Cristal s'affronte à la Tour Ferraille
     if crystal:
         enc(TOUR_FERRAILLE, None, event_cond('EVENT_FOUGHT_SUICUNE'), sp('SUICUNE'))
     else:
-        enc(ROUTE_29, ERRANT_DANS_JOHTO, 'D:245', sp('SUICUNE'))
-    enc(ROUTE_29, ERRANT_DANS_JOHTO, 'D:243', sp('RAIKOU'))
-    enc(ROUTE_29, ERRANT_DANS_JOHTO, 'D:244', sp('ENTEI'))
+        enc(TOUR_CENDREE, ERRANT_DANS_JOHTO, 'D:245', sp('SUICUNE'))
+    enc(TOUR_CENDREE, ERRANT_DANS_JOHTO, 'D:243', sp('RAIKOU'))
+    enc(TOUR_CENDREE, ERRANT_DANS_JOHTO, 'D:244', sp('ENTEI'))
     enc(TOUR_FERRAILLE, 'toit', event_cond('EVENT_FOUGHT_HO_OH'), sp('HO_OH'))
     enc(TOURB_ILES, 'grotte de Lugia', event_cond('EVENT_FOUGHT_LUGIA'), sp('LUGIA'))
     enc(ROUTE_36, None, event_cond('EVENT_FOUGHT_SUDOWOODO'), sp('SUDOWOODO'))

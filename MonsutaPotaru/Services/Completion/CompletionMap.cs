@@ -1445,7 +1445,6 @@ public static partial class CompletionMaps
             ("Tour Cendrée", Rosalia),
             ("Tour Carillon", Rosalia),
             ("Sentier Carillon", Rosalia),
-            ("Johto", Rosalia),
             ("Phare", Oliville),
             (RepaireRocket, Acajou),
             ("Antre du Dragon", Ebenelle),

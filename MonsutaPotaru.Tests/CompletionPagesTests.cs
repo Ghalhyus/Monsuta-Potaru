@@ -1015,12 +1015,12 @@ public sealed class CompletionPagesTests : PageTestContext
         Assert.Contains("half", MapZone(map, "Mauville").ClassList);
         Assert.Contains("low", MapZone(map, "Aquaria").ClassList);
 
-        // Rosalia : la ville, puis ses tours et les errants, une catégorie chacun
+        // Rosalia : la ville, puis ses tours, une catégorie chacune ; Raikou et Entei (errants) dans la Tour Cendrée
         Navigation.NavigateTo($"completion/{id}?carte=johto&lieu=rosalia&section=rencontres");
         var ecruteak = Render<CompletionPage>(p => p.Add(x => x.Id, id));
         ecruteak.WaitForText("Rosalia");
         Assert.Contains("selected", MapZone(ecruteak, "Rosalia").ClassList);
-        Assert.Equal("Johto", ecruteak.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent).Last());
+        Assert.Equal(["Tour Cendrée", "Tour Carillon"], ecruteak.FindAll(".completion-chapter-toggle span:last-child").Select(s => s.TextContent));
 
         // Kanto (la forme de la carte d'Or, Argent et Cristal) : 25 routes (dont les Chenaux 19 à 21), 11 villes, 8 pastilles ;
         // Lavanville et les Routes 16, 22, 24 en gris

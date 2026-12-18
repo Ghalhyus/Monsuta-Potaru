@@ -538,8 +538,10 @@ public sealed class CompletionMapTests
         Assert.Equal(10, johto.Zones.Count(z => z.Shape == CompletionMapShape.Town));
         Assert.Equal(11, kanto.Zones.Count(z => z.Shape == CompletionMapShape.Town));
         Assert.Equal("Chenal 41", johto.Zones.Single(z => z.Label == "41").Zone);
-        // Les errants là d'où ils partent (choix de l'utilisateur), la Grotte Argentée dans le Mont Argenté
-        Assert.Equal("Rosalia", johto.Parent("Johto"));
+        // Les errants là d'où ils partent (choix de l'utilisateur) : Raikou et Entei dans la Tour Cendrée (un lieu de la
+        // table, plus de lieu « Johto »), Latias ou Latios chez le Prof. Chen ; la Grotte Argentée dans le Mont Argenté
+        Assert.Equal("Rosalia", johto.Parent("Tour Cendrée"));
+        Assert.DoesNotContain(johto.Inside, i => i.Zone == "Johto");
         Assert.Equal("Bourg Palette", kanto.Parent("Kanto"));
         Assert.Equal("Mont Argenté", kanto.Parent("Grotte Argentée"));
         Assert.Equal("Zone de Combat", johto.Parent("Atrium de Combat"));
@@ -555,9 +557,10 @@ public sealed class CompletionMapTests
     {
         var steps = Gen4CompletionData.HeartGoldSoulSilver.Select(r => new CompletionStep(r.Section, r.Zone, r.Detail, "", CompletionState.Missing)).ToList();
         var map = CompletionMaps.HgssJohto;
-        // Rosalia : la ville, puis ses tours, le Sentier Carillon et les errants, une catégorie chacun, dans l'ordre de la carte
+        // Rosalia : la ville, puis ses tours (les errants dans la Tour Cendrée) et le Sentier Carillon, une catégorie
+        // chacun, dans l'ordre de la carte
         var ecruteak = CompletionMaps.ZoneSteps(map, steps, "Rosalia").Select(s => s.Zone).Distinct().ToList();
-        Assert.Equal(["Tour Cendrée", "Tour Carillon", "Sentier Carillon", "Johto"], ecruteak.Where(z => map.Inside.Any(i => i.Zone == z)));
+        Assert.Equal(["Tour Cendrée", "Tour Carillon", "Sentier Carillon"], ecruteak.Where(z => map.Inside.Any(i => i.Zone == z)));
         // Oliville : l'échange avec Jasmine est une nature, pas un sous-lieu
         Assert.Equal((null, "échange, Jasmine"), CompletionMaps.SplitDetail("échange, Jasmine"));
         Assert.Equal(("Sylphe SARL", "Pierre Rochard"), CompletionMaps.SplitDetail("Sylphe SARL, Pierre Rochard"));

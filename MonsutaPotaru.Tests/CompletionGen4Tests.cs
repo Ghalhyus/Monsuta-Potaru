@@ -78,6 +78,22 @@ public sealed class CompletionGen4Tests : IDisposable
         Assert.Equal(items4.Count, items4.Distinct().Count());
     }
 
+    /// <summary>
+    /// HeartGold / SoulSilver : Raikou et Entei lâchés dans la Tour Cendrée puis errants, Suicune affronté sur la Route 25
+    /// (correction de l'utilisateur : Suicune était à la Tour Chétiflor, les deux autres dans « Johto »).
+    /// </summary>
+    [Fact]
+    public void HgssLegendaryBeasts_InTheBurnedTower_SuicuneOnRoute25()
+    {
+        static (string Zone, string? Detail) Place(ushort species) =>
+            Gen4CompletionData.HeartGoldSoulSilver.Where(r => r.Section == CompletionSection.Encounters && r.Species == species)
+                .Select(r => (r.Zone, r.Detail)).Single();
+
+        Assert.Equal(("Tour Cendrée", "errant"), Place(243));
+        Assert.Equal(("Tour Cendrée", "errant"), Place(244));
+        Assert.Equal(("Route 25", (string?)null), Place(245));
+    }
+
     [Fact]
     public void Labels_MachinesItemsAndDistributions()
     {

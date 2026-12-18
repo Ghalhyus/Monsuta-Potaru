@@ -72,6 +72,23 @@ public sealed class CompletionGen2Tests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Les chiens légendaires sont lâchés dans la Tour Cendrée, puis errent dans Johto ; seul le Suicune de Cristal
+    /// s'affronte ailleurs, à la Tour Ferraille (correction de l'utilisateur : ils étaient tous sur la Route 29).
+    /// </summary>
+    [Fact]
+    public void LegendaryBeasts_InTheBurnedTower_SuicuneOfCrystalInTheTinTower()
+    {
+        static (string Zone, string? Detail) Place(CompletionRow[] rows, ushort species) =>
+            rows.Where(r => r.Section == CompletionSection.Encounters && r.Species == species).Select(r => (r.Zone, r.Detail)).Single();
+
+        foreach (ushort species in new ushort[] { 243, 244, 245 })
+            Assert.Equal(("Tour Cendrée", "errant dans Johto"), Place(Gen2CompletionData.GoldSilver, species));
+        Assert.Equal(("Tour Cendrée", "errant dans Johto"), Place(Gen2CompletionData.Crystal, 243));
+        Assert.Equal(("Tour Cendrée", "errant dans Johto"), Place(Gen2CompletionData.Crystal, 244));
+        Assert.Equal(("Tour Ferraille", (string?)null), Place(Gen2CompletionData.Crystal, 245));
+    }
+
     [Fact]
     public void Labels_TmsCountsAndUnown()
     {
