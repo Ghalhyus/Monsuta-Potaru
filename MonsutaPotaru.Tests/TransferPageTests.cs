@@ -617,11 +617,11 @@ public sealed partial class TransferPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task FromRed_IntoSilver_AsByTheTimeCapsule_AnnouncesHeldItem_WarnsNoReturn()
+    public async Task FromRed_IntoSilver_AsByTheTimeCapsule_AnnouncesHeldItem_WithoutNoReturnWarning()
     {
         // Rouge (1G) → Argent (2G) : le vrai Time Capsule (choix de l'utilisateur, 2026-12-11). Pas d'avertissement
         // d'arrivée illégale ; l'objet tiré du taux de capture est annoncé, même propre à la 2G (Rondoudou, taux 170 : Ruban
-        // à Pois) ; « sans retour » tant que 2G → 1G n'existe pas.
+        // à Pois) ; pas de « sans retour » : 2G → 1G existe (2026-12-18).
         const ushort jigglypuff = 39;
         var red = SwitchSaves.Old("rouge.sav");
         var index = Enumerable.Range(0, red.SlotCount).First(i => red.GetBoxSlotAtIndex(i).Species == jigglypuff);
@@ -644,7 +644,7 @@ public sealed partial class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
         await cut.Click("Valider");
         var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 1G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog);
         Assert.DoesNotContain("Transfert impossible dans le vrai jeu", dialog);
         Assert.Contains("Tiendra : Ruban à Pois (d'après son taux de capture, comme le Time Capsule).", dialog);
         const int polkadotBow = 170; // numéro d'Or / Argent / Cristal
@@ -657,6 +657,54 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Equal(moving.Nickname, arrived.Nickname);
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", "rouge.sav")), out var reread));
         Assert.Equal(red.BoxData.Count(p => p.Species != 0) - 1, reread!.BoxData.Count(p => p.Species != 0));
+    }
+
+    [Fact]
+    public async Task FromSilver_IntoRed_ByTheTimeCapsule_AnnouncesItemMovesAndKeptMemory()
+    {
+        // Argent (2G) → Rouge (1G), le Time Capsule (choix de l'utilisateur, 2026-12-18) : Restes rendus au sac,
+        // Malédiction oubliée, bonheur, Pokérus et données de capture gardés par le site ; ni « sans retour », ni arrivée
+        // illégale.
+        const ushort snorlax = 143;
+        var snorlaxOfCrystal = new PK2
+        {
+            Species = snorlax, OriginalTrainerName = "SACHA", TID16 = 4321, Move1 = 33, Move2 = 174,
+            HeldItem = ItemConverter.GetItemOld2(234), CurrentFriendship = 200, PokerusStrain = 1, PokerusDays = 3, MetLocation = 5, MetLevel = 20,
+        };
+        snorlaxOfCrystal.CurrentLevel = 30;
+        snorlaxOfCrystal.HealPP();
+        var silver = SwitchSaves.Old("argent.sav");
+        silver.SetBoxSlotAtIndex(snorlaxOfCrystal, 0, 0);
+        Assert.True((await StoredSaves.AddAsync("sacha", "argent.sav", SwitchSaves.File(silver))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "rouge.sav", SwitchSaves.File(SwitchSaves.Old("rouge.sav")))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "argent.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Contains(options, o => o.EndsWith(" · rouge.sav (2G → 1G)", StringComparison.Ordinal));
+        var targetId = Db.StoredSaveId("sacha", "rouge.sav");
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Rouge");
+
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+        var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.DoesNotContain("Transfert impossible dans le vrai jeu", dialog);
+        Assert.Contains("Attaques oubliées : Malédiction", dialog);
+        Assert.Contains("Objet rendu à ton sac : Restes", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 2G : bonheur (200), Pokérus, données de capture.", dialog);
+
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var red));
+        var arrived = Assert.IsType<PK1>(Assert.Single(red!.BoxData, p => p.Species == snorlax && p.TID16 == 4321));
+        Assert.Equal([33], arrived.Moves.Where(m => m != 0));
+        await using var db = Db.NewContext();
+        Assert.Equal(200, db.Gen2Memories.Single().Friendship);
     }
 
     [Theory]

@@ -7,7 +7,7 @@ namespace MonsutaPotaru.Tests;
 /// Transferts de la 1re génération (Rouge, Bleu, Vert, Jaune) vers la 2e (Or, Argent, Cristal), comme par le vrai Time
 /// Capsule (choix de l'utilisateur, 2026-12-11) : conversion de PKHeX, objet tenu tiré du taux de capture (un Ronflex arrive
 /// avec des Restes), toutes les attaques gardées, Pokémon légal à l'arrivée ; pas d'échange entre une cartouche japonaise et
-/// une non japonaise, ni vers Or / Argent coréens ; « sans retour » tant que 2G → 1G n'existe pas. Vers la 3e (Rubis /
+/// une non japonaise, ni vers Or / Argent coréens ; pas de « sans retour » (2G → 1G existe depuis le 2026-12-18). Vers la 3e (Rubis /
 /// Saphir, Émeraude, Rouge Feu / Vert Feuille), la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), la 5e (Noire /
 /// Blanche, Noire 2 / Blanche 2), la 6e (X / Y, Rubis Oméga / Saphir Alpha), la 7e (Soleil / Lune / Ultra, et Let's Go :
 /// attaques que l'espèce y apprend), la 8e (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus :
@@ -102,7 +102,7 @@ public sealed class Gen1TransferTests
         {
             Assert.True(GenerationTransfer.CanTransfer(source, target));
             Assert.False(GenerationTransfer.ArrivesIllegal(source, target)); // le vrai Time Capsule
-            Assert.False(GenerationTransfer.CanTransfer(target, source)); // pas encore de retour : « sans retour »
+            Assert.True(GenerationTransfer.CanTransfer(target, source)); // le retour existe (2G → 1G, 2026-12-18) : pas de « sans retour »
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV2(LanguageID.Korean, GameVersion.GS))); // pas de Time Capsule
         SaveFile[] newer =

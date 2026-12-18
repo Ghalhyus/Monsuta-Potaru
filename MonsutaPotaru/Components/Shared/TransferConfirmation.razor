@@ -5,7 +5,9 @@
    Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour (absent quand le chemin inverse existe :
    même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 1G et 2G → 3G
    à 9G). Depuis la 1G ou la 2G vers la 3G et après, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé. De la 1G vers la 2G,
-   l'objet que le Time Capsule lui donne d'après son taux de capture : annoncé. Les boutons viennent de la page. *@
+   l'objet que le Time Capsule lui donne d'après son taux de capture : annoncé. De la 2G vers la 1G, le souvenir de la 2G
+   gardé par le site (bonheur, Pokérus, données de capture : Gen2Memories), et en quittant la 1G, celui qu'il retrouve :
+   annoncés. Les boutons viennent de la page. *@
 
 <div class="card">
     <div class="card-body">
@@ -104,31 +106,47 @@
             {
                 <div class="small">Objet rendu à ton sac : @Info.ItemName(transfer.ReturnedItem)</div>
             }
-            @Arrival(arrived, forgotten.Count == 0 && transfer.ReturnedItem == 0)
+            @Arrival(Notes(transfer, arrived), forgotten.Count == 0 && transfer.ReturnedItem == 0)
         </li>
     };
 
+    /// <summary>De la 2G vers la 1G : le site garde ce que la 1G perd (<see cref="Gen2Memories"/>).</summary>
+    private bool ToGen1 => Source.Generation == 2 && Target.Save.Generation == 1;
+
     /// <summary>
-    /// Ce que le Pokémon reçoit à l'arrivée : nature et talent depuis la 1G ou la 2G vers la 3G et après, objet du Time
-    /// Capsule de la 1G vers la 2G ; sinon
-    /// « Arrive tel quel » s'il ne perd rien (<paramref name="unchanged"/>).
+    /// Ce que le Pokémon reçoit à l'arrivée (<paramref name="notes"/>, une ligne chacune) ; sans rien à dire, « Arrive tel
+    /// quel » s'il ne perd rien (<paramref name="unchanged"/>).
     /// </summary>
-    private RenderFragment Arrival(PKM? arrived, bool unchanged) => __builder =>
+    private static RenderFragment Arrival(List<string> notes, bool unchanged) => __builder =>
     {
-        if (arrived is not null && FromGameBoy)
+        foreach (var note in notes)
         {
-            <div class="small">Nature @Info.NatureName((byte)arrived.Nature), talent @Info.AbilityName(arrived.Ability) ; entraînement remis à zéro.</div>
+            <div class="small">@note</div>
         }
-        else if (arrived is { HeldItem: not 0 } && FromGen1)
-        {
-            @* Le nom de la fiche du Pokémon : un objet propre à la 2G (Ruban à Pois) n'a pas de numéro national. *@
-            <div class="small">Tiendra : @Info.Describe(arrived).HeldItem (d'après son taux de capture, comme le Time Capsule).</div>
-        }
-        else if (unchanged)
+        if (notes.Count == 0 && unchanged)
         {
             <div class="small text-muted">Arrive tel quel.</div>
         }
     };
+
+    /// <summary>
+    /// Ce qui change à l'arrivée : nature et talent depuis la 1G ou la 2G vers la 3G et après ; objet du Time Capsule de la
+    /// 1G vers la 2G ; souvenir de la 2G retrouvé en quittant la 1G, ou gardé par le site de la 2G vers la 1G.
+    /// </summary>
+    private List<string> Notes(PendingTransfer transfer, PKM? arrived)
+    {
+        List<string> notes = [];
+        if (arrived is not null && FromGameBoy)
+            notes.Add($"Nature {Info.NatureName((byte)arrived.Nature)}, talent {Info.AbilityName(arrived.Ability)} ; entraînement remis à zéro.");
+        // Le nom de la fiche du Pokémon : un objet propre à la 2G (Ruban à Pois) n'a pas de numéro national.
+        if (arrived is { HeldItem: not 0 } && FromGen1)
+            notes.Add($"Tiendra : {Info.Describe(arrived).HeldItem} (d'après son taux de capture, comme le Time Capsule).");
+        if (transfer.Restored is { } restored)
+            notes.Add($"Retrouve ce qu'il avait en 2G : {Gen2Memories.Describe(restored)}.");
+        if (ToGen1 && transfer.Original is PK2 leaving)
+            notes.Add($"Gardés par le site, rendus s'il revient en 2G : {Gen2Memories.Describe(Gen2Memories.Of(leaving))}.");
+        return notes;
+    }
 
     /// <summary>Attaques que le Pokémon connaissait et n'a plus à l'arrivée (la conversion retire celles du jeu inconnues).</summary>
     private List<string> ForgottenMoves(PKM original, PKM? arrived)

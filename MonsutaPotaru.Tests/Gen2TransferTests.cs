@@ -145,10 +145,11 @@ public sealed class Gen2TransferTests
 
     [Theory]
     [MemberData(nameof(Sources), DisableDiscoveryEnumeration = true)] // SaveFile : pas sérialisable
-    public void TargetVersions_FromGen2_AreThirdToNinthGenerationGames(SaveFile source)
+    public void TargetVersions_FromGen2_AreFirstAndThirdToNinthGenerationGames(SaveFile source)
     {
         GameVersion[] expected =
         [
+            GameVersion.RD, GameVersion.GN, GameVersion.BU, GameVersion.YW, GameVersion.RB, // Time Capsule (2026-12-18)
             GameVersion.GD, GameVersion.SI, GameVersion.C, GameVersion.GS,
             GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.RS, GameVersion.FRLG,
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS,

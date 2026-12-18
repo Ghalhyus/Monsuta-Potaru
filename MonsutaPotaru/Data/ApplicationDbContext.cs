@@ -31,6 +31,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SupervisionSnapshot> SupervisionSnapshots => Set<SupervisionSnapshot>(); // administration → « Supervision »
     public DbSet<SiteError> SiteErrors => Set<SiteError>(); // administration → « Supervision », onglet « Erreurs »
     public DbSet<PokemonOrigin> PokemonOrigins => Set<PokemonOrigin>(); // vrai jeu d'origine des Pokémon de la 1re et la 2e génération
+    public DbSet<Gen2Memory> Gen2Memories => Set<Gen2Memory>(); // ce qu'un Pokémon de la 2G parti en 1G retrouve à son retour
     public DbSet<InviteCode> InviteCodes => Set<InviteCode>(); // administration → « Général » : codes d'invitation à usage unique
     public DbSet<AdminAction> AdminActions => Set<AdminAction>(); // administration → « Journal » : suspensions, suppressions, rôles
 
@@ -44,6 +45,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<SupervisionSnapshot>(e => e.HasKey(s => s.Day));
         builder.Entity<SiteError>(e => e.HasIndex(s => s.At));
         builder.Entity<PokemonOrigin>(e => e.HasKey(o => o.Fingerprint));
+        builder.Entity<Gen2Memory>(e => e.HasKey(m => m.Fingerprint));
         builder.Entity<InviteCode>(e =>
         {
             e.HasIndex(c => c.Code).IsUnique();

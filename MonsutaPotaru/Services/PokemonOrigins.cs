@@ -124,7 +124,7 @@ public static class PokemonOrigins
     {
         var rows = await (
                 from p in db.BankPokemon.AsNoTracking()
-                where p.OwnerId == ownerId && p.Fingerprint!.StartsWith(GameBoyPrefix)
+                where p.OwnerId == ownerId && p.Fingerprint!.StartsWith(PokemonFingerprint.GameBoyPrefix)
                 join o in db.PokemonOrigins.AsNoTracking() on p.Fingerprint equals o.Fingerprint
                 select new { o.Fingerprint, o.Version })
             .Distinct()
@@ -140,9 +140,6 @@ public static class PokemonOrigins
             .Select(o => (int?)o.Version).FirstOrDefaultAsync();
         return version is { } known ? (GameVersion)known : GameVersion.Any;
     }
-
-    /// <summary>Début de l'empreinte d'un Pokémon de la 1re ou de la 2e génération (<see cref="PokemonFingerprint.Of"/>).</summary>
-    private const string GameBoyPrefix = "g12:";
 
     /// <summary>
     /// Retient le jeu des Pokémon des sauvegardes de la 1re et de la 2e génération stockées avant cette mémoire ; appelé au

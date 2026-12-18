@@ -224,7 +224,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   dans `GenerationTransfer.Convert` : aussi au retrait du stockage interne), et **Or / Argent coréens** jamais cible
   (`CanTransfer` faux : la sauvegarde est encore dans la liste, PKHeX ne disant pas qu'elle est coréenne sans la lire,
   mais son ouverture est refusée). Confirmation **avec « sans retour »** (choix de l'utilisateur) tant que 2G → 1G
-  n'existe pas dans « Transfert ». Pas de vérification que le Time Capsule est débloqué dans la partie. 1G → 2G commité
+  n'existait pas dans « Transfert » (retiré le 2026-12-18 : le retour existe). Pas de vérification que le Time Capsule est débloqué dans la partie. 1G → 2G commité
   le 2026-12-11, puis 1G → 3G (même jour) : Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille (ni Colosseum, ni XD, ni
   Pokémon Box), **aucun vrai jeu** (avertissement, illégal pour PKHeX). Choix de l'utilisateur : le Time Capsule d'abord
   (`PK1.ConvertToPK2`), puis les règles 2G → 3G du site (`Gen2Transfer`, voir plus haut), **sans objet tenu** (celui du
@@ -253,7 +253,36 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   le 2026-12-11, puis 1G → 9G (même jour, « go », règles de 2G → 9G) : Écarlate, Violet (pas Légendes Z-A) ; type
   Téracristal donné par PKHeX (l'un des types de l'espèce : Fée pour Rondoudou), niveau d'obéissance = niveau de
   rencontre. La 1G a alors toutes ses cibles (sauf Z-A) ; le sens inverse viendra plus tard.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen1 → Gen2 (Time Capsule ; pas
+  Carte suivante (2026-12-18, « transfert descendant ») : **2G → 1G d'abord** (puis vers la 1G depuis la 3G, 4G… une
+  génération source à la fois, même cycle : validée et commitée par l'utilisateur entre deux) ; sources Or, Argent,
+  Cristal ; cibles Rouge, Bleu, Vert, Jaune, par le Time Capsule (`GenerationTransfer.ToGen1` : conversion de PKHeX
+  `PK2 → PK1`). Choix de l'utilisateur (formulaires) : **attaques de la 2G oubliées** (numéro > 165, « comme le transfert
+  montant » : `KeepsAllMoves` vrai aussi de la 2G vers la 1G, toutes les autres gardées même si l'espèce ne les apprend
+  pas en 1G ; s'il ne reste rien, dernières attaques apprises par niveau en 1G ; PKHeX les retire déjà en silence) ;
+  **objet tenu rendu au sac de la 2G** (`KeepsHeldItemOf` faux vers la 1G, `HeldItemIn` (2, 1) = 0) : **taux de capture
+  0**, il ne tiendra rien s'il revient en 2G (la conversion de PKHeX copie l'objet dans cet octet ; il n'y est plus).
+  Lettre refusée (`Gen2MailRefusal`) ; objet que le sac du site ne connaît pas (ADN Berzerk, Ruban à Pois… sans numéro
+  national) refusé, « retire-le d'abord dans le jeu » (`HoldsLostItem`, `LostItemRefusal(pk, to)`). **Même règle
+  partout** : retrait du stockage interne et GTS (objet tenu : « Objet tenu absent de ce jeu : X. », pas de sac où le
+  rendre), échanges (Time Capsule : voir `multijoueurs.md`). Japonais ↔ non japonais et Or / Argent coréens refusés
+  (`KoreanWithoutTimeCapsule` dans les deux sens, `TimeCapsuleRegionRefusal`) ; espèce de la 2G grisée (« Ce Pokémon
+  n'existe pas dans cette génération (espèce n°X). »). Légal pour PKHeX s'il l'était (sonde : les 3 Pokémon de la 1G
+  d'argent.sav ; le Gravalanch, déjà illégal au départ, le reste). Pas d'évolution par échange (Gravalanch reste
+  Gravalanch, comme les autres transferts).
+  **Souvenir de la 2G** (choix de l'utilisateur, 2026-12-18 : « une ligne en base qui garde les informations du
+  Pokémon ») : la 1G perd le bonheur, le Pokérus et les données de capture de Cristal (pour de bon dans le vrai jeu) ;
+  le site les garde (`Data/Gen2Memory`, table `Gen2Memories`, une ligne par empreinte pour tout le serveur, comme
+  `PokemonOrigins` : l'empreinte d'un Pokémon Game Boy est la même en 1G et en 2G et ne change ni à l'évolution ni avec
+  l'expérience). Écrite à chaque arrivée d'un Pokémon de la 2G en 1G (`Gen2Memories.RecordAsync` : `BankService.CommitAsync`,
+  `GtsService` à la récupération et à l'échange direct, `TradeService.WriteAsync`), remplacée à un nouvel envoi ;
+  rendue quand il quitte la 1G (vers la 2G, et vers la 3G et après, qui passent par l'étape 2G : `FromGen1` →
+  `Gen2Memories.Restore` avant `Gen2Transfer`), puis supprimée. Chargée par `BankService.OpenAsync`
+  (`SaveSession.Memories`, `OfOwnerAsync`), `Gen2Memories.OfAsync` pour un échange ou la GTS. Ni les attaques oubliées
+  (choix de l'utilisateur : jamais rendues), ni l'objet (au sac). Confirmation : « Gardés par le site, rendus s'il revient
+  en 2G : bonheur (200), Pokérus, données de capture. » de la 2G vers la 1G, « Retrouve ce qu'il avait en 2G : … » en
+  quittant la 1G (`PendingTransfer.Restored`) ; seulement ce qu'il a vraiment (`Gen2Memories.Describe`).
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen2 → Gen1 (Time Capsule, pas
+  depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen1 → Gen2 (Time Capsule ; pas
   vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (Time Capsule puis
   `Gen2Transfer`, sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
   sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
@@ -434,7 +463,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (`GenerationTransfer.WithoutAbsentMoves`, appelé par `SaveSession.SameFormat`) : seules les attaques absentes du jeu
   partent, sur une copie ; les attaques présentes mais interdites restent. De même à l'**Échange interne**, aux échanges
   entre amis et à l'échange direct de la GTS (`TradeService.ConvertFor`, 2026-12-08). Le Time Capsule (2G → 1G, formats
-  différents) refuse toujours une attaque inconnue de la 1re génération, comme le vrai jeu.
+  différents) oublie les attaques de la 2G, partout (2026-12-18 ; avant : refus, comme le vrai jeu).
 - **Page** : la cible remplace le stockage interne par ses boîtes (`Shared/TransferTargetBoxes.razor`, grille
   `.transfer-target-grid` ; lâcher sur une case libre : à partir d'elle ; ailleurs dans la colonne : à partir de la boîte
   affichée). Dans la sauvegarde ouverte, « Déposer (N) » devient « ⇄ Transférer (N) » ; les Pokémon qui ne peuvent pas
@@ -445,7 +474,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `CommitAsync` réécrit les deux sauvegardes dans la même transaction (`LoadForCommitAsync` : refus si l'une a changé),
   trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
   Dresseur » » ensuite.
-- Tests : `GenerationTransferTests`, `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+- Tests : `GenerationTransferTests`, `Gen2ToGen1TransferTests` (2G → 1G, souvenir de la 2G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -477,7 +506,7 @@ ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionne
 sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **1re génération**
 (Rouge, Bleu, Vert, Jaune) vers la **2e** (Or, Argent, Cristal), comme le vrai Time Capsule (objet tenu tiré du taux de
 capture, annoncé ; toutes les attaques gardées ; refusé entre cartouches japonaises et non japonaises, jamais vers Or /
-Argent coréens ; « sans retour » pour l'instant), et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille)
+Argent coréens ; pas de « sans retour » : le retour existe), et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille)
 la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e**
 (X, Y, Rubis Oméga, Saphir Alpha), la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go, attaques que l'espèce
 y apprend), la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus : règles de HOME, espèces
@@ -516,7 +545,12 @@ traceur HOME ; et Let's Go, que le vrai jeu n'accepte pas : le Pokémon y arrive
 les attaques que son espèce apprend dans Let's Go ; Pikachu Cosplay refusé), vers la **8e** et vers **Écarlate / Violet**
 (comme ci-dessous pour la 7e, par Pokémon Bank puis HOME), depuis la **7e génération**
 (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go Pikachu / Évoli) vers la **8e** (Épée / Bouclier, Diamant Étincelant /
-Perle Scintillante, Légendes Arceus) et vers **Écarlate / Violet**, et depuis la **8e** vers **Écarlate / Violet**. Un Pokémon y passe directement
+Perle Scintillante, Légendes Arceus) et vers **Écarlate / Violet**, et depuis la **8e** vers **Écarlate / Violet**. **Vers une génération plus
+ancienne** (2026-12-18) : depuis la **2e** (Or, Argent, Cristal) vers la **1re** (Rouge, Bleu, Vert, Jaune), par le
+Time Capsule (espèces de la 1G seulement, attaques de la 2G oubliées, objet tenu rendu au sac de la 2G et il ne tiendra
+rien au retour, Lettre refusée, mêmes refus de région que l'aller) ; bonheur, Pokérus et données de capture de Cristal,
+que la 1G n'a pas, sont gardés par le site et rendus quand le Pokémon quitte la 1G (« souvenir de la 2G », annoncé dans
+la confirmation). Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu
 cible partent (s'il n'en reste aucune, il prend ses attaques apprises par niveau). Son objet tenu le suit si le jeu

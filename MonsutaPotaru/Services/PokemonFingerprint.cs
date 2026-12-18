@@ -35,8 +35,11 @@ public static class PokemonFingerprint
     /// <summary>Origine d'un exemplaire confié à la GTS (offre ou boîte de réception).</summary>
     public const string GtsLabel = "GTS";
 
+    /// <summary>Début de l'empreinte d'un Pokémon de la 1re ou de la 2e génération.</summary>
+    public const string GameBoyPrefix = "g12:";
+
     public static string Of(PKM pk) => pk is GBPKM gb
-        ? $"g12:{gb.DV16:X4}:{gb.TID16}:{gb.OriginalTrainerName}:{ParkService.Family(gb.Species)}"
+        ? $"{GameBoyPrefix}{gb.DV16:X4}:{gb.TID16}:{gb.OriginalTrainerName}:{ParkService.Family(gb.Species)}"
         : $"pid:{pk.PID:X8}:{pk.ID32:X8}";
 
     /// <summary>

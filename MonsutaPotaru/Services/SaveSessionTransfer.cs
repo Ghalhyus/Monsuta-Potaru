@@ -1,4 +1,5 @@
 using PKHeX.Core;
+using MonsutaPotaru.Data;
 
 namespace MonsutaPotaru.Services;
 
@@ -6,9 +7,10 @@ namespace MonsutaPotaru.Services;
 /// Pokémon transféré de la sauvegarde ouverte vers la sauvegarde cible, en attente de validation : <see cref="Original"/>
 /// tel qu'il était dans sa case (<see cref="FromBox"/>, <see cref="FromSlot"/>), déjà converti dans la case cible
 /// (<see cref="Box"/>, <see cref="Slot"/>). <see cref="ReturnedItem"/> : objet tenu inconnu du jeu cible, rendu au sac de la
-/// sauvegarde ouverte (0 : aucun).
+/// sauvegarde ouverte (0 : aucun). <see cref="Restored"/> : le souvenir de la 2G qu'un Pokémon de la 1G retrouve en la
+/// quittant (<see cref="Gen2Memories"/> ; null : aucun).
 /// </summary>
-public sealed record PendingTransfer(PKM Original, int FromBox, int FromSlot, int Box, int Slot, int ReturnedItem);
+public sealed record PendingTransfer(PKM Original, int FromBox, int FromSlot, int Box, int Slot, int ReturnedItem, Gen2Memory? Restored = null);
 
 /// <summary>
 /// Sauvegarde stockée choisie comme cible d'un transfert entre générations dans « Transfert » (à la place du stockage
@@ -196,7 +198,8 @@ public sealed partial class SaveSession
         }
 
         target.Put(converted, targetBox, targetSlot);
-        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned));
+        var restored = target.Save.Generation > 1 ? MemoryOf(pk) : null;
+        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored));
         Clear(box, slot);
         return true;
     }
@@ -242,7 +245,7 @@ public sealed partial class SaveSession
             returnedItem = SaveBag.HeldItem(pk);
             moving.HeldItem = 0;
         }
-        if (PrepareFor(Target.Save, moving, transfer: true, TransferOrigin(pk), out error) is not { } converted)
+        if (PrepareFor(Target.Save, moving, transfer: true, new(TransferOrigin(pk), MemoryOf(pk)), out error) is not { } converted)
             return null;
         if (returnedItem != 0 && BagProblem(returnedItem) is { } full)
         {

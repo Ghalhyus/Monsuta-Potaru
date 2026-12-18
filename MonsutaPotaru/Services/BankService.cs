@@ -434,6 +434,7 @@ public sealed class BankService(
         if (!session.Open(saveId, save.Version, save.Data, save.FileName, out var error))
             return error;
         session.Origins = await PokemonOrigins.OfOwnerAsync(db, ownerId); // vrai jeu des Pokémon de 1G et 2G, noté dès la 7G
+        session.Memories = await Gen2Memories.OfOwnerAsync(db, ownerId); // souvenirs de la 2G, rendus en quittant la 1G
         return null;
     }
 
@@ -534,36 +535,43 @@ public sealed class BankService(
     }
 
     /// <summary>
-    /// Pokémon arrivés dans la sauvegarde ouverte ou la sauvegarde cible, avec l'empreinte du Pokémon d'où ils viennent :
-    /// retraits du stockage interne et transferts entre générations (<see cref="PokemonOrigins.RecordArrivalsAsync"/>).
+    /// Pokémon arrivés dans la sauvegarde ouverte ou la sauvegarde cible, avec le Pokémon d'où ils viennent et son
+    /// empreinte : retraits du stockage interne et transferts entre générations (<see cref="PokemonOrigins.RecordArrivalsAsync"/>,
+    /// <see cref="Gen2Memories.RecordAsync"/>).
     /// </summary>
-    private static async Task<List<(string Source, PKM Arrived)>> ArrivalsAsync(ApplicationDbContext db, string ownerId, SaveSession session)
+    private static async Task<List<Arrival>> ArrivalsAsync(ApplicationDbContext db, string ownerId, SaveSession session)
     {
-        List<(string Source, PKM Arrived)> arrivals = [];
+        List<Arrival> arrivals = [];
         if (session.Target is { } target)
             foreach (var t in target.Transfers)
                 if (target.GetSlot(t.Box, t.Slot) is { } arrived)
-                    arrivals.Add((PokemonFingerprint.Of(t.Original), arrived));
+                    arrivals.Add(new(PokemonFingerprint.Of(t.Original), t.Original, arrived));
         if (session.Save is null || session.Withdrawals.Count == 0)
             return arrivals;
         var ids = session.Withdrawals.Select(w => w.BankId).ToList();
         var sources = await db.BankPokemon.AsNoTracking().Where(p => p.OwnerId == ownerId && ids.Contains(p.Id))
-            .ToDictionaryAsync(p => p.Id, p => p.Fingerprint);
+            .ToDictionaryAsync(p => p.Id);
         foreach (var w in session.Withdrawals)
-            if (sources.GetValueOrDefault(w.BankId) is { } source && session.GetSlot(w.Box, w.Slot) is { } arrived)
-                arrivals.Add((source, arrived));
+            if (sources.GetValueOrDefault(w.BankId) is { Fingerprint: { } source } entry && session.GetSlot(w.Box, w.Slot) is { } arrived)
+                arrivals.Add(new(source, ToPkm(entry), arrived));
         return arrivals;
     }
 
+    /// <summary>Un Pokémon arrivé dans un jeu : l'empreinte et les données du Pokémon d'où il vient (null : illisibles), et lui.</summary>
+    private sealed record Arrival(string SourceFingerprint, PKM? Source, PKM Arrived);
+
     /// <summary>
     /// Vrai jeu d'origine des Pokémon transférés depuis une sauvegarde de la 1re ou de la 2e génération (son jeu, s'il
-    /// n'était pas encore connu), puis celui de chaque Pokémon arrivé dans un autre format (<see cref="PokemonOrigins"/>).
+    /// n'était pas encore connu), puis celui de chaque Pokémon arrivé dans un autre format (<see cref="PokemonOrigins"/>),
+    /// et les souvenirs de la 2G (<see cref="Gen2Memories"/>).
     /// </summary>
-    private static async Task RememberOriginsAsync(ApplicationDbContext db, SaveSession session, List<(string Source, PKM Arrived)> arrivals, DateTime now)
+    private static async Task RememberOriginsAsync(ApplicationDbContext db, SaveSession session, List<Arrival> arrivals, DateTime now)
     {
         if (session is { GameBoyOrigin: { } game, Target: { } target })
             await PokemonOrigins.RecordAsync(db, game, target.Transfers.Select(t => t.Original), now);
-        await PokemonOrigins.RecordArrivalsAsync(db, arrivals, now);
+        await PokemonOrigins.RecordArrivalsAsync(db, arrivals.Select(a => (a.SourceFingerprint, a.Arrived)), now);
+        // Souvenir de la 2G : laissé en arrivant en 1G, rendu (supprimé) en la quittant.
+        await Gen2Memories.RecordAsync(db, arrivals.Where(a => a.Source is not null).Select(a => (a.Source!, a.Arrived)), now);
     }
 
     /// <summary>Sauvegarde cible d'un transfert entre générations : ses boîtes en mémoire et sa ligne en base.</summary>

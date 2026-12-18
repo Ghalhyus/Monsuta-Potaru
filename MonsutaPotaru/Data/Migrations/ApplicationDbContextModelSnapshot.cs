@@ -633,6 +633,28 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("Friendships");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.Gen2Memory", b =>
+                {
+                    b.Property<string>("Fingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CaughtData")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Friendship")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Pokerus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Fingerprint");
+
+                    b.ToTable("Gen2Memories");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.GtsPokemon", b =>
                 {
                     b.Property<int>("Id")

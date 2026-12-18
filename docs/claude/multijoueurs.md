@@ -58,8 +58,14 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
   `IsCompatiblePKM` ne suffit pas vers Rouge / Bleu : `ConvertFor` vérifie aussi `MaxSpeciesID`, `MaxMoveID` et refuse
   les œufs. Entre jeux du même format, une attaque absente de l'autre jeu est **oubliée** au lieu de refuser le Pokémon
   (`GenerationTransfer.WithoutAbsentMoves`, choix de l'utilisateur, 2026-12-08 : Lame Pangéenne d'un Groudon de Rubis
-  Oméga vers Y) ; le refus par `MaxMoveID` ne reste que pour le Time Capsule (2G → 1G). Time Capsule 1G → 2G : mêmes règles que la page
-  « Transfert » depuis le 2026-12-11 (`GenerationTransfer.Complete` : objet tiré du taux de capture, attaques gardées). Un Pokémon de 5e génération n'a pas de dresseur actuel (`HandlingTrainerName` vide).
+  Oméga vers Y). Time Capsule 1G → 2G : mêmes règles que la page
+  « Transfert » depuis le 2026-12-11 (`GenerationTransfer.Complete` : objet tiré du taux de capture, attaques gardées).
+  Time Capsule 2G → 1G : mêmes règles que « Transfert » depuis le 2026-12-18 (choix de l'utilisateur, « la même règle
+  partout ») : attaques de la 2G oubliées (plus de refus ; PKHeX les retirait déjà en silence), un Pokémon qui tient un
+  objet montré grisé, « Retire d'abord son objet (Restes) : la 1re génération n'en tient pas. »
+  (`TradeService.HeldItemProblem`, un échange ne pouvant pas le rendre au sac ; la GTS le refuse par `GiveProblem`).
+  Souvenir de la 2G (`Gen2Memories`, voir `collection.md`) : écrit dans `WriteAsync` (et à l'échange direct de la GTS),
+  rendu par `ConvertFor(pk, to, memory)` au retour en 2G. Test : `InternalTradeServiceTests.RealSaves_TimeCapsule_ToRed_…`. Un Pokémon de 5e génération n'a pas de dresseur actuel (`HandlingTrainerName` vide).
 - Mécanique commune : `PrepareAsync` (relecture, empreintes, œufs, conversion, évolution sur des copies) puis
   `WriteAsync` (transaction, copies, trace anti-copie ; ligne `TradeRecords` pour les amis seulement).
 - Tests (`TradeServiceTests`, `InternalTradeServiceTests` ; test de mutation du 2026-11-29 : 70,4 % → 89,3 %, détail
