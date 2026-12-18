@@ -597,7 +597,8 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains($"2G → {generation}G", cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
         var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 2G", dialog);
+        // Le retour existe depuis la 3G (3G → 2G, 2026-12-18), pas encore depuis les suivantes.
+        Assert.Equal(generation != 3, dialog.Contains("il ne pourra plus revenir dans un jeu de 2G", StringComparison.Ordinal));
         Assert.Contains($"Transfert impossible dans le vrai jeu : {reason}.", dialog);
         var nature = new PokemonInfo().NatureName((byte)(moving.EXP % 25));
         Assert.Contains($"Nature {nature}, talent ", dialog);
@@ -657,6 +658,71 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Equal(moving.Nickname, arrived.Nickname);
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", "rouge.sav")), out var reread));
         Assert.Equal(red.BoxData.Count(p => p.Species != 0) - 1, reread!.BoxData.Count(p => p.Species != 0));
+    }
+
+    [Fact]
+    public async Task FromFireRed_IntoSilver_WarnsIllegal_AnnouncesMovesItemKeptMemoryAndGender()
+    {
+        // Rouge Feu (3G) → Argent (2G), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-18) : une Héricendre
+        // chromatique femelle (la 2G n'en a pas : elle sera un mâle), Surchauffe oubliée, Bandeau Choix rendu au sac, ce
+        // que la 2G n'a pas gardé par le site ; pas de « sans retour ».
+        const ushort cyndaquil = 155, tid = 4321, sid = 1234, low = 0x10;
+        var female = new PK3
+        {
+            Species = cyndaquil, Language = (int)LanguageID.French, PID = (uint)((tid ^ sid ^ low) << 16 | low), TID16 = tid, SID16 = sid,
+            OriginalTrainerName = "SACHA", Version = GameVersion.FR, Move1 = 33, Move2 = 315, HeldItem = ItemConverter.GetItemOld3(220),
+        };
+        female.CurrentLevel = 20;
+        female.Nickname = "HERICENDRE";
+        female.HealPP();
+        female.RefreshChecksum();
+        var fireRed = SwitchSaves.Old("rouge-feu.sav");
+        fireRed.SetBoxSlotAtIndex(female, 0, 0);
+        Assert.True((await StoredSaves.AddAsync("sacha", "rouge-feu.sav", SwitchSaves.File(fireRed))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "argent.sav", SwitchSaves.File(SwitchSaves.Old("argent.sav")))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "rouge-feu.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+
+        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        Assert.Contains(options, o => o.EndsWith(" · argent.sav (3G → 2G)", StringComparison.Ordinal));
+        var targetId = Db.StoredSaveId("sacha", "argent.sav");
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Argent");
+
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+        var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Game Boy Advance n'échangent pas avec ceux de la Game Boy.", dialog);
+        Assert.Contains("Attaques oubliées : Surchauffe", dialog);
+        Assert.Contains("Objet rendu à ton sac : Bandeau Choix", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 3G : nature", dialog);
+        Assert.Contains("IV, EV, Ball, rubans et lieu de capture.", dialog);
+        Assert.Contains("Sera un mâle en 2G : ses DV ne peuvent pas garder à la fois son chromatique et son sexe.", dialog);
+
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var silver));
+        var arrived = Assert.IsType<PK2>(Assert.Single(silver!.BoxData, p => p.Species == cyndaquil && p.TID16 == tid));
+        Assert.True(arrived.IsShiny);
+        await using (var db = Db.NewContext())
+            Assert.Equal(female.PID, new PK3(db.Gen3Memories.Single().Data).PID);
+
+        // Retour : Argent ouvert, Rouge Feu en cible ; elle redevient l'Héricendre de la 3G, sans avertissement d'illégalité.
+        await Choose(cut, "argent.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", "rouge-feu.sav"));
+        cut.WaitForText("Sauvegarde cible : Rouge Feu");
+        await SaveSlots(cut).First(s => (s.GetAttribute("title") ?? "").StartsWith("Héricendre", StringComparison.Ordinal)).ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+        dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("Redevient le Pokémon qu'il était en 3G : nature ", dialog);
+        Assert.DoesNotContain("Transfert impossible dans le vrai jeu", dialog);
     }
 
     [Fact]

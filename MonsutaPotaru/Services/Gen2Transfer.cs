@@ -137,11 +137,11 @@ public static class Gen2Transfer
     private static readonly Dictionary<char, char> Lookalikes = new() { ['×'] = 'x', ['['] = '(', [']'] = ')', ['’'] = '\'', ['“'] = '"', ['”'] = '"' };
 
     /// <summary>
-    /// Un nom de la 2G écrit avec les caractères du Pokémon arrivé (selon son format et sa langue) : chaque caractère qu'il
-    /// ne sait pas écrire prend son sosie (<see cref="Lookalikes"/>), un chiffre ou une lettre pleine chasse son équivalent
-    /// ASCII. « × » reste dès la 4G.
+    /// Un nom écrit avec les caractères du Pokémon arrivé (selon son format et sa langue) : chaque caractère qu'il ne sait
+    /// pas écrire prend son sosie (<see cref="Lookalikes"/>), un chiffre ou une lettre pleine chasse son équivalent ASCII,
+    /// une lettre accentuée sa lettre sans accent (de la 3G vers la 2G). « × » reste dès la 4G.
     /// </summary>
-    private static string TargetText(PKM arrived, string text)
+    internal static string TargetText(PKM arrived, string text)
     {
         var probe = arrived.Clone();
         return new([.. text.Select(c => Fits(probe, c) ? c : Lookalike(c))]);
@@ -154,7 +154,10 @@ public static class Gen2Transfer
         return probe.Nickname == c.ToString();
     }
 
-    private static char Lookalike(char c) => c is >= '０' and <= 'ｚ' ? (char)(c - '０' + '0') : Lookalikes.GetValueOrDefault(c, c);
+    private static char Lookalike(char c) => c is >= '０' and <= 'ｚ' ? (char)(c - '０' + '0') : Lookalikes.GetValueOrDefault(c, WithoutAccent(c));
+
+    /// <summary>La lettre sans son accent (« é » → « e »), sinon le caractère lui-même.</summary>
+    private static char WithoutAccent(char c) => c.ToString().Normalize(System.Text.NormalizationForm.FormD)[0];
 
     /// <summary>IV de la 3e génération et suivantes (0 à 31) tiré d'un DV de la 2e (0 à 15) : un DV au maximum donne un IV au maximum.</summary>
     private static int Iv(int dv) => dv * 2 + 1;

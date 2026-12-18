@@ -1,0 +1,148 @@
+using PKHeX.Core;
+
+namespace MonsutaPotaru.Services;
+
+/// <summary>
+/// Conversion d'un Pokémon de la 3e génération (Rubis / Saphir, Émeraude, Rouge Feu / Vert Feuille) au format de la 2e
+/// (Or, Argent, Cristal), que ni PKHeX ni aucun vrai jeu ne fait : règles choisies par l'utilisateur (2026-12-18, fiche
+/// <c>docs/claude/collection.md</c>, « 3G → 2G ») :
+/// <list type="bullet">
+/// <item>gardés : espèce (de la 2G seulement), expérience (donc niveau), surnom et dresseur (écrits avec les caractères de la
+/// 2G : <see cref="Gen2Transfer.TargetText"/>), ID du dresseur (sans l'ID secret), bonheur, Pokérus ;</item>
+/// <item>DV tirés des IV (IV ÷ 2, l'Attaque Spéciale pour le Spécial), ajustés au plus près pour garder l'apparence :
+/// chromatique, puis lettre de Zarbi, puis sexe, qui dépendent tous des DV en 2G (<see cref="Dvs"/>) ; un Pokémon venu de
+/// la 2G (IV = DV × 2 + 1) retrouve exactement ses DV ;</item>
+/// <item>expérience de stats = EV² (255 → 65 025 : les stats restent presque les mêmes), le Spécial d'après le plus grand
+/// des EV d'Attaque Spéciale et de Défense Spéciale ;</item>
+/// <item>attaques et objet tenu posés ensuite par <see cref="GenerationTransfer.Complete"/> (attaques de la 3G oubliées,
+/// objet traduit ou rendu au sac de la 3G).</item>
+/// </list>
+/// Ce que la 2G n'a pas (PID, nature, talent, IV, EV, Ball, rubans, lieu, langue, ID secret, jeu d'origine) est retenu par
+/// le site et rendu au retour (<see cref="Gen3Memories"/>).
+/// </summary>
+public static class Gen3Transfer
+{
+    private const ushort Unown = 201;
+
+    /// <summary>Lettres de Zarbi de la 2G : A à Z (pas « ! » ni « ? », ajoutés en 3G).</summary>
+    private const int Gen2UnownLetters = 26;
+
+    /// <summary>
+    /// Le Pokémon au format de la 2G, ou null (<paramref name="result"/>) : œuf (NoTransferRoute), lettre de Zarbi absente de
+    /// la 2G (IncompatibleForm), cartouche japonaise vers un jeu non japonais ou l'inverse, ou jeu coréen, qu'aucun Pokémon
+    /// de la 3G ne peut rejoindre (IncompatibleLanguageGB). L'espèce est vérifiée avant (<see cref="SaveSession"/>).
+    /// </summary>
+    public static PK2? Convert(PK3 pk, SAV2 to, out EntityConverterResult result)
+    {
+        var japanese = pk.Language == (int)LanguageID.Japanese;
+        result = pk switch
+        {
+            { IsEgg: true } => EntityConverterResult.NoTransferRoute,
+            { Species: Unown, Form: >= Gen2UnownLetters } => EntityConverterResult.IncompatibleForm,
+            _ when to.Korean || japanese != to.Japanese => EntityConverterResult.IncompatibleLanguageGB,
+            _ => EntityConverterResult.Success,
+        };
+        if (result != EntityConverterResult.Success)
+            return null;
+
+        var pk2 = new PK2(japanese)
+        {
+            Species = pk.Species,
+            TID16 = pk.TID16,
+            EXP = pk.EXP,
+            DV16 = Dvs(pk),
+            EV_HP = StatExp(pk.EV_HP),
+            EV_ATK = StatExp(pk.EV_ATK),
+            EV_DEF = StatExp(pk.EV_DEF),
+            EV_SPE = StatExp(pk.EV_SPE),
+            EV_SPC = StatExp(Math.Max(pk.EV_SPA, pk.EV_SPD)),
+            CurrentFriendship = pk.OriginalTrainerFriendship,
+            PokerusStrain = pk.PokerusStrain,
+            PokerusDays = pk.PokerusDays,
+        };
+        pk2.OriginalTrainerName = Gen2Transfer.TargetText(pk2, pk.OriginalTrainerName);
+        pk2.Nickname = pk.IsNicknamed
+            ? Gen2Transfer.TargetText(pk2, pk.Nickname)
+            : SpeciesName.GetSpeciesNameGeneration(pk.Species, NameLanguage(pk, to), 2);
+        pk2.SetMoves([pk.Move1, pk.Move2, pk.Move3, pk.Move4]);
+        pk2.Move1_PPUps = pk.Move1_PPUps;
+        pk2.Move2_PPUps = pk.Move2_PPUps;
+        pk2.Move3_PPUps = pk.Move3_PPUps;
+        pk2.Move4_PPUps = pk.Move4_PPUps;
+        pk2.HealPP();
+        pk2.ResetPartyStats();
+        return pk2;
+    }
+
+    /// <summary>
+    /// Langue du nom de l'espèce d'un Pokémon sans surnom : la sienne (le japonais pour une cartouche japonaise), sauf une
+    /// langue inconnue : celle de la sauvegarde d'arrivée, sinon l'anglais.
+    /// </summary>
+    private static int NameLanguage(PK3 pk, SAV2 to) => pk.Language switch
+    {
+        (int)LanguageID.Japanese or (int)LanguageID.English or (int)LanguageID.French or (int)LanguageID.German or (int)LanguageID.Spanish or (int)LanguageID.Italian => pk.Language,
+        _ => to.Language > 0 ? to.Language : (int)LanguageID.English,
+    };
+
+    /// <summary>Expérience de stats de la 2G pour un EV de la 3G : son carré, la 2G comptant la racine carrée.</summary>
+    private static int StatExp(int ev) => ev * ev;
+
+    /// <summary>
+    /// Les DV (Attaque, Défense, Vitesse, Spécial ; les PV en découlent) les plus proches de IV ÷ 2 qui gardent, dans
+    /// l'ordre, le chromatique, la lettre de Zarbi et le sexe du Pokémon (choix de l'utilisateur, 2026-12-18). Quand les
+    /// trois ne peuvent aller ensemble (pas de femelle chromatique pour une espèce à 87,5 % de mâles en 2G, deux lettres
+    /// seulement pour un Zarbi chromatique), le premier passe devant : la confirmation dit ce qui change.
+    /// </summary>
+    internal static ushort Dvs(PK3 pk)
+    {
+        int[] wanted = [pk.IV_ATK / 2, pk.IV_DEF / 2, pk.IV_SPE / 2, pk.IV_SPA / 2];
+        var genders = GendersByAttack(pk.Species);
+        var best = (Score: int.MaxValue, Dvs: 0);
+        for (var dvs = 0; dvs <= ushort.MaxValue; dvs++)
+        {
+            int[] dv = [dvs >> 12, dvs >> 8 & 15, dvs >> 4 & 15, dvs & 15];
+            var score = Distance(dv, wanted) + Penalty(pk, dv, genders[dv[0]]);
+            if (score < best.Score)
+                best = (score, dvs);
+        }
+        return (ushort)best.Dvs;
+    }
+
+    /// <summary>Écart total entre ces DV et ceux tirés des IV.</summary>
+    private static int Distance(int[] dv, int[] wanted) => Enumerable.Range(0, 4).Sum(i => Math.Abs(dv[i] - wanted[i]));
+
+    /// <summary>
+    /// Ce que ces DV (Attaque, Défense, Vitesse, Spécial) changeraient de l'apparence, en ordre d'importance : chromatique,
+    /// lettre de Zarbi, sexe (<paramref name="gender"/> : celui que donne leur Attaque) ; toujours plus que n'importe quel
+    /// écart (60 au plus).
+    /// </summary>
+    private static int Penalty(PK3 pk, int[] dv, byte gender)
+    {
+        var penalty = 0;
+        if (IsShiny(dv[0], dv[1], dv[2], dv[3]) != pk.IsShiny)
+            penalty += 10_000;
+        if (pk.Species == Unown && UnownLetter(dv[0], dv[1], dv[2], dv[3]) != pk.Form)
+            penalty += 1_000;
+        if (gender != pk.Gender)
+            penalty += 100;
+        return penalty;
+    }
+
+    /// <summary>Sexe en 2G selon le DV d'Attaque (de 0 à 15), pour cette espèce : PKHeX le calcule comme le jeu.</summary>
+    private static byte[] GendersByAttack(ushort species)
+    {
+        var probe = new PK2 { Species = species };
+        return [.. Enumerable.Range(0, 16).Select(atk =>
+        {
+            probe.DV16 = (ushort)(atk << 12);
+            return probe.Gender;
+        })];
+    }
+
+    /// <summary>Chromatique en 2G : Défense, Vitesse et Spécial à 10, Attaque 2, 3, 6, 7, 10, 11, 14 ou 15.</summary>
+    private static bool IsShiny(int atk, int def, int spe, int spc) => def == 10 && spe == 10 && spc == 10 && (atk & 2) != 0;
+
+    /// <summary>Lettre de Zarbi en 2G (0 : A) : les bits 1 et 2 de chaque DV, divisés par 10.</summary>
+    internal static int UnownLetter(int atk, int def, int spe, int spc) =>
+        ((atk & 6) << 5 | (def & 6) << 3 | (spe & 6) << 1 | (spc & 6) >> 1) / 10;
+}

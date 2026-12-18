@@ -281,8 +281,38 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (choix de l'utilisateur : jamais rendues), ni l'objet (au sac). Confirmation : « Gardés par le site, rendus s'il revient
   en 2G : bonheur (200), Pokérus, données de capture. » de la 2G vers la 1G, « Retrouve ce qu'il avait en 2G : … » en
   quittant la 1G (`PendingTransfer.Restored`) ; seulement ce qu'il a vraiment (`Gen2Memories.Describe`).
+  2G → 1G commité le 2026-12-18, puis **3G → 2G** (même jour ; puis 3G → 1G, même cycle) : sources Rubis, Saphir,
+  Émeraude, Rouge Feu, Vert Feuille (ni Colosseum, ni XD, ni Pokémon Box) ; cibles Or, Argent, Cristal ; **aucun vrai
+  jeu** (avertissement « les jeux Game Boy Advance n'échangent pas avec ceux de la Game Boy », illégal pour PKHeX ;
+  `Unofficial`). Conversion du site (`Services/Gen3Transfer.cs`, PKHeX ne sait pas). Choix de l'utilisateur
+  (formulaire) : **garder l'apparence** : DV = IV ÷ 2 (Attaque Spéciale pour le Spécial), puis les plus proches qui
+  gardent, dans l'ordre, chromatique (Défense, Vitesse, Spécial à 10), lettre de Zarbi, sexe (`Gen3Transfer.Dvs`,
+  pénalités 10 000 / 1 000 / 100 > écart de 60 au plus) ; un Pokémon monté de la 2G (IV = DV × 2 + 1) retrouve ses DV ;
+  pas de femelle chromatique d'une espèce à 87,5 % de mâles en 2G : elle devient mâle, annoncé (« Sera un mâle en 2G :
+  … ») ; **EV → expérience de stats EV²** (Spécial : le plus grand des EV d'Attaque et de Défense Spéciales) ; **mêmes
+  règles d'attaques et d'objet** : attaques de la 3G (> 251) oubliées, les autres gardées (`KeepsAllMoves`) ; objet
+  gardé s'il existe en 2G (`SaveBag.HeldItemToGen2` : Restes, Baie Oran → « Baie », une CT → celle de la 2G qui apprend
+  la même capacité), sinon rendu au sac de la 3G (Bandeau Choix), Lettre refusée (`MailRefusal`) ; au retrait du
+  stockage interne, un objet absent de la 2G fait refuser. Gardés : expérience, surnom et dresseur (sosies,
+  `Gen2Transfer.TargetText`, lettre accentuée sans accent), ID (sans l'ID secret), bonheur, Pokérus. Refusés : espèce de
+  la 3G, œuf, Zarbi « ! » et « ? » (`FormAbsentRefusal`), japonais ↔ non japonais et vers Or / Argent coréens
+  (`SaveSession.Gen3RegionRefusal` ; une sauvegarde coréenne n'est même pas proposée : `KoreanWithoutTimeCapsule`).
+  **Souvenir de la 3G** (choix de l'utilisateur : « tout rendu ») : le Pokémon de la 3G entier (80 octets, `Data/Gen3Memory`,
+  table `Gen3Memories`, une ligne par empreinte de la 2G pour tout le serveur, avec le nom reçu en 2G) ; écrit à chaque
+  arrivée en 2G (`Gen3Memories.RecordAsync`, mêmes appelants que `Gen2Memories`), rendu quand il quitte la 2G (ou la 1G :
+  même empreinte) vers la 3G et après (`GenerationTransfer.FromGen2` → `Gen3Memories.Restore`, puis les règles de la 3G :
+  Parc des Amis, Poké Transfer…), puis supprimé. Il garde de la 2G : espèce (évolution), expérience, attaques et PP Plus,
+  bonheur, Pokérus, objet, surnom s'il a été renommé (sinon celui de la 3G) ; l'entraînement de la 2G est perdu (EV du
+  souvenir). Confirmation : « Gardés par le site, rendus s'il revient en 3G : nature X, talent Y, IV, EV, Ball, rubans et
+  lieu de capture. » à l'aller, « Redevient le Pokémon qu'il était en 3G : nature X, talent Y. » au retour
+  (`PendingTransfer.Restored3`), sans l'avertissement d'illégalité si tous les Pokémon redeviennent eux-mêmes (sauf
+  vers Let's Go). **Jeu d'origine** : le Pokémon arrivé en 2G retient son jeu de la 3G sous son empreinte Game Boy
+  (`PokemonOrigins.RecordFromNewerAsync`), sinon la sauvegarde d'Argent prendrait sa place à son enregistrement.
+  Plus de « sans retour » de la 2G vers la 3G. Piège : deux Pokémon de la 3G du même dresseur, de la même famille et
+  aux IV proches peuvent avoir la même empreinte en 2G (pris pour des copies).
 - **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen2 → Gen1 (Time Capsule, pas
-  depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen1 → Gen2 (Time Capsule ; pas
+  depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
+  vers Or / Argent coréens) ; Gen1 → Gen2 (Time Capsule ; pas
   vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (Time Capsule puis
   `Gen2Transfer`, sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
   sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
@@ -474,7 +504,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `CommitAsync` réécrit les deux sauvegardes dans la même transaction (`LoadForCommitAsync` : refus si l'une a changé),
   trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
   Dresseur » » ensuite.
-- Tests : `GenerationTransferTests`, `Gen2ToGen1TransferTests` (2G → 1G, souvenir de la 2G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+- Tests : `GenerationTransferTests`, `Gen2ToGen1TransferTests` (2G → 1G, souvenir de la 2G), `Gen3ToGen2TransferTests`
+  (3G → 2G, souvenir de la 3G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -550,7 +581,12 @@ ancienne** (2026-12-18) : depuis la **2e** (Or, Argent, Cristal) vers la **1re**
 Time Capsule (espèces de la 1G seulement, attaques de la 2G oubliées, objet tenu rendu au sac de la 2G et il ne tiendra
 rien au retour, Lettre refusée, mêmes refus de région que l'aller) ; bonheur, Pokérus et données de capture de Cristal,
 que la 1G n'a pas, sont gardés par le site et rendus quand le Pokémon quitte la 1G (« souvenir de la 2G », annoncé dans
-la confirmation). Un Pokémon y passe directement
+la confirmation) ; depuis la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille) vers la **2e** (Or, Argent,
+Cristal), qu'aucun vrai jeu ne fait (avertissement) : DV tirés des IV en gardant chromatique, lettre de Zarbi et sexe
+(une femelle chromatique d'une espèce à 87,5 % de mâles devient mâle, annoncé), EV changés en expérience de stats,
+attaques de la 3G oubliées, objet gardé s'il existe en 2G sinon rendu au sac, Lettre refusée ; le site garde le
+Pokémon de la 3G entier et le rend quand il quitte la 2G (« souvenir de la 3G » : même PID, nature, talent, IV, EV,
+Ball, rubans, avec ce qu'il a gagné en 2G). Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu
 cible partent (s'il n'en reste aucune, il prend ses attaques apprises par niveau). Son objet tenu le suit si le jeu

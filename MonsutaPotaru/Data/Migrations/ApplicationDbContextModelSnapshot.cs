@@ -655,6 +655,27 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("Gen2Memories");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.Gen3Memory", b =>
+                {
+                    b.Property<string>("Fingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("Nickname")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Fingerprint");
+
+                    b.ToTable("Gen3Memories");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.GtsPokemon", b =>
                 {
                     b.Property<int>("Id")

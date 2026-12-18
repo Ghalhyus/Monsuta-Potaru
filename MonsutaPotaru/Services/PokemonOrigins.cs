@@ -117,6 +117,28 @@ public static class PokemonOrigins
     }
 
     /// <summary>
+    /// Retient le jeu d'un Pokémon d'un format plus récent arrivé en 1G ou en 2G (3G → 2G, 2026-12-18 : un Pokémon de Rouge
+    /// Feu dans Argent), sous son empreinte Game Boy, s'il n'en a pas déjà un (venu d'abord de la 1G ou de la 2G : celui-là,
+    /// déjà recopié par <see cref="RecordArrivalsAsync"/>) : sinon la sauvegarde de la 2G, à son enregistrement, prendrait
+    /// sa place. Dans la transaction de l'appelant.
+    /// </summary>
+    public static async Task RecordFromNewerAsync(ApplicationDbContext db, IEnumerable<(PKM Source, PKM Arrived)> moves, DateTime now)
+    {
+        foreach (var (source, arrived) in moves)
+        {
+            if (source is GBPKM || arrived is not GBPKM)
+                continue;
+            var fingerprint = PokemonFingerprint.Of(arrived);
+            var version = source.Version;
+            var name = Names.GameName(version);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO PokemonOrigins (Fingerprint, Version, GameName, RecordedAt) VALUES ({fingerprint}, {(int)version}, {name}, {now})
+                ON CONFLICT (Fingerprint) DO NOTHING
+                """);
+        }
+    }
+
+    /// <summary>
     /// Origines connues des Pokémon de la 1re et de la 2e génération de ce compte (stockage interne et sauvegardes
     /// stockées) : pour les transferts de « Transfert » vers la 7e génération et suivantes.
     /// </summary>
