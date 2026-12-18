@@ -74,6 +74,46 @@ public static class Gen3Memories
         pk.PokerusDays = gen3.PokerusDays;
     }
 
+    /// <summary>Nature et talent (index PKHeX) du Pokémon de la 3G gardé dans ce souvenir : ceux qu'il retrouvera.</summary>
+    public static (byte Nature, int Ability) Traits(Gen3Memory memory)
+    {
+        var gen3 = new PK3(memory.Data.ToArray());
+        return ((byte)gen3.Nature, gen3.Ability);
+    }
+
+    /// <summary>
+    /// Nature et talent des filtres de « Ma collection » (<see cref="PokemonTraits.Fill"/>) pour les Pokémon de la 1G ou de
+    /// la 2G qui ont un souvenir de la 3G : ceux qu'ils retrouveront, pas la nature qu'un transfert sans souvenir tirerait
+    /// de leur expérience (bug signalé le 2026-12-18). Sur des lignes pas encore enregistrées, avant <c>SaveChanges</c>.
+    /// </summary>
+    public static async Task ApplyTraitsAsync(ApplicationDbContext db, IReadOnlyCollection<BankPokemon> entries)
+    {
+        var fingerprints = entries.Select(e => e.Fingerprint).OfType<string>()
+            .Where(f => f.StartsWith(PokemonFingerprint.GameBoyPrefix, StringComparison.Ordinal)).Distinct().ToList();
+        if (fingerprints.Count == 0)
+            return;
+        var memories = await db.Gen3Memories.AsNoTracking().Where(m => fingerprints.Contains(m.Fingerprint)).ToDictionaryAsync(m => m.Fingerprint);
+        foreach (var entry in entries)
+        {
+            if (entry.Fingerprint is { } fingerprint && memories.TryGetValue(fingerprint, out var memory))
+                (entry.Nature, entry.Ability) = Traits(memory);
+        }
+    }
+
+    /// <summary>
+    /// Corrige au démarrage la nature et le talent des Pokémon enregistrés avant <see cref="ApplyTraitsAsync"/> qui ont un
+    /// souvenir de la 3G (rien à faire ensuite).
+    /// </summary>
+    public static async Task FillTraitsAsync(ApplicationDbContext db)
+    {
+        foreach (var memory in await db.Gen3Memories.AsNoTracking().ToListAsync())
+        {
+            var (nature, ability) = Traits(memory);
+            await db.BankPokemon.Where(p => p.Fingerprint == memory.Fingerprint && (p.Nature != nature || p.Ability != ability))
+                .ExecuteUpdateAsync(u => u.SetProperty(p => p.Nature, nature).SetProperty(p => p.Ability, ability));
+        }
+    }
+
     /// <summary>Ce qu'un Pokémon reprend de son souvenir en 2G, pour la confirmation : « bonheur (180), Pokérus ».</summary>
     public static string DescribeInGen2(Gen3Memory memory)
     {

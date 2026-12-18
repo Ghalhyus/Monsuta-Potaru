@@ -153,6 +153,7 @@ using (var scope = app.Services.CreateScope())
     await StoredSaveService.FillGameNamesAsync(db, scope.ServiceProvider.GetRequiredService<PokemonInfo>()); // jeux de groupe, Vert Feuille notées Rouge Feu
     await StoredSaveService.FillMoneyAsync(db); // argent et PCo des sauvegardes enregistrées avant ces colonnes
     await PokemonOrigins.FillAsync(db); // jeu d'origine des Pokémon des sauvegardes de 1re et 2e génération stockées avant cette mémoire
+    await Gen3Memories.FillTraitsAsync(db); // nature et talent de la 3G des Pokémon de la Game Boy venus de la 3G, enregistrés avant
 }
 PokemonSprites.Load(app.Environment.WebRootPath); // images des Pokémon et de leurs formes
 ParkHabitats.Load(app.Environment.WebRootPath); // types de cases des cartes du parc

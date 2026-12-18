@@ -597,14 +597,17 @@ public sealed class BankService(
             return;
         var accountName = session.Minecraft is null ? ""
             : await db.Users.Where(u => u.Id == ownerId).Select(u => u.UserName).FirstOrDefaultAsync() ?? "";
+        List<BankPokemon> entries = [];
         foreach (var d in session.Deposits)
         {
             var entry = d.Cobblemon is { } mon
                 ? CreateEntry(info, mon, TrainerName(mon, session.Minecraft!, accountName), ownerId, now)
                 : CreateEntry(info, d.Pokemon!, ownerId, now);
             entry.StorageGroupId = d.GroupId;
-            db.BankPokemon.Add(entry);
+            entries.Add(entry);
         }
+        await Gen3Memories.ApplyTraitsAsync(db, entries); // nature et talent qu'un Pokémon venu de la 3G retrouvera
+        db.BankPokemon.AddRange(entries);
     }
 
     /// <summary>

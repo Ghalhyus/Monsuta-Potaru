@@ -183,10 +183,29 @@ public static class PokemonOrigins
 /// <summary>Le vrai jeu d'origine d'un Pokémon, retenu par le site, pour sa fiche (<see cref="PokemonOrigins"/>).</summary>
 public sealed class PokemonOriginService(IDbContextFactory<ApplicationDbContext> dbFactory)
 {
+    /// <summary>Noms français des natures et des talents.</summary>
+    private static readonly PokemonInfo Names = new();
+
     /// <summary>Nom du jeu d'origine retenu pour cette empreinte, ou null si le site ne le connaît pas.</summary>
     public async Task<string?> GameNameAsync(string fingerprint)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         return await db.PokemonOrigins.AsNoTracking().Where(o => o.Fingerprint == fingerprint).Select(o => o.GameName).FirstOrDefaultAsync();
+    }
+
+    /// <summary>
+    /// Nature et talent (noms français) qu'un Pokémon de la 1G ou de la 2G retrouvera en revenant en 3G, d'après son
+    /// souvenir de la 3G (<see cref="Gen3Memories"/>) ; null s'il n'en a pas. La fiche les montre à la place de la nature
+    /// tirée de l'expérience (bug signalé le 2026-12-18).
+    /// </summary>
+    public async Task<(string Nature, string Ability)?> Gen3TraitsAsync(string fingerprint)
+    {
+        if (!fingerprint.StartsWith(PokemonFingerprint.GameBoyPrefix, StringComparison.Ordinal))
+            return null;
+        await using var db = await dbFactory.CreateDbContextAsync();
+        if (await db.Gen3Memories.AsNoTracking().FirstOrDefaultAsync(m => m.Fingerprint == fingerprint) is not { } memory)
+            return null;
+        var (nature, ability) = Gen3Memories.Traits(memory);
+        return (Names.NatureName(nature), Names.AbilityName(ability));
     }
 }

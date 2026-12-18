@@ -334,6 +334,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             db.GtsPokemon.Remove(row);
             var entry = BankService.CreateEntry(info, pk, userId, now);
             entry.StorageGroupId = groupId;
+            await Gen3Memories.ApplyTraitsAsync(db, [entry]); // nature et talent qu'un Pokémon venu de la 3G retrouvera
             db.BankPokemon.Add(entry);
             if (!await TrySaveAsync(db))
                 return new(false, "Ce Pokémon n'est plus dans ta boîte de réception.");
@@ -910,6 +911,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
                 // Le Pokémon reçu prend la place du donné : dans son groupe du stockage interne.
                 var received = BankService.CreateEntry(info, p.Received, userId, now);
                 received.StorageGroupId = p.Entry.StorageGroupId;
+                await Gen3Memories.ApplyTraitsAsync(db, [received]);
                 db.BankPokemon.Add(received);
             }
 

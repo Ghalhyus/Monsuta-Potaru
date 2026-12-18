@@ -325,4 +325,54 @@ public sealed class PokemonOriginTests : PageTestContext
         await Db.Bank().CommitAsync("sacha", sun);
         Assert.Equal("Rouge", (await OriginsAsync())[PokemonFingerprint.Of(arrived)].Name);
     }
+
+    // ---------- Nature et talent d'un Pokémon venu de la 3G ----------
+
+    [Fact]
+    public async Task Gen3PokemonInSilver_ShowsAndFiltersItsGen3NatureAndAbility()
+    {
+        // Bug signalé le 2026-12-18 : en 2G, la fiche et les filtres donnaient la nature tirée de l'expérience (celle d'un
+        // transfert sans souvenir), alors que le Pokémon retrouvera la sienne en revenant en 3G (souvenir de la 3G).
+        var snorlax = new PK3
+        {
+            Species = 143, Language = (int)LanguageID.French, PID = 0x12345678, TID16 = 4321, SID16 = 1234, OriginalTrainerName = "SACHA",
+            Version = GameVersion.FR, Move1 = 33,
+        };
+        snorlax.CurrentLevel = 30;
+        snorlax.Nickname = "RONFLEX";
+        snorlax.RefreshAbility(1);
+        snorlax.HealPP();
+        snorlax.RefreshChecksum();
+        var fireRed = SwitchSaves.Old("rouge-feu.sav");
+        fireRed.SetBoxSlotAtIndex(snorlax, 0, 0);
+        var session = await Db.OpenStoredAsync("sacha", "rouge-feu.sav", SwitchSaves.File(fireRed));
+        Assert.True((await Db.StoredSaves().AddAsync("sacha", "argent.sav", Real("argent.sav"))).Ok);
+        Assert.Null(await Db.Bank().OpenTargetAsync("sacha", Db.StoredSaveId("sacha", "argent.sav"), session));
+        var arrived = await TransferFirstAndCommit(session);
+        Assert.NotEqual((int)snorlax.Nature, (int)(arrived.EXP % 25)); // sinon le test ne distinguerait rien
+
+        var info = Services.GetRequiredService<PokemonInfo>();
+        var fingerprint = PokemonFingerprint.Of(arrived);
+        await using (var db = Db.NewContext())
+        {
+            var row = await db.BankPokemon.SingleAsync(p => p.Fingerprint == fingerprint);
+            Assert.Equal(((byte?)snorlax.Nature, snorlax.Ability), (row.Nature, row.Ability));
+        }
+        var card = Render<PokemonCard>(p => p.Add(c => c.Pokemon, info.Describe(arrived, false)));
+        card.WaitForAssertion(() => Assert.StartsWith(info.NatureName((byte)snorlax.Nature), Fact(card, "Nature")));
+        Assert.Equal(info.AbilityName(snorlax.Ability), Fact(card, "Talent"));
+
+        // Une ligne enregistrée avant la correction (nature tirée de l'expérience) est corrigée au démarrage.
+        await using (var db = Db.NewContext())
+        {
+            await db.BankPokemon.Where(p => p.Fingerprint == fingerprint).ExecuteUpdateAsync(u => u.SetProperty(p => p.Nature, (byte)0).SetProperty(p => p.Ability, 0));
+            await Gen3Memories.FillTraitsAsync(db);
+            var row = await db.BankPokemon.AsNoTracking().SingleAsync(p => p.Fingerprint == fingerprint);
+            Assert.Equal(((byte?)snorlax.Nature, snorlax.Ability), (row.Nature, row.Ability));
+        }
+    }
+
+    /// <summary>La valeur d'une case de la fiche (« Nature », « Talent »…).</summary>
+    private static string Fact(IRenderedComponent<PokemonCard> card, string label) =>
+        card.FindAll(".pokemon-fact").Single(f => f.QuerySelector("dt")!.TextContent == label).QuerySelector("dd")!.TextContent.Trim();
 }

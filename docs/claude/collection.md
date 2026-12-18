@@ -308,6 +308,13 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (`PendingTransfer.Restored3`), sans l'avertissement d'illégalité si tous les Pokémon redeviennent eux-mêmes (sauf
   vers Let's Go). **Jeu d'origine** : le Pokémon arrivé en 2G retient son jeu de la 3G sous son empreinte Game Boy
   (`PokemonOrigins.RecordFromNewerAsync`), sinon la sauvegarde d'Argent prendrait sa place à son enregistrement.
+  **Nature et talent affichés** (bug signalé le 2026-12-18 : en 2G, la fiche et les filtres donnaient la nature tirée de
+  l'expérience, `PokemonTraits.Nature`, celle d'un transfert sans souvenir) : pour un Pokémon de la 1G ou de la 2G qui a
+  un souvenir de la 3G, ceux du souvenir, qu'il retrouvera. Fiche : `PokemonOriginService.Gen3TraitsAsync` (avec le jeu
+  d'origine, par empreinte) ; filtres de « Ma collection » : colonnes `Nature` et `Ability` posées par
+  `Gen3Memories.ApplyTraitsAsync` à chaque ligne ajoutée (`StoredSaveService.AddPokemonAsync`, dépôts, GTS), et au
+  démarrage pour les lignes plus anciennes (`Gen3Memories.FillTraitsAsync`). Test :
+  `PokemonOriginTests.Gen3PokemonInSilver_ShowsAndFiltersItsGen3NatureAndAbility`.
   Plus de « sans retour » de la 2G vers la 3G. Piège : deux Pokémon de la 3G du même dresseur, de la même famille et
   aux IV proches peuvent avoir la même empreinte en 2G (pris pour des copies).
   3G → 2G commité le 2026-12-18, puis **3G → 1G** (même jour, « go » ; la 3G a alors ses cibles descendantes) : sources de
