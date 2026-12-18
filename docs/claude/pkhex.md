@@ -49,6 +49,14 @@ Pour les sacs, objets et CT : `inventaire.md`.
   valides (Pikachu d'Épée perdait Vive-Attaque). `GenerationTransfer.KeepValidMoves` refait le tri : la validité de
   chaque attaque se lit dans `new LegalityAnalysis(pk).Info.Moves[i].Valid`, sur le Pokémon converti avec ses attaques
   d'origine.
+- **Analyse de légalité par catégorie** (contrôle des envois, `SaveScreening`, vérifié le 2026-12-18 sur 26.10.18) :
+  `LegalityAnalysis(pk).Results` (`Identifier`, `Valid`, `Result`) ; les capacités dans `Info.Moves[i].Valid`. Une
+  console d'une autre région donne `Geography:GeoHardwareInvalid`, un nom d'espèce d'une autre langue
+  `Nickname:NickMatchLanguageFail` (4G ; rien en 5G pour un Pokémon non surnommé) : à ignorer. `ParseSettings.InitFromSaveFileData`
+  (réglage global, partagé par tout le serveur) ne change rien aux résultats sur les vraies sauvegardes : jamais appelé.
+  Une `SAV5B2W2` neuve a la version `Any` et la langue anglaise : la régler (`Version = GameVersion.B2`) avant
+  `SwitchSaves.Legal`. Retouches qui déclenchent chaque catégorie sur un Pokémon légal : niveau de rencontre 60
+  (`EncInvalid`), une capacité que l'espèce n'apprend pas (`Info.Moves`), un autre talent (`AbilityUnexpected`).
 - **Analyse de légalité et jeu d'arrivée** : `LegalityAnalysis` juge le Pokémon seul. Lame Pangéenne (619) est valide sur
   un Groudon de Rubis Oméga, même rangé dans Y (dont la dernière attaque est 617). Vérifier aussi `move <= sav.MaxMoveID`.
 - **Même génération** (vérifié le 2026-12-08, PKHeX 26.10.18) : **PB7 → PK7 n'existe pas** (`NoTransferRoute` : Let's Go

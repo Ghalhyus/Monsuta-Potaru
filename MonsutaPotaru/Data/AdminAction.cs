@@ -11,6 +11,12 @@ public enum AdminActionKind
     AdminRemoved = 5,
     /// <summary>Lien « Nouveau mot de passe » créé par un administrateur pour le joueur (ModerationService.PasswordLinkAsync).</summary>
     PasswordLinkCreated = 6,
+    /// <summary>Envoi refusé par le contrôle des hackroms accepté (RefusedUploadService.AcceptAsync) ; le nom du fichier en détail.</summary>
+    UploadAccepted = 7,
+    /// <summary>Envoi refusé par le contrôle des hackroms rejeté (RefusedUploadService.RejectAsync).</summary>
+    UploadRejected = 8,
+    /// <summary>Dispense du contrôle retirée à une sauvegarde acceptée (RefusedUploadService.RestoreScreeningAsync).</summary>
+    ScreeningRestored = 9,
 }
 
 /// <summary>

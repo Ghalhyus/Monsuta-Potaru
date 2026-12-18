@@ -301,6 +301,9 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
         AdminActionKind.Deleted => "Compte supprimé",
         AdminActionKind.AdminGranted => "Rôle administrateur donné",
         AdminActionKind.PasswordLinkCreated => "Lien de mot de passe créé",
+        AdminActionKind.UploadAccepted => $"Envoi refusé accepté : {detail}",
+        AdminActionKind.UploadRejected => $"Envoi refusé rejeté : {detail}",
+        AdminActionKind.ScreeningRestored => $"Contrôle des envois rétabli : {detail}",
         _ => "Rôle administrateur retiré",
     };
 

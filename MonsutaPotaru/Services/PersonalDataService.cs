@@ -67,6 +67,7 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
                 ["Actions des administrateurs sur ce compte"] = Node(await ModerationAsync(db, userId, cancel)),
                 ["Stockage interne"] = await StorageAsync(db, zip, userId, cancel),
                 ["Sauvegardes stockées"] = Node(await SavesAsync(db, zip, userId, cancel)),
+                ["Envois refusés"] = Node(await RefusedUploadsAsync(db, userId, cancel)),
                 ["Porte-monnaie"] = Node(await WalletAsync(db, userId, cancel)),
                 ["Parcs"] = Node(await ParksAsync(db, userId, cancel)),
                 ["Living dex"] = Node(await LivingDexesAsync(db, userId, cancel)),
@@ -352,6 +353,30 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
         var rows = await db.Completions.AsNoTracking().Where(c => c.OwnerId == userId).OrderBy(c => c.Id)
             .Select(c => new { c.Game, Save = c.StoredSave!.FileName, c.CreatedAt }).ToListAsync(cancel);
         return [.. rows.Select(c => new ChallengeData(LivingDexGames.Get(c.Game).Name, null, c.Save, null, Date(c.CreatedAt)))];
+    }
+
+    // ---------- Envois refusés ----------
+
+    private sealed record RefusedUploadData(
+        [property: JsonPropertyName("Date")] string? At,
+        [property: JsonPropertyName("Fichier")] string File,
+        [property: JsonPropertyName("Partie")] string Game,
+        [property: JsonPropertyName("État")] string Status,
+        [property: JsonPropertyName("Motifs")] string Reasons);
+
+    /// <summary>
+    /// Envois refusés par le contrôle des hackroms (<see cref="RefusedUploadService"/>) : sans le fichier (gardé sur le serveur
+    /// jusqu'à la décision, comme les copies de sécurité) ni l'administrateur qui a décidé.
+    /// </summary>
+    private static async Task<List<RefusedUploadData>> RefusedUploadsAsync(ApplicationDbContext db, string userId, CancellationToken cancel)
+    {
+        var rows = await db.RefusedUploads.AsNoTracking().Where(u => u.OwnerId == userId).OrderBy(u => u.CreatedAt).ToListAsync(cancel);
+        return [.. rows.Select(u => new RefusedUploadData(Date(u.CreatedAt), u.FileName, $"{u.GameName} — {u.TrainerName}", u.Status switch
+        {
+            RefusedUploadStatus.Pending => "En attente de l'administration (le fichier est gardé sur le serveur)",
+            RefusedUploadStatus.Accepted => "Accepté par l'administration",
+            _ => "Rejeté par l'administration (fichier supprimé)",
+        }, SaveScreening.Describe(RefusedUploadService.IssuesOf(u), u.Caught, int.MaxValue)))];
     }
 
     private static async Task<List<PokemonData>> RibbonsAsync(ApplicationDbContext db, ZipArchive zip, string userId, CancellationToken cancel)

@@ -12,6 +12,11 @@ simulé, deux joueurs sur la même page pour les échanges et les combats) ; le 
 (`SiteFactory`, WebApplicationFactory : base, copies et clés dans un dossier temporaire, jamais `Data/app.db`) pour
 l'inscription, la connexion, les pages du compte (formulaires envoyés au serveur), le rendu serveur de chaque page et
 l'API de la 3DS. Couverture mesurée par SonarCloud (lignes et conditions) : environ 88 %, objectif 70 % (voir « Mise en ligne et CI/CD »).
+**Contrôle des hackroms coupé par défaut** (2026-12-18) : `TestDatabase.Config` et `SiteFactory` mettent
+`Bank:ScreenUploads` à « false », la plupart des tests fabriquant des Pokémon que PKHeX juge illégaux (Charge sur un
+Pikachu, rencontre au lieu 0…). Un test du contrôle le rallume (`TestDatabase.ScreenUploads()`, une seule instance de
+configuration : un service déjà créé voit le changement ; `SiteFactory { ScreenUploads = true }`) et fabrique des Pokémon
+légaux (`SwitchSaves.Legal`, puis une retouche par indice : `SaveScreeningTests`).
 Le modèle du parc en JavaScript (`wwwroot/js/parc-modele.js` : carte, chemins, hasard, caractère, humeur) et le réglage
 du son (`wwwroot/js/son.js`) ont leurs tests
 Node (`MonsutaPotaru.Tests/js/*.test.mjs`, `node --test`), lancés par `ParcJsTests` : `dotnet test` les passe aussi
@@ -95,7 +100,7 @@ Pour simuler « j'ai rejoué un peu » et passer la règle anti-copie de « Mes 
 dépôt d'un Pokémon de la sauvegarde stockée puis retour au même emplacement, stockage (tous ses Pokémon dans la collection), argent et PCo lus
 puis paiement d'un achat, retrait de tous les objets du sac et du PC puis dépôt de retour (objets rares, CS et Cristaux Z intacts). Il suffit d'y ajouter un
 fichier pour qu'il soit testé ; sans le dossier, ces tests ne vérifient rien. Actuellement : Rouge, Bleu, Argent (partie
-randomisée : ses Pokémon sont signalés illégaux), Rouge Feu, Vert Feuille (2 parties de 3e génération, pour les combats ; PKHeX les reconnaît toutes deux comme Rouge Feu, `SaveVersion` reconnaît Vert Feuille d'après ses Pokémon), Rubis (`rubis.sav`, début de partie sans badge, 50 minutes ; équipe seule, boîtes vides : le test de dépôt et retrait copie d'abord le premier Pokémon de l'équipe dans la première case, `WithABoxedPokemon`), Perle (`perle.sav`, partie à 3 badges ; PKHeX la lit comme
+randomisée : ses Pokémon sont signalés illégaux), Rouge Feu, Vert Feuille (2 parties de 3e génération, pour les combats ; PKHeX les reconnaît toutes deux comme Rouge Feu, `SaveVersion` reconnaît Vert Feuille d'après ses Pokémon), Rubis (`rubis.sav`, début de partie sans badge, 50 minutes, 5 Deoxys fabriqués dans l'équipe : la seule refusée par le contrôle des hackroms, `RealSavesTests.Screening_PassesEveryRealSave_ExceptTheForgedDeoxysOfRuby` ; équipe seule, boîtes vides : le test de dépôt et retrait copie d'abord le premier Pokémon de l'équipe dans la première case, `WithABoxedPokemon`), Perle (`perle.sav`, partie à 3 badges ; PKHeX la lit comme
 « Diamant / Perle »), HeartGold (`heartgold.sav`, une partie de PokéAthlon gagnée), SoulSilver, Noire (`noir.sav`), Noire 2, Y (`y.sav`, partie à 1 badge), Rubis Oméga, Ultra-Soleil, Épée. 4e génération : les blocs
 annexes jamais écrits par le jeu (Tour de Combat, vidéos, Panthéon de Perle...) restent à zéro, sans somme de contrôle
 valide ; PKHeX leur en donne une à l'écriture (et marque toutes les boîtes de SoulSilver comme modifiées) : le fichier

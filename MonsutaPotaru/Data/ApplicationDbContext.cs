@@ -33,6 +33,8 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<PokemonOrigin> PokemonOrigins => Set<PokemonOrigin>(); // vrai jeu d'origine des Pokémon de la 1re et la 2e génération
     public DbSet<InviteCode> InviteCodes => Set<InviteCode>(); // administration → « Général » : codes d'invitation à usage unique
     public DbSet<AdminAction> AdminActions => Set<AdminAction>(); // administration → « Journal » : suspensions, suppressions, rôles
+    public DbSet<RefusedUpload> RefusedUploads => Set<RefusedUpload>(); // administration → « Envois refusés » (hackroms, Pokémon modifiés)
+    public DbSet<SitePokemon> SitePokemon => Set<SitePokemon>(); // Pokémon écrits par le site, que le contrôle des envois ne juge pas
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -44,6 +46,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<SupervisionSnapshot>(e => e.HasKey(s => s.Day));
         builder.Entity<SiteError>(e => e.HasIndex(s => s.At));
         builder.Entity<PokemonOrigin>(e => e.HasKey(o => o.Fingerprint));
+        builder.Entity<SitePokemon>(e => e.HasKey(p => p.Fingerprint));
+        builder.Entity<RefusedUpload>(e =>
+        {
+            e.HasIndex(u => new { u.Status, u.CreatedAt });
+            e.HasIndex(u => new { u.OwnerId, u.IdentityKey });
+            e.HasOne(u => u.Owner).WithMany().HasForeignKey(u => u.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(u => u.DeciderPseudo).HasMaxLength(64);
+        });
         builder.Entity<InviteCode>(e =>
         {
             e.HasIndex(c => c.Code).IsUnique();

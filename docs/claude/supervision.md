@@ -34,6 +34,9 @@ Règles en bref : en fin de fiche. Page `/administration/supervision` (`Pages/Su
   les tables datées (pas besoin de relevés), **12 semaines**, du lundi au dimanche (UTC), cette semaine comprise
   (`SupervisionService.MondayOf`). Un événement de plus : une ligne dans `Events` (ses dates depuis un instant).
 - « Sauvegardes par jeu » : `StoredSaves` groupées par `GameName`, le plus stocké d'abord.
+- **Envois refusés** (2026-12-18, contrôle des hackroms : `collection.md`) : chiffre « Envois refusés en attente »
+  (`envois-refuses`, groupe des Pokémon et sauvegardes : `RefusedUploads` en `Pending`) et événement « Envois refusés »
+  par semaine (date de l'envoi, quel que soit son sort), pour repérer une série de fausses alertes.
 
 ## Fréquentation
 - `PresenceTracker` (singleton, en mémoire, **vide au redémarrage**) : un circuit Blazor par onglet de navigateur ouvert

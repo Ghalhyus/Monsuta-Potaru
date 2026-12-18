@@ -48,6 +48,12 @@ public class StoredSave
 
     /// <summary>Jeton de concurrence : deux opérations simultanées (deux onglets) ne peuvent pas partir du même fichier.</summary>
     public int Version { get; set; }
+
+    /// <summary>
+    /// Envoi accepté par l'administration après un refus du contrôle des hackroms et des Pokémon modifiés (onglet « Envois
+    /// refusés ») : ses mises à jour suivantes ne sont plus contrôlées, jusqu'à ce que l'administration retire la dispense.
+    /// </summary>
+    public bool ScreeningExempt { get; set; }
 }
 
 /// <summary>

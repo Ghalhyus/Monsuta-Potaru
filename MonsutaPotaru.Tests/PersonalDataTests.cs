@@ -56,6 +56,27 @@ public sealed class PersonalDataTests : IDisposable
             Assert.Contains("(pour un monde Minecraft : le dossier pokemon)", Content(zip));
     }
 
+    /// <summary>Un envoi refusé par le contrôle des hackroms : la partie, l'état et les motifs, sans le fichier ni l'administrateur.</summary>
+    [Fact]
+    public async Task Export_ListsTheRefusedUploads()
+    {
+        _db.ScreenUploads();
+        _db.MakeAdmin("arbitre");
+        var sav = SaveScreeningTests.Black2();
+        await _db.StoredSaves().AddAsync("sacha", "b2.sav", SaveScreeningTests.With(sav, SaveScreeningTests.WithImpossibleMove(sav)));
+        await using (var db = _db.NewContext())
+            Assert.True((await _db.RefusedUploads().RejectAsync("arbitre", (await db.RefusedUploads.SingleAsync()).Id)).Ok);
+
+        using var zip = await ExportAsync();
+
+        var text = AccountText(zip);
+        var upload = JsonNode.Parse(text)!["Envois refusés"]![0]!;
+        Assert.Equal(("b2.sav", "Noire 2 — Ludo", "Rejeté par l'administration (fichier supprimé)",
+                "1 Pokémon a des capacités impossibles (Boîte 1, case 1 : Ratentif, Frappe Psy)"),
+            ((string?)upload["Fichier"], (string?)upload["Partie"], (string?)upload["État"], (string?)upload["Motifs"]));
+        Assert.DoesNotContain("arbitre", text, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static byte[] Pikachu() => new PK7 { Species = 25, CurrentLevel = 12, Nickname = "Pika", IsNicknamed = true }.Data.ToArray();
 
     /// <summary>Un compte qui a un peu de tout, avec des secrets qui ne doivent jamais sortir.</summary>

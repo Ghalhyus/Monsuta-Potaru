@@ -34,6 +34,8 @@ public static class SupervisionMetrics
         new("pokemon-total", "Pokémon au total", PokemonGroup,
             async (db, _) => await db.BankPokemon.CountAsync() + await db.GtsPokemon.CountAsync()),
         new("sauvegardes", "Sauvegardes stockées", PokemonGroup, (db, _) => db.StoredSaves.CountAsync()),
+        new("envois-refuses", "Envois refusés en attente", PokemonGroup, // hackroms, Pokémon modifiés : Administration → « Envois refusés »
+            (db, _) => db.RefusedUploads.CountAsync(u => u.Status == RefusedUploadStatus.Pending)),
         // BankPokemon garde aussi une copie des Pokémon des sauvegardes stockées (StoredSaveId) : pas le stockage interne
         new("pokemon", "Pokémon du stockage interne", PokemonGroup, (db, _) => db.BankPokemon.CountAsync(p => p.StoredSaveId == null)),
         new("pokemon-parc", "Pokémon au parc", PokemonGroup, (db, _) => db.ParkMembers.CountAsync()),
@@ -59,6 +61,7 @@ public static class SupervisionMetrics
         new("echecs", "Parties d'échecs", (db, since) => db.ChessRecords.Where(c => c.At >= since).Select(c => c.At).ToListAsync()),
         new("cache-cache", "Parties de cache-cache", (db, since) => db.HideSeekRecords.Where(h => h.At >= since)
             .GroupBy(h => h.GameId).Select(g => g.Min(h => h.At)).ToListAsync()),
+        new("envois-refuses", "Envois refusés", (db, since) => db.RefusedUploads.Where(u => u.CreatedAt >= since).Select(u => u.CreatedAt).ToListAsync()),
     ];
 
     /// <summary>Le chiffre de cette clé (null pour une clé inconnue).</summary>

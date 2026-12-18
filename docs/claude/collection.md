@@ -448,6 +448,67 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 - Tests : `GenerationTransferTests`, `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
+## Envois refusés : hackroms et Pokémon modifiés (2026-12-18)
+Choix de l'utilisateur : à l'envoi d'une sauvegarde venue du joueur, repérer une hackrom ou des Pokémon modifiés (PKHeX…)
+et refuser l'envoi avec la raison ; l'envoi est gardé de côté pour l'administration, qui l'accepte (fausse alerte) ou le
+rejette.
+- **Contrôlé** : `StoredSaveService.AddAsync` et `UpdateAsync`, donc « Mes sauvegardes » (ajout, mise à jour) et la 3DS
+  (`SyncService.UploadAsync`, refus `Refused` avec `raison` `Suspicious`). **Pas contrôlé** : les écritures du site
+  (`ApplyServerVersionAsync` : Transfert, retraits, échanges, GTS ; `InventoryService.SaveServerChangeAsync`), les mondes
+  Minecraft, les sauvegardes déjà stockées (pas d'analyse rétroactive). Toutes les générations lues par PKHeX.
+- **Ordre** : l'analyse se fait avant la transaction (Épée pleine, 960 Pokémon : moins de 0,3 s), le refus seulement
+  après les autres (déjà stockée, doublons, temps de jeu, modifiée sur le serveur, collection pleine) : rien n'est gardé
+  de côté pour un envoi refusé d'abord pour autre chose.
+- **Indices** (`Services/SaveScreening.cs`, chacun suffit) : `LegalityAnalysis(pk).Results` lus **par catégorie**, jamais
+  `.Valid` d'un bloc :
+  1. numéro hors des limites **de la sauvegarde** (`MaxSpeciesID`, `MaxMoveID`, `MaxItemID`, `MaxAbilityID` dès la 3G),
+     Pokémon (tous, même connus) et objets des sacs ;
+  2. rencontres impossibles (`CheckIdentifier.Encounter`) des Pokémon **capturés par le joueur** (même nom, ID, ID secret
+     dès la 3G, hors œufs) : refus à partir de `ImpossibleEncounterMinimum` (5) **et** de `ImpossibleEncounterShare` (20 %)
+     des captures contrôlées (signature des hacks de Drayano) ;
+  3. capacités (`Info.Moves[i].Valid`) ou talent (`CheckIdentifier.Ability`) impossibles : un seul Pokémon suffit.
+  Ignorés : géographie et région de la console (`GeoHardwareInvalid`), langue et surnom (`NickMatchLanguageFail`),
+  mémoires, rubans, sexe, PID, tout le reste. Pas d'appel à `ParseSettings.InitFromSaveFileData` (état global de PKHeX,
+  partagé par toutes les requêtes ; mêmes résultats sans lui sur les vraies sauvegardes).
+- **Pokémon venus du site** (le site en fabrique d'illégaux : 2G → 3G, Time Capsule, 6G → Let's Go…) : ni rencontre, ni
+  capacités, ni talent jugés pour un Pokémon **connu** : empreinte (`PokemonFingerprint`) dans la version stockée qu'on
+  met à jour, ou dans la table `SitePokemon` (`Data/RefusedUpload.cs`), remplie par `ApplyServerVersionAsync` avec les
+  Pokémon absents de la version précédente (pour tout le serveur, sans fin : un Pokémon du site passé en jeu dans une
+  autre partie, ou une sauvegarde supprimée puis renvoyée, passe). Revers accepté : un Pokémon connu retouché dans PKHeX
+  sans changer de PID passe (sauf numéro hors limites).
+- **Message** (`SaveScreening.PlayerMessage`) : « Ta sauvegarde a été refusée : 3 Pokémon ont des capacités impossibles
+  (Boîte 2, case 5 : Lucario, Ultralaser ; …). L'administration va l'examiner… » ; un motif par catégorie, 5 Pokémon cités
+  au plus (« et 3 autres »), emplacement d'après `ReadAllPokemon` (nom de boîte du jeu : « BOX 1 » dans un jeu anglais).
+- **Gardé de côté** (`RefusedUploadService.KeepAsync`, `WriteFileAsync`) : ligne `RefusedUploads` (joueur, partie, nom
+  du fichier, sauvegarde mise à jour ou null, `AcceptOlder`, indices en JSON, état `Pending` / `Accepted` / `Rejected`,
+  date et pseudo de qui a décidé ; migration `EnvoisRefuses`) et fichier dans `<copies de sécurité>/<joueur>/envois-refuses/`
+  (écrit après la transaction ; effacé avec le compte). **Un seul envoi en attente par joueur et par partie** : un nouveau
+  refus remplace le précédent (ligne et fichier supprimés).
+- **Administration**, onglet « Envois refusés » (`Shared/AdminRefusedUploads.razor`, `?onglet=envois-refuses`) : envois en
+  attente (les plus anciens d'abord ; indices dépliables par motif), « Accepter » / « Rejeter » sous chaque envoi, avec
+  confirmation ; 20 derniers envois traités ; « Sauvegardes dispensées du contrôle » avec « Rétablir le contrôle »
+  (confirmé). Chaque action revérifie le rôle et va au journal (`AdminActionKind.UploadAccepted`, `UploadRejected`,
+  `ScreeningRestored`).
+  - **Accepter** : le fichier passe par le chemin normal (`AddAsync` / `UpdateAsync` avec `acceptedByAdmin`), sans
+    contrôle ; une mise à jour dont la sauvegarde a disparu devient un ajout ; si le chemin normal refuse (partie stockée
+    entre-temps, collection pleine…), l'envoi reste en attente avec la raison. La sauvegarde reçoit
+    `StoredSave.ScreeningExempt` : ses mises à jour suivantes ne sont plus contrôlées (une sauvegarde supprimée puis
+    renvoyée repart sans dispense).
+  - **Rejeter** : fichier supprimé, ligne gardée (historique). Deux administrateurs à la fois : `ExecuteUpdate`
+    conditionnel sur `Pending`, un seul l'emporte.
+- **Interrupteur** `Bank:ScreenUploads` (`StoredSaveService.ScreenUploadsSetting`) : allumé sauf « false » (fausses alertes
+  en série). Coupé dans `TestDatabase` et `SiteFactory` (la plupart des tests fabriquent des Pokémon illégaux), rallumé par
+  `TestDatabase.ScreenUploads()`.
+- Export des données personnelles : « Envois refusés » (date, fichier, partie, état, motifs ; ni le fichier, ni
+  l'administrateur). Supervision : chiffre « Envois refusés en attente », événement « Envois refusés » par semaine.
+- Vraies sauvegardes (`RealSavesTests.Screening_PassesEveryRealSave_ExceptTheForgedDeoxysOfRuby`) : toutes passent sauf
+  `rubis.sav` (5 Deoxys au nom du joueur, niveau 100, PID 0, rencontrés au niveau 0 au lieu 0 : fabriqués, refusés pour les
+  rencontres impossibles ; seuils gardés, refus confirmé par l'utilisateur le 2026-12-18). `argent.sav` (partie randomisée) passe de justesse : 3 rencontres impossibles
+  sur 14 captures (21 %), sous le minimum de 5. Hackroms de l'utilisateur (hors dépôt) : Renegade Platinum refusée
+  (230 rencontres sur 259, 206 capacités, 70 talents), Moemon Black 2 aussi (39 rencontres sur 133, 3 capacités).
+- Tests : `SaveScreeningTests` (indices, ce qui ne compte pas, Pokémon du site Y → Let's Go, administration, 3DS, temps
+  d'analyse), `RefusedUploadPagesTests` (message, onglet, mise à jour d'une sauvegarde acceptée), `PersonalDataTests`.
+
 ## Transfert : règles en bref
 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
@@ -759,3 +820,16 @@ Ajouté le 2026-12-04. Comme dans les jeux, un œuf ne dit rien de son contenu, 
 sur le site, l'image de l'œuf (la même pour tous, Manaphy compris, jamais chromatique) et « Œuf », sans espèce, niveau,
 sexe ni étoile ; sa fiche ne montre que le format, la légalité, le dresseur et le jeu d'origine ; son fichier `.pkX`
 s'appelle « Œuf ». La recherche et les filtres ne le trouvent pas par son espèce. Détails : « Œufs : rien de leur contenu ».
+
+## Envois refusés (hackroms, Pokémon modifiés) : règles en bref
+- Contrôle à l'envoi d'une sauvegarde venue du joueur (« Mes sauvegardes », 3DS), jamais sur les écritures du site ni
+  les mondes Minecraft ; refus après les autres contrôles. Interrupteur `Bank:ScreenUploads` (coupé dans les tests).
+- Refus si un indice : numéro inconnu du jeu (Pokémon, sacs) ; rencontres impossibles d'au moins 5 et 20 % des Pokémon
+  capturés par le joueur ; une capacité ou un talent impossible. `LegalityAnalysis` lue par catégorie : géographie,
+  région de la console, langue et le reste ne comptent jamais.
+- Pokémon connus (version stockée qu'on met à jour, table `SitePokemon` des Pokémon écrits par le site) : seuls les
+  numéros hors limites sont contrôlés.
+- Message au joueur avec les motifs et les Pokémon (5 par motif) ; envoi gardé (ligne `RefusedUploads`, fichier dans
+  `envois-refuses/` de ses copies de sécurité), un seul en attente par joueur et par partie.
+- Administration → « Envois refusés » : Accepter (chemin normal sans contrôle, sauvegarde dispensée ensuite :
+  `ScreeningExempt`), Rejeter (fichier supprimé), Rétablir le contrôle ; confirmés, notés au journal.

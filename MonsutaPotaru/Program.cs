@@ -91,6 +91,7 @@ builder.Services.AddSingleton<PokemonInfo>();
 builder.Services.AddScoped<BankService>();
 builder.Services.AddScoped<StorageGroupService>(); // « Mes groupes » : groupes du stockage interne
 builder.Services.AddScoped<StoredSaveService>();
+builder.Services.AddScoped<RefusedUploadService>(); // administration → « Envois refusés »
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<ParkService>();
 // Cris des Pokémon (images/cris, hors Git) : parc et combats

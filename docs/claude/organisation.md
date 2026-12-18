@@ -100,6 +100,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Shared/AdminAccounts.razor` | Bloc « Comptes » de l'administration : rôle, suspension (jour ou définitive), levée, pseudo imposé, suppression (pseudo retapé), motif dans une fenêtre de confirmation ; lien de mot de passe affiché dans la fenêtre, à copier |
 | `MonsutaPotaru/Components/Shared/AdminJournal.razor` | Onglet « Journal » de l'administration : actions des administrateurs (date, auteur, action, compte, motif) |
 | `MonsutaPotaru/Components/Shared/AdminStoredSaves.razor` | Onglet « Sauvegardes » de l'administration : recherche d'une sauvegarde stockée (dresseur, ID, pseudo) et libération |
+| `MonsutaPotaru/Components/Shared/AdminRefusedUploads.razor` | Onglet « Envois refusés » de l'administration : envois refusés par le contrôle des hackroms (indices, Accepter, Rejeter), derniers traités, sauvegardes dispensées (Rétablir le contrôle) |
 | `MonsutaPotaru/Services/MiniGames.cs` | Statistiques des mini-jeux : une partie vue par un joueur, parties gagnées, perdues, nulles, joueurs différents (sans les invités), le plus joué ; `MiniGameService` pour l'onglet Mini-jeux |
 | `MonsutaPotaru/Components/Shared/LivingDexStatsBlock.razor` | Statistiques d'un groupe de living dex (normaux ou chromatiques) : moyennes en barres, living dex complétés |
 | `MonsutaPotaru/Components/Shared/RibbonStatsBlock.razor` | Statistiques des rubans des Pokémon suivis : rubans gagnés, par Pokémon, complétion moyenne, Pokémon complets |
@@ -230,6 +231,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Api/SyncEndpoints.cs` | API du homebrew PokeBank Sync (`/api/sync/...`) et limite d'essais de codes |
 | `MonsutaPotaru/Services/StoredSaveService.cs` | Stockage, mise à jour et suppression des sauvegardes stockées |
 | `MonsutaPotaru/Services/SaveIdentity.cs` | Empreinte d'une sauvegarde (unicité sur le serveur) |
+| `MonsutaPotaru/Services/SaveScreening.cs` | Contrôle des hackroms et des Pokémon modifiés à l'envoi : indices (numéros hors limites, rencontres, capacités, talent), seuils, message du joueur |
+| `MonsutaPotaru/Services/RefusedUploadService.cs` | Envois refusés : gardés de côté (ligne et fichier), liste, Accepter, Rejeter, Rétablir le contrôle (administration) |
 | `MonsutaPotaru/Services/SaveVersion.cs` | Jeu exact d'une sauvegarde quand PKHeX ne donne que le groupe, en secours, pour tout le site : Rubis ou Saphir, Diamant ou Perle, Rouge Feu ou Vert Feuille d'après le jeu d'origine des Pokémon du dresseur, puis le nom du fichier ; Rouge ou Bleu, Or ou Argent d'après le nom du fichier (en plusieurs langues), puis les exclusivités |
 | `MonsutaPotaru/Services/PokemonOrigins.cs` | Vrai jeu d'origine des Pokémon de 1G et 2G : retenu par empreinte (sauvegardes enregistrées, arrivées dans un autre format), écrit dans le Pokémon dès la 7G, lu par la fiche (`PokemonOriginService`) |
 | `MonsutaPotaru/Services/InventoryService.cs` | Inventaire : Pokédollars et PCo des sauvegardes stockées (totaux, détail), paiement d'un achat par une sauvegarde (`PayAsync`), crédit du mode debug, objets des sauvegardes, transfert direct entre deux sauvegardes, achat d'emplacements, journal |
@@ -272,6 +275,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru.Tests/AllTheMonsLivingDexTests.cs` | Living dex All the Mons : cases de chaque mode (Méga de Légendes Z-A, formes et espèces du modpack, ce que Cobblemon n'a pas), images versionnées, formes de Cobblemon lues comme celles de PKHeX, création sur un monde seulement, comptage de l'équipe et du PC |
 | `MonsutaPotaru.Tests/AllTheMonsCompletionTests.cs` | Complétion All the Mons : tables du modpack, lecteur SNBT, succès, quêtes (équipe ou groupe FTB) et Pokédex gardés, étapes lues dans le vrai monde, trois sections d'un tiers, service ; pages dans `CompletionPagesTests` |
 | `MonsutaPotaru.Tests/AllTheMonsAccessTests.cs` | All the Mons fermé : mondes refusés comme un fichier inconnu, living dex et complétion refusés, statistiques sans lui, pages sans bouton ni aide, pages d'un autre joueur sans ses Pokémon de Minecraft, son living dex ni sa complétion ; tout revient une fois ouvert |
+| `MonsutaPotaru.Tests/SaveScreeningTests.cs` | Contrôle des hackroms et des Pokémon modifiés : chaque indice refusé (motif dans le message), région de la console et langue ignorées, Pokémon fabriqués par le site acceptés, envois gardés de côté, Accepter / Rejeter / Rétablir le contrôle, 3DS, temps d'analyse d'une Épée pleine |
+| `MonsutaPotaru.Tests/RefusedUploadPagesTests.cs` | Envois refusés dans les pages : message de « Mes sauvegardes », onglet « Envois refusés » (accepter, rejeter, rétablir), mise à jour d'une sauvegarde acceptée |
 | `MonsutaPotaru.Tests/MenuRightsTests.cs` | « Gestion des droits » : catalogue des menus (`PagesFor`), droits gardés en base, pages fermées (`MenuGate`), page de réglage, onglets d'un joueur, bouton de l'accueil, Pokédollars ; menus dans `SiteMenusTests`, API 3DS et pages du site entier dans `SiteTests` |
 | `MonsutaPotaru.Tests/SupervisionServiceTests.cs` | Supervision, services : chiffres, relevé quotidien, courbe, semaines, fréquentation, présence, journal des erreurs (page, coupe, file, 200 gardées) |
 | `MonsutaPotaru.Tests/SupervisionPageTests.cs` | Page « Supervision » : onglets, tuiles, courbes (choix du chiffre et de l'événement), fréquentation en direct, suivi des circuits, erreurs (effacement), dessin des courbes |
@@ -310,7 +315,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `outils/images.py` | Rassemble ces images (PokéAPI ; pour les objets, puis pokesprite et PKHeX par numéro d'objet ; rubans : PKHeX) ; à relancer pour en ajouter |
 | `MonsutaPotaru/Data/BankPokemon.cs` | Table des Pokémon (octets bruts + métadonnées ; `StoredSaveId` si lecture seule ; `StorageGroupId` : groupe du stockage interne) |
 | `MonsutaPotaru/Data/StorageGroup.cs` | Table des groupes du stockage interne (« Stockage interne », le groupe par défaut, n'a pas de ligne) |
-| `MonsutaPotaru/Data/StoredSave.cs` | Table des sauvegardes stockées (argent et PCo en colonnes) |
+| `MonsutaPotaru/Data/StoredSave.cs` | Table des sauvegardes stockées (argent et PCo en colonnes, dispense du contrôle des envois) |
+| `MonsutaPotaru/Data/RefusedUpload.cs` | Tables `RefusedUploads` (envois refusés par le contrôle des hackroms) et `SitePokemon` (empreintes des Pokémon écrits par le site) |
 | `MonsutaPotaru/Data/SyncDevice.cs` | Tables des consoles 3DS reliées (empreinte du jeton), des emplacements des sauvegardes sur chaque console et des codes de liaison |
 | `MonsutaPotaru/Data/Wallet.cs` | Table du journal des opérations de l'inventaire (paiements, crédits, transferts ; anciens retraits et dépôts) |
 

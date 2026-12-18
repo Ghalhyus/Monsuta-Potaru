@@ -1,0 +1,213 @@
+@using MonsutaPotaru.Data
+@using MonsutaPotaru.Services
+@inject RefusedUploadService RefusedUploads
+@* Onglet « Envois refusés » de l'administration : envois de sauvegardes refusés par le contrôle des hackroms et des
+   Pokémon modifiés (SaveScreening), gardés de côté. Accepter (la sauvegarde entre dans le compte, dispensée des contrôles
+   suivants) ou rejeter (fichier supprimé), après confirmation ; derniers envois traités ; sauvegardes dispensées, avec
+   « Rétablir le contrôle ». RefusedUploadService revérifie le rôle à chaque action. *@
+
+<Block Title="Envois refusés" Id="admin-refused-uploads">
+    <Help>
+        <p>Les sauvegardes refusées à l'envoi : hackrom, ou Pokémon modifiés (PKHeX…).</p>
+        <p>Chaque envoi montre les indices trouvés, Pokémon par Pokémon.</p>
+        <p>Fausse alerte ? « Accepter » : la sauvegarde entre dans le compte du joueur, et ses mises à jour ne sont plus contrôlées.</p>
+        <p>« Rejeter » supprime le fichier : le joueur garde le message du refus.</p>
+    </Help>
+    <ChildContent>
+    @if (message is not null)
+    {
+        <div class="alert @(messageIsError ? "alert-danger" : "alert-success") small" role="alert">@message</div>
+    }
+
+    @if (overview is null)
+    {
+        <p class="text-muted">Chargement…</p>
+    }
+    else if (overview.Pending.Count == 0)
+    {
+        <p class="text-muted" id="refused-none">Aucun envoi en attente.</p>
+    }
+    else
+    {
+        <div class="list-group" id="refused-pending">
+            @foreach (var upload in overview.Pending)
+            {
+                @PendingRow(upload)
+            }
+        </div>
+    }
+    </ChildContent>
+</Block>
+
+@if (overview is { Decided.Count: > 0 })
+{
+    <Block Title="Derniers envois traités" Id="admin-refused-decided">
+        <ul class="list-unstyled small mb-0" id="refused-decided">
+            @foreach (var upload in overview.Decided)
+            {
+                @DecidedRow(upload)
+            }
+        </ul>
+    </Block>
+}
+
+@if (overview is { Exempt.Count: > 0 })
+{
+    <Block Title="Sauvegardes dispensées du contrôle" Id="admin-screening-exempt">
+        <Help>
+            <p>Les sauvegardes dont un envoi a été accepté : leurs mises à jour ne sont plus contrôlées.</p>
+            <p>« Rétablir le contrôle » : les prochaines le seront de nouveau.</p>
+        </Help>
+        <ChildContent>
+        <div class="list-group" id="refused-exempt">
+            @foreach (var save in overview.Exempt)
+            {
+                @ExemptRow(save)
+            }
+        </div>
+        </ChildContent>
+    </Block>
+}
+
+@code {
+    [Parameter, EditorRequired] public string UserId { get; set; } = "";
+
+    /// <summary>Action qui attend sa confirmation : envoi accepté ou rejeté, ou sauvegarde dont on rétablit le contrôle.</summary>
+    private sealed record Pending(string Action, int Id);
+
+    private const string AcceptAction = "accepter";
+    private const string RejectAction = "rejeter";
+    private const string RestoreAction = "retablir";
+
+    private RefusedUploadsOverview? overview;
+    private Pending? confirming;
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+
+    protected override async Task OnInitializedAsync() => await Reload();
+
+    private async Task Reload() =>
+        overview = await RefusedUploads.ListAsync(UserId) ?? new([], [], []);
+
+    private async Task Run(Func<Task<AdminResult>> action)
+    {
+        busy = true;
+        try
+        {
+            var result = await action();
+            (message, messageIsError, confirming) = (result.Message, !result.Ok, null);
+            await Reload();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private Task Confirm(Pending pending) => pending.Action switch
+    {
+        AcceptAction => Run(() => RefusedUploads.AcceptAsync(UserId, pending.Id)),
+        RejectAction => Run(() => RefusedUploads.RejectAsync(UserId, pending.Id)),
+        _ => Run(() => RefusedUploads.RestoreScreeningAsync(UserId, pending.Id)),
+    };
+
+    private static string Who(string? pseudo) => pseudo ?? "sans pseudo";
+
+    /// <summary>Un envoi en attente : joueur, partie, fichier, indices, puis les boutons (ou la confirmation).</summary>
+    private RenderFragment PendingRow(RefusedUploadView upload) => __builder =>
+    {
+        <div class="list-group-item refused-upload" data-id="@upload.Id">
+            <div>
+                <strong>@upload.Label</strong> <span class="text-muted">(ID @upload.TrainerId)</span>
+                · compte <strong>@Who(upload.OwnerPseudo)</strong>
+            </div>
+            <div class="small text-muted">
+                « @upload.FileName » · @(upload.IsUpdate ? "mise à jour" : "nouvel envoi") · le @upload.CreatedAt.ToLocalTime().ToString("d MMMM yyyy à HH:mm")
+            </div>
+            @Issues(upload)
+            @Actions(upload)
+        </div>
+    };
+
+    /// <summary>Les indices, regroupés par motif (« 3 Pokémon ont des capacités impossibles »), chacun avec ses Pokémon.</summary>
+    private static RenderFragment Issues(RefusedUploadView upload) => __builder =>
+    {
+        @foreach (var reason in upload.Issues.GroupBy(i => i.Reason).OrderBy(g => g.Key))
+        {
+            <details class="small mt-1 refused-reason">
+                <summary>@SaveScreening.Heading(reason.Key, reason.Count(), upload.Caught)</summary>
+                <ul class="mb-0">
+                    @foreach (var issue in reason)
+                    {
+                        <li>@issue.Text</li>
+                    }
+                </ul>
+            </details>
+        }
+    };
+
+    private RenderFragment Actions(RefusedUploadView upload) => __builder =>
+    {
+        @if (confirming is { } c && c.Id == upload.Id && c.Action != RestoreAction)
+        {
+            @Confirmation(c, ConfirmationText(c.Action, upload))
+        }
+        else
+        {
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <button type="button" class="btn btn-sm btn-outline-success refused-accept" disabled="@busy"
+                        @onclick="() => confirming = new(AcceptAction, upload.Id)">Accepter</button>
+                <button type="button" class="btn btn-sm btn-outline-danger refused-reject" disabled="@busy"
+                        @onclick="() => confirming = new(RejectAction, upload.Id)">Rejeter</button>
+            </div>
+        }
+    };
+
+    private static string ConfirmationText(string action, RefusedUploadView upload) => action == AcceptAction
+        ? $"La sauvegarde entre dans le compte {Who(upload.OwnerPseudo)} sans contrôle, et ses prochaines mises à jour ne seront plus contrôlées."
+        : $"Le fichier « {upload.FileName} » est supprimé du serveur ; le joueur pourra renvoyer une autre sauvegarde.";
+
+    private RenderFragment Confirmation(Pending pending, string text) => __builder =>
+    {
+        <div class="alert alert-warning small mt-2 mb-0 refused-confirmation">
+            @text
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <button type="button" class="btn btn-sm btn-primary refused-confirm" disabled="@busy" @onclick="() => Confirm(pending)">@ConfirmLabel(pending.Action)</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => confirming = null">Annuler</button>
+            </div>
+        </div>
+    };
+
+    private static string ConfirmLabel(string action) => action switch
+    {
+        AcceptAction => "Accepter cet envoi",
+        RejectAction => "Rejeter cet envoi",
+        _ => "Rétablir le contrôle",
+    };
+
+    private static RenderFragment DecidedRow(RefusedUploadView upload) => __builder =>
+    {
+        <li>
+            @(upload.Status == RefusedUploadStatus.Accepted ? "Accepté" : "Rejeté") le @upload.DecidedAt?.ToLocalTime().ToString("d MMMM yyyy")
+            par @(upload.DeciderPseudo ?? "?") : @upload.Label · « @upload.FileName » · compte @Who(upload.OwnerPseudo)
+        </li>
+    };
+
+    private RenderFragment ExemptRow(ExemptSave save) => __builder =>
+    {
+        <div class="list-group-item" data-id="@save.Id">
+            <div><strong>@save.GameName — @save.TrainerName</strong> <span class="text-muted">(ID @save.TrainerId)</span> · compte <strong>@Who(save.OwnerPseudo)</strong></div>
+            <div class="small text-muted">« @save.FileName »</div>
+            @if (confirming is { Action: RestoreAction } c && c.Id == save.Id)
+            {
+                @Confirmation(c, "Les prochaines mises à jour de cette sauvegarde seront de nouveau contrôlées.")
+            }
+            else
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary mt-2 refused-restore" disabled="@busy"
+                        @onclick="() => confirming = new(RestoreAction, save.Id)">Rétablir le contrôle</button>
+            }
+        </div>
+    };
+}

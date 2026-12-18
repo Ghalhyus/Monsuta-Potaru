@@ -71,6 +71,9 @@ public sealed class SiteFactory : WebApplicationFactory<Program>
     /// <summary>Environnement du site : Development (par défaut) ou Production (page d'erreur, HSTS, CSP stricte).</summary>
     public string EnvironmentName { get; init; } = "Development";
 
+    /// <summary>Contrôle des hackroms et des Pokémon modifiés (<see cref="SaveScreening"/>) : coupé par défaut, comme dans TestDatabase.</summary>
+    public bool ScreenUploads { get; init; }
+
     /// <summary>Mails envoyés par le site (au lieu de Gmail).</summary>
     public RecordingMailSender Mails { get; } = new();
 
@@ -83,6 +86,7 @@ public sealed class SiteFactory : WebApplicationFactory<Program>
         builder.UseSetting("Bank:KeysPath", Path.Combine(_folder, "keys"));
         builder.UseSetting("Bank:InviteCode", InviteCode);
         builder.UseSetting("Bank:AdminPseudo", "Sacha");
+        builder.UseSetting(StoredSaveService.ScreenUploadsSetting, ScreenUploads ? "true" : "false"); // voir TestDatabase.Config
         builder.ConfigureTestServices(services => services.AddSingleton<IMailSender>(Mails));
     }
 

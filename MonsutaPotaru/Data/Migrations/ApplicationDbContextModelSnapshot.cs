@@ -949,6 +949,75 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("PokemonOrigins");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.RefusedUpload", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AcceptOlder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Caught")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DeciderPseudo")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DiskName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("GameName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("IdentityKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Issues")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("StoredSaveId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TrainerId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TrainerName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "IdentityKey");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("RefusedUploads");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.RibbonTracker", b =>
                 {
                     b.Property<int>("Id")
@@ -1081,6 +1150,19 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("SiteErrors");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.SitePokemon", b =>
+                {
+                    b.Property<string>("Fingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Fingerprint");
+
+                    b.ToTable("SitePokemon");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.SiteSetting", b =>
                 {
                     b.Property<string>("Key")
@@ -1165,6 +1247,9 @@ namespace MonsutaPotaru.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("PokemonCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ScreeningExempt")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("TrainerId")
@@ -1617,6 +1702,17 @@ namespace MonsutaPotaru.Migrations
                     b.Navigation("BankPokemon");
 
                     b.Navigation("Park");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.RefusedUpload", b =>
+                {
+                    b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.RibbonTracker", b =>

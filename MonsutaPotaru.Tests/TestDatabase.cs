@@ -24,6 +24,13 @@ public sealed class TestDatabase : IDisposable
         _connection.Open(); // la base en mémoire vit tant que la connexion reste ouverte
         Options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(_connection).Options;
         Factory = new DbFactory(Options);
+        Config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Bank:BackupPath"] = BackupRoot,
+                [StoredSaveService.ScreenUploadsSetting] = "false",
+            })
+            .Build();
         using var db = NewContext();
         db.Database.EnsureCreated();
         db.Users.AddRange(users.Select(u => new ApplicationUser { Id = u, UserName = u }));
@@ -53,9 +60,16 @@ public sealed class TestDatabase : IDisposable
         db.SaveChanges();
     }
 
-    public IConfiguration Config => new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?> { ["Bank:BackupPath"] = BackupRoot })
-        .Build();
+    /// <summary>
+    /// Réglages des services : copies de sécurité dans un dossier temporaire, et contrôle des hackroms et des Pokémon modifiés
+    /// (<see cref="SaveScreening"/>) coupé : la plupart des tests fabriquent des Pokémon que PKHeX juge illégaux (Charge sur
+    /// un Pikachu, rencontre au lieu 0…). Les tests du contrôle le rallument (<see cref="ScreenUploads"/>). Une seule instance :
+    /// un service déjà créé voit le changement.
+    /// </summary>
+    public IConfiguration Config { get; }
+
+    /// <summary>Rallume le contrôle des envois (<see cref="SaveScreening"/>), coupé par défaut dans les tests.</summary>
+    public void ScreenUploads() => Config[StoredSaveService.ScreenUploadsSetting] = "true";
 
     public BankService Bank() =>
         new(Factory, new PokemonInfo(), NullLogger<BankService>.Instance, StoredSaves());
@@ -149,6 +163,18 @@ public sealed class TestDatabase : IDisposable
         new(Factory, StoredSaves(), logger ?? NullLogger<SyncService>.Instance);
 
     public AdminService Admin() => new(Factory, NullLogger<AdminService>.Instance);
+
+    /// <summary>Envois refusés par le contrôle des hackroms (administration → « Envois refusés »).</summary>
+    public RefusedUploadService RefusedUploads() =>
+        new(Factory, StoredSaves(), Config, new FakeEnvironment(), NullLogger<RefusedUploadService>.Instance);
+
+    /// <summary>Donne le rôle administrateur au compte.</summary>
+    public void MakeAdmin(string userId)
+    {
+        using var db = NewContext();
+        db.UserRoles.Add(new() { UserId = userId, RoleId = SiteRoles.AdminId });
+        db.SaveChanges();
+    }
 
     public PlayerService Players() => new(Factory);
 

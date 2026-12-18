@@ -67,6 +67,31 @@ public sealed class RealSavesTests : IDisposable
             Assert.True(left.Remove(slot), $"{file} : {slot} a changé");
     }
 
+    /// <summary>
+    /// Contrôle des hackroms et des Pokémon modifiés (<see cref="SaveScreening"/>) : aucune vraie sauvegarde n'est refusée,
+    /// sauf rubis.sav, dont 5 Deoxys sur 6 sont au nom du joueur (AAAAAAA), niveau 100, PID 00000000, rencontrés au niveau 0
+    /// au lieu 0 : fabriqués (impossible dans Rubis), refusés pour les rencontres impossibles (analysé le 2026-12-18, seuils
+    /// gardés). Région de la console (ultra-soleil.sav, rubis-omega.sav) et langue ne comptent pas.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Files))]
+    public void Screening_PassesEveryRealSave_ExceptTheForgedDeoxysOfRuby(string file)
+    {
+        if (Read(file) is not { } data)
+            return;
+        var sav = Open(data, file);
+
+        var report = SaveScreening.Analyze(sav, StoredSaveService.ReadAllPokemon(sav).ToList(), new HashSet<string>(), new PokemonInfo());
+
+        if (file == "rubis.sav")
+        {
+            Assert.Equal(5, report.Issues.Count);
+            Assert.All(report.Issues, i => Assert.Equal((ScreeningReason.ImpossibleEncounter, "Deoxys"), (i.Reason, i.What)));
+        }
+        else
+            Assert.False(report.Refused, $"{file} : {SaveScreening.Describe(report.Issues, report.Caught, 50)}");
+    }
+
     [Theory]
     [MemberData(nameof(Files))]
     public void Save_IsRead_AndRewrittenIdentically(string file)

@@ -26,7 +26,11 @@ public sealed record StoredSaveInfo(
         PokemonMovedOnServer);
 }
 
-public enum StoreStatus { Ok, Invalid, AlreadyStored, NotFound, WrongTrainer, OlderPlayTime, ModifiedOnServer, Conflict, CollectionFull, Duplicate, SaveLimit }
+/// <summary>
+/// Issue d'un envoi. <see cref="Suspicious"/> : hackrom ou Pokémon modifiés (<see cref="SaveScreening"/>), l'envoi est gardé
+/// de côté pour l'administration (<see cref="RefusedUploadService"/>).
+/// </summary>
+public enum StoreStatus { Ok, Invalid, AlreadyStored, NotFound, WrongTrainer, OlderPlayTime, ModifiedOnServer, Conflict, CollectionFull, Duplicate, SaveLimit, Suspicious }
 
 /// <param name="OldPlayTime">Pour <see cref="StoreStatus.OlderPlayTime"/> : temps de jeu de la version stockée (secondes).</param>
 /// <param name="NewPlayTime">Pour <see cref="StoreStatus.OlderPlayTime"/> : temps de jeu du fichier envoyé (secondes).</param>
@@ -56,6 +60,14 @@ public sealed class StoredSaveService(
     IWebHostEnvironment env,
     ILogger<StoredSaveService> logger)
 {
+    /// <summary>
+    /// Réglage du contrôle des hackroms et des Pokémon modifiés (<see cref="SaveScreening"/>) : allumé sauf « false »
+    /// (interrupteur d'urgence en cas de fausses alertes en série ; coupé dans la plupart des tests).
+    /// </summary>
+    public const string ScreenUploadsSetting = "Bank:ScreenUploads";
+
+    private bool ScreeningOn => !string.Equals(config[ScreenUploadsSetting], "false", StringComparison.OrdinalIgnoreCase);
+
     public const string OtherAccountMessage = "Cette sauvegarde est déjà enregistrée sur le serveur par un autre compte.";
 
     /// <summary>
@@ -116,7 +128,15 @@ public sealed class StoredSaveService(
             ? $"Cette sauvegarde est déjà stockée dans ta collection (« {holder.FileName} »). {ownAdvice}"
             : OtherAccountMessage; // jamais le nom ni l'adresse de l'autre compte
 
-    public async Task<StoreResult> AddAsync(string ownerId, string fileName, byte[] data)
+    public Task<StoreResult> AddAsync(string ownerId, string fileName, byte[] data) =>
+        AddAsync(ownerId, fileName, data, acceptedByAdmin: false);
+
+    /// <summary>
+    /// Ajout d'une sauvegarde ; <paramref name="acceptedByAdmin"/> : envoi refusé par le contrôle puis accepté par
+    /// l'administration (<see cref="RefusedUploadService"/>), qui n'est pas contrôlé et dispense la sauvegarde des contrôles
+    /// suivants (<see cref="StoredSave.ScreeningExempt"/>).
+    /// </summary>
+    internal async Task<StoreResult> AddAsync(string ownerId, string fileName, byte[] data, bool acceptedByAdmin)
     {
         // Nom donné par le navigateur ou la console : affiché, écrit dans les journaux et dans le nom des copies de sécurité
         fileName = SyncService.CleanFileName(fileName);
@@ -125,6 +145,9 @@ public sealed class StoredSaveService(
         if (!TryRead(data, fileName, out var sav))
             return Invalid();
         var identity = SaveIdentity.Of(sav);
+        var pokemon = ReadAllPokemon(sav).ToList();
+        // Analysé avant la transaction (un millier de Pokémon : quelques dixièmes de seconde), le refus ne vient qu'après les autres.
+        var screening = acceptedByAdmin || !ScreeningOn ? ScreeningReport.Clean : await ScreenAsync(sav, pokemon, previousSaveId: null);
 
         await using var db = await dbFactory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -141,15 +164,20 @@ public sealed class StoredSaveService(
         if (CheckServerModification(modification, identity.PlayTimeSeconds, m => IsServerVersion(m, data, current: null)) is { } refused)
             return refused;
 
-        var pokemon = ReadAllPokemon(sav).ToList();
         if (await DuplicateRefusalAsync(db, ownerId, pokemon, exceptSaveId: null) is { } duplicate)
             return duplicate;
         var usage = await CollectionCapacity.GetUsageAsync(db, ownerId);
         if (CollectionCapacity.Exceeds(usage, usage.Used + pokemon.Count))
             return new(StoreStatus.CollectionFull, CollectionCapacity.SaveFullMessage(usage, pokemon.Count));
+        if (screening.Refused)
+        {
+            var kept = await RefusedUploadService.KeepAsync(db, new(ownerId, null, identity, info.GameName(sav, fileName), fileName, false), screening);
+            await tx.CommitAsync();
+            return await RefusedUploadService.WriteFileAsync(config, env, kept, data, screening, logger);
+        }
 
         var now = DateTime.UtcNow;
-        var save = new StoredSave { OwnerId = ownerId, IdentityKey = identity.Key, UploadedAt = now };
+        var save = new StoredSave { OwnerId = ownerId, IdentityKey = identity.Key, UploadedAt = now, ScreeningExempt = acceptedByAdmin };
         Fill(save, sav, identity, fileName, data, now);
         save.DownloadedSinceModification = modification is not null; // c'est la version rendue par le serveur
         ClearIfMoreAdvanced(db, modification, identity.PlayTimeSeconds, save);
@@ -178,7 +206,14 @@ public sealed class StoredSaveService(
     /// Si le serveur a modifié la partie (retrait de Pokédollars), il faut l'avoir téléchargée, et le fichier doit être
     /// plus avancé que la version modifiée, sans exception (voir <see cref="CheckServerModification"/>).
     /// </summary>
-    public async Task<StoreResult> UpdateAsync(string ownerId, int saveId, string fileName, byte[] data, bool acceptOlder = false)
+    public Task<StoreResult> UpdateAsync(string ownerId, int saveId, string fileName, byte[] data, bool acceptOlder = false) =>
+        UpdateAsync(ownerId, saveId, fileName, data, acceptOlder, acceptedByAdmin: false);
+
+    /// <summary>
+    /// Mise à jour ; contrôlée (<see cref="SaveScreening"/>) sauf pour une sauvegarde dispensée (<see cref="StoredSave.ScreeningExempt"/>)
+    /// ou un envoi accepté par l'administration (<paramref name="acceptedByAdmin"/>, qui pose la dispense).
+    /// </summary>
+    internal async Task<StoreResult> UpdateAsync(string ownerId, int saveId, string fileName, byte[] data, bool acceptOlder, bool acceptedByAdmin)
     {
         // Nom donné par le navigateur ou la console : affiché, écrit dans les journaux et dans le nom des copies de sécurité
         fileName = SyncService.CleanFileName(fileName);
@@ -204,6 +239,11 @@ public sealed class StoredSaveService(
         var modification = await db.SaveModifications.FindAsync(save.IdentityKey);
         if (VersionRefusal(modification, save, identity, data, acceptOlder) is { } refusal)
             return refusal;
+        if (!acceptedByAdmin && !save.ScreeningExempt && ScreeningOn && await ScreenAsync(sav, pokemon, save.Id) is { Refused: true } screening)
+        {
+            var kept = await RefusedUploadService.KeepAsync(db, new(ownerId, save.Id, identity, info.GameName(sav, fileName), fileName, acceptOlder), screening);
+            return await RefusedUploadService.WriteFileAsync(config, env, kept, data, screening, logger);
+        }
 
         // Copie écrite avant la transaction : aucune écriture de fichier attendue pendant que la base est verrouillée.
         await WriteBackupAsync(ownerId, save, "remplacee");
@@ -217,6 +257,8 @@ public sealed class StoredSaveService(
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
         var now = DateTime.UtcNow;
         Fill(save, sav, identity, fileName, data, now);
+        if (acceptedByAdmin)
+            save.ScreeningExempt = true;
         ClearIfMoreAdvanced(db, modification, identity.PlayTimeSeconds, save);
         AddPokemon(db, save, pokemon, ownerId, now);
         await PokemonOrigins.RecordSaveAsync(db, sav, fileName, pokemon.Select(p => p.Pokemon), now);
@@ -659,12 +701,14 @@ public sealed class StoredSaveService(
     internal async Task ApplyServerVersionAsync(ApplicationDbContext db, StoredSave save, SaveFile sav, byte[] data,
         Action<SaveModification> describe, DateTime now)
     {
+        var before = await db.BankPokemon.Where(p => p.StoredSaveId == save.Id && p.Fingerprint != null).Select(p => p.Fingerprint!).ToListAsync();
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
         save.Data = data;
         SaveMoney.Fill(save, sav);
         save.DownloadedSinceModification = false; // la version que le joueur a pu télécharger n'est plus la bonne
         save.Version++;
         var pokemon = ReadAllPokemon(sav).ToList();
+        await RecordSitePokemonAsync(db, pokemon.Select(p => PokemonFingerprint.Of(p.Pokemon)).Except(before), now);
         AddPokemon(db, save, pokemon, save.OwnerId, now);
         await PokemonOrigins.RecordSaveAsync(db, sav, save.FileName, pokemon.Select(p => p.Pokemon), now);
         await MarkModifiedAsync(db, save, sav.Money, SaveModification.Hash(data), describe, now);
@@ -685,6 +729,34 @@ public sealed class StoredSaveService(
         save.Version++;
         await AddWorldPokemonAsync(db, save, world, world.AllWithLocation().ToList(), save.OwnerId, now);
         await MarkModifiedAsync(db, save, 0, WorldHash(world), describe, now);
+    }
+
+    /// <summary>
+    /// Retient les Pokémon que le site vient d'écrire dans une sauvegarde (absents de sa version précédente) : le contrôle
+    /// des envois ne les jugera pas (<see cref="SitePokemon"/>). Dans la transaction de l'appelant ; une empreinte déjà
+    /// connue reste (deux validations simultanées ne se gênent pas).
+    /// </summary>
+    private static async Task RecordSitePokemonAsync(ApplicationDbContext db, IEnumerable<string> fingerprints, DateTime now)
+    {
+        foreach (var fingerprint in fingerprints.Distinct())
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO SitePokemon (Fingerprint, RecordedAt) VALUES ({fingerprint}, {now}) ON CONFLICT (Fingerprint) DO NOTHING");
+    }
+
+    /// <summary>
+    /// Contrôle des hackroms et des Pokémon modifiés (<see cref="SaveScreening"/>), sans les Pokémon connus du site : ceux
+    /// qu'il a écrits dans une sauvegarde (<see cref="SitePokemon"/>), et ceux de la version stockée qu'on met à jour
+    /// (<paramref name="previousSaveId"/> : déjà acceptés, ou stockés avant le contrôle).
+    /// </summary>
+    private async Task<ScreeningReport> ScreenAsync(SaveFile sav, List<(PKM Pokemon, string Location)> pokemon, int? previousSaveId)
+    {
+        var fingerprints = pokemon.Select(p => PokemonFingerprint.Of(p.Pokemon)).Distinct().ToList();
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var known = await db.SitePokemon.AsNoTracking().Where(p => fingerprints.Contains(p.Fingerprint)).Select(p => p.Fingerprint).ToListAsync();
+        if (previousSaveId is { } id)
+            known.AddRange(await db.BankPokemon.AsNoTracking().Where(p => p.StoredSaveId == id && p.Fingerprint != null)
+                .Select(p => p.Fingerprint!).ToListAsync());
+        return SaveScreening.Analyze(sav, pokemon, known.ToHashSet(), info);
     }
 
     /// <summary>Pose ou complète la trace « modifiée sur le serveur », rattachée à la partie : elle survit à une suppression.</summary>

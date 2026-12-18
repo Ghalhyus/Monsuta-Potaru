@@ -461,9 +461,10 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 Rôles Identity **exclusifs** (`Data/SiteSetting.cs`, `SiteRoles`, créés avec la base, identifiants fixes) : **Standard**
 pour tous, **Administrateur** en plus pour ceux qui gèrent le site. Rubrique « Administration » du menu (administrateurs
 seulement ; les autres lisent « Accès refusé ») : « Gestion des droits » (dernier point) et « Général », page
-`/administration` (`Components/Pages/Admin.razor`) en cinq onglets : « Général » (tout
-ce qui suit, sauf les trois derniers points et le journal), « Échecs » (`?onglet=echecs`), « Brouillons d'échecs »
-(`?onglet=brouillons-echecs`), « Sauvegardes » (`?onglet=sauvegardes`) et « Journal » (`?onglet=journal`) :
+`/administration` (`Components/Pages/Admin.razor`) en six onglets : « Général » (tout
+ce qui suit, sauf les quatre derniers points et le journal), « Échecs » (`?onglet=echecs`), « Brouillons d'échecs »
+(`?onglet=brouillons-echecs`), « Sauvegardes » (`?onglet=sauvegardes`), « Envois refusés » (`?onglet=envois-refuses`)
+et « Journal » (`?onglet=journal`) :
 
 - **Codes d'invitation** (`Shared/AdminInviteCodes.razor`, `InviteService`, table `InviteCodes`) : **un code par
   personne**, `ABCD-EFGH` sans caractères ambigus, créé d'un clic (« Créer un code », rien à remplir) pour être donné à
@@ -552,6 +553,9 @@ ce qui suit, sauf les trois derniers points et le journal), « Échecs » (`?ong
   modifié peut prendre le nom et l'ID de dresseur d'un autre) se cherche par nom de dresseur, ID ou pseudo, puis se
   **libère** : retirée de ce compte avec ses Pokémon (copie de sécurité), trace de modification du site effacée
   (`StoredSaveService.ReleaseForAdminAsync`).
+- **Envois refusés** (onglet, `Shared/AdminRefusedUploads.razor`, `RefusedUploadService`) : sauvegardes refusées à l'envoi
+  par le contrôle des hackroms et des Pokémon modifiés, à accepter ou rejeter ; sauvegardes dispensées du contrôle. Détails :
+  `docs/claude/collection.md`, « Envois refusés : hackroms et Pokémon modifiés ».
 - **Gestion des droits** (`/administration/droits`, `Components/Pages/AccessRights.razor`, `Services/MenuRightsService.cs`,
   `Services/SiteMenus.cs`) : une section par menu principal, une case par menu (principal et pages) pour les **joueurs**
   (tous les comptes Standard) et pour les **visiteurs** sans compte ; les administrateurs voient tout. Appliqué par
