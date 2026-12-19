@@ -1,0 +1,12 @@
+@* Pastille « Illégal » (fiche d'un Pokémon, GTS, équipe d'un combat) : les raisons de PKHeX au survol, une par ligne. *@
+<span class="badge @Class" title="@Title">Illégal</span>
+
+@code {
+    /// <summary>Raisons (<see cref="MonsutaPotaru.Services.IllegalityReason"/>) ; null : PKHeX ne les donne pas, ou plus.</summary>
+    [Parameter, EditorRequired] public string? Reason { get; set; }
+
+    /// <summary>Couleur et marges de la pastille.</summary>
+    [Parameter] public string Class { get; set; } = "bg-danger";
+
+    private string Title => Reason is null ? "Selon l'analyse de légalité de PKHeX" : $"Selon l'analyse de légalité de PKHeX :\n{Reason}";
+}

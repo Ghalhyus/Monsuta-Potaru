@@ -131,7 +131,7 @@
                                     <span class="small text-muted">N.@c.Level · @c.Location</span>
                                     @if (!c.IsLegal)
                                     {
-                                        <span class="badge text-bg-warning">Illégal</span>
+                                        <IllegalBadge Reason="@c.IllegalityReason" Class="text-bg-warning" />
                                     }
                                 </button>
                             }

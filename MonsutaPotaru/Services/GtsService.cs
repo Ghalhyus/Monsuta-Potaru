@@ -36,6 +36,9 @@ public sealed record GtsPokemonView(ushort Species, string Name, string SpeciesN
 {
     /// <summary>« Bob (Kadabra) » pour un Pokémon surnommé, sinon « Kadabra ».</summary>
     public string FullName => Name == SpeciesName ? SpeciesName : $"{Name} ({SpeciesName})";
+
+    /// <summary>Pourquoi PKHeX le juge illégal, au survol de la pastille ; null s'il est légal.</summary>
+    public string? IllegalityReason { get; init; }
 }
 
 /// <summary>Un Pokémon demandé par une offre, tel que la GTS l'affiche : « Pikachu ♀, N.30 ou plus » et son image.</summary>
@@ -224,13 +227,17 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     private static string GenderText(byte gender) => gender switch { 0 => "♂", 1 => "♀", _ => "" };
 
     private static GtsPokemonView View(GtsPokemon g) => new(g.Species, g.Nickname, g.SpeciesName, g.Level, GenderText(g.Gender), g.IsShiny,
-        g.IsLegal, PokemonSprites.Url(g.Species, g.Form, (EntityContext)g.Context, g.Gender == 1, g.HeldItem, g.IsShiny, false));
+        g.IsLegal, PokemonSprites.Url(g.Species, g.Form, (EntityContext)g.Context, g.Gender == 1, g.HeldItem, g.IsShiny, false))
+    {
+        IllegalityReason = !g.IsLegal && ToPkm(g) is { } pk ? Services.IllegalityReason.Of(pk) : null,
+    };
 
     private GtsPokemonView View(PKM pk, bool? legal = null)
     {
         var view = info.Describe(pk, legal);
         return new(pk.Species, view.Nickname, view.SpeciesName, pk.CurrentLevel, GenderText(pk.Gender), pk.IsShiny, view.IsLegal,
-            PokemonSprites.Url(pk));
+            PokemonSprites.Url(pk))
+        { IllegalityReason = view.IllegalityReason };
     }
 
     private static string Date(DateTime utc) => utc.ToLocalTime().ToString("dd/MM/yyyy", French);

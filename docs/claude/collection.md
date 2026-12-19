@@ -649,6 +649,11 @@ tous les rubans portés, la même fiche pour un visiteur (seul l'ID du dresseur 
   sous la nature, « ▲ stat » et « ▼ stat » qu'elle change, « Neutre » sinon, rien en 1re / 2e génération. Attaques en
   cases de la couleur de leur type, deux par ligne, avec le nom du type (`MoveTags` ; capacité d'un mod : grise, sans
   type). Couleurs des types : classes `.type-<nom anglais>` communes à tout le site (`app.css`, « Couleurs des types »).
+- **Pastille « Illégal »** (2026-12-19, `Shared/IllegalBadge.razor`) : les raisons de PKHeX au survol, en français, une
+  par ligne ; la même sur la GTS et dans le choix d'équipe des Combats. Textes : `IllegalityReason.Of` (traduction `fr`
+  de PKHeX, capacités citées par leur nom), calculés à l'affichage, jamais gardés en base. Un œuf ne donne pas la raison
+  (PKHeX citerait ses attaques). Noté illégal en base mais jugé légal depuis (PKHeX mis à jour) : texte général seul.
+  Tests : `IllegalityReasonTests`.
 - **Statistiques** : un tableau, une ligne par statistique dans l'ordre des jeux (PKHeX range la Vitesse avant Atq. Spé. :
   `PokemonSheet.PkhexIndex`), colonnes Valeur / IV / EV, « Total des EV » en bas. Valeur calculée par PKHeX
   (`GetStats`, un Pokémon de boîte ne la garde pas). La statistique montée par la nature : ligne teintée de rouge, texte

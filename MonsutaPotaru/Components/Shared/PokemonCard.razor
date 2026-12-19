@@ -27,7 +27,7 @@
                 }
                 else if (Pokemon.HasLegality)
                 {
-                    <span class="badge bg-danger" title="Selon l'analyse de légalité de PKHeX">Illégal</span>
+                    <IllegalBadge Reason="@Pokemon.IllegalityReason" />
                 }
                 @Summary
             </div>

@@ -26,6 +26,9 @@ public sealed record PokemonView(
     /// <summary>Légalité vérifiée par PKHeX : faux pour un Pokémon de Minecraft (ni « Légal » ni « Illégal » sur sa fiche).</summary>
     public bool HasLegality { get; init; } = true;
 
+    /// <summary>Pourquoi PKHeX le juge illégal, au survol de la pastille (<see cref="Services.IllegalityReason"/>) ; null s'il est légal.</summary>
+    public string? IllegalityReason { get; init; }
+
     /// <summary>Onglet « Statistiques » de la fiche ; null pour un œuf, qui ne dit rien de son contenu.</summary>
     public PokemonStats? Stats { get; init; }
 
@@ -193,6 +196,7 @@ public sealed partial class PokemonInfo(NameFilter? names = null)
     public PokemonView Describe(PKM pk, bool? isLegal = null)
     {
         var speciesName = SpeciesName.GetSpeciesName(pk.Species, French);
+        var legal = isLegal ?? IsLegal(pk);
         var (ribbons, marks) = PokemonSheet.Worn(pk); // un œuf n'en a pas, et sa fiche n'a pas d'onglet « Rubans »
         var moves = new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 }.Where(m => m != 0)
             .Select(m => new MoveTag(Get(_strings.movelist, m), TypeTag(MoveType(m)))).ToList();
@@ -212,10 +216,11 @@ public sealed partial class PokemonInfo(NameFilter? names = null)
             pk.OriginalTrainerName,
             pk.DisplayTID.ToString("00000"),
             GameName(pk.Version),
-            isLegal ?? IsLegal(pk),
+            legal,
             pk.Extension.ToUpperInvariant(),
             PokemonSprites.Url(pk))
         {
+            IllegalityReason = legal ? null : IllegalityReason.Of(pk),
             Stats = pk.IsEgg ? null : PokemonSheet.Stats(pk),
             Ribbons = ribbons,
             Marks = marks,

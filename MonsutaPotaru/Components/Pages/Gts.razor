@@ -664,7 +664,7 @@
                     N.@pokemon.Level @pokemon.Gender
                     @if (!pokemon.IsLegal)
                     {
-                        <span class="badge bg-danger ms-1" title="Selon l'analyse de légalité de PKHeX">Illégal</span>
+                        <IllegalBadge Reason="@pokemon.IllegalityReason" Class="bg-danger ms-1" />
                     }
                 </div>
             </div>
