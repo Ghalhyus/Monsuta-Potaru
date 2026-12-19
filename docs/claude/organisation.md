@@ -90,9 +90,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Shared/ParkMoods.razor` | Fenêtre « Humeurs » du parc : ses Pokémon en trois groupes (heureux, neutres, malheureux, selon l'habitat), avec la raison ; un clic ouvre la fiche |
 | `MonsutaPotaru/Components/Shared/PokemonCard.razor` | Fiche détaillée d'un Pokémon (fenêtre de « Ma collection », « Transfert », parc, living dex, rubans), en onglets Générale / Statistiques / Rubans ; un œuf n'y montre que le dresseur et le jeu d'origine |
 | `MonsutaPotaru/Components/Shared/IllegalBadge.razor` | Pastille « Illégal » (fiche, GTS, équipe d'un combat) : raisons de PKHeX au survol |
-| `MonsutaPotaru/Components/Shared/PokemonPickerSearch.razor` | Recherche et pastilles de « Ma collection » au-dessus des Pokémon à choisir (échanges, équipe de combat) |
-| `MonsutaPotaru/Components/Shared/PokemonPickerGrid.razor` | Grille des Pokémon à choisir d'un échange ou de la GTS : grandes cases ou vue de « Ma collection », fiche au double clic |
-| `MonsutaPotaru/Components/Shared/PokemonPickerBar.razor` | Barre de cette grille : recherche et pastilles, ou barre de « Ma collection » (origine, tri, colonnes ; « Condenser » à la place du mode compact) |
+| `MonsutaPotaru/Components/Shared/PokemonPickerSearch.razor` | Recherche et pastilles de « Ma collection » au-dessus des Pokémon à choisir d'une équipe de combat |
+| `MonsutaPotaru/Components/Shared/PokemonPickerGrid.razor` | Grille des Pokémon à choisir d'un échange ou de la GTS : grandes cases ou petites cases de « Ma collection », fiche au double clic |
+| `MonsutaPotaru/Components/Shared/PokemonPickerBar.razor` | Barre de cette grille, celle de « Ma collection » (origine, tri, pastilles ; « Condenser » à la place du mode compact ; colonnes en condensé seulement) |
 | `MonsutaPotaru/Components/Shared/PickerView.cs` | Réglages de cette vue, partagés par la barre et la grille, gardés par la page |
 | `MonsutaPotaru/Components/Shared/PickerPokemon.cs` | Ce que cette grille montre d'un Pokémon (image, nom, niveau, détail, raison du refus) |
 | `MonsutaPotaru/Components/Shared/CondenseButton.razor` | Interrupteur « Condenser » de cette grille, enregistré dans les préférences du compte |

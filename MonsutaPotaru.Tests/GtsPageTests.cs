@@ -99,6 +99,10 @@ public sealed class GtsPageTests : PageTestContext
         await hers.ChangeOn(".picker-toolbar select.collection-filter", "pirate");
         Assert.Equal(2, hers.FindAll(".picker-collection .slot").Count);
         await hers.ChangeOn("#picker-condense", false);
+        // En grandes cases aussi
+        await hers.ChangeOn(".picker-toolbar select.collection-filter", combat);
+        Assert.Contains("N.25", Assert.Single(hers.FindAll(".trade-candidate")).TextContent);
+        await hers.ChangeOn(".picker-toolbar select.collection-filter", "");
         await hers.FindAll(".trade-candidate").First(b => b.TextContent.Contains("N.30")).ClickAsync(new());
         await hers.Click("Valider");
         hers.WaitForText("Kadabra évoluera en Alakazam en arrivant dans ton stockage interne.");

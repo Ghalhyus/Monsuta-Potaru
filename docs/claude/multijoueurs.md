@@ -177,15 +177,16 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
 ## Grille des Pokémon à choisir : « Condenser » et fiche (échanges, GTS ; demandé le 2026-12-18)
 - `Shared/PokemonPickerGrid.razor` (générique : `TradeCandidate` des échanges entre amis, publics et interne,
   `GtsCandidate` de la GTS « Choisis le Pokémon que tu donnes ») et sa barre `Shared/PokemonPickerBar.razor`, qui
-  partagent un `Shared/PickerView.cs` (recherche, pastilles, origine, tri, mode compact, dossiers ouverts, colonnes ;
-  gardé par la page, un par grille, rien dans l'adresse). La page donne toute la liste ; la grille filtre (origine en
-  condensé, `PokemonSearch.Filter`) et trie. Chaque page donne `Traits` et `Describe` (→
+  partagent un `Shared/PickerView.cs` (recherche, pastilles, origine, tri, colonnes ; gardé par la
+  page, un par grille, rien dans l'adresse). La page donne toute la liste ; la grille filtre (origine,
+  `PokemonSearch.Filter`) et trie. Chaque page donne `Traits` et `Describe` (→
   `Shared/PickerPokemon.cs` : image, nom, niveau, ligne de détail, place, raison du refus, pictogramme ;
   `PickerPokemon.Of` pour un `TradeCandidate`). Pas l'équipe de combat (choix de l'utilisateur : les échanges et la GTS).
-- Deux affichages : grandes cases (`.trade-candidate`, dans l'ordre de la liste) avec la recherche et les pastilles
-  (`PokemonPickerSearch`) ; ou, **condensé**, **la vue de « Ma collection »** (demandé le 2026-12-18 : « les mêmes
-  filtres et options ») : sa barre (`.collection-toolbar.picker-toolbar` : recherche, origine, tri et sens,
-  « Condenser » à la place de « Mode compact », colonnes, pastilles) et sa grille (`.collection.picker-collection` > `.collection-row`, `PokemonSlot`, mêmes
+- **La même barre dans les deux affichages** (demandé le 2026-12-19), celle de « Ma collection »
+  (`.collection-toolbar.picker-toolbar` : recherche, origine, tri et sens, « Condenser » à la place de « Mode compact »,
+  pastilles) ; seul le curseur « Colonnes » n'est là que condensé. `PokemonPickerSearch` ne sert plus qu'aux Combats.
+- Deux affichages, même tri : grandes cases (`.trade-candidate`) ; ou, **condensé**, **les petites cases de « Ma
+  collection »** (demandé le 2026-12-18 : « les mêmes filtres et options ») : sa grille (`.collection.picker-collection` > `.collection-row`, `PokemonSlot`, mêmes
   couleurs dans les thèmes) ; nom et place dans la bulle (`PickerPokemon.Tooltip`), un Pokémon impossible grisé.
 - **Pas de mode compact** (choix de l'utilisateur, 2026-12-18 : « le bouton Condenser doit remplacer le bouton
   compact ») : l'interrupteur « Condenser » prend sa place et son allure (`.collection-compact`, `#picker-condense`) ;
@@ -202,8 +203,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
   `PickerView.BankOrigin`, `StorageGroupService.KeyOf`, id ; une valeur inconnue vaut « Tout ») et 💾 sur les Pokémon
   d'une sauvegarde. Tri de départ : celui du compte pour « Ma collection » ; colonnes selon la fenêtre
   (`watchScreenSize`, comme la collection). Les Pokémon que la sauvegarde ne peut pas recevoir restent absents.
-- Interrupteur « Condenser » (`Shared/CondenseButton.razor`, aide derrière son « ? ») : après le tri en condensé, au bout
-  de la recherche et des pastilles en grandes cases. Réglage **du compte**
+- Interrupteur « Condenser » (`Shared/CondenseButton.razor`, aide derrière son « ? ») : après le tri. Réglage **du compte**
   (`SortPreferences.TradeCondensed`, JSON `echangesCondenses`, `PreferencesService.SetTradeCondensedAsync`), aussi dans
   « Préférences » (bloc « Échanges », case « Affichage condensé ») ; la page le lit à son ouverture (GTS : à
   « Échanger »).
@@ -219,7 +219,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
   (`TradeHub.Choose` remet les validations à zéro : sinon revoir sa fiche annulait la validation de l'autre).
 - Tests : `PickerArrangementTests` (tri et dossiers comparés à la base), `TradesPageTests` (`Grid_Condensed_…`,
   `DoubleClick_OnTheChosenPokemon_…`, `AfterValidating_…`, `Grid_CondensedFromTheStart_…`), `InternalTradePageTests`
-  (`Condensed_HasTheCollectionBar_…`, `DoubleClick_…`, œuf grisé), `GtsPageTests` (origine), `TradeServiceTests.Card_…`,
+  (`Condensed_HasTheCollectionBar_…`, `LargeCells_HaveTheSameBarAndSort_…`, `DoubleClick_…`, œuf grisé), `GtsPageTests` (origine), `TradeServiceTests.Card_…`,
   `SortPreferencesTests`, `SiteTests` (Préférences).
 
 ## Échange interne (`Pages/InternalTrade.razor`)
@@ -354,9 +354,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   combats et les échecs). Demande valable 10 minutes, un échange à la fois.
 - Chacun choisit le Pokémon qu'il **reçoit** (équipe et boîtes, hors cases verrouillées, œufs compris), parmi ceux que sa
   sauvegarde accepte (`SaveFile.IsCompatiblePKM` après conversion) ; un œuf de l'ami s'affiche avec l'image de l'œuf.
-  Validation par les deux, chacun de l'offre que sa page affiche (ignorée si l'autre vient d'en changer). Recherche et pastilles de
-  « Ma collection » au-dessus des Pokémon de l'ami (voir « Filtres de « Ma collection » »). Bouton « Condenser » (la vue
-  de « Ma collection » : sa barre, son tri, ses colonnes, sans mode compact ; réglage du compte) et fiche au double clic, sans l'ID du dresseur de l'ami, relue sur le
+  Validation par les deux, chacun de l'offre que sa page affiche (ignorée si l'autre vient d'en changer). La barre de
+  « Ma collection » au-dessus des Pokémon de l'ami (recherche, tri, pastilles : voir « Filtres de « Ma collection » »).
+  Bouton « Condenser » (ses petites cases et ses colonnes, sans mode compact ; réglage du compte) et fiche au double clic, sans l'ID du dresseur de l'ami, relue sur le
   serveur ; de même à l'échange interne et à la GTS (voir « Grille des Pokémon à choisir »).
 - **Échange** : chaque Pokémon prend la place de l'autre, au format de l'autre jeu, avec le joueur comme dresseur actuel
   (`EntityImportSettings.All`) ; évolution par échange selon PKHeX (simple, objet tenu consommé, Carabing ↔ Escargaume ;

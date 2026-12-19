@@ -1,57 +1,51 @@
 @using MonsutaPotaru.Services
 @implements IAsyncDisposable
 @inject IJSRuntime JS
-@* Barre au-dessus des Pokémon à choisir d'un échange ou de la GTS (PokemonPickerGrid). En grandes cases : la recherche et
-   les pastilles (PokemonPickerSearch), puis « Condenser ». Condensée : la barre de « Ma collection » (mêmes classes, même
-   allure) : recherche, origine (GTS seulement : Origins), tri et sens, « Condenser » à la place de « Mode compact » (choix
-   de l'utilisateur : pas de dossiers ici), colonnes, pastilles. Les réglages vont
-   dans View (PickerView, gardé par la page) ; Changed fait redessiner la page et sa grille. Rien dans l'adresse. *@
-@if (Condensed)
-{
-    <div class="collection-toolbar picker-toolbar">
-        <input class="form-control form-control-sm" placeholder="Rechercher (espèce ou surnom)…" aria-label="Rechercher un Pokémon"
-               value="@View.Search" @oninput="SearchChanged" />
-        @if (Origins is not null)
-        {
-            <select class="form-select form-select-sm collection-filter" aria-label="Origine des Pokémon" value="@View.Origin" @onchange="OriginChanged">
-                <option value="">Tout</option>
-                @foreach (var (key, label) in Origins)
-                {
-                    <option value="@key">@label</option>
-                }
-            </select>
-        }
-        <div class="collection-sort">
-            <select class="form-select form-select-sm" aria-label="Trier par" value="@SortChoices.First(c => c.By == View.Sort.By).Slug" @onchange="SortChanged">
-                @foreach (var choice in SortChoices)
-                {
-                    <option value="@choice.Slug">Tri : @choice.Label</option>
-                }
-            </select>
-            <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" title="Inverser l'ordre" @onclick="ReverseSort">
-                @SiteSorts.CollectionOrderLabel(View.Sort)
-            </button>
-        </div>
-        <CondenseButton Value="Condensed" ValueChanged="CondensedChanged" />
+@* Barre au-dessus des Pokémon à choisir d'un échange ou de la GTS (PokemonPickerGrid) : celle de « Ma collection » (mêmes
+   classes, même allure), la même en grandes cases et condensée (choix de l'utilisateur) : recherche, origine (GTS
+   seulement : Origins), tri et sens, « Condenser » à la place de « Mode compact » (pas de dossiers ici), pastilles. Les
+   colonnes seulement condensée : les grandes cases ont leur largeur. Les réglages vont dans View (PickerView, gardé par la
+   page) ; Changed fait redessiner la page et sa grille. Rien dans l'adresse. *@
+<div class="collection-toolbar picker-toolbar">
+    <input class="form-control form-control-sm" placeholder="Rechercher (espèce ou surnom)…" aria-label="Rechercher un Pokémon"
+           value="@View.Search" @oninput="SearchChanged" />
+    @if (Origins is not null)
+    {
+        <select class="form-select form-select-sm collection-filter" aria-label="Origine des Pokémon" value="@View.Origin" @onchange="OriginChanged">
+            <option value="">Tout</option>
+            @foreach (var (key, label) in Origins)
+            {
+                <option value="@key">@label</option>
+            }
+        </select>
+    }
+    <div class="collection-sort">
+        <select class="form-select form-select-sm" aria-label="Trier par" value="@SortChoices.First(c => c.By == View.Sort.By).Slug" @onchange="SortChanged">
+            @foreach (var choice in SortChoices)
+            {
+                <option value="@choice.Slug">Tri : @choice.Label</option>
+            }
+        </select>
+        <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" title="Inverser l'ordre" @onclick="ReverseSort">
+            @SiteSorts.CollectionOrderLabel(View.Sort)
+        </button>
+    </div>
+    <CondenseButton Value="Condensed" ValueChanged="CondensedChanged" />
+    @if (Condensed)
+    {
         <label class="collection-columns small">
             Colonnes
             <input type="range" class="form-range" min="@GridColumns.Min" max="@GridColumns.Max" value="@View.ShownColumns" @oninput="ColumnsChanged" />
             <span class="fw-semibold">@View.ShownColumns</span>
         </label>
-        <CollectionFilterChips Value="View.Criteria" ValueChanged="CriteriaChanged" Abilities="Abilities" />
-    </div>
-}
-else
-{
-    <PokemonPickerSearch Search="@View.Search" SearchChanged="SearchTyped" Criteria="View.Criteria" CriteriaChanged="CriteriaChanged" Abilities="Abilities">
-        <CondenseButton Value="Condensed" ValueChanged="CondensedChanged" />
-    </PokemonPickerSearch>
-}
+    }
+    <CollectionFilterChips Value="View.Criteria" ValueChanged="CriteriaChanged" Abilities="Abilities" />
+</div>
 
 @code {
     [Parameter, EditorRequired] public PickerView View { get; set; } = default!;
 
-    /// <summary>Petites cases et barre de « Ma collection » (bouton « Condenser », réglage du compte).</summary>
+    /// <summary>Petites cases de « Ma collection », avec leurs colonnes (bouton « Condenser », réglage du compte).</summary>
     [Parameter] public bool Condensed { get; set; }
     [Parameter] public EventCallback<bool> CondensedChanged { get; set; }
 
@@ -70,11 +64,9 @@ else
     /// <summary>Les tris de « Ma collection », sans la quantité (pas de mode compact ici).</summary>
     private static IReadOnlyList<(CollectionSortBy By, string Slug, string Label)> SortChoices => SiteSorts.CollectionChoices;
 
-    private Task SearchChanged(ChangeEventArgs e) => SearchTyped(e.Value?.ToString() ?? "");
-
-    private Task SearchTyped(string text)
+    private Task SearchChanged(ChangeEventArgs e)
     {
-        View.Search = text;
+        View.Search = e.Value?.ToString() ?? "";
         return Changed.InvokeAsync();
     }
 

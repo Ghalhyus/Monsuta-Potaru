@@ -1,10 +1,10 @@
 @typeparam TItem where TItem : class
 @using MonsutaPotaru.Services
 @* Pokémon à choisir d'un échange (entre amis, public, interne) ou de la GTS, filtrés par la recherche et les pastilles de
-   leur barre (PokemonPickerBar, mêmes réglages : View). Deux affichages : grandes cases (image, nom, niveau, place), dans
-   l'ordre de la liste ; ou, condensé (interrupteur « Condenser », réglage du compte), la vue de « Ma collection » : mêmes
-   petites cases, même grille, même tri (PickerArrangement), mêmes colonnes, origine à la GTS ; sans mode compact
-   (« Condenser » a pris sa place). Un clic choisit le Pokémon, un double clic ouvre sa fiche (LoadCard : relue sur le
+   leur barre (PokemonPickerBar, mêmes réglages : View), dans le tri de « Ma collection » (PickerArrangement), origine à la
+   GTS. Deux affichages : grandes cases (image, nom, niveau, place) ; ou, condensé (interrupteur « Condenser », réglage du
+   compte), les petites cases de « Ma collection », même grille, mêmes colonnes ; sans mode compact (« Condenser » a pris
+   sa place). Un clic choisit le Pokémon, un double clic ouvre sa fiche (LoadCard : relue sur le
    serveur). Un Pokémon qui ne peut pas être choisi reste ouvrable : aria-disabled et non disabled, car un bouton
    disabled ne reçoit pas le double clic. *@
 
@@ -27,7 +27,7 @@ else if (Condensed)
 {
     <div class="collection picker-collection" style="--columns: @View.ShownColumns">
         <div class="collection-row">
-            @foreach (var item in PickerArrangement.Sort(shown, View.Sort, Traits, ArrivalOf))
+            @foreach (var item in shown)
             {
                 @ItemSlot(item)
             }
@@ -95,11 +95,11 @@ else
     private IReadOnlyList<TItem>? indexed; // liste dont les places sont dans positions
     private Dictionary<TItem, int> positions = [];
 
-    /// <summary>Pokémon de l'origine choisie (affichage condensé), qui passent la recherche et les pastilles.</summary>
-    private List<TItem> Shown()
+    /// <summary>Pokémon de l'origine choisie qui passent la recherche et les pastilles, triés.</summary>
+    private IReadOnlyList<TItem> Shown()
     {
-        var fromOrigin = Condensed && OriginOf is not null ? Items.Where(i => View.FromOrigin(OriginOf(i))) : Items;
-        return PokemonSearch.Filter(fromOrigin, View.Search, View.Criteria, Traits);
+        var fromOrigin = OriginOf is not null ? Items.Where(i => View.FromOrigin(OriginOf(i))) : Items;
+        return PickerArrangement.Sort(PokemonSearch.Filter(fromOrigin, View.Search, View.Criteria, Traits), View.Sort, Traits, ArrivalOf);
     }
 
     /// <summary>Place pour le tri « Arrivée » : celle donnée par la page, sinon le rang dans la liste.</summary>

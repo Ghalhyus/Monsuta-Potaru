@@ -5,8 +5,8 @@ namespace MonsutaPotaru.Components.Shared;
 /// <summary>
 /// Réglages de la vue des Pokémon à choisir d'un échange ou de la GTS (<see cref="PokemonPickerGrid{TItem}"/> et sa barre
 /// <c>PokemonPickerBar</c>) : ceux de « Ma collection » (sans le mode compact : « Condenser » prend sa place), gardés par
-/// la page le temps de la visite (rien dans l'adresse). La recherche et les pastilles valent pour les deux affichages ;
-/// l'origine, le tri et les colonnes pour l'affichage condensé seulement.
+/// la page le temps de la visite (rien dans l'adresse). Ils valent pour les deux affichages, sauf les
+/// colonnes : l'affichage condensé seulement.
 /// </summary>
 public sealed class PickerView
 {

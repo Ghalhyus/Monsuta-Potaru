@@ -115,11 +115,11 @@ public sealed class InternalTradePageTests : PageTestContext
         Assert.Equal(2, cut.FindAll(".trade-candidate").Count);
 
         // Recherche de « Ma collection » : espèce ou surnom, sans accent ; plus la place dans la sauvegarde.
-        await cut.Find(".pokemon-picker-text").InputAsync(new() { Value = "kada" });
+        await cut.Find(".picker-toolbar > input").InputAsync(new() { Value = "kada" });
         Assert.Contains("Kadabra", Assert.Single(cut.FindAll(".trade-candidate")).TextContent);
-        await cut.Find(".pokemon-picker-text").InputAsync(new() { Value = "boite 1" });
+        await cut.Find(".picker-toolbar > input").InputAsync(new() { Value = "boite 1" });
         cut.WaitForText("Aucun Pokémon ne correspond.");
-        await cut.Find(".pokemon-picker-text").InputAsync(new() { Value = "" });
+        await cut.Find(".picker-toolbar > input").InputAsync(new() { Value = "" });
 
         // Pastille « Type : Électrik » : il reste Pikachu ; le Pokémon choisi reste choisi même caché.
         await Pick(cut, "Kadabra");
@@ -319,8 +319,37 @@ public sealed class InternalTradePageTests : PageTestContext
         // La recherche vaut aussi en grandes cases
         await cut.ChangeOn("#picker-condense", false);
         Assert.Empty(cut.FindAll(".trade-candidate"));
-        await cut.InputOn(".pokemon-picker-search input", "bulbi");
+        await cut.InputOn(".picker-toolbar > input", "bulbi");
         Assert.Contains("Bulbizarre", Assert.Single(cut.FindAll(".trade-candidate")).TextContent);
+    }
+
+    [Fact]
+    public async Task LargeCells_HaveTheSameBarAndSort_WithoutColumns()
+    {
+        Assert.True((await StoredSaves.AddAsync("sacha", "sacha.sav", TradeServiceTests.Bw2("Sacha", 1, [25], 64, 1))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "regis.sav", TradeServiceTests.Bw2("Regis", 2, [120], 7))).Ok);
+        var saves = await StoredSaves.ListAsync("sacha");
+        SetSorts("sacha", new SortPreferences { Collection = new(CollectionSortBy.Dex) });
+        Navigation.NavigateTo($"echange-interne?de={saves.Single(s => s.FileName == "sacha.sav").Id}&vers={saves.Single(s => s.FileName == "regis.sav").Id}");
+        var cut = Render<InternalTrade>();
+        cut.WaitForText("2. Choisis le Pokémon envoyé");
+        string[] Shown() => [.. cut.FindAll(".trade-candidate .trade-candidate-name").Select(n => n.TextContent)];
+        string[] Bar() => [.. cut.FindAll(".picker-toolbar input:not([type=range]), .picker-toolbar select, .picker-toolbar button").Select(e => e.GetAttribute("aria-label") ?? e.Id ?? e.TextContent.Trim())];
+
+        // Le tri du compte, puis celui choisi dans la barre, gardé en passant d'un affichage à l'autre
+        Assert.Equal(["Bulbizarre", "Pikachu", "Kadabra"], Shown());
+        await cut.ChangeOn(".picker-toolbar .collection-sort select", "nom");
+        Assert.Equal(["Bulbizarre", "Kadabra", "Pikachu"], Shown());
+        await cut.ClickOn(".picker-toolbar .collection-sort button");
+        Assert.Equal(["Pikachu", "Kadabra", "Bulbizarre"], Shown());
+
+        // La même barre que condensé, sauf le réglage des colonnes
+        Assert.Empty(cut.FindAll(".picker-toolbar .collection-columns"));
+        var large = Bar();
+        await cut.ChangeOn("#picker-condense", true);
+        Assert.NotNull(cut.Find(".picker-toolbar .collection-columns input[type=range]"));
+        Assert.Equal(["Pikachu", "Kadabra", "Bulbizarre"], cut.FindAll(".picker-collection .slot").Select(s => s.GetAttribute("title")!.Split(" · ")[0]));
+        Assert.Equal(large, Bar());
     }
 
     [Fact]

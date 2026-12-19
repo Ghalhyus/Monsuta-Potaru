@@ -3,13 +3,13 @@
 @inject PreferencesService Preferences
 @* Interrupteur « Condenser » des Pokémon à choisir d'un échange (PokemonPickerBar, PokemonPickerGrid), de la même allure
    que « Mode compact » de « Ma collection », dont il prend la place dans la barre (choix de l'utilisateur : pas de
-   dossiers ici). Allumé : la vue de « Ma collection » (sa barre et ses petites cases). Appliqué tout de suite, enregistré
+   dossiers ici). Allumé : les petites cases de « Ma collection », et le réglage de leurs colonnes. Appliqué tout de suite, enregistré
    dans le compte (SortPreferences.TradeCondensed, aussi dans « Préférences ») ; la page lit le réglage à son ouverture. *@
 <div class="form-check form-switch small collection-compact" title="Affiche les Pokémon comme dans « Ma collection »">
     <input class="form-check-input" type="checkbox" role="switch" id="picker-condense" checked="@Value" @onchange="Toggle" />
     <label class="form-check-label" for="picker-condense">Condenser</label>
     <HelpTip Label="Aide : Condenser">
-        <p>La vue de « Ma collection » : petites cases, tri, colonnes.</p>
+        <p>Les petites cases de « Ma collection », avec le choix du nombre de colonnes.</p>
         <p>Survole une case pour voir son nom et sa place.</p>
         <p>Double-clique sur un Pokémon pour voir sa fiche.</p>
         <p>Ton choix est gardé dans ton compte.</p>

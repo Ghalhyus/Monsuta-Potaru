@@ -191,9 +191,9 @@ public sealed class TradesPageTests : PageTestContext
         sacha.WaitForText("Pokémon de ondine que ta sauvegarde peut recevoir");
         Assert.Equal(2, sacha.FindAll(".trade-candidate").Count); // Pikachu et Salamèche
 
-        await sacha.Find(".pokemon-picker-text").InputAsync(new() { Value = "SALA" });
+        await sacha.Find(".picker-toolbar > input").InputAsync(new() { Value = "SALA" });
         Assert.Contains("Salamèche", Assert.Single(sacha.FindAll(".trade-candidate")).TextContent);
-        await sacha.Find(".pokemon-picker-text").InputAsync(new() { Value = "" });
+        await sacha.Find(".picker-toolbar > input").InputAsync(new() { Value = "" });
 
         await sacha.Click("+ Filtre");
         await sacha.Click("Niveau");

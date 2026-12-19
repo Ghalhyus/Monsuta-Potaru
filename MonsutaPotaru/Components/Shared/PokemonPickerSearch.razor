@@ -1,11 +1,10 @@
 @using MonsutaPotaru.Services
-@* Recherche de « Ma collection » au-dessus des Pokémon à choisir (échange entre amis, échange interne, équipe de combat ; les échanges y ajoutent « Condenser ») :
-   espèce ou surnom, puis les mêmes pastilles. La page filtre sa liste avec PokemonSearch.Filter ; rien dans l'adresse. *@
+@* Recherche de « Ma collection » au-dessus des Pokémon à choisir pour une équipe de combat (les échanges et la GTS ont toute sa barre :
+   PokemonPickerBar) : espèce ou surnom, puis les mêmes pastilles. La page filtre sa liste avec PokemonSearch.Filter ; rien dans l'adresse. *@
 <div class="pokemon-picker-search">
     <input type="search" class="form-control form-control-sm pokemon-picker-text" placeholder="Rechercher (espèce ou surnom)…"
            aria-label="Rechercher un Pokémon" value="@Search" @oninput="e => SearchChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)" />
     <CollectionFilterChips Value="Criteria" ValueChanged="CriteriaChanged" Abilities="Abilities" NoEggs="NoEggs" />
-    @ChildContent
 </div>
 
 @code {
@@ -19,7 +18,4 @@
 
     /// <summary>Liste sans œufs (équipe de combat) : pas de filtre « Œuf ».</summary>
     [Parameter] public bool NoEggs { get; set; }
-
-    /// <summary>À la suite des pastilles, sur la même ligne (bouton « Condenser » des échanges).</summary>
-    [Parameter] public RenderFragment? ChildContent { get; set; }
 }

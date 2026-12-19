@@ -778,9 +778,10 @@ dans l'adresse avec la recherche, l'origine et le tri
 (`?generation=1,2&type=feu,eau&sexe=f&iv=pv31,vit25&niveau=20-40&surnom=oui&mega=oui`, `niveau=-29`, `niveau=51-`).
 
 Les mêmes pastilles et la même recherche (espèce ou surnom, casse et accents ignorés) sont au-dessus des Pokémon à
-choisir de l'échange entre amis, de l'échange interne et de l'équipe de combat (`Shared/PokemonPickerSearch.razor`) :
+choisir des échanges et de la GTS (`Shared/PokemonPickerBar.razor`, avec le tri : voir `multijoueurs.md`, « Grille des
+Pokémon à choisir ») et de l'équipe de combat (`Shared/PokemonPickerSearch.razor`, dans l'ordre des boîtes, sans tri) :
 ces Pokémon sont lus dans une sauvegarde, filtrés en mémoire avec les mêmes règles (`PokemonFilterTraits`,
-`PokemonSearch.Filter`), dans l'ordre des boîtes, sans tri ; rien dans l'adresse (gardés le temps de la page). La
+`PokemonSearch.Filter`) ; rien dans l'adresse (gardés le temps de la page). La
 recherche ne trouve pas un œuf par son espèce, même chez l'ami. Sur les Pokémon d'un ami, nature et IV ne sont pas
 affichés mais se devinent avec les filtres (voulu : choisir « le Pokémon aux bons IV »).
 
