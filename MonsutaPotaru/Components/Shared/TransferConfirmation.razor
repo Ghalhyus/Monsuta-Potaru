@@ -12,7 +12,7 @@
    Pokémon de la 3G qu'il redevient (en 2G depuis la 1G : son bonheur et son Pokérus de la 3G). De même de la 4G vers la
    3G (souvenir de la 4G : TransferMemories), avec le talent, la Ball et la forme de Deoxys que la 3G change ; et de la 4G vers la 2G ou la 1G, les deux souvenirs à la fois. De la
    5G vers la 4G, de même (souvenir de la 5G), avec la nature de Spinda, le talent caché, la Rêve Ball et les formes que
-   Diamant / Perle n'ont pas, et vers la 3G, les deux à la fois. Les boutons viennent de la page. *@
+   Diamant / Perle n'ont pas, et vers la 3G ou la 2G, les étapes à la suite. Les boutons viennent de la page. *@
 
 <div class="card">
     <div class="card-body">
@@ -82,7 +82,7 @@
     /// <summary>Pourquoi aucun vrai jeu ne fait ce transfert (voir <see cref="GenerationTransfer.ArrivesIllegal"/>).</summary>
     private string IllegalReason() => Target.Save switch
     {
-        { Generation: <= 2 } => $"les jeux {(Source.Generation == 4 ? "Nintendo DS" : "Game Boy Advance")} n'échangent pas avec ceux de la Game Boy",
+        { Generation: <= 2 } => $"les jeux {(Source.Generation >= 4 ? "Nintendo DS" : "Game Boy Advance")} n'échangent pas avec ceux de la Game Boy",
         { Generation: 3 } when Source.Generation == 4 => "les jeux Nintendo DS reçoivent les Pokémon de la Game Boy Advance, mais n'y en renvoient pas",
         { Generation: 3 } when Source.Generation == 5 => "les jeux Nintendo DS ne renvoient pas de Pokémon vers la Game Boy Advance",
         { Generation: 4 } when Source.Generation == 5 => "les jeux de la 5e génération reçoivent les Pokémon de la 4e, mais n'y en renvoient pas",
@@ -131,8 +131,8 @@
     /// <summary>De la 2G vers la 1G : le site garde ce que la 1G perd (<see cref="Gen2Memories"/>).</summary>
     private bool ToGen1 => Source.Generation == 2 && Target.Save.Generation == 1;
 
-    /// <summary>De la 3G ou de la 4G vers la 2G ou la 1G : le site garde ce que la Game Boy perd (<see cref="Gen3Memories"/>).</summary>
-    private bool ToGameBoy => Source.Generation is 3 or 4 && Target.Save.Generation <= 2;
+    /// <summary>De la 3G à la 5G vers la 2G ou la 1G : le site garde ce que la Game Boy perd (<see cref="Gen3Memories"/>).</summary>
+    private bool ToGameBoy => Source.Generation is >= 3 and <= 5 && Target.Save.Generation <= 2;
 
     /// <summary>
     /// Ce que le Pokémon reçoit à l'arrivée (<paramref name="notes"/>, une ligne chacune) ; sans rien à dire, « Arrive tel
@@ -177,14 +177,14 @@
     /// </summary>
     private string? Climbed(PendingTransfer transfer, PKM? arrived) => transfer switch
     {
-        { Restored3: { } gen3 } when Target.Save.Generation == 2 => $"Retrouve ce qu'il avait en {(Gen3Memories.NeverInGen3(gen3) ? 4 : 3)}G : {Gen3Memories.DescribeInGen2(gen3)}.",
+        { Restored3: { } gen3 } when Target.Save.Generation == 2 => $"Retrouve ce qu'il avait en {transfer.Home}G : {Gen3Memories.DescribeInGen2(gen3)}.",
         _ when arrived is null => null,
         { Kept: { } memory } when Target.Save.Generation == 4 && TransferMemories.NeverInGen4(memory) =>
             $"Aura en 4G la {NatureAndAbility(arrived)} ; le site garde le reste jusqu'à son retour en 5G.",
         { Kept.Generation: >= 4 and var kept } when Target.Save.Generation > Source.Generation =>
             $"Redevient le Pokémon qu'il était en {kept}G : {NatureAndAbility(arrived)}.",
         { Restored3: { } gen3 } when Gen3Memories.NeverInGen3(gen3) =>
-            $"Aura en 3G la {NatureAndAbility(arrived)} ; le site garde le reste jusqu'à son retour en 4G.",
+            $"Aura en 3G la {NatureAndAbility(arrived)} ; le site garde le reste jusqu'à son retour en {transfer.Home}G.",
         { Restored3: not null } => $"Redevient le Pokémon qu'il était en 3G : {NatureAndAbility(arrived)}.",
         _ when FromGameBoy => $"Nature {Info.NatureName((byte)arrived.Nature)}, talent {Info.AbilityName(arrived.Ability)} ; entraînement remis à zéro.",
         _ => null,
@@ -261,7 +261,7 @@
     }
 
     /// <summary>
-    /// De la 3G ou de la 4G vers la 2G ou la 1G : ce que le site garde, et ce que la 2G change de son apparence (sexe ou lettre de
+    /// De la 3G à la 5G vers la 2G ou la 1G : ce que le site garde, et ce que la 2G change de son apparence (sexe ou lettre de
     /// Zarbi, que les DV ne permettent pas de garder avec le chromatique ; la 1G n'a ni l'un ni l'autre).
     /// </summary>
     private IEnumerable<string> ToGameBoyNotes(PKM original, PKM? arrived)

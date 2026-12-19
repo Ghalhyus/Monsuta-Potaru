@@ -8,8 +8,8 @@ namespace MonsutaPotaru.Services;
 /// Transfert d'un Pokémon vers une génération plus récente (et de la 2e vers la 1re, par le Time Capsule :
 /// <see cref="ToGen1"/> ; de la 3e vers la 2e, par le site seul : <see cref="Gen3Transfer"/>, et vers la 1re, de même puis
 /// par le Time Capsule ; de la 4e vers la 3e, par le site seul : <see cref="Gen4Transfer"/>, et vers la 2e ou la 1re, de même puis
-/// comme depuis la 3e ; de la 5e vers la 4e, par le site seul : <see cref="Gen5Transfer"/>, et vers la 3e, de même puis comme
-/// depuis la 4e), fait comme le vrai jeu (fiche <c>docs/claude/collection.md</c>,
+/// comme depuis la 3e ; de la 5e vers la 4e, par le site seul : <see cref="Gen5Transfer"/>, et vers la 3e ou la 2e, de même puis
+/// comme depuis la 4e), fait comme le vrai jeu (fiche <c>docs/claude/collection.md</c>,
 /// « Transfert entre générations ») : conversion de PKHeX, puis, vers la 8e génération et au-delà, <b>traceur HOME</b>,
 /// sans lequel PKHeX juge illégal un Pokémon venu d'un autre jeu. Le dresseur actuel (celui de la sauvegarde d'arrivée)
 /// est noté par PKHeX quand le Pokémon est rangé dans la sauvegarde (<c>SetBoxSlotAtIndex</c>, réglages par défaut).
@@ -77,7 +77,7 @@ public static class GenerationTransfer
         [EntityContext.Gen2] = [EntityContext.Gen1, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen3] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen4] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
-        [EntityContext.Gen5] = [EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
+        [EntityContext.Gen5] = [EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen7] = [EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen7b] = FromGen7,
@@ -94,7 +94,7 @@ public static class GenerationTransfer
     /// depuis la 2G : <see cref="KeepsAllMoves"/>).
     /// </summary>
     private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
-        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen1), (EntityContext.Gen4, EntityContext.Gen2), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen3), (EntityContext.Gen5, EntityContext.Gen4), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
+        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen1), (EntityContext.Gen4, EntityContext.Gen2), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen2), (EntityContext.Gen5, EntityContext.Gen3), (EntityContext.Gen5, EntityContext.Gen4), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -139,7 +139,7 @@ public static class GenerationTransfer
     /// en coréen) ni des suivantes n'y va non plus.
     /// </summary>
     private static bool KoreanWithoutTimeCapsule(SaveFile from, SaveFile to) =>
-        (from is SAV1 or SAV3 or SAV4 && to is SAV2 { Korean: true }) || (from is SAV2 { Korean: true } && to is SAV1);
+        (from is SAV1 or SAV3 or SAV4 or SAV5 && to is SAV2 { Korean: true }) || (from is SAV2 { Korean: true } && to is SAV1);
 
     /// <summary>
     /// Les Pokémon de <paramref name="from"/> arrivent illégaux pour PKHeX dans <paramref name="to"/> : aucun vrai jeu ne
@@ -545,7 +545,7 @@ public static class GenerationTransfer
         var (from, into) when from == into => pk.HeldItem,
         (1, _) => 0,
         (_, 1) => 0,
-        (3 or 4, 2) => SaveBag.HeldItemToGen2(pk),
+        (3 or 4 or 5, 2) => SaveBag.HeldItemToGen2(pk),
         (4 or 5, 3) => SaveBag.HeldItemToGen3(pk),
         (2, _) => SaveBag.HeldItemFromGen2(pk, to),
         _ => SaveBag.HeldItem(pk),

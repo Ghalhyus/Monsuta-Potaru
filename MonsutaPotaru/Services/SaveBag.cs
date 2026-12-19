@@ -494,8 +494,8 @@ public static class SaveBag
     }
 
     /// <summary>
-    /// Numéro d'Or / Argent / Cristal de l'objet tenu par un Pokémon de la 3e génération ou de la 4e (leurs CT01 à CT50 sont
-    /// les mêmes) ; 0 : aucun, ou absent de la 2G. Une CT devient celle de la 2G qui apprend la même capacité, s'il y en a une ; la Baie Oran devient la « Baie ».
+    /// Numéro d'Or / Argent / Cristal de l'objet tenu par un Pokémon de la 3e à la 5e génération (les CT01 à CT50 de la 3G et de la 4G
+    /// sont les mêmes, la 5G n'en tient pas) ; 0 : aucun, ou absent de la 2G. Une CT devient celle de la 2G qui apprend la même capacité, s'il y en a une ; la Baie Oran devient la « Baie ».
     /// </summary>
     public static int HeldItemToGen2(PKM pk)
     {

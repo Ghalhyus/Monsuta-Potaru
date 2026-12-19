@@ -30,7 +30,7 @@ public sealed class Gen5ToGen3TransferTests
         return Assert.IsType<PK3>(arrived);
     }
 
-    private static Task<(PKM Arrived, PendingTransfer Transfer)> Send(TestDatabase db, string from, string to, PKM pk) =>
+    internal static Task<(PKM Arrived, PendingTransfer Transfer)> Send(TestDatabase db, string from, string to, PKM pk) =>
         Gen4ToGen3TransferTests.Send(db, from, to, PokemonFingerprint.Of(pk));
 
     private static Task<List<int>> Generations(TestDatabase db) => Gen4ToGen3TransferTests.Generations(db);

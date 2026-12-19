@@ -97,7 +97,7 @@ public sealed class Gen5ToGen4TransferTests
                 Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
                 Assert.True(GenerationTransfer.CanTransfer(target, source)); // le retour existe
             }
-            Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("argent.sav"))); // pas encore
+            Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("rouge.sav"))); // pas encore
         }
     }
 
