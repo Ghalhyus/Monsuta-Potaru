@@ -333,13 +333,26 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         }
     }
 
-    /// <summary>Thème du compte (clé de <see cref="SiteThemes"/>), le thème par défaut (Ardoise) sans compte ou sans choix.</summary>
+    /// <summary>Ce compte peut choisir son thème : administrateur, ou thèmes ouverts aux joueurs (<see cref="SiteFeatures.Themes"/>).</summary>
+    public async Task<bool> CanChooseThemeAsync(string userId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await MenuRightsService.AllowsFeatureAsync(db, userId, SiteFeatures.Themes);
+    }
+
+    /// <summary>
+    /// Thème du compte (clé de <see cref="SiteThemes"/>), le thème par défaut (Ardoise) sans compte, sans choix, ou si les
+    /// thèmes lui sont fermés.
+    /// </summary>
     public async Task<string> ThemeAsync(string? userId)
     {
         if (string.IsNullOrEmpty(userId))
             return SiteThemes.Default;
         await using var db = await dbFactory.CreateDbContextAsync();
-        return SiteThemes.Normalize(await db.Users.Where(u => u.Id == userId).Select(u => u.Theme).FirstOrDefaultAsync());
+        var chosen = await db.Users.Where(u => u.Id == userId).Select(u => u.Theme).FirstOrDefaultAsync();
+        return chosen is not null && await MenuRightsService.AllowsFeatureAsync(db, userId, SiteFeatures.Themes)
+            ? SiteThemes.Normalize(chosen)
+            : SiteThemes.Default;
     }
 
     /// <summary>Change le thème du compte (le thème par défaut n'est pas enregistré : il suivra un changement de défaut).</summary>
@@ -348,6 +361,8 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         if (SiteThemes.All.FirstOrDefault(t => t.Key == key) is not { } theme)
             return new(false, "Ce thème n'existe pas.");
         await using var db = await dbFactory.CreateDbContextAsync();
+        if (!await MenuRightsService.AllowsFeatureAsync(db, userId, SiteFeatures.Themes))
+            return new(false, "Le choix du thème n'est pas ouvert.");
         var stored = theme.Key == SiteThemes.Default ? null : theme.Key;
         if (await db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(u => u.SetProperty(x => x.Theme, stored)) == 0)
             return new(false, "Ce compte n'existe plus.");

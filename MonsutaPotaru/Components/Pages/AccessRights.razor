@@ -12,7 +12,7 @@
    une section par menu principal (SiteMenus), une case par menu et par public. Chaque case est indépendante, sauf celle
    d'un menu principal : décochée, elle grise ses pages (qui gardent leur valeur). Rien n'est appliqué avant
    « Enregistrer » (MenuRightsService.SaveAsync, qui revérifie le rôle) ; « Annuler » revient aux droits enregistrés.
-   En dernier, les fonctionnalités (SiteFeatures, All the Mons) : fermées tant qu'elles ne sont pas cochées. *@
+   En dernier, les fonctionnalités (SiteFeatures : All the Mons, thèmes) : fermées tant qu'elles ne sont pas cochées. *@
 
 <PageHeader Title="Gestion des droits" Icon="bi-lock-nav-menu">
     <Help>
@@ -219,13 +219,20 @@
         </tr>
     };
 
-    /// <summary>Case d'une fonctionnalité pour un public : cochée = ouverte.</summary>
+    /// <summary>Case d'une fonctionnalité pour un public : cochée = ouverte ; pas de case si elle n'a pas de sens pour lui.</summary>
     private RenderFragment FeatureCell((MenuAudience Audience, string Label, string Id) column, SiteFeature feature) => __builder =>
     {
         <td class="text-center">
-            <input type="checkbox" class="form-check-input" id="fonction-@column.Id-@feature.Key"
-                   aria-label="@feature.Label : @column.Label" checked="@Features(column.Audience).Contains(feature.Key)"
-                   disabled="@busy" @onchange="e => ToggleFeature(column.Audience, feature.Key, e.Value is true)" />
+            @if (column.Audience == MenuAudience.Visitors && !feature.ForVisitors)
+            {
+                <span class="text-muted" title="Sans compte, rien à choisir">—</span>
+            }
+            else
+            {
+                <input type="checkbox" class="form-check-input" id="fonction-@column.Id-@feature.Key"
+                       aria-label="@feature.Label : @column.Label" checked="@Features(column.Audience).Contains(feature.Key)"
+                       disabled="@busy" @onchange="e => ToggleFeature(column.Audience, feature.Key, e.Value is true)" />
+            }
         </td>
     };
 

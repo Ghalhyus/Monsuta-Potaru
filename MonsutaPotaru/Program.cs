@@ -148,6 +148,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     await db.Database.MigrateAsync();
     await AdminService.InitializeAsync(db, app.Configuration, app.Logger); // premier code d'invitation (serveur neuf), premier administrateur
+    await MenuRightsService.ResetClosedThemesAsync(db); // thèmes fermés aux joueurs : leur choix est effacé
     await scope.ServiceProvider.GetRequiredService<AccountRestrictions>().LoadAsync(db); // suspensions et pseudos imposés
     await BankService.FillSortNamesAsync(db); // nom de tri des Pokémon enregistrés avant son ajout
     await BankService.FillSpriteDetailsAsync(db); // sexe et objet tenu (image) des Pokémon enregistrés avant leur ajout

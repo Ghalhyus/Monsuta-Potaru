@@ -439,6 +439,31 @@ public sealed class MenuRightsTests : PageTestContext
     }
 
     [Fact]
+    public async Task Page_Themes_HaveNoBoxForVisitors_AndClosingThemErasesThePlayersChoice()
+    {
+        SignInAdmin();
+        UpdateUser("sacha", u => u.Theme = SiteThemes.Pokedex);
+        var cut = RightsPage();
+        Assert.Empty(cut.FindAll("#fonction-visiteurs-themes"));
+        Assert.False(cut.Find("#fonction-joueurs-themes").HasAttribute("checked"));
+
+        cut.Find("#fonction-joueurs-themes").Change(true);
+        SaveButton(cut).Click();
+        cut.WaitForAssertion(() => Assert.Contains(MenuRightsService.SavedMessage, cut.Markup));
+        Assert.True((await Rights.CurrentAsync()).HasFeature(MenuAudience.Players, SiteFeatures.Themes));
+        UpdateUser("ondine", u => u.Theme = SiteThemes.Classic);
+
+        cut.Find("#fonction-joueurs-themes").Change(false);
+        SaveButton(cut).Click();
+        cut.WaitForAssertion(() => Assert.Null(Rows<ApplicationUser>().Single(u => u.Id == "ondine").Theme));
+        Assert.Equal(SiteThemes.Pokedex, Rows<ApplicationUser>().Single(u => u.Id == "sacha").Theme); // administrateur
+
+        // Valeur trafiquée : jamais ouverts aux visiteurs
+        await Rights.SaveAsync("sacha", MenuRights.AllOpen with { FeaturesForVisitors = new HashSet<string> { SiteFeatures.Themes } });
+        Assert.Empty((await Rights.CurrentAsync()).FeaturesForVisitors);
+    }
+
+    [Fact]
     public async Task Page_AllTheMons_ClosedAtFirst_OpenedWithTheButton()
     {
         SignInAdmin();

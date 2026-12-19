@@ -3,6 +3,7 @@
 @using MonsutaPotaru.Data
 @using MonsutaPotaru.Services
 
+@* Choix du thème : administrateurs, et joueurs si « Thèmes » est ouvert dans « Gestion des droits » ; sinon, « Profil ». *@
 @inject AccountService Accounts
 @inject IdentityUserAccessor UserAccessor
 @inject IdentityRedirectManager RedirectManager
@@ -59,6 +60,12 @@
         user = await UserAccessor.GetRequiredUserAsync(HttpContext);
         if (user is null)
             return; // redirigé : compte supprimé
+        if (!await Accounts.CanChooseThemeAsync(user.Id))
+        {
+            user = null; // rien d'enregistré par un formulaire envoyé quand même
+            RedirectManager.RedirectTo("Account/Manage");
+            return;
+        }
         current = SiteThemes.Normalize(user.Theme);
     }
 

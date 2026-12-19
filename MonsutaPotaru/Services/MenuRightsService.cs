@@ -140,8 +140,8 @@ public sealed class MenuRightsService(IDbContextFactory<ApplicationDbContext> db
 
         var clean = new MenuRights(Known(rights.ClosedToPlayers), Known(rights.HiddenFromVisitors))
         {
-            FeaturesForPlayers = KnownFeatures(rights.FeaturesForPlayers),
-            FeaturesForVisitors = KnownFeatures(rights.FeaturesForVisitors),
+            FeaturesForPlayers = KnownFeatures(rights.FeaturesForPlayers, MenuAudience.Players),
+            FeaturesForVisitors = KnownFeatures(rights.FeaturesForVisitors, MenuAudience.Visitors),
         };
         var setting = await db.SiteSettings.FirstOrDefaultAsync(s => s.Key == SettingKey);
         if (setting is null)
@@ -161,13 +161,28 @@ public sealed class MenuRightsService(IDbContextFactory<ApplicationDbContext> db
         {
             gate.Release();
         }
+        await ResetClosedThemesAsync(db);
         Changed?.Invoke();
         return new(true, SavedMessage);
     }
 
+    /// <summary>
+    /// Thèmes fermés aux joueurs : leur choix est effacé, pour de bon (choix de l'utilisateur) ; ceux des administrateurs
+    /// restent. Au démarrage, et à chaque enregistrement des droits.
+    /// </summary>
+    internal static async Task ResetClosedThemesAsync(ApplicationDbContext db)
+    {
+        var json = await db.SiteSettings.AsNoTracking().Where(s => s.Key == SettingKey).Select(s => s.Value).FirstOrDefaultAsync();
+        if (Parse(json).FeaturesForPlayers.Contains(SiteFeatures.Themes))
+            return;
+        await db.Users.Where(u => u.Theme != null && !db.UserRoles.Any(r => r.UserId == u.Id && r.RoleId == SiteRoles.AdminId))
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.Theme, (string?)null));
+    }
+
     private static HashSet<string> Known(IEnumerable<string> keys) => keys.Where(SiteMenus.AllKeys.Contains).ToHashSet();
 
-    private static HashSet<string> KnownFeatures(IEnumerable<string> keys) => keys.Where(SiteFeatures.IsKnown).ToHashSet();
+    private static HashSet<string> KnownFeatures(IEnumerable<string> keys, MenuAudience audience) =>
+        keys.Where(k => SiteFeatures.IsKnown(k, audience)).ToHashSet();
 
     /// <summary>Forme gardée en base : les menus fermés et les fonctionnalités ouvertes, triés.</summary>
     private sealed record Stored(List<string>? Joueurs, List<string>? Visiteurs,
@@ -189,8 +204,8 @@ public sealed class MenuRightsService(IDbContextFactory<ApplicationDbContext> db
             var stored = JsonSerializer.Deserialize<Stored>(json, Json);
             return new(Known(stored?.Joueurs ?? []), Known(stored?.Visiteurs ?? []))
             {
-                FeaturesForPlayers = KnownFeatures(stored?.FonctionsJoueurs ?? []),
-                FeaturesForVisitors = KnownFeatures(stored?.FonctionsVisiteurs ?? []),
+                FeaturesForPlayers = KnownFeatures(stored?.FonctionsJoueurs ?? [], MenuAudience.Players),
+                FeaturesForVisitors = KnownFeatures(stored?.FonctionsVisiteurs ?? [], MenuAudience.Visitors),
             };
         }
         catch (JsonException)

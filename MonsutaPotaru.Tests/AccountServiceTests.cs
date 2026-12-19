@@ -431,6 +431,7 @@ public sealed partial class AccountServiceTests : IDisposable
         var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
         Assert.Equal(SiteThemes.Ardoise, await _accounts.ThemeAsync(sacha.Id));
         Assert.Equal(SiteThemes.Ardoise, await _accounts.ThemeAsync(null)); // pas connecté
+        OpenThemes(true);
 
         Assert.True((await _accounts.SetThemeAsync(sacha.Id, SiteThemes.Pokedex)).Ok);
         Assert.Equal(SiteThemes.Pokedex, await _accounts.ThemeAsync(sacha.Id));
@@ -445,5 +446,40 @@ public sealed partial class AccountServiceTests : IDisposable
 
         Assert.True((await _accounts.SetThemeAsync(sacha.Id, SiteThemes.Ardoise)).Ok);
         Assert.Null(await db.Users.Where(u => u.Id == sacha.Id).Select(u => u.Theme).SingleAsync()); // le défaut n'est pas enregistré
+    }
+
+    /// <summary>« Thèmes » de « Gestion des droits », pour les joueurs.</summary>
+    private void OpenThemes(bool open)
+    {
+        using var db = _db.NewContext();
+        db.SiteSettings.Where(s => s.Key == MenuRightsService.SettingKey).ExecuteDelete();
+        var rights = MenuRights.AllOpen with { FeaturesForPlayers = open ? new HashSet<string> { SiteFeatures.Themes } : new HashSet<string>() };
+        db.SiteSettings.Add(new SiteSetting { Key = MenuRightsService.SettingKey, Value = MenuRightsService.Serialize(rights), UpdatedAt = DateTime.UtcNow });
+        db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task Theme_IsForAdministratorsOnly_WhileThemesAreClosed()
+    {
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
+        var pierre = (await _accounts.RegisterAsync(AdminPseudo, "pierre@kanto.fr", Password, NewCode())).User!; // administrateur
+        Assert.False(await _accounts.CanChooseThemeAsync(sacha.Id));
+        Assert.True(await _accounts.CanChooseThemeAsync(pierre.Id));
+        Assert.Equal(new AccountResult(false, "Le choix du thème n'est pas ouvert."), await _accounts.SetThemeAsync(sacha.Id, SiteThemes.Pokedex));
+        Assert.True((await _accounts.SetThemeAsync(pierre.Id, SiteThemes.Pokedex)).Ok);
+        Assert.Equal(SiteThemes.Pokedex, await _accounts.ThemeAsync(pierre.Id));
+
+        // Un thème choisi avant la fermeture : ignoré aussitôt, effacé au démarrage ; celui de l'administrateur reste.
+        OpenThemes(true);
+        Assert.True((await _accounts.SetThemeAsync(sacha.Id, SiteThemes.Classic)).Ok);
+        await using var db = _db.NewContext();
+        await MenuRightsService.ResetClosedThemesAsync(db); // ouverts : rien d'effacé
+        Assert.Equal(SiteThemes.Classic, await _accounts.ThemeAsync(sacha.Id));
+        OpenThemes(false);
+        Assert.Equal(SiteThemes.Ardoise, await _accounts.ThemeAsync(sacha.Id));
+        await MenuRightsService.ResetClosedThemesAsync(db);
+        var themes = await db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Theme);
+        Assert.Null(themes[sacha.Id]);
+        Assert.Equal(SiteThemes.Pokedex, themes[pierre.Id]);
     }
 }

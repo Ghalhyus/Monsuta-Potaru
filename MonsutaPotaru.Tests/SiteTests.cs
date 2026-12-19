@@ -381,6 +381,23 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             Assert.Contains("nav-scrollable", await browser.GetStringAsync(url));
         await Submit(browser, "/Account/Manage/Themes", "theme", new Dictionary<string, string> { ["Key"] = "inconnu" });
 
+        // Thèmes réservés aux administrateurs : le rôle retiré, Ardoise revient aussitôt ; ni onglet, ni page (« Profil » à la place)
+        using (var scope = site.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var sacha = db.Users.Single(u => u.UserName == "Sacha").Id;
+            var role = db.UserRoles.Single(r => r.UserId == sacha && r.RoleId == SiteRoles.AdminId);
+            db.UserRoles.Remove(role);
+            await db.SaveChangesAsync();
+            Assert.DoesNotContain("nav-scrollable", await browser.GetStringAsync("/"));
+            var closed = await browser.GetAsync("/Account/Manage/Themes");
+            Assert.EndsWith("/Account/Manage", closed.RequestMessage!.RequestUri!.AbsolutePath);
+            Assert.DoesNotContain("Account/Manage/Themes", await closed.Content.ReadAsStringAsync());
+            db.UserRoles.Add(new() { UserId = sacha, RoleId = SiteRoles.AdminId });
+            await db.SaveChangesAsync();
+            Assert.Contains("Account/Manage/Themes", await browser.GetStringAsync("/Account/Manage"));
+        }
+
         // Visibilité
         var (_, visibility) = await Submit(browser, "/Account/Manage/Visibility", "visibility", new Dictionary<string, string>
         {

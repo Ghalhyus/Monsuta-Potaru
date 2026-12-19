@@ -97,6 +97,12 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
 
 ## Thèmes
 - Tout le style d'un thème sous `[data-theme="<clé>"]` (posé par `App.razor`) ; le Classique n'a rien.
+- **Réservés aux administrateurs** (2026-12-19, choix de l'utilisateur) : fonctionnalité `SiteFeatures.Themes` de
+  « Gestion des droits », fermée par défaut, sans case pour les visiteurs (`ForVisitors: false`, refusée aussi à
+  l'enregistrement). Fermée : `AccountService.ThemeAsync` rend Ardoise, `SetThemeAsync` refuse, l'onglet « Thèmes »
+  (`ManageNavMenu`) disparaît et sa page renvoie à « Profil » (droit relu en base, pas dans le cookie). Les choix des
+  joueurs sont **effacés** pour de bon (`MenuRightsService.ResetClosedThemesAsync`, au démarrage et à chaque
+  enregistrement des droits), ceux des administrateurs restent.
 - Défaut : `SiteThemes.Default` (Ardoise), jamais `SiteThemes.Classic` en dur. Le défaut est enregistré à null : changer
   `Default` change le thème de tous les comptes qui ne l'ont pas choisi (et de ceux qui avaient choisi l'ancien défaut).
 - `app.css` fixe des couleurs en dur (`.btn-primary`, `.btn-link`, focus) : les écraser explicitement. Le CSS isolé des
@@ -413,6 +419,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 
 `Account/Pages/Manage/Themes.razor`, liste et défaut dans `Services/SiteThemes.cs` ; détails : `docs/claude/comptes.md`.
 
+- Choix réservé aux administrateurs tant que « Thèmes » est fermé aux joueurs dans « Gestion des droits » (défaut) : les
+  autres ont Ardoise, et leur choix est effacé.
 - Choix gardé dans le compte (colonne `Theme`, null = défaut, jamais enregistré : un compte qui n'a rien choisi suit un
   changement de défaut). Le serveur pose la clé sur la page dès le premier rendu (`<html data-theme="...">`, `App.razor`).
 - **Ardoise** (défaut, `wwwroot/themes/ardoise.css`) : le seul thème à cadre propre (`Components/Layout/ArdoiseLayout.razor`,
