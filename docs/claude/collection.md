@@ -8,6 +8,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   demande une nouvelle colonne suit le même chemin.
 - `BankPokemon.Fingerprint` (doublons, `PokemonFingerprint`) : même chemin (repère : null ; vide si illisible).
 - `BankPokemon.Gender` et `HeldItem` : voir `images.md`.
+- `BankPokemon.OriginVersion` (jeu de capture, pour les living dex) : même chemin (`FillOriginVersionsAsync`, repère : null),
+  voir `living-dex.md`.
 - `StoredSave.Money` et `BattlePoints` (argent et PCo des sauvegardes stockées) : même chemin (`FillMoneyAsync`, repère :
   `Money` null), voir `inventaire.md`.
 - Table `PokemonOrigins` (vrai jeu d'origine des Pokémon de 1G et 2G, « Transfert : règles en bref ») : remplie à chaque

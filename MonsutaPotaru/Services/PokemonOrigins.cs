@@ -132,6 +132,24 @@ public static class PokemonOrigins
         return rows.ToDictionary(r => r.Fingerprint, r => (GameVersion)r.Version);
     }
 
+    /// <summary>
+    /// Jeu où ce Pokémon a été capturé, d'après ses octets (Any : il ne le dit pas, 1re et 2e génération). Épée / Bouclier ne
+    /// connaissent pas les jeux sortis après eux : HOME y écrit « Épée » ou « Bouclier », et le vrai jeu dans le lieu de
+    /// rencontre.
+    /// </summary>
+    public static GameVersion CaughtIn(PKM pk)
+    {
+        if (pk is GBPKM)
+            return GameVersion.Any;
+        return pk is PK8 && LocationsHOME.IsLocationSWSH(pk.MetLocation) ? LocationsHOME.GetVersionSWSHOriginal(pk.MetLocation) : pk.Version;
+    }
+
+    /// <summary>Origines connues des Pokémon d'une sauvegarde stockée de la 1re ou de la 2e génération, par empreinte.</summary>
+    public static Task<Dictionary<string, GameVersion>> OfSaveAsync(ApplicationDbContext db, int saveId) =>
+        db.PokemonOrigins.AsNoTracking()
+            .Where(o => db.BankPokemon.Any(p => p.StoredSaveId == saveId && p.Fingerprint == o.Fingerprint))
+            .ToDictionaryAsync(o => o.Fingerprint, o => (GameVersion)o.Version);
+
     /// <summary>Origine connue de ce Pokémon (Any : inconnue), pour un échange ou la GTS.</summary>
     public static async Task<GameVersion> OfAsync(ApplicationDbContext db, PKM pk)
     {

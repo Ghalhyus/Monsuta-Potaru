@@ -132,6 +132,23 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Jeux et mo
 - Tests : `ShinyLivingDexTests` ; une deuxième copie d'une vraie sauvegarde est refusée (même identité, ou mêmes Pokémon :
   anti-copie) : fabriquer une autre partie (`SaveSessionTests.CreatePlatinumSave`) ou insérer la ligne en base.
 
+## Jeu de capture : génération plus récente écartée (2026-12-19)
+- `LivingDexGames.TooRecent(jeu, version)` compare les générations (`GameVersion.Generation` ; 0 pour `Any` et `GO` :
+  comptés). `OwnedAsync` sépare les exemplaires comptés et les écartés ; une case sans exemplaire compté mais avec un
+  écarté prend la note « celui de la sauvegarde vient d'un jeu plus récent (Or, 2G), il ne compte pas » (`TooRecentNote`,
+  pas les cases Méga, Gigamax ni à objet rare, qui ont déjà la leur).
+- Jeu de capture : colonne `BankPokemon.OriginVersion` (migration `OriginVersion`, `PokemonOrigins.CaughtIn`), remplie à
+  l'enregistrement et au démarrage (`BankService.FillOriginVersionsAsync`, repère : null ; 0 : inconnu). 1re et 2e
+  génération : 0, le Pokémon ne le dit pas ; pour un living dex de 1re génération, `PokemonOrigins.OfSaveAsync` (souvenir
+  du site par empreinte, voir `collection.md`).
+- **Épée / Bouclier** : HOME y note « Épée » ou « Bouclier » pour un Pokémon d'Écarlate / Violet (et des autres jeux Switch)
+  et met le vrai jeu dans le lieu de rencontre (`LocationsHOME`, 59994 à 60000) ; `CaughtIn` le relit.
+- En pratique, seuls cas possibles : 2G → 1G (échanges, Time Capsule) et 9G → 8G (vrai HOME) ; les transferts du site ne
+  redescendent jamais.
+- Limite : un Pokémon de 1G ou 2G passé d'une cartouche à l'autre **avant** son premier envoi a pour origine connue la
+  sauvegarde où le site l'a vu d'abord.
+- Tests : `LivingDexOriginTests`.
+
 ## Statistiques
 - `LivingDexService.ProgressAsync` : chaque living dex dans tous ses modes, même comptage que `ListAsync` / `GetAsync`
   (une lecture par sauvegarde). Moyennes et règles : `statistiques.md`.
@@ -382,6 +399,10 @@ jeu par jeu, préférences de l'utilisateur, images : `docs/claude/living-dex.md
 - PKHeX ne distingue pas Rouge de Bleu, Or d'Argent, Rubis de Saphir, Rouge Feu de Vert Feuille, ni Diamant de Perle :
   la sauvegarde est proposée pour les deux jeux. À partir de la 5e génération, chaque sauvegarde dit son jeu.
 - **Comptage** : équipe et boîtes de la sauvegarde liée (pas les œufs), donc à jour à chaque mise à jour de la sauvegarde.
+- **Jeu de capture** (choix de l'utilisateur, 2026-12-19) : un Pokémon capturé dans un jeu d'une **génération plus récente**
+  que celle du living dex ne compte pas, normal ou chromatique, statistiques comprises (Rouge Feu → Noire : oui ;
+  Or → Rouge : non). Même génération : il compte. Jeu inconnu ou Pokémon GO : il compte. Sa case manquante le dit au
+  survol. Ni le global, ni All the Mons.
 - **Modes** : Régional, National, Complet (chaque forme qu'une sauvegarde du jeu peut contenir, pas le sexe) ; en
   Régional et National n'importe quelle forme compte, en Complet la forme exacte. Un mode identique à un autre, ordre
   compris, est caché ; la 1re génération, où les trois sont identiques, garde le **Régional** (Kanto) : sa carte n'apparaît

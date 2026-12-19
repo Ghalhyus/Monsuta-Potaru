@@ -246,6 +246,24 @@ public sealed class BankService(
         }
     }
 
+    /// <summary>
+    /// Remplit <see cref="BankPokemon.OriginVersion"/> des Pokémon enregistrés avant son ajout (migration
+    /// <c>OriginVersion</c>), en relisant leurs octets ; appelé au démarrage, ne fait rien une fois tout rempli.
+    /// </summary>
+    public static async Task FillOriginVersionsAsync(ApplicationDbContext db)
+    {
+        while (true)
+        {
+            var batch = await db.BankPokemon.Where(p => p.OriginVersion == null).OrderBy(p => p.Id).Take(500).ToListAsync();
+            if (batch.Count == 0)
+                return;
+            foreach (var entry in batch)
+                entry.OriginVersion = ToPkm(entry) is { } pk ? (int)PokemonOrigins.CaughtIn(pk) : 0;
+            await db.SaveChangesAsync();
+            db.ChangeTracker.Clear();
+        }
+    }
+
     /// <summary>Pokémon d'un utilisateur, filtrés par origine et par espèce / surnom (sans tri).</summary>
     private static IQueryable<BankPokemon> Filtered(ApplicationDbContext db, string ownerId, string? search, CollectionFilter filter)
     {
@@ -346,6 +364,7 @@ public sealed class BankService(
             OriginalTrainer = pk.OriginalTrainerName,
             NameHidden = view.NameProblem is not null,
             OriginGame = view.OriginGame,
+            OriginVersion = (int)PokemonOrigins.CaughtIn(pk),
             Fingerprint = PokemonFingerprint.Of(pk),
             DepositedAt = now,
         };
@@ -383,6 +402,7 @@ public sealed class BankService(
             OriginalTrainer = trainerName,
             NameHidden = view.NameProblem is not null,
             OriginGame = CobblemonSave.GameName,
+            OriginVersion = 0,
             Fingerprint = mon.Fingerprint,
             DepositedAt = now,
             // Filtres de « Ma collection » (PokemonTraits.Fill pour les jeux)

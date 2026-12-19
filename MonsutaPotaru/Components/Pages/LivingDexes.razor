@@ -73,7 +73,7 @@ else
             </div>
             <div class="form-label">
                 Jeu
-                @if (game is { } helpGame && HasGameHelp(helpGame))
+                @if (game is { } helpGame)
                 {
                     <HelpTip Label="Aide : ce living dex">@GameHelp(helpGame)</HelpTip>
                 }
@@ -209,10 +209,6 @@ else
 }
 
 @code {
-    /// <summary>Un « ? » à côté de « Jeu » : le living dex global, celui d'All the Mons et les chromatiques s'expliquent.</summary>
-    private bool HasGameHelp(LivingDexGame chosen) =>
-        GlobalLivingDex.IsGlobal(chosen) || AllTheMonsLivingDex.Is(chosen) || shinyKind;
-
     /// <summary>Ce que compte le living dex du jeu choisi, une phrase courte par ligne.</summary>
     private RenderFragment GameHelp(LivingDexGame chosen) => __builder =>
     {
@@ -236,7 +232,10 @@ else
             <p>Il compte l'équipe et le PC d'un de tes mondes Minecraft stockés, chromatiques compris.</p>
             <p>Modes National, Complet et Ultime, comme le living dex global.</p>
             <p>Avec ce que le modpack ajoute : Méga de Légendes Z-A, Piglich, Creepyon...</p>
+            return;
         }
+        <p>Il compte l'équipe et les boîtes de la sauvegarde choisie.</p>
+        <p>Un Pokémon capturé dans un jeu d'une génération plus récente ne compte pas.</p>
         @if (shinyKind)
         {
             <p>Seuls les chromatiques de la sauvegarde comptent.</p>

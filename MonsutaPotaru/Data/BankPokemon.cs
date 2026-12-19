@@ -64,6 +64,12 @@ public class BankPokemon
     public bool NameHidden { get; set; }
     public string OriginGame { get; set; } = "";
     /// <summary>
+    /// Jeu où il a été capturé (<c>GameVersion</c> de PKHeX), pour les living dex : 0, inconnu (1re et 2e génération :
+    /// <see cref="PokemonOrigin"/> ; Minecraft ; octets illisibles) ; null : pas encore lu (Pokémon plus anciens, rempli au
+    /// démarrage, <c>BankService.FillOriginVersionsAsync</c>).
+    /// </summary>
+    public int? OriginVersion { get; set; }
+    /// <summary>
     /// Empreinte (PID + ID dresseur ; IV + dresseur + famille en 1re et 2e génération : <see cref="Services.PokemonFingerprint"/>)
     /// pour reconnaître le même Pokémon à deux endroits du compte. Vide si illisible ; null : pas encore calculée
     /// (Pokémon plus anciens, remplie au démarrage).

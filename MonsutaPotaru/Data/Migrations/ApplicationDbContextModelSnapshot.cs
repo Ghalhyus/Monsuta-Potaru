@@ -396,6 +396,9 @@ namespace MonsutaPotaru.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("OriginVersion")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("OriginalTrainer")
                         .IsRequired()
                         .HasColumnType("TEXT");

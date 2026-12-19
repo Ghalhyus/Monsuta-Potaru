@@ -153,6 +153,7 @@ using (var scope = app.Services.CreateScope())
     await BankService.FillSortNamesAsync(db); // nom de tri des Pokémon enregistrés avant son ajout
     await BankService.FillSpriteDetailsAsync(db); // sexe et objet tenu (image) des Pokémon enregistrés avant leur ajout
     await BankService.FillFilterDetailsAsync(db); // types, nature, IV... (filtres de « Ma collection ») des Pokémon plus anciens
+    await BankService.FillOriginVersionsAsync(db); // jeu de capture (living dex) des Pokémon plus anciens
     await PokemonFingerprint.FillAsync(db); // empreinte (doublons) des Pokémon plus anciens
     await StoredSaveService.FillGameNamesAsync(db, scope.ServiceProvider.GetRequiredService<PokemonInfo>()); // jeux de groupe, Vert Feuille notées Rouge Feu
     await StoredSaveService.FillMoneyAsync(db); // argent et PCo des sauvegardes enregistrées avant ces colonnes

@@ -117,7 +117,8 @@ public sealed record LivingDexSlot(ushort Species, byte Form, bool AnyForm = fal
 /// <param name="Fallback">Image de la même forme sur le site, si le sprite du jeu manque (images pas encore récupérées).</param>
 /// <param name="Note">
 /// Condition de la case (<see cref="LivingDexSlot.KeyItem"/>) : « Gracidée dans le sac », « il faut un deuxième Shaymin » ;
-/// ou conseil d'une case manquante (<see cref="LivingDexSlot.Hint"/>) ; gemme d'une case Méga (tenue, ou dans le sac en
+/// ou conseil d'une case manquante (<see cref="LivingDexSlot.Hint"/>), ou Pokémon écarté car venu d'un jeu plus récent
+/// (<see cref="LivingDexGames.TooRecent"/>) ; gemme d'une case Méga (tenue, ou dans le sac en
 /// Let's Go).
 /// </param>
 /// <param name="Section">Sous-Pokédex régional de la case (Kalos Centre, Côtes, Montagnes), null s'il n'y en a qu'un.</param>
@@ -1049,6 +1050,12 @@ public static class LivingDexGames
     };
 
     /// <summary>
+    /// Un Pokémon capturé dans <paramref name="caughtIn"/> ne compte pas dans ce living dex (choix de l'utilisateur,
+    /// 2026-12-19) : ce jeu est d'une génération plus récente. Jeu inconnu ou Pokémon GO (sans génération) : il compte.
+    /// </summary>
+    public static bool TooRecent(LivingDexGameInfo game, GameVersion caughtIn) => caughtIn.Generation > game.Generation;
+
+    /// <summary>
     /// La case est remplie par ce Pokémon : même espèce ; en Complet, même forme (sauf <see cref="LivingDexSlot.AnyForm"/>,
     /// ou l'une des formes de <see cref="LivingDexSlot.FormsFrom"/> à <see cref="LivingDexSlot.Form"/>). Les cases Méga
     /// demandent en plus la gemme (vérifiée par le service).
@@ -1756,7 +1763,7 @@ public sealed class LivingDexService(
             var (copies, locations) = await WorldCopiesAsync(db, saveId, forVisitor);
             return modes.ToDictionary(m => m, m => WorldEntries(copies, locations, m));
         }
-        var owned = await OwnedAsync(db, saveId, game.Shiny, forVisitor);
+        var (owned, tooRecent) = await OwnedAsync(db, saveId, game, forVisitor);
         IReadOnlySet<int>? bag = null; // le sac n'est lu que si un mode en a besoin
         var result = new Dictionary<LivingDexMode, List<LivingDexEntry>>();
         foreach (var mode in modes)
@@ -1764,25 +1771,25 @@ public sealed class LivingDexService(
             var slots = LivingDexGames.Slots(game, mode);
             if (bag is null && slots.Any(s => s.KeyItem != 0 || s.MegaInBag))
                 bag = await BagItemsAsync(db, saveId);
-            result[mode] = Entries(game, mode, slots, owned, bag ?? new HashSet<int>());
+            result[mode] = Entries(game, mode, slots, owned, tooRecent, bag ?? new HashSet<int>());
         }
         return result;
     }
 
     /// <summary>Cases d'un mode avec leur exemplaire, parmi les Pokémon de la sauvegarde (voir <see cref="EntriesAsync"/>).</summary>
     private static List<LivingDexEntry> Entries(LivingDexGameInfo game, LivingDexMode mode, IReadOnlyList<LivingDexSlot> slots,
-        List<OwnedCopy> owned, IReadOnlySet<int> bag)
+        List<OwnedCopy> owned, List<OwnedCopy> tooRecent, IReadOnlySet<int> bag)
     {
         var megaCopies = MegaCopies(slots, owned);
         var available = megaCopies.Count == 0 ? owned : owned.Except(megaCopies.Values).ToList();
-        var copies = new SlotCopies(available, megaCopies, BagMegas(slots, available, bag), bag);
+        var copies = new SlotCopies(available, megaCopies, BagMegas(slots, available, bag), bag, tooRecent);
         return slots.Select((slot, index) => (slot, index)).Where(s => !LivingDexGames.ShinyLocked(game, s.slot))
             .Select(s => Entry(game, mode, s.slot, s.index, copies)).ToList();
     }
 
     /// <summary>Exemplaires trouvés pour les cases (voir <see cref="EntriesAsync"/>).</summary>
     private sealed record SlotCopies(List<OwnedCopy> Available, Dictionary<int, OwnedCopy> Megas,
-        Dictionary<int, (OwnedCopy? Copy, string Note)> MegasInBag, IReadOnlySet<int> Bag);
+        Dictionary<int, (OwnedCopy? Copy, string Note)> MegasInBag, IReadOnlySet<int> Bag, List<OwnedCopy> TooRecent);
 
     /// <summary>Case Méga ou Gigamax (index) → son exemplaire, pris en premier : il faut un exemplaire de plus pour chacune.</summary>
     private static Dictionary<int, OwnedCopy> MegaCopies(IReadOnlyList<LivingDexSlot> slots, List<OwnedCopy> owned)
@@ -1819,14 +1826,18 @@ public sealed class LivingDexService(
             { KeyItem: not 0 } => FindWithItem(copies.Available, slot, mode, copies.Bag),
             _ => (Find(copies.Available, slot, mode), null),
         };
-        if (copy is null && slot.Hint is not null)
-            note = slot.Hint;
+        if (copy is null)
+            note ??= TooRecentNote(Find(copies.TooRecent, slot, mode)) ?? slot.Hint;
         var (section, number) = LivingDexGames.RegionalNumber(game, index);
         var regional = mode == LivingDexMode.Regional;
         return new LivingDexEntry(regional ? number : slot.Species, slot.Species, slot.Form,
             LivingDexGames.Name(game, slot, mode), LivingDexGames.Sprite(game, slot), copy?.Id, copy?.Location,
             LivingDexGames.Fallback(game, slot), note, regional ? section : null);
     }
+
+    /// <summary>Infobulle d'une case manquante dont la sauvegarde a un exemplaire écarté (<see cref="LivingDexGames.TooRecent"/>).</summary>
+    private static string? TooRecentNote(OwnedCopy? copy) => copy is null ? null
+        : $"celui de la sauvegarde vient d'un jeu plus récent ({PokemonOrigins.GameName(copy.CaughtIn, japanese: false)}, {copy.CaughtIn.Generation}G), il ne compte pas";
 
     /// <summary>
     /// Infobulle d'une case Méga : « avec Dracaufite X » ; manquante, « il faut un Dracaufeu de plus avec Dracaufite X »
@@ -1901,15 +1912,22 @@ public sealed class LivingDexService(
     /// <param name="HeldItem">Objet tenu (Méga-Gemme des cases Méga).</param>
     /// <param name="KnowsMegaMove">Rayquaza qui connaît Draco-Ascension (case Méga-Rayquaza, qui n'a pas de gemme).</param>
     /// <param name="CanGigantamax">A le facteur Gigamax (cases Gigamax d'Épée / Bouclier).</param>
+    /// <param name="CaughtIn">Jeu où il a été capturé (Any : inconnu).</param>
     private sealed record OwnedCopy(int Id, ushort Species, byte Form, string? Location, int HeldItem, bool KnowsMegaMove,
-        bool CanGigantamax);
+        bool CanGigantamax, GameVersion CaughtIn);
 
     /// <summary>
     /// Pokémon de la sauvegarde (les œufs ne comptent pas), dans son ordre : équipe, puis boîtes ; les seuls chromatiques
-    /// pour un living dex chromatique (le normal compte tout le monde, chromatiques compris).
+    /// pour un living dex chromatique (le normal compte tout le monde, chromatiques compris). À part, ceux capturés dans un
+    /// jeu trop récent pour compter (<see cref="LivingDexGames.TooRecent"/>).
     /// </summary>
-    private static async Task<List<OwnedCopy>> OwnedAsync(ApplicationDbContext db, int saveId, bool shiny, bool forVisitor)
+    private static async Task<(List<OwnedCopy> Owned, List<OwnedCopy> TooRecent)> OwnedAsync(ApplicationDbContext db, int saveId,
+        LivingDexGameInfo game, bool forVisitor)
     {
+        var shiny = game.Shiny;
+        // Un Pokémon de 1re génération ne dit pas s'il vient de la 2e (Time Capsule) : l'origine retenue par le site. Au-delà,
+        // un Pokémon des jeux Game Boy n'est jamais trop récent.
+        var origins = game.Generation == 1 ? await PokemonOrigins.OfSaveAsync(db, saveId) : [];
         var rows = await db.BankPokemon.AsNoTracking()
             .Where(p => p.StoredSaveId == saveId && !p.IsEgg && (!shiny || p.IsShiny) && (!forVisitor || !p.NameHidden))
             .OrderBy(p => p.Position)
@@ -1917,17 +1935,19 @@ public sealed class LivingDexService(
             // une case Gigamax (le facteur est dans les octets).
             .Select(p => new
             {
-                p.Id, p.Species, p.Form, p.Location, p.HeldItem, p.Context,
+                p.Id, p.Species, p.Form, p.Location, p.HeldItem, p.Context, p.Fingerprint, p.OriginVersion,
                 Data = p.Species == LivingDexGames.Rayquaza || LivingDexGames.GigamaxSpecies.Contains(p.Species) ? p.Data : null,
             })
             .ToListAsync();
-        return rows.Select(p =>
+        var copies = rows.Select(p =>
         {
             var pk = p.Data is null ? null : EntityFormat.GetFromBytes(p.Data, (EntityContext)p.Context);
             return new OwnedCopy(p.Id, p.Species, p.Form, p.Location, p.HeldItem ?? 0,
                 p.Species == LivingDexGames.Rayquaza && pk is not null && pk.HasMove(LivingDexGames.DragonAscent),
-                pk is IGigantamax { CanGigantamax: true });
-        }).ToList();
+                pk is IGigantamax { CanGigantamax: true },
+                origins.GetValueOrDefault(p.Fingerprint ?? "", (GameVersion)(p.OriginVersion ?? 0)));
+        }).ToLookup(c => LivingDexGames.TooRecent(game, c.CaughtIn));
+        return ([.. copies[false]], [.. copies[true]]);
     }
 
     /// <summary>
