@@ -87,6 +87,8 @@ builder.Services.AddDataProtection()
     .SetApplicationName("PokeBank")
     .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
+builder.Services.AddSingleton<NameFilter>(); // noms insultants : liste du site et règles de l'administration, en mémoire
+builder.Services.AddScoped<NameModerationService>(); // administration → « Noms interdits »
 builder.Services.AddSingleton<PokemonInfo>();
 builder.Services.AddScoped<BankService>();
 builder.Services.AddScoped<StorageGroupService>(); // « Mes groupes » : groupes du stockage interne
@@ -153,6 +155,7 @@ using (var scope = app.Services.CreateScope())
     await PokemonFingerprint.FillAsync(db); // empreinte (doublons) des Pokémon plus anciens
     await StoredSaveService.FillGameNamesAsync(db, scope.ServiceProvider.GetRequiredService<PokemonInfo>()); // jeux de groupe, Vert Feuille notées Rouge Feu
     await StoredSaveService.FillMoneyAsync(db); // argent et PCo des sauvegardes enregistrées avant ces colonnes
+    await scope.ServiceProvider.GetRequiredService<NameModerationService>().ApplyAsync(); // noms insultants : Pokémon cachés, pseudos imposés
     await PokemonOrigins.FillAsync(db); // jeu d'origine des Pokémon des sauvegardes de 1re et 2e génération stockées avant cette mémoire
 }
 PokemonSprites.Load(app.Environment.WebRootPath); // images des Pokémon et de leurs formes

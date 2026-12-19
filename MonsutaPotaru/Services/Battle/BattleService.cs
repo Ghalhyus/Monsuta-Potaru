@@ -49,7 +49,7 @@ public sealed class BattleService(IDbContextFactory<ApplicationDbContext> dbFact
         var theirs = await storedSaves.ListAsync(friendId);
         return [.. from m in mine
                    from t in theirs
-                   where m.Generation == t.Generation && BattleTeam.Format(m.Generation) is not null
+                   where !m.NameHidden && !t.NameHidden && m.Generation == t.Generation && BattleTeam.Format(m.Generation) is not null
                    orderby m.UpdatedAt descending, t.UpdatedAt descending
                    select new BattleSavePair(m, t, BattleTeam.Format(m.Generation)!)];
     }
@@ -58,15 +58,22 @@ public sealed class BattleService(IDbContextFactory<ApplicationDbContext> dbFact
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var save = await db.StoredSaves.AsNoTracking().FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == ownerId);
-        return save is not null && StoredSaveService.TryRead(save.Data, save.FileName, out var sav) ? sav : null;
+        return save is not null && !info.Names.IsBlocked(save.TrainerName) && StoredSaveService.TryRead(save.Data, save.FileName, out var sav) ? sav : null;
     }
 
-    /// <summary>Pokémon de cette sauvegarde qui peuvent combattre (équipe puis boîtes, sans les œufs). Vide si elle n'est pas à lui.</summary>
+    /// <summary>Ceux qui peuvent combattre contre un autre joueur : sans les noms insultants (<see cref="NameFilter"/>).</summary>
+    private IEnumerable<(PKM Pokemon, int Box, int Slot)> Allowed(SaveFile sav) =>
+        BattleTeam.Candidates(sav).Where(c => info.NameProblem(c.Pokemon) is null);
+
+    /// <summary>
+    /// Pokémon de cette sauvegarde qui peuvent combattre (équipe puis boîtes, sans les œufs ni les noms insultants). Vide si
+    /// elle n'est pas à lui.
+    /// </summary>
     public async Task<List<BattleCandidate>> CandidatesAsync(string ownerId, int saveId)
     {
         if (await ReadAsync(ownerId, saveId) is not { } sav)
             return [];
-        return BattleTeam.Candidates(sav).Select(c =>
+        return Allowed(sav).Select(c =>
         {
             var view = info.Describe(c.Pokemon);
             var slot = new TradeSlot(c.Box, c.Slot);
@@ -89,6 +96,8 @@ public sealed class BattleService(IDbContextFactory<ApplicationDbContext> dbFact
             battles.Count(b => b.WinnerId == null), battles.Select(b => b.Opponent).Distinct().Count());
     }
 
+    public const string NoPokemonMessage = "Aucun Pokémon de cette sauvegarde ne peut combattre.";
+
     /// <summary>Taille d'équipe demandée : 6, ou tous ses Pokémon si la sauvegarde en a moins.</summary>
     public static int TeamSize(int available) => Math.Min(BattleTeam.MaxSize, available);
 
@@ -100,7 +109,9 @@ public sealed class BattleService(IDbContextFactory<ApplicationDbContext> dbFact
     {
         if (await ReadAsync(ownerId, saveId) is not { } sav)
             return new(null, 0, "Cette sauvegarde n'existe plus.");
-        var available = BattleTeam.Candidates(sav).ToList();
+        var available = Allowed(sav).ToList();
+        if (available.Count == 0)
+            return new(null, 0, NoPokemonMessage);
         var size = TeamSize(available.Count);
         if (chosen.Count != size || chosen.Select(c => c.Slot).Distinct().Count() != chosen.Count)
             return new(null, 0, $"Choisis {size} Pokémon différents.");

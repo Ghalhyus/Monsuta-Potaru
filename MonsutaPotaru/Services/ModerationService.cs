@@ -49,6 +49,9 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
     /// </summary>
     public const string PseudoToChangePrefix = "@";
 
+    /// <summary>Auteur, au journal, d'une action faite par le site (pseudo insultant repéré par la liste).</summary>
+    public const string SiteActor = "Le site";
+
     public const string SelfMessage = "Tu ne peux pas faire ça sur ton propre compte.";
     public const string GoneMessage = "Ce compte n'existe plus.";
     public const string ReasonMissingMessage = "Indique le motif : le joueur le lira.";
@@ -143,21 +146,28 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
         if (target.Pseudo is null)
             return new(false, "Ce compte n'a pas de pseudo : il doit déjà en choisir un.");
 
-        var marker = PseudoToChangePrefix + targetId;
-        await using (var tx = await db.Database.BeginTransactionAsync())
-        {
-            await db.Users.Where(u => u.Id == targetId).ExecuteUpdateAsync(u => u
-                .SetProperty(x => x.UserName, marker)
-                .SetProperty(x => x.NormalizedUserName, marker.ToUpperInvariant()));
-            await RenewSecurityStampAsync(db, targetId);
-            await NoteAsync(db, callerId, new(targetId, target.Pseudo), AdminActionKind.PseudoChangeRequired, null, reason);
-            await tx.CommitAsync();
-        }
+        await ImposePseudoAsync(db, callerId, new(targetId, target.Pseudo), reason);
         restrictions.RequirePseudoChange(targetId);
         live.EndSessions(targetId);
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : nouveau pseudo imposé au compte {Target}.", callerId, targetId);
         return new(true, $"{target.Pseudo} devra choisir un autre pseudo à sa prochaine page.");
+    }
+
+    /// <summary>
+    /// Retire le pseudo du compte en base et le note au journal ; l'appelant prévient ensuite <see cref="AccountRestrictions"/>
+    /// et <see cref="LiveActivity"/>. <paramref name="actorId"/> null : le site lui-même (<see cref="NameModerationService"/>).
+    /// </summary>
+    internal static async Task ImposePseudoAsync(ApplicationDbContext db, string? actorId, AdminTarget target, string reason)
+    {
+        var marker = PseudoToChangePrefix + target.Id;
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Users.Where(u => u.Id == target.Id).ExecuteUpdateAsync(u => u
+            .SetProperty(x => x.UserName, marker)
+            .SetProperty(x => x.NormalizedUserName, marker.ToUpperInvariant()));
+        await RenewSecurityStampAsync(db, target.Id!);
+        await NoteAsync(db, actorId, target, AdminActionKind.PseudoChangeRequired, null, reason);
+        await tx.CommitAsync();
     }
 
     /// <summary>
@@ -263,12 +273,12 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
 
     /// <summary>
     /// Ajoute une ligne au journal. Le pseudo de l'administrateur est relu ; celui de <paramref name="target"/> est celui du
-    /// compte visé au moment de l'action.
+    /// compte visé au moment de l'action. <paramref name="actorId"/> null : le site lui-même (<see cref="SiteActor"/>).
     /// </summary>
-    internal static async Task NoteAsync(ApplicationDbContext db, string actorId, AdminTarget target, AdminActionKind kind,
+    internal static async Task NoteAsync(ApplicationDbContext db, string? actorId, AdminTarget target, AdminActionKind kind,
         string? detail, string? reason, DateTime? forgetAt = null)
     {
-        var actor = await db.Users.Where(u => u.Id == actorId).Select(u => u.UserName).FirstOrDefaultAsync();
+        var actor = actorId is null ? SiteActor : await db.Users.Where(u => u.Id == actorId).Select(u => u.UserName).FirstOrDefaultAsync();
         db.AdminActions.Add(new AdminAction
         {
             At = DateTime.UtcNow,
@@ -304,6 +314,9 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
         AdminActionKind.UploadAccepted => $"Envoi refusé accepté : {detail}",
         AdminActionKind.UploadRejected => $"Envoi refusé rejeté : {detail}",
         AdminActionKind.ScreeningRestored => $"Contrôle des envois rétabli : {detail}",
+        AdminActionKind.NameForbidden => $"Mot interdit : {detail}",
+        AdminActionKind.NameAllowed => $"Nom permis : {detail}",
+        AdminActionKind.NameRuleRemoved => $"Règle de nom retirée : {detail}",
         _ => "Rôle administrateur retiré",
     };
 

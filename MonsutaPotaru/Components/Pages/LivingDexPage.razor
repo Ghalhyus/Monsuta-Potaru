@@ -245,7 +245,7 @@ else if (view is not null)
         var result = await Dexes.ChangeGlobalGroupAsync(userId, Id, StorageGroupService.ParseKey(e.Value?.ToString()));
         groupMessage = result.Message;
         groupMessageIsError = !result.Ok;
-        view = await Dexes.GetAsync(userId, Id, view!.Mode);
+        view = await Dexes.GetAsync(userId, Id, view!.Mode, Visitor);
         notFound = view is null;
         await LoadGroupChoices();
     }
@@ -304,7 +304,7 @@ else if (view is not null)
         else
             userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
         // National par défaut ; un mode que le jeu ne propose pas redevient le National (GetAsync).
-        view = await Dexes.GetAsync(userId, Id, LivingDexGames.ModeFromSlug(ModeFromQuery));
+        view = await Dexes.GetAsync(userId, Id, LivingDexGames.ModeFromSlug(ModeFromQuery), Visitor);
         // All the Mons fermé à qui regarde (« Gestion des droits ») : ce living dex n'existe pas pour lui.
         if (view is not null && AllTheMonsLivingDex.Is(view.Game.Game) && !await RightsStore.AllowsAllTheMonsAsync((await AuthState).User))
             view = null;

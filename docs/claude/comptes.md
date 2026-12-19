@@ -466,7 +466,7 @@ pour tous, **Administrateur** en plus pour ceux qui gèrent le site. Rubrique «
 seulement ; les autres lisent « Accès refusé ») : « Gestion des droits » (dernier point) et « Général », page
 `/administration` (`Components/Pages/Admin.razor`) en six onglets : « Général » (tout
 ce qui suit, sauf les quatre derniers points et le journal), « Échecs » (`?onglet=echecs`), « Brouillons d'échecs »
-(`?onglet=brouillons-echecs`), « Sauvegardes » (`?onglet=sauvegardes`), « Envois refusés » (`?onglet=envois-refuses`)
+(`?onglet=brouillons-echecs`), « Sauvegardes » (`?onglet=sauvegardes`), « Envois refusés » (`?onglet=envois-refuses`), « Noms interdits » (`?onglet=noms-interdits` : `noms-interdits.md`)
 et « Journal » (`?onglet=journal`) :
 
 - **Codes d'invitation** (`Shared/AdminInviteCodes.razor`, `InviteService`, table `InviteCodes`) : **un code par
@@ -556,6 +556,8 @@ et « Journal » (`?onglet=journal`) :
   modifié peut prendre le nom et l'ID de dresseur d'un autre) se cherche par nom de dresseur, ID ou pseudo, puis se
   **libère** : retirée de ce compte avec ses Pokémon (copie de sécurité), trace de modification du site effacée
   (`StoredSaveService.ReleaseForAdminAsync`).
+- **Noms interdits** (onglet, `Shared/AdminNames.razor`, `NameModerationService`) : mots interdits dans les pseudos et les noms
+  de Pokémon ou de dresseurs, noms permis. Détails : `docs/claude/noms-interdits.md`.
 - **Envois refusés** (onglet, `Shared/AdminRefusedUploads.razor`, `RefusedUploadService`) : sauvegardes refusées à l'envoi
   par le contrôle des hackroms et des Pokémon modifiés, à accepter ou rejeter ; sauvegardes dispensées du contrôle. Détails :
   `docs/claude/collection.md`, « Envois refusés : hackroms et Pokémon modifiés ».

@@ -235,13 +235,14 @@ public sealed class ParkService(IDbContextFactory<ApplicationDbContext> dbFactor
     private static string LargestSize => $"Ce parc a déjà sa plus grande taille ({CapacityOf(MaxExpansions)} Pokémon).";
 
     /// <summary>Pokémon du parc, dans l'ordre de leur arrivée (aucun si le parc n'est pas à ce joueur).</summary>
-    public async Task<List<ParkPokemon>> ListAsync(string ownerId, int parkId)
+    /// <param name="forVisitor">Vu par un autre joueur : sans les Pokémon au nom insultant.</param>
+    public async Task<List<ParkPokemon>> ListAsync(string ownerId, int parkId, bool forVisitor = false)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         if (await FindAsync(db, ownerId, parkId) is not { } park)
             return [];
         var members = await db.ParkMembers.AsNoTracking()
-            .Where(m => m.ParkId == parkId)
+            .Where(m => m.ParkId == parkId && (!forVisitor || !m.BankPokemon!.NameHidden))
             .OrderBy(m => m.AddedAt).ThenBy(m => m.BankPokemonId)
             .Select(m => new
             {

@@ -336,7 +336,7 @@ else
         mode = LivingDexGames.ModeFromSlug(ModeFromQuery);
         (sort, descending) = SiteSorts.LivingDexFromQuery(new(SortFromQuery, OrderFromQuery)) ?? defaultOrder.Value;
         kind = LivingDexGames.KindFromSlug(KindFromQuery);
-        dexes = [.. (await Dexes.ListAsync(userId, mode)).Where(d => allTheMons || !AllTheMonsLivingDex.Is(d.Game.Game))];
+        dexes = [.. (await Dexes.ListAsync(userId, mode, Visitor)).Where(d => allTheMons || !AllTheMonsLivingDex.Is(d.Game.Game))];
         // Sans All the Mons, son living dex n'existe pas pour qui regarde (ni « déjà pris », ni « pas encore de living dex »).
         taken = [.. (await Dexes.TakenGamesAsync(userId)).Where(g => allTheMons || !AllTheMonsLivingDex.Is(g))];
         takenShiny = await Dexes.TakenGamesAsync(userId, shiny: true);

@@ -53,6 +53,7 @@ public sealed partial class AccountServiceTests : IDisposable
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<InviteService>();
         services.AddSingleton<AccountRestrictions>();
+        services.AddSingleton<NameFilter>();
         services.AddSingleton<AccountSettings>();
         services.AddScoped<AccountService>();
         _provider = services.BuildServiceProvider();
@@ -117,6 +118,7 @@ public sealed partial class AccountServiceTests : IDisposable
     {
         Assert.Equal(InviteService.InvalidCodeMessage, (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, "mauvais")).Message);
         Assert.Equal(InviteService.InvalidCodeMessage, (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, "")).Message);
+        Assert.Equal(NameFilter.RefusedMessage, (await _accounts.RegisterAsync("Gros Connard", "sacha@kanto.fr", Password, "poke-amis")).Message); // insultant ; le code reste libre
 
         NewCode("POKEAMIS");
         var created = await _accounts.RegisterAsync("  Sacha  ", "sacha@kanto.fr", Password, " Poke-Amis "); // majuscules, tirets, espaces : peu importe
@@ -248,6 +250,7 @@ public sealed partial class AccountServiceTests : IDisposable
         Assert.False(AccountService.HasPseudo(old.UserName));
 
         Assert.Equal("Le pseudo « SACHA » est déjà pris.", (await _accounts.ChoosePseudoAsync(old, "SACHA")).Message);
+        Assert.Equal(NameFilter.RefusedMessage, (await _accounts.ChoosePseudoAsync(old, "c0nnard")).Message);
         var chosen = await _accounts.ChoosePseudoAsync(old, "Pierre");
         Assert.True(chosen.Ok, chosen.Message);
         Assert.Equal([SiteRoles.AdminId], await RolesOf(old.Id)); // le pseudo de Bank:AdminPseudo, et pas encore d'administrateur
@@ -392,7 +395,7 @@ public sealed partial class AccountServiceTests : IDisposable
         var settings = new AccountSettings(configuration, _provider.GetRequiredService<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>());
         var accounts = new AccountService(_users, _db.Factory, settings,
             _provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AccountService>>(),
-            _scope.ServiceProvider.GetRequiredService<InviteService>(), _provider.GetRequiredService<AccountRestrictions>());
+            _scope.ServiceProvider.GetRequiredService<InviteService>(), _provider.GetRequiredService<AccountRestrictions>(), new NameFilter());
 
         // Adresse inconnue ou mauvais mot de passe d'un compte : la même durée minimale, qui ne dit pas si l'adresse a un compte.
         foreach (var (email, password) in new[] { ("ondine@azuria.fr", Password), ("sacha@kanto.fr", "Mauvais-1") })

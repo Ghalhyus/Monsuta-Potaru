@@ -1,0 +1,193 @@
+@using MonsutaPotaru.Data
+@using MonsutaPotaru.Services
+@inject NameModerationService NameModeration
+
+@* Onglet « Noms interdits » de l'administration : interdire un mot (après confirmation : un pseudo imposé ne revient pas en
+   arrière), permettre un nom bloqué à tort, règles ajoutées, et noms bloqués trouvés sur le site.
+   NameModerationService revérifie le rôle à chaque action et applique la règle aussitôt. *@
+
+<Block Title="Noms interdits" Id="admin-names">
+    <Help>
+        <p>Le site connaît déjà une liste d'insultes, dans toutes les langues des jeux.</p>
+        <p>Complète-la ici : pseudos, noms de Pokémon et noms de dresseurs sont contrôlés.</p>
+        <ul>
+            <li>Un Pokémon au nom interdit est caché aux autres joueurs et exclu du multijoueurs.</li>
+            <li>Un joueur au pseudo interdit doit en choisir un autre.</li>
+        </ul>
+        <p>Accents, majuscules et chiffres à la place des lettres (« c0n ») ne changent rien.</p>
+    </Help>
+    <ChildContent>
+    @if (message is not null)
+    {
+        <div class="alert @(messageIsError ? "alert-danger" : "alert-success") small" role="alert">@message</div>
+    }
+    <form class="d-flex flex-column align-items-start gap-2" @onsubmit="Submit" @onsubmit:preventDefault>
+        <div>
+            <label class="form-label small mb-1" for="name-rule-text">Mot ou nom</label>
+            <input id="name-rule-text" class="form-control form-control-sm" maxlength="@NameRule.TextMaxLength" autocomplete="off"
+                   @bind="text" @bind:event="oninput" @bind:after="() => preview = null" />
+        </div>
+        <div>
+            <label class="form-label small mb-1" for="name-rule-kind">Règle</label>
+            <select id="name-rule-kind" class="form-select form-select-sm" @bind="kind" @bind:after="() => preview = null">
+                @foreach (var (value, label) in Kinds)
+                {
+                    <option value="@value">@label</option>
+                }
+            </select>
+        </div>
+        @if (preview is null)
+        {
+            <button type="submit" class="btn btn-primary btn-sm name-rule-add" disabled="@(busy || string.IsNullOrWhiteSpace(text))">Ajouter</button>
+        }
+    </form>
+    @if (preview is { } shown)
+    {
+        @Confirmation(shown)
+    }
+    </ChildContent>
+</Block>
+
+<Block Title="Règles ajoutées" Id="admin-name-rules" Count="@(overview?.Rules.Count.ToString())">
+    @if (overview is null)
+    {
+        <p class="text-muted mb-0">Chargement…</p>
+    }
+    else if (overview.Rules.Count == 0)
+    {
+        <p class="text-muted mb-0">Aucune : seule la liste du site s'applique.</p>
+    }
+    else
+    {
+        <div class="list-group">
+            @foreach (var rule in overview.Rules)
+            {
+                @RuleRow(rule)
+            }
+        </div>
+    }
+</Block>
+
+<Block Title="Noms bloqués sur le site" Id="admin-names-blocked" Count="@(overview?.Blocked.Count.ToString())">
+    <Help>
+        <p>Les Pokémon, les dresseurs, les sauvegardes et les groupes dont le nom est bloqué en ce moment.</p>
+        <p>Bloqué à tort ? « Permettre » : ce nom exact redevient visible partout.</p>
+    </Help>
+    <ChildContent>
+    @if (overview is { Blocked.Count: 0 })
+    {
+        <p class="text-muted mb-0">Aucun nom bloqué.</p>
+    }
+    else if (overview is not null)
+    {
+        <div class="list-group">
+            @foreach (var name in overview.Blocked)
+            {
+                @BlockedRow(name)
+            }
+        </div>
+    }
+    </ChildContent>
+</Block>
+
+@code {
+    [Parameter, EditorRequired] public string UserId { get; set; } = "";
+
+    private static readonly (NameRuleKind Kind, string Label)[] Kinds =
+    [
+        (NameRuleKind.Word, "Interdire ce mot seul"),
+        (NameRuleKind.Anywhere, "Interdire ce mot, même au milieu d'un nom"),
+        (NameRuleKind.Allowed, "Permettre ce nom exact"),
+    ];
+
+    private NameModerationOverview? overview;
+    private string text = "";
+    private NameRuleKind kind = NameRuleKind.Word;
+    private NameRulePreview? preview; // mot à interdire qui attend sa confirmation
+    private bool busy;
+    private string? message;
+    private bool messageIsError;
+
+    protected override async Task OnInitializedAsync() => await Reload();
+
+    private async Task Reload() => overview = await NameModeration.OverviewAsync(UserId) ?? new([], []);
+
+    /// <summary>« Ajouter » : un nom permis tout de suite ; un mot interdit après avoir montré ce qu'il bloquerait.</summary>
+    private async Task Submit()
+    {
+        if (busy)
+            return;
+        if (kind == NameRuleKind.Allowed)
+        {
+            await Add();
+            return;
+        }
+        var result = await NameModeration.PreviewAsync(UserId, kind, text);
+        (message, messageIsError) = (result.Error, true);
+        preview = result.Error is null ? result : null;
+    }
+
+    private Task Add() => Run(async () =>
+    {
+        var result = await NameModeration.AddAsync(UserId, kind, text);
+        if (result.Ok)
+            text = "";
+        return result;
+    });
+
+    private async Task Run(Func<Task<AdminResult>> action)
+    {
+        busy = true;
+        try
+        {
+            var result = await action();
+            (message, messageIsError, preview) = (result.Message, !result.Ok, null);
+            await Reload();
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private RenderFragment Confirmation(NameRulePreview shown) => __builder =>
+    {
+        <div class="alert alert-warning small mt-3 mb-0 name-rule-confirmation">
+            <div>Interdire « @text.Trim() » cacherait @shown.Pokemon Pokémon de plus.</div>
+            @if (shown.Pseudos.Count > 0)
+            {
+                <div><strong>Ces joueurs devront changer de pseudo, sans retour possible :</strong> @string.Join(", ", shown.Pseudos).</div>
+            }
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <button type="button" class="btn btn-sm btn-primary name-rule-confirm" disabled="@busy" @onclick="Add">Interdire</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => preview = null">Annuler</button>
+            </div>
+        </div>
+    };
+
+    private static string RuleText(NameRuleKind kind) => kind switch
+    {
+        NameRuleKind.Word => "mot interdit, seul",
+        NameRuleKind.Anywhere => "mot interdit, même au milieu d'un nom",
+        _ => "nom permis",
+    };
+
+    private RenderFragment RuleRow(NameRule rule) => __builder =>
+    {
+        <div class="list-group-item name-rule" data-id="@rule.Id">
+            <div><strong>@rule.Text</strong> <span class="text-muted small">· @RuleText(rule.Kind)</span></div>
+            <button type="button" class="btn btn-sm btn-outline-secondary mt-2 name-rule-remove" disabled="@busy"
+                    @onclick="() => Run(() => NameModeration.RemoveAsync(UserId, rule.Id))">Retirer</button>
+        </div>
+    };
+
+    private RenderFragment BlockedRow(BlockedName name) => __builder =>
+    {
+        <div class="list-group-item blocked-name">
+            <div><strong>@name.Name</strong> <span class="text-muted small">· contient « @name.Word »</span></div>
+            <div class="small text-muted">@name.Uses · @string.Join(", ", name.Owners)</div>
+            <button type="button" class="btn btn-sm btn-outline-secondary mt-2 blocked-name-allow" disabled="@busy"
+                    @onclick="() => Run(() => NameModeration.AddAsync(UserId, NameRuleKind.Allowed, name.Name))">Permettre</button>
+        </div>
+    };
+}

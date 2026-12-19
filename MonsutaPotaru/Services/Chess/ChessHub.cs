@@ -381,15 +381,17 @@ public sealed class ChessHub : IDisposable
 
     /// <summary>
     /// Prénom d'un invité sans compte (venu du navigateur) : 2 à 20 caractères, lettres, chiffres, espaces, tirets,
-    /// apostrophes et points. Rend le pseudo affiché (« Léo (invité) ») ou un message d'erreur.
+    /// apostrophes et points, pas de nom insultant. Rend le pseudo affiché (« Léo (invité) ») ou un message d'erreur.
     /// </summary>
-    public static (string? Pseudo, string? Error) GuestPseudo(string? raw)
+    public static (string? Pseudo, string? Error) GuestPseudo(string? raw, NameFilter names)
     {
         var name = string.Join(' ', (raw ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         if (name.Length is < GuestNameMin or > GuestNameMax)
             return (null, $"Ton prénom doit faire de {GuestNameMin} à {GuestNameMax} caractères.");
         if (!name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '\'' or '’' or '.'))
             return (null, "Ton prénom ne peut contenir que des lettres, des chiffres, des espaces, des tirets, des apostrophes et des points.");
+        if (names.IsBlocked(name))
+            return (null, NameFilter.RefusedMessage);
         return ($"{name} (invité)", null);
     }
 

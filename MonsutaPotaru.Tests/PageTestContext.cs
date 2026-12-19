@@ -30,6 +30,8 @@ public abstract class PageTestContext : BunitContext
         Services.AddSingleton(Db.Config);
         Services.AddSingleton<IWebHostEnvironment>(new TestDatabase.FakeEnvironment());
         Services.AddLogging();
+        Services.AddSingleton<NameFilter>();
+        Services.AddScoped<NameModerationService>();
         Services.AddSingleton<PokemonInfo>();
         Services.AddScoped<AdminService>();
         Services.AddScoped<InviteService>();

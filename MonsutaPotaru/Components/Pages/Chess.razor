@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @using System.Security.Claims
 @using MonsutaPotaru.Services
+@inject NameFilter Names
 @inject ChessHub Hub
 @inject FriendService FriendStore
 @inject AccountLimiter Limiter
@@ -746,7 +747,7 @@ else
         var player = new ChessParty(userId, pseudo);
         if (!signedIn)
         {
-            var (guestPseudo, nameError) = ChessHub.GuestPseudo(guestName);
+            var (guestPseudo, nameError) = ChessHub.GuestPseudo(guestName, Names);
             if (guestPseudo is null)
             {
                 joinError = nameError;

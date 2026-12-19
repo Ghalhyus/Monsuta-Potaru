@@ -134,7 +134,7 @@ else
                                          Title="@SlotTitle(item, stored)"
                                          Level="item.Level"
                                          Shiny="item.IsShiny"
-                                         Marker="@(item.StoredSaveId is null ? null : "💾")"
+                                         Marker="@Marker(item)"
                                          Selected="@(selected?.Id == item.Id)"
                                          Class="@(cell.InFolder ? "in-folder" : null)"
                                          OnClick="() => Open(item)" />
@@ -298,7 +298,7 @@ else
     private BankPokemon? selected;
     private PokemonView? selectedView;
 
-    private CollectionFilter Filter => SourceFilter with { Criteria = criteria, HideMinecraft = !allTheMons };
+    private CollectionFilter Filter => SourceFilter with { Criteria = criteria, HideMinecraft = !allTheMons, ForVisitor = Visitor };
 
     /// <summary>Origine choisie : le stockage interne, une sauvegarde, ou tout.</summary>
     private CollectionFilter SourceFilter
@@ -344,8 +344,8 @@ else
         }
         else
             userId = viewerId ?? "";
-        saves = [.. (await Saves.ListAsync(userId)).Where(s => allTheMons || !s.IsMinecraft)];
-        storageGroups = await Groups.ListAsync(userId);
+        saves = [.. (await Saves.ListAsync(userId)).Where(s => (allTheMons || !s.IsMinecraft) && !(Visitor && s.NameHidden))];
+        storageGroups = [.. (await Groups.ListAsync(userId)).Where(g => !Visitor || !Info.Names.IsBlocked(g.Name))];
         usage = await BankStore.GetUsageAsync(userId);
         abilities = await BankStore.ListAbilitiesAsync(userId);
     }
@@ -591,9 +591,17 @@ else
         if (!await StillVisibleAsync())
             return;
         var entry = await BankStore.GetAsync(userId, item.Id);
-        if (entry is null || (!allTheMons && BankService.IsCobblemon(entry)) || BankService.Describe(Info, entry) is not { } view) return;
+        if (entry is null || (Visitor && entry.NameHidden) || (!allTheMons && BankService.IsCobblemon(entry)) || BankService.Describe(Info, entry) is not { } view) return;
         selected = entry;
         selectedView = view;
+    }
+
+    /// <summary>🚫 : caché aux autres joueurs (nom insultant, la raison est sur sa fiche) ; 💾 : dans une sauvegarde stockée.</summary>
+    private static string? Marker(BankListItem item)
+    {
+        if (item.NameHidden)
+            return "🚫";
+        return item.StoredSaveId is null ? null : "💾";
     }
 
     private void Close()

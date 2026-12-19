@@ -562,7 +562,7 @@ else if (panel == SidePanel.Detail && detail is { } d)
         columnsWatcher = await JS.InvokeAsync<IJSObjectReference>("watchGridColumns", gridProbe, selfRef);
         autoColumns = await columnsWatcher.InvokeAsync<int>("count");
         // Lecture des sacs après le premier affichage : les totaux (colonnes en base) s'affichent sans attendre les fichiers.
-        saves = await InventoryStore.ListItemSourcesAsync(userId);
+        saves = await InventoryStore.ListItemSourcesAsync(userId, Visitor);
         StateHasChanged();
     }
 
@@ -864,7 +864,7 @@ else if (panel == SidePanel.Detail && detail is { } d)
 
     private async Task LoadWallet()
     {
-        totals = await InventoryStore.MoneyAsync(userId);
+        totals = await InventoryStore.MoneyAsync(userId, Visitor);
         operations = Visitor ? [] : await InventoryStore.ListOperationsAsync(userId); // le journal reste privé
     }
 

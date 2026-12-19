@@ -26,6 +26,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Mots interdits des jeux, toutes langues (Services/GameWordList.cs) -->
+    <EmbeddedResource Include="Services\mots-interdits-jeux.txt" LogicalName="MonsutaPotaru.Services.mots-interdits-jeux.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="MailKit" Version="5.1.0" />
     <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.14" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />

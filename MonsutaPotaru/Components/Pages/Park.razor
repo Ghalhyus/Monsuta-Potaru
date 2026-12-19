@@ -445,7 +445,7 @@ else
             debug = await Debug.IsActiveAsync(userId);
         }
         await LoadParks(null);
-        members = await Parks.ListAsync(userId, ParkId);
+        members = await Parks.ListAsync(userId, ParkId, Visitor);
         loaded = true;
     }
 
@@ -468,7 +468,7 @@ else
         message = null;
         if (!await StillVisibleAsync())
             return;
-        members = await Parks.ListAsync(userId, park.Id);
+        members = await Parks.ListAsync(userId, park.Id, Visitor);
         if (module is not null)
             await StartEngine();
         busy = false;
@@ -509,7 +509,7 @@ else
         // Relue : temps restant des malus « attaqué » (ParkPokemon.Malus) à jour, même longtemps après le chargement
         if (!await StillVisibleAsync())
             return;
-        members = await Parks.ListAsync(userId, ParkId);
+        members = await Parks.ListAsync(userId, ParkId, Visitor);
         await engine.InvokeVoidAsync("setPokemon", members);
         if (showHabitats)
             await engine.InvokeVoidAsync("showHabitats", HabitatColors());
@@ -579,7 +579,7 @@ else
             await Wallet.RefreshAsync(userId); // Pokédollars de la barre du haut
             CloseDetail();
             await LoadParks(result.ParkId);
-            members = await Parks.ListAsync(userId, ParkId);
+            members = await Parks.ListAsync(userId, ParkId, Visitor);
             if (module is not null)
                 await StartEngine();
         }
@@ -599,7 +599,7 @@ else
         if (result.Ok)
         {
             await LoadParks(null);
-            members = await Parks.ListAsync(userId, ParkId);
+            members = await Parks.ListAsync(userId, ParkId, Visitor);
             if (module is not null)
                 await StartEngine();
         }
@@ -858,7 +858,7 @@ else
     private async Task Reload()
     {
         await LoadParks(null); // nombre de Pokémon de chaque parc (liste déroulante)
-        members = await Parks.ListAsync(userId, ParkId);
+        members = await Parks.ListAsync(userId, ParkId, Visitor);
         if (engine is not null)
             await engine.InvokeVoidAsync("setPokemon", members);
     }

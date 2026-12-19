@@ -144,15 +144,16 @@ public sealed class InventoryService(
     /// Argent et PCo de chaque sauvegarde stockée du joueur (les mondes Minecraft et les fichiers illisibles n'en ont pas),
     /// dans l'ordre de leur arrivée : totaux de l'inventaire et choix de la sauvegarde qui paie.
     /// </summary>
-    public async Task<MoneyTotals> MoneyAsync(string ownerId)
+    /// <param name="forVisitor">Vu par un autre joueur : sans les sauvegardes au dresseur insultant.</param>
+    public async Task<MoneyTotals> MoneyAsync(string ownerId, bool forVisitor = false)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var saves = await db.StoredSaves.AsNoTracking()
             .Where(s => s.OwnerId == ownerId && s.Money != null)
             .OrderBy(s => s.UploadedAt).ThenBy(s => s.Id)
-            .Select(s => new SaveMoneyInfo(s.Id, s.GameName + " — " + s.TrainerName, s.FileName, s.Money!.Value, s.BattlePoints, s.UploadedAt))
+            .Select(s => new { s.TrainerName, Info = new SaveMoneyInfo(s.Id, s.GameName + " — " + s.TrainerName, s.FileName, s.Money!.Value, s.BattlePoints, s.UploadedAt) })
             .ToListAsync();
-        return new(saves);
+        return new([.. saves.Where(s => !forVisitor || !info.Names.IsBlocked(s.TrainerName)).Select(s => s.Info)]);
     }
 
     /// <summary>Journal des opérations, du plus récent au plus ancien.</summary>
@@ -285,7 +286,8 @@ public sealed class InventoryService(
     /// Sauvegardes stockées de l'utilisateur, avec les objets, Pokéballs, médicaments, baies, CT et DT de leur sac et de leur PC
     /// (lus dans le fichier).
     /// </summary>
-    public async Task<List<ItemSource>> ListItemSourcesAsync(string ownerId)
+    /// <param name="forVisitor">Vues par un autre joueur : sans celles d'un dresseur au nom insultant.</param>
+    public async Task<List<ItemSource>> ListItemSourcesAsync(string ownerId, bool forVisitor = false)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var saves = await db.StoredSaves.AsNoTracking()
@@ -293,7 +295,7 @@ public sealed class InventoryService(
             .OrderBy(s => s.UploadedAt)
             .Select(s => new { s.Id, s.GameName, s.TrainerName, s.TrainerId, s.FileName, s.Data })
             .ToListAsync();
-        return saves.Select(s =>
+        return saves.Where(s => !forVisitor || !info.Names.IsBlocked(s.TrainerName)).Select(s =>
         {
             var label = $"{s.GameName} — {s.TrainerName}";
             if (!StoredSaveService.TryRead(s.Data, s.FileName, out var sav))

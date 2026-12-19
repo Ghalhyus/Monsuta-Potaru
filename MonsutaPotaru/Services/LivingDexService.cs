@@ -1360,36 +1360,45 @@ public static class LivingDexGames
 /// </summary>
 public sealed class LivingDexService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
-    ILogger<LivingDexService> logger)
+    ILogger<LivingDexService> logger,
+    NameFilter? nameFilter = null)
 {
+    /// <summary>Noms insultants ; sans l'instance du site (tests), la seule liste écrite dans le code.</summary>
+    private readonly NameFilter names = nameFilter ?? new NameFilter();
+
     /// <summary>
     /// Living dex du compte, progression comptée dans un mode (vue générale) : le National pour un jeu qui ne propose pas
     /// ce mode, le seul mode d'un living dex chromatique d'un jeu (<see cref="LivingDexSummary.Mode"/>), comme sur sa page.
     /// En Ultime, seulement ceux qui ont ce mode (les living dex globaux) ; ceux de 1re génération, seulement en Régional
     /// (<see cref="LivingDexGames.RegionalOnly"/>).
     /// </summary>
-    public async Task<List<LivingDexSummary>> ListAsync(string ownerId, LivingDexMode mode = LivingDexMode.National)
+    /// <param name="forVisitor">Vu par un autre joueur : ni les Pokémon au nom insultant, ni les living dex d'une sauvegarde
+    /// (dresseur) ou d'un groupe au nom insultant.</param>
+    public async Task<List<LivingDexSummary>> ListAsync(string ownerId, LivingDexMode mode = LivingDexMode.National, bool forVisitor = false)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var dexes = await db.LivingDexes.AsNoTracking().Where(d => d.OwnerId == ownerId)
             .Select(d => new { d.Id, d.Game, d.Shiny, d.StoredSaveId, d.StoredSave!.TrainerName, d.StoredSave.FileName, d.StorageGroupId, GroupName = d.StorageGroup!.Name })
             .ToListAsync();
         var summaries = new List<LivingDexSummary>();
-        foreach (var d in dexes.OrderBy(d => d.Game).ThenBy(d => d.Shiny))
+        foreach (var d in dexes.Where(d => !forVisitor || IsPublic(d.TrainerName, d.GroupName)).OrderBy(d => d.Game).ThenBy(d => d.Shiny))
         {
             var game = LivingDexGames.Get(d.Game, d.Shiny);
             var modes = LivingDexGames.Modes(game);
             if (!modes.Contains(mode) && (mode == LivingDexMode.Ultimate || LivingDexGames.RegionalOnly(game)))
                 continue;
             var shown = ShownMode(modes, mode);
-            var entries = d.StoredSaveId is { } saveId ? await EntriesAsync(db, game, saveId, shown)
-                : await GlobalEntriesAsync(db, ownerId, shown, game.Shiny, d.StorageGroupId, d.GroupName);
+            var entries = d.StoredSaveId is { } saveId ? await EntriesAsync(db, game, saveId, shown, forVisitor)
+                : await GlobalEntriesAsync(db, ownerId, shown, game.Shiny, d.StorageGroupId, d.GroupName, forVisitor);
             summaries.Add(new(d.Id, game, d.StoredSaveId is null ? GlobalLabelOf(d.Game, d.GroupName) : SaveLabel(d.TrainerName, d.FileName),
                 entries.Count(e => e.Owned), entries.Count, shown)
             { PublicSaveLabel = d.StoredSaveId is null ? GlobalLabelOf(d.Game, d.GroupName) : d.TrainerName });
         }
         return summaries;
     }
+
+    /// <summary>Un living dex que les autres joueurs peuvent voir : ni dresseur, ni groupe au nom insultant.</summary>
+    private bool IsPublic(string? trainerName, string? groupName) => !names.IsBlocked(trainerName) && !names.IsBlocked(groupName);
 
     /// <summary>
     /// Progression de chaque living dex du compte dans chacun de ses modes (statistiques), chaque sauvegarde lue une fois.
@@ -1598,21 +1607,22 @@ public sealed class LivingDexService(
 
     /// <summary>
     /// Living dex dans un mode (le National si celui demandé n'est pas proposé pour ce jeu, le seul mode d'un chromatique
-    /// d'un jeu), null s'il n'existe pas.
+    /// d'un jeu), null s'il n'existe pas, ou s'il est caché aux autres joueurs (<paramref name="forVisitor"/>, comme
+    /// <see cref="ListAsync"/>).
     /// </summary>
-    public async Task<LivingDexView?> GetAsync(string ownerId, int id, LivingDexMode mode = LivingDexMode.National)
+    public async Task<LivingDexView?> GetAsync(string ownerId, int id, LivingDexMode mode = LivingDexMode.National, bool forVisitor = false)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var dex = await db.LivingDexes.AsNoTracking().Where(d => d.Id == id && d.OwnerId == ownerId)
             .Select(d => new { d.Id, d.Game, d.Shiny, d.StoredSaveId, d.StoredSave!.TrainerName, d.StoredSave.FileName, d.StorageGroupId, GroupName = d.StorageGroup!.Name })
             .FirstOrDefaultAsync();
-        if (dex is null)
+        if (dex is null || (forVisitor && !IsPublic(dex.TrainerName, dex.GroupName)))
             return null;
         var game = LivingDexGames.Get(dex.Game, dex.Shiny);
         var modes = LivingDexGames.Modes(game);
         mode = ShownMode(modes, mode);
-        var entries = dex.StoredSaveId is { } saveId ? await EntriesAsync(db, game, saveId, mode)
-            : await GlobalEntriesAsync(db, ownerId, mode, game.Shiny, dex.StorageGroupId, dex.GroupName);
+        var entries = dex.StoredSaveId is { } saveId ? await EntriesAsync(db, game, saveId, mode, forVisitor)
+            : await GlobalEntriesAsync(db, ownerId, mode, game.Shiny, dex.StorageGroupId, dex.GroupName, forVisitor);
         return new(dex.Id, game, dex.StoredSaveId is null ? GlobalLabelOf(dex.Game, dex.GroupName) : SaveLabel(dex.TrainerName, dex.FileName), modes, mode, entries)
         { PublicSaveLabel = dex.StoredSaveId is null ? GlobalLabelOf(dex.Game, dex.GroupName) : dex.TrainerName, StorageGroupId = dex.StorageGroupId,
           StorageGroupName = dex.StoredSaveId is null ? dex.GroupName ?? StorageGroupService.DefaultName : null };
@@ -1638,8 +1648,8 @@ public sealed class LivingDexService(
     /// global, les seuls chromatiques pour le global chromatique (images chromatiques).
     /// </summary>
     private static async Task<List<LivingDexEntry>> GlobalEntriesAsync(ApplicationDbContext db, string ownerId, LivingDexMode mode, bool shiny,
-        int? groupId, string? groupName) =>
-        GlobalEntries(await GlobalCopiesAsync(db, ownerId, shiny, groupId), mode, shiny, groupName);
+        int? groupId, string? groupName, bool forVisitor) =>
+        GlobalEntries(await GlobalCopiesAsync(db, ownerId, shiny, groupId, forVisitor), mode, shiny, groupName);
 
     /// <summary>Cases et exemplaires ; la place d'un exemplaire est le nom de son groupe (« Stockage interne » pour null).</summary>
     private static List<LivingDexEntry> GlobalEntries(IReadOnlyList<GlobalLivingDex.Copy> copies, LivingDexMode mode, bool shiny, string? groupName)
@@ -1659,10 +1669,12 @@ public sealed class LivingDexService(
     /// Exemplaires d'un groupe du stockage interne (null : « Stockage interne ») pour le living dex global (ou global
     /// chromatique), dans l'ordre des dépôts.
     /// </summary>
-    private static async Task<List<GlobalLivingDex.Copy>> GlobalCopiesAsync(ApplicationDbContext db, string ownerId, bool shiny, int? groupId)
+    private static async Task<List<GlobalLivingDex.Copy>> GlobalCopiesAsync(ApplicationDbContext db, string ownerId, bool shiny, int? groupId,
+        bool forVisitor = false)
     {
         var rows = await db.BankPokemon.AsNoTracking()
-            .Where(p => p.OwnerId == ownerId && p.StoredSaveId == null && p.StorageGroupId == groupId && !p.IsEgg && p.IsShiny == shiny && p.Extension != CobblemonPokemon.Extension)
+            .Where(p => p.OwnerId == ownerId && p.StoredSaveId == null && p.StorageGroupId == groupId && !p.IsEgg && p.IsShiny == shiny && p.Extension != CobblemonPokemon.Extension
+                && (!forVisitor || !p.NameHidden))
             .OrderBy(p => p.DepositedAt).ThenBy(p => p.Id)
             .Select(p => new { p.Id, p.Species, p.Form, p.Context, p.Gender, p.HeldItem, Data = GlobalDataSpecies.Contains(p.Species) ? p.Data : null })
             .ToListAsync();
@@ -1681,10 +1693,10 @@ public sealed class LivingDexService(
     /// (« Équipe 1 », « Boîte 3, case 12 »). Leur NBT est relu : formes propres à Cobblemon, décoration, facteur Gigamax.
     /// </summary>
     private static async Task<(List<GlobalLivingDex.Copy> Copies, Dictionary<int, string?> Locations)> WorldCopiesAsync(
-        ApplicationDbContext db, int saveId)
+        ApplicationDbContext db, int saveId, bool forVisitor)
     {
         var rows = await db.BankPokemon.AsNoTracking()
-            .Where(p => p.StoredSaveId == saveId && !p.IsEgg && p.Extension == CobblemonPokemon.Extension)
+            .Where(p => p.StoredSaveId == saveId && !p.IsEgg && p.Extension == CobblemonPokemon.Extension && (!forVisitor || !p.NameHidden))
             .OrderBy(p => p.Position)
             .Select(p => new { p.Id, p.Data, p.Location })
             .ToListAsync();
@@ -1731,19 +1743,20 @@ public sealed class LivingDexService(
     /// prennent aussi d'abord le leur, qui a le facteur Gigamax. Living dex chromatique : les seuls chromatiques, sans les
     /// cases des espèces jamais chromatiques (retirées à la fin : les autres gardent leur numéro du Pokédex régional).
     /// </summary>
-    private static async Task<List<LivingDexEntry>> EntriesAsync(ApplicationDbContext db, LivingDexGameInfo game, int saveId, LivingDexMode mode) =>
-        (await EntriesAsync(db, game, saveId, [mode]))[mode];
+    private static async Task<List<LivingDexEntry>> EntriesAsync(ApplicationDbContext db, LivingDexGameInfo game, int saveId, LivingDexMode mode,
+        bool forVisitor) =>
+        (await EntriesAsync(db, game, saveId, [mode], forVisitor))[mode];
 
     /// <summary>Cases de plusieurs modes, la sauvegarde lue une seule fois (statistiques : <see cref="ProgressAsync"/>).</summary>
     private static async Task<Dictionary<LivingDexMode, List<LivingDexEntry>>> EntriesAsync(ApplicationDbContext db,
-        LivingDexGameInfo game, int saveId, IReadOnlyList<LivingDexMode> modes)
+        LivingDexGameInfo game, int saveId, IReadOnlyList<LivingDexMode> modes, bool forVisitor = false)
     {
         if (AllTheMonsLivingDex.Is(game.Game))
         {
-            var (copies, locations) = await WorldCopiesAsync(db, saveId);
+            var (copies, locations) = await WorldCopiesAsync(db, saveId, forVisitor);
             return modes.ToDictionary(m => m, m => WorldEntries(copies, locations, m));
         }
-        var owned = await OwnedAsync(db, saveId, game.Shiny);
+        var owned = await OwnedAsync(db, saveId, game.Shiny, forVisitor);
         IReadOnlySet<int>? bag = null; // le sac n'est lu que si un mode en a besoin
         var result = new Dictionary<LivingDexMode, List<LivingDexEntry>>();
         foreach (var mode in modes)
@@ -1895,10 +1908,10 @@ public sealed class LivingDexService(
     /// Pokémon de la sauvegarde (les œufs ne comptent pas), dans son ordre : équipe, puis boîtes ; les seuls chromatiques
     /// pour un living dex chromatique (le normal compte tout le monde, chromatiques compris).
     /// </summary>
-    private static async Task<List<OwnedCopy>> OwnedAsync(ApplicationDbContext db, int saveId, bool shiny)
+    private static async Task<List<OwnedCopy>> OwnedAsync(ApplicationDbContext db, int saveId, bool shiny, bool forVisitor)
     {
         var rows = await db.BankPokemon.AsNoTracking()
-            .Where(p => p.StoredSaveId == saveId && !p.IsEgg && (!shiny || p.IsShiny))
+            .Where(p => p.StoredSaveId == saveId && !p.IsEgg && (!shiny || p.IsShiny) && (!forVisitor || !p.NameHidden))
             .OrderBy(p => p.Position)
             // Octets seulement pour les Rayquaza (leurs capacités disent s'ils peuvent méga-évoluer) et les espèces qui ont
             // une case Gigamax (le facteur est dans les octets).

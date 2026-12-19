@@ -34,6 +34,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<InviteCode> InviteCodes => Set<InviteCode>(); // administration → « Général » : codes d'invitation à usage unique
     public DbSet<AdminAction> AdminActions => Set<AdminAction>(); // administration → « Journal » : suspensions, suppressions, rôles
     public DbSet<RefusedUpload> RefusedUploads => Set<RefusedUpload>(); // administration → « Envois refusés » (hackroms, Pokémon modifiés)
+    public DbSet<NameRule> NameRules => Set<NameRule>(); // administration → « Noms interdits » : mots interdits, noms permis
     public DbSet<SitePokemon> SitePokemon => Set<SitePokemon>(); // Pokémon écrits par le site, que le contrôle des envois ne juge pas
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -45,6 +46,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         builder.Entity<ApplicationUser>(e => e.HasIndex(u => u.FriendCode).IsUnique());
         builder.Entity<SupervisionSnapshot>(e => e.HasKey(s => s.Day));
         builder.Entity<SiteError>(e => e.HasIndex(s => s.At));
+        builder.Entity<NameRule>(e =>
+        {
+            e.HasIndex(r => r.Key).IsUnique();
+            e.Property(r => r.Text).HasMaxLength(NameRule.TextMaxLength);
+        });
         builder.Entity<PokemonOrigin>(e => e.HasKey(o => o.Fingerprint));
         builder.Entity<SitePokemon>(e => e.HasKey(p => p.Fingerprint));
         builder.Entity<RefusedUpload>(e =>

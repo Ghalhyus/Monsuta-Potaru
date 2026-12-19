@@ -62,6 +62,7 @@
     /// <summary>Pseudo du compte (au moment de l'action), « (supprimé) » s'il n'existe plus, ou « compte supprimé » une fois oublié.</summary>
     public static string TargetText(AdminJournalEntry e) => (e.Target, e.TargetGone) switch
     {
+        _ when e.Kind is AdminActionKind.NameForbidden or AdminActionKind.NameAllowed or AdminActionKind.NameRuleRemoved => "—", // aucun compte visé
         ({ } pseudo, true) => $"{pseudo} (supprimé)",
         ({ } pseudo, false) => pseudo,
         (null, true) => "compte supprimé",

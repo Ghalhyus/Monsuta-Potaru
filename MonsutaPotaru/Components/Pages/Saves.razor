@@ -101,6 +101,12 @@ else
                     </div>
                 </div>
 
+                @if (s.NameHidden)
+                {
+                    <div class="alert alert-warning small mt-2 mb-0 save-name-hidden">
+                        Le nom du dresseur n'est pas permis : les autres joueurs ne voient pas cette sauvegarde, et elle ne peut pas aller en multijoueurs.
+                    </div>
+                }
                 @if (s.ModifiedOnServer)
                 {
                     <div class="alert alert-info small mt-2 mb-0">

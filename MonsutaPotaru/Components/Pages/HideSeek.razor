@@ -3,6 +3,7 @@
 @using System.Security.Claims
 @using MonsutaPotaru.Data
 @using MonsutaPotaru.Services
+@inject NameFilter Names
 @inject HideSeekHub Hub
 @inject HideSeekService Store
 @inject FriendService FriendStore
@@ -270,7 +271,7 @@ else
         var player = new HideSeekParty(userId, pseudo);
         if (!signedIn)
         {
-            var (guestPseudo, nameError) = ChessHub.GuestPseudo(guestName);
+            var (guestPseudo, nameError) = ChessHub.GuestPseudo(guestName, Names);
             if (guestPseudo is null)
             {
                 joinError = nameError;

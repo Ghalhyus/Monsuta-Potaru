@@ -68,7 +68,7 @@ public sealed class HideSeekService(IDbContextFactory<ApplicationDbContext> dbFa
 {
     /// <summary>
     /// Les Pokémon d'où viennent les cibles : « Ma collection » de l'hôte ou de tous les joueurs qui ont un compte
-    /// (banque, sauvegardes et mondes Minecraft ; pas les œufs), surnommés seulement si l'option est cochée, avec des
+    /// (banque, sauvegardes et mondes Minecraft ; ni les œufs, ni les noms insultants), surnommés seulement si l'option est cochée, avec des
     /// sprites Donjon Mystère ; ou les Pokémon aléatoires. Les Pokémon de Minecraft seulement si tous les joueurs ont
     /// All the Mons (« Gestion des droits ») : les autres n'en voient rien.
     /// </summary>
@@ -82,7 +82,7 @@ public sealed class HideSeekService(IDbContextFactory<ApplicationDbContext> dbFa
             .Where(p => !p.IsGuest).ToDictionary(p => p.UserId, p => p.Pseudo);
         var ids = owners.Keys.ToList();
         await using var db = await dbFactory.CreateDbContextAsync();
-        var query = db.BankPokemon.AsNoTracking().Where(p => ids.Contains(p.OwnerId) && !p.IsEgg && p.Species >= 1);
+        var query = db.BankPokemon.AsNoTracking().Where(p => ids.Contains(p.OwnerId) && !p.IsEgg && p.Species >= 1 && !p.NameHidden);
         if (settings.Nicknamed)
             query = query.Where(p => p.Nickname != p.SpeciesName && p.Nickname != "");
         if (!await EveryoneHasAllTheMonsAsync(db, players))

@@ -18,7 +18,8 @@
    les brouillons (&brouillons=oui). Onglet « Brouillons d'échecs » (?onglet=brouillons-echecs) : équipes proposées,
    jamais jouées (ChessTeamDrafts). Onglet « Sauvegardes » (?onglet=sauvegardes) : libérer une partie stockée par un
    autre compte (AdminStoredSaves). Onglet « Envois refusés » (?onglet=envois-refuses) : sauvegardes refusées par le
-   contrôle des hackroms et des Pokémon modifiés, à accepter ou rejeter (AdminRefusedUploads). Onglet « Journal » (?onglet=journal) : actions des administrateurs (AdminJournal). *@
+   contrôle des hackroms et des Pokémon modifiés, à accepter ou rejeter (AdminRefusedUploads). Onglet « Noms interdits »
+   (?onglet=noms-interdits) : mots interdits dans les noms, noms permis, noms bloqués (AdminNames). Onglet « Journal » (?onglet=journal) : actions des administrateurs (AdminJournal). *@
 
 <PageHeader Title="Général" Icon="bi-lock-nav-menu" />
 
@@ -67,6 +68,10 @@ else
     {
         <AdminRefusedUploads UserId="@userId" />
     }
+    else if (tab == NamesTab)
+    {
+        <AdminNames UserId="@userId" />
+    }
     else if (tab == JournalTab)
     {
         <AdminJournal UserId="@userId" />
@@ -100,7 +105,7 @@ else
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
-    /// <summary>Onglet ouvert, gardé dans l'adresse (« echecs », « brouillons-echecs », « sauvegardes », « envois-refuses », « journal » ; rien : « Général »).</summary>
+    /// <summary>Onglet ouvert, gardé dans l'adresse (« echecs », « brouillons-echecs », « sauvegardes », « envois-refuses », « noms-interdits », « journal » ; rien : « Général »).</summary>
     [SupplyParameterFromQuery(Name = "onglet")] private string? TabFromQuery { get; set; }
 
     /// <summary>Case « Avec les brouillons » de l'onglet « Échecs » (« oui »), gardée dans l'adresse d'un onglet à l'autre.</summary>
@@ -110,10 +115,11 @@ else
     private const string DraftsTab = "brouillons-echecs";
     private const string SavesTab = "sauvegardes";
     private const string RefusedTab = "envois-refuses";
+    private const string NamesTab = "noms-interdits";
     private const string JournalTab = "journal";
 
     /// <summary>Les onglets : valeur dans l'adresse (vide : « Général ») et nom.</summary>
-    private static readonly (string Key, string Label)[] Tabs = [("", "Général"), (ChessTab, "Échecs"), (DraftsTab, "Brouillons d'échecs"), (SavesTab, "Sauvegardes"), (RefusedTab, "Envois refusés"), (JournalTab, "Journal")];
+    private static readonly (string Key, string Label)[] Tabs = [("", "Général"), (ChessTab, "Échecs"), (DraftsTab, "Brouillons d'échecs"), (SavesTab, "Sauvegardes"), (RefusedTab, "Envois refusés"), (NamesTab, "Noms interdits"), (JournalTab, "Journal")];
 
     private string userId = "";
     private bool loaded;

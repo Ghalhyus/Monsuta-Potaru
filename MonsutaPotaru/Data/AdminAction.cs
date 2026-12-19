@@ -17,6 +17,12 @@ public enum AdminActionKind
     UploadRejected = 8,
     /// <summary>Dispense du contrôle retirée à une sauvegarde acceptée (RefusedUploadService.RestoreScreeningAsync).</summary>
     ScreeningRestored = 9,
+    /// <summary>Mot interdit dans les noms (NameModerationService) ; le mot en détail, aucun compte visé.</summary>
+    NameForbidden = 10,
+    /// <summary>Nom permis malgré la liste des noms interdits.</summary>
+    NameAllowed = 11,
+    /// <summary>Règle de la liste des noms interdits retirée.</summary>
+    NameRuleRemoved = 12,
 }
 
 /// <summary>

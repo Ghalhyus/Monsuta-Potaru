@@ -331,6 +331,8 @@ Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : 
   régénérable (`FriendCode`), demandes reçues et envoyées, compteur rouge dans le menu. Deux demandes croisées sont
   acceptées d'emblée. Tables `FriendRequests` (une par sens et par paire) et `Friendships` (deux lignes par amitié),
   supprimées avec le compte.
+- **Noms insultants** (`docs/claude/noms-interdits.md`) : Pokémon et sauvegardes concernés absents de toutes ces pages, des
+  échanges, de la GTS, des combats et du cache-cache.
 - **Compte suspendu** (`docs/claude/comptes.md`, « Faire respecter le règlement ») : introuvable (`PlayerService.NotSuspended`,
   recherche, pages, demandes d'amis), offres GTS rendues, échanges et parties annulés ; chez ses amis, nom sans lien et
   badge « suspendu » (`FriendEntry.Suspended`), absent des listes d'échanges, de combats et de mini-jeux. Tout revient à

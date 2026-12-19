@@ -64,7 +64,7 @@ Monsuta Potaru s'appuie sur le travail d'autres projets. Ceux que les joueurs vo
 
 | Ressource | Utilisée pour | Licence |
 |---|---|---|
-| [PKHeX](https://github.com/kwsch/PKHeX) (Kaphotics) | Lecture et écriture des sauvegardes, noms français, légalité, images des objets et des rubans | GPL-3.0 |
+| [PKHeX](https://github.com/kwsch/PKHeX) (Kaphotics) | Lecture et écriture des sauvegardes, noms français, légalité, images des objets et des rubans, mots interdits des jeux | GPL-3.0 |
 | [Pokémon Showdown](https://github.com/smogon/pokemon-showdown), paquet [`@pkmn/sim`](https://github.com/pkmn/ps) | Simulateur des combats, données des capacités | MIT |
 | [PokéAPI](https://github.com/PokeAPI/pokeapi) (données) | Formes des espèces, ordre des Pokédex régionaux, descriptions des talents et capacités | BSD-3-Clause |
 | [Pokébip](https://www.pokebip.com/page/general/tous-les-rubans), « Tous les rubans » | Liste des rubans suivis, leurs noms et leurs familles | Consultée, rien de recopié |

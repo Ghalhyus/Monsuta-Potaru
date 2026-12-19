@@ -33,6 +33,11 @@
             </div>
         </div>
 
+        @if (!HideTrainerId && Pokemon.NameProblem is { } problem)
+        {
+            <div class="alert alert-warning small mt-3 mb-0 pokemon-name-problem" role="note">@problem</div>
+        }
+
         @if (!Pokemon.IsEgg)
         {
             @Tabs

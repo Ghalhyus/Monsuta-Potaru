@@ -455,7 +455,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         if (entry is null || BankService.ToPkm(entry) is not { } pk)
             return null;
         if (entry.StoredSaveId is not { } saveId)
-            return new(entry, pk, null, null, null, TradeFamily.Of(pk), InternalStorage, pk.IsEgg ? "Un œuf ne peut pas aller sur la GTS." : null);
+            return new(entry, pk, null, null, null, TradeFamily.Of(pk), InternalStorage, pk.IsEgg ? "Un œuf ne peut pas aller sur la GTS." : NameProblem(entry));
 
         var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == userId);
         if (save is null || !StoredSaveService.TryRead(save.Data, save.FileName, out var sav))
@@ -464,6 +464,13 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         var inSave = slot is { } sl ? TradeService.Get(sav, sl) : null;
         return new(entry, inSave ?? pk, save, sav, slot, TradeFamily.Of(sav), Label(save), SourceProblem(entry, sav, slot, inSave));
     }
+
+    /// <summary>Refus d'un Pokémon au nom insultant (<see cref="BankPokemon.NameHidden"/>), ou null.</summary>
+    private static string? NameProblem(BankPokemon entry) =>
+        entry.NameHidden ? "Son nom, ou celui de son dresseur, n'est pas permis en multijoueurs." : null;
+
+    /// <summary>Dresseur d'origine du Pokémon d'une offre (<see cref="NameModerationService"/>) ; vide s'il est illisible.</summary>
+    internal static string TrainerOf(GtsPokemon offer) => ToPkm(offer)?.OriginalTrainerName ?? "";
 
     /// <summary>Pourquoi ce Pokémon d'une sauvegarde stockée ne peut pas aller sur la GTS (null : il peut).</summary>
     private static string? SourceProblem(BankPokemon entry, SaveFile sav, TradeSlot? slot, PKM? inSave)
@@ -478,7 +485,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             return "Cette case est verrouillée par le jeu : ce Pokémon ne peut pas en sortir.";
         if (place.InParty && !KeepsAPokemon(sav, place.Slot))
             return "C'est le dernier Pokémon (hors œufs) de l'équipe : il ne peut pas la quitter.";
-        return null;
+        return NameProblem(entry);
     }
 
     /// <summary>L'équipe garde un Pokémon qui n'est pas un œuf sans celui de la case <paramref name="index"/>.</summary>
@@ -661,7 +668,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
 
     /// <summary>Une ligne de la collection qui pourrait répondre à une demande (sans ses octets, sauf en Game Boy).</summary>
     private sealed record OwnedRow(int Id, ushort Species, byte Level, byte? Gender, bool IsShiny, bool IsLegal, bool IsEgg, int? StoredSaveId,
-        string? Location, byte Context, byte[]? Data);
+        string? Location, byte Context, bool NameHidden, byte[]? Data);
 
     /// <summary>
     /// Offres (parmi <paramref name="offers"/>, chargées avec leurs demandes) pour lesquelles le joueur a un Pokémon qui
@@ -681,7 +688,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         {
             var wishes = WishesOf(offer);
             var family = FamilyOf(offer);
-            if (rows.Any(r => Fits(r, wishes) && FamilyOf(r, families) is { } f && f.CanTradeWith(family)))
+            if (rows.Any(r => !r.NameHidden && Fits(r, wishes) && FamilyOf(r, families) is { } f && f.CanTradeWith(family)))
                 result.Add(offer.Id);
         }
         return result;
@@ -689,7 +696,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
 
     private static Task<List<OwnedRow>> OwnedRowsAsync(ApplicationDbContext db, string userId, List<ushort> species) =>
         db.BankPokemon.AsNoTracking().Where(p => p.OwnerId == userId && !p.IsEgg && species.Contains(p.Species) && p.Extension != CobblemonPokemon.Extension)
-            .Select(p => new OwnedRow(p.Id, p.Species, p.Level, p.Gender, p.IsShiny, p.IsLegal, p.IsEgg, p.StoredSaveId, p.Location, p.Context,
+            .Select(p => new OwnedRow(p.Id, p.Species, p.Level, p.Gender, p.IsShiny, p.IsLegal, p.IsEgg, p.StoredSaveId, p.Location, p.Context, p.NameHidden,
                 p.Context == (byte)EntityContext.Gen1 || p.Context == (byte)EntityContext.Gen2 ? p.Data : null))
             .ToListAsync();
 
@@ -767,6 +774,8 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     /// <summary>Pourquoi ce Pokémon ne peut pas être donné pour l'offre (jeu, place, réception) ; null s'il le peut.</summary>
     private static string? GiveProblem(BankPokemon entry, PKM pk, ReadSave? stored, TradeFamily family, PKM offered)
     {
+        if (NameProblem(entry) is { } refused)
+            return refused;
         if (stored is null)
             return TradeFamily.Of(pk).CanTradeWith(family) ? null : $"Ce Pokémon ne peut pas échanger avec les jeux de l'offre ({Games(family)}).";
         var sav = stored.Sav;

@@ -72,6 +72,10 @@
                     {
                         <p class="text-muted">Chargement de tes Pokémon…</p>
                     }
+                    else if (candidates.Count == 0)
+                    {
+                        <p class="text-muted">@BattleService.NoPokemonMessage</p>
+                    }
                     else
                     {
                         var size = BattleService.TeamSize(candidates.Count);

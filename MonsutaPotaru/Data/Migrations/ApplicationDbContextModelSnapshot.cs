@@ -382,6 +382,9 @@ namespace MonsutaPotaru.Migrations
                     b.Property<bool>("MegaReady")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("NameHidden")
+                        .HasColumnType("INTEGER");
+
                     b.Property<byte?>("Nature")
                         .HasColumnType("INTEGER");
 
@@ -873,6 +876,35 @@ namespace MonsutaPotaru.Migrations
                         .IsUnique();
 
                     b.ToTable("LivingDexes");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.NameRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("NameRules");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.Park", b =>

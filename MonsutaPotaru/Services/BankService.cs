@@ -8,10 +8,11 @@ namespace MonsutaPotaru.Services;
 /// <param name="StoredSaveId">Renseigné pour un Pokémon d'une sauvegarde stockée (lecture seule).</param>
 /// <param name="Location">Place dans la sauvegarde stockée (« Équipe 1 », « Boîte 2, case 5 », « Pension 1 »).</param>
 /// <param name="IsMinecraft">Pokémon de Minecraft (Cobblemon) : ni GTS, ni rubans (voir <see cref="BankService.IsCobblemon"/>).</param>
+/// <param name="NameHidden">Caché aux autres joueurs : nom ou dresseur insultant (<see cref="BankPokemon.NameHidden"/>).</param>
 /// <param name="StorageGroupId">Groupe du stockage interne (null : « Stockage interne », ou un Pokémon de sauvegarde).</param>
 /// <remarks>Un œuf ne dit rien de son contenu : ni espèce (vide), ni niveau (0), ni chromatique, l'image de l'œuf.</remarks>
 public sealed record BankListItem(int Id, ushort Species, string SpeciesName, string Nickname, byte Level, bool IsShiny, bool IsEgg, bool IsLegal, int? StoredSaveId,
-    string SpriteUrl, string? Location = null, bool IsMinecraft = false, int? StorageGroupId = null)
+    string SpriteUrl, string? Location = null, bool IsMinecraft = false, int? StorageGroupId = null, bool NameHidden = false)
 {
     /// <summary>Bulle de sa case : « surnom (espèce) N.niveau », « Œuf » pour un œuf.</summary>
     public string Label => PokemonLabel.Of(IsEgg, Nickname, SpeciesName, Level);
@@ -24,9 +25,10 @@ public sealed record BankListItem(int Id, ushort Species, string SpeciesName, st
 /// <paramref name="Criteria"/> ajoute les filtres des pastilles (type, nature, IV...) ; <paramref name="Group"/> garde un
 /// seul dossier du mode compact (une espèce, ou les œufs).
 /// </summary>
+/// <param name="ForVisitor">Vu par un autre joueur : sans les Pokémon au nom insultant (<see cref="BankPokemon.NameHidden"/>).</param>
 /// <param name="HideMinecraft">Sans les Pokémon de Minecraft : All the Mons fermé à celui qui regarde (« Gestion des droits »).</param>
 public readonly record struct CollectionFilter(bool BankOnly = false, int? StoredSaveId = null, PokemonCriteria? Criteria = null,
-    CollectionGroupKey? Group = null, int? StorageGroupId = null, bool HideMinecraft = false)
+    CollectionGroupKey? Group = null, int? StorageGroupId = null, bool HideMinecraft = false, bool ForVisitor = false)
 {
     public static readonly CollectionFilter All = new();
     /// <summary>Le groupe par défaut du stockage interne, « Stockage interne ».</summary>
@@ -129,7 +131,7 @@ public sealed class BankService(
         new BankListItem(p.Id, p.Species, p.IsEgg ? "" : p.SpeciesName, p.Nickname, p.IsEgg ? (byte)0 : p.Level, p.IsShiny && !p.IsEgg,
             p.IsEgg, p.IsLegal, p.StoredSaveId,
             PokemonSprites.Url(p.Species, p.Form, (EntityContext)p.Context, p.Gender == 1, p.HeldItem ?? 0, p.IsShiny, p.IsEgg), p.Location,
-            p.Extension == CobblemonPokemon.Extension, p.StorageGroupId);
+            p.Extension == CobblemonPokemon.Extension, p.StorageGroupId, p.NameHidden);
 
     /// <summary>Talents présents dans la collection (hors œufs), pour la liste du filtre « Talent ».</summary>
     public async Task<List<int>> ListAbilitiesAsync(string ownerId)
@@ -257,6 +259,8 @@ public sealed class BankService(
             query = query.Where(p => p.StoredSaveId == saveId);
         if (filter.HideMinecraft)
             query = query.Where(p => p.Extension != CobblemonPokemon.Extension);
+        if (filter.ForVisitor)
+            query = query.Where(p => !p.NameHidden);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = $"%{search.Trim()}%";
@@ -340,6 +344,7 @@ public sealed class BankService(
             IsEgg = pk.IsEgg,
             IsLegal = view.IsLegal,
             OriginalTrainer = pk.OriginalTrainerName,
+            NameHidden = view.NameProblem is not null,
             OriginGame = view.OriginGame,
             Fingerprint = PokemonFingerprint.Of(pk),
             DepositedAt = now,
@@ -376,6 +381,7 @@ public sealed class BankService(
             IsEgg = false,
             IsLegal = true, // pas d'analyse de légalité pour Minecraft : ne pas le compter « illégal » dans les filtres
             OriginalTrainer = trainerName,
+            NameHidden = view.NameProblem is not null,
             OriginGame = CobblemonSave.GameName,
             Fingerprint = mon.Fingerprint,
             DepositedAt = now,

@@ -21,6 +21,10 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Services/LiveActivity.cs` | Pour la modération : annule les échanges, combats et parties en cours d'un compte, met à jour la pastille de sa GTS |
 | `MonsutaPotaru/Services/PersonalDataService.cs` | Export des données personnelles en zip : `compte.json` (tout le compte, lisible), Pokémon en fichiers PKHeX, sauvegardes stockées ; jamais de secret |
 | `MonsutaPotaru/Services/AccountRestrictions.cs` | En mémoire : comptes suspendus, pseudos à changer, comptes supprimés (évènement `Changed` pour les pages ouvertes) ; refus du cookie d'un compte supprimé |
+| `MonsutaPotaru/Services/NameFilter.cs` | Noms insultants : liste du site, comparaison (accents, chiffres, séparateurs), règles de l'administration en mémoire |
+| `MonsutaPotaru/Services/GameWordList.cs` | Lecture et recherche de la liste des mots interdits des jeux |
+| `MonsutaPotaru/Services/mots-interdits-jeux.txt` | Mots interdits des jeux, toutes langues, triés (embarqué dans l'appli) |
+| `MonsutaPotaru/Services/NameModerationService.cs` | Règles des noms interdits et leur application : Pokémon cachés, pseudos imposés, offres GTS retirées (démarrage, administration) |
 | `MonsutaPotaru/Services/InviteService.cs` | Codes d'invitation à usage unique : création (en un clic, 7 jours), liste et états, révocation, réservation à l'inscription et rendu, premier code d'un serveur neuf |
 | `MonsutaPotaru/Services/DebugService.cs` | Mode debug d'un administrateur : comptes actifs en mémoire (`DebugMode`, coupé à la déconnexion), argent ajouté (montants fixes, journal), parc agrandi ou réduit gratuitement |
 | `MonsutaPotaru/Services/SiteMenus.cs` | Les menus principaux et leurs pages (clé, nom, adresse, icône, onglet d'un autre joueur, pastille) : dessinés par les deux menus, réglés dans « Gestion des droits » ; menu « Informations », à part, toujours ouvert (`Information`) ; page du menu dont relève une adresse (`PagesFor`) |
@@ -101,6 +105,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Shared/AdminJournal.razor` | Onglet « Journal » de l'administration : actions des administrateurs (date, auteur, action, compte, motif) |
 | `MonsutaPotaru/Components/Shared/AdminStoredSaves.razor` | Onglet « Sauvegardes » de l'administration : recherche d'une sauvegarde stockée (dresseur, ID, pseudo) et libération |
 | `MonsutaPotaru/Components/Shared/AdminRefusedUploads.razor` | Onglet « Envois refusés » de l'administration : envois refusés par le contrôle des hackroms (indices, Accepter, Rejeter), derniers traités, sauvegardes dispensées (Rétablir le contrôle) |
+| `MonsutaPotaru/Components/Shared/AdminNames.razor` | Onglet « Noms interdits » de l'administration : mots interdits, noms permis, noms bloqués sur le site |
 | `MonsutaPotaru/Services/MiniGames.cs` | Statistiques des mini-jeux : une partie vue par un joueur, parties gagnées, perdues, nulles, joueurs différents (sans les invités), le plus joué ; `MiniGameService` pour l'onglet Mini-jeux |
 | `MonsutaPotaru/Components/Shared/LivingDexStatsBlock.razor` | Statistiques d'un groupe de living dex (normaux ou chromatiques) : moyennes en barres, living dex complétés |
 | `MonsutaPotaru/Components/Shared/RibbonStatsBlock.razor` | Statistiques des rubans des Pokémon suivis : rubans gagnés, par Pokémon, complétion moyenne, Pokémon complets |
@@ -276,6 +281,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru.Tests/AllTheMonsAccessTests.cs` | All the Mons fermé : mondes refusés comme un fichier inconnu, living dex et complétion refusés, statistiques sans lui, pages sans bouton ni aide, pages d'un autre joueur sans ses Pokémon de Minecraft, son living dex ni sa complétion ; tout revient une fois ouvert |
 | `MonsutaPotaru.Tests/SaveScreeningTests.cs` | Contrôle des hackroms et des Pokémon modifiés : chaque indice refusé (motif dans le message), région de la console et langue ignorées, Pokémon fabriqués par le site acceptés, envois gardés de côté, Accepter / Rejeter / Rétablir le contrôle, 3DS, temps d'analyse d'une Épée pleine |
 | `MonsutaPotaru.Tests/RefusedUploadPagesTests.cs` | Envois refusés dans les pages : message de « Mes sauvegardes », onglet « Envois refusés » (accepter, rejeter, rétablir), mise à jour d'une sauvegarde acceptée |
+| `MonsutaPotaru.Tests/NameFilterTests.cs` | Noms insultants : contournements, noms innocents, espèces, vraies sauvegardes |
+| `MonsutaPotaru.Tests/NameModerationTests.cs` | Noms insultants sur le site : visiteurs, multijoueurs, règles, démarrage, onglet d'administration |
 | `MonsutaPotaru.Tests/MenuRightsTests.cs` | « Gestion des droits » : catalogue des menus (`PagesFor`), droits gardés en base, pages fermées (`MenuGate`), page de réglage, onglets d'un joueur, bouton de l'accueil, Pokédollars ; menus dans `SiteMenusTests`, API 3DS et pages du site entier dans `SiteTests` |
 | `MonsutaPotaru.Tests/SupervisionServiceTests.cs` | Supervision, services : chiffres, relevé quotidien, courbe, semaines, fréquentation, présence, journal des erreurs (page, coupe, file, 200 gardées) |
 | `MonsutaPotaru.Tests/SupervisionPageTests.cs` | Page « Supervision » : onglets, tuiles, courbes (choix du chiffre et de l'événement), fréquentation en direct, suivi des circuits, erreurs (effacement), dessin des courbes |
@@ -316,6 +323,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Data/StorageGroup.cs` | Table des groupes du stockage interne (« Stockage interne », le groupe par défaut, n'a pas de ligne) |
 | `MonsutaPotaru/Data/StoredSave.cs` | Table des sauvegardes stockées (argent et PCo en colonnes, dispense du contrôle des envois) |
 | `MonsutaPotaru/Data/RefusedUpload.cs` | Tables `RefusedUploads` (envois refusés par le contrôle des hackroms) et `SitePokemon` (empreintes des Pokémon écrits par le site) |
+| `MonsutaPotaru/Data/NameRule.cs` | Table `NameRules` : mots interdits et noms permis ajoutés par l'administration |
 | `MonsutaPotaru/Data/SyncDevice.cs` | Tables des consoles 3DS reliées (empreinte du jeton), des emplacements des sauvegardes sur chaque console et des codes de liaison |
 | `MonsutaPotaru/Data/Wallet.cs` | Table du journal des opérations de l'inventaire (paiements, crédits, transferts ; anciens retraits et dépôts) |
 

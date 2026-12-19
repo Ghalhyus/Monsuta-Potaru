@@ -57,6 +57,11 @@ public class BankPokemon
     public bool IsEgg { get; set; }
     public bool IsLegal { get; set; }
     public string OriginalTrainer { get; set; } = "";
+    /// <summary>
+    /// Surnom ou dresseur insultant (<see cref="Services.NameFilter"/>) : caché aux autres joueurs et exclu du multijoueurs.
+    /// Rempli à l'enregistrement, recalculé au démarrage et quand la liste change (<see cref="Services.NameModerationService"/>).
+    /// </summary>
+    public bool NameHidden { get; set; }
     public string OriginGame { get; set; } = "";
     /// <summary>
     /// Empreinte (PID + ID dresseur ; IV + dresseur + famille en 1re et 2e génération : <see cref="Services.PokemonFingerprint"/>)

@@ -30,6 +30,7 @@ connecteur dans la session, demander à l'utilisateur de le brancher.
 |---|---|
 | Comptes, connexion, rôles, thèmes, pages du compte, mails du compte (Gmail : confirmation de l'adresse, mot de passe oublié, changement d'adresse), aides du site (toutes derrière un « ? »), tris par défaut (« Préférences »), menus (catalogue `SiteMenus`) et « Gestion des droits » (menus ouverts aux joueurs et aux visiteurs, pages fermées, fonctionnalités fermées par défaut comme All the Mons) | `docs/claude/comptes.md` |
 | Multijoueurs : pages des joueurs, visibilité, amis, échanges (entre amis, publics et « Échange interne », Time Capsule), GTS, valeurs trafiquées | `docs/claude/multijoueurs.md` |
+| Noms interdits (pseudos, Pokémon et dresseurs insultants) : liste de mots, Pokémon cachés aux autres et exclus du multijoueurs, pseudo imposé, onglet d'administration ; à lire avant d'ajouter une page qui montre les Pokémon d'un autre joueur | `docs/claude/noms-interdits.md` |
 | Combats (Showdown) | `docs/claude/combats.md` |
 | Échecs Pokémon (Mini-jeux) : règles des types, tour bonus, pion au bout, partie en direct, plateau Phaser en pixel art, équilibrage des équipes (onglet « Échecs » de l'administration), brouillons d'équipes (onglet « Brouillons d'échecs ») | `docs/claude/echecs.md` |
 | Cache-cache (Mini-jeux) : salle d'attente à 8, tirage des Pokémon (uniques, paysage), tours, clics, parc sans noms | `docs/claude/cache-cache.md` |

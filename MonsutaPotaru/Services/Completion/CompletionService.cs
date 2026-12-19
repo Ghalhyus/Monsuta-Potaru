@@ -30,16 +30,21 @@ public sealed record CompletionResult(bool Ok, string Message, int? Id = null);
 /// </summary>
 public sealed class CompletionService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
-    ILogger<CompletionService> logger)
+    ILogger<CompletionService> logger,
+    NameFilter? nameFilter = null)
 {
+    /// <summary>Noms insultants ; sans l'instance du site (tests), la seule liste écrite dans le code.</summary>
+    private readonly NameFilter names = nameFilter ?? new NameFilter();
+
     /// <summary>Complétions du compte, dans l'ordre des jeux.</summary>
-    public async Task<List<CompletionSummary>> ListAsync(string ownerId)
+    /// <param name="forVisitor">Vues par un autre joueur : sans celles d'une sauvegarde au dresseur insultant.</param>
+    public async Task<List<CompletionSummary>> ListAsync(string ownerId, bool forVisitor = false)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var rows = await db.Completions.AsNoTracking().Where(c => c.OwnerId == ownerId)
             .Select(c => new { c.Id, c.Game, c.StoredSave!.TrainerName, c.StoredSave.FileName, c.StoredSave.Data })
             .ToListAsync();
-        return [.. rows.OrderBy(c => c.Game).Select(c =>
+        return [.. rows.Where(c => !forVisitor || !names.IsBlocked(c.TrainerName)).OrderBy(c => c.Game).Select(c =>
         {
             var (steps, _) = Steps(c.Game, c.Data, c.FileName);
             return new CompletionSummary(c.Id, LivingDexGames.Get(c.Game), SaveLabel(c.TrainerName, c.FileName), c.TrainerName,
@@ -47,14 +52,17 @@ public sealed class CompletionService(
         })];
     }
 
-    /// <summary>Une complétion et ses étapes ; null si elle n'existe pas (ou pas sur ce compte).</summary>
-    public async Task<CompletionView?> GetAsync(string ownerId, int id)
+    /// <summary>
+    /// Une complétion et ses étapes ; null si elle n'existe pas (ou pas sur ce compte), ou si elle est cachée aux autres
+    /// joueurs (<paramref name="forVisitor"/>, comme <see cref="ListAsync"/>).
+    /// </summary>
+    public async Task<CompletionView?> GetAsync(string ownerId, int id, bool forVisitor = false)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var c = await db.Completions.AsNoTracking().Where(c => c.Id == id && c.OwnerId == ownerId)
             .Select(c => new { c.Id, c.Game, c.StoredSave!.TrainerName, c.StoredSave.FileName, c.StoredSave.Data })
             .FirstOrDefaultAsync();
-        if (c is null)
+        if (c is null || (forVisitor && names.IsBlocked(c.TrainerName)))
             return null;
         var (steps, notice) = Steps(c.Game, c.Data, c.FileName);
         return new(c.Id, LivingDexGames.Get(c.Game), SaveLabel(c.TrainerName, c.FileName), c.TrainerName, steps,

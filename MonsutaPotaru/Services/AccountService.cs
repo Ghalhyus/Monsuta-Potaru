@@ -21,7 +21,7 @@ public enum PasswordCheck { Ok, Wrong, LockedOut }
 /// </summary>
 public sealed class AccountService(UserManager<ApplicationUser> userManager, IDbContextFactory<ApplicationDbContext> dbFactory,
     AccountSettings settings, ILogger<AccountService> logger, InviteService invites,
-    AccountRestrictions restrictions)
+    AccountRestrictions restrictions, NameFilter names)
 {
     public const int PseudoMinLength = 3;
     public const int PseudoMaxLength = 20;
@@ -88,6 +88,9 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         return null;
     }
 
+    /// <summary>Refus d'un pseudo insultant (<see cref="NameFilter"/>), ou null.</summary>
+    private string? CheckInsult(string pseudo) => names.IsBlocked(pseudo) ? NameFilter.RefusedMessage : null;
+
     /// <summary>
     /// Alphabet d'une lettre, pour <see cref="CheckPseudo"/> : un pseudo qui en mélange plusieurs peut imiter celui d'un autre
     /// (« Sаcha » avec un « а » cyrillique). Kanji, kana et hangûl comptent comme un seul (ils se mêlent en japonais).
@@ -119,7 +122,7 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     public async Task<AccountResult> RegisterAsync(string pseudo, string email, string password, string inviteCode)
     {
         pseudo = NormalizePseudo(pseudo);
-        if (CheckPseudo(pseudo) is { } error)
+        if ((CheckPseudo(pseudo) ?? CheckInsult(pseudo)) is { } error)
             return new(false, error);
         if (await invites.ReserveAsync(inviteCode) is not { } invite)
             return new(false, InviteService.InvalidCodeMessage);
@@ -228,7 +231,7 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         if (HasPseudo(user.UserName))
             return new(false, "Ton pseudo est déjà choisi : il ne change plus.");
         pseudo = NormalizePseudo(pseudo);
-        if (CheckPseudo(pseudo) is { } error)
+        if ((CheckPseudo(pseudo) ?? CheckInsult(pseudo)) is { } error)
             return new(false, error);
         if (restrictions.MustChangePseudo(user.Id))
         {

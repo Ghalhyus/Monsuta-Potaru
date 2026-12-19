@@ -568,7 +568,7 @@ public sealed class ChessHubTests : IDisposable
     [InlineData(null, null)]
     public void GuestPseudo_IsChecked(string? typed, string? expected)
     {
-        var (pseudo, error) = ChessHub.GuestPseudo(typed);
+        var (pseudo, error) = ChessHub.GuestPseudo(typed, new NameFilter());
         Assert.Equal(expected, pseudo);
         Assert.Equal(expected is null, error is not null);
     }

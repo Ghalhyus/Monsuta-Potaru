@@ -15,6 +15,9 @@ public sealed record StoredSaveInfo(
 {
     public string Label => $"{GameName} — {TrainerName}";
 
+    /// <summary>Dresseur insultant (<see cref="NameFilter"/>) : sauvegarde cachée aux autres joueurs et exclue du multijoueurs.</summary>
+    public bool NameHidden { get; init; }
+
     /// <summary>Monde Minecraft (All the Mons) : génération 0, le nom du monde à la place du dresseur.</summary>
     public bool IsMinecraft => Generation == 0;
 
@@ -109,7 +112,7 @@ public sealed class StoredSaveService(
     public async Task<List<StoredSaveInfo>> ListAsync(string ownerId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await (
+        var saves = await (
                 from s in db.StoredSaves.AsNoTracking()
                 where s.OwnerId == ownerId
                 join m in db.SaveModifications on s.IdentityKey equals m.IdentityKey into mods
@@ -120,6 +123,7 @@ public sealed class StoredSaveService(
                     m != null, m != null && !s.DownloadedSinceModification, m != null ? m.Withdrawn : 0, m != null && m.ItemsChanged,
                     m != null && m.PokemonTraded, m != null && m.GtsChanged, m != null && m.PokemonMoved))
             .ToListAsync();
+        return [.. saves.Select(s => s with { NameHidden = info.Names.IsBlocked(s.TrainerName) })];
     }
 
     /// <summary>Message à afficher quand une sauvegarde est refusée parce qu'elle est déjà stockée.</summary>

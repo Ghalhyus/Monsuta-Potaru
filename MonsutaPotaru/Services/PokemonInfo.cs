@@ -49,6 +49,9 @@ public sealed record PokemonView(
     /// (<see cref="PokemonOrigins"/>) ; null pour un Pokémon de Minecraft.
     /// </summary>
     public string? Fingerprint { get; init; }
+
+    /// <summary>Pourquoi il est caché aux autres joueurs (<see cref="NameFilter.PokemonProblem"/>) ; null s'il ne l'est pas.</summary>
+    public string? NameProblem { get; init; }
 }
 
 /// <summary>Un type, pour une pastille de couleur : clé anglaise en minuscules (classe CSS « type-fire ») et nom français.</summary>
@@ -69,8 +72,14 @@ public static class PokemonLabel
 }
 
 /// <summary>Traduit un PKM de PKHeX en informations lisibles.</summary>
-public sealed partial class PokemonInfo
+public sealed partial class PokemonInfo(NameFilter? names = null)
 {
+    /// <summary>Noms insultants ; sans l'instance du site (tests), la seule liste écrite dans le code.</summary>
+    public NameFilter Names { get; } = names ?? new NameFilter();
+
+    /// <summary>Pourquoi ce Pokémon est caché aux autres joueurs (nom ou dresseur insultant), ou null. Le nom d'un œuf ne se voit pas.</summary>
+    public string? NameProblem(PKM pk) => Names.PokemonProblem(pk.IsEgg ? "" : pk.Nickname, pk.OriginalTrainerName);
+
     private const int French = (int)LanguageID.French;
     private readonly GameStrings _strings = GameInfo.GetStrings("fr");
 
@@ -214,6 +223,7 @@ public sealed partial class PokemonInfo
             MoveTags = moves,
             HeldItemImage = SaveBag.HeldItem(pk) is > 0 and var item ? ItemSpriteUrl(item) : null,
             Fingerprint = PokemonFingerprint.Of(pk),
+            NameProblem = NameProblem(pk),
         };
     }
 
@@ -256,6 +266,7 @@ public sealed partial class PokemonInfo
             Types = mon.Species == 0 ? [] : TypeTags(mon.Species, mon.Form),
             MoveTags = moves,
             HeldItemImage = mon.HeldItem > 0 ? ItemSpriteUrl(mon.HeldItem) : null,
+            NameProblem = Names.PokemonProblem(mon.Nickname ?? "", trainerName),
         };
     }
 

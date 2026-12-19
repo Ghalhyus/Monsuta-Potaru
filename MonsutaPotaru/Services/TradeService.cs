@@ -125,7 +125,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         var families = await FamiliesAsync(mine.Select(s => s.Id).Concat(theirs.Select(s => s.Id)));
         return [.. from m in mine
                    from t in theirs
-                   where CanTrade(families, m.Id, t.Id)
+                   where !m.NameHidden && !t.NameHidden && CanTrade(families, m.Id, t.Id)
                    orderby m.UpdatedAt descending, t.UpdatedAt descending
                    select new TradeSavePair(m, t)];
     }
@@ -150,7 +150,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     /// </summary>
     public async Task<List<PublicTradeSave>> PublicSavesAsync(string userId)
     {
-        var saves = (await storedSaves.ListAsync(userId)).Where(s => s.Generation > 0).ToList();
+        var saves = (await storedSaves.ListAsync(userId)).Where(s => s.Generation > 0 && !s.NameHidden).ToList();
         var families = await FamiliesAsync(saves.Select(s => s.Id));
         return [.. saves.Where(s => families.ContainsKey(s.Id)).Select(s => new PublicTradeSave(s, families[s.Id]))];
     }
@@ -188,7 +188,10 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     /// <summary>Deux sauvegardes lues, avec leur ligne en base.</summary>
     private sealed record SavePair(StoredSave FromSave, SaveFile From, StoredSave ToSave, SaveFile To);
 
-    /// <summary>Les deux sauvegardes lues, si elles existent, sont à ces comptes, différentes, et peuvent échanger ; null sinon.</summary>
+    /// <summary>
+    /// Les deux sauvegardes lues, si elles existent, sont à ces comptes, différentes, et peuvent échanger ; null sinon. Entre
+    /// deux joueurs, pas celle d'un dresseur au nom insultant.
+    /// </summary>
     private async Task<SavePair?> ReadPairAsync(string ownerId, int ownerSaveId, string receiverId, int receiverSaveId)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
@@ -197,7 +200,8 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (owner is null || receiver is null || owner.Id == receiver.Id
             || !StoredSaveService.TryRead(owner.Data, owner.FileName, out var from)
             || !StoredSaveService.TryRead(receiver.Data, receiver.FileName, out var to)
-            || !TradeFamily.Of(from).CanTradeWith(TradeFamily.Of(to)))
+            || !TradeFamily.Of(from).CanTradeWith(TradeFamily.Of(to))
+            || (ownerId != receiverId && (info.Names.IsBlocked(owner.TrainerName) || info.Names.IsBlocked(receiver.TrainerName))))
             return null;
         return new(owner, from, receiver, to);
     }
@@ -205,12 +209,13 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     /// <summary>
     /// Pokémon de la sauvegarde de <paramref name="ownerId"/> que celle de <paramref name="receiverId"/> peut recevoir
     /// (équipe puis boîtes ; ni cases verrouillées, ni Pokémon que l'autre jeu ne connaît pas : espèce, forme, objet,
-    /// capacité, attaques ; pas d'œuf vers la 1re génération). Vide si l'une des deux n'existe plus.
+    /// capacité, attaques ; pas d'œuf vers la 1re génération ; entre deux joueurs, pas ceux au nom insultant). Vide si l'une
+    /// des deux n'existe plus.
     /// </summary>
     public async Task<List<TradeCandidate>> CandidatesAsync(string ownerId, int ownerSaveId, string receiverId, int receiverSaveId)
     {
         var pair = await ReadPairAsync(ownerId, ownerSaveId, receiverId, receiverSaveId);
-        return pair is null ? [] : Candidates(pair.From, pair.To, (_, _) => null);
+        return pair is null ? [] : Candidates(pair.From, pair.To, (_, _) => null, betweenPlayers: ownerId != receiverId);
     }
 
     /// <summary>
@@ -222,6 +227,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     {
         var pair = await ReadPairAsync(ownerId, ownerSaveId, receiverId, receiverSaveId);
         return pair is not null && Get(pair.From, candidate.Slot) is { Species: > 0 } pk && FingerprintOf(pk) == candidate.Fingerprint
+            && (ownerId == receiverId || info.NameProblem(pk) is null)
             ? info.Describe(pk)
             : null;
     }
@@ -249,7 +255,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     /// <summary>« Noire — Ghal », comme <see cref="StoredSaveInfo.Label"/>.</summary>
     private static string Label(StoredSave save) => $"{save.GameName} — {save.TrainerName}";
 
-    private List<TradeCandidate> Candidates(SaveFile from, SaveFile to, Func<TradeSlot, PKM, string?> problem)
+    private List<TradeCandidate> Candidates(SaveFile from, SaveFile to, Func<TradeSlot, PKM, string?> problem, bool betweenPlayers = false)
     {
         var candidates = new List<TradeCandidate>();
         foreach (var (slot, pk) in Pokemon(from))
@@ -257,6 +263,8 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
             if (ConvertFor(pk, to) is null)
                 continue;
             var view = info.Describe(pk);
+            if (betweenPlayers && view.NameProblem is not null)
+                continue;
             var location = slot.InParty ? $"Équipe {slot.Slot + 1}" : $"Boîte {slot.Box + 1}, case {slot.Slot + 1}";
             candidates.Add(new TradeCandidate(slot, FingerprintOf(pk), pk.Species, view.Nickname,
                 pk.IsEgg ? "" : view.SpeciesName, pk.IsEgg ? 0 : pk.CurrentLevel, pk.IsEgg, pk.IsShiny && !pk.IsEgg,
@@ -426,6 +434,8 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (pkA is not { Species: > 0 } || FingerprintOf(pkA) != first.Gives.Fingerprint
             || pkB is not { Species: > 0 } || FingerprintOf(pkB) != second.Gives.Fingerprint)
             return (null, TradeOutcome.Failed("Une des sauvegardes a changé depuis le choix (mise à jour, autre échange) : choisis de nouveau."));
+        if (first.UserId != second.UserId && (info.NameProblem(pkA) ?? info.NameProblem(pkB)) is not null)
+            return (null, TradeOutcome.Failed("Le nom d'un des deux Pokémon, ou de son dresseur, n'est pas permis en multijoueurs : choisis-en un autre."));
         if (!LeavesAPokemon(savA, first.Gives.Slot, pkB.IsEgg) || !LeavesAPokemon(savB, second.Gives.Slot, pkA.IsEgg))
             return (null, TradeOutcome.Failed("Une équipe garderait seulement des œufs : choisis un autre Pokémon."));
 
