@@ -40,7 +40,7 @@ h1:focus {
 .page-header-aside { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .block { margin-bottom: 1.5rem; }
 /* Bouton du son (Shared/SoundControl.razor) : le haut-parleur (coupe ou remet le son), le curseur du volume, le
-   pourcentage. À côté du titre (PageHeader Sound), dans le panneau du cache-cache, sous l'animation d'échange. */
+   pourcentage. Après les boutons d'action ou à côté du titre (PageHeader Sound), dans le panneau du cache-cache, sous l'animation d'échange. */
 .sound-control { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; align-self: center; font-size: 1rem; font-weight: normal; }
 .sound-control-button { display: inline-flex; align-items: center; padding: .15rem .35rem; line-height: 1; }
 .sound-control-range { width: 6.5rem; }
@@ -1008,8 +1008,11 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 .trade-show-sound .sound-control-value { color: #f8f9fa; }
 
 /* ---------- GTS (Multijoueurs) : offres, boîte de réception, critères ---------- */
-.gts-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .75rem; }
-.gts-wanted-sprite { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+.gts-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: .75rem; }
+/* Images de 96 px avec une large marge transparente : 128 et 64 px en font 2 fois et 1 fois la taille à 150 % (pixels nets). */
+.gts-candidates .trade-candidate img { width: 128px; height: 128px; }
+/* Pokémon déposé et Pokémon demandés : même taille. « flex: none » : un nom long passe à la ligne sans rétrécir l'image. */
+.gts-pokemon-sprite { flex: none; width: 64px; height: 64px; object-fit: contain; image-rendering: pixelated; }
 .gts-chosen { max-width: 36rem; }
 .gts-form { display: flex; flex-direction: column; gap: .75rem; }
 .gts-fields { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem 1.25rem; }

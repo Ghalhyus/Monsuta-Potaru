@@ -83,8 +83,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Mise en li
   suit le curseur ; un cri n'est même pas lancé à 0). Ancienne clé `echange-son` (« off ») de l'animation d'échange :
   lue comme « coupé » par un visiteur, reprise une fois dans le compte d'un joueur (`takeOldTradeMuted`, qui la retire).
 - `Shared/SoundControl.razor` : haut-parleur (coupe / remet ; remis à 0 %, il repart à 50 %), curseur (`input` : appliqué
-  tout de suite ; `change` : enregistré), pourcentage ou « Coupé ». Placé par `PageHeader Sound="true"` (Parc, le sien et
-  celui d'un autre joueur ; Combat ; Cache-cache), dans le panneau du cache-cache pendant la partie (pas d'en-tête), et
+  tout de suite ; `change` : enregistré), pourcentage ou « Coupé ». Placé par `PageHeader Sound="true"` : après
+  les boutons d'action si la page en a (Parc, le sien et celui d'un autre joueur ; demandé le 2026-12-19), sinon à côté du
+  titre (Combat, Cache-cache) ; dans le panneau du cache-cache pendant la partie (pas d'en-tête), et
   sous l'animation d'échange quand une musique est là (`TradeAnimation.HasSound`).
 - « Préférences » : bloc « Son » (dernier), curseur `name="volume"` (le pourcentage suit par `app.js`, `data-pourcent`),
   case `son-coupe`. Pas de lien depuis le bouton.
@@ -115,7 +116,7 @@ jamais chromatique. Détails : `docs/claude/images.md`.
 nom que l'image (`25.ogg`, `6-mega-x.ogg`), cri de la forme montrée sinon de l'espèce, aucun pour un œuf
 (`Services/PokemonCries.cs`) ; joués par `wwwroot/js/cris.js` au clic sur un Pokémon du parc, en combat (envoi, K.O.,
 même cri à vitesse normale) et au cache-cache (cible trouvée). **Réglage du son** : volume (0 à 100 %, 50 par défaut)
-et son coupé, un seul pour tout le site, gardé dans le compte (visiteur : son navigateur) ; bouton du son à côté du titre
+et son coupé, un seul pour tout le site, gardé dans le compte (visiteur : son navigateur) ; bouton du son dans l'en-tête
 des pages qui en jouent, et partie « Son » de « Préférences » (`Shared/SoundControl.razor`, `wwwroot/js/son.js`).
 
 ## Images des objets : règles en bref

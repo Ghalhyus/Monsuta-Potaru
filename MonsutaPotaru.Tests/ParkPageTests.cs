@@ -36,7 +36,7 @@ public sealed class ParkPageTests : PageTestContext
         var ids = AddToBank("sacha", 25, 1, 4, 7);
         var cut = Render<Park>();
         cut.WaitForText("Le parc est vide.");
-        Assert.NotNull(cut.Find(".page-header .sound-control")); // les cris : le bouton du son à côté du titre
+        Assert.Equal("page-header-actions", Assert.Single(cut.FindAll(".sound-control")).ParentElement!.ClassName); // les cris : le bouton du son après les boutons
         // Le parc démarre dans le navigateur avec la carte de la Forêt, sans agrandissement ; le propriétaire déplace ses Pokémon
         cut.WaitForAssertion(() => Assert.Equal([("parc-1", 1, true)], Starts()));
         Assert.Empty(ShownInThePark());

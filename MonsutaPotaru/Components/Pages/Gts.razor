@@ -230,9 +230,11 @@
                 {
                     <PokemonPickerBar View="pick" @bind-Condensed="condensed" Changed="StateHasChanged" Origins="Origins"
                                       Abilities="PokemonSearch.Abilities(candidates, c => c.Traits)" />
-                    <PokemonPickerGrid TItem="GtsCandidate" Items="candidates" View="pick" Traits="c => c.Traits" Arrival="c => c.Arrival"
-                                       OriginOf="OriginOf" Describe="Picker" IsSelected="c => given == c"
-                                       OnChoose="c => given = c" Disabled="busy" Condensed="condensed" LoadCard="CardOf" />
+                    <div class="gts-candidates">
+                        <PokemonPickerGrid TItem="GtsCandidate" Items="candidates" View="pick" Traits="c => c.Traits" Arrival="c => c.Arrival"
+                                           OriginOf="OriginOf" Describe="Picker" IsSelected="c => given == c"
+                                           OnChoose="c => given = c" Disabled="busy" Condensed="condensed" LoadCard="CardOf" />
+                    </div>
                 }
             </ChildContent>
         </Block>
@@ -651,7 +653,7 @@
     private static RenderFragment Pokemon(GtsPokemonView pokemon) => __builder =>
     {
         <div class="d-flex align-items-center gap-2">
-            <img src="@pokemon.SpriteUrl" alt="" width="56" height="56" class="trade-pokemon-sprite" data-remplacement="images/pokemon/inconnu.png" />
+            <img src="@pokemon.SpriteUrl" alt="" width="64" height="64" class="gts-pokemon-sprite" data-remplacement="images/pokemon/inconnu.png" />
             <div>
                 <strong>@pokemon.Name@(pokemon.IsShiny ? " ✨" : "")</strong>
                 @if (pokemon.Name != pokemon.SpeciesName)
@@ -713,7 +715,7 @@
             {
                 <span class="text-muted">ou</span>
             }
-            <img src="@wish.SpriteUrl" alt="" width="32" height="32" class="gts-wanted-sprite" data-remplacement="images/pokemon/inconnu.png" />
+            <img src="@wish.SpriteUrl" alt="" width="64" height="64" class="gts-pokemon-sprite" data-remplacement="images/pokemon/inconnu.png" />
             <strong>@wish.Text</strong>
         </div>
     };

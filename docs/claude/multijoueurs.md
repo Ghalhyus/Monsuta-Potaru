@@ -271,6 +271,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
   par un autre joueur, expiration, annulation, récupération). La page GTS s'y abonne aussi (boîte et offres relues).
 - Suppression d'une sauvegarde : `GtsService.EndOffersOfSaveAsync` dans la transaction de `StoredSaveService.RemoveAsync`
   (avant la suppression : la clé étrangère `StoredSaveId` est en `SetNull`). « Mes sauvegardes » annonce les offres retirées.
+- Taille des images (agrandies le 2026-12-19, trop petites avant) : 64 px pour le Pokémon déposé comme pour les
+  demandes (`.gts-pokemon-sprite`, même taille : choix de l'utilisateur), 128 px dans la grille « Choisis le Pokémon que tu
+  donnes » (`.gts-candidates`) : 1 fois et 2 fois l'image de 96 px à 150 %, donc des pixels nets. Les échanges gardent 56 px (`.trade-pokemon-sprite`).
 - Tests : `GtsServiceTests` (service ; plusieurs demandes : `Deposit_UpToThreeWishes_NeverTwiceTheSame`,
   `Accept_APokemonForAnyOfTheWishes`), `GtsPageTests` (page, deux joueurs avec `RenderAs`, boîte mise à jour en direct ;
   `Deposit_SeveralWishes_AddedRemoved_AndShownWithOr`), `MigrationsTests.GtsWishes_TheWantedPokemonBecomesTheFirstWish`.
