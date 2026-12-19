@@ -97,6 +97,8 @@ public sealed class InternalTradePageTests : PageTestContext
         Assert.Equal(120, (await Read(sacha)).GetBoxSlotAtIndex(0, 0).Species);
         Assert.Equal(65, (await Read(regis)).GetPartySlotAtIndex(0).Species);
 
+        // « Nouvel échange » d'abord, « Mes sauvegardes » juste après
+        Assert.Equal("Nouvel échange", cut.Find("a.btn[href='sauvegardes']").PreviousElementSibling?.TextContent.Trim());
         // Nouvel échange : retour aux sauvegardes, toujours choisies ; elles sont maintenant à télécharger.
         await cut.Click("Nouvel échange");
         cut.WaitForText("1. Choisis les deux sauvegardes");

@@ -148,8 +148,8 @@
                     @RematchOffer(s)
                     <div class="d-flex flex-wrap gap-2">
                         @RematchButton(s)
-                        <a class="btn @(CanRematch(s) ? "btn-outline-primary" : "btn-primary")" href="sauvegardes">Mes sauvegardes</a>
-                        <button type="button" class="btn btn-outline-secondary" @onclick="NewTrade">Nouvel échange</button>
+                        <button type="button" class="btn @(CanRematch(s) ? "btn-outline-primary" : "btn-primary")" @onclick="NewTrade">Nouvel échange</button>
+                        <a class="btn btn-outline-secondary" href="sauvegardes">Mes sauvegardes</a>
                     </div>
                     break;
 
@@ -158,8 +158,8 @@
                     @RematchOffer(s)
                     <div class="d-flex flex-wrap gap-2">
                         @RematchButton(s)
-                        <a class="btn @(CanRematch(s) ? "btn-outline-primary" : "btn-primary")" href="">Retour à l'accueil</a>
-                        <button type="button" class="btn btn-outline-secondary" @onclick="NewTrade">Nouvel échange</button>
+                        <button type="button" class="btn @(CanRematch(s) ? "btn-outline-primary" : "btn-primary")" @onclick="NewTrade">Nouvel échange</button>
+                        <a class="btn btn-outline-secondary" href="">Retour à l'accueil</a>
                     </div>
                     break;
             }

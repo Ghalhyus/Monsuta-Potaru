@@ -79,6 +79,8 @@ public sealed class TradesPageTests : PageTestContext
         sacha.Render();
         Assert.Empty(sacha.FindAll(".trade-show"));
         Assert.Single(ondine.FindAll(".trade-show"));
+        // « Nouvel échange » d'abord, « Mes sauvegardes » juste après
+        Assert.Equal("Nouvel échange", sacha.Find("a.btn[href='sauvegardes']").PreviousElementSibling?.TextContent.Trim());
         await sacha.Click("Nouvel échange");
         sacha.WaitForText("Nouvel échange");
     }
@@ -209,6 +211,9 @@ public sealed class TradesPageTests : PageTestContext
         var (sacha, ondine) = await Requested();
         await ondine.Click("Refuser");
         sacha.WaitForText("Retour à l'accueil");
+        // « Nouvel échange » d'abord, comme aux échecs et au cache-cache
+        var labels = sacha.FindAll(".btn").Select(b => b.TextContent.Trim()).ToList();
+        Assert.Equal(labels.IndexOf("Nouvel échange") + 1, labels.IndexOf("Retour à l'accueil"));
         await sacha.Click("Nouvel échange");
 
         await sacha.Find("select.trade-friend").ChangeAsync(new() { Value = "ondine" });
