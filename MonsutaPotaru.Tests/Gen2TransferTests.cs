@@ -198,8 +198,8 @@ public sealed class Gen2TransferTests
         {
             Assert.True(GenerationTransfer.CanTransfer(source, target));
             Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
-            // Le retour existe depuis la 3G (2026-12-18), pas encore depuis les suivantes : « sans retour ».
-            Assert.Equal(target.Generation == 3, GenerationTransfer.CanTransfer(target, source));
+            // Le retour existe depuis la 3G (2026-12-18) et la 4G (2026-12-19), pas encore depuis les suivantes : « sans retour ».
+            Assert.Equal(target.Generation is 3 or 4, GenerationTransfer.CanTransfer(target, source));
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV9ZA())); // Légendes Z-A, exclu comme depuis les autres générations
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // choix de l'utilisateur : ni Pokémon Box,

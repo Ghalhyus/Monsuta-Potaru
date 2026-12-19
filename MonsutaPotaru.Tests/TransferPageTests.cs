@@ -597,8 +597,8 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains($"2G → {generation}G", cut.Find(".pending-item").InnerHtml);
         await cut.Click("Valider");
         var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        // Le retour existe depuis la 3G (3G → 2G, 2026-12-18), pas encore depuis les suivantes.
-        Assert.Equal(generation != 3, dialog.Contains("il ne pourra plus revenir dans un jeu de 2G", StringComparison.Ordinal));
+        // Le retour existe depuis la 3G (2026-12-18) et la 4G (2026-12-19), pas encore depuis les suivantes.
+        Assert.Equal(generation > 4, dialog.Contains("il ne pourra plus revenir dans un jeu de 2G", StringComparison.Ordinal));
         Assert.Contains($"Transfert impossible dans le vrai jeu : {reason}.", dialog);
         var nature = new PokemonInfo().NatureName((byte)(moving.EXP % 25));
         Assert.Contains($"Nature {nature}, talent ", dialog);

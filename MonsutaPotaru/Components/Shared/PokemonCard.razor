@@ -89,10 +89,10 @@
     /// <summary>Le jeu d'origine retenu par le site s'il y en a un pour ce Pokémon, sinon celui qu'il note lui-même.</summary>
     private string OriginGame => (Remembered ? remembered.Game : null) ?? Pokemon.OriginGame;
 
-    /// <summary>La nature que le Pokémon retrouvera en 3G s'il en vient, sinon la sienne (en 1G et 2G : celle de son transfert).</summary>
+    /// <summary>La nature que le Pokémon retrouvera s'il vient de la 3G ou de la 4G, sinon la sienne (en 1G et 2G : celle de son transfert).</summary>
     private string Nature => (Remembered ? remembered.Gen3?.Nature : null) ?? Pokemon.Nature;
 
-    /// <summary>Le talent que le Pokémon retrouvera en 3G s'il en vient, sinon le sien.</summary>
+    /// <summary>En 1G et 2G, le talent que le Pokémon a dans son jeu d'origine s'il vient de la 3G ou de la 4G ; sinon le sien.</summary>
     private string Ability => (Remembered ? remembered.Gen3?.Ability : null) ?? Pokemon.Ability;
 
     protected override async Task OnParametersSetAsync()

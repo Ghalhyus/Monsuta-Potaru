@@ -8,7 +8,7 @@ namespace MonsutaPotaru.Services;
 /// Souvenirs des Pokémon qui passent entre la 3G et la 4G ou après (<see cref="TransferMemory"/>, choix de l'utilisateur,
 /// 2026-12-19) :
 /// <list type="bullet">
-/// <item><b>de la 4G</b>, descendu en 3G : le Pokémon entier (lieu et date de capture, rubans de Sinnoh, Ball, talent, forme de
+/// <item><b>de la 4G</b>, descendu en 3G ou plus bas : le Pokémon entier (lieu et date de capture, rubans de Sinnoh, Ball, talent, forme de
 /// Deoxys, PID de Zarbi), qu'il redevient en repartant vers la 4G ou plus loin (<see cref="RestoreGen4"/>), même après un
 /// passage en 2G ou en 1G ;</item>
 /// <item><b>de la 3G</b>, monté en 4G ou plus loin : son lieu et son niveau de capture, rendus en revenant en 3G
@@ -25,7 +25,7 @@ public static class TransferMemories
     /// </summary>
     public static (string Fingerprint, int Generation)? KeyFor(PKM pk, Gen3Memory? gen3, SaveFile to) => pk switch
     {
-        PK4 when to.Generation == 3 => (PokemonFingerprint.Of(pk), 3),
+        PK4 when to.Generation <= 3 => (PokemonFingerprint.Of(pk), 3),
         PK3 when to.Generation >= 4 => (PokemonFingerprint.Of(pk), 4),
         GBPKM when to.Generation >= 4 && gen3 is not null => (Gen3Fingerprint(gen3), 4),
         _ => null,
@@ -101,16 +101,30 @@ public static class TransferMemories
     {
         foreach (var (source, arrived) in moves)
         {
-            if (source is PK4 && arrived is PK3)
+            if (source is PK4 pk4 && arrived.Format <= 3)
             {
-                await DeleteAsync(db, PokemonFingerprint.Of(source), 3);
-                await WriteAsync(db, source, arrived, now);
+                await DescendAsync(db, pk4, arrived, now);
             }
             else if (arrived.Format >= 4 && await Gen3Of(db, source) is { } gen3)
             {
                 await ClimbAsync(db, gen3, arrived, now);
             }
         }
+    }
+
+    /// <summary>
+    /// Un Pokémon de la 4G descendu : il laisse son souvenir sous l'empreinte qu'il a en 3G, et celui de la 3G a servi. Plus
+    /// bas que la 3G, le Pokémon de la 3G par lequel il est passé (<see cref="Gen4Transfer.Stage"/>) est retenu aussi, comme
+    /// s'il s'y était arrêté : les deux souvenirs s'enchaînent au retour.
+    /// </summary>
+    private static async Task DescendAsync(ApplicationDbContext db, PK4 source, PKM arrived, DateTime now)
+    {
+        var fingerprint = PokemonFingerprint.Of(source);
+        var gen3 = arrived as PK3 ?? Gen4Transfer.Stage(source, await FindAsync(db, (fingerprint, 3)));
+        await DeleteAsync(db, fingerprint, 3);
+        await WriteAsync(db, source, gen3, now);
+        if (arrived is GBPKM)
+            await Gen3Memories.WriteAsync(db, gen3, arrived, now);
     }
 
     /// <summary>

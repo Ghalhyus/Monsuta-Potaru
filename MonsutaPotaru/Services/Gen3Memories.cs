@@ -23,6 +23,12 @@ public static class Gen3Memories
     };
 
     /// <summary>
+    /// Descendu de la 4G sans s'arrêter en 3G (<see cref="Gen4Transfer.Stage"/>) : ce Pokémon de la 3G n'a jamais été dans un
+    /// jeu, il n'a pas de jeu d'origine.
+    /// </summary>
+    public static bool NeverInGen3(Gen3Memory memory) => new PK3(memory.Data.ToArray()).Version == GameVersion.Any;
+
+    /// <summary>
     /// Le Pokémon de la 3G que redevient ce Pokémon de la 2G (<paramref name="current"/>) : celui du souvenir, avec ce qu'il a
     /// gagné en 2G (espèce s'il a évolué, expérience, attaques et PP Plus, bonheur, Pokérus, et son surnom s'il a été
     /// renommé). L'objet tenu est posé ensuite (<see cref="GenerationTransfer.Complete"/>).
@@ -74,16 +80,27 @@ public static class Gen3Memories
         pk.PokerusDays = gen3.PokerusDays;
     }
 
-    /// <summary>Nature et talent (index PKHeX) du Pokémon de la 3G gardé dans ce souvenir : ceux qu'il retrouvera.</summary>
-    public static (byte Nature, int Ability) Traits(Gen3Memory memory)
+    /// <summary>
+    /// Nature et talent (index PKHeX) à montrer pour les Pokémon de la Game Boy qui ont ces souvenirs, par empreinte : la
+    /// nature qu'ils retrouveront, et le talent de leur jeu d'origine (choix de l'utilisateur, 2026-12-19) : celui de la 4G
+    /// pour un Pokémon né en 4G (Roucool : Pieds Confus, que la 3G n'a pas), sinon celui de la 3G.
+    /// </summary>
+    public static async Task<Dictionary<string, (byte Nature, int Ability)>> TraitsAsync(ApplicationDbContext db, IReadOnlyCollection<Gen3Memory> memories)
     {
-        var gen3 = new PK3(memory.Data.ToArray());
-        return ((byte)gen3.Nature, gen3.Ability);
+        var gen3 = memories.ToDictionary(m => m.Fingerprint, m => new PK3(m.Data.ToArray()));
+        var inGen3 = gen3.Values.Select(PokemonFingerprint.Of).ToList();
+        var gen4 = (await db.TransferMemories.AsNoTracking().Where(m => m.Generation == 4 && inGen3.Contains(m.Fingerprint)).ToListAsync())
+            .ToDictionary(m => m.Fingerprint, m => new PK4(m.Data.ToArray()));
+        return gen3.ToDictionary(p => p.Key, p =>
+        {
+            var born = gen4.TryGetValue(PokemonFingerprint.Of(p.Value), out var pk4) && pk4.Gen4 ? pk4.Ability : p.Value.Ability;
+            return ((byte)p.Value.Nature, born);
+        });
     }
 
     /// <summary>
     /// Nature et talent des filtres de « Ma collection » (<see cref="PokemonTraits.Fill"/>) pour les Pokémon de la 1G ou de
-    /// la 2G qui ont un souvenir de la 3G : ceux qu'ils retrouveront, pas la nature qu'un transfert sans souvenir tirerait
+    /// la 2G qui ont un souvenir de la 3G (<see cref="TraitsAsync"/>), pas la nature qu'un transfert sans souvenir tirerait
     /// de leur expérience (bug signalé le 2026-12-18). Sur des lignes pas encore enregistrées, avant <c>SaveChanges</c>.
     /// </summary>
     public static async Task ApplyTraitsAsync(ApplicationDbContext db, IReadOnlyCollection<BankPokemon> entries)
@@ -92,24 +109,23 @@ public static class Gen3Memories
             .Where(f => f.StartsWith(PokemonFingerprint.GameBoyPrefix, StringComparison.Ordinal)).Distinct().ToList();
         if (fingerprints.Count == 0)
             return;
-        var memories = await db.Gen3Memories.AsNoTracking().Where(m => fingerprints.Contains(m.Fingerprint)).ToDictionaryAsync(m => m.Fingerprint);
+        var traits = await TraitsAsync(db, await db.Gen3Memories.AsNoTracking().Where(m => fingerprints.Contains(m.Fingerprint)).ToListAsync());
         foreach (var entry in entries)
         {
-            if (entry.Fingerprint is { } fingerprint && memories.TryGetValue(fingerprint, out var memory))
-                (entry.Nature, entry.Ability) = Traits(memory);
+            if (entry.Fingerprint is { } fingerprint && traits.TryGetValue(fingerprint, out var shown))
+                (entry.Nature, entry.Ability) = shown;
         }
     }
 
     /// <summary>
-    /// Corrige au démarrage la nature et le talent des Pokémon enregistrés avant <see cref="ApplyTraitsAsync"/> qui ont un
-    /// souvenir de la 3G (rien à faire ensuite).
+    /// Corrige au démarrage la nature et le talent des Pokémon enregistrés avant <see cref="ApplyTraitsAsync"/> (ou avant le
+    /// talent du jeu d'origine) qui ont un souvenir de la 3G (rien à faire ensuite).
     /// </summary>
     public static async Task FillTraitsAsync(ApplicationDbContext db)
     {
-        foreach (var memory in await db.Gen3Memories.AsNoTracking().ToListAsync())
+        foreach (var (fingerprint, (nature, ability)) in await TraitsAsync(db, await db.Gen3Memories.AsNoTracking().ToListAsync()))
         {
-            var (nature, ability) = Traits(memory);
-            await db.BankPokemon.Where(p => p.Fingerprint == memory.Fingerprint && (p.Nature != nature || p.Ability != ability))
+            await db.BankPokemon.Where(p => p.Fingerprint == fingerprint && (p.Nature != nature || p.Ability != ability))
                 .ExecuteUpdateAsync(u => u.SetProperty(p => p.Nature, nature).SetProperty(p => p.Ability, ability));
         }
     }
@@ -132,11 +148,7 @@ public static class Gen3Memories
         {
             if (source is PK3 pk3 && arrived is GBPKM)
             {
-                var m = Of(pk3, arrived);
-                await db.Database.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO Gen3Memories (Fingerprint, Data, Nickname, RecordedAt) VALUES ({m.Fingerprint}, {m.Data}, {m.Nickname}, {now})
-                    ON CONFLICT (Fingerprint) DO UPDATE SET Data = excluded.Data, Nickname = excluded.Nickname, RecordedAt = excluded.RecordedAt
-                    """);
+                await WriteAsync(db, pk3, arrived, now);
             }
             else if (source is GBPKM && arrived.Format >= 3)
             {
@@ -144,6 +156,16 @@ public static class Gen3Memories
                 await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM Gen3Memories WHERE Fingerprint = {fingerprint}");
             }
         }
+    }
+
+    /// <summary>Écrit le souvenir de ce Pokémon de la 3G arrivé en 2G ou en 1G (remplace l'ancien).</summary>
+    internal static async Task WriteAsync(ApplicationDbContext db, PK3 source, PKM arrived, DateTime now)
+    {
+        var m = Of(source, arrived);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO Gen3Memories (Fingerprint, Data, Nickname, RecordedAt) VALUES ({m.Fingerprint}, {m.Data}, {m.Nickname}, {now})
+            ON CONFLICT (Fingerprint) DO UPDATE SET Data = excluded.Data, Nickname = excluded.Nickname, RecordedAt = excluded.RecordedAt
+            """);
     }
 
     /// <summary>

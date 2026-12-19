@@ -31,7 +31,7 @@ public sealed class Gen4ToGen3TransferTests
     /// Roucool de Perle, niveau 30, de SACHA, Pieds Confus (ajouté en 4G), Sombre Ball, Ruban de Sinnoh, bonheur 180, Pokérus,
     /// Charge (2 PP Plus) et Atterrissage (355, la première attaque de la 4G).
     /// </summary>
-    private static PK4 Pokemon(ushort species = Pidgey, uint pid = 0x12345679)
+    internal static PK4 Pokemon(ushort species = Pidgey, uint pid = 0x12345679)
     {
         var pk = new PK4
         {
@@ -62,6 +62,7 @@ public sealed class Gen4ToGen3TransferTests
         pk.IV_HP = 20; pk.IV_ATK = 31; pk.IV_DEF = 9; pk.IV_SPE = 17; pk.IV_SPA = 25; pk.IV_SPD = 3;
         pk.EV_ATK = 100; pk.EV_SPD = 60;
         pk.CurrentLevel = 30;
+        pk.Gender = EntityGender.GetFromPIDAndRatio(pid, pk.PersonalInfo.Gender); // noté à part en 4G, lu dans le PID en 3G
         pk.Nickname = SpeciesName.GetSpeciesNameGeneration(species, pk.Language, 4);
         pk.Ability = species == Pidgey ? TangledFeet : pk.PersonalInfo.Ability1;
         pk.HealPP();
@@ -77,7 +78,7 @@ public sealed class Gen4ToGen3TransferTests
     }
 
     /// <summary>Le souvenir que le site écrit quand <paramref name="source"/> devient <paramref name="arrived"/>.</summary>
-    private static TransferMemory MemoryOf(PKM source, PKM arrived) => new()
+    internal static TransferMemory MemoryOf(PKM source, PKM arrived) => new()
     {
         Fingerprint = PokemonFingerprint.Of(arrived), Generation = source.Format, Data = BankService.StoredData(source), Nickname = arrived.Nickname,
     };
@@ -302,7 +303,7 @@ public sealed class Gen4ToGen3TransferTests
     // ---------- Validé dans « Transfert » ----------
 
     /// <summary>Ouvre une sauvegarde stockée de sacha avec une autre en cible, y envoie ce Pokémon et valide.</summary>
-    private static async Task<(PKM Arrived, PendingTransfer Transfer)> Send(TestDatabase db, string from, string to, string fingerprint)
+    internal static async Task<(PKM Arrived, PendingTransfer Transfer)> Send(TestDatabase db, string from, string to, string fingerprint)
     {
         var session = new SaveSession();
         Assert.Null(await db.Bank().OpenAsync("sacha", db.StoredSaveId("sacha", from), session));
@@ -318,7 +319,7 @@ public sealed class Gen4ToGen3TransferTests
         return (arrived, transfer);
     }
 
-    private static async Task<TestDatabase> Stored(SaveFile pearl, SaveFile fireRed)
+    internal static async Task<TestDatabase> Stored(SaveFile pearl, SaveFile fireRed)
     {
         var db = new TestDatabase("sacha");
         foreach (var (file, save) in new[] { ("perle.sav", pearl), ("rouge-feu.sav", fireRed), ("argent.sav", SwitchSaves.Old("argent.sav")), ("noir.sav", SwitchSaves.Old("noir.sav")) })
@@ -326,7 +327,7 @@ public sealed class Gen4ToGen3TransferTests
         return db;
     }
 
-    private static async Task<List<int>> Generations(TestDatabase db)
+    internal static async Task<List<int>> Generations(TestDatabase db)
     {
         await using var context = db.NewContext();
         return await context.TransferMemories.Select(m => m.Generation).Order().ToListAsync();
@@ -382,7 +383,7 @@ public sealed class Gen4ToGen3TransferTests
     // ---------- Même règle ailleurs ----------
 
     /// <summary>Sort ce Pokémon du stockage interne vers la première case libre de cette sauvegarde.</summary>
-    private static async Task WithdrawFromStorage(TestDatabase db, PKM pk, string file)
+    internal static async Task WithdrawFromStorage(TestDatabase db, PKM pk, string file)
     {
         await using var context = db.NewContext();
         var entry = BankService.CreateEntry(new PokemonInfo(), pk, "sacha", DateTime.UtcNow);
@@ -395,7 +396,7 @@ public sealed class Gen4ToGen3TransferTests
     }
 
     /// <summary>Récupère ce Pokémon de la boîte de réception de la GTS dans cette sauvegarde.</summary>
-    private static async Task RetrieveFromGts(TestDatabase db, PKM pk, string file)
+    internal static async Task RetrieveFromGts(TestDatabase db, PKM pk, string file)
     {
         await using var context = db.NewContext();
         var row = new GtsPokemon

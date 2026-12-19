@@ -29,11 +29,23 @@ public static class Gen4Transfer
     private const byte LastGen3Ball = (byte)Ball.Premier;
 
     /// <summary>
-    /// Le Pokémon au format de la 3G, ou null (<paramref name="result"/>) : œuf (NoTransferRoute), Pichu Troizépi
+    /// Le Pokémon au format de la 3G (aussi l'étape vers la 2G : <paramref name="to"/> de la 2G, sans jeu d'origine, voir
+    /// <see cref="Stage"/>), ou null (<paramref name="result"/>) : œuf (NoTransferRoute), Pichu Troizépi
     /// (IncompatibleForm), Pokémon coréen, aucun jeu de la 3G ne l'étant (IncompatibleLanguageGB). L'espèce est vérifiée avant
     /// (<see cref="SaveSession"/>). <paramref name="kept"/> : son souvenir de la 3G, s'il en est monté (null : aucun).
     /// </summary>
-    public static PK3? Convert(PK4 pk, SaveFile to, TransferMemory? kept, out EntityConverterResult result)
+    public static PK3? Convert(PK4 pk, SaveFile to, TransferMemory? kept, out EntityConverterResult result) =>
+        Convert(pk, to.Generation == 3 ? PokemonOrigins.ArrivalGame(to) : GameVersion.Any, kept, out result);
+
+    /// <summary>
+    /// Le Pokémon de la 3G par lequel passe un Pokémon de la 4G qui descend plus bas, toujours le même pour un Pokémon
+    /// (<see cref="TransferMemories"/> le retient). Né en 4G, il n'a pas de jeu d'origine (Any) : il n'est arrivé dans aucun
+    /// jeu de la 3G (<see cref="Gen3Memories.NeverInGen3"/>).
+    /// </summary>
+    public static PK3 Stage(PK4 pk, TransferMemory? kept) => Convert(pk, GameVersion.Any, kept, out var result)
+        ?? throw new InvalidOperationException($"Étape 4G → 3G impossible ({result}).");
+
+    private static PK3? Convert(PK4 pk, GameVersion arrival, TransferMemory? kept, out EntityConverterResult result)
     {
         result = pk switch
         {
@@ -57,7 +69,7 @@ public static class Gen4Transfer
             OriginalTrainerFriendship = pk.OriginalTrainerFriendship,
             PokerusStrain = pk.PokerusStrain,
             PokerusDays = pk.PokerusDays,
-            Version = pk.Gen3 ? pk.Version : PokemonOrigins.ArrivalGame(to),
+            Version = pk.Gen3 ? pk.Version : arrival,
             Ball = pk.Ball is > 0 and <= LastGen3Ball ? pk.Ball : (byte)Ball.Poke,
             MetLocation = InGameTrade,
             MetLevel = pk.CurrentLevel,
