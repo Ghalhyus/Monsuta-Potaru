@@ -436,6 +436,7 @@ public sealed class BankService(
         session.Origins = await PokemonOrigins.OfOwnerAsync(db, ownerId); // vrai jeu des Pokémon de 1G et 2G, noté dès la 7G
         session.Memories = await Gen2Memories.OfOwnerAsync(db, ownerId); // souvenirs de la 2G, rendus en quittant la 1G
         session.MemoriesOfGen3 = await Gen3Memories.OfOwnerAsync(db, ownerId); // souvenirs de la 3G, rendus en allant en 3G
+        session.KeptMemories = await TransferMemories.OfOwnerAsync(db, ownerId, session.MemoriesOfGen3.Values); // entre la 3G et la 4G ou après
         return null;
     }
 
@@ -571,11 +572,12 @@ public sealed class BankService(
         if (session is { GameBoyOrigin: { } game, Target: { } target })
             await PokemonOrigins.RecordAsync(db, game, target.Transfers.Select(t => t.Original), now);
         await PokemonOrigins.RecordArrivalsAsync(db, arrivals.Select(a => (a.SourceFingerprint, a.Arrived)), now);
-        // Souvenirs de la 2G et de la 3G : laissés en arrivant en 1G ou en 2G, rendus (supprimés) en repartant ; jeu d'un
-        // Pokémon de la 3G arrivé en 2G.
+        // Souvenirs : laissés en arrivant dans une autre génération, rendus (supprimés) en repartant ; jeu d'un Pokémon
+        // descendu dans une génération plus ancienne.
         var moves = arrivals.Where(a => a.Source is not null).Select(a => (a.Source!, a.Arrived)).ToList();
         await PokemonOrigins.RecordFromNewerAsync(db, moves, now);
         await Gen2Memories.RecordAsync(db, moves, now);
+        await TransferMemories.RecordAsync(db, moves, now); // avant Gen3Memories, dont il lit les souvenirs
         await Gen3Memories.RecordAsync(db, moves, now);
     }
 

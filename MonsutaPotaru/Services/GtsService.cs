@@ -347,8 +347,9 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             return new(false, "Cette sauvegarde n'existe plus.");
         // Vrai jeu d'un Pokémon de la 1re ou de la 2e génération, noté dès la 7e (PokemonOrigins), et souvenir de la 2G
         // d'un Pokémon de la 1re, rendu en la quittant (Gen2Memories).
+        var gen3 = await Gen3Memories.OfAsync(db, pk);
         if (SaveSession.PrepareFor(sav, pk.Clone(), out var error, await PokemonOrigins.OfAsync(db, pk), await Gen2Memories.OfAsync(db, pk),
-                await Gen3Memories.OfAsync(db, pk)) is not { } converted)
+                gen3, await TransferMemories.OfAsync(db, pk, gen3, sav)) is not { } converted)
             return new(false, $"{name} ne peut pas aller dans « {Label(save)} » : {error}");
         if (FreeBoxSlot(sav) is not { } slot)
             return new(false, $"Les boîtes de « {Label(save)} » sont pleines.");
@@ -362,6 +363,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             await PokemonOrigins.RecordArrivalsAsync(db, [(PokemonFingerprint.Of(pk), converted)], now);
             await PokemonOrigins.RecordFromNewerAsync(db, [(pk, converted)], now);
             await Gen2Memories.RecordAsync(db, [(pk, converted)], now);
+            await TransferMemories.RecordAsync(db, [(pk, converted)], now); // avant Gen3Memories, dont il lit les souvenirs
             await Gen3Memories.RecordAsync(db, [(pk, converted)], now);
             db.GtsPokemon.Remove(row);
             if (!await TrySaveAsync(db))

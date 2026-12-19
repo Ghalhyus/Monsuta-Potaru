@@ -138,7 +138,7 @@ public sealed class Gen3TransferTests
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Perle")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("HeartGold")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Platine")));
-        Assert.False(GenerationTransfer.CanTransfer(Game("Perle"), source)); // pas encore de retour : « sans retour »
+        Assert.True(GenerationTransfer.CanTransfer(Game("Perle"), source)); // le retour existe (4G → 3G, 2026-12-19), pas encore depuis les suivantes
         Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Perle")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Noire")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Noire 2")));

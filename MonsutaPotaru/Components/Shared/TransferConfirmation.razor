@@ -9,7 +9,8 @@
    gardé par le site (bonheur, Pokérus, données de capture : Gen2Memories), et en quittant la 1G, celui qu'il retrouve :
    annoncés. De la 3G vers la 2G (aucun vrai jeu), ce que le site garde (souvenir de la 3G : Gen3Memories) et un sexe ou une
    lettre de Zarbi que la 2G ne permet pas de garder (de même vers la 1G, sans le sexe) ; en quittant la 2G ou la 1G, le
-   Pokémon de la 3G qu'il redevient (en 2G depuis la 1G : son bonheur et son Pokérus de la 3G). Les
+   Pokémon de la 3G qu'il redevient (en 2G depuis la 1G : son bonheur et son Pokérus de la 3G). De même de la 4G vers la
+   3G (souvenir de la 4G : TransferMemories), avec le talent, la Ball et la forme de Deoxys que la 3G change. Les
    boutons viennent de la page. *@
 
 <div class="card">
@@ -67,10 +68,11 @@
 
     /// <summary>
     /// Aucun vrai jeu ne fait ce transfert (<see cref="GenerationTransfer.ArrivesIllegal"/>) ; sauf si tous les Pokémon
-    /// redeviennent celui de la 3G qu'ils étaient (<see cref="PendingTransfer.Restored3"/>), hors Let's Go.
+    /// redeviennent celui de la 3G ou de la 4G qu'ils étaient (<see cref="PendingTransfer.Restored3"/>,
+    /// <see cref="PendingTransfer.Kept"/>), hors Let's Go.
     /// </summary>
     private bool ArrivesIllegal => GenerationTransfer.ArrivesIllegal(Source, Target.Save)
-        && (Target.Save.Context == EntityContext.Gen7b || Target.Transfers.Exists(t => t.Restored3 is null));
+        && (Target.Save.Context == EntityContext.Gen7b || Target.Transfers.Exists(t => t.Restored3 is null && t.Kept is null));
 
     /// <summary>De la 1G vers la 2G (Time Capsule) : l'objet tenu vient du taux de capture.</summary>
     private bool FromGen1 => Source.Generation == 1 && Target.Save.Generation == 2;
@@ -79,6 +81,7 @@
     private string IllegalReason() => Target.Save switch
     {
         { Generation: <= 2 } => "les jeux Game Boy Advance n'échangent pas avec ceux de la Game Boy",
+        { Generation: 3 } when Source.Generation == 4 => "les jeux Nintendo DS reçoivent les Pokémon de la Game Boy Advance, mais n'y en renvoient pas",
         { Context: EntityContext.Gen7b } => $"{Target.GameName} ne reçoit que des Pokémon de Pokémon GO",
         { Generation: 7 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, avec d'autres règles",
         { Generation: 8 or 9 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, Pokémon Bank et HOME, avec d'autres règles",
@@ -150,12 +153,8 @@
     private List<string> Notes(PendingTransfer transfer, PKM? arrived)
     {
         List<string> notes = [];
-        if (transfer.Restored3 is { } gen3 && Target.Save.Generation == 2)
-            notes.Add($"Retrouve ce qu'il avait en 3G : {Gen3Memories.DescribeInGen2(gen3)}.");
-        else if (arrived is not null && transfer.Restored3 is not null)
-            notes.Add($"Redevient le Pokémon qu'il était en 3G : nature {Info.NatureName((byte)arrived.Nature)}, talent {Info.AbilityName(arrived.Ability)}.");
-        else if (arrived is not null && FromGameBoy)
-            notes.Add($"Nature {Info.NatureName((byte)arrived.Nature)}, talent {Info.AbilityName(arrived.Ability)} ; entraînement remis à zéro.");
+        if (Climbed(transfer, arrived) is { } climbed)
+            notes.Add(climbed);
         // Le nom de la fiche du Pokémon : un objet propre à la 2G (Ruban à Pois) n'a pas de numéro national.
         if (arrived is { HeldItem: not 0 } && FromGen1)
             notes.Add($"Tiendra : {Info.Describe(arrived).HeldItem} (d'après son taux de capture, comme le Time Capsule).");
@@ -165,7 +164,57 @@
             notes.Add($"Gardés par le site, rendus s'il revient en 2G : {Gen2Memories.Describe(Gen2Memories.Of(leaving))}.");
         if (FromGbaToGameBoy && transfer.Original is PK3 fromGba)
             notes.AddRange(ToGameBoyNotes(fromGba, arrived));
+        if (transfer.Original is PK4 fromDs && arrived is PK3 inGba)
+            notes.AddRange(ToGbaNotes(fromDs, inGba, transfer.Kept is not null));
         return notes;
+    }
+
+    /// <summary>
+    /// Ce que reçoit un Pokémon qui monte : celui de la 4G ou de la 3G qu'il redevient, ce qu'il reprend de la 3G à une
+    /// escale en 2G, ou la nature et le talent que le site donne à un Pokémon de la Game Boy ; null : rien à dire.
+    /// </summary>
+    private string? Climbed(PendingTransfer transfer, PKM? arrived) => transfer switch
+    {
+        { Restored3: { } gen3 } when Target.Save.Generation == 2 => $"Retrouve ce qu'il avait en 3G : {Gen3Memories.DescribeInGen2(gen3)}.",
+        _ when arrived is null => null,
+        { Kept.Generation: 4 } => $"Redevient le Pokémon qu'il était en 4G : {NatureAndAbility(arrived)}.",
+        { Restored3: not null } => $"Redevient le Pokémon qu'il était en 3G : {NatureAndAbility(arrived)}.",
+        _ when FromGameBoy => $"Nature {Info.NatureName((byte)arrived.Nature)}, talent {Info.AbilityName(arrived.Ability)} ; entraînement remis à zéro.",
+        _ => null,
+    };
+
+    /// <summary>« nature Naïf, talent Brasier ».</summary>
+    private string NatureAndAbility(PKM pk) => $"nature {Info.NatureName((byte)pk.Nature)}, talent {Info.AbilityName(pk.Ability)}";
+
+    /// <summary>
+    /// De la 4G vers la 3G : le lieu de capture que retrouve un Pokémon monté de la 3G (<paramref name="restored"/>), ce que la
+    /// 3G change (talent ajouté en 4G, Ball, forme de Deoxys) et ce que le site garde.
+    /// </summary>
+    private IEnumerable<string> ToGbaNotes(PK4 original, PK3 arrived, bool restored)
+    {
+        if (restored)
+            yield return "Retrouve son lieu et son niveau de capture de la 3G.";
+        List<string> kept = ["lieu et date de capture"];
+        if (TransferMemories.HasGen4Ribbons(original))
+            kept.Add("rubans de la 4G");
+        if (arrived.PID != original.PID)
+            kept.Add("PID"); // Zarbi : un autre PID pour garder sa lettre
+        if (arrived.Ability != original.Ability)
+        {
+            kept.Add($"talent {Info.AbilityName(original.Ability)}");
+            yield return $"Aura le talent {Info.AbilityName(arrived.Ability)} en 3G.";
+        }
+        if (arrived.Ball != original.Ball)
+        {
+            kept.Add("Ball");
+            yield return "Sera dans une Poké Ball en 3G.";
+        }
+        if (original.Species == (ushort)Species.Deoxys)
+        {
+            kept.Add("forme");
+            yield return $"Prendra la forme que {Target.GameName} donne à Deoxys.";
+        }
+        yield return $"Gardés par le site, rendus s'il revient en 4G : {string.Join(", ", kept)}.";
     }
 
     /// <summary>

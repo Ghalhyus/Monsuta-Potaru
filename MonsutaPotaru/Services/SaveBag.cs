@@ -505,6 +505,16 @@ public static class SaveBag
         return Gen2ToGame(item);
     }
 
+    /// <summary>
+    /// Numéro dans un jeu de la 3e génération de l'objet tenu par un Pokémon de la 4e (0 : aucun, ou absent de la 3G) ; ses
+    /// CT01 à CT50 apprennent les mêmes capacités.
+    /// </summary>
+    public static int HeldItemToGen3(PKM pk)
+    {
+        var item = ItemConverter.GetItemOld3((ushort)pk.HeldItem);
+        return ItemConverter.GetItemFuture3(item) == pk.HeldItem ? item : 0;
+    }
+
     /// <summary>Numéro de l'objet dans le jeu de la sauvegarde (0 si l'objet n'y existe pas).</summary>
     private static ushort ToGame(SaveFile sav, int item) => sav.Generation switch
     {

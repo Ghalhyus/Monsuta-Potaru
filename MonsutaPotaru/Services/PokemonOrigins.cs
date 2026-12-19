@@ -42,7 +42,7 @@ public static class PokemonOrigins
     /// ici), sinon le dernier jeu du format (<see cref="GenerationTransfer.LearnVersion"/> : Émeraude, SoulSilver). Les
     /// attaques apprises restent cherchées dans ce dernier, sans changement.
     /// </summary>
-    private static GameVersion ArrivalGame(SaveFile to) =>
+    internal static GameVersion ArrivalGame(SaveFile to) =>
         SaveVersion.Exact(to, "") is var exact && exact.IsValidSavedVersion() ? exact : GenerationTransfer.LearnVersion(to);
 
     /// <summary>
@@ -117,16 +117,16 @@ public static class PokemonOrigins
     }
 
     /// <summary>
-    /// Retient le jeu d'un Pokémon d'un format plus récent arrivé en 1G ou en 2G (3G → 2G, 2026-12-18 : un Pokémon de Rouge
-    /// Feu dans Argent), sous son empreinte Game Boy, s'il n'en a pas déjà un (venu d'abord de la 1G ou de la 2G : celui-là,
-    /// déjà recopié par <see cref="RecordArrivalsAsync"/>) : sinon la sauvegarde de la 2G, à son enregistrement, prendrait
-    /// sa place. Dans la transaction de l'appelant.
+    /// Retient le jeu d'un Pokémon descendu dans une génération plus ancienne (3G → 2G, 2026-12-18 : un Pokémon de Rouge Feu
+    /// dans Argent ; 4G → 3G, 2026-12-19 : un Pokémon de Perle, qui note Rubis), sous l'empreinte qu'il y a, s'il n'en a pas
+    /// déjà un (celui-là, déjà recopié par <see cref="RecordArrivalsAsync"/>) : en 1G et en 2G, la sauvegarde d'arrivée
+    /// prendrait sinon sa place à son enregistrement. Dans la transaction de l'appelant.
     /// </summary>
     public static async Task RecordFromNewerAsync(ApplicationDbContext db, IEnumerable<(PKM Source, PKM Arrived)> moves, DateTime now)
     {
         foreach (var (source, arrived) in moves)
         {
-            if (source is GBPKM || arrived is not GBPKM)
+            if (source is GBPKM || arrived.Format >= source.Format)
                 continue;
             var fingerprint = PokemonFingerprint.Of(arrived);
             var version = source.Version;

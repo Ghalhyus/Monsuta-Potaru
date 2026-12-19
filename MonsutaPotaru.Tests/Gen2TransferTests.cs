@@ -131,11 +131,11 @@ public sealed class Gen2TransferTests
     public async Task NewerPokemon_TowardGen3_AreRefusedWithoutHanging()
     {
         // PKHeX (26.10.18) ne rend jamais la main non plus pour un Pokémon de la 4e à la 9e génération vers le format de la
-        // 3e (bug signalé le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture
+        // 3e (celui de la 4e est converti par le site seul, sans lui : Gen4ToGen3TransferTests ; bug signalé le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture
         // d'une sauvegarde d'Émeraude) : refus sans passer par PKHeX, aucun transfert vers une génération plus ancienne
         // n'existant depuis ces formats.
         var target = FireRed();
-        PKM[] pokemon = [new PK4(), new PK5(), new PK6(), new PK7(), new PB7(), new PK8(), new PA8(), new PB8(), new PK9()];
+        PKM[] pokemon = [new PK5(), new PK6(), new PK7(), new PB7(), new PK8(), new PA8(), new PB8(), new PK9()];
         foreach (var pk in pokemon)
         {
             pk.Species = Pikachu;
@@ -145,8 +145,8 @@ public sealed class Gen2TransferTests
             var trade = Task.Run(() => TradeService.ConvertFor(pk, target));
             var all = Task.WhenAll(withdrawal, trade);
             Assert.Same(all, await Task.WhenAny(all, Task.Delay(TimeSpan.FromSeconds(10))));
-            Assert.Equal($"Conversion {pk.Extension.ToUpperInvariant()} → PK3 impossible (NoTransferRoute).", withdrawal.Result.error);
-            Assert.Null(trade.Result);
+            Assert.Equal($"Conversion {pk.Extension.ToUpperInvariant()} → PK3 impossible (NoTransferRoute).", (await withdrawal).error);
+            Assert.Null(await trade);
         }
     }
 

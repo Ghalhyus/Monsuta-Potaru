@@ -243,7 +243,7 @@ public static class Gen2Transfer
     /// Suite de nombres au hasard fixée par sa graine (SplitMix64 : la même sur toutes les versions de .NET, contrairement à
     /// <see cref="Random"/>).
     /// </summary>
-    private sealed class PidRandom(ulong seed)
+    internal sealed class PidRandom(ulong seed)
     {
         private ulong state = seed;
 

@@ -9,10 +9,12 @@ namespace MonsutaPotaru.Services;
 /// (<see cref="Box"/>, <see cref="Slot"/>). <see cref="ReturnedItem"/> : objet tenu inconnu du jeu cible, rendu au sac de la
 /// sauvegarde ouverte (0 : aucun). <see cref="Restored"/> : le souvenir de la 2G qu'un Pokémon de la 1G retrouve en la
 /// quittant (<see cref="Gen2Memories"/> ; null : aucun). <see cref="Restored3"/> : le souvenir de la 3G qu'un Pokémon de la 1G
-/// ou de la 2G retrouve en allant en 3G et après (<see cref="Gen3Memories"/> ; null : aucun).
+/// ou de la 2G retrouve en allant en 3G et après (<see cref="Gen3Memories"/> ; null : aucun). <see cref="Kept"/> : celui de la
+/// 4G qu'il redevient en y remontant, ou de la 3G dont il reprend le lieu de capture en y redescendant
+/// (<see cref="TransferMemories"/> ; null : aucun).
 /// </summary>
 public sealed record PendingTransfer(PKM Original, int FromBox, int FromSlot, int Box, int Slot, int ReturnedItem, Gen2Memory? Restored = null,
-    Gen3Memory? Restored3 = null);
+    Gen3Memory? Restored3 = null, TransferMemory? Kept = null);
 
 /// <summary>
 /// Sauvegarde stockée choisie comme cible d'un transfert entre générations dans « Transfert » (à la place du stockage
@@ -203,7 +205,7 @@ public sealed partial class SaveSession
         var restored = target.Save.Generation > 1 ? MemoryOf(pk) : null;
         // En montant depuis la 1G ou la 2G : vers la 3G et après, il redevient le Pokémon de la 3G ; en 2G, il y reprend son bonheur.
         var restored3 = target.Save.Generation > Save.Generation ? Gen3MemoryOf(pk) : null;
-        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3));
+        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3, KeptFor(pk, target.Save)));
         Clear(box, slot);
         return true;
     }
@@ -249,7 +251,7 @@ public sealed partial class SaveSession
             returnedItem = SaveBag.HeldItem(pk);
             moving.HeldItem = 0;
         }
-        if (PrepareFor(Target.Save, moving, transfer: true, PastOf(pk, TransferOrigin(pk)), out error) is not { } converted)
+        if (PrepareFor(Target.Save, moving, transfer: true, PastOf(pk, Target.Save, TransferOrigin(pk)), out error) is not { } converted)
             return null;
         if (returnedItem != 0 && BagProblem(returnedItem) is { } full)
         {

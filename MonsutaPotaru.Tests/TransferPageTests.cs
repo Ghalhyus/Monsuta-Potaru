@@ -913,7 +913,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Perle ?", dialog);
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // 4G → 3G existe (2026-12-19)
         Assert.Contains("Arrive tel quel.", dialog);
         Assert.Empty(cut.FindAll(".transfer-illegal"));
 
@@ -927,6 +927,66 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Empty(SwitchSaves.Illegalities(arrived));
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", "vert-feuille.sav")), out var reread));
         Assert.Equal(0, reread!.GetBoxSlotAtIndex(0, 0).Species);
+    }
+
+    [Fact]
+    public async Task FromPearl_IntoFireRed_AnnouncesWhatChangesAndWhatIsKept_ThenBack()
+    {
+        // Perle (4G) → Rouge Feu (3G), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-19), puis retour.
+        const ushort pidgey = 16;
+        var moving = new PK4
+        {
+            Species = pidgey, Language = (int)LanguageID.French, PID = 0x12345679, TID16 = 4321, SID16 = 1234, OriginalTrainerName = "SACHA",
+            Version = GameVersion.P, Ball = (byte)Ball.Dusk, MetLocation = 16, Move1 = 33, Move2 = 355, HeldItem = 270, RibbonChampionSinnoh = true,
+        };
+        moving.CurrentLevel = 30;
+        moving.Nickname = SpeciesName.GetSpeciesNameGeneration(pidgey, moving.Language, 4);
+        moving.Ability = 77;
+        moving.HealPP();
+        moving.RefreshChecksum();
+        var pearl = SwitchSaves.Old("perle.sav");
+        pearl.SetBoxSlotAtIndex(moving, 0, 0);
+        Assert.True((await StoredSaves.AddAsync("sacha", "perle.sav", SwitchSaves.File(pearl))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "rouge-feu.sav", SwitchSaves.File(SwitchSaves.Old("rouge-feu.sav")))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "perle.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+        Assert.Contains(cut.FindAll("#bank-target option"), o => o.TextContent.Trim().EndsWith(" · rouge-feu.sav (4G → 3G)", StringComparison.Ordinal));
+        var targetId = Db.StoredSaveId("sacha", "rouge-feu.sav");
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Rouge Feu");
+
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo DS reçoivent les Pokémon de la Game Boy Advance, mais n'y en renvoient pas.", dialog);
+        Assert.Contains("Attaques oubliées : Atterrissage", dialog);
+        Assert.Contains("Objet rendu à ton sac : Orbe Vie", dialog);
+        Assert.Contains("Aura le talent Regard Vif en 3G.", dialog);
+        Assert.Contains("Sera dans une Poké Ball en 3G.", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 4G : lieu et date de capture, rubans de la 4G, talent Pieds Confus, Ball.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var fireRed));
+        var index = Enumerable.Range(0, fireRed!.SlotCount).First(i => fireRed.GetBoxSlotAtIndex(i).PID == moving.PID);
+
+        // Retour : il redevient le Roucool de Perle, sans avertissement d'illégalité.
+        await Choose(cut, "rouge-feu.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", "perle.sav"));
+        cut.WaitForText("Sauvegarde cible : Perle");
+        await cut.FindAll(".box-nav select")[0].ChangeAsync(new() { Value = (index / fireRed.BoxSlotCount).ToString() });
+        await SaveSlots(cut)[index % fireRed.BoxSlotCount].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+        dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
+        Assert.Contains("Redevient le Pokémon qu'il était en 4G : nature ", dialog);
+        Assert.Contains(", talent Pieds Confus.", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal"));
     }
 
     [Fact]

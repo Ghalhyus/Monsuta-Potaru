@@ -1376,6 +1376,30 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("TradeRecords");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.TransferMemory", b =>
+                {
+                    b.Property<string>("Fingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Generation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("Nickname")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Fingerprint", "Generation");
+
+                    b.ToTable("TransferMemories");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.WalletOperation", b =>
                 {
                     b.Property<int>("Id")

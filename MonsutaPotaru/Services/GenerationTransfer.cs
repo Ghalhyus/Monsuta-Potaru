@@ -7,7 +7,7 @@ namespace MonsutaPotaru.Services;
 /// <summary>
 /// Transfert d'un Pokémon vers une génération plus récente (et de la 2e vers la 1re, par le Time Capsule :
 /// <see cref="ToGen1"/> ; de la 3e vers la 2e, par le site seul : <see cref="Gen3Transfer"/>, et vers la 1re, de même puis
-/// par le Time Capsule), fait comme le vrai jeu (fiche <c>docs/claude/collection.md</c>,
+/// par le Time Capsule ; de la 4e vers la 3e, par le site seul : <see cref="Gen4Transfer"/>), fait comme le vrai jeu (fiche <c>docs/claude/collection.md</c>,
 /// « Transfert entre générations ») : conversion de PKHeX, puis, vers la 8e génération et au-delà, <b>traceur HOME</b>,
 /// sans lequel PKHeX juge illégal un Pokémon venu d'un autre jeu. Le dresseur actuel (celui de la sauvegarde d'arrivée)
 /// est noté par PKHeX quand le Pokémon est rangé dans la sauvegarde (<c>SetBoxSlotAtIndex</c>, réglages par défaut).
@@ -74,7 +74,7 @@ public static class GenerationTransfer
         [EntityContext.Gen1] = [EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen2] = [EntityContext.Gen1, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen3] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
-        [EntityContext.Gen4] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
+        [EntityContext.Gen4] = [EntityContext.Gen3, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen7] = [EntityContext.Gen7b, .. FromGen7],
@@ -92,7 +92,7 @@ public static class GenerationTransfer
     /// depuis la 2G : <see cref="KeepsAllMoves"/>).
     /// </summary>
     private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
-        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
+        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -212,7 +212,7 @@ public static class GenerationTransfer
     {
         Track(converted);
         converted.HeldItem = HeldItemIn(original, to);
-        if (KeepsAllMoves(original, to))
+        if (KeepsAllMoves(original, converted, to))
             KeepMoves(original, converted, to, [true, true, true, true]);
         else
             KeepValidMoves(original, converted, to, Unofficial.Contains((original.Context, to.Context)) ? to : null);
@@ -226,53 +226,68 @@ public static class GenerationTransfer
     /// vers une génération plus récente, toutes les attaques restent aussi (choix de l'utilisateur, 2026-12-10), CS
     /// comprises, avec leurs PP Plus : jusqu'à la 7e, le jeu les a toutes ; dès la 8e, celles qu'il n'a plus (Poursuite
     /// dans Épée, retirée du jeu : <see cref="IsInGame"/>) partent, comme par HOME. Sauf vers Let's Go : comme depuis la
-    /// 3G, celles que l'espèce y apprend.
+    /// 3G, celles que l'espèce y apprend. De la 4G vers la 3G, toutes celles que la 3G connaît ; et un Pokémon de la 4G qui y
+    /// revient de la 3G (<paramref name="converted"/>) garde celles apprises en 3G, même d'un donneur de capacités que la 4G
+    /// n'a pas (choix de l'utilisateur, 2026-12-19).
     /// </summary>
-    private static bool KeepsAllMoves(PKM original, SaveFile to) =>
-        (original.Context is EntityContext.Gen1 or EntityContext.Gen2 && to.Generation != original.Format && to.Context != EntityContext.Gen7b)
-        || (original.Context == EntityContext.Gen3 && to.Generation < 3);
+    private static bool KeepsAllMoves(PKM original, PKM converted, SaveFile to) => original.Context switch
+    {
+        _ when to.Context == EntityContext.Gen7b => false,
+        EntityContext.Gen1 or EntityContext.Gen2 => to.Generation != original.Format,
+        EntityContext.Gen3 => to.Generation < 3 || (to.Generation > 3 && converted.Gen4),
+        EntityContext.Gen4 => to.Generation == 3,
+        _ => false,
+    };
 
     /// <summary>
-    /// Conversion au format de <paramref name="to"/> : celle de PKHeX, sauf un Pokémon de la 2e génération vers la 3e à la
-    /// 7e (<see cref="Gen2Transfer"/>) ; un œuf y est refusé (NoTransferRoute), et un Pokémon coréen vers la 3G
-    /// (IncompatibleLanguageGB), aucun jeu de la 3G n'étant en coréen. De la 1re génération vers la 2e, celle de PKHeX, qui
-    /// fait comme le Time Capsule, refusée comme lui entre une cartouche japonaise et une non japonaise, et vers Or / Argent
-    /// coréens (IncompatibleLanguageGB, d'après <see cref="TradeFamily"/>). Un autre Pokémon que ceux de la 3e génération
-    /// (Colosseum et XD compris) vers le format de la 3e n'est jamais confié à PKHeX (26.10.18), qui ne rend alors jamais la
-    /// main (de la 1re, de la 2e, et de la 4e à la 9e) : refusé (NoTransferRoute). <paramref name="origin"/> : le jeu Game Boy d'où vient le Pokémon de la 1re ou de la 2e génération
-    /// (<see cref="PokemonOrigins"/> ; Any s'il est inconnu), noté dans le Pokémon dès la 7e génération. De la 2e vers la
-    /// 1re : <see cref="ToGen1"/>. <paramref name="memory"/> : le souvenir de la 2G d'un Pokémon de la 1re génération
-    /// (<see cref="Gen2Memories"/>), rendu à l'étape 2G ; <paramref name="gen3"/> : le souvenir de la 3G d'un Pokémon de la 1re
-    /// ou de la 2e (<see cref="Gen3Memories"/>), qu'il redevient vers la 3e et après. De la 3e vers la 2e : <see cref="Gen3Transfer"/> ;
-    /// vers la 1re, de même, puis le Time Capsule (<see cref="ToGen1"/>, choix de l'utilisateur, 2026-12-18).
+    /// Conversion au format de <paramref name="to"/> : celle de PKHeX (<see cref="ByPkhex"/>), sauf pour un Pokémon de la 1re
+    /// génération (<see cref="FromGen1"/>), de la 2e (<see cref="FromGen2"/> ; vers la 1re : <see cref="ToGen1"/>), de la 3e
+    /// (<see cref="FromGen3"/>) et de la 4e vers la 3e (<see cref="Gen4Transfer"/>). <paramref name="past"/> : ce que le site
+    /// sait de son passé (jeu Game Boy d'origine, souvenirs), rendu au passage.
     /// </summary>
-    public static PKM? Convert(PKM pk, SaveFile to, out EntityConverterResult result, GameVersion origin = GameVersion.Any,
-        Gen2Memory? memory = null, Gen3Memory? gen3 = null)
+    public static PKM? Convert(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past = default) => pk switch
     {
-        if (pk is PK1 pk1 && Leads(pk.Context, to))
-            return FromGen1(pk1, to, out result, origin, memory, gen3);
-        if (pk is PK2 back && to is SAV1)
-            return ToGen1(back, to, out result);
-        if (pk is PK3 down && to is SAV2 gen2)
-            return Gen3Transfer.Convert(down, gen2, out result);
-        if (pk is PK3 further && to is SAV1)
-            return Gen3Transfer.Convert(further, to, out result) is { } timeCapsule ? ToGen1(timeCapsule, to, out result) : null;
-        if (pk is PK2 pk2 && Leads(pk.Context, to))
-        {
-            result = pk2 switch
-            {
-                { Korean: true } when to.Generation == 3 => EntityConverterResult.IncompatibleLanguageGB,
-                { IsEgg: true } => EntityConverterResult.NoTransferRoute,
-                _ => EntityConverterResult.Success,
-            };
-            return result == EntityConverterResult.Success ? FromGen2(pk2, to, out result, origin, gen3) : null;
-        }
-        // PKHeX (26.10.18) ne rend jamais la main vers le format de la 3G pour un Pokémon d'une autre génération (de la 1re
-        // comme de la 4e à la 9e : un Insolourdo de la 7G figeait « Transfert » à l'ouverture d'Émeraude, 2026-12-18).
+        PK1 pk1 when Leads(pk.Context, to) => FromGen1(pk1, to, out result, past),
+        PK2 pk2 when to is SAV1 => ToGen1(pk2, to, out result),
+        PK2 pk2 when Leads(pk.Context, to) => FromGen2(pk2, to, out result, past),
+        PK3 pk3 when Leads(pk.Context, to) => FromGen3(pk3, to, out result, past),
+        PK4 pk4 when to.Generation == 3 && Leads(pk.Context, to) => Gen4Transfer.Convert(pk4, to, past.Kept, out result),
+        _ => ByPkhex(pk, to, out result),
+    };
+
+    /// <summary>
+    /// Conversion de PKHeX seul. Il (26.10.18) ne rend jamais la main vers le format de la 3G pour un Pokémon d'une autre
+    /// génération (de la 1re comme de la 4e à la 9e : un Insolourdo de la 7G figeait « Transfert » à l'ouverture d'Émeraude,
+    /// 2026-12-18) : refusé sans l'appeler.
+    /// </summary>
+    private static PKM? ByPkhex(PKM pk, SaveFile to, out EntityConverterResult result)
+    {
         if (to.PKMType != typeof(PK3) || pk.Format == 3)
             return EntityConverter.ConvertToType(pk, to.PKMType, out result);
         result = EntityConverterResult.NoTransferRoute;
         return null;
+    }
+
+    /// <summary>
+    /// Un Pokémon de la 3e génération : vers la 2e, la conversion du site (<see cref="Gen3Transfer"/>) ; vers la 1re, de même
+    /// puis le Time Capsule ; vers la 4e et après, celle de PKHeX (Parc des Amis…), sauf s'il vient de la 4G
+    /// (<see cref="PokemonPast.Kept"/>) : il redevient le Pokémon de la 4G qu'il était, avec ce qu'il a gagné en 3G, puis suit
+    /// les règles de la 4G (choix de l'utilisateur, 2026-12-19).
+    /// </summary>
+    private static PKM? FromGen3(PK3 pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
+    {
+        if (to.Generation < 3)
+        {
+            var gameBoy = Gen3Transfer.Convert(pk, to, out result);
+            return gameBoy is not null && to is SAV1 ? ToGen1(gameBoy, to, out result) : gameBoy;
+        }
+        if (past.Kept is not { Generation: 4 } kept)
+            return ByPkhex(pk, to, out result);
+        var restored = TransferMemories.RestoreGen4(pk, kept);
+        if (to.PKMType != typeof(PK4))
+            return ByPkhex(restored, to, out result);
+        result = EntityConverterResult.Success;
+        return restored;
     }
 
     /// <summary>
@@ -281,15 +296,15 @@ public static class GenerationTransfer
     /// (Let's Go compris), qu'aucun vrai jeu ne fait (sauf la Console virtuelle vers la 7e et après, que le site n'imite que pour le jeu d'origine noté) (choix de l'utilisateur, 2026-12-11) : le Time Capsule d'abord, puis les règles du site depuis la 2e
     /// (<see cref="Gen2Transfer"/>), sans l'objet que le Time Capsule tire du taux de capture (en 1G, il ne tenait rien).
     /// </summary>
-    private static PKM? FromGen1(PK1 pk, SaveFile to, out EntityConverterResult result, GameVersion origin, Gen2Memory? memory, Gen3Memory? gen3)
+    private static PKM? FromGen1(PK1 pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
     {
         if (to.Generation > 2)
         {
             var timeCapsule = pk.ConvertToPK2();
             timeCapsule.HeldItem = 0;
-            Gen3Memories.RestoreInGen2(timeCapsule, gen3); // venu de la 3G : son bonheur et son Pokérus de la 3G
-            Gen2Memories.Restore(timeCapsule, memory); // puis ceux de la 2G, plus récents
-            return FromGen2(timeCapsule, to, out result, origin, gen3);
+            Gen3Memories.RestoreInGen2(timeCapsule, past.Gen3); // venu de la 3G : son bonheur et son Pokérus de la 3G
+            Gen2Memories.Restore(timeCapsule, past.Gen2); // puis ceux de la 2G, plus récents
+            return FromGen2(timeCapsule, to, out result, past);
         }
         if (!TradeFamily.Of(pk).CanTradeWith(TradeFamily.Of(to)))
         {
@@ -299,27 +314,33 @@ public static class GenerationTransfer
         var converted = EntityConverter.ConvertToType(pk, to.PKMType, out result);
         if (converted is PK2 back)
         {
-            Gen3Memories.RestoreInGen2(back, gen3); // escale en 2G d'un Pokémon venu de la 3G (choix de l'utilisateur, 2026-12-18)
-            Gen2Memories.Restore(back, memory);
+            Gen3Memories.RestoreInGen2(back, past.Gen3); // escale en 2G d'un Pokémon venu de la 3G (choix de l'utilisateur, 2026-12-18)
+            Gen2Memories.Restore(back, past.Gen2);
         }
         return converted;
     }
 
     /// <summary>
     /// Un Pokémon de la 2e génération vers la 3e et après : la conversion du site (<see cref="Gen2Transfer"/>), sauf s'il
-    /// vient de la 3G (<paramref name="gen3"/>, <see cref="Gen3Memories"/>) : il redevient alors le Pokémon de la 3G qu'il
-    /// était, avec ce qu'il a gagné en 2G, puis suit les règles de la 3G (Parc des Amis, Poké Transfer… ; choix de
-    /// l'utilisateur, 2026-12-18).
+    /// vient de la 3G (<see cref="PokemonPast.Gen3"/>, <see cref="Gen3Memories"/>) : il redevient alors le Pokémon de la 3G
+    /// qu'il était, avec ce qu'il a gagné en 2G, puis suit les règles de la 3G (<see cref="FromGen3"/> ; choix de
+    /// l'utilisateur, 2026-12-18). Un œuf est refusé (NoTransferRoute), et un Pokémon coréen vers la 3G
+    /// (IncompatibleLanguageGB), aucun jeu de la 3G n'étant en coréen.
     /// </summary>
-    private static PKM? FromGen2(PK2 pk, SaveFile to, out EntityConverterResult result, GameVersion origin, Gen3Memory? gen3)
+    private static PKM? FromGen2(PK2 pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
     {
-        if (gen3 is null)
-            return Gen2Transfer.Convert(pk, to, out result, origin);
-        var restored = Gen3Memories.Restore(pk, gen3);
-        if (to.Generation != 3)
-            return Convert(restored, to, out result);
-        result = EntityConverterResult.Success;
-        return restored;
+        result = pk switch
+        {
+            { Korean: true } when to.Generation == 3 => EntityConverterResult.IncompatibleLanguageGB,
+            { IsEgg: true } => EntityConverterResult.NoTransferRoute,
+            _ => EntityConverterResult.Success,
+        };
+        if (result != EntityConverterResult.Success)
+            return null;
+        if (past.Gen3 is null)
+            return Gen2Transfer.Convert(pk, to, out result, past.Origin);
+        var restored = Gen3Memories.Restore(pk, past.Gen3);
+        return to.Generation == 3 ? restored : FromGen3(restored, to, out result, past);
     }
 
     /// <summary>
@@ -489,6 +510,7 @@ public static class GenerationTransfer
         (1, 2) => ((PK1)pk).ConvertToPK2().HeldItem,
         (_, 1) => 0,
         (3, 2) => SaveBag.HeldItemToGen2(pk),
+        (4, 3) => SaveBag.HeldItemToGen3(pk),
         (2, _) => SaveBag.HeldItemFromGen2(pk, to),
         _ => SaveBag.HeldItem(pk),
     };
