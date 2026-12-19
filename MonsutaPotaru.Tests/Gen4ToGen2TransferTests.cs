@@ -223,33 +223,33 @@ public sealed class Gen4ToGen2TransferTests : PageTestContext
         var row = await context.BankPokemon.SingleAsync(p => p.Fingerprint == fingerprint);
         var info = Services.GetRequiredService<PokemonInfo>();
         var origins = new PokemonOriginService(db.Factory);
-        if (await origins.Gen3TraitsAsync(fingerprint) is { } card)
-            Assert.Equal((info.NatureName((byte)row.Nature!), info.AbilityName(row.Ability)), card);
+        if (await origins.Gen3NatureAsync(fingerprint) is { } nature)
+            Assert.Equal(info.NatureName((byte)row.Nature!), nature);
         return (row.Nature!.Value, row.Ability);
     }
 
     [Fact]
-    public async Task Ability_IsTheRealOneInItsGame_AndInGen2TheOneOfItsOriginGame()
+    public async Task Ability_IsTheRealOneInItsGame_AndNoneInGen2()
     {
-        // Choix de l'utilisateur (2026-12-19) : Pieds Confus en 4G, Regard Vif en 3G (qui n'a pas l'autre), Pieds Confus en 2G.
+        // Choix de l'utilisateur (2026-12-19) : Pieds Confus en 4G, Regard Vif en 3G (qui n'a pas l'autre), aucun en 2G.
         var original = Pokemon();
         var nature = (int)original.Nature;
         using var db = await Stored(PearlWith(original), FireRed());
         Assert.Equal((nature, TangledFeet), await Shown(db, original));
 
         var (inSilver, _) = await Send(db, "perle.sav", "argent.sav", PokemonFingerprint.Of(original));
-        Assert.Equal((nature, TangledFeet), await Shown(db, inSilver));
+        Assert.Equal((nature, 0), await Shown(db, inSilver));
         var (inFireRed, _) = await Send(db, "argent.sav", "rouge-feu.sav", PokemonFingerprint.Of(inSilver));
         Assert.Equal((nature, Keen), await Shown(db, inFireRed));
         (inSilver, _) = await Send(db, "rouge-feu.sav", "argent.sav", PokemonFingerprint.Of(inFireRed)); // descendu par la 3G
-        Assert.Equal((nature, TangledFeet), await Shown(db, inSilver));
+        Assert.Equal((nature, 0), await Shown(db, inSilver));
 
-        // Une ligne enregistrée avant (talent de la 3G) est corrigée au démarrage.
+        // Une ligne enregistrée avant (avec un talent) est corrigée au démarrage.
         await using var context = db.NewContext();
         var fingerprint = PokemonFingerprint.Of(inSilver);
         await context.BankPokemon.Where(p => p.Fingerprint == fingerprint).ExecuteUpdateAsync(u => u.SetProperty(p => p.Ability, Keen));
-        await Gen3Memories.FillTraitsAsync(context);
-        Assert.Equal((nature, TangledFeet), await Shown(db, inSilver));
+        await Gen3Memories.FillNaturesAsync(context);
+        Assert.Equal((nature, 0), await Shown(db, inSilver));
     }
 
     // ---------- Page ----------

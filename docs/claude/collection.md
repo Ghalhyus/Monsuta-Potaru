@@ -308,13 +308,13 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (`PendingTransfer.Restored3`), sans l'avertissement d'illégalité si tous les Pokémon redeviennent eux-mêmes (sauf
   vers Let's Go). **Jeu d'origine** : le Pokémon arrivé en 2G retient son jeu de la 3G sous son empreinte Game Boy
   (`PokemonOrigins.RecordFromNewerAsync`), sinon la sauvegarde d'Argent prendrait sa place à son enregistrement.
-  **Nature et talent affichés** (bug signalé le 2026-12-18 : en 2G, la fiche et les filtres donnaient la nature tirée de
+  **Nature affichée** (bug signalé le 2026-12-18 : en 2G, la fiche et les filtres donnaient la nature tirée de
   l'expérience, `PokemonTraits.Nature`, celle d'un transfert sans souvenir) : pour un Pokémon de la 1G ou de la 2G qui a
-  un souvenir de la 3G, ceux du souvenir, qu'il retrouvera. Fiche : `PokemonOriginService.Gen3TraitsAsync` (avec le jeu
-  d'origine, par empreinte) ; filtres de « Ma collection » : colonnes `Nature` et `Ability` posées par
-  `Gen3Memories.ApplyTraitsAsync` à chaque ligne ajoutée (`StoredSaveService.AddPokemonAsync`, dépôts, GTS), et au
-  démarrage pour les lignes plus anciennes (`Gen3Memories.FillTraitsAsync`). Test :
-  `PokemonOriginTests.Gen3PokemonInSilver_ShowsAndFiltersItsGen3NatureAndAbility`.
+  un souvenir de la 3G, celle du souvenir, qu'il retrouvera. Fiche : `PokemonOriginService.Gen3NatureAsync` (avec le jeu
+  d'origine, par empreinte) ; filtres de « Ma collection » : colonne `Nature` posée par
+  `Gen3Memories.ApplyNaturesAsync` à chaque ligne ajoutée (`StoredSaveService.AddPokemonAsync`, dépôts, GTS), et au
+  démarrage pour les lignes plus anciennes (`Gen3Memories.FillNaturesAsync`). Test :
+  `PokemonOriginTests.Gen3PokemonInSilver_ShowsAndFiltersItsGen3Nature_WithoutAnyAbility`.
   Plus de « sans retour » de la 2G vers la 3G. Piège : deux Pokémon de la 3G du même dresseur, de la même famille et
   aux IV proches peuvent avoir la même empreinte en 2G (pris pour des copies).
   3G → 2G commité le 2026-12-18, puis **3G → 1G** (même jour, « go » ; la 3G a alors ses cibles descendantes) : sources de
@@ -368,10 +368,12 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   marchent sans code à eux. Né en 4G, ce Pokémon de passage n'a **pas de jeu d'origine** (`Version` à Any :
   `Gen3Memories.NeverInGen3`) : remonté en 3G, il y prend le jeu d'arrivée, avec l'avertissement d'illégalité et « Aura en 3G
   la nature X, talent Y ; le site garde le reste jusqu'à son retour en 4G. » au lieu de « Redevient… ».
-  **Talent affiché** (choix de l'utilisateur, 2026-12-19) : celui que le Pokémon a vraiment dans le jeu où il est ; en 2G et en
-  1G, qui n'en ont pas, celui de **son jeu d'origine** : Roucool de Perle montre Pieds Confus en 4G, Regard Vif en 3G, Pieds
-  Confus en 2G (même descendu par la 3G) ; un Pokémon né en 3G, celui de la 3G. La nature reste la vraie
-  (`Gen3Memories.TraitsAsync`, pour la fiche, les filtres et la correction au démarrage).
+  **Talent affiché** (choix de l'utilisateur, 2026-12-19) : celui que le Pokémon a vraiment dans le jeu où il est : Roucool
+  de Perle montre Pieds Confus en 4G, Regard Vif en 3G. **En 2G et en 1G, aucun** (« ? » sur la fiche, absent du filtre
+  « Talent »), d'où que vienne le Pokémon, comme celui qui y est né : le talent de son jeu d'origine, montré d'abord, a été
+  retiré à sa demande (même jour ; `FillNaturesAsync` l'efface au démarrage des lignes déjà enregistrées). Le site le garde
+  quand même et la confirmation du transfert le nomme (« rendus s'il revient en 4G : … talent Pieds Confus »). La nature
+  reste la vraie.
   4G → 2G commité le 2026-12-19, puis **4G → 1G** (même jour, « go » ; la 4G a alors toutes ses cibles plus anciennes) :
   cibles Rouge, Bleu, Vert, Jaune ; mêmes règles que 3G → 1G, sans rien de nouveau à choisir : le 4G → 2G puis le Time
   Capsule (`FromGen4` → `FromGen3` → `ToGen1`), attaques > 165 oubliées, objet toujours rendu au sac de la 4G. Les deux
@@ -399,8 +401,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   gagné depuis ; **4**, aussi, le Pokémon de la 4G **retenu dès sa montée** en 5G ou plus loin, qui retrouve en redescendant lieu,
   date, niveau et Ball (de nouveau légal). Ils **s'enchaînent** (`ChainFor`, ex-`KeyFor` : une liste, lue par
   `PokemonPast.KeptOf(génération)`) : 5G → 4G → 3G, 2G ou 1G, puis tout droit vers la 5G ou plus loin. Un Pokémon né en 5G et
-  remonté laisse aussi un souvenir 4 : pas pour son lieu (ignoré à la descente), pour son empreinte. En 2G et en 1G, le talent
-  et la nature affichés sont ceux de la 5G s'il y est né (`Gen3Memories.TraitsAsync`).
+  remonté laisse aussi un souvenir 4 : pas pour son lieu (ignoré à la descente), pour son empreinte. En 2G et en 1G, la nature
+  affichée est la sienne, pas celle tirée de l'expérience (`Gen3Memories.NatureOf`) ; aucun talent.
   **PID changé** : les **doublons** regardent aussi l'empreinte d'avant (`TransferMemories.CurrentOfAsync`, appelé par
   `PokemonFingerprint.FindAsync`, à l'aller comme au retour, de proche en proche ; couvre du même coup un Zarbi vers la 3G et un
   Pokémon de la 3G parti en 2G ou en 1G) ; le **suivi des rubans** prend la nouvelle empreinte (`RibbonService.FollowAsync`).
@@ -426,7 +428,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   s'il s'était arrêté à chaque étape (`Gen3Memories` et les générations 4 et 5 de `TransferMemories`) ; tous les retours marchent,
   tout droit ou pas à pas. Chaque jeu de passage est alors nouveau pour lui ; les phrases « jusqu'à son retour en 5G » et
   « Retrouve ce qu'il avait en 5G » (1G → 2G) nomment la bonne génération par `PendingTransfer.Home` (3, 4 ou 5, d'après ses
-  souvenirs). En 2G, nature et talent affichés : ceux de la 5G. Vérifié dans le navigateur : le vrai Smogo de `noire-2.sav`
+  souvenirs). En 2G, nature affichée : celle de la 5G ; aucun talent. Vérifié dans le navigateur : le vrai Smogo de `noire-2.sav`
   revient d'`argent.sav` identique octet pour octet. Tests : `Gen5ToGen2TransferTests`.
   5G → 2G commité le 2026-12-19, puis **5G → 1G** (même jour, « Passe à la 1G » ; la 5G a alors toutes ses cibles plus anciennes) :
   cibles Rouge, Bleu, Vert, Jaune ; mêmes règles que 4G → 1G, sans rien de nouveau à choisir : le 5G → 2G puis le Time Capsule,
@@ -721,7 +723,7 @@ son Pokérus dès une escale en 2G ; depuis la **4e** (Diamant, Perle, Platine, 
 vrai jeu ne fait (avertissement) : tout ce que la 3G connaît est gardé, Zarbi garde sa lettre, un talent ou une Ball de la 4G
 sont remplacés, attaques de la 4G oubliées, objet gardé s'il existe en 3G sinon rendu au sac ; le site garde le Pokémon de la
 4G et le rend quand il y remonte (« souvenir de la 4G »), et retient dès la montée le lieu de capture d'un Pokémon né en 3G ;
-et vers la **2e** (Or, Argent, Cristal), de même puis comme depuis la 3e, sa fiche montrant alors le talent de son jeu d'origine ;
+et vers la **2e** (Or, Argent, Cristal), de même puis comme depuis la 3e (sa fiche n'y montre aucun talent) ;
 et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule (objet toujours rendu au sac) ; depuis la **5e**
 (Noire, Blanche, Noire 2, Blanche 2) vers la **4e**, qu'aucun vrai jeu ne fait (avertissement) : la nature est gardée grâce à un
 autre PID (sauf Spinda, qui garde ses taches et change de nature), talent caché, Rêve Ball et formes absentes de Diamant /

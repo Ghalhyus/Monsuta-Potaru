@@ -326,13 +326,14 @@ public sealed class PokemonOriginTests : PageTestContext
         Assert.Equal("Rouge", (await OriginsAsync())[PokemonFingerprint.Of(arrived)].Name);
     }
 
-    // ---------- Nature et talent d'un Pokémon venu de la 3G ----------
+    // ---------- Nature d'un Pokémon venu de la 3G, sans talent en 1G et en 2G ----------
 
     [Fact]
-    public async Task Gen3PokemonInSilver_ShowsAndFiltersItsGen3NatureAndAbility()
+    public async Task Gen3PokemonInSilver_ShowsAndFiltersItsGen3Nature_WithoutAnyAbility()
     {
         // Bug signalé le 2026-12-18 : en 2G, la fiche et les filtres donnaient la nature tirée de l'expérience (celle d'un
-        // transfert sans souvenir), alors que le Pokémon retrouvera la sienne en revenant en 3G (souvenir de la 3G).
+        // transfert sans souvenir), alors que le Pokémon retrouvera la sienne en revenant en 3G (souvenir de la 3G). Son talent, lui,
+        // ne se voit pas en 1G et en 2G, qui n'en ont pas, comme un Pokémon qui y est né (demandé le 2026-12-19).
         var snorlax = new PK3
         {
             Species = 143, Language = (int)LanguageID.French, PID = 0x12345678, TID16 = 4321, SID16 = 1234, OriginalTrainerName = "SACHA",
@@ -356,19 +357,22 @@ public sealed class PokemonOriginTests : PageTestContext
         await using (var db = Db.NewContext())
         {
             var row = await db.BankPokemon.SingleAsync(p => p.Fingerprint == fingerprint);
-            Assert.Equal(((byte?)snorlax.Nature, snorlax.Ability), (row.Nature, row.Ability));
+            Assert.Equal(((byte?)snorlax.Nature, 0), (row.Nature, row.Ability));
         }
+        Assert.DoesNotContain(snorlax.Ability, await Db.Bank().ListAbilitiesAsync("sacha")); // pas proposé par le filtre « Talent »
         var card = Render<PokemonCard>(p => p.Add(c => c.Pokemon, info.Describe(arrived, false)));
         card.WaitForAssertion(() => Assert.StartsWith(info.NatureName((byte)snorlax.Nature), Fact(card, "Nature")));
-        Assert.Equal(info.AbilityName(snorlax.Ability), Fact(card, "Talent"));
+        Assert.Equal("?", Fact(card, "Talent"));
+        var native = SwitchSaves.Old("argent.sav").BoxData.First(p => p.Species != 0);
+        Assert.Equal("?", Fact(Render<PokemonCard>(p => p.Add(c => c.Pokemon, info.Describe(native, false))), "Talent")); // né en 2G : pareil
 
-        // Une ligne enregistrée avant la correction (nature tirée de l'expérience) est corrigée au démarrage.
+        // Une ligne enregistrée avant (nature tirée de l'expérience, talent de la 3G) est corrigée au démarrage.
         await using (var db = Db.NewContext())
         {
-            await db.BankPokemon.Where(p => p.Fingerprint == fingerprint).ExecuteUpdateAsync(u => u.SetProperty(p => p.Nature, (byte)0).SetProperty(p => p.Ability, 0));
-            await Gen3Memories.FillTraitsAsync(db);
+            await db.BankPokemon.Where(p => p.Fingerprint == fingerprint).ExecuteUpdateAsync(u => u.SetProperty(p => p.Nature, (byte)0).SetProperty(p => p.Ability, snorlax.Ability));
+            await Gen3Memories.FillNaturesAsync(db);
             var row = await db.BankPokemon.AsNoTracking().SingleAsync(p => p.Fingerprint == fingerprint);
-            Assert.Equal(((byte?)snorlax.Nature, snorlax.Ability), (row.Nature, row.Ability));
+            Assert.Equal(((byte?)snorlax.Nature, 0), (row.Nature, row.Ability));
         }
     }
 

@@ -247,8 +247,8 @@ public sealed class Gen5ToGen3TransferTests
         if (byGen2)
         {
             (current, _) = await Send(db, from, from = "argent.sav", current);
-            // Pas la nature ni le talent de passage : ceux de son jeu d'origine.
-            Assert.Equal(("Modeste", "Cœur de Coq"), await new PokemonOriginService(db.Factory).Gen3TraitsAsync(PokemonFingerprint.Of(current)));
+            // Sa nature, pas celle tirée de l'expérience.
+            Assert.Equal("Modeste", await new PokemonOriginService(db.Factory).Gen3NatureAsync(PokemonFingerprint.Of(current)));
         }
 
         var (inPearl, _) = await Send(db, from, "perle.sav", current);

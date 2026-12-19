@@ -638,7 +638,7 @@ public sealed class StoredSaveService(
 
     /// <summary>
     /// Les Pokémon de la sauvegarde entrent dans la collection, avec la nature et le talent de leur souvenir de la 3G s'ils
-    /// en ont un (<see cref="Gen3Memories.ApplyTraitsAsync"/>).
+    /// en ont un (<see cref="Gen3Memories.ApplyNaturesAsync"/>).
     /// </summary>
     private async Task AddPokemonAsync(ApplicationDbContext db, StoredSave save, IEnumerable<(PKM Pokemon, string Location)> pokemon, string ownerId, DateTime now)
     {
@@ -651,7 +651,7 @@ public sealed class StoredSaveService(
             entry.Position = entries.Count;
             entries.Add(entry);
         }
-        await Gen3Memories.ApplyTraitsAsync(db, entries);
+        await Gen3Memories.ApplyNaturesAsync(db, entries);
         db.BankPokemon.AddRange(entries);
         save.PokemonCount = entries.Count;
     }

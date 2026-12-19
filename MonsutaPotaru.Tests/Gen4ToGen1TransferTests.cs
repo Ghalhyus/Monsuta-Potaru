@@ -122,7 +122,7 @@ public sealed class Gen4ToGen1TransferTests : PageTestContext
         var original = Pokemon();
         using var db = await Stored(PearlWith(original), SwitchSaves.Old("rouge-feu.sav"));
         var (inRed, _) = await Send(db, "perle.sav", "rouge.sav", PokemonFingerprint.Of(original));
-        Assert.Equal(((byte)original.Nature, TangledFeet), await Filters(db, inRed));
+        Assert.Equal(((byte)original.Nature, 0), await Filters(db, inRed));
         await using (var context = db.NewContext())
         {
             var fingerprint = PokemonFingerprint.Of(inRed);
@@ -131,7 +131,7 @@ public sealed class Gen4ToGen1TransferTests : PageTestContext
 
         var (inSilver, _) = await Send(db, "rouge.sav", "argent.sav", PokemonFingerprint.Of(inRed));
         Assert.Equal((180, 1, 2), (inSilver.CurrentFriendship, inSilver.PokerusStrain, inSilver.PokerusDays));
-        Assert.Equal(((byte)original.Nature, TangledFeet), await Filters(db, inSilver));
+        Assert.Equal(((byte)original.Nature, 0), await Filters(db, inSilver));
 
         var (inFireRed, _) = await Send(db, "argent.sav", "rouge-feu.sav", PokemonFingerprint.Of(inSilver));
         Assert.Equal((original.PID, GameVersion.FR), (inFireRed.PID, inFireRed.Version));

@@ -144,7 +144,7 @@ public sealed class Gen5ToGen2TransferTests : PageTestContext
         Assert.Equal(1, await Gen4ToGen2TransferTests.Gen3Count(db));
         var origins = new PokemonOriginService(db.Factory);
         Assert.Equal("Noire 2", await origins.GameNameAsync(PokemonFingerprint.Of(inSilver)));
-        Assert.Equal(("Modeste", "Cœur de Coq"), await origins.Gen3TraitsAsync(PokemonFingerprint.Of(inSilver))); // talent de son jeu d'origine
+        Assert.Equal("Modeste", await origins.Gen3NatureAsync(PokemonFingerprint.Of(inSilver)));
 
         var (back, up) = await Send(db, "argent.sav", last, inSilver);
 

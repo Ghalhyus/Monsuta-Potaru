@@ -81,58 +81,46 @@ public static class Gen3Memories
     }
 
     /// <summary>
-    /// Nature et talent (index PKHeX) à montrer pour les Pokémon de la Game Boy qui ont ces souvenirs, par empreinte : la
-    /// nature qu'ils retrouveront, et le talent de leur jeu d'origine (choix de l'utilisateur, 2026-12-19) : celui de la 4G
-    /// pour un Pokémon né en 4G (Roucool : Pieds Confus, que la 3G n'a pas), celui de la 5G (talent caché compris, avec la
-    /// nature d'un Spinda) pour un Pokémon né en 5G et passé par la 4G, sinon celui de la 3G.
+    /// Nature (index PKHeX) à montrer pour les Pokémon de la Game Boy qui ont ces souvenirs, par empreinte : celle qu'ils
+    /// retrouveront. Pas leur talent : il ne se voit pas en 1G et en 2G, qui n'en ont pas (choix de l'utilisateur, 2026-12-19).
     /// </summary>
-    public static async Task<Dictionary<string, (byte Nature, int Ability)>> TraitsAsync(ApplicationDbContext db, IReadOnlyCollection<Gen3Memory> memories)
-    {
-        var gen3 = memories.ToDictionary(m => m.Fingerprint, m => new PK3(m.Data.ToArray()));
-        var inGen3 = gen3.Values.Select(PokemonFingerprint.Of).ToList();
-        var gen4 = (await db.TransferMemories.AsNoTracking().Where(m => m.Generation == 4 && inGen3.Contains(m.Fingerprint)).ToListAsync())
-            .ToDictionary(m => m.Fingerprint, m => new PK4(m.Data.ToArray()));
-        var inGen4 = gen4.Values.Select(PokemonFingerprint.Of).ToList();
-        var gen5 = (await db.TransferMemories.AsNoTracking().Where(m => m.Generation == 5 && inGen4.Contains(m.Fingerprint)).ToListAsync())
-            .ToDictionary(m => m.Fingerprint, m => new PK5(m.Data.ToArray()));
-        return gen3.ToDictionary(p => p.Key, p =>
-        {
-            if (!gen4.TryGetValue(PokemonFingerprint.Of(p.Value), out var pk4) || !(pk4.Gen4 || pk4.Version == GameVersion.Any)) // Any : descendu de la 5G d'un coup
-                return ((byte)p.Value.Nature, p.Value.Ability);
-            PKM born = gen5.TryGetValue(PokemonFingerprint.Of(pk4), out var pk5) && pk5.Gen5 ? pk5 : pk4;
-            return ((byte)born.Nature, born.Ability);
-        });
-    }
+    private static Dictionary<string, byte> Natures(IEnumerable<Gen3Memory> memories) => memories.ToDictionary(m => m.Fingerprint, NatureOf);
+
+    /// <summary>La nature du Pokémon de la 3G gardé dans ce souvenir (index PKHeX).</summary>
+    public static byte NatureOf(Gen3Memory memory) => (byte)new PK3(memory.Data.ToArray()).Nature;
 
     /// <summary>
-    /// Nature et talent des filtres de « Ma collection » (<see cref="PokemonTraits.Fill"/>) pour les Pokémon de la 1G ou de
-    /// la 2G qui ont un souvenir de la 3G (<see cref="TraitsAsync"/>), pas la nature qu'un transfert sans souvenir tirerait
-    /// de leur expérience (bug signalé le 2026-12-18). Sur des lignes pas encore enregistrées, avant <c>SaveChanges</c>.
+    /// Nature des filtres de « Ma collection » (<see cref="PokemonTraits.Fill"/>) pour les Pokémon de la 1G ou de la 2G qui
+    /// ont un souvenir de la 3G (<see cref="Natures"/>), pas celle qu'un transfert sans souvenir tirerait de leur expérience
+    /// (bug signalé le 2026-12-18). Sur des lignes pas encore enregistrées, avant <c>SaveChanges</c>.
     /// </summary>
-    public static async Task ApplyTraitsAsync(ApplicationDbContext db, IReadOnlyCollection<BankPokemon> entries)
+    public static async Task ApplyNaturesAsync(ApplicationDbContext db, IReadOnlyCollection<BankPokemon> entries)
     {
         var fingerprints = entries.Select(e => e.Fingerprint).OfType<string>()
             .Where(f => f.StartsWith(PokemonFingerprint.GameBoyPrefix, StringComparison.Ordinal)).Distinct().ToList();
         if (fingerprints.Count == 0)
             return;
-        var traits = await TraitsAsync(db, await db.Gen3Memories.AsNoTracking().Where(m => fingerprints.Contains(m.Fingerprint)).ToListAsync());
+        var natures = Natures(await db.Gen3Memories.AsNoTracking().Where(m => fingerprints.Contains(m.Fingerprint)).ToListAsync());
         foreach (var entry in entries)
         {
-            if (entry.Fingerprint is { } fingerprint && traits.TryGetValue(fingerprint, out var shown))
-                (entry.Nature, entry.Ability) = shown;
+            if (entry.Fingerprint is { } fingerprint && natures.TryGetValue(fingerprint, out var nature))
+                entry.Nature = nature;
         }
     }
 
     /// <summary>
-    /// Corrige au démarrage la nature et le talent des Pokémon enregistrés avant <see cref="ApplyTraitsAsync"/> (ou avant le
-    /// talent du jeu d'origine) qui ont un souvenir de la 3G (rien à faire ensuite).
+    /// Corrige au démarrage les Pokémon de la Game Boy enregistrés avant : la nature de ceux qui ont un souvenir de la 3G
+    /// (<see cref="ApplyNaturesAsync"/>), et le talent de leur jeu d'origine, montré jusqu'au 2026-12-19, retiré (rien à faire
+    /// ensuite).
     /// </summary>
-    public static async Task FillTraitsAsync(ApplicationDbContext db)
+    public static async Task FillNaturesAsync(ApplicationDbContext db)
     {
-        foreach (var (fingerprint, (nature, ability)) in await TraitsAsync(db, await db.Gen3Memories.AsNoTracking().ToListAsync()))
+        await db.BankPokemon.Where(p => p.Ability != 0 && p.Fingerprint!.StartsWith(PokemonFingerprint.GameBoyPrefix))
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.Ability, 0));
+        foreach (var (fingerprint, nature) in Natures(await db.Gen3Memories.AsNoTracking().ToListAsync()))
         {
-            await db.BankPokemon.Where(p => p.Fingerprint == fingerprint && (p.Nature != nature || p.Ability != ability))
-                .ExecuteUpdateAsync(u => u.SetProperty(p => p.Nature, nature).SetProperty(p => p.Ability, ability));
+            await db.BankPokemon.Where(p => p.Fingerprint == fingerprint && p.Nature != nature)
+                .ExecuteUpdateAsync(u => u.SetProperty(p => p.Nature, nature));
         }
     }
 

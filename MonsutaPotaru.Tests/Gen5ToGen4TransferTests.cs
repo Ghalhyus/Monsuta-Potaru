@@ -433,13 +433,13 @@ public sealed class Gen5ToGen4TransferTests
     }
 
     [Fact]
-    public async Task HiddenAbility_IsTheOneShownInGen2()
+    public async Task Nature_IsTheOneShownInGen2()
     {
         using var db = await Stored(("noire-2.sav", Pokemon()));
         var (inPearl, _) = await Send(db, "noire-2.sav", "perle.sav", Pokemon());
         var (inSilver, _) = await Send(db, "perle.sav", "argent.sav", inPearl);
 
-        Assert.Equal(("Modeste", "Cœur de Coq"), await new PokemonOriginService(db.Factory).Gen3TraitsAsync(PokemonFingerprint.Of(inSilver)));
+        Assert.Equal("Modeste", await new PokemonOriginService(db.Factory).Gen3NatureAsync(PokemonFingerprint.Of(inSilver)));
         Assert.Equal("Noire 2", await new PokemonOriginService(db.Factory).GameNameAsync(PokemonFingerprint.Of(inSilver)));
     }
 

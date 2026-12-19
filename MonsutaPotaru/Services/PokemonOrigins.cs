@@ -183,7 +183,7 @@ public static class PokemonOrigins
 /// <summary>Le vrai jeu d'origine d'un Pokémon, retenu par le site, pour sa fiche (<see cref="PokemonOrigins"/>).</summary>
 public sealed class PokemonOriginService(IDbContextFactory<ApplicationDbContext> dbFactory)
 {
-    /// <summary>Noms français des natures et des talents.</summary>
+    /// <summary>Noms français des natures.</summary>
     private static readonly PokemonInfo Names = new();
 
     /// <summary>Nom du jeu d'origine retenu pour cette empreinte, ou null si le site ne le connaît pas.</summary>
@@ -194,18 +194,16 @@ public sealed class PokemonOriginService(IDbContextFactory<ApplicationDbContext>
     }
 
     /// <summary>
-    /// Nature et talent (noms français) à montrer pour un Pokémon de la 1G ou de la 2G venu de la 3G ou de la 4G, d'après ses
-    /// souvenirs (<see cref="Gen3Memories.TraitsAsync"/> : le talent de son jeu d'origine) ; null s'il n'en a pas. La fiche les montre à la place de la nature
-    /// tirée de l'expérience (bug signalé le 2026-12-18).
+    /// Nature (nom français) à montrer pour un Pokémon de la 1G ou de la 2G descendu d'une génération plus récente, d'après son
+    /// souvenir de la 3G (<see cref="Gen3Memories.NatureOf"/>) ; null s'il n'en a pas. La fiche la montre à la place de celle
+    /// tirée de l'expérience (bug signalé le 2026-12-18) ; son talent ne s'y voit pas (2026-12-19).
     /// </summary>
-    public async Task<(string Nature, string Ability)?> Gen3TraitsAsync(string fingerprint)
+    public async Task<string?> Gen3NatureAsync(string fingerprint)
     {
         if (!fingerprint.StartsWith(PokemonFingerprint.GameBoyPrefix, StringComparison.Ordinal))
             return null;
         await using var db = await dbFactory.CreateDbContextAsync();
-        if (await db.Gen3Memories.AsNoTracking().FirstOrDefaultAsync(m => m.Fingerprint == fingerprint) is not { } memory)
-            return null;
-        var (nature, ability) = (await Gen3Memories.TraitsAsync(db, [memory]))[fingerprint];
-        return (Names.NatureName(nature), Names.AbilityName(ability));
+        return await db.Gen3Memories.AsNoTracking().FirstOrDefaultAsync(m => m.Fingerprint == fingerprint) is { } memory
+            ? Names.NatureName(Gen3Memories.NatureOf(memory)) : null;
     }
 }

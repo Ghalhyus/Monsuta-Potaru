@@ -610,7 +610,7 @@ public sealed class BankService(
             entry.StorageGroupId = d.GroupId;
             entries.Add(entry);
         }
-        await Gen3Memories.ApplyTraitsAsync(db, entries); // nature et talent qu'un Pokémon venu de la 3G retrouvera
+        await Gen3Memories.ApplyNaturesAsync(db, entries); // nature qu'un Pokémon venu de la 3G retrouvera
         db.BankPokemon.AddRange(entries);
     }
 
