@@ -9,7 +9,7 @@ public class BreadcrumbsTests
 
     [Theory]
     [InlineData("", "Accueil")]
-    [InlineData("credits", "Crédits")]
+    [InlineData("credits", "Informations › Crédits")]
     [InlineData("transfert", "Mes Pokémon › Transfert")]
     [InlineData("banque", "Mes Pokémon › Transfert")]
     [InlineData("groupes", "Mes Pokémon › Mes groupes")]

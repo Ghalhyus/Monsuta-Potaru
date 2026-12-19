@@ -17,7 +17,8 @@ public sealed record SiteMenuSection(string Key, string Label, string Icon, IRea
 /// <summary>
 /// Les menus principaux du site et leurs pages, dans l'ordre du menu : dessinés par les deux menus (<c>NavMenu</c>,
 /// <c>ArdoiseLayout</c>), réglés dans « Gestion des droits » (<see cref="MenuRightsService"/>), relus pour fermer une
-/// page interdite (<c>MenuGate</c>). Accueil, Administration et le menu du compte n'en font pas partie : toujours ouverts.
+/// page interdite (<c>MenuGate</c>). Accueil, <see cref="Information"/>, Administration et le menu du compte n'en font pas
+/// partie : toujours ouverts.
 /// </summary>
 public static class SiteMenus
 {
@@ -67,6 +68,16 @@ public static class SiteMenus
             new(SyncKey, "Synchronisation 3DS", "sauvegardes/3ds", "bi-controller-nav-menu"),
         ]),
     ];
+
+    /// <summary>
+    /// Menu « Informations » : ce qui est utile à tous, visiteurs compris (crédits ; une page d'information s'ajoute ici).
+    /// Dessiné après <see cref="Sections"/> sans en faire partie : « Gestion des droits » ne peut pas le fermer (des
+    /// auteurs demandent d'être cités).
+    /// </summary>
+    public static readonly SiteMenuSection Information = new("informations", "Informations", "bi-info-circle-nav-menu",
+    [
+        new("credits", "Crédits", "credits", "bi-book-nav-menu"),
+    ]);
 
     /// <summary>Toutes les clés réglables : celles des menus principaux et de leurs pages.</summary>
     public static readonly IReadOnlySet<string> AllKeys =

@@ -116,7 +116,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
 - **Rubriques du menu** (2026-11-09) : Mes Pokémon, Inventaire, Défis, Multijoueurs, Mini-jeux, Sauvegardes, dans cet
   ordre, entre Accueil et Administration (rubrique : Général, Gestion des droits, Supervision : `docs/claude/supervision.md`). Depuis le 2026-12-04, les deux menus
   se dessinent d'après `SiteMenus` (« Gestion des droits » ci-dessous) : une page ajoutée va dans le catalogue, dans
-  `Breadcrumbs.For` (« Rubrique › Page », la rubrique sans lien) et dans `SiteMenusTests`. Rubrique ouverte d'elle-même :
+  `Breadcrumbs.For` (« Rubrique › Page », la rubrique sans lien) et dans `SiteMenusTests`. « Informations »
+  (2026-12-19, entre Sauvegardes et Administration) : voir « Crédits et menu « Informations » ». Rubrique ouverte d'elle-même :
   `IsSectionOn` compare le premier segment de l'adresse aux adresses de ses pages, donc `joueurs/x/inventaire` ouvre
   Multijoueurs, pas Inventaire. Une rubrique sans page à elle n'a pas de lien.
 - **Tests du fil d'Ariane** (`BreadcrumbsTests`) : une ligne par page dans `For_FollowsTheMenu` (libellés) et, pour une
@@ -156,8 +157,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
 - **Catalogue** : `Services/SiteMenus.cs` (`SiteMenus.Sections`, clés uniques, ordre du menu). Les deux menus se dessinent
   d'après lui (boucles et petits `RenderFragment` dans `NavMenu` et `ArdoiseLayout`) : une page ajoutée au menu va dans le
   catalogue (clé, nom, adresse, icône, `PlayerTab`, `BadgeTitle`), sa pastille dans `SiteMenuBase.BadgeOf`, son fil dans
-  `Breadcrumbs.For` (`MenuRightsTests.Catalogue_…` vérifie les noms). Accueil, Administration, le menu du compte
-  (paramètres, Statistiques) et « Crédits » n'y sont pas : toujours ouverts.
+  `Breadcrumbs.For` (`MenuRightsTests.Catalogue_…` vérifie les noms). Accueil, « Informations » (Crédits),
+  Administration et le menu du compte (paramètres, Statistiques) n'y sont pas : toujours ouverts.
 - **Droits** (`MenuRights`, `MenuRightsService`, singleton) : choix de l'utilisateur, **un réglage pour tous** les comptes
   Standard (colonne « Joueurs ») et un pour les visiteurs sans compte ; administrateurs : tout (`MenuAudience` lu dans le
   cookie, `MenuRights.AudienceOf`). Gardés dans `SiteSettings` (clé `MenuRights`, JSON `{"joueurs":[…],"visiteurs":[…]}`,
@@ -281,19 +282,21 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   partie « Volume » : curseur `volume` (0 à 100, pas de 5 ; trafiqué : 50) et case `son-coupe`. Aussi réglé par le
   bouton du son des pages qui en jouent (`SoundControl`) ; détail dans `images.md`, « Réglage du son ».
 
-## Crédits et bas de page (2026-12-15)
-- **Bas de page** de toutes les pages : `Layout/SiteFooter.razor`, dans les deux branches de `MainLayout` (sous
-  `article.content`, dans `main`) et dans `ArdoiseLayout` (après `main.ardoise-content`, dans `.ardoise-main` : en bas de
-  la fenêtre quand la page est courte). Lien simple (marche en rendu statique, pages du compte). Pour l'instant
-  « Crédits » seul ; les pages légales (carte Trello « Pages légales et acceptation du règlement ») viendront s'y ajouter.
-  Caché pendant une partie de cache-cache (voir `cache-cache.md`).
-- **Page `/credits`** (`Pages/Credits.razor`) : ouverte à tous, visiteurs compris, **hors de `SiteMenus`** (jamais fermée
-  par « Gestion des droits »), fil d'Ariane « Crédits ». Avertissement de site de fans (bloc `.credits-fan`), puis deux
+## Crédits et menu « Informations » (2026-12-15)
+- **Menu « Informations »** (2026-12-19, demandé par l'utilisateur : les crédits n'étaient pas assez visibles) : rubrique
+  après « Sauvegardes », dans les deux menus, visiteurs compris ; une page, « Crédits ». C'est là que vont les
+  informations utiles à tous : une page ajoutée va dans `SiteMenus.Information` (à part de `SiteMenus.Sections`, donc absente de
+  « Gestion des droits » et jamais fermée : des auteurs demandent d'être cités), dans `Breadcrumbs.For` et dans
+  `SiteMenusTests`. Les pages légales (carte Trello « Pages légales et acceptation du règlement ») y viendront.
+- **Pas de bas de page** : le lien « Crédits » du bas de chaque page (`SiteFooter`, 2026-12-15) a été enlevé le 2026-12-19
+  (choix de l'utilisateur : le menu suffit).
+- **Page `/credits`** (`Pages/Credits.razor`) : ouverte à tous, visiteurs compris, **hors de `SiteMenus.Sections`** (jamais fermée
+  par « Gestion des droits »), fil d'Ariane « Informations › Crédits ». Avertissement de site de fans (bloc `.credits-fan`), puis deux
   tableaux, « Images et sons » et « Outils » (`Credits.Groups`, une ligne par ressource : nom en lien vers son projet,
   auteur, usage, licence). Seulement ce que le joueur voit ou utilise ; la liste complète reste dans le README (section
   « Crédits ») : une ressource ajoutée au README qui se voit sur le site va aussi dans `Credits.Groups`. Les auteurs
   de SpriteCollab : lien vers `images/donjon/credits.txt` (écrit par `outils/images.py`). Tests : `CreditsPageTests`,
-  `SiteTests` (ouverte sans compte, lien du bas de page, jamais fermée), `BreadcrumbsTests`.
+  `SiteTests` (ouverte sans compte, lien du menu, jamais fermée), `BreadcrumbsTests`.
 
 ## Tests
 - `AccountServiceTests` monte Identity comme `Program.cs` (`AccountService.ConfigureIdentity`) sur la base de test.
@@ -361,10 +364,10 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   de l'utilisateur, 2026-12-04 : une colonne d'un quart de la largeur laissait trop de vide). Sous 992 px, le menu passe
   en ligne au-dessus de la page (`flex-lg-column`).
 - **Retirés** : téléphone, double authentification, connexions externes (migration `RemovePhoneAndTwoFactor`).
-- **Crédits** (2026-12-15) : page `/credits` ouverte à tous, hors des menus (jamais fermée), lien dans le bas de page de
-  toutes les pages (`SiteFooter`) ; avertissement de site de fans, puis les ressources que le joueur voit, chacune avec
-  son lien, son auteur et sa licence (Kenmi et les auteurs de SpriteCollab doivent être cités). Détail : « Crédits et bas
-  de page ».
+- **Crédits** (2026-12-15) : page `/credits` ouverte à tous, dans le menu « Informations » (`SiteMenus.Information`, jamais
+  fermé par « Gestion des droits ») ; avertissement de site de fans, puis les ressources que le joueur voit, chacune avec
+  son lien, son auteur et sa licence (Kenmi et les auteurs de SpriteCollab doivent être cités). Détail : « Crédits
+  et menu « Informations » ».
 - **Mails** (2026-12-15, `Services/Mail/`, détails : « Mails du compte » plus haut) : envoyés par Gmail (`GMAIL_ADDRESS`,
   `GMAIL_APP_PASSWORD`), en tâche de fond ; sans réglages, écrits dans le journal. **Confirmation de l'adresse** : lien
   de 24 h à l'inscription et depuis « Profil » ; pas exigée pour jouer, rappelée en haut des pages. **Mot de passe
@@ -424,7 +427,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 - **Menu en rubriques**, le même dans les deux menus (`NavMenu`, `ArdoiseLayout`) : Accueil ; Mes Pokémon (Ma collection,
   Parc, Transfert, Mes groupes, Échange interne) ; Inventaire (Banque d'objets, Transfert d'inventaire) ; Défis (Living dex) ;
   Multijoueurs (Rechercher un joueur, Amis, Échange, GTS, Combat) ; Mini-jeux (Échecs, Cache-cache) ; Sauvegardes (Mes
-  sauvegardes, Synchronisation 3DS) ; Administration (Général, Gestion des droits, Supervision ; administrateurs seulement). Menus et
+  sauvegardes, Synchronisation 3DS) ; Informations (Crédits ; toujours ouverte) ; Administration (Général, Gestion des droits, Supervision ; administrateurs seulement). Menus et
   pages viennent de `Services/SiteMenus.cs` ; ne s'affichent que ceux ouverts au compte (voir « Administration »). Chaque rubrique est fermée et s'ouvre d'elle-même sur l'une de ses pages
   (`SiteMenuBase`, `pokemonOpen`…), puis d'un clic. Le nom d'une page est le même dans le menu, son titre et le fil
   d'Ariane ; les adresses n'ont pas changé (`/transfert`, `/inventaire`, `/livingdex`, `/echanges`, `/combats`).

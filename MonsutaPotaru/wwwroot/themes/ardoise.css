@@ -317,7 +317,6 @@ a.ardoise-link.active {
 .ardoise-account-menu form { margin: .25rem 0 0; padding-top: .25rem; border-top: 1px solid var(--ard-line); }
 
 .ardoise-content { flex: 1; padding: 1.25rem 1.5rem 2rem 2rem; }
-.ardoise .site-footer { padding: 0 1.5rem 1rem 2rem; } /* sous le contenu, aligné sur lui */
 
 /* Menu replié en colonne d'icônes (grand écran seulement) : les noms disparaissent (bulle au survol : title), les
    pages d'une rubrique s'affichent à côté au survol. */
@@ -404,7 +403,6 @@ a.ardoise-link.active {
     .ardoise-breadcrumb li:not(:first-child):not(:last-child) { display: none; }
     .ardoise-account-name { display: none; }
     .ardoise-content { padding: 1rem .75rem 1.5rem; }
-    .ardoise .site-footer { padding: 0 .75rem 1rem; }
 }
 
 /* ---------- Contenu des pages ---------- */

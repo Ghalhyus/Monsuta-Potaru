@@ -9,7 +9,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Page « Crédits » (ouverte à tous) : avertissement de site de fans, puis chaque ressource avec son lien, son auteur, son
-/// usage et sa licence ; lien dans le bas de page des deux mises en page.
+/// usage et sa licence ; un seul lien vers elle, dans le menu « Informations » des deux mises en page.
 /// </summary>
 public sealed class CreditsPageTests : PageTestContext
 {
@@ -89,16 +89,13 @@ public sealed class CreditsPageTests : PageTestContext
     [Theory]
     [InlineData(SiteThemes.Classic)]
     [InlineData(SiteThemes.Ardoise)]
-    public void Footer_LinksToTheCredits_InBothLayouts(string theme)
+    public void Credits_AreLinkedOnce_ByTheMenu_InBothLayouts(string theme)
     {
         var cut = Render<MainLayout>(p => p
             .Add(l => l.Body, (RenderFragment)(b => b.AddMarkupContent(0, "<p id=\"contenu\">Contenu</p>")))
             .AddCascadingValue("SiteTheme", theme));
 
-        var footer = cut.Find("footer.site-footer");
-        Assert.Equal("credits", footer.QuerySelector("a")!.GetAttribute("href"));
-        Assert.Equal("Crédits", footer.QuerySelector("a")!.TextContent);
-        // Sous le contenu de la page
-        Assert.InRange(cut.Markup.IndexOf("id=\"contenu\"", StringComparison.Ordinal), 0, cut.Markup.IndexOf("site-footer", StringComparison.Ordinal));
+        Assert.Equal("Crédits", Assert.Single(cut.FindAll("a[href=credits]")).TextContent.Trim());
+        Assert.Single(cut.FindAll("nav a[href=credits]")); // dans le menu, plus en bas de page
     }
 }

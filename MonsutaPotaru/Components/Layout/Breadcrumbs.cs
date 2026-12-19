@@ -16,6 +16,7 @@ public static class Breadcrumbs
     private const string Multiplayer = "Multijoueurs";
     private const string Saves = "Sauvegardes";
     private const string Games = "Mini-jeux";
+    private const string Information = "Informations";
     private const string Administration = "Administration";
 
     /// <summary>Fin du chemin d'une adresse : la requête ou l'ancre.</summary>
@@ -54,7 +55,7 @@ public static class Breadcrumbs
             "administration" when parts.Length > 1 && Lower(parts[1]) == "supervision" => [new(Administration, null), new("Supervision", null)],
             "administration" => [new(Administration, null), new("Général", null)],
             "statistiques" => [new("Mon compte", "Account/Manage"), new("Statistiques", null)],
-            "credits" => [new("Crédits", null)],
+            "credits" => [new(Information, null), new("Crédits", null)],
             "account" => Account(parts.Skip(1).ToArray()),
             _ => [],
         };

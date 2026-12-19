@@ -24,12 +24,8 @@ h1:focus {
     outline: none;
 }
 
-/* Bas de page de toutes les pages (Layout/SiteFooter.razor) : discret, sous le contenu ; page « Crédits » (Pages/Credits.razor). */
-.site-footer { padding: 1.5rem 1.5rem 1rem; font-size: .85rem; color: var(--bs-secondary-color); }
-.site-footer a { color: inherit; }
+/* Page « Crédits » (Pages/Credits.razor) */
 .credits-author { color: var(--bs-secondary-color); }
-/* Partie de cache-cache : le parc remplit la fenêtre jusqu'en bas (parc.js, option fill) ; le bas de page la ferait défiler */
-:root:has(.hide-seek-board) .site-footer { display: none; }
 
 /* En-tête de page et blocs (Shared/PageHeader.razor, Block.razor) : sans cadre ici, comme les titres d'avant ; le thème
    Ardoise en fait un bandeau et des panneaux blancs (themes/ardoise.css). Les boutons d'action vont sous le titre, jamais
@@ -1640,6 +1636,11 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 
 .bi-arrow-bar-left-nav-menu {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='white' class='bi bi-arrow-bar-left' viewBox='0 0 16 16'%3E%3Cpath d='M12.5 15a.5.5 0 0 1-.5-.5v-13a.5.5 0 0 1 1 0v13a.5.5 0 0 1-.5.5ZM10 8a.5.5 0 0 1-.5.5H3.707l2.147 2.146a.5.5 0 0 1-.708.708l-3-3a.5.5 0 0 1 0-.708l3-3a.5.5 0 1 1 .708.708L3.707 7.5H9.5a.5.5 0 0 1 .5.5Z'/%3E%3C/svg%3E");
+}
+
+/* Rubrique « Informations » (Bootstrap Icons, info-circle). */
+.bi-info-circle-nav-menu {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='white' class='bi bi-info-circle' viewBox='0 0 16 16'%3E%3Cpath d='M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16'/%3E%3Cpath d='m8.93 6.588-2.29.287-.082.38.45.083c.294.07.352.176.288.469l-.738 3.468c-.194.897.105 1.319.808 1.319.545 0 1.178-.252 1.465-.598l.088-.416c-.2.176-.492.246-.686.246-.275 0-.375-.193-.304-.533zM9 4.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0'/%3E%3C/svg%3E");
 }
 
 /* Rubrique « Mini-jeux » : dé (Bootstrap Icons, dice-5-fill) ; « Échecs » : un pion, dessin propre au site. */

@@ -9,13 +9,13 @@ using MonsutaPotaru.Services;
 namespace MonsutaPotaru.Tests;
 
 /// <summary>
-/// Menu latéral en rubriques (Mes Pokémon, Inventaire, Défis, Multijoueurs, Mini-jeux, Sauvegardes), le même dans le cadre du thème
+/// Menu latéral en rubriques (Mes Pokémon, Inventaire, Défis, Multijoueurs, Mini-jeux, Sauvegardes, Informations), le même dans le cadre du thème
 /// Ardoise (<see cref="ArdoiseLayout"/>) et dans le menu des thèmes Classique et Pokédex (<see cref="NavMenu"/>) :
 /// rubriques fermées, chacune ouverte d'elle-même sur l'une de ses pages ; Pokédollars de toutes les sauvegardes dans la barre du haut.
 /// </summary>
 public sealed class SiteMenusTests : PageTestContext
 {
-    private static readonly string[] Sections = ["Mes Pokémon", "Inventaire", "Défis", "Multijoueurs", "Mini-jeux", "Sauvegardes"];
+    private static readonly string[] Sections = ["Mes Pokémon", "Inventaire", "Défis", "Multijoueurs", "Mini-jeux", "Sauvegardes", "Informations"];
 
     private static readonly string[][] Pages =
     [
@@ -25,6 +25,7 @@ public sealed class SiteMenusTests : PageTestContext
         ["Rechercher un joueur", "Amis", "Échange", "GTS", "Combat"],
         ["Échecs", "Cache-cache"],
         ["Mes sauvegardes", "Synchronisation 3DS"],
+        ["Crédits"],
     ];
 
     private static readonly string[][] Hrefs =
@@ -35,6 +36,7 @@ public sealed class SiteMenusTests : PageTestContext
         ["joueurs", "amis", "echanges", "gts", "combats"],
         ["mini-jeux/echecs", "mini-jeux/cache-cache"],
         ["sauvegardes", "sauvegardes/3ds"],
+        ["credits"],
     ];
 
     private void GoTo(string url) => Services.GetRequiredService<NavigationManager>().NavigateTo(url);
@@ -73,7 +75,8 @@ public sealed class SiteMenusTests : PageTestContext
         }
         // Accueil seul avant les rubriques ; chaque rubrique a son icône (seule visible, menu replié)
         Assert.Equal(["Accueil"], cut.FindAll(".ardoise-nav > a .ardoise-label").Select(Text));
-        Assert.Equal(["bi-pokeball-nav-menu", "bi-bag-nav-menu", "bi-trophy-nav-menu", "bi-person-badge-nav-menu", "bi-dice-nav-menu", "bi-save-nav-menu"],
+        Assert.Equal(["bi-pokeball-nav-menu", "bi-bag-nav-menu", "bi-trophy-nav-menu", "bi-person-badge-nav-menu", "bi-dice-nav-menu", "bi-save-nav-menu",
+                "bi-info-circle-nav-menu"],
             groups.Select(g => g.QuerySelector(".ardoise-group-title .bi")!.ClassList[^1]));
     }
 
@@ -112,6 +115,7 @@ public sealed class SiteMenusTests : PageTestContext
     [InlineData("combats", 3)]
     [InlineData("mini-jeux/echecs", 4)]
     [InlineData("sauvegardes/3ds", 5)]
+    [InlineData("credits", 6)]
     [InlineData("statistiques", -1)]
     public void Sections_ClosedExceptOnTheirPages(string url, int open)
     {
@@ -130,6 +134,7 @@ public sealed class SiteMenusTests : PageTestContext
     [InlineData("inventaire", "Banque d'objets")]
     [InlineData("inventaire/transfert", "Transfert d'inventaire")]
     [InlineData("sauvegardes", "Mes sauvegardes")]
+    [InlineData("credits", "Crédits")]
     public void OnlyThePageShown_IsActive(string url, string page)
     {
         // « Banque d'objets » (inventaire) ne s'allume pas sur « Transfert d'inventaire » (inventaire/transfert)
@@ -201,7 +206,7 @@ public sealed class SiteMenusTests : PageTestContext
         var ardoise = ArdoiseHrefs(Ardoise(""));
         var classic = ClassicHrefs(Classic(""));
         string[] expected = ["collection", "transfert", "groupes", "echange-interne", "inventaire", "inventaire/transfert", "livingdex", "rubans",
-            "completion", "joueurs", "amis", "echanges", "combats", "mini-jeux/echecs", "mini-jeux/cache-cache", "sauvegardes", "sauvegardes/3ds"];
+            "completion", "joueurs", "amis", "echanges", "combats", "mini-jeux/echecs", "mini-jeux/cache-cache", "sauvegardes", "sauvegardes/3ds", "credits"];
         Assert.Equal(expected, ardoise);
         Assert.Equal(expected, classic.Take(expected.Length)); // puis le compte (paramètres, statistiques)
     }
@@ -268,6 +273,19 @@ public sealed class SiteMenusTests : PageTestContext
         Assert.Contains("collection", players);
         Assert.Contains("rubans", players);
         Assert.DoesNotContain("parc", players);
+    }
+
+    /// <summary>« Informations » ne se ferme pas : tout fermé, il reste seul, pour les joueurs comme pour les visiteurs.</summary>
+    [Fact]
+    public async Task Information_StaysWhenEverythingIsClosed()
+    {
+        string[] all = [.. SiteMenus.AllKeys, SiteMenus.Information.Key, "credits"]; // ces deux dernières clés : ignorées
+        await SetRights(all, all);
+        GoTo("");
+
+        Assert.Equal(["credits"], ArdoiseHrefs(Ardoise("")));
+        Assert.Equal(["credits"], ArdoiseHrefs(RenderAnonymous<ArdoiseLayout>()));
+        Assert.Equal(["credits", "Account/Manage", "statistiques"], ClassicHrefs(Classic(""))); // puis le compte
     }
 
     [Fact]

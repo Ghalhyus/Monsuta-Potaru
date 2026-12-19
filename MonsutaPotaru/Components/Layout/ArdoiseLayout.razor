@@ -24,6 +24,8 @@
             {
                 @Section(section)
             }
+            @* Toujours affichée, visiteurs compris *@
+            @Section(SiteMenus.Information)
 
             <AuthorizeView Roles="@MonsutaPotaru.Data.SiteRoles.Admin">
                 @AdminSection
@@ -141,7 +143,6 @@
         <main class="ardoise-content">
             @ChildContent
         </main>
-        <SiteFooter />
     </div>
 </div>
 

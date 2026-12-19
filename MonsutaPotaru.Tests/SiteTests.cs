@@ -193,13 +193,12 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/Account/AccessDenied")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/Account/InvalidUser")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/Error")).StatusCode);
-        // Crédits : ouverts sans compte, lien dans le bas de page (même des pages du compte, en rendu statique)
+        // Crédits : ouverts sans compte, lien dans le menu (même sur les pages du compte, en rendu statique)
         var credits = await browser.GetAsync("/credits");
         Assert.Equal(HttpStatusCode.OK, credits.StatusCode);
         Assert.Equal("/credits", credits.RequestMessage!.RequestUri!.AbsolutePath);
         Assert.Contains("Cute Fantasy RPG", WebUtility.HtmlDecode(await credits.Content.ReadAsStringAsync()));
-        Assert.Contains("<footer class=\"site-footer\"><a href=\"credits\">Crédits</a></footer>",
-            WebUtility.HtmlDecode(await browser.GetStringAsync("/")).Replace("\n", "").Replace("\r", "").Replace("    ", ""));
+        Assert.Contains("href=\"credits\"", await browser.GetStringAsync("/"));
         Assert.Contains("href=\"credits\"", await browser.GetStringAsync("/Account/Login"));
         var json = await browser.GetAsync("/images/introuvable.json"); // en-tête « no-cache » des descriptions d'images
         Assert.Equal(HttpStatusCode.NotFound, json.StatusCode);
