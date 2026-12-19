@@ -97,7 +97,7 @@ public static class Gen3Memories
             .ToDictionary(m => m.Fingerprint, m => new PK5(m.Data.ToArray()));
         return gen3.ToDictionary(p => p.Key, p =>
         {
-            if (!gen4.TryGetValue(PokemonFingerprint.Of(p.Value), out var pk4) || !pk4.Gen4)
+            if (!gen4.TryGetValue(PokemonFingerprint.Of(p.Value), out var pk4) || !(pk4.Gen4 || pk4.Version == GameVersion.Any)) // Any : descendu de la 5G d'un coup
                 return ((byte)p.Value.Nature, p.Value.Ability);
             PKM born = gen5.TryGetValue(PokemonFingerprint.Of(pk4), out var pk5) && pk5.Gen5 ? pk5 : pk4;
             return ((byte)born.Nature, born.Ability);

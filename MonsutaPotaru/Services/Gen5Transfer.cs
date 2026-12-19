@@ -40,14 +40,23 @@ public static class Gen5Transfer
     public static PK4? Convert(PK5 pk, SaveFile to, TransferMemory? kept, out EntityConverterResult result)
     {
         result = pk.IsEgg ? EntityConverterResult.NoTransferRoute : EntityConverterResult.Success;
-        if (pk.IsEgg)
-            return null;
+        return pk.IsEgg ? null : Convert(pk, PokemonOrigins.ArrivalGame(to), FormIn(pk, to), kept);
+    }
 
+    /// <summary>
+    /// Le Pokémon de la 4G par lequel passe un Pokémon de la 5G (pas un œuf) qui descend plus bas, toujours le même pour un
+    /// Pokémon (<see cref="TransferMemories"/> le retient). Né en 5G, il n'a pas de jeu d'origine (Any) : il n'est arrivé dans
+    /// aucun jeu de la 4G (<see cref="TransferMemories.NeverInGen4"/>).
+    /// </summary>
+    public static PK4 Stage(PK5 pk, TransferMemory? kept) => Convert(pk, GameVersion.Any, HeldForm(pk, 4), kept);
+
+    private static PK4 Convert(PK5 pk, GameVersion arrival, byte form, TransferMemory? kept)
+    {
         var ability = Ability(pk);
         var arrived = new PK4
         {
             Species = pk.Species,
-            Form = FormIn(pk, to),
+            Form = form,
             Language = pk.Language, // avant les noms : il décide de leur alphabet
             PID = NaturePid(pk, ability),
             Gender = pk.Gender,
@@ -60,7 +69,7 @@ public static class Gen5Transfer
             PokerusStrain = pk.PokerusStrain,
             PokerusDays = pk.PokerusDays,
             MarkingValue = pk.MarkingValue,
-            Version = pk.Gen5 ? PokemonOrigins.ArrivalGame(to) : pk.Version, // avant la Ball : la 4G ne note celles d'HG / SS que pour elles
+            Version = pk.Gen5 ? arrival : pk.Version, // avant la Ball : la 4G ne note celles d'HG / SS que pour elles
             Ball = pk.Ball is > 0 and <= LastGen4Ball ? pk.Ball : (byte)Ball.Poke,
             MetLocation = pk.Gen3 ? Locations.Transfer3 : InGameTrade,
             MetLevel = pk.CurrentLevel,

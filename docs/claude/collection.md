@@ -406,7 +406,21 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   Pokémon de la 3G parti en 2G ou en 1G) ; le **suivi des rubans** prend la nouvelle empreinte (`RibbonService.FollowAsync`).
   Confirmation : `ToGen4Notes`. Vérifié dans le navigateur (aller et retour) : un vrai Magnézone de `noire-2.sav` revient
   identique octet pour octet. Tests : `Gen5ToGen4TransferTests`, `TransferPageTests.FromBlack2_IntoPearl_…`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen5 → Gen4 (`Gen5Transfer`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
+  5G → 4G commité le 2026-12-19, puis **5G → 3G** (même jour, « Passe à la 3G » ; puis 5G → 2G, 1G, même cycle) : cibles Rubis,
+  Saphir, Émeraude, Rouge Feu, Vert Feuille ; aucun vrai jeu. Rien de nouveau à choisir : **les deux transferts enchaînés**
+  (`GenerationTransfer.FromGen5` : `Gen5Transfer.Stage`, puis `FromGen4`), mêmes règles à chaque étape (nature par un autre PID
+  sauf Spinda, Zarbi par un PID qui donne aussi sa lettre, talent de la 3G, Poké Ball) ; objet cherché directement en 3G
+  (`SaveBag.HeldItemToGen3`) ; attaques > 354 oubliées ; coréens refusés (`Gen4KoreanRefusal`).
+  **Souvenirs** écrits comme s'il s'était arrêté en 4G (`TransferMemories.DescendAsync` d'un PK5, qui appelle celui d'un PK4) :
+  5 sous l'empreinte du Pokémon de la 4G de passage, 4 sous celle du Pokémon de la 3G. Né en 5G, celui de la 4G n'a **pas de
+  jeu d'origine** (`Version` à Any : `TransferMemories.NeverInGen4`) : remonté en 4G, il prend le jeu d'arrivée, avec
+  l'avertissement et « Aura en 4G la nature X, talent Y ; le site garde le reste jusqu'à son retour en 5G. » En descendant, un
+  Pokémon peut rendre deux souvenirs (4 puis 3, `ChainFor`) ; la confirmation ne parle que de celui de la génération d'arrivée
+  (`SaveSession.KeptMemory`). Un Pokémon né en 3G monté en 5G, d'un coup ou par la 4G, retrouve son lieu de capture (légal) ;
+  né en 4G, il le retrouve à son retour en 4G. Vérifié dans le navigateur : un vrai Smogo de `noire-2.sav` revient identique
+  octet pour octet. Tests : `Gen5ToGen3TransferTests`, `TransferPageTests.FromBlack2_IntoFireRed_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen5 → Gen4 (`Gen5Transfer`) et Gen3 (puis
+  `Gen4Transfer`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
   vers Or / Argent coréens) ; Gen3 → Gen1 (`Gen3Transfer` puis `ToGen1`) ; Gen1 → Gen2 (Time Capsule ; pas
@@ -606,7 +620,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (3G → 2G, souvenir de la 3G), `Gen3ToGen1TransferTests` (3G → 1G, escale en 2G),
   `Gen4ToGen3TransferTests` (4G → 3G, les deux souvenirs, chaîne avec la 2G, stockage interne et GTS),
   `Gen4ToGen2TransferTests` (4G → 2G, retours vers la 3G, la 4G et la 5G, talent affiché), `Gen4ToGen1TransferTests`
-  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -698,7 +712,8 @@ et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule
 (Noire, Blanche, Noire 2, Blanche 2) vers la **4e**, qu'aucun vrai jeu ne fait (avertissement) : la nature est gardée grâce à un
 autre PID (sauf Spinda, qui garde ses taches et change de nature), talent caché, Rêve Ball et formes absentes de Diamant /
 Perle remplacés, attaques de la 5G oubliées, objet gardé s'il existe en 4G sinon rendu au sac ; le site garde le Pokémon de
-la 5G et le rend quand il y remonte, et retient dès la montée le lieu de capture d'un Pokémon né en 4G.
+la 5G et le rend quand il y remonte, et retient dès la montée le lieu de capture d'un Pokémon né en 4G ; et vers la **3e** (Rubis,
+Saphir, Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e.
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu

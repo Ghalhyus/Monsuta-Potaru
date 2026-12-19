@@ -1051,6 +1051,58 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Empty(cut.FindAll(".transfer-illegal"));
     }
 
+    [Fact]
+    public async Task FromBlack2_IntoFireRed_AnnouncesBothSteps_ThenIntoPearl_AnnouncesTheRest()
+    {
+        // Noire 2 (5G) → Rouge Feu (3G), par les règles de la 4G puis de la 3G ; puis Perle (4G), où il n'a jamais été.
+        var black2 = SwitchSaves.Black2();
+        var pidgey = Gen5Pokemon(16, 0x12345679, abilitySlot: 2);
+        pidgey.RibbonChampionSinnoh = true;
+        pidgey.Ball = (byte)Ball.Dream;
+        black2.SetBoxSlotAtIndex(pidgey, 0, 0);
+        black2.SetBoxSlotAtIndex(Gen5Pokemon(327, 0x22345679), 0, 1);
+        black2.SetBoxSlotAtIndex(Gen5Pokemon(386, 0x32345679), 0, 2);
+        Assert.True((await StoredSaves.AddAsync("sacha", "noire-2.sav", SwitchSaves.File(black2))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "rouge-feu.sav", SwitchSaves.File(SwitchSaves.Old("rouge-feu.sav")))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "perle.sav", SwitchSaves.File(SwitchSaves.Old("perle.sav")))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "noire-2.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+        Assert.Contains(cut.FindAll("#bank-target option"), o => o.TextContent.Trim().EndsWith(" · rouge-feu.sav (5G → 3G)", StringComparison.Ordinal));
+        var targetId = Db.StoredSaveId("sacha", "rouge-feu.sav");
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Rouge Feu");
+        foreach (var slot in new[] { 0, 1, 2 })
+            await SaveSlots(cut)[slot].ClickAsync(new() { CtrlKey = true });
+        await cut.Click("⇄ Transférer (3)");
+        cut.WaitForText("en attente");
+        await cut.Click("Valider");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo DS ne renvoient pas de Pokémon vers la Game Boy Advance.", dialog);
+        Assert.Contains("Aura le talent Regard Vif en 3G.", dialog);
+        Assert.Contains("Sera dans une Poké Ball en 3G.", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 5G : lieu et date de capture, rubans de la 4G, PID, talent Cœur de Coq, Ball.", dialog);
+        Assert.Matches("Garde ses taches, mais aura la nature .+ en 3G", dialog);
+        Assert.Contains("Prendra la forme que Rouge Feu donne à Deoxys.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var fireRed));
+        var index = Enumerable.Range(0, fireRed!.SlotCount).First(i => fireRed.GetBoxSlotAtIndex(i) is { Species: 16, ID32: var id } && id == pidgey.ID32);
+
+        await Choose(cut, "rouge-feu.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", "perle.sav"));
+        cut.WaitForText("Sauvegarde cible : Perle");
+        await cut.FindAll(".box-nav select")[0].ChangeAsync(new() { Value = (index / fireRed.BoxSlotCount).ToString() });
+        await SaveSlots(cut)[index % fireRed.BoxSlotCount].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+        dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
+        Assert.Contains("Aura en 4G la nature Modeste, talent Regard Vif ; le site garde le reste jusqu'à son retour en 5G.", dialog);
+    }
+
     /// <summary>Un Pokémon de Noire 2, niveau 30, de nature Modeste, que son PID ne donne pas.</summary>
     private static PK5 Gen5Pokemon(ushort species, uint pid, int abilitySlot = 0)
     {
@@ -1101,7 +1153,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Noire ?", dialog);
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // 5G → 3G existe (2026-12-19)
         Assert.Contains("Arrive tel quel.", dialog);
 
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »

@@ -30,7 +30,7 @@ public sealed class Gen5ToGen4TransferTests
     /// Roucool de Noire 2, niveau 30, de SACHA, nature Modeste (que son PID ne donne pas), Cœur de Coq (talent caché), Rêve
     /// Ball, Ruban de Sinnoh, Charge (2 PP Plus) et Aire d'Herbe (attaque de la 5G).
     /// </summary>
-    private static PK5 Pokemon(ushort species = Pidgey, uint pid = 0x12345679, Nature nature = Nature.Modest)
+    internal static PK5 Pokemon(ushort species = Pidgey, uint pid = 0x12345679, Nature nature = Nature.Modest)
     {
         var pk = new PK5
         {
@@ -97,7 +97,7 @@ public sealed class Gen5ToGen4TransferTests
                 Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
                 Assert.True(GenerationTransfer.CanTransfer(target, source)); // le retour existe
             }
-            Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("rouge-feu.sav"))); // carte suivante
+            Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("argent.sav"))); // pas encore
         }
     }
 
@@ -372,7 +372,7 @@ public sealed class Gen5ToGen4TransferTests
 
     private static readonly string[] Files = ["noire-2.sav", "perle.sav", "rouge-feu.sav", "argent.sav", "rouge.sav", "y.sav"];
 
-    private static async Task<TestDatabase> Stored(params (string File, PKM Pokemon)[] added)
+    internal static async Task<TestDatabase> Stored(params (string File, PKM Pokemon)[] added)
     {
         var db = new TestDatabase("sacha");
         foreach (var file in Files)
@@ -494,7 +494,7 @@ public sealed class Gen5ToGen4TransferTests
         Assert.Equal((Nature.Modest, BigPecks), Find(db, "noire-2.sav", original.PID) is var back ? (back.Nature, back.Ability) : default);
     }
 
-    private static PKM Find(TestDatabase db, string file, uint pid)
+    internal static PKM Find(TestDatabase db, string file, uint pid)
     {
         Assert.True(SaveUtil.TryGetSaveFile(db.StoredData(db.StoredSaveId("sacha", file)), out var sav));
         return Assert.Single(sav!.BoxData, p => p.PID == pid);
@@ -503,7 +503,7 @@ public sealed class Gen5ToGen4TransferTests
     // ---------- Doublons et suivi des rubans ----------
 
     /// <summary>Une partie de Noire / Perle d'un autre dresseur, avec ce seul Pokémon : la vieille copie envoyée à part.</summary>
-    private static async Task<StoreResult> StoreOldCopy(TestDatabase db, SaveFile blank, PKM pk)
+    internal static async Task<StoreResult> StoreOldCopy(TestDatabase db, SaveFile blank, PKM pk)
     {
         blank.OT = "Vieux";
         blank.TID16 = 777;

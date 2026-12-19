@@ -24,17 +24,20 @@ public static class TransferMemories
     private const int Latest = 5;
 
     /// <summary>
-    /// Les souvenirs qui servent à ce Pokémon pour aller dans ce jeu, dans l'ordre (vide : aucun). En descendant : celui de
-    /// la génération du dessous, d'où il est monté (aucun pour un Pokémon né en 5G, dont le lieu de capture en 4G n'était pas
-    /// un vrai). En montant : celui de la 4G, puis celui de la 5G, chacun sous l'empreinte du Pokémon de l'étape d'avant ; un
+    /// Les souvenirs qui servent à ce Pokémon pour aller dans ce jeu, dans l'ordre (vide : aucun). En descendant : ceux des
+    /// générations traversées (4G puis 3G), d'où il est monté (aucun pour un Pokémon né en 5G, dont le lieu de capture en 4G
+    /// n'était pas un vrai ; un Pokémon monté de la 3G à la 5G d'un coup n'a que celui de la 3G). En montant : celui de la 4G, puis celui de la 5G, chacun sous l'empreinte du Pokémon de l'étape d'avant ; un
     /// Pokémon de la 1G ou de la 2G part de celui de la 3G qu'il redevient (<paramref name="gen3"/>).
     /// </summary>
     public static List<TransferMemory> ChainFor(PKM pk, Gen3Memory? gen3, SaveFile to, IReadOnlyDictionary<(string, int), TransferMemory> memories)
     {
         if (to.Generation < pk.Format)
         {
-            return pk is PK4 or PK5 { Gen5: false } && memories.TryGetValue((PokemonFingerprint.Of(pk), pk.Format - 1), out var below)
-                ? [below] : [];
+            var fingerprint = PokemonFingerprint.Of(pk);
+            return pk is PK4 or PK5 { Gen5: false }
+                ? [.. Enumerable.Range(3, pk.Format - 3).Reverse().Where(g => g >= to.Generation)
+                    .Select(g => memories.GetValueOrDefault((fingerprint, g))).OfType<TransferMemory>()]
+                : [];
         }
         List<TransferMemory> chain = [];
         var step = pk is GBPKM && gen3 is not null ? new PK3(gen3.Data.ToArray()) : pk;
@@ -47,6 +50,12 @@ public static class TransferMemories
         }
         return chain;
     }
+
+    /// <summary>
+    /// Descendu de la 5G sans s'arrêter en 4G (<see cref="Gen5Transfer.Stage"/>) : ce Pokémon de la 4G n'a jamais été dans un
+    /// jeu, il n'a pas de jeu d'origine.
+    /// </summary>
+    public static bool NeverInGen4(TransferMemory memory) => memory.Generation == 4 && Read(memory).Version == GameVersion.Any;
 
     /// <summary>Le Pokémon gardé dans ce souvenir.</summary>
     private static PKM Read(TransferMemory memory) => memory.Generation switch
@@ -146,7 +155,7 @@ public static class TransferMemories
     }
 
     /// <summary>Ce Pokémon a un ruban que la 3G ne connaît pas (Sinnoh, Super Concours…), pour la confirmation.</summary>
-    public static bool HasGen4Ribbons(PK4 pk) => PKHeX.Core.RibbonInfo.GetRibbonInfo(pk)
+    public static bool HasGen4Ribbons(PKM pk) => PKHeX.Core.RibbonInfo.GetRibbonInfo(pk)
         .Exists(r => r.HasRibbon && !r.Name.StartsWith("RibbonG3", StringComparison.Ordinal) && typeof(PK3).GetProperty(r.Name) is null);
 
     /// <summary>
@@ -161,10 +170,9 @@ public static class TransferMemories
             {
                 await DescendAsync(db, pk4, arrived, now);
             }
-            else if (source is PK5 && arrived is PK4)
+            else if (source is PK5 pk5 && arrived.Format <= 4)
             {
-                await DeleteAsync(db, PokemonFingerprint.Of(source), 4); // a servi
-                await WriteAsync(db, source, arrived, now);
+                await DescendAsync(db, pk5, arrived, now);
             }
             else if (arrived.Format >= 4 && arrived.Format > source.Format)
             {
@@ -176,6 +184,21 @@ public static class TransferMemories
                     await ClimbFromGen4Async(db, gen4, arrived, now);
             }
         }
+    }
+
+    /// <summary>
+    /// Un Pokémon de la 5G descendu : il laisse son souvenir sous l'empreinte qu'il a en 4G, et celui de la 4G a servi. Plus
+    /// bas, le Pokémon de la 4G par lequel il est passé (<see cref="Gen5Transfer.Stage"/>) descend à son tour, comme s'il s'y
+    /// était arrêté.
+    /// </summary>
+    private static async Task DescendAsync(ApplicationDbContext db, PK5 source, PKM arrived, DateTime now)
+    {
+        var fingerprint = PokemonFingerprint.Of(source);
+        var gen4 = arrived as PK4 ?? Gen5Transfer.Stage(source, source.Gen5 ? null : await FindAsync(db, (fingerprint, 4)));
+        await DeleteAsync(db, fingerprint, 4);
+        await WriteAsync(db, source, gen4, now);
+        if (arrived.Format <= 3)
+            await DescendAsync(db, gen4, arrived, now);
     }
 
     /// <summary>

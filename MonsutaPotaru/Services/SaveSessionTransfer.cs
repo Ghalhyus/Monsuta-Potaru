@@ -205,10 +205,17 @@ public sealed partial class SaveSession
         var restored = target.Save.Generation > 1 ? MemoryOf(pk) : null;
         // En montant depuis la 1G ou la 2G : vers la 3G et après, il redevient le Pokémon de la 3G ; en 2G, il y reprend son bonheur.
         var restored3 = target.Save.Generation > Save.Generation ? Gen3MemoryOf(pk) : null;
-        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3, KeptFor(pk, target.Save).LastOrDefault()));
+        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3, KeptMemory(pk, target.Save)));
         Clear(box, slot);
         return true;
     }
+
+    /// <summary>
+    /// Le souvenir qui compte à l'arrivée (<see cref="PendingTransfer.Kept"/>) : en montant, celui du Pokémon qu'il redevient ;
+    /// en descendant, celui de la génération d'arrivée, dont il reprend le lieu de capture (pas celui d'une étape d'avant).
+    /// </summary>
+    private TransferMemory? KeptMemory(PKM pk, SaveFile to) =>
+        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format || m.Generation <= Math.Max((int)to.Generation, 3));
 
     /// <summary>Remet un Pokémon transféré dans sa case (ou la première libre), et son objet sur lui. False s'il n'y a plus de place.</summary>
     public bool UndoTransfer(PendingTransfer transfer)
