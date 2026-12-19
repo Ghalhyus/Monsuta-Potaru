@@ -260,7 +260,9 @@ public sealed class Gen5ToGen2TransferTests : PageTestContext
     }
 
     /// <summary>La confirmation de ce transfert, sans le valider.</summary>
-    private async Task<string> Dialog(TestDatabase db, string from, string to, PKM pk)
+    private Task<string> Dialog(TestDatabase db, string from, string to, PKM pk) => Dialog(this, db, from, to, pk);
+
+    internal static async Task<string> Dialog(BunitContext page, TestDatabase db, string from, string to, PKM pk)
     {
         var session = new SaveSession();
         Assert.Null(await db.Bank().OpenAsync("sacha", db.StoredSaveId("sacha", from), session));
@@ -271,7 +273,7 @@ public sealed class Gen5ToGen2TransferTests : PageTestContext
                            where session.GetSlot(b, s) is { } p && PokemonFingerprint.Of(p) == fingerprint
                            select (b, s)).First();
         Assert.True(session.TryTransfer(box, slot, -1, -1, out var error), error);
-        var dialog = Render<TransferConfirmation>(p => p.Add(c => c.Target, session.Target!).Add(c => c.Source, session.Save!).Add(c => c.SourceGameName, session.GameName));
+        var dialog = page.Render<TransferConfirmation>(p => p.Add(c => c.Target, session.Target!).Add(c => c.Source, session.Save!).Add(c => c.SourceGameName, session.GameName));
         return string.Join(' ', dialog.Find(".card").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 }

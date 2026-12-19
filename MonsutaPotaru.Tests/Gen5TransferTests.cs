@@ -65,10 +65,11 @@ public sealed class Gen5TransferTests
     [Theory]
     [InlineData("Noire")]
     [InlineData("Noire 2")]
-    public void TargetVersions_FromGen5_AreSecondToEighthGenerationGamesAndScarletViolet(string game)
+    public void TargetVersions_FromGen5_AreFirstToEighthGenerationGamesAndScarletViolet(string game)
     {
         GameVersion[] expected =
         [
+            GameVersion.RD, GameVersion.GN, GameVersion.BU, GameVersion.YW, GameVersion.RB, // 5G → 1G (2026-12-19)
             GameVersion.GD, GameVersion.SI, GameVersion.C, GameVersion.GS, // 5G → 2G (2026-12-19)
             GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.RS, GameVersion.FRLG, // 5G → 3G (2026-12-19)
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS, // 5G → 4G (2026-12-19)

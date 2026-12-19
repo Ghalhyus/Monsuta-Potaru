@@ -428,8 +428,13 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   « Retrouve ce qu'il avait en 5G » (1G → 2G) nomment la bonne génération par `PendingTransfer.Home` (3, 4 ou 5, d'après ses
   souvenirs). En 2G, nature et talent affichés : ceux de la 5G. Vérifié dans le navigateur : le vrai Smogo de `noire-2.sav`
   revient d'`argent.sav` identique octet pour octet. Tests : `Gen5ToGen2TransferTests`.
+  5G → 2G commité le 2026-12-19, puis **5G → 1G** (même jour, « Passe à la 1G » ; la 5G a alors toutes ses cibles plus anciennes) :
+  cibles Rouge, Bleu, Vert, Jaune ; mêmes règles que 4G → 1G, sans rien de nouveau à choisir : le 5G → 2G puis le Time Capsule,
+  attaques > 165 oubliées, objet toujours rendu au sac de la 5G. Souvenirs écrits et rendus comme depuis la 2G ; à une escale en
+  2G, bonheur et Pokérus reviennent tout de suite (« Retrouve ce qu'il avait en 5G : … »). Vérifié dans le navigateur : le vrai
+  Smogo de `noire-2.sav` revient de `rouge.sav` identique octet pour octet. Tests : `Gen5ToGen1TransferTests`.
 - **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
-  `Gen4Transfer`) et Gen2 (puis `Gen3Transfer`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
+  `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
   vers Or / Argent coréens) ; Gen3 → Gen1 (`Gen3Transfer` puis `ToGen1`) ; Gen1 → Gen2 (Time Capsule ; pas
@@ -629,7 +634,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (3G → 2G, souvenir de la 3G), `Gen3ToGen1TransferTests` (3G → 1G, escale en 2G),
   `Gen4ToGen3TransferTests` (4G → 3G, les deux souvenirs, chaîne avec la 2G, stockage interne et GTS),
   `Gen4ToGen2TransferTests` (4G → 2G, retours vers la 3G, la 4G et la 5G, talent affiché), `Gen4ToGen1TransferTests`
-  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen5ToGen2TransferTests` (5G → 2G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen5ToGen2TransferTests` (5G → 2G), `Gen5ToGen1TransferTests` (5G → 1G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -722,7 +727,8 @@ et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule
 autre PID (sauf Spinda, qui garde ses taches et change de nature), talent caché, Rêve Ball et formes absentes de Diamant /
 Perle remplacés, attaques de la 5G oubliées, objet gardé s'il existe en 4G sinon rendu au sac ; le site garde le Pokémon de
 la 5G et le rend quand il y remonte, et retient dès la montée le lieu de capture d'un Pokémon né en 4G ; et vers la **3e** (Rubis,
-Saphir, Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e ; et vers la **2e** (Or, Argent, Cristal), de même.
+Saphir, Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e ; et vers la **2e** (Or, Argent, Cristal), de même ;
+et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule (objet toujours rendu au sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu

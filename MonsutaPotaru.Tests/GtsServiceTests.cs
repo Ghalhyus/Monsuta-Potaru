@@ -576,11 +576,11 @@ public sealed class GtsServiceTests : IDisposable
         foreach (var row in Rows())
             await _gts.CancelAsync("sacha", row.Id);
         var save = await Store("sacha", "b2.sav", TradeServiceTests.Bw2("Sacha", 1, [Pikachu], Charmander));
-        var red = await Store("sacha", "rouge.sav", SwitchSaves.File(SwitchSaves.Old("rouge.sav")));
+        var scarlet = await Store("sacha", "ecarlate.sav", SwitchSaves.File(SwitchSaves.Scarlet()));
         var hers = await Store("ondine", "b2.sav", TradeServiceTests.Bw2("Ondine", 2, [Pikachu]));
 
         var inbox = await _gts.InboxAsync("sacha");
-        Assert.All(inbox, i => Assert.Equal(save, Assert.Single(i.Saves).SaveId)); // pas vers Rouge (5e génération)
+        Assert.All(inbox, i => Assert.Equal(save, Assert.Single(i.Saves).SaveId)); // Écarlate n'a ni Kadabra ni Stari
         var kadabra = inbox.Single(i => i.Pokemon.Species == Kadabra).Id;
         _notified.Clear();
 
@@ -599,9 +599,9 @@ public sealed class GtsServiceTests : IDisposable
         Assert.True(saveInfo.GtsChangedOnServer);
 
         var staryu = inbox.Single(i => i.Pokemon.Species == Staryu).Id;
-        var toRed = await _gts.RetrieveAsync("sacha", staryu, red);
-        Assert.False(toRed.Ok);
-        Assert.StartsWith("Stari ne peut pas aller dans « ", toRed.Message);
+        var toScarlet = await _gts.RetrieveAsync("sacha", staryu, scarlet);
+        Assert.False(toScarlet.Ok);
+        Assert.StartsWith("Stari ne peut pas aller dans « ", toScarlet.Message);
         Assert.False((await _gts.RetrieveAsync("ondine", staryu, null)).Ok); // pas sa boîte
         var toBank = await _gts.RetrieveAsync("sacha", staryu, null);
         Assert.True(toBank.Ok, toBank.Message);
