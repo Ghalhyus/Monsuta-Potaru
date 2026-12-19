@@ -322,7 +322,7 @@ public sealed class Gen4ToGen3TransferTests
     internal static async Task<TestDatabase> Stored(SaveFile pearl, SaveFile fireRed)
     {
         var db = new TestDatabase("sacha");
-        foreach (var (file, save) in new[] { ("perle.sav", pearl), ("rouge-feu.sav", fireRed), ("argent.sav", SwitchSaves.Old("argent.sav")), ("noir.sav", SwitchSaves.Old("noir.sav")) })
+        foreach (var (file, save) in new[] { ("perle.sav", pearl), ("rouge-feu.sav", fireRed), ("argent.sav", SwitchSaves.Old("argent.sav")), ("rouge.sav", SwitchSaves.Old("rouge.sav")), ("noir.sav", SwitchSaves.Old("noir.sav")) })
             Assert.True((await db.StoredSaves().AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
         return db;
     }

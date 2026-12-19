@@ -4,13 +4,13 @@
 @* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
    Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour (absent quand le chemin inverse existe :
    même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 1G et 2G → 3G
-   à 9G). Depuis la 1G ou la 2G vers la 3G et après, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé. De la 1G vers la 2G,
-   l'objet que le Time Capsule lui donne d'après son taux de capture : annoncé. De la 2G vers la 1G, le souvenir de la 2G
+   à 9G). Depuis la 1G ou la 2G vers la 3G et après, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé.
+   De la 2G vers la 1G, le souvenir de la 2G
    gardé par le site (bonheur, Pokérus, données de capture : Gen2Memories), et en quittant la 1G, celui qu'il retrouve :
    annoncés. De la 3G vers la 2G (aucun vrai jeu), ce que le site garde (souvenir de la 3G : Gen3Memories) et un sexe ou une
    lettre de Zarbi que la 2G ne permet pas de garder (de même vers la 1G, sans le sexe) ; en quittant la 2G ou la 1G, le
    Pokémon de la 3G qu'il redevient (en 2G depuis la 1G : son bonheur et son Pokérus de la 3G). De même de la 4G vers la
-   3G (souvenir de la 4G : TransferMemories), avec le talent, la Ball et la forme de Deoxys que la 3G change ; et de la 4G vers la 2G, les deux souvenirs à la fois. Les
+   3G (souvenir de la 4G : TransferMemories), avec le talent, la Ball et la forme de Deoxys que la 3G change ; et de la 4G vers la 2G ou la 1G, les deux souvenirs à la fois. Les
    boutons viennent de la page. *@
 
 <div class="card">
@@ -77,9 +77,6 @@
     /// <summary>Le Pokémon redevient celui d'un jeu où il a été (pas descendu de la 4G en 2G, qui arrive en 3G pour la première fois).</summary>
     private static bool IsItselfAgain(PendingTransfer transfer) =>
         transfer.Kept is not null || (transfer.Restored3 is { } gen3 && !Gen3Memories.NeverInGen3(gen3));
-
-    /// <summary>De la 1G vers la 2G (Time Capsule) : l'objet tenu vient du taux de capture.</summary>
-    private bool FromGen1 => Source.Generation == 1 && Target.Save.Generation == 2;
 
     /// <summary>Pourquoi aucun vrai jeu ne fait ce transfert (voir <see cref="GenerationTransfer.ArrivesIllegal"/>).</summary>
     private string IllegalReason() => Target.Save switch
@@ -151,17 +148,13 @@
     };
 
     /// <summary>
-    /// Ce qui change à l'arrivée : nature et talent depuis la 1G ou la 2G vers la 3G et après ; objet du Time Capsule de la
-    /// 1G vers la 2G ; souvenir de la 2G retrouvé en quittant la 1G, ou gardé par le site de la 2G vers la 1G.
+    /// Ce qui change à l'arrivée : nature et talent depuis la 1G ou la 2G vers la 3G et après ; souvenir de la 2G retrouvé en quittant la 1G, ou gardé par le site de la 2G vers la 1G.
     /// </summary>
     private List<string> Notes(PendingTransfer transfer, PKM? arrived)
     {
         List<string> notes = [];
         if (Climbed(transfer, arrived) is { } climbed)
             notes.Add(climbed);
-        // Le nom de la fiche du Pokémon : un objet propre à la 2G (Ruban à Pois) n'a pas de numéro national.
-        if (arrived is { HeldItem: not 0 } && FromGen1)
-            notes.Add($"Tiendra : {Info.Describe(arrived).HeldItem} (d'après son taux de capture, comme le Time Capsule).");
         if (transfer.Restored is { } restored)
             notes.Add($"Retrouve ce qu'il avait en 2G : {Gen2Memories.Describe(restored)}.");
         if (ToGen1 && transfer.Original is PK2 leaving)
@@ -179,7 +172,7 @@
     /// </summary>
     private string? Climbed(PendingTransfer transfer, PKM? arrived) => transfer switch
     {
-        { Restored3: { } gen3 } when Target.Save.Generation == 2 => $"Retrouve ce qu'il avait en 3G : {Gen3Memories.DescribeInGen2(gen3)}.",
+        { Restored3: { } gen3 } when Target.Save.Generation == 2 => $"Retrouve ce qu'il avait en {(Gen3Memories.NeverInGen3(gen3) ? 4 : 3)}G : {Gen3Memories.DescribeInGen2(gen3)}.",
         _ when arrived is null => null,
         { Kept.Generation: 4 } => $"Redevient le Pokémon qu'il était en 4G : {NatureAndAbility(arrived)}.",
         { Restored3: { } gen3 } when Gen3Memories.NeverInGen3(gen3) =>

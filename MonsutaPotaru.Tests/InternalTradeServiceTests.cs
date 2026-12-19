@@ -322,6 +322,7 @@ public sealed class InternalTradeServiceTests : IDisposable
         var silverAfter = await Read(silver);
         var arrived = received.Slot.InParty ? silverAfter.GetPartySlotAtIndex(received.Slot.Slot) : silverAfter.GetBoxSlotAtIndex(received.Slot.Box, received.Slot.Slot);
         Assert.IsType<PK2>(arrived);
+        Assert.Equal(0, arrived.HeldItem); // aucun objet tiré du taux de capture (choix de l'utilisateur, 2026-12-19)
         Assert.StartsWith(PokemonFingerprint.Of(arrived) + ":", sent.Fingerprint); // même Pokémon (identité sans l'espèce)
     }
 }

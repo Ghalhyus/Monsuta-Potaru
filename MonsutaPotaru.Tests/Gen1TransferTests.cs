@@ -5,8 +5,8 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Transferts de la 1re génération (Rouge, Bleu, Vert, Jaune) vers la 2e (Or, Argent, Cristal), comme par le vrai Time
-/// Capsule (choix de l'utilisateur, 2026-12-11) : conversion de PKHeX, objet tenu tiré du taux de capture (un Ronflex arrive
-/// avec des Restes), toutes les attaques gardées, Pokémon légal à l'arrivée ; pas d'échange entre une cartouche japonaise et
+/// Capsule (choix de l'utilisateur, 2026-12-11) : conversion de PKHeX, mais sans l'objet qu'il tire du taux de capture (choix
+/// de l'utilisateur, 2026-12-19 : un Ronflex n'arrive plus avec des Restes), toutes les attaques gardées, Pokémon légal à l'arrivée ; pas d'échange entre une cartouche japonaise et
 /// une non japonaise, ni vers Or / Argent coréens ; pas de « sans retour » (2G → 1G existe depuis le 2026-12-18). Vers la 3e (Rubis /
 /// Saphir, Émeraude, Rouge Feu / Vert Feuille), la 4e (Diamant / Perle, Platine, HeartGold / SoulSilver), la 5e (Noire /
 /// Blanche, Noire 2 / Blanche 2), la 6e (X / Y, Rubis Oméga / Saphir Alpha), la 7e (Soleil / Lune / Ultra, et Let's Go :
@@ -20,13 +20,8 @@ namespace MonsutaPotaru.Tests;
 /// </summary>
 public sealed class Gen1TransferTests
 {
-    private const ushort Snorlax = 143, Onix = 95, Pikachu = 25;
+    private const ushort Snorlax = 143, Pikachu = 25;
     private const ushort Tackle = 33, Peck = 64, Thunderbolt = 85, ThunderShock = 84;
-
-    /// <summary>Objets au numéro de la 4e génération et suivantes : la « Baie » et la « Baie Amère » d'Or / Argent / Cristal, les Restes.</summary>
-    private const int OranBerry = 155, PersimBerry = 156, Leftovers = 234;
-
-    private static int Gen2Item(int item) => ItemConverter.GetItemOld2((ushort)item);
 
     private static SaveFile Silver() => SwitchSaves.Old("argent.sav");
 
@@ -119,8 +114,8 @@ public sealed class Gen1TransferTests
         {
             Assert.True(GenerationTransfer.CanTransfer(source, target));
             Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
-            // Le retour existe depuis la 3G (2026-12-18), pas encore depuis les suivantes : « sans retour ».
-            Assert.Equal(target.Generation == 3, GenerationTransfer.CanTransfer(target, source));
+            // Le retour existe depuis la 3G (2026-12-18) et la 4G (2026-12-19), pas encore depuis les suivantes : « sans retour ».
+            Assert.Equal(target.Generation is 3 or 4, GenerationTransfer.CanTransfer(target, source));
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // ni Pokémon Box,
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni Colosseum, ni XD
@@ -134,8 +129,8 @@ public sealed class Gen1TransferTests
     [InlineData("bleu.sav")]
     public void RealSave_EveryPokemon_ArrivesAsByTheTimeCapsule(string file)
     {
-        // Tous les Pokémon des boîtes passent : identité, DV, expérience et attaques gardés ; objet d'après le taux de
-        // capture ; légal à l'arrivée s'il l'était au départ (le Mew de l'utilisateur ne l'est pas).
+        // Tous les Pokémon des boîtes passent : identité, DV, expérience et attaques gardés ; aucun objet ;
+        // légal à l'arrivée s'il l'était au départ (le Mew de l'utilisateur ne l'est pas).
         var session = OpenPair(SwitchSaves.Old(file));
         var source = session.Save!;
         var moving = new List<PKM>();
@@ -159,25 +154,22 @@ public sealed class Gen1TransferTests
                 (to.Species, to.EXP, to.Nickname, to.OriginalTrainerName, to.TID16));
             Assert.Equal((from.IV_ATK, from.IV_DEF, from.IV_SPE, from.IV_SPA), (to.IV_ATK, to.IV_DEF, to.IV_SPE, to.IV_SPA));
             Assert.Equal(from.Moves, to.Moves);
-            Assert.NotEqual(0, to.HeldItem); // un objet pour chaque taux de capture de ces sauvegardes
+            Assert.Equal(0, to.HeldItem); // le vrai Time Capsule en tirerait un du taux de capture
             Assert.Equal(new LegalityAnalysis(from).Valid, new LegalityAnalysis(to).Valid);
         }
-        var onix = arrived.First(p => p.Species == Onix);
-        Assert.Equal(Gen2Item(PersimBerry), onix.HeldItem); // taux de capture 45 : « Baie Amère »
-        Assert.Contains(arrived, p => p.HeldItem == Gen2Item(OranBerry)); // 255 et 190 : « Baie »
         Assert.All(session.Target.Transfers, t => Assert.Equal(0, t.ReturnedItem));
     }
 
     [Fact]
-    public void Snorlax_ArrivesHoldingLeftovers_KeepsEveryMove()
+    public void Snorlax_ArrivesHoldingNothing_KeepsEveryMove()
     {
-        // Taux de capture 25 → Restes, comme dans le vrai jeu ; Picpic reste, bien que Ronflex ne l'apprenne pas.
+        // Taux de capture 25 : le vrai jeu lui donnerait des Restes (choix de l'utilisateur : aucun objet créé) ; Picpic reste, bien que Ronflex ne l'apprenne pas.
         var session = OpenPair(SwitchSaves.Old("rouge.sav"), Pokemon());
         Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
         var transfer = Assert.Single(session.Target!.Transfers);
         var arrived = Arrived(session, transfer);
 
-        Assert.Equal(Gen2Item(Leftovers), arrived.HeldItem);
+        Assert.Equal(0, arrived.HeldItem);
         Assert.Equal([Tackle, Peck], arrived.Moves.Where(m => m != 0));
         Assert.Equal(2, arrived.Move1_PPUps);
         Assert.Equal(0, transfer.ReturnedItem);
@@ -187,14 +179,14 @@ public sealed class Gen1TransferTests
     [Fact]
     public void ThunderboltPikachu_FromInternalStorage_IntoSilver_AsByTheTimeCapsule()
     {
-        // Retrait du stockage interne : même conversion (objet tiré du taux de capture).
+        // Retrait du stockage interne : même conversion, sans objet créé non plus.
         var pk = new PK1 { Species = Pikachu, CatchRate = 190, OriginalTrainerName = "SACHA", TID16 = 1, Move1 = ThunderShock, Move2 = Thunderbolt };
         pk.CurrentLevel = 30;
 
         var arrived = SaveSession.PrepareFor(Silver(), pk, out var error);
 
         Assert.True(arrived is not null, error);
-        Assert.Equal(Gen2Item(OranBerry), arrived.HeldItem);
+        Assert.Equal(0, arrived.HeldItem);
         Assert.Equal([ThunderShock, Thunderbolt], arrived.Moves.Where(m => m != 0));
     }
 

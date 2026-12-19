@@ -618,11 +618,11 @@ public sealed partial class TransferPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task FromRed_IntoSilver_AsByTheTimeCapsule_AnnouncesHeldItem_WithoutNoReturnWarning()
+    public async Task FromRed_IntoSilver_AsByTheTimeCapsule_WithoutCreatingAnItem()
     {
         // Rouge (1G) → Argent (2G) : le vrai Time Capsule (choix de l'utilisateur, 2026-12-11). Pas d'avertissement
-        // d'arrivée illégale ; l'objet tiré du taux de capture est annoncé, même propre à la 2G (Rondoudou, taux 170 : Ruban
-        // à Pois) ; pas de « sans retour » : 2G → 1G existe (2026-12-18).
+        // d'arrivée illégale ; aucun objet créé (choix de l'utilisateur, 2026-12-19 : le vrai jeu donnerait un Ruban à Pois à
+        // ce Rondoudou, d'après son taux de capture) ; pas de « sans retour » : 2G → 1G existe (2026-12-18).
         const ushort jigglypuff = 39;
         var red = SwitchSaves.Old("rouge.sav");
         var index = Enumerable.Range(0, red.SlotCount).First(i => red.GetBoxSlotAtIndex(i).Species == jigglypuff);
@@ -647,14 +647,13 @@ public sealed partial class TransferPageTests : PageTestContext
         var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         Assert.DoesNotContain("Sans retour", dialog);
         Assert.DoesNotContain("Transfert impossible dans le vrai jeu", dialog);
-        Assert.Contains("Tiendra : Ruban à Pois (d'après son taux de capture, comme le Time Capsule).", dialog);
-        const int polkadotBow = 170; // numéro d'Or / Argent / Cristal
-        Assert.DoesNotContain("Arrive tel quel.", dialog);
+        Assert.DoesNotContain("Tiendra", dialog);
+        Assert.Contains("Arrive tel quel.", dialog);
 
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
         cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var target));
-        var arrived = Assert.Single(target!.BoxData, p => p.Species == moving.Species && p.EXP == moving.EXP && p.HeldItem == polkadotBow);
+        var arrived = Assert.Single(target!.BoxData, p => p.Species == moving.Species && p.EXP == moving.EXP && p.HeldItem == 0);
         Assert.Equal(moving.Nickname, arrived.Nickname);
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", "rouge.sav")), out var reread));
         Assert.Equal(red.BoxData.Count(p => p.Species != 0) - 1, reread!.BoxData.Count(p => p.Species != 0));
@@ -865,8 +864,8 @@ public sealed partial class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
         await cut.Click("Valider");
         var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        // Le retour existe depuis la 3G (3G → 1G, 2026-12-18), pas encore depuis les suivantes.
-        Assert.Equal(generation != 3, dialog.Contains("il ne pourra plus revenir dans un jeu de 1G", StringComparison.Ordinal));
+        // Le retour existe depuis la 3G (2026-12-18) et la 4G (2026-12-19), pas encore depuis les suivantes.
+        Assert.Equal(generation > 4, dialog.Contains("il ne pourra plus revenir dans un jeu de 1G", StringComparison.Ordinal));
         Assert.Contains($"Transfert impossible dans le vrai jeu : {reason}.", dialog);
         var nature = new PokemonInfo().NatureName((byte)(moving.EXP % 25));
         Assert.Contains($"Nature {nature}, talent ", dialog);

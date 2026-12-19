@@ -59,7 +59,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
   les œufs. Entre jeux du même format, une attaque absente de l'autre jeu est **oubliée** au lieu de refuser le Pokémon
   (`GenerationTransfer.WithoutAbsentMoves`, choix de l'utilisateur, 2026-12-08 : Lame Pangéenne d'un Groudon de Rubis
   Oméga vers Y). Time Capsule 1G → 2G : mêmes règles que la page
-  « Transfert » depuis le 2026-12-11 (`GenerationTransfer.Complete` : objet tiré du taux de capture, attaques gardées).
+  « Transfert » depuis le 2026-12-11 (`GenerationTransfer.Complete` : attaques gardées ; aucun objet créé depuis le 2026-12-19).
   Time Capsule 2G → 1G : mêmes règles que « Transfert » depuis le 2026-12-18 (choix de l'utilisateur, « la même règle
   partout ») : attaques de la 2G oubliées (plus de refus ; PKHeX les retirait déjà en silence), un Pokémon qui tient un
   objet montré grisé, « Retire d'abord son objet (Restes) : la 1re génération n'en tient pas. »

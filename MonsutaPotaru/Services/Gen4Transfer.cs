@@ -29,7 +29,7 @@ public static class Gen4Transfer
     private const byte LastGen3Ball = (byte)Ball.Premier;
 
     /// <summary>
-    /// Le Pokémon au format de la 3G (aussi l'étape vers la 2G : <paramref name="to"/> de la 2G, sans jeu d'origine, voir
+    /// Le Pokémon au format de la 3G (aussi l'étape vers la 2G ou la 1G : <paramref name="to"/> plus ancien, sans jeu d'origine, voir
     /// <see cref="Stage"/>), ou null (<paramref name="result"/>) : œuf (NoTransferRoute), Pichu Troizépi
     /// (IncompatibleForm), Pokémon coréen, aucun jeu de la 3G ne l'étant (IncompatibleLanguageGB). L'espèce est vérifiée avant
     /// (<see cref="SaveSession"/>). <paramref name="kept"/> : son souvenir de la 3G, s'il en est monté (null : aucun).

@@ -133,14 +133,14 @@ public sealed class Gen4ToGen2TransferTests : PageTestContext
 
     // ---------- Retours ----------
 
-    private static SaveFile PearlWith(PKM pk)
+    internal static SaveFile PearlWith(PKM pk)
     {
         var pearl = SwitchSaves.Old("perle.sav");
         pearl.SetBoxSlotAtIndex(pk, 0, 0);
         return pearl;
     }
 
-    private static async Task<int> Gen3Count(TestDatabase db)
+    internal static async Task<int> Gen3Count(TestDatabase db)
     {
         await using var context = db.NewContext();
         return await context.Gen3Memories.CountAsync();

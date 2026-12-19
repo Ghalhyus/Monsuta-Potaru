@@ -77,10 +77,11 @@ public sealed class Gen4TransferTests
     [InlineData("HeartGold")]
     [InlineData("SoulSilver")]
     [InlineData("Platine")]
-    public void TargetVersions_FromGen4_AreSecondToEighthGenerationGamesAndScarletViolet(string game)
+    public void TargetVersions_FromGen4_AreFirstToEighthGenerationGamesAndScarletViolet(string game)
     {
         GameVersion[] expected =
         [
+            GameVersion.RD, GameVersion.GN, GameVersion.BU, GameVersion.YW, GameVersion.RB, // 4G → 1G (2026-12-19)
             GameVersion.GD, GameVersion.SI, GameVersion.C, GameVersion.GS, // 4G → 2G (2026-12-19)
             GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.RS, GameVersion.FRLG, // 4G → 3G (2026-12-19)
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS,

@@ -214,10 +214,10 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   compte pas comme retirée d'Écarlate). Les 9 Pokémon des boîtes d'Argent y passent tous.
   Carte suivante (2026-12-11, « 1G ») : 1G → 2G d'abord (puis 1G → 3G, 4G… une génération cible à la fois, même cycle ;
   le sens inverse plus tard) ; sources Rouge, Bleu, Vert, Jaune ; cibles Or, Argent, Cristal, **comme le vrai Time
-  Capsule** (choix de l'utilisateur, formulaire) : conversion de PKHeX (`EntityConverter`, PK1 → PK2), **objet tenu tiré
-  du taux de capture** (Ronflex, taux 25 : Restes ; 255, 190, 120 : Baie ; 45 : Baie Amère ; 150 : Baie Mystère ; 170 :
-  Ruban à Pois ; 180 : Morceau Brique ; 200 : CT09 ; 235 : CT43), annoncé dans la confirmation (« Tiendra : … », nom
-  de la fiche du Pokémon : un objet propre à la 2G n'a pas de numéro national) ; toutes les attaques gardées
+  Capsule** (choix de l'utilisateur, formulaire) : conversion de PKHeX (`EntityConverter`, PK1 → PK2), **sans objet
+  tenu** (`HeldItemIn` (1, _) = 0) : le vrai jeu, et PKHeX, en tirent un du taux de capture (Ronflex : Restes) ; le site l'a
+  fait du 2026-12-11 au 2026-12-19, puis l'utilisateur a choisi de ne créer aucun objet, partout (Transfert, retrait, GTS,
+  échanges) ; toutes les attaques gardées
   (`KeepsAllMoves`) ; bonheur de base de l'espèce (70), pas de lieu de rencontre ; légal pour PKHeX (sonde : tous les
   Pokémon de rouge.sav et bleu.sav, sauf les deux Mew de l'utilisateur, déjà illégaux au départ). **Refusé entre une
   cartouche japonaise et une non japonaise** (grisé, `SaveSession.TimeCapsuleRegionRefusal`, d'après `TradeFamily`,
@@ -372,8 +372,14 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   1G, qui n'en ont pas, celui de **son jeu d'origine** : Roucool de Perle montre Pieds Confus en 4G, Regard Vif en 3G, Pieds
   Confus en 2G (même descendu par la 3G) ; un Pokémon né en 3G, celui de la 3G. La nature reste la vraie
   (`Gen3Memories.TraitsAsync`, pour la fiche, les filtres et la correction au démarrage).
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen4 → Gen3 (`Gen4Transfer`) et Gen2
-  (puis `Gen3Transfer`) ; Gen2 → Gen1 (Time Capsule, pas
+  4G → 2G commité le 2026-12-19, puis **4G → 1G** (même jour, « go » ; la 4G a alors toutes ses cibles plus anciennes) :
+  cibles Rouge, Bleu, Vert, Jaune ; mêmes règles que 3G → 1G, sans rien de nouveau à choisir : le 4G → 2G puis le Time
+  Capsule (`FromGen4` → `FromGen3` → `ToGen1`), attaques > 165 oubliées, objet toujours rendu au sac de la 4G. Les deux
+  souvenirs sont écrits et rendus comme depuis la 2G ; à une escale en 2G, bonheur et Pokérus reviennent tout de suite
+  (« Retrouve ce qu'il avait en 4G : … », ou « en 3G » s'il s'y est arrêté). Vérifié sur deux vrais Pokémon de `perle.sav` :
+  au retour, seules l'attaque oubliée et l'objet rendu au sac diffèrent.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen4 → Gen3 (`Gen4Transfer`), Gen2
+  (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
   vers Or / Argent coréens) ; Gen3 → Gen1 (`Gen3Transfer` puis `ToGen1`) ; Gen1 → Gen2 (Time Capsule ; pas
   vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (Time Capsule puis
@@ -571,7 +577,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 - Tests : `GenerationTransferTests`, `Gen2ToGen1TransferTests` (2G → 1G, souvenir de la 2G), `Gen3ToGen2TransferTests`
   (3G → 2G, souvenir de la 3G), `Gen3ToGen1TransferTests` (3G → 1G, escale en 2G),
   `Gen4ToGen3TransferTests` (4G → 3G, les deux souvenirs, chaîne avec la 2G, stockage interne et GTS),
-  `Gen4ToGen2TransferTests` (4G → 2G, retours vers la 3G, la 4G et la 5G, talent affiché), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+  `Gen4ToGen2TransferTests` (4G → 2G, retours vers la 3G, la 4G et la 5G, talent affiché), `Gen4ToGen1TransferTests`
+  (4G → 1G, mêmes retours, escale en 2G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -601,8 +608,8 @@ ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionne
 
 **Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
 sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **1re génération**
-(Rouge, Bleu, Vert, Jaune) vers la **2e** (Or, Argent, Cristal), comme le vrai Time Capsule (objet tenu tiré du taux de
-capture, annoncé ; toutes les attaques gardées ; refusé entre cartouches japonaises et non japonaises, jamais vers Or /
+(Rouge, Bleu, Vert, Jaune) vers la **2e** (Or, Argent, Cristal), comme le vrai Time Capsule (sans l'objet
+qu'il tire du taux de capture ; toutes les attaques gardées ; refusé entre cartouches japonaises et non japonaises, jamais vers Or /
 Argent coréens ; pas de « sans retour » : le retour existe), et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille)
 la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e**
 (X, Y, Rubis Oméga, Saphir Alpha), la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go, attaques que l'espèce
@@ -658,7 +665,8 @@ son Pokérus dès une escale en 2G ; depuis la **4e** (Diamant, Perle, Platine, 
 vrai jeu ne fait (avertissement) : tout ce que la 3G connaît est gardé, Zarbi garde sa lettre, un talent ou une Ball de la 4G
 sont remplacés, attaques de la 4G oubliées, objet gardé s'il existe en 3G sinon rendu au sac ; le site garde le Pokémon de la
 4G et le rend quand il y remonte (« souvenir de la 4G »), et retient dès la montée le lieu de capture d'un Pokémon né en 3G ;
-et vers la **2e** (Or, Argent, Cristal), de même puis comme depuis la 3e, sa fiche montrant alors le talent de son jeu d'origine.
+et vers la **2e** (Or, Argent, Cristal), de même puis comme depuis la 3e, sa fiche montrant alors le talent de son jeu d'origine ;
+et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule (objet toujours rendu au sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu
