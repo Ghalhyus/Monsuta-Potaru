@@ -109,7 +109,7 @@ public sealed class Gen4ToGen1TransferTests : PageTestContext
         var (back, _) = await Send(db, "rouge.sav", last, PokemonFingerprint.Of(inRed));
 
         Assert.Equal((format, GameVersion.P, original.PID, TangledFeet), (back.Format, back.Version, back.PID, back.Ability));
-        Assert.Empty(await Generations(db));
+        Assert.Equal(format == 5 ? [4] : [], await Generations(db)); // en 5G, il laisse son lieu de capture de la 4G (2026-12-19)
         Assert.Equal(0, await Gen3Count(db));
         if (back is PK4) // Poké Fret, vers la 5G, remet le bonheur à la valeur de base
             Assert.Equal((180, 1, 2), (back.OriginalTrainerFriendship, back.PokerusStrain, back.PokerusDays));

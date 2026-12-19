@@ -17,8 +17,8 @@ public sealed record DuplicateCopy(string Fingerprint, string SpeciesName, byte 
 /// interne qui réapparaît dans une vieille copie de sa sauvegarde, stockée ensuite ou rechargée dans « Transfert ».
 /// Sans l'espèce, qui change à l'évolution (la vieille copie peut avoir un Pichu, le stockage le Pikachu qu'il est devenu).
 /// <list type="bullet">
-/// <item>3e génération et suivantes : PID et ID dresseur complet (ID + ID secret), qui ne changent jamais, même d'un jeu
-/// à l'autre.</item>
+/// <item>3e génération et suivantes : PID et ID dresseur complet (ID + ID secret), qui ne changent pas d'un jeu à l'autre, sauf
+/// quelques transferts descendants (5G → 4G, Zarbi vers la 3G), dont le site retient le PID d'avant (<see cref="TransferMemories"/>).</item>
 /// <item>1re et 2e génération (sans PID) : IV, ID dresseur, nom du dresseur et famille d'évolution (environ 1 risque sur
 /// 65 000 de confondre deux Pokémon du même dresseur et de la même famille).</item>
 /// </list>
@@ -45,7 +45,8 @@ public static class PokemonFingerprint
     /// <summary>
     /// Pokémon du compte qui ont l'une de ces empreintes : stockage interne et sauvegardes stockées, sauf
     /// <paramref name="exceptSaveId"/> (la sauvegarde qu'on met à jour), et seulement le stockage interne si
-    /// <paramref name="internalOnly"/> ; ceux de la GTS toujours (<see cref="GtsLabel"/>). Jamais ceux des autres comptes.
+    /// <paramref name="internalOnly"/> ; ceux de la GTS toujours (<see cref="GtsLabel"/>). Jamais ceux des autres comptes. Aussi
+    /// ceux qui avaient cette empreinte avant un transfert qui a changé leur PID (<see cref="TransferMemories.CurrentOfAsync"/>).
     /// </summary>
     public static async Task<List<DuplicateCopy>> FindAsync(ApplicationDbContext db, string ownerId, IEnumerable<string> fingerprints,
         int? exceptSaveId = null, bool internalOnly = false)
@@ -53,6 +54,8 @@ public static class PokemonFingerprint
         var wanted = fingerprints.Distinct().ToList();
         if (wanted.Count == 0)
             return [];
+        // Un transfert a pu changer leur PID (5G → 4G) : le site retient celui d'avant.
+        wanted.AddRange(await TransferMemories.CurrentOfAsync(db, ownerId, wanted));
         var query = db.BankPokemon.AsNoTracking().Where(p => p.OwnerId == ownerId && wanted.Contains(p.Fingerprint!));
         if (internalOnly)
             query = query.Where(p => p.StoredSaveId == null);

@@ -165,12 +165,13 @@ public static class Gen4Transfer
     }
 
     /// <summary>Un PID chromatique pour le dresseur de ce Pokémon.</summary>
-    private static uint ShinyPid(ulong next, PK4 pk)
+    internal static uint ShinyPid(ulong next, PKM pk)
     {
         var low = (uint)next & 0xFFFF;
         var high = (uint)(pk.TID16 ^ pk.SID16) ^ low ^ (uint)(next >> 32 & 7);
         return high << 16 | low;
     }
 
-    private static bool IsShiny(uint pid, PK4 pk) => (pk.TID16 ^ pk.SID16 ^ (pid >> 16) ^ (pid & 0xFFFF)) < 8;
+    /// <summary>Ce PID est chromatique pour le dresseur de ce Pokémon (règle de la 3G à la 5G).</summary>
+    internal static bool IsShiny(uint pid, PKM pk) => (pk.TID16 ^ pk.SID16 ^ (pid >> 16) ^ (pid & 0xFFFF)) < 8;
 }

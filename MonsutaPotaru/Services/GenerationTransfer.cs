@@ -8,7 +8,7 @@ namespace MonsutaPotaru.Services;
 /// Transfert d'un Pokémon vers une génération plus récente (et de la 2e vers la 1re, par le Time Capsule :
 /// <see cref="ToGen1"/> ; de la 3e vers la 2e, par le site seul : <see cref="Gen3Transfer"/>, et vers la 1re, de même puis
 /// par le Time Capsule ; de la 4e vers la 3e, par le site seul : <see cref="Gen4Transfer"/>, et vers la 2e ou la 1re, de même puis
-/// comme depuis la 3e), fait comme le vrai jeu (fiche <c>docs/claude/collection.md</c>,
+/// comme depuis la 3e ; de la 5e vers la 4e, par le site seul : <see cref="Gen5Transfer"/>), fait comme le vrai jeu (fiche <c>docs/claude/collection.md</c>,
 /// « Transfert entre générations ») : conversion de PKHeX, puis, vers la 8e génération et au-delà, <b>traceur HOME</b>,
 /// sans lequel PKHeX juge illégal un Pokémon venu d'un autre jeu. Le dresseur actuel (celui de la sauvegarde d'arrivée)
 /// est noté par PKHeX quand le Pokémon est rangé dans la sauvegarde (<c>SetBoxSlotAtIndex</c>, réglages par défaut).
@@ -76,7 +76,7 @@ public static class GenerationTransfer
         [EntityContext.Gen2] = [EntityContext.Gen1, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen3] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen4] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
-        [EntityContext.Gen5] = [EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
+        [EntityContext.Gen5] = [EntityContext.Gen4, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen7] = [EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen7b] = FromGen7,
@@ -93,7 +93,7 @@ public static class GenerationTransfer
     /// depuis la 2G : <see cref="KeepsAllMoves"/>).
     /// </summary>
     private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
-        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen1), (EntityContext.Gen4, EntityContext.Gen2), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
+        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen1), (EntityContext.Gen4, EntityContext.Gen2), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen4), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -229,21 +229,22 @@ public static class GenerationTransfer
     /// dans Épée, retirée du jeu : <see cref="IsInGame"/>) partent, comme par HOME. Sauf vers Let's Go : comme depuis la
     /// 3G, celles que l'espèce y apprend. De la 4G vers une génération plus ancienne, toutes celles que le jeu connaît ; et un Pokémon de la 4G qui y
     /// revient de la 3G (<paramref name="converted"/>) garde celles apprises en 3G, même d'un donneur de capacités que la 4G
-    /// n'a pas (choix de l'utilisateur, 2026-12-19).
+    /// n'a pas (choix de l'utilisateur, 2026-12-19) ; de même de la 5G vers la 4G, et au retour.
     /// </summary>
     private static bool KeepsAllMoves(PKM original, PKM converted, SaveFile to) => original.Context switch
     {
         _ when to.Context == EntityContext.Gen7b => false,
         EntityContext.Gen1 or EntityContext.Gen2 => to.Generation != original.Format,
-        EntityContext.Gen3 => to.Generation < 3 || (to.Generation > 3 && converted.Gen4),
-        EntityContext.Gen4 => to.Generation <= 3,
+        EntityContext.Gen3 => to.Generation < 3 || (to.Generation > 3 && (converted.Gen4 || converted.Gen5)),
+        EntityContext.Gen4 => to.Generation < 4 || (to.Generation > 4 && converted.Gen5),
+        EntityContext.Gen5 => to.Generation < 5,
         _ => false,
     };
 
     /// <summary>
     /// Conversion au format de <paramref name="to"/> : celle de PKHeX (<see cref="ByPkhex"/>), sauf pour un Pokémon de la 1re
     /// génération (<see cref="FromGen1"/>), de la 2e (<see cref="FromGen2"/> ; vers la 1re : <see cref="ToGen1"/>), de la 3e
-    /// (<see cref="FromGen3"/>) et de la 4e vers une génération plus ancienne (<see cref="FromGen4"/>). <paramref name="past"/> : ce que le site
+    /// (<see cref="FromGen3"/>), de la 4e (<see cref="FromGen4"/>) et de la 5e vers la 4e (<see cref="Gen5Transfer"/>). <paramref name="past"/> : ce que le site
     /// sait de son passé (jeu Game Boy d'origine, souvenirs), rendu au passage.
     /// </summary>
     public static PKM? Convert(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past = default) => pk switch
@@ -252,7 +253,8 @@ public static class GenerationTransfer
         PK2 pk2 when to is SAV1 => ToGen1(pk2, to, out result),
         PK2 pk2 when Leads(pk.Context, to) => FromGen2(pk2, to, out result, past),
         PK3 pk3 when Leads(pk.Context, to) => FromGen3(pk3, to, out result, past),
-        PK4 pk4 when to.Generation <= 3 && Leads(pk.Context, to) => FromGen4(pk4, to, out result, past.Kept),
+        PK4 pk4 when Leads(pk.Context, to) => FromGen4(pk4, to, out result, past),
+        PK5 pk5 when to is SAV4 => Gen5Transfer.Convert(pk5, to, past.KeptOf(4), out result),
         _ => ByPkhex(pk, to, out result),
     };
 
@@ -271,12 +273,25 @@ public static class GenerationTransfer
 
     /// <summary>
     /// Un Pokémon de la 4e génération vers la 3e : la conversion du site (<see cref="Gen4Transfer"/>) ; vers la 2e ou la 1re,
-    /// de même, puis comme un Pokémon de la 3e (<see cref="FromGen3"/> ; choix de l'utilisateur, 2026-12-19).
+    /// de même, puis comme un Pokémon de la 3e (<see cref="FromGen3"/> ; choix de l'utilisateur, 2026-12-19). Vers la 5e et
+    /// après, celle de PKHeX (Poké Transfer…), sauf s'il vient de la 5G (<see cref="PokemonPast.Kept"/>) : il redevient le
+    /// Pokémon de la 5G qu'il était, avec ce qu'il a gagné depuis, puis suit les règles de la 5G.
     /// </summary>
-    private static PKM? FromGen4(PK4 pk, SaveFile to, out EntityConverterResult result, TransferMemory? kept)
+    private static PKM? FromGen4(PK4 pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
     {
-        var gen3 = Gen4Transfer.Convert(pk, to, kept, out result);
-        return gen3 is null || to.Generation == 3 ? gen3 : FromGen3(gen3, to, out result, default);
+        if (to.Generation < 4)
+        {
+            var gen3 = Gen4Transfer.Convert(pk, to, past.KeptOf(3), out result);
+            return gen3 is null || to.Generation == 3 ? gen3 : FromGen3(gen3, to, out result, default);
+        }
+        return past.KeptOf(5) is { } kept ? InFormatOf(TransferMemories.RestoreGen5(pk, kept), to, out result) : ByPkhex(pk, to, out result);
+    }
+
+    /// <summary>Le Pokémon qu'il redevient (<paramref name="restored"/>) : tel quel si le jeu est de ce format, sinon converti par PKHeX.</summary>
+    private static PKM? InFormatOf(PKM restored, SaveFile to, out EntityConverterResult result)
+    {
+        result = EntityConverterResult.Success;
+        return restored.GetType() == to.PKMType ? restored : ByPkhex(restored, to, out result);
     }
 
     /// <summary>
@@ -292,13 +307,10 @@ public static class GenerationTransfer
             var gameBoy = Gen3Transfer.Convert(pk, to, out result);
             return gameBoy is not null && to is SAV1 ? ToGen1(gameBoy, to, out result) : gameBoy;
         }
-        if (past.Kept is not { Generation: 4 } kept)
+        if (past.KeptOf(4) is not { } kept)
             return ByPkhex(pk, to, out result);
         var restored = TransferMemories.RestoreGen4(pk, kept);
-        if (to.PKMType != typeof(PK4))
-            return ByPkhex(restored, to, out result);
-        result = EntityConverterResult.Success;
-        return restored;
+        return to is SAV4 ? InFormatOf(restored, to, out result) : FromGen4(restored, to, out result, past);
     }
 
     /// <summary>

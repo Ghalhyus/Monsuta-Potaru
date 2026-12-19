@@ -124,6 +124,23 @@ public sealed class RibbonService(IDbContextFactory<ApplicationDbContext> dbFact
         return new(true, $"{name} ajouté au suivi des rubans.", tracker.Id);
     }
 
+    /// <summary>
+    /// Le suivi reste sur un Pokémon dont un transfert vient de changer le PID (5G → 4G et retour, choix de l'utilisateur,
+    /// 2026-12-19 ; un Zarbi vers la 3G) : il prend sa nouvelle empreinte, dans la transaction de l'appelant. Pas de ou vers la
+    /// 1G et la 2G, où le suivi se perd. Rien si la nouvelle empreinte est déjà suivie.
+    /// </summary>
+    public static async Task FollowAsync(ApplicationDbContext db, string ownerId, IEnumerable<(PKM Source, PKM Arrived)> moves)
+    {
+        foreach (var (source, arrived) in moves.Where(m => m is { Source: not GBPKM, Arrived: not GBPKM }))
+        {
+            var (before, after) = (PokemonFingerprint.Of(source), PokemonFingerprint.Of(arrived));
+            if (before == after || await db.RibbonTrackers.AnyAsync(r => r.OwnerId == ownerId && r.Fingerprint == after))
+                continue;
+            await db.RibbonTrackers.Where(r => r.OwnerId == ownerId && r.Fingerprint == before)
+                .ExecuteUpdateAsync(u => u.SetProperty(r => r.Fingerprint, after));
+        }
+    }
+
     /// <summary>Arrête le suivi (le Pokémon, lui, ne bouge pas).</summary>
     public async Task<bool> DeleteAsync(string ownerId, int id)
     {

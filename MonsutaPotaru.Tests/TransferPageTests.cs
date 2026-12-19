@@ -371,7 +371,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Noire ?", dialog);
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // 5G → 4G existe (2026-12-19)
         Assert.Contains("Arrive tel quel.", dialog);
         Assert.Empty(cut.FindAll(".transfer-illegal"));
 
@@ -986,6 +986,86 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains("Redevient le Pokémon qu'il était en 4G : nature ", dialog);
         Assert.Contains(", talent Pieds Confus.", dialog);
         Assert.Empty(cut.FindAll(".transfer-illegal"));
+    }
+
+    [Fact]
+    public async Task FromBlack2_IntoPearl_AnnouncesWhatChangesAndWhatIsKept_ThenBack()
+    {
+        // Noire 2 (5G) → Perle (4G), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-19), puis retour : Roucool
+        // (talent caché, Rêve Ball, Évoluroc), Spinda (garde ses taches) et Motisma Lavage.
+        var black2 = SwitchSaves.Black2();
+        var pidgey = Gen5Pokemon(16, 0x12345679, abilitySlot: 2);
+        pidgey.Move2 = 520;
+        pidgey.HeldItem = 538;
+        pidgey.Ball = (byte)Ball.Dream;
+        var rotom = Gen5Pokemon(479, 0x32345679);
+        rotom.Form = 2;
+        black2.SetBoxSlotAtIndex(pidgey, 0, 0);
+        black2.SetBoxSlotAtIndex(Gen5Pokemon(327, 0x22345679), 0, 1);
+        black2.SetBoxSlotAtIndex(rotom, 0, 2);
+        Assert.True((await StoredSaves.AddAsync("sacha", "noire-2.sav", SwitchSaves.File(black2))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "perle.sav", SwitchSaves.File(SwitchSaves.Old("perle.sav")))).Ok);
+        var cut = Render<Bank>();
+        await Choose(cut, "noire-2.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+        Assert.Contains(cut.FindAll("#bank-target option"), o => o.TextContent.Trim().EndsWith(" · perle.sav (5G → 4G)", StringComparison.Ordinal));
+        var targetId = Db.StoredSaveId("sacha", "perle.sav");
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Perle");
+
+        foreach (var slot in new[] { 0, 1, 2 })
+            await SaveSlots(cut)[slot].ClickAsync(new() { CtrlKey = true });
+        await cut.Click("⇄ Transférer (3)");
+        cut.WaitForText("en attente");
+        await cut.Click("Valider");
+        var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux de la 5e génération reçoivent les Pokémon de la 4e, mais n'y en renvoient pas.", dialog);
+        Assert.Contains("Attaques oubliées : Aire d’Herbe", dialog);
+        Assert.Contains("Objet rendu à ton sac : Évoluroc", dialog);
+        Assert.Contains("Aura le talent Regard Vif en 4G.", dialog);
+        Assert.Contains("Sera dans une Poké Ball en 4G.", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 5G : lieu et date de capture, PID, talent Cœur de Coq, Ball.", dialog);
+        Assert.Contains("Garde ses taches, mais aura la nature ", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 5G : lieu et date de capture, nature Modeste.", dialog);
+        Assert.Contains("Prendra sa forme normale : Perle n'a pas l'autre.", dialog);
+        Assert.Contains("lieu et date de capture, PID, forme.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var pearl));
+        var index = Enumerable.Range(0, pearl!.SlotCount).First(i => pearl.GetBoxSlotAtIndex(i) is { Species: 16, ID32: var id } && id == pidgey.ID32);
+        Assert.Equal(Nature.Modest, pearl.GetBoxSlotAtIndex(index).Nature);
+
+        // Retour : il redevient le Roucool de Noire 2, sans avertissement d'illégalité.
+        await Choose(cut, "perle.sav");
+        cut.WaitForText("Sauvegarde ouverte : ");
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", "noire-2.sav"));
+        cut.WaitForText("Sauvegarde cible : Noire 2");
+        await cut.FindAll(".box-nav select")[0].ChangeAsync(new() { Value = (index / pearl.BoxSlotCount).ToString() });
+        await SaveSlots(cut)[index % pearl.BoxSlotCount].ClickAsync(new());
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+        dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
+        Assert.Contains("Redevient le Pokémon qu'il était en 5G : nature Modeste, talent Cœur de Coq.", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal"));
+    }
+
+    /// <summary>Un Pokémon de Noire 2, niveau 30, de nature Modeste, que son PID ne donne pas.</summary>
+    private static PK5 Gen5Pokemon(ushort species, uint pid, int abilitySlot = 0)
+    {
+        var pk = new PK5
+        {
+            Species = species, Language = (int)LanguageID.French, PID = pid, TID16 = 4321, SID16 = 1234, OriginalTrainerName = "SACHA",
+            Version = GameVersion.B2, Ball = (byte)Ball.Poke, MetLocation = 130, Nature = Nature.Modest, Move1 = 33,
+        };
+        pk.CurrentLevel = 30;
+        pk.Gender = EntityGender.GetFromPIDAndRatio(pid, pk.PersonalInfo.Gender);
+        pk.Nickname = SpeciesName.GetSpeciesNameGeneration(species, pk.Language, 5);
+        pk.RefreshAbility(abilitySlot);
+        pk.HealPP();
+        pk.RefreshChecksum();
+        return pk;
     }
 
     [Fact]

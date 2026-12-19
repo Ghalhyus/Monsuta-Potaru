@@ -167,7 +167,7 @@ public sealed class Gen4ToGen2TransferTests : PageTestContext
 
         var (back, _) = await Send(db, "argent.sav", last, PokemonFingerprint.Of(inSilver));
         Assert.Equal((format, GameVersion.P, original.PID, 5), (back.Format, back.Version, back.PID, back.Form));
-        Assert.Empty(await Generations(db));
+        Assert.Equal(format == 5 ? [4] : [], await Generations(db)); // en 5G, il laisse son lieu de capture de la 4G (2026-12-19)
         Assert.Equal(0, await Gen3Count(db));
     }
 

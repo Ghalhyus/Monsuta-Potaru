@@ -93,7 +93,7 @@ public sealed class Gen4TransferTests
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(Game(game)).Order());
         Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Black()));
-        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Black(), Game(game))); // pas encore de retour : « sans retour »
+        Assert.True(GenerationTransfer.CanTransfer(SwitchSaves.Black(), Game(game))); // 5G → 4G existe (2026-12-19)
         Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.Black2()));
         Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Y()));
         Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Y(), Game(game)));

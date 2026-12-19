@@ -378,7 +378,35 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   souvenirs sont écrits et rendus comme depuis la 2G ; à une escale en 2G, bonheur et Pokérus reviennent tout de suite
   (« Retrouve ce qu'il avait en 4G : … », ou « en 3G » s'il s'y est arrêté). Vérifié sur deux vrais Pokémon de `perle.sav` :
   au retour, seules l'attaque oubliée et l'objet rendu au sac diffèrent.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen4 → Gen3 (`Gen4Transfer`), Gen2
+  Carte suivante (2026-12-19, « 5G descendante ») : 4G → 1G commité le 2026-12-19, puis **5G → 4G** (puis 5G → 3G, 2G, 1G, une
+  génération cible à la fois, même cycle) : sources Noire, Blanche, Noire 2, Blanche 2 ; cibles Diamant, Perle, Platine,
+  HeartGold, SoulSilver ; **aucun vrai jeu** (avertissement, `Unofficial`). Conversion du site (`Services/Gen5Transfer.cs`,
+  PKHeX ne sait pas). **Nature** : la 4G n'a aucune case pour elle (PID modulo 25 ; écrire `PK4.Nature` ne change aucun
+  octet), la 5G la note à part (octet 0x41) : 24 Pokémon nés en 5G sur 25 en changeraient. Choix de l'utilisateur : la
+  nature est gardée par **un autre PID** (`NaturePid` : même nature, sexe, chromatique, talent au bit 0, évolution de
+  Chenipotte ; hasard fixé par le Pokémon ; environ 450 essais), **sauf Spinda**, dont les taches viennent du PID : il garde
+  le sien et change de nature. PID gardé s'il donne déjà la nature (tout Pokémon venu de la 3G ou de la 4G). Piège : une
+  nature ou un sexe impossibles (données trafiquées) feraient tourner la recherche sans fin, ils en sont exclus (test
+  `ImpossibleNatureOrSex_AnswersWithoutHanging`). **Talent caché** → le premier de l'espèce ; **Rêve Ball** → Poké Ball ;
+  **formes de Platine** (Motisma, Giratina, Shaymin) → la normale dans Diamant / Perle (`IsPlatinumForm`), rendue au retour,
+  sauf Giratina, dont la forme suit l'Orbe Platiné (resté au sac) ; **Arceus** : sa forme suit sa Plaque et n'a pas le même
+  numéro en 4G (un type « ??? » de plus) et en 5G (`HeldForm`). Attaques > 467 oubliées, objet absent de la 4G (68 des 372 de
+  la 5G, 69 pour Perle) rendu au sac. Jeu noté : le sien s'il est né avant la 5G, sinon celui d'arrivée, et le site retient le
+  vrai. Lieu « Échange Link (PNJ) » (2001), ou « Parc des Amis » pour un Pokémon né en 3G (alors légal). Refusés : espèce de
+  la 5G, œuf ; les coréens passent (la 4G a des jeux coréens).
+  **Souvenirs** (`TransferMemories`, même table, sans migration) : **5**, le Pokémon de la 5G descendu, qu'il redevient vers la
+  5G et après (`RestoreGen5` : PID, nature, talent caché ou celui de son évolution, forme, Ball, lieu, marque de N) avec ce qu'il a
+  gagné depuis ; **4**, aussi, le Pokémon de la 4G **retenu dès sa montée** en 5G ou plus loin, qui retrouve en redescendant lieu,
+  date, niveau et Ball (de nouveau légal). Ils **s'enchaînent** (`ChainFor`, ex-`KeyFor` : une liste, lue par
+  `PokemonPast.KeptOf(génération)`) : 5G → 4G → 3G, 2G ou 1G, puis tout droit vers la 5G ou plus loin. Un Pokémon né en 5G et
+  remonté laisse aussi un souvenir 4 : pas pour son lieu (ignoré à la descente), pour son empreinte. En 2G et en 1G, le talent
+  et la nature affichés sont ceux de la 5G s'il y est né (`Gen3Memories.TraitsAsync`).
+  **PID changé** : les **doublons** regardent aussi l'empreinte d'avant (`TransferMemories.CurrentOfAsync`, appelé par
+  `PokemonFingerprint.FindAsync`, à l'aller comme au retour, de proche en proche ; couvre du même coup un Zarbi vers la 3G et un
+  Pokémon de la 3G parti en 2G ou en 1G) ; le **suivi des rubans** prend la nouvelle empreinte (`RibbonService.FollowAsync`).
+  Confirmation : `ToGen4Notes`. Vérifié dans le navigateur (aller et retour) : un vrai Magnézone de `noire-2.sav` revient
+  identique octet pour octet. Tests : `Gen5ToGen4TransferTests`, `TransferPageTests.FromBlack2_IntoPearl_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen5 → Gen4 (`Gen5Transfer`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
   vers Or / Argent coréens) ; Gen3 → Gen1 (`Gen3Transfer` puis `ToGen1`) ; Gen1 → Gen2 (Time Capsule ; pas
@@ -578,7 +606,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (3G → 2G, souvenir de la 3G), `Gen3ToGen1TransferTests` (3G → 1G, escale en 2G),
   `Gen4ToGen3TransferTests` (4G → 3G, les deux souvenirs, chaîne avec la 2G, stockage interne et GTS),
   `Gen4ToGen2TransferTests` (4G → 2G, retours vers la 3G, la 4G et la 5G, talent affiché), `Gen4ToGen1TransferTests`
-  (4G → 1G, mêmes retours, escale en 2G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Transfert : règles en bref
@@ -666,7 +694,11 @@ vrai jeu ne fait (avertissement) : tout ce que la 3G connaît est gardé, Zarbi 
 sont remplacés, attaques de la 4G oubliées, objet gardé s'il existe en 3G sinon rendu au sac ; le site garde le Pokémon de la
 4G et le rend quand il y remonte (« souvenir de la 4G »), et retient dès la montée le lieu de capture d'un Pokémon né en 3G ;
 et vers la **2e** (Or, Argent, Cristal), de même puis comme depuis la 3e, sa fiche montrant alors le talent de son jeu d'origine ;
-et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule (objet toujours rendu au sac).
+et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule (objet toujours rendu au sac) ; depuis la **5e**
+(Noire, Blanche, Noire 2, Blanche 2) vers la **4e**, qu'aucun vrai jeu ne fait (avertissement) : la nature est gardée grâce à un
+autre PID (sauf Spinda, qui garde ses taches et change de nature), talent caché, Rêve Ball et formes absentes de Diamant /
+Perle remplacés, attaques de la 5G oubliées, objet gardé s'il existe en 4G sinon rendu au sac ; le site garde le Pokémon de
+la 5G et le rend quand il y remonte, et retient dès la montée le lieu de capture d'un Pokémon né en 4G.
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu
@@ -837,7 +869,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 Un Pokémon déposé peut réapparaître dans une **vieille copie** de sa sauvegarde. Chaque Pokémon a une **empreinte**
 (`BankPokemon.Fingerprint`, `Services/PokemonFingerprint.cs`), sans l'espèce, qui ne change pas à l'évolution :
 
-- 3e génération et suivantes : PID + ID dresseur complet (ID + ID secret) ;
+- 3e génération et suivantes : PID + ID dresseur complet (ID + ID secret) ; un transfert descendant peut changer le PID
+  (5G → 4G, Zarbi vers la 3G) : le site cherche aussi l'empreinte d'avant, lue dans les souvenirs
+  (`TransferMemories.CurrentOfAsync`, 2026-12-19) ;
 - 1re et 2e génération (sans PID) : IV + ID dresseur + nom du dresseur + famille d'évolution (environ 1 risque sur 65 000
   de confondre deux Pokémon du même dresseur et de la même famille).
 

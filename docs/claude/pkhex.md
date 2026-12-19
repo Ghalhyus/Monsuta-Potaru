@@ -30,7 +30,9 @@ Pour les sacs, objets et CT : `inventaire.md`.
   vers PK3 depuis PK1 et PK2, vérifié le 2026-12-10 sur 26.10.18, et depuis PK4, PK5, PK6, PK7, PB7, PK8, PA8, PB8 et
   PK9, vérifié le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture d'une
   sauvegarde d'Émeraude ; seuls CK3 et XK3 y vont ; test `Gen2TransferTests.NewerPokemon_TowardGen3_AreRefusedWithoutHanging`).
-  PK4 → PK3 est fait par le site (`Gen4Transfer`, 2026-12-19).
+  PK4 → PK3 est fait par le site (`Gen4Transfer`, 2026-12-19), comme PK5 → PK4 (`Gen5Transfer`).
+  `PK4.Nature` se lit dans le PID : l'écrire ne change rien, sans erreur. `PK4.Ball` ne garde une Ball d'HeartGold / SoulSilver que
+  si `Version` (posée avant) est l'un des deux.
   Un PK3 a ses pièges : `Language` se pose **avant** les noms (il décide de leur alphabet), `IsNicknamed` se lit sur le nom,
   `Form` ne s'écrit pas (Zarbi : lettre du PID ; Deoxys : toujours 0), `Ball` n'a que 4 bits (24 devient 8).
   D'un PK1 ou d'un PK2 : vers CK3, XK3, PK4, BK4, PK5, PK6 : `NoTransferRoute` tout de suite ;

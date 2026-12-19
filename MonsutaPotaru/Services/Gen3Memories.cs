@@ -83,7 +83,8 @@ public static class Gen3Memories
     /// <summary>
     /// Nature et talent (index PKHeX) à montrer pour les Pokémon de la Game Boy qui ont ces souvenirs, par empreinte : la
     /// nature qu'ils retrouveront, et le talent de leur jeu d'origine (choix de l'utilisateur, 2026-12-19) : celui de la 4G
-    /// pour un Pokémon né en 4G (Roucool : Pieds Confus, que la 3G n'a pas), sinon celui de la 3G.
+    /// pour un Pokémon né en 4G (Roucool : Pieds Confus, que la 3G n'a pas), celui de la 5G (talent caché compris, avec la
+    /// nature d'un Spinda) pour un Pokémon né en 5G et passé par la 4G, sinon celui de la 3G.
     /// </summary>
     public static async Task<Dictionary<string, (byte Nature, int Ability)>> TraitsAsync(ApplicationDbContext db, IReadOnlyCollection<Gen3Memory> memories)
     {
@@ -91,10 +92,15 @@ public static class Gen3Memories
         var inGen3 = gen3.Values.Select(PokemonFingerprint.Of).ToList();
         var gen4 = (await db.TransferMemories.AsNoTracking().Where(m => m.Generation == 4 && inGen3.Contains(m.Fingerprint)).ToListAsync())
             .ToDictionary(m => m.Fingerprint, m => new PK4(m.Data.ToArray()));
+        var inGen4 = gen4.Values.Select(PokemonFingerprint.Of).ToList();
+        var gen5 = (await db.TransferMemories.AsNoTracking().Where(m => m.Generation == 5 && inGen4.Contains(m.Fingerprint)).ToListAsync())
+            .ToDictionary(m => m.Fingerprint, m => new PK5(m.Data.ToArray()));
         return gen3.ToDictionary(p => p.Key, p =>
         {
-            var born = gen4.TryGetValue(PokemonFingerprint.Of(p.Value), out var pk4) && pk4.Gen4 ? pk4.Ability : p.Value.Ability;
-            return ((byte)p.Value.Nature, born);
+            if (!gen4.TryGetValue(PokemonFingerprint.Of(p.Value), out var pk4) || !pk4.Gen4)
+                return ((byte)p.Value.Nature, p.Value.Ability);
+            PKM born = gen5.TryGetValue(PokemonFingerprint.Of(pk4), out var pk5) && pk5.Gen5 ? pk5 : pk4;
+            return ((byte)born.Nature, born.Ability);
         });
     }
 

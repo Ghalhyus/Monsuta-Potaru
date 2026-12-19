@@ -79,15 +79,14 @@ public sealed partial class SaveSession
         pk is GBPKM && MemoriesOfGen3.TryGetValue(PokemonFingerprint.Of(pk), out var memory) ? memory : null;
 
     /// <summary>
-    /// Souvenirs des Pokémon du compte passés entre la 3G et la 4G ou après, par empreinte et génération
+    /// Souvenirs des Pokémon du compte passés entre la 3G, la 4G, la 5G et après, par empreinte et génération
     /// (<see cref="TransferMemories.OfOwnerAsync"/>, chargé par <see cref="BankService.OpenAsync"/>).
     /// </summary>
     public IReadOnlyDictionary<(string Fingerprint, int Generation), TransferMemory> KeptMemories { get; set; } =
         new Dictionary<(string, int), TransferMemory>();
 
-    /// <summary>Le souvenir qui sert à ce Pokémon pour aller dans ce jeu (<see cref="TransferMemories.KeyFor"/>), null sinon.</summary>
-    internal TransferMemory? KeptFor(PKM pk, SaveFile to) =>
-        TransferMemories.KeyFor(pk, Gen3MemoryOf(pk), to) is { } key && KeptMemories.TryGetValue(key, out var kept) ? kept : null;
+    /// <summary>Les souvenirs qui servent à ce Pokémon pour aller dans ce jeu (<see cref="TransferMemories.ChainFor"/>).</summary>
+    internal List<TransferMemory> KeptFor(PKM pk, SaveFile to) => TransferMemories.ChainFor(pk, Gen3MemoryOf(pk), to, KeptMemories);
 
     /// <summary>Ce que le site sait du passé de ce Pokémon, pour aller dans ce jeu : jeu d'origine et souvenirs.</summary>
     private PokemonPast PastOf(PKM pk, SaveFile to, GameVersion origin) => new(origin, MemoryOf(pk), Gen3MemoryOf(pk), KeptFor(pk, to));
@@ -404,11 +403,15 @@ public sealed partial class SaveSession
     /// Game Boy d'où vient un Pokémon de la 1re ou de la 2e génération (<see cref="PokemonOrigins"/>) ;
     /// <paramref name="memory"/> : le souvenir de la 2G d'un Pokémon de la 1re (<see cref="Gen2Memories"/>) ;
     /// <paramref name="gen3"/> : le souvenir de la 3G d'un Pokémon de la 1re ou de la 2e (<see cref="Gen3Memories"/>) ;
-    /// <paramref name="kept"/> : celui de la 3G ou de la 4G qui sert pour aller dans ce jeu (<see cref="TransferMemories"/>).
+    /// <paramref name="kept"/> : celui de la 3G, de la 4G ou de la 5G qui sert pour aller dans ce jeu (<see cref="TransferMemories"/>).
     /// </summary>
     internal static PKM? PrepareFor(SaveFile sav, PKM pk, out string error, GameVersion origin = GameVersion.Any, Gen2Memory? memory = null,
         Gen3Memory? gen3 = null, TransferMemory? kept = null) =>
-        PrepareFor(sav, pk, transfer: false, new(origin, memory, gen3, kept), out error);
+        PrepareFor(sav, pk, new(origin, memory, gen3, kept is null ? null : [kept]), out error);
+
+    /// <summary>De même, avec tout ce que le site sait du passé de ce Pokémon (<paramref name="past"/>).</summary>
+    internal static PKM? PrepareFor(SaveFile sav, PKM pk, PokemonPast past, out string error) =>
+        PrepareFor(sav, pk, transfer: false, past, out error);
 
     /// <summary>
     /// Comme <see cref="PrepareFor(SaveFile, PKM, out string)"/> ; avec <paramref name="transfer"/> (page « Transfert »,
@@ -654,7 +657,12 @@ public sealed partial class SaveSession
 /// <summary>
 /// Ce que le site sait du passé d'un Pokémon, rendu au passage : son vrai jeu d'origine s'il vient de la 1re ou de la 2e
 /// génération (<see cref="PokemonOrigins"/> ; Any s'il est inconnu), son souvenir de la 2G (<see cref="Gen2Memories"/>), celui
-/// de la 3G (<see cref="Gen3Memories"/>), et <see cref="Kept"/>, celui de la 3G ou de la 4G qui sert pour aller dans le jeu
-/// d'arrivée (<see cref="TransferMemories.KeyFor"/>).
+/// de la 3G (<see cref="Gen3Memories"/>), et <see cref="Kept"/>, ceux de la 3G, de la 4G et de la 5G qui servent pour aller
+/// dans le jeu d'arrivée (<see cref="TransferMemories.ChainFor"/>).
 /// </summary>
-public readonly record struct PokemonPast(GameVersion Origin = GameVersion.Any, Gen2Memory? Gen2 = null, Gen3Memory? Gen3 = null, TransferMemory? Kept = null);
+public readonly record struct PokemonPast(GameVersion Origin = GameVersion.Any, Gen2Memory? Gen2 = null, Gen3Memory? Gen3 = null,
+    IReadOnlyList<TransferMemory>? Kept = null)
+{
+    /// <summary>Le souvenir de cette génération parmi ceux qui servent (<see cref="Kept"/>), null sinon.</summary>
+    public TransferMemory? KeptOf(int generation) => Kept?.FirstOrDefault(m => m.Generation == generation);
+}

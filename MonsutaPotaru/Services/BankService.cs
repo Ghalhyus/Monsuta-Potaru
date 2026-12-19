@@ -436,7 +436,7 @@ public sealed class BankService(
         session.Origins = await PokemonOrigins.OfOwnerAsync(db, ownerId); // vrai jeu des Pokémon de 1G et 2G, noté dès la 7G
         session.Memories = await Gen2Memories.OfOwnerAsync(db, ownerId); // souvenirs de la 2G, rendus en quittant la 1G
         session.MemoriesOfGen3 = await Gen3Memories.OfOwnerAsync(db, ownerId); // souvenirs de la 3G, rendus en allant en 3G
-        session.KeptMemories = await TransferMemories.OfOwnerAsync(db, ownerId, session.MemoriesOfGen3.Values); // entre la 3G et la 4G ou après
+        session.KeptMemories = await TransferMemories.OfOwnerAsync(db, ownerId, session.MemoriesOfGen3.Values); // entre la 3G, la 4G, la 5G et après
         return null;
     }
 
@@ -506,7 +506,7 @@ public sealed class BankService(
 
         var now = DateTime.UtcNow;
         await AddDepositsAsync(db, ownerId, session, now);
-        await RememberOriginsAsync(db, session, arrivals, now);
+        await RememberOriginsAsync(db, ownerId, session, arrivals, now);
         var newData = session.WriteStored();
         if (session.Minecraft is { } world)
             await storedSaves.ApplyServerWorldVersionAsync(db, save, world, newData, m => m.PokemonMoved = true, now);
@@ -565,9 +565,10 @@ public sealed class BankService(
     /// <summary>
     /// Vrai jeu d'origine des Pokémon transférés depuis une sauvegarde de la 1re ou de la 2e génération (son jeu, s'il
     /// n'était pas encore connu), puis celui de chaque Pokémon arrivé dans un autre format (<see cref="PokemonOrigins"/>),
-    /// et les souvenirs de la 2G (<see cref="Gen2Memories"/>).
+    /// les souvenirs (<see cref="Gen2Memories"/>, <see cref="Gen3Memories"/>, <see cref="TransferMemories"/>), et le suivi des
+    /// rubans d'un Pokémon dont le PID a changé (<see cref="RibbonService.FollowAsync"/>).
     /// </summary>
-    private static async Task RememberOriginsAsync(ApplicationDbContext db, SaveSession session, List<Arrival> arrivals, DateTime now)
+    private static async Task RememberOriginsAsync(ApplicationDbContext db, string ownerId, SaveSession session, List<Arrival> arrivals, DateTime now)
     {
         if (session is { GameBoyOrigin: { } game, Target: { } target })
             await PokemonOrigins.RecordAsync(db, game, target.Transfers.Select(t => t.Original), now);
@@ -579,6 +580,7 @@ public sealed class BankService(
         await Gen2Memories.RecordAsync(db, moves, now);
         await TransferMemories.RecordAsync(db, moves, now); // avant Gen3Memories, dont il lit les souvenirs
         await Gen3Memories.RecordAsync(db, moves, now);
+        await RibbonService.FollowAsync(db, ownerId, moves);
     }
 
     /// <summary>Sauvegarde cible d'un transfert entre générations : ses boîtes en mémoire et sa ligne en base.</summary>

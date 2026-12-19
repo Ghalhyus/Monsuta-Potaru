@@ -10,7 +10,7 @@ namespace MonsutaPotaru.Services;
 /// sauvegarde ouverte (0 : aucun). <see cref="Restored"/> : le souvenir de la 2G qu'un Pokémon de la 1G retrouve en la
 /// quittant (<see cref="Gen2Memories"/> ; null : aucun). <see cref="Restored3"/> : le souvenir de la 3G qu'un Pokémon de la 1G
 /// ou de la 2G retrouve en allant en 3G et après (<see cref="Gen3Memories"/> ; null : aucun). <see cref="Kept"/> : celui de la
-/// 4G qu'il redevient en y remontant, ou de la 3G dont il reprend le lieu de capture en y redescendant
+/// 4G ou de la 5G qu'il redevient en y remontant, ou de la 3G ou de la 4G dont il reprend le lieu de capture en y redescendant
 /// (<see cref="TransferMemories"/> ; null : aucun).
 /// </summary>
 public sealed record PendingTransfer(PKM Original, int FromBox, int FromSlot, int Box, int Slot, int ReturnedItem, Gen2Memory? Restored = null,
@@ -205,7 +205,7 @@ public sealed partial class SaveSession
         var restored = target.Save.Generation > 1 ? MemoryOf(pk) : null;
         // En montant depuis la 1G ou la 2G : vers la 3G et après, il redevient le Pokémon de la 3G ; en 2G, il y reprend son bonheur.
         var restored3 = target.Save.Generation > Save.Generation ? Gen3MemoryOf(pk) : null;
-        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3, KeptFor(pk, target.Save)));
+        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3, KeptFor(pk, target.Save).LastOrDefault()));
         Clear(box, slot);
         return true;
     }
