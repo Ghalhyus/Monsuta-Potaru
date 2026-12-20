@@ -10,8 +10,11 @@ namespace MonsutaPotaru.Services;
 /// </summary>
 public sealed record PendingDeposit(PKM? Pokemon, int Box, int Slot, CobblemonPokemon? Cobblemon = null, int? GroupId = null);
 
-/// <summary>Pokémon sorti de la banque et placé dans la sauvegarde, en attente de validation.</summary>
-public sealed record PendingWithdrawal(int BankId, int Box, int Slot);
+/// <summary>
+/// Pokémon sorti de la banque et placé dans la sauvegarde, en attente de validation ; <see cref="PpUps"/> : les PP Plus des
+/// attaques qu'il y oublie, rangés dans cette sauvegarde (null : aucun).
+/// </summary>
+public sealed record PendingWithdrawal(int BankId, int Box, int Slot, PpUpsReturn? PpUps = null);
 
 /// <summary>
 /// Pokémon du stockage interne qui change de groupe, en attente de validation : <see cref="Entry"/> tel qu'il est dans son
@@ -290,8 +293,11 @@ public sealed partial class SaveSession
 
         var withdrawn = Withdrawals.FirstOrDefault(w => w.Box == box && w.Slot == slot);
         if (withdrawn is not null)
-            Withdrawals.Remove(withdrawn); // Il sortait tout juste de la banque : on annule simplement le retrait.
-        else if (Minecraft is { } world)
+        {
+            UndoWithdrawal(withdrawn); // Il sortait tout juste de la banque : on annule simplement le retrait.
+            return true;
+        }
+        if (Minecraft is { } world)
             Deposits.Add(new PendingDeposit(null, box, slot, world.Get(box, slot)!.Clone(), groupId));
         else
             Deposits.Add(new PendingDeposit(GetSlot(box, slot)!.Clone(), box, slot, GroupId: groupId));
@@ -341,7 +347,7 @@ public sealed partial class SaveSession
             return false;
 
         Save!.SetBoxSlotAtIndex(converted, box, slot);
-        Withdrawals.Add(new PendingWithdrawal(bankId, box, slot));
+        Withdrawals.Add(new PendingWithdrawal(bankId, box, slot, PpUpsReturn.Give(Save, pk, converted)));
         return true;
     }
 
@@ -419,7 +425,15 @@ public sealed partial class SaveSession
         return BankService.ToPkm(entry) is { } pk ? WithdrawalProblem(pk) : "Données illisibles.";
     }
 
-    private PKM? Prepare(PKM pk, out string error) => PrepareFor(Save!, pk, transfer: false, PastOf(pk, Save!, OriginOf(pk)), out error);
+    private PKM? Prepare(PKM pk, out string error)
+    {
+        if (PrepareFor(Save!, pk, transfer: false, PastOf(pk, Save!, OriginOf(pk)), out error) is not { } converted)
+            return null;
+        if (PpUpsReturn.Problem(Save!, GameName, pk, converted) is not { } full)
+            return converted;
+        error = full;
+        return null;
+    }
 
     /// <summary>
     /// Le Pokémon au format de <paramref name="sav"/> (converti au besoin), ou null avec la raison du refus : les règles d'un
@@ -604,6 +618,8 @@ public sealed partial class SaveSession
     public void UndoWithdrawal(PendingWithdrawal withdrawal)
     {
         Clear(withdrawal.Box, withdrawal.Slot);
+        if (Save is { } sav)
+            withdrawal.PpUps?.TakeBack(sav);
         Withdrawals.Remove(withdrawal);
     }
 

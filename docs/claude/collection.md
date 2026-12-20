@@ -721,6 +721,18 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   « premier » ou « second »), et le site rend le vrai au retour.
   **Au retrait** du stockage interne (et à la boîte de réception de la GTS) vers un jeu du même format, et aux échanges
   (`TradeService.ConvertFor`), de même (`GenerationTransfer.WithoutAbsentMoves`, sur une copie).
+- **PP Plus des attaques oubliées** (choix de l'utilisateur, formulaires, 2026-12-20) : rendus (`Services/PpUpsReturn.cs`).
+  À qui : « Transfert », Échange interne et échange entre amis → le jeu d'où part le Pokémon ; retrait du stockage interne et
+  GTS (boîte de réception, offre acceptée), où ce jeu n'est pas là → le jeu où il arrive. Où : le sac, sinon le PC d'objets
+  (1G à 3G), tous au même endroit ; sinon refus (Pokémon grisé, « Ses 3 PP Plus (attaque oubliée) n'ont plus de place… »),
+  revérifié au moment d'écrire. Légendes Arceus et Z-A n'ont pas cet objet (`SaveBag.HasPpUps`) : PP Plus perdus, dit dans la
+  confirmation. Un PP Max compte pour trois PP Plus (le Pokémon ne garde pas l'objet), trois au plus par attaque (octets
+  trafiqués). `PpUpsReturn.Lost` compare les attaques avant et après (`KeepMoves` n'a rien à noter). Écrit par
+  `SaveBag.GivePpUps` / `TakePpUps`, pas par `Deposit` / `Withdraw` : dans Let's Go, les PP Plus sont dans la poche que PKHeX
+  nomme `ZCrystals`, jamais touchée par l'inventaire. En attente, gardés dans `PendingTransfer.PpUps` et
+  `PendingWithdrawal.PpUps` ; l'annulation les reprend (aussi quand le Pokémon est reglissé vers le stockage). L'objet tenu est
+  rendu d'abord : s'il prend la dernière place, le transfert est refusé et l'objet repris. Rien pour les transferts d'avant.
+  Tests : `PpUpsReturnTests` (Ronflex d'Argent avec Malédiction, Groudon de Rubis Oméga avec Lame Pangéenne, tous les jeux).
 - **Page** : la cible remplace le stockage interne par ses boîtes (`Shared/TransferTargetBoxes.razor`, grille
   `.transfer-target-grid` ; lâcher sur une case libre : à partir d'elle ; ailleurs dans la colonne : à partir de la boîte
   affichée). Dans la sauvegarde ouverte, « Déposer (N) » devient « ⇄ Transférer (N) » ; les Pokémon qui ne peuvent pas
@@ -908,7 +920,8 @@ Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon jugé illégal par PKHeX passe quand même. **Attaques** (2026-12-20, une seule règle, dans les deux sens et partout) : il
 garde toutes celles qui existent dans le jeu cible, même si son espèce ne les y apprend pas ; les autres sont oubliées et ne
-reviennent pas au retour (s'il n'en reste aucune, il prend ses attaques apprises par niveau). Son objet tenu le suit si le jeu
+reviennent pas au retour (s'il n'en reste aucune, il prend ses attaques apprises par niveau). Leurs **PP Plus** reviennent au jeu
+de départ (retrait du stockage interne : au jeu d'arrivée), au sac, sinon au PC d'objets, sinon refus. Son objet tenu le suit si le jeu
 cible le connaît, sinon il retourne dans le sac de la sauvegarde de départ (Légendes Arceus n'a pas d'objet tenu). Œufs,
 espèces et formes absentes du jeu cible : grisés. « Valider » demande confirmation (sans retour vers l'ancienne
 génération pour l'instant), puis réécrit les deux sauvegardes ensemble ; deux « Télécharger ». **Même génération**

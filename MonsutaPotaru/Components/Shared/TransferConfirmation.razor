@@ -136,8 +136,20 @@
             {
                 <div class="small">Objet rendu à ton sac : @Info.ItemName(transfer.ReturnedItem)</div>
             }
+            @if (transfer.PpUps is { } ppUps)
+            {
+                <div class="small">@PpUpsLine(ppUps)</div>
+            }
             @Arrival(Notes(transfer, arrived), forgotten.Count == 0 && transfer.ReturnedItem == 0)
         </li>
+    };
+
+    /// <summary>PP Plus des attaques oubliées : rendus au sac ou au PC d'objets, ou perdus si le jeu de départ n'en a pas.</summary>
+    private string PpUpsLine(PpUpsReturn ppUps) => ppUps.Place switch
+    {
+        BagPlace.Bag => $"PP Plus rendus à ton sac : {ppUps.Count}",
+        BagPlace.Pc => $"PP Plus rendus à ton PC d'objets : {ppUps.Count}",
+        _ => $"PP Plus perdus : {ppUps.Count} (objet absent de {SourceGameName})",
     };
 
     /// <summary>De la 2G vers la 1G : le site garde ce que la 1G perd (<see cref="Gen2Memories"/>).</summary>

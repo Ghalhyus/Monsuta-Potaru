@@ -13,10 +13,11 @@ namespace MonsutaPotaru.Services;
 /// 4G à la 6G qu'il redevient en y remontant, ou de la 3G à la 5G dont il reprend ce qu'il y avait en y redescendant
 /// (<see cref="TransferMemories"/> ; null : aucun). <see cref="Home"/> : pour un Pokémon qui remonte, la
 /// génération du jeu où il était avant de descendre, s'il vient de la Game Boy ou s'il n'a fait que passer par la génération
-/// d'arrivée (3 à 6 ; 0 sinon).
+/// d'arrivée (3 à 6 ; 0 sinon). <see cref="PpUps"/> : les PP Plus des attaques oubliées, rendus à la sauvegarde ouverte (null :
+/// aucun).
 /// </summary>
 public sealed record PendingTransfer(PKM Original, int FromBox, int FromSlot, int Box, int Slot, int ReturnedItem, Gen2Memory? Restored = null,
-    Gen3Memory? Restored3 = null, TransferMemory? Kept = null, int Home = 0);
+    Gen3Memory? Restored3 = null, TransferMemory? Kept = null, int Home = 0, PpUpsReturn? PpUps = null);
 
 /// <summary>
 /// Sauvegarde stockée choisie comme cible d'un transfert entre générations dans « Transfert » (à la place du stockage
@@ -184,7 +185,8 @@ public sealed partial class SaveSession
 
     /// <summary>
     /// Transfère le Pokémon de cette case vers la sauvegarde cible, dans la case indiquée ou la première libre si
-    /// <paramref name="targetBox"/> est négatif (en attente de validation). Un objet tenu inconnu du jeu cible va dans le sac.
+    /// <paramref name="targetBox"/> est négatif (en attente de validation). Un objet tenu inconnu du jeu cible va dans le sac,
+    /// comme les PP Plus des attaques oubliées (<see cref="PpUpsReturn"/>).
     /// </summary>
     public bool TryTransfer(int box, int slot, int targetBox, int targetSlot, out string error)
     {
@@ -202,13 +204,20 @@ public sealed partial class SaveSession
             error = refused;
             return false;
         }
+        if (PpUpsReturn.Problem(Save, GameName, pk, converted) is { } full) // l'objet rendu a pu prendre la dernière place
+        {
+            TakeBack(returned);
+            error = full;
+            return false;
+        }
+        var ppUps = PpUpsReturn.Give(Save, pk, converted);
 
         target.Put(converted, targetBox, targetSlot);
         var restored = target.Save.Generation > 1 ? MemoryOf(pk) : null;
         // En montant depuis la 1G ou la 2G : vers la 3G et après, il redevient le Pokémon de la 3G ; en 2G, il y reprend son bonheur.
         var restored3 = target.Save.Generation > Save.Generation ? Gen3MemoryOf(pk) : null;
         var kept = KeptMemory(pk, target.Save);
-        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3, kept, Home(restored3, kept)));
+        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3, kept, Home(restored3, kept), ppUps));
         Clear(box, slot);
         return true;
     }
@@ -239,7 +248,7 @@ public sealed partial class SaveSession
         return KeptMemories.TryGetValue(key, out var gen4) ? TransferMemories.HomeOf(gen4, KeptMemories) : 4;
     }
 
-    /// <summary>Remet un Pokémon transféré dans sa case (ou la première libre), et son objet sur lui. False s'il n'y a plus de place.</summary>
+    /// <summary>Remet un Pokémon transféré dans sa case (ou la première libre), son objet et ses PP Plus sur lui. False s'il n'y a plus de place.</summary>
     public bool UndoTransfer(PendingTransfer transfer)
     {
         if (Target is not { } target || Save is null)
@@ -247,12 +256,19 @@ public sealed partial class SaveSession
         var (box, slot) = IsEmpty(transfer.FromBox, transfer.FromSlot) ? (transfer.FromBox, transfer.FromSlot) : FirstEmptySlot();
         if (box < 0)
             return false;
-        if (transfer.ReturnedItem != 0)
-            SaveBag.Withdraw(Save, InBag(transfer.ReturnedItem), _ => Names.ItemName(transfer.ReturnedItem)); // déposé par ce transfert, en mémoire : toujours là
+        TakeBack(transfer.ReturnedItem);
+        transfer.PpUps?.TakeBack(Save);
         Save.SetBoxSlotAtIndex(transfer.Original, box, slot);
         target.Clear(transfer.Box, transfer.Slot);
         target.Transfers.Remove(transfer);
         return true;
+    }
+
+    /// <summary>Reprend au sac l'objet tenu qu'un transfert vient d'y déposer, en mémoire : toujours là (0 : aucun).</summary>
+    private void TakeBack(int returnedItem)
+    {
+        if (returnedItem != 0)
+            SaveBag.Withdraw(Save!, InBag(returnedItem), _ => Names.ItemName(returnedItem));
     }
 
     /// <summary>Un exemplaire de l'objet tenu <paramref name="item"/>, sous sa clé dans le sac de la sauvegarde ouverte (une CT : sa capacité).</summary>
@@ -285,6 +301,11 @@ public sealed partial class SaveSession
         if (returnedItem != 0 && BagProblem(returnedItem) is { } full)
         {
             error = full;
+            return null;
+        }
+        if (PpUpsReturn.Problem(Save!, GameName, pk, converted) is { } noRoom)
+        {
+            error = noRoom;
             return null;
         }
         return converted;

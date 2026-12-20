@@ -797,6 +797,13 @@
     private PendingView? WithdrawalView(PendingWithdrawal w) =>
         SlotAt(w.Box, w.Slot) is { } pk ? new(pk, $"→ {BoxName(w.Box)}, case {w.Slot + 1}", () => UndoWithdrawal(w)) : null;
 
+    /// <summary>PP Plus des attaques oubliées par les Pokémon placés dans ces cases, une phrase par endroit ; vide s'il n'y en a pas.</summary>
+    private string PpUpsOf(List<(int Box, int Slot)> placed)
+    {
+        var returns = Session.Withdrawals.Where(w => placed.Contains((w.Box, w.Slot))).Select(w => w.PpUps).OfType<PpUpsReturn>();
+        return string.Concat(returns.GroupBy(r => r.Place).Select(g => " " + new PpUpsReturn(g.Sum(r => r.Count), g.Key).Describe(Session.GameName)));
+    }
+
     private PendingView MoveView(PendingMove move)
     {
         var e = move.Entry;
@@ -1155,11 +1162,10 @@
         if (placed.Count > 0)
             currentBox = placed[0].Box;
         var where = placed.Count == 0 ? "" : $"{BoxName(placed[0].Box)}, case {placed[0].Slot + 1}";
-        ShowResult(placed.Count,
-            placed.Count == 1
-                ? $"Retrait ajouté aux modifications en attente ({where})."
-                : $"{placed.Count} retraits ajoutés aux modifications en attente (à partir de {where}).",
-            errors);
+        var success = placed.Count == 1
+            ? $"Retrait ajouté aux modifications en attente ({where})."
+            : $"{placed.Count} retraits ajoutés aux modifications en attente (à partir de {where}).";
+        ShowResult(placed.Count, success + PpUpsOf(placed), errors);
     }
 
     /// <summary>Déplace ces Pokémon dans le groupe de la colonne <paramref name="toSide"/> (en attente de validation).</summary>
@@ -1327,7 +1333,12 @@
             Show("Plus de place dans les boîtes pour remettre ce Pokémon.", isError: true);
     }
 
-    private void UndoWithdrawal(PendingWithdrawal w) => Session.UndoWithdrawal(w);
+    private void UndoWithdrawal(PendingWithdrawal w)
+    {
+        Session.UndoWithdrawal(w);
+        if (w.PpUps is not null)
+            incompatibilities.Clear(); // ses PP Plus quittent le sac : de la place pour ceux d'un Pokémon grisé
+    }
 
     private void UndoTransfer(PendingTransfer transfer)
     {
