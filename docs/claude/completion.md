@@ -253,8 +253,14 @@ entrerait en conflit avec le service injecté) et `CompletionPage.razor`.
     `heartgold.sav` = 100,6 s, juste au-dessus du record de l'ordinateur, 100,0 s ; à 60 par seconde, 50 s, invraisemblable
     pour trois tours), plus bas c'est mieux ; Course de Relais en **millièmes de tour** (14 222) ; les autres en nombre.
     À vérifier sur une partie qui a ces trophées.
-  - Vérifié sur `heartgold.sav` (une partie gagnée au parcours Vitesse : seule l'étape « Gagner le parcours Vitesse »).
-- Vérifié sur `perle.sav` (3 badges), `soulsilver.sav` (2 badges) et `heartgold.sav` (PokéAthlon) ; Platine seulement en
+  - Vérifié sur `heartgold.sav` (les 5 parcours gagnés, 14 étapes faites sur 77).
+- **Red** (HG / SS, corrigé le 2026-12-20) : variable `VAR_UNK_4131` (`W:305:1`), mise à 1 à la première victoire (les
+  starters de Kanto chez le Prof. Chen, puis 2 à 6 selon le choix), jamais remise à 0. Pas le drapeau 607
+  (`FLAG_UNK_25F`) : il cache Red, et chaque victoire contre la Ligue le baisse (`scr_seq_0825_T10R0701.s`), l'étape se
+  décochait. Avant de prendre un drapeau « caché » comme preuve, chercher ses `ClearFlag` dans tous les scripts : en
+  HG / SS, seuls ceux du Conseil 4 sont aussi effacés (couverts par `FLAG_GAME_CLEAR`).
+- Vérifié sur `perle.sav` (3 badges), `soulsilver.sav` (2 badges) et `heartgold.sav` (16 badges, Ligue et Red battus ;
+  remplacée le 2026-12-20, l'ancienne avait 3 badges) ; Platine seulement en
   mémoire.
 
 ## Noire / Blanche / Noire 2 / Blanche 2 (2026-11-12)

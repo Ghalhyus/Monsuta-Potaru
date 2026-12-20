@@ -63,12 +63,35 @@ public sealed class Gen4ToGen1TransferTests : PageTestContext
             var transfer = session.Target!.Transfers[^1];
             var arrived = Assert.IsType<PK1>(session.Target.GetSlot(transfer.Box, transfer.Slot));
             Assert.Equal((pk.Species, pk.EXP, pk.TID16, pk.OriginalTrainerName), (arrived.Species, arrived.EXP, arrived.TID16, arrived.OriginalTrainerName));
-            Assert.Equal(pk.Moves.Where(m => m is > 0 and <= 165), arrived.Moves.Where(m => m != 0));
+            var kept = pk.Moves.Where(m => m is > 0 and <= 165).ToList();
+            Assert.Equal(kept.Count > 0 ? kept : LevelUpMoves(arrived), arrived.Moves.Where(m => m != 0));
             Assert.Equal(pk.HeldItem, transfer.ReturnedItem); // la 1G ne tient rien
             Assert.Equal(0, arrived.CatchRate);
             moved++;
         }
         Assert.True(moved > 0);
+    }
+
+    /// <summary>Les quatre dernières attaques apprises par niveau en 1G, quand aucune des siennes n'y existe.</summary>
+    private static ushort[] LevelUpMoves(PK1 pk)
+    {
+        var moves = new ushort[4];
+        GameData.GetLearnSource(GameVersion.RB).SetEncounterMoves(pk.Species, 0, pk.CurrentLevel, moves);
+        return [.. moves.Where(m => m != 0)];
+    }
+
+    [Fact]
+    public void RealHeartGold_SnorlaxWithOnlyRecentMoves_LearnsItsLevelUpMoves()
+    {
+        // Barrage (335), Roulade, Mâchouille et Giga Impact (416), coupés à un octet, donnaient Poudre Dodo (79) et
+        // Conversion (160) ; ses attaques par niveau à la place : Repos, Plaquage, Armure, Damoclès
+        var snorlax = SwitchSaves.Old("heartgold.sav").BoxData.Single(p => p.Species == 143 && p.HasMove(335) && p.HasMove(416));
+        snorlax.HeldItem = 0;
+
+        var arrived = SaveSession.PrepareFor(Red(), snorlax, out var error);
+
+        Assert.True(arrived is not null, error);
+        Assert.Equal([156, 34, 106, 38], arrived.Moves);
     }
 
     [Fact]

@@ -2275,7 +2275,7 @@ public static class Gen4CompletionData
         new(CompletionSection.Story, "Jadielle", "Arène", "B:15", Label: "Badge Terre (Blue)"),
         new(CompletionSection.Story, "Bourg Palette", null, "N", Label: "Recevoir le Pokédex National"),
         new(CompletionSection.Story, "Bourg Palette", "Prof. Chen", "E:299", Label: "Obtenir l'accès au Mont Argenté"),
-        new(CompletionSection.Story, "Mont Argenté", null, "E:607", Label: "Battre Red"),
+        new(CompletionSection.Story, "Mont Argenté", null, "W:305:1", Label: "Battre Red"),
         new(CompletionSection.Trainers, "Route 30", null, "E:1368", Team: "19:4"),
         new(CompletionSection.Trainers, "Route 30", null, "E:1407", Team: "16:2,19:4"),
         new(CompletionSection.Trainers, "Route 30", null, "E:1609", Team: "10:3,10:3"),

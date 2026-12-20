@@ -55,7 +55,7 @@ public sealed class CompletionGen4Tests : IDisposable
                 case "D": Assert.InRange(int.Parse(parts[1]), 1, 493); break;
                 case "B": Assert.InRange(int.Parse(parts[1]), 0, badges - 1); break;
                 case "Z" or "ZK": Assert.InRange(int.Parse(parts[1]), 0, 27); break;
-                case "W": Assert.InRange(int.Parse(parts[1]), 0, 287); break;
+                case "W": Assert.InRange(int.Parse(parts[1]), 0, badges == 16 ? 367 : 287); break; // HG / SS : 368 variables (NUM_VARS)
                 case "M" or "N": break;
                 default: Assert.Fail($"Condition inattendue en 4e génération : {atom}"); break;
             }
@@ -340,8 +340,27 @@ public sealed class CompletionGen4Tests : IDisposable
         Assert.False(Done("Trophée : 3 100 points au total"));
     }
 
+    /// <summary>
+    /// Le drapeau 607 cache Red après sa défaite, et chaque victoire contre la Ligue le baisse (il revient au Mont Argenté) :
+    /// l'étape se décochait. La variable 0x4131 (les starters de Kanto chez le Prof. Chen) passe à 1 à la première victoire,
+    /// puis suit leur choix (2 à 6), sans jamais revenir à 0.
+    /// </summary>
     [Fact]
-    public async Task RealHeartGold_PokeathlonSpeedCourseWon()
+    public void RealHeartGold_RedStaysBeaten_EvenWhenHeIsBackOnMtSilver()
+    {
+        static bool Done(SAV4HGSS sav) => Gen4Completion.Steps(sav, LivingDexGame.HeartGold).Single(s => s.Label == "Battre Red").Done;
+        var sav = (SAV4HGSS)SaveUtil.GetSaveFile(Real("heartgold.sav"))!;
+        Assert.False(sav.GetEventFlag(607)); // Red est revenu : la Ligue a été battue depuis
+        Assert.True(Done(sav));
+
+        sav.SetWork(0x131, 1); // battu, Prof. Chen pas encore revu
+        Assert.True(Done(sav));
+        sav.SetWork(0x131, 0); // jamais battu
+        Assert.False(Done(sav));
+    }
+
+    [Fact]
+    public async Task RealHeartGold_PokeathlonCoursesAndTrophies()
     {
         Assert.True((await _saves.AddAsync("sacha", "heartgold.sav", Real("heartgold.sav"))).Ok);
         var candidate = Assert.Single(await _completions.ListCandidatesAsync("sacha"));
@@ -351,7 +370,13 @@ public sealed class CompletionGen4Tests : IDisposable
         var labels = Pokeathlon(LivingDexGame.HeartGold).Select(r => r.Label).ToHashSet();
         var athlon = view.Steps.Where(s => s.Section == CompletionSection.Quests && labels.Contains(s.Label)).ToList();
         Assert.Equal(77, athlon.Count);
-        // Une partie gagnée au parcours Vitesse (386 points ; Cours'Obstacles en 100,6 s, Course de Relais à 14,2 tours)
-        Assert.Equal(["Gagner le parcours Vitesse"], athlon.Where(s => s.Done).Select(s => s.Label));
+        // Les 5 parcours gagnés, mais Vitesse sous les 420 points (Cours'Obstacles en 100,6 s, Course de Relais à 14,2 tours)
+        Assert.Equal(["Gagner le parcours Vitesse", "Gagner le parcours Force", "Gagner le parcours Habileté",
+                "Gagner le parcours Endurance", "Gagner le parcours Saut", "Trophée : parcours Force à 420 points",
+                "Trophée : parcours Force à 450 points", "Trophée : parcours Endurance à 420 points",
+                "Trophée : parcours Endurance à 450 points", "Trophée : Combat Ring-Out 100 points",
+                "Trophée : 3 000 points au total", "Trophée : 3 100 points au total", "Trophée : 3 200 points au total",
+                "Trophée : 3 300 points au total"],
+            athlon.Where(s => s.Done).Select(s => s.Label));
     }
 }

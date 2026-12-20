@@ -1010,7 +1010,7 @@ public sealed class CompletionPagesTests : PageTestContext
         Assert.Equal(50, map.FindAll(".completion-map-zone").Count);
         Assert.Empty(map.FindAll("g.completion-map-zone"));
         Assert.Equal("41", MapZone(map, "Chenal 41").QuerySelector("text")!.TextContent);
-        // heartgold.sav : le début de Johto (la Route 31 finie, Mauville à moitié, rien encore sur l'Aquaria)
+        // heartgold.sav : Ligue et Red battus ; la Route 31 finie, Mauville à moitié, presque rien sur l'Aquaria
         Assert.Contains("done", MapZone(map, "Route 31").ClassList);
         Assert.Contains("half", MapZone(map, "Mauville").ClassList);
         Assert.Contains("low", MapZone(map, "Aquaria").ClassList);

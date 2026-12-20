@@ -315,7 +315,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   pénalités 10 000 / 1 000 / 100 > écart de 60 au plus) ; un Pokémon monté de la 2G (IV = DV × 2 + 1) retrouve ses DV ;
   pas de femelle chromatique d'une espèce à 87,5 % de mâles en 2G : elle devient mâle, annoncé (« Sera un mâle en 2G :
   … ») ; **EV → expérience de stats EV²** (Spécial : le plus grand des EV d'Attaque et de Défense Spéciales) ; **mêmes
-  règles d'attaques et d'objet** : attaques de la 3G (> 251) oubliées, les autres gardées (`KeepsAllMoves`) ; objet
+  règles d'attaques et d'objet** : attaques de la 3G (> 251) oubliées, les autres gardées (`KeepsAllMoves`) ; leur place
+  est vidée dans `Gen3Transfer` avant la copie (numéro sur un octet : Surchauffe, 315, devenait Blizzard, 59, si aucune
+  autre attaque ne restait ; corrigé le 2026-12-20, aussi depuis la 4G et la 5G), sinon dernières attaques par niveau ; objet
   gardé s'il existe en 2G (`SaveBag.HeldItemToGen2` : Restes, Baie Oran → « Baie », une CT → celle de la 2G qui apprend
   la même capacité), sinon rendu au sac de la 3G (Bandeau Choix), Lettre refusée (`MailRefusal`) ; au retrait du
   stockage interne, un objet absent de la 2G fait refuser. Gardés : expérience, surnom et dresseur (sosies,
@@ -578,7 +580,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   objet compris (Baie Oran, Restes).
 - **4G → 5G, comme Poké Transfer** (sauf l'objet et les CS, voir plus haut) : pas de traceur HOME. PKHeX garde lui-même
   l'objet tenu et les attaques ; tous les vrais Pokémon de Perle, HeartGold et SoulSilver (et les 50 de la Platine
-  fabriquée) arrivent légaux, CS comprises (PKHeX ne reproche pas une CS en 5G). Une **CT tenue** (possible en 4G, pas en
+  fabriquée) arrivent légaux, CS comprises (PKHeX ne reproche pas une CS en 5G, sauf Escalade, oubliée). Une **CT tenue** (possible en 4G, pas en
   5G) retourne au sac de la source ; le sac range les CT par capacité (`SaveBag.MachineKey`), d'où `SaveBag.BagKey` (clé
   dans le sac d'un objet tenu) dans `SaveSessionTransfer` (dépôt, annulation, place dans le sac). Depuis le stockage
   interne, une CT tenue est refusée (« Objet tenu absent de ce jeu : CT01. »). **Pichu Troizépi** : PKHeX répond

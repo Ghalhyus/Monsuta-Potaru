@@ -70,6 +70,20 @@ public sealed class Gen3ToGen2TransferTests
     /// <summary>Un PID chromatique pour SACHA dont l'octet bas donne le sexe (<paramref name="low"/> &lt; 31 : femelle à 87,5 % de mâles).</summary>
     private static uint ShinyPid(ushort low) => (uint)((TrainerId ^ SecretId ^ low) << 16 | low);
 
+    [Fact]
+    public void OnlyThirdGenerationMoves_LearnsItsLastLevelUpMoves_NotTheMoveOfTheTruncatedNumber()
+    {
+        // Surchauffe (315) sur un octet donnait 59 : Ronflex arrivait avec Blizzard, qu'il n'a jamais appris
+        var pk = Pokemon();
+        pk.SetMoves([Overheat]);
+
+        var arrived = Arrive(pk);
+
+        // Amnésie, Boul'Armure, Cognobidon et Coup d'Boule : ses quatre dernières attaques par niveau d'Argent, au niveau 30
+        Assert.Equal<ushort>([29, 111, 133, 187], [.. arrived.Moves.Order()]);
+        Assert.Equal((0, 0, 0, 0), (arrived.Move1_PPUps, arrived.Move2_PPUps, arrived.Move3_PPUps, arrived.Move4_PPUps));
+    }
+
     private static PK2 Arrive(PKM pk, SaveFile? to = null)
     {
         var arrived = SaveSession.PrepareFor(to ?? Silver(), pk, out var error);

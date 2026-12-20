@@ -407,7 +407,8 @@ def hgss_story(c):
     s += [hgss_badge(n) for n in range(8, 16)]
     s += [('Bourg Palette', None, 'Recevoir le Pokédex National', 'N'),
           ('Bourg Palette', 'Prof. Chen', "Obtenir l'accès au Mont Argenté", c.f('FLAG_UNLOCKED_MT_SILVER')),
-          (MONT_ARGENTE, None, 'Battre Red', c.f('FLAG_UNK_25F'))]
+          # Pas FLAG_UNK_25F (cache Red) : chaque victoire contre la Ligue le baisse. La variable, elle, reste à 1 ou plus
+          (MONT_ARGENTE, None, 'Battre Red', c.w('VAR_UNK_4131', 1))]
     return s
 
 

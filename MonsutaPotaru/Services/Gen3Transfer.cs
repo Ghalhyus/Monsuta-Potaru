@@ -64,11 +64,14 @@ public static class Gen3Transfer
         pk2.Nickname = pk.IsNicknamed
             ? Gen2Transfer.TargetText(pk2, pk.Nickname)
             : SpeciesName.GetSpeciesNameGeneration(pk.Species, NameLanguage(pk, to), 2);
-        pk2.SetMoves([pk.Move1, pk.Move2, pk.Move3, pk.Move4]);
-        pk2.Move1_PPUps = pk.Move1_PPUps;
-        pk2.Move2_PPUps = pk.Move2_PPUps;
-        pk2.Move3_PPUps = pk.Move3_PPUps;
-        pk2.Move4_PPUps = pk.Move4_PPUps;
+        // Une attaque absente de la 2G laisse sa place vide : son numéro, gardé sur un octet, en désignerait une autre
+        // (Surchauffe, 315, devenait Blizzard, 59)
+        ushort Known(ushort move) => move <= pk2.MaxMoveID ? move : (ushort)0;
+        pk2.SetMoves([Known(pk.Move1), Known(pk.Move2), Known(pk.Move3), Known(pk.Move4)]);
+        pk2.Move1_PPUps = pk2.Move1 == 0 ? 0 : pk.Move1_PPUps;
+        pk2.Move2_PPUps = pk2.Move2 == 0 ? 0 : pk.Move2_PPUps;
+        pk2.Move3_PPUps = pk2.Move3 == 0 ? 0 : pk.Move3_PPUps;
+        pk2.Move4_PPUps = pk2.Move4 == 0 ? 0 : pk.Move4_PPUps;
         pk2.HealPP();
         pk2.ResetPartyStats();
         return pk2;

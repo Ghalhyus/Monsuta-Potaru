@@ -24,6 +24,8 @@ public sealed class Gen4TransferTests
     private const ushort Tackle = 33;
     private const int Leftovers = 234, Tm01 = 328, ExpShare = 216, GrowthMulch = 95, OddKeystone = 111;
 
+    private const ushort RockClimb = 431, Spinda = 327;
+
     /// <summary>Les CS de la 4e génération : Coupe, Vol, Surf, Force, Anti-Brume, Éclate-Roc, Cascade, Escalade, Siphon.</summary>
     private static readonly ushort[] HiddenMoves = [15, 19, 57, 70, 432, 249, 127, 431, 250];
 
@@ -152,7 +154,8 @@ public sealed class Gen4TransferTests
             Assert.Equal(original.Species, arrived.Species);
             Assert.Equal(original.PID, arrived.PID);
             Assert.Equal(original.HeldItem, arrived.HeldItem + transfer.ReturnedItem);
-            Assert.Equal(Moves(original), Moves(arrived)); // CS comprises (choix de l'utilisateur)
+            // CS comprises (choix de l'utilisateur), sauf Escalade, interdite après la 4G d'après PKHeX (Typhlosion de heartgold.sav)
+            Assert.Equal(Moves(original).Where(m => m != RockClimb), Moves(arrived));
             Assert.Empty(SwitchSaves.Illegalities(arrived));
         }
     }
@@ -387,6 +390,11 @@ public sealed class Gen4TransferTests
             if (!target.Personal.IsPresentInGame(pk.Species, pk.Form))
             {
                 Assert.Equal(SaveSession.SpeciesAbsentRefusal, session.TransferProblem(box, slot));
+                continue;
+            }
+            if (pk.Species == Spinda && target is SAV8BS) // le jeu l'a, mais PKHeX refuse de l'y envoyer (heartgold.sav)
+            {
+                Assert.NotNull(session.TransferProblem(box, slot));
                 continue;
             }
             present++;
