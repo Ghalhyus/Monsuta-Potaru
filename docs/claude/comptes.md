@@ -115,8 +115,11 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   orange) doit y recevoir sa version.
 - L'utilisateur veut du **sobre** : thème trop chargé refusé (fond rayé, pastilles et bordures épaisses partout) ; rouge
   du Pokédex `#c2323d` (`#dc0a2d` trop vif).
-- **Ardoise** : inspiré de l'interface d'un logiciel de gestion, mais **aucune référence à ce logiciel** nulle part (code,
-  commentaires, textes, README). Seul thème à cadre propre (`ArdoiseLayout`, choisi par `MainLayout` via la valeur en
+- **Ardoise** : inspiré de l'interface d'[iTop](https://github.com/Combodo/iTop) (Combodo, AGPL-3.0), **sans rien en reprendre** (ni code,
+  ni style, ni image : sa licence s'étendrait au site). Cité dans les crédits (page et README) depuis le 2026-12-20, à la
+  demande de l'utilisateur (avant : aucune mention) ; pas ailleurs (code, textes du site). Comparé ce jour-là au dépôt
+  d'iTop (styles, gabarits, scripts de l'interface, icônes) : aucun bloc, aucune couleur propre ni icône en commun. Ne
+  jamais donner le code d'iTop à une IA pour en faire une version du site. Seul thème à cadre propre (`ArdoiseLayout`, choisi par `MainLayout` via la valeur en
   cascade `SiteTheme` de `Routes.razor`) : un lien ou une rubrique ajoutés au menu vont dans `NavMenu` **et**
   `ArdoiseLayout`, une nouvelle page dans `Breadcrumbs.For` (sinon fil d'Ariane vide), un compteur dans `SiteMenuBase`.
 - **Rubriques du menu** (2026-11-09) : Mes Pokémon, Inventaire, Défis, Multijoueurs, Mini-jeux, Sauvegardes, dans cet

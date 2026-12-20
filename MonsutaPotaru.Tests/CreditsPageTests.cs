@@ -46,6 +46,11 @@ public sealed class CreditsPageTests : PageTestContext
         Assert.Contains("CC BY-NC 4.0", spriteCollab.TextContent);
         Assert.Equal("images/donjon/credits.txt", spriteCollab.QuerySelectorAll("a")[1].GetAttribute("href"));
         Assert.Equal("Auteurs de chaque sprite", spriteCollab.QuerySelectorAll("a")[1].TextContent);
+
+        // iTop, dont le thème Ardoise s'inspire (demande de l'utilisateur)
+        var itop = rows.Single(r => r.QuerySelector("a")!.TextContent == "iTop");
+        Assert.Contains("(Combodo)", itop.TextContent);
+        Assert.Contains("Inspiration de l'interface", itop.TextContent);
     }
 
     /// <summary>Cobblemon et All the Mons : seulement pour qui a All the Mons (« Gestion des droits »).</summary>

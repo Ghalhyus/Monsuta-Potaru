@@ -118,6 +118,7 @@ Monsuta Potaru s'appuie sur le travail d'autres projets. Ceux que les joueurs vo
 | [SQLite](https://sqlite.org) | Base de données | Domaine public |
 | [MailKit](https://github.com/jstedfast/MailKit), [MimeKit](https://github.com/jstedfast/MimeKit) | Envoi des mails du site (mot de passe oublié, confirmation des adresses) par Gmail | MIT |
 | [Bootstrap](https://getbootstrap.com) | Mise en page de l'interface | MIT |
+| [iTop](https://github.com/Combodo/iTop) (Combodo) | Inspiration de l'interface (thème Ardoise) | AGPL-3.0 ; aucun code repris |
 | [Phaser](https://phaser.io) 3.90.0 | Moteur 2D du Parc et du plateau des Échecs | MIT |
 | [Tiled](https://www.mapeditor.org) | Éditeur des cartes du Parc (outil seulement) | GPL-2.0 |
 | [xUnit](https://xunit.net), [coverlet](https://github.com/coverlet-coverage/coverlet) | Tests et couverture | Apache-2.0, MIT |
