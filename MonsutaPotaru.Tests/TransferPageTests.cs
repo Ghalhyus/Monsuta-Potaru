@@ -1449,9 +1449,9 @@ public sealed partial class TransferPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task FromBlack_IntoBlack2_SameGeneration_IllegalMoveForgotten_NoReturnWarning()
+    public async Task FromBlack_IntoBlack2_SameGeneration_EveryMoveKept_NoReturnWarning()
     {
-        // Même génération, même format : règles de HOME (attaque interdite retirée), retour possible.
+        // Même génération, même format : Hydrocanon, que Ratentif n'apprend pas, existe dans Noire 2 : gardée ; retour possible.
         const ushort patrat = 504, tackle = 33, hydroPump = 56;
         var black = SwitchSaves.Black();
         var pk = SwitchSaves.Legal(black, patrat);
@@ -1477,15 +1477,15 @@ public sealed partial class TransferPageTests : PageTestContext
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Noire 2 ?", dialog);
         Assert.DoesNotContain("Sans retour", dialog);
-        Assert.Contains("Attaques oubliées : Hydrocanon", dialog);
+        Assert.DoesNotContain("Attaques oubliées", dialog);
+        Assert.Contains("Arrive tel quel.", dialog);
         Assert.Empty(cut.FindAll(".transfer-illegal"));
 
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
         cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var black2));
         var arrived = Assert.Single(black2!.BoxData, p => p.Species == patrat && p.PID == pk.PID);
-        Assert.Equal(tackle, arrived.Move1);
-        Assert.Equal(0, arrived.Move2);
+        Assert.Equal((tackle, hydroPump), (arrived.Move1, arrived.Move2));
     }
 
     [Fact]

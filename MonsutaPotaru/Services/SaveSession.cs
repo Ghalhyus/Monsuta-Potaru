@@ -440,7 +440,7 @@ public sealed partial class SaveSession
     /// <summary>
     /// Comme <see cref="PrepareFor(SaveFile, PKM, out string)"/> ; avec <paramref name="transfer"/> (page « Transfert »,
     /// sauvegarde vers sauvegarde), un Pokémon déjà au format du jeu suit aussi les règles de HOME
-    /// (<see cref="GenerationTransfer.Finish"/> : attaques interdites retirées, traceur), sans toucher à l'original.
+    /// (<see cref="GenerationTransfer.Finish"/> : attaques absentes du jeu oubliées, traceur), sans toucher à l'original.
     /// </summary>
     private static PKM? PrepareFor(SaveFile sav, PKM pk, bool transfer, PokemonPast past, out string error)
     {

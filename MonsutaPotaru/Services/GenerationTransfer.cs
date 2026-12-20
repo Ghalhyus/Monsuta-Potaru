@@ -92,8 +92,7 @@ public static class GenerationTransfer
     /// de Pokémon GO ; 1G et 2G → 3G à 9G, les jeux Game Boy n'échangeant pas avec ceux de la GBA, de la DS ni de la 3DS, sauf la
     /// Console virtuelle vers la 7G, dont le site n'imite pas Poké Transporter ; et vers une génération plus ancienne, sauf la 2G
     /// vers la 1G : choix de l'utilisateur) : le Pokémon
-    /// arrive illégal pour PKHeX, et ses attaques gardées sont celles que l'espèce apprend dans le jeu d'arrivée (sauf
-    /// depuis la 2G : <see cref="KeepsAllMoves"/>).
+    /// arrive illégal pour PKHeX.
     /// </summary>
     private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
         [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen1), (EntityContext.Gen4, EntityContext.Gen2), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen1), (EntityContext.Gen5, EntityContext.Gen2), (EntityContext.Gen5, EntityContext.Gen3), (EntityContext.Gen5, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen1), (EntityContext.Gen6, EntityContext.Gen2), (EntityContext.Gen6, EntityContext.Gen3), (EntityContext.Gen6, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen5), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
@@ -217,41 +216,15 @@ public static class GenerationTransfer
 
     /// <summary>
     /// Règles de HOME sur le Pokémon arrivé (<paramref name="converted"/>, venu de <paramref name="original"/>, dont l'objet
-    /// tenu existe dans le jeu) : traceur HOME (dès la 8e génération), objet tenu remis, attaques interdites retirées. Aussi
+    /// tenu existe dans le jeu) : traceur HOME (dès la 8e génération), objet tenu remis, attaques absentes du jeu oubliées. Aussi
     /// entre jeux du même format, sans conversion, sur la page « Transfert » (choix de l'utilisateur, 2026-12-08).
     /// </summary>
     public static void Finish(PKM original, PKM converted, SaveFile to)
     {
         Track(converted);
         converted.HeldItem = HeldItemIn(original, to);
-        if (KeepsAllMoves(original, converted, to))
-            KeepMoves(original, converted, to, [true, true, true, true]);
-        else
-            KeepValidMoves(original, converted, to, Unofficial.Contains((original.Context, to.Context)) ? to : null);
+        KeepMoves(original, converted, to);
     }
-
-    /// <summary>
-    /// Depuis la 1G vers la 2G, toutes les attaques restent, comme par le Time Capsule (la 2G les a toutes). De la 2G vers
-    /// la 1G, toutes celles que la 1G connaît (choix de l'utilisateur, 2026-12-18 : comme le transfert montant, seules les
-    /// attaques de la 2G partent, même si l'espèce ne les apprend pas en 1G) ; de la 3G vers la 2G, de même (seules celles
-    /// de la 3G partent, choix de l'utilisateur, 2026-12-18), et vers la 1G (celles absentes de la 1G). Depuis la 2G
-    /// vers une génération plus récente, toutes les attaques restent aussi (choix de l'utilisateur, 2026-12-10), CS
-    /// comprises, avec leurs PP Plus : jusqu'à la 7e, le jeu les a toutes ; dès la 8e, celles qu'il n'a plus (Poursuite
-    /// dans Épée, retirée du jeu : <see cref="IsInGame"/>) partent, comme par HOME. Sauf vers Let's Go : comme depuis la
-    /// 3G, celles que l'espèce y apprend. De la 4G vers une génération plus ancienne, toutes celles que le jeu connaît ; et un Pokémon de la 4G qui y
-    /// revient de la 3G (<paramref name="converted"/>) garde celles apprises en 3G, même d'un donneur de capacités que la 4G
-    /// n'a pas (choix de l'utilisateur, 2026-12-19) ; de même de la 5G et de la 6G vers une plus ancienne, et au retour.
-    /// </summary>
-    private static bool KeepsAllMoves(PKM original, PKM converted, SaveFile to) => original.Context switch
-    {
-        _ when to.Context == EntityContext.Gen7b => false,
-        EntityContext.Gen1 or EntityContext.Gen2 => to.Generation != original.Format,
-        EntityContext.Gen3 => to.Generation < 3 || (to.Generation > 3 && (converted.Gen4 || converted.Gen5 || converted.Gen6)),
-        EntityContext.Gen4 => to.Generation < 4 || (to.Generation > 4 && (converted.Gen5 || converted.Gen6)),
-        EntityContext.Gen5 => to.Generation < 5 || (to.Generation > 5 && converted.Gen6),
-        EntityContext.Gen6 => to.Generation < 6,
-        _ => false,
-    };
 
     /// <summary>
     /// Conversion au format de <paramref name="to"/> : celle de PKHeX (<see cref="ByPkhex"/>), sauf pour un Pokémon de la 1re
@@ -432,23 +405,6 @@ public static class GenerationTransfer
     }
 
     /// <summary>
-    /// Attaques à l'arrivée (choix de l'utilisateur) : celles d'origine, moins celles que le Pokémon ne peut pas avoir dans le
-    /// jeu (absentes du jeu, ou que l'espèce n'y apprend pas), dans leur ordre, avec leurs PP Plus et leurs PP au maximum.
-    /// PKHeX seul remplace parfois tout le jeu d'attaques, même valides : il n'est gardé que s'il ne reste aucune attaque
-    /// (s'il est vide ou garde une attaque absente du jeu <paramref name="to"/> : dernières attaques apprises par niveau).
-    /// La validité de chaque attaque est celle de l'analyse de légalité de PKHeX, sur le Pokémon converti, et sa présence
-    /// dans le jeu (l'analyse ne regarde pas le jeu d'arrivée : Lame Pangéenne est valide vers Y) ; pour un transfert
-    /// qu'aucun vrai jeu ne fait (<paramref name="unofficial"/> : le jeu d'arrivée), l'analyse rejette tout, et ce sont les
-    /// attaques que l'espèce apprend dans ce jeu, quelle que soit son origine.
-    /// </summary>
-    private static void KeepValidMoves(PKM original, PKM converted, SaveFile to, SaveFile? unofficial)
-    {
-        ushort[] moves = [original.Move1, original.Move2, original.Move3, original.Move4];
-        var valid = unofficial is null ? LegalMoves(converted, moves) : LearnableMoves(unofficial, converted, moves);
-        KeepMoves(original, converted, to, valid);
-    }
-
-    /// <summary>
     /// Retrait du stockage interne (et boîte de réception de la GTS) vers un jeu du même format : une copie sans les attaques
     /// que le jeu n'a pas (Lame Pangéenne d'un Groudon de Rubis Oméga vers Y), les autres gardées telles quelles, même
     /// interdites (choix de l'utilisateur, 2026-12-08). Le Pokémon lui-même s'il n'en a aucune.
@@ -458,21 +414,22 @@ public static class GenerationTransfer
         if (!HasMoveAbsentFrom(to, pk))
             return pk;
         var copy = pk.Clone();
-        KeepMoves(pk, copy, to, [true, true, true, true]);
+        KeepMoves(pk, copy, to);
         return copy;
     }
 
     /// <summary>
-    /// Donne à <paramref name="converted"/> les attaques d'origine jugées <paramref name="valid"/> et présentes dans le jeu,
-    /// dans leur ordre, avec leurs PP Plus et leurs PP au maximum (voir <see cref="KeepValidMoves"/>).
+    /// Attaques à l'arrivée (choix de l'utilisateur, 2026-12-20) : un Pokémon garde toutes celles qui existent dans le jeu
+    /// (<see cref="IsInGame"/>), même si son espèce ne les y apprend pas, dans leur ordre, avec leurs PP Plus et leurs PP au
+    /// maximum ; il les connaît déjà. Même règle dans les deux sens, entre toutes les générations et entre jeux de la même. Celles
+    /// oubliées ne reviennent pas au retour. S'il n'en reste aucune, celles de la conversion de PKHeX, sinon les dernières
+    /// apprises par niveau (<see cref="SetLevelUpMoves"/>).
     /// </summary>
-    private static void KeepMoves(PKM original, PKM converted, SaveFile to, bool[] valid)
+    private static void KeepMoves(PKM original, PKM converted, SaveFile to)
     {
         ushort[] moves = [original.Move1, original.Move2, original.Move3, original.Move4];
         int[] ppUps = [original.Move1_PPUps, original.Move2_PPUps, original.Move3_PPUps, original.Move4_PPUps];
-        // Une attaque que le jeu n'a pas part aussi, même jugée valide par PKHeX (Lame Pangéenne d'un Groudon de Rubis
-        // Oméga vers Y : X / Y n'ont pas les attaques ajoutées par Rubis Oméga / Saphir Alpha).
-        var kept = Enumerable.Range(0, moves.Length).Where(i => valid[i] && IsInGame(to, converted, moves[i])).ToList();
+        var kept = Enumerable.Range(0, moves.Length).Where(i => IsInGame(to, converted, moves[i])).ToList();
         if (kept.Count == 0)
         {
             if (converted.Move1 == 0 || HasMoveAbsentFrom(to, converted))
@@ -488,34 +445,36 @@ public static class GenerationTransfer
         converted.HealPP();
     }
 
-    /// <summary>Validité de chaque attaque selon l'analyse de légalité de PKHeX, sur le Pokémon converti.</summary>
-    private static bool[] LegalMoves(PKM converted, ushort[] moves)
-    {
-        var trial = converted.Clone();
-        trial.SetMoves(moves);
-        return [.. new LegalityAnalysis(trial).Info.Moves.Select(m => m.Valid)];
-    }
-
-    /// <summary>Les attaques que l'espèce apprend dans ce jeu à son niveau (par niveau, CT, donneur de capacités), sans regarder d'où elle vient.</summary>
-    private static bool[] LearnableMoves(SaveFile to, PKM converted, ushort[] moves)
-    {
-        var learnable = new bool[converted.MaxMoveID + 1];
-        var evolution = new EvoCriteria { Species = converted.Species, Form = converted.Form, LevelMax = converted.CurrentLevel, LevelMin = 1 };
-        GameData.GetLearnSource(LearnVersion(to)).GetAllMoves(learnable, converted, evolution, MoveSourceType.All);
-        return [.. moves.Select(m => m < learnable.Length && learnable[m])];
-    }
-
     /// <summary>Le Pokémon connaît une attaque que le jeu n'a pas (numéro au-delà du dernier du jeu).</summary>
     private static bool HasMoveAbsentFrom(SaveFile to, PKM pk) =>
         pk.Moves.Any(move => move != 0 && !IsInGame(to, pk, move));
 
     /// <summary>
-    /// L'attaque existe dans le jeu <paramref name="to"/> : connue de lui (Lame Pangéenne n'existe pas dans Y) et pas retirée
-    /// du jeu, au format de <paramref name="pk"/> (dès la 8e génération : Poursuite dans Épée, presque toutes dans Légendes
-    /// Arceus).
+    /// L'attaque existe dans le jeu <paramref name="to"/>, au format de <paramref name="pk"/> : connue de lui (Lame Pangéenne
+    /// n'existe pas dans Y), pas retirée du jeu (dès la 8e génération : Poursuite dans Épée, presque toutes dans Légendes Arceus),
+    /// et, dans Let's Go, parmi celles qu'il a vraiment (Poing Météore n'y est pas, son numéro si).
     /// </summary>
     private static bool IsInGame(SaveFile to, PKM pk, ushort move) =>
-        move != 0 && move <= to.MaxMoveID && !MoveInfo.IsDummiedMove(pk, move);
+        move != 0 && move <= to.MaxMoveID && !MoveInfo.IsDummiedMove(pk, move) && (pk is not PB7 || LetsGoMoves.Value.Contains(move));
+
+    /// <summary>
+    /// Attaques de Let's Go (226 sur 742 numéros) : celles qu'une de ses espèces apprend, par niveau, CT ou maître des
+    /// capacités, et celles d'événement (Étrennes, Célébration, Mains Jointes). PKHeX a cette liste, mais ne la montre pas.
+    /// </summary>
+    private static readonly Lazy<HashSet<ushort>> LetsGoMoves = new(() =>
+    {
+        var learnt = new bool[new PB7().MaxMoveID + 1];
+        var source = GameData.GetLearnSource(GameVersion.GP);
+        for (ushort species = 1; species <= PersonalTable.GG.MaxSpeciesID; species++)
+        for (byte form = 0; form < PersonalTable.GG[species].FormCount; form++)
+        {
+            if (!PersonalTable.GG.IsPresentInGame(species, form))
+                continue;
+            var pokemon = new PB7 { Species = species, Form = form, CurrentLevel = 100 };
+            source.GetAllMoves(learnt, pokemon, new EvoCriteria { Species = species, Form = form, LevelMax = 100, LevelMin = 1 }, MoveSourceType.All);
+        }
+        return [(ushort)Move.HoldHands, (ushort)Move.Celebrate, (ushort)Move.HappyHour, .. learnt.Index().Where(m => m.Item).Select(m => (ushort)m.Index)];
+    });
 
     /// <summary>
     /// Les dernières attaques apprises par niveau dans ce jeu, quand aucune attaque d'origine ne peut rester : la conversion

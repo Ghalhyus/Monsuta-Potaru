@@ -185,7 +185,7 @@ public sealed class GenerationTransferTests : IDisposable
 
     private static ushort[] Moves(PKM pk) => [.. new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 }.Where(m => m != 0)];
 
-    private const ushort Growl = 45, QuickAttack = 98, ThunderWave = 86, DoubleTeam = 104, Toxic = 92, Peck = 64;
+    private const ushort Growl = 45, QuickAttack = 98, ThunderWave = 86, DoubleTeam = 104, VitalThrow = 233, Peck = 64;
 
     [Fact]
     public void Moves_AllValidInScarlet_AreAllKept()
@@ -198,23 +198,23 @@ public sealed class GenerationTransferTests : IDisposable
     }
 
     [Fact]
-    public void Moves_OnlyForbiddenOnesAreRemoved()
+    public void Moves_OnlyThoseAbsentFromTheGameAreForgotten()
     {
-        // Toxik n'existe pas dans Écarlate, Picpic y existe mais Pikachu ne l'apprend pas : seules elles partent.
-        var arrived = IntoScarlet(SwordPikachu(Toxic, Growl, Peck, QuickAttack));
+        // Corps Perdu n'existe plus dans Écarlate : elle part. Picpic y existe, même si Pikachu ne l'y apprend pas : elle reste
+        // (choix de l'utilisateur, 2026-12-20).
+        var arrived = IntoScarlet(SwordPikachu(VitalThrow, Growl, Peck, QuickAttack));
 
-        Assert.Equal([Growl, QuickAttack], Moves(arrived));
+        Assert.Equal([Growl, Peck, QuickAttack], Moves(arrived));
         Assert.Equal(arrived.GetMovePP(Growl, arrived.Move1_PPUps), arrived.Move1_PP);
-        Assert.Empty(SwitchSaves.Illegalities(arrived));
     }
 
     [Fact]
     public void Moves_NoneLeft_TakesTheLevelUpMoves()
     {
-        var arrived = IntoScarlet(SwordPikachu(Toxic));
+        var arrived = IntoScarlet(SwordPikachu(VitalThrow));
 
         Assert.NotEmpty(Moves(arrived));
-        Assert.DoesNotContain(Toxic, Moves(arrived));
+        Assert.DoesNotContain(VitalThrow, Moves(arrived));
         Assert.Empty(SwitchSaves.Illegalities(arrived));
     }
 

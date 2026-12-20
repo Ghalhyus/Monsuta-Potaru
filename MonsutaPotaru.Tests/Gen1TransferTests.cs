@@ -319,7 +319,7 @@ public sealed class Gen1TransferTests
     }
 
     [Fact]
-    public void RealSave_EveryPokemon_IntoLetsGo_KeepsTheMovesLearnedThere()
+    public void RealSave_EveryPokemon_IntoLetsGo_KeepsEveryMove()
     {
         // Comme depuis la 2G : toutes les espèces de la 1G existent dans Let's Go ; elles gardent les attaques que l'espèce y
         // apprend, sans objet, IV d'après les DV.
@@ -337,19 +337,14 @@ public sealed class Gen1TransferTests
 
         var arrived = session.Target!.Transfers.Select(t => Arrived(session, t)).ToList();
         Assert.Equal(moving.Count, arrived.Count);
-        var forgotten = 0;
         for (var i = 0; i < moving.Count; i++)
         {
             var (from, to) = (moving[i], Assert.IsType<PB7>(arrived[i]));
             Assert.Equal((from.Species, from.EXP, (int)(from.EXP % 25)), (to.Species, to.EXP, (int)to.Nature));
             Assert.Equal(from.IV_ATK * 2 + 1, to.IV_ATK);
             Assert.Equal(0, to.HeldItem);
-            Assert.NotEqual(0, to.Move1);
-            if (to.Moves.Any(m => m != 0 && !from.Moves.Contains(m)))
-                continue; // aucune attaque d'origine apprise dans Let's Go : les dernières apprises par niveau
-            forgotten += from.Moves.Count(m => m != 0) - to.Moves.Count(m => m != 0);
+            Assert.Equal(from.Moves.Where(m => m != 0), to.Moves.Where(m => m != 0)); // Let's Go a toutes les attaques de la 1G
         }
-        Assert.True(forgotten > 0); // des attaques que l'espèce n'apprend pas dans Let's Go sont oubliées
     }
 
     // ---------- 8e et 9e générations ----------

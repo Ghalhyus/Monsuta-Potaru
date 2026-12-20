@@ -6,7 +6,7 @@ namespace MonsutaPotaru.Tests;
 /// <summary>
 /// Transferts de la 6e génération (X / Y, Rubis Oméga / Saphir Alpha) vers la 7e : Soleil / Lune / Ultra, comme par
 /// Pokémon Bank (pas de traceur HOME, objet tenu gardé), et Let's Go (choix de l'utilisateur, aucun vrai jeu ne le fait :
-/// tout y arrive illégal pour PKHeX, l'objet retourne au sac, seules les attaques que l'espèce apprend dans Let's Go
+/// tout y arrive illégal pour PKHeX, l'objet retourne au sac, seules les attaques qui existent dans Let's Go
 /// restent) ; et vers la 8e (Épée, Diamant Étincelant, Légendes Arceus) et Écarlate / Violet, comme par Pokémon Bank puis
 /// HOME (traceur HOME).
 /// Vraies sauvegardes de l'utilisateur : <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c> ; sauvegardes
@@ -177,8 +177,8 @@ public sealed class Gen6TransferTests : IDisposable
         var session = OpenPair(SwitchSaves.OmegaRuby(), Game(target));
         Assert.Equal((Pikachu, (byte)1), (session.GetSlot(0, CosplaySlot)!.Species, session.GetSlot(0, CosplaySlot)!.Form));
 
-        // Choix de l'utilisateur, 2026-12-20 (refusé avant, comme par la vraie Pokémon Bank) : un Pikachu normal ; Poing
-        // Météore vient de son costume.
+        // Choix de l'utilisateur, 2026-12-20 (refusé avant, comme par la vraie Pokémon Bank) : un Pikachu normal, qui garde
+        // Poing Météore, l'attaque de son costume, partout où elle existe (pas dans Let's Go).
         Assert.Null(session.TransferProblem(0, CosplaySlot));
         Assert.True(session.TryTransfer(0, CosplaySlot, -1, -1, out var error), error);
         var transfer = Assert.Single(session.Target!.Transfers);
@@ -186,7 +186,7 @@ public sealed class Gen6TransferTests : IDisposable
         Assert.Equal((Pikachu, (byte)0, transfer.Original.PID), (arrived.Species, arrived.Form, arrived.PID));
         Assert.Equal((byte)1, transfer.Original.Form); // l'original n'est pas touché
         Assert.Contains((ushort)98, arrived.Moves); // Vive-Attaque
-        Assert.DoesNotContain((ushort)309, arrived.Moves);
+        Assert.Equal(target != "Let's Go", arrived.Moves.Contains((ushort)309));
     }
 
     [Fact]
@@ -326,11 +326,11 @@ public sealed class Gen6TransferTests : IDisposable
     // ---------- Vers Let's Go ----------
 
     [Fact]
-    public void Transfer_FromYIntoLetsGo_KeepsLearnableMoves_ItemBackToBag()
+    public void Transfer_FromYIntoLetsGo_KeepsMovesOfTheGame_ItemBackToBag()
     {
         var y = SwitchSaves.Y();
         var before = SaveBag.ReadItems(y, BagPlace.Bag).GetValueOrDefault(Leftovers);
-        // Câlinerie et Ruse n'existent pas pour Pikachu dans Let's Go : elles partent, les autres restent dans leur ordre.
+        // Frotte-Frimousse n'existe pas dans Let's Go : elle part ; Ruse y existe, même si Pikachu ne l'y apprend pas : elle reste.
         var session = OpenPair(y, SwitchSaves.LetsGo(), Holding(YPikachu(Nuzzle, TailWhip, Feint, ThunderShock), Leftovers));
 
         Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
@@ -339,7 +339,7 @@ public sealed class Gen6TransferTests : IDisposable
         var arrived = session.Target.GetSlot(transfer.Box, transfer.Slot)!;
         Assert.IsType<PB7>(arrived);
         Assert.Equal(Pikachu, arrived.Species);
-        Assert.Equal([TailWhip, ThunderShock], Moves(arrived));
+        Assert.Equal([TailWhip, Feint, ThunderShock], Moves(arrived));
         Assert.Equal(arrived.GetMovePP(TailWhip, 0), arrived.Move1_PP);
         Assert.Equal(0, arrived.HeldItem);
         Assert.Equal(Leftovers, transfer.ReturnedItem);
@@ -347,7 +347,7 @@ public sealed class Gen6TransferTests : IDisposable
     }
 
     [Fact]
-    public void Transfer_FromYIntoLetsGo_NoLearnableMoveLeft_TakesLevelUpMoves()
+    public void Transfer_FromYIntoLetsGo_NoMoveLeft_TakesLevelUpMoves()
     {
         // La conversion de PKHeX vers Let's Go laisse le Pokémon sans aucune attaque.
         var session = OpenPair(SwitchSaves.Y(), SwitchSaves.LetsGo(), YPikachu(Nuzzle));

@@ -154,14 +154,14 @@ public sealed class SameGenerationTransferTests
     }
 
     [Fact]
-    public void Transfer_SameFormat_RemovesIllegalMoves()
+    public void Transfer_SameFormat_KeepsMovesOfTheGame_EvenIfTheSpeciesCannotLearnThem()
     {
         var session = OpenPair(SwitchSaves.Black(), SwitchSaves.Black2(), PatratWithIllegalMove());
 
         Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
 
         var transfer = Assert.Single(session.Target!.Transfers);
-        Assert.Equal([Tackle], Moves(session.Target.GetSlot(transfer.Box, transfer.Slot)!));
+        Assert.Equal([Tackle, HydroPump], Moves(session.Target.GetSlot(transfer.Box, transfer.Slot)!)); // choix de l'utilisateur, 2026-12-20
     }
 
     private const ushort Groudon = 383, PrecipiceBlades = 619;

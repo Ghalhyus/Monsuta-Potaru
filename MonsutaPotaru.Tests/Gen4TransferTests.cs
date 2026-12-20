@@ -12,7 +12,7 @@ namespace MonsutaPotaru.Tests;
 /// gardées</b> (le vrai jeu refuse un Pokémon qui en connaît ; PKHeX le juge légal en 5G et en 6G, mais sa conversion vers
 /// la 6G les retire). Œufs et Pichu Troizépi refusés, comme dans le vrai jeu ; pas de traceur HOME. Vers Let's Go (choix
 /// de l'utilisateur, aucun vrai jeu ne le fait, comme depuis la 5G et la 6G) : seules ses espèces, illégales à l'arrivée,
-/// objet rendu au sac, attaques que l'espèce apprend dans Let's Go.
+/// objet rendu au sac, attaques qui existent dans Let's Go.
 /// Vraies sauvegardes de l'utilisateur : <c>perle.sav</c>, <c>heartgold.sav</c>, <c>soulsilver.sav</c> (sources),
 /// <c>noir.sav</c>, <c>noire-2.sav</c>, <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c> (cibles) ; Let's Go,
 /// 8e génération, Écarlate et Platine fabriquées
@@ -274,7 +274,7 @@ public sealed class Gen4TransferTests
     // ---------- Vers Let's Go (aucun vrai jeu ne le fait) ----------
 
     [Fact]
-    public void Transfer_FromHeartGoldIntoLetsGo_OnlyLetsGoSpecies_ItemBackToBag_LearnableMoves()
+    public void Transfer_FromHeartGoldIntoLetsGo_OnlyLetsGoSpecies_ItemBackToBag()
     {
         var source = Game("HeartGold");
         var expected = source.BoxData.Count(p => p.Species != 0 && !p.IsEgg && PersonalTable.GG.IsPresentInGame(p.Species, p.Form));

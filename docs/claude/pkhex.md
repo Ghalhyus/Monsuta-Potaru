@@ -59,9 +59,9 @@ Pour les sacs, objets et CT : `inventaire.md`.
   pose le traceur et remet l'objet (voir `collection.md`, « Transfert entre générations ») ; de même pour 7G → 8G
   et 7G → 9G (PK7 / PB7 → PK8, PB8, PA8, PK9, depuis le 2026-12-06). Ses **attaques** ne suivent pas de règle régulière : parfois seules les
   interdites partent (Rongourmand), parfois tout le jeu est remplacé par les dernières attaques apprises par niveau, même
-  valides (Pikachu d'Épée perdait Vive-Attaque). `GenerationTransfer.KeepValidMoves` refait le tri : la validité de
-  chaque attaque se lit dans `new LegalityAnalysis(pk).Info.Moves[i].Valid`, sur le Pokémon converti avec ses attaques
-  d'origine.
+  valides (Pikachu d'Épée perdait Vive-Attaque). `GenerationTransfer.KeepMoves` remet toutes celles qui existent dans le
+  jeu (2026-12-20). La validité d'une attaque pour PKHeX se lit dans `new LegalityAnalysis(pk).Info.Moves[i].Valid`, pas dans
+  `Results`. Attaques de Let's Go : `MoveInfo7b.IsAllowedMoveGG`, interne ; `MoveInfo.IsDummiedMove` n'en dit rien pour un PB7.
 - **Analyse de légalité par catégorie** (contrôle des envois, `SaveScreening`, vérifié le 2026-12-18 sur 26.10.18) :
   `LegalityAnalysis(pk).Results` (`Identifier`, `Valid`, `Result`) ; les capacités dans `Info.Moves[i].Valid`. Une
   console d'une autre région donne `Geography:GeoHardwareInvalid`, un nom d'espèce d'une autre langue
