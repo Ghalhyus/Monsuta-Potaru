@@ -13,7 +13,7 @@
    Pokémon de la 3G qu'il redevient (en 2G depuis la 1G : son bonheur et son Pokérus de la 3G). De même de la 4G vers la
    3G (souvenir de la 4G : TransferMemories), avec le talent, la Ball et la forme de Deoxys que la 3G change ; et de la 4G vers la 2G ou la 1G, les deux souvenirs à la fois. De la
    5G vers la 4G, de même (souvenir de la 5G), avec la nature de Spinda, le talent caché, la Rêve Ball et les formes que
-   Diamant / Perle n'ont pas, et vers la 3G, la 2G ou la 1G, les étapes à la suite. De la 6G vers la 5G, la 4G ou la 3G, de même (souvenir de la 6G), avec
+   Diamant / Perle n'ont pas, et vers la 3G, la 2G ou la 1G, les étapes à la suite. De la 6G vers la 5G, la 4G, la 3G ou la 2G, de même (souvenir de la 6G), avec
    les noms trop longs, les taches de Spinda, le talent et les formes que la 5G n'a pas, et le costume d'un Pikachu Cosplay. Les boutons viennent de la page. *@
 
 <div class="card">
@@ -84,7 +84,7 @@
     /// <summary>Pourquoi aucun vrai jeu ne fait ce transfert (voir <see cref="GenerationTransfer.ArrivesIllegal"/>).</summary>
     private string IllegalReason() => Target.Save switch
     {
-        { Generation: <= 2 } => $"les jeux {(Source.Generation >= 4 ? "Nintendo DS" : "Game Boy Advance")} n'échangent pas avec ceux de la Game Boy",
+        { Generation: <= 2 } => $"les jeux {SourceConsole()} n'échangent pas avec ceux de la Game Boy",
         { Generation: 3 } when Source.Generation == 4 => "les jeux Nintendo DS reçoivent les Pokémon de la Game Boy Advance, mais n'y en renvoient pas",
         { Generation: 3 } when Source.Generation is 5 or 6 => $"les jeux Nintendo {(Source.Generation == 5 ? "DS" : "3DS")} ne renvoient pas de Pokémon vers la Game Boy Advance",
         { Generation: 4 } when Source.Generation == 5 => "les jeux de la 5e génération reçoivent les Pokémon de la 4e, mais n'y en renvoient pas",
@@ -94,6 +94,14 @@
         { Generation: 7 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, avec d'autres règles",
         { Generation: 8 or 9 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, Pokémon Bank et HOME, avec d'autres règles",
         _ => $"les jeux Game Boy n'échangent pas avec ceux de la {TargetConsole()}",
+    };
+
+    /// <summary>La console des jeux de départ d'un transfert vers la 2G ou la 1G (3e à 6e génération).</summary>
+    private string SourceConsole() => Source.Generation switch
+    {
+        3 => "Game Boy Advance",
+        4 or 5 => "Nintendo DS",
+        _ => "Nintendo 3DS",
     };
 
     /// <summary>La console des jeux d'arrivée d'un transfert depuis la 1G ou la 2G (3e à 6e génération).</summary>
@@ -135,8 +143,8 @@
     /// <summary>De la 2G vers la 1G : le site garde ce que la 1G perd (<see cref="Gen2Memories"/>).</summary>
     private bool ToGen1 => Source.Generation == 2 && Target.Save.Generation == 1;
 
-    /// <summary>De la 3G à la 5G vers la 2G ou la 1G : le site garde ce que la Game Boy perd (<see cref="Gen3Memories"/>).</summary>
-    private bool ToGameBoy => Source.Generation is >= 3 and <= 5 && Target.Save.Generation <= 2;
+    /// <summary>De la 3G à la 6G vers la 2G ou la 1G : le site garde ce que la Game Boy perd (<see cref="Gen3Memories"/>).</summary>
+    private bool ToGameBoy => Source.Generation is >= 3 and <= 6 && Target.Save.Generation <= 2;
 
     /// <summary>
     /// Ce que le Pokémon reçoit à l'arrivée (<paramref name="notes"/>, une ligne chacune) ; sans rien à dire, « Arrive tel
@@ -291,7 +299,7 @@
         if (Gen6Transfer.IsCosplayPikachu(original))
         {
             kept.Add("costume");
-            yield return "Sera un Pikachu normal, jusqu'à son retour dans Rubis Oméga / Saphir Alpha.";
+            yield return CosplayLeaves;
         }
         else if (arrived.Form == 0 && (Gen6Transfer.IsBlack2Form(original.Species, original.Form) || Gen5Transfer.IsPlatinumForm(original.Species, original.Form)))
         {
@@ -306,6 +314,9 @@
         kept.Add("rubans et souvenirs de la 6G");
         yield return $"Gardés par le site, rendus s'il revient en 6G : {string.Join(", ", kept)}.";
     }
+
+    /// <summary>Un Pikachu Cosplay qui descend dans une génération plus ancienne.</summary>
+    private const string CosplayLeaves = "Sera un Pikachu normal, jusqu'à son retour dans Rubis Oméga / Saphir Alpha.";
 
     /// <summary>Surnom et nom du dresseur trop longs avant la 6G (10 et 7 lettres), coupés ; ajoutés à ce que le site garde (<paramref name="kept"/>).</summary>
     private static IEnumerable<string> CutNames(PK6 original, PKM arrived, List<string> kept)
@@ -333,12 +344,23 @@
     }
 
     /// <summary>
-    /// De la 3G à la 5G vers la 2G ou la 1G : ce que le site garde, et ce que la 2G change de son apparence (sexe ou lettre de
+    /// De la 3G à la 6G vers la 2G ou la 1G : les noms coupés et le costume d'un Pokémon de la 6G, ce que le site garde, et ce que la 2G change de son apparence (sexe ou lettre de
     /// Zarbi, que les DV ne permettent pas de garder avec le chromatique ; la 1G n'a ni l'un ni l'autre).
     /// </summary>
     private IEnumerable<string> ToGameBoyNotes(PKM original, PKM? arrived)
     {
-        yield return $"Gardés par le site, rendus s'il revient en {GenerationTransfer.GenerationLabel(Source)} : {NatureAndAbility(original)}, IV, EV, Ball, rubans et lieu de capture.";
+        List<string> kept = [NatureAndAbility(original)];
+        if (original is PK6 gen6 && arrived is not null)
+        {
+            foreach (var change in CutNames(gen6, arrived, kept))
+                yield return change;
+        }
+        if (Gen6Transfer.IsCosplayPikachu(original))
+        {
+            kept.Add("costume");
+            yield return CosplayLeaves;
+        }
+        yield return $"Gardés par le site, rendus s'il revient en {GenerationTransfer.GenerationLabel(Source)} : {string.Join(", ", kept)}, IV, EV, Ball, rubans et lieu de capture.";
         if (arrived is not PK2)
             yield break;
         if (arrived.Gender != original.Gender)
