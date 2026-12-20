@@ -77,20 +77,42 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 
 ## « Transfert » : deux colonnes, un groupe ou une sauvegarde chacune (2026-12-19)
 - Demande de l'utilisateur : le déplacement entre groupes quitte « Mes groupes » pour « Transfert ». Choix (formulaire) :
-  groupes **dans les deux sens**, deux sauvegardes **de gauche à droite avec « Inverser »**, déplacements entre groupes **en
+  groupes **dans les deux sens**, deux sauvegardes **de gauche à droite avec « Inverser »** (dans les deux sens depuis le
+  2026-12-20, voir plus bas), déplacements entre groupes **en
   attente puis « Valider »** (immédiats avant), « Mes groupes » garde la gestion avec un lien « Ranger ».
 - `TransferPlace` (`Services/TransferPlace.cs`) : ce que montre une colonne (rien, groupe, sauvegarde) et sa valeur
   (`Key` / `Parse` : « stockage », « groupe-12 », « 34 »). `SaveSession.Places` garde les deux d'une visite à l'autre ; adresse
   `?gauche=…&droite=…` (sans « droite » : « Stockage interne », ou le premier groupe créé si « Stockage interne » est à
   gauche). Les anciennes `?sauvegarde=…&cible=…` sont encore lues, puis réécrites au premier choix.
 - Une seule sauvegarde est toujours la **sauvegarde ouverte** de la session, quel que soit son côté (`Bank.SaveSide`) ; deux :
-  celle de gauche est ouverte, celle de droite est la cible ; deux groupes : `SaveSession.Close`.
+  celle d'où partent les Pokémon est ouverte, l'autre est la cible (`Bank.TargetSide`, `TransferTargetBoxes`), de quelque côté
+  que ce soit ; deux groupes : `SaveSession.Close`.
   Tout changement passe par `Bank.Arrange` (refusé si une sauvegarde change avec des modifications en attente ; un groupe
-  change toujours). Sauvegarde choisie à gauche qui ne mène pas à celle de droite : elle s'ouvre, « Stockage interne » en face.
+  change toujours). Sauvegarde choisie qui ne mène pas à l'autre, et l'autre pas à elle non plus : la sauvegarde ouverte
+  reste, « Stockage interne » en face.
 - Liste d'une colonne (`Bank.Choices`) : groupes, puis sauvegardes (à droite d'une sauvegarde : seulement celles où ses
   Pokémon peuvent aller ; aucune avec des modifications en attente). Choisir ce que montre l'autre colonne les **échange**.
-- « Inverser » (`SwapProblem` : grisé avec la raison en bulle) : pas avec des modifications en attente, ni entre deux
-  sauvegardes sans chemin de retour (Noire 2 → Y).
+- « Inverser » (`SwapProblem` : grisé avec la raison en bulle) : pas avec des modifications en attente. Entre deux sauvegardes,
+  il n'échange que les colonnes : le sens suit, rien n'est rouvert.
+- **Deux sauvegardes, les deux sens, un seul à la fois** (demande de l'utilisateur, 2026-12-20 : « uniformiser » avec un
+  groupe ; choix par formulaire : sens choisi **en glissant**, règle **pour deux sauvegardes seulement** (entre un groupe et une
+  sauvegarde, dépôts et retraits restent mélangeables), « Inverser » **gardé**, titres = **nom du jeu**). Cliquer sur un
+  Pokémon de la sauvegarde d'arrivée (`TransferTargetBoxes.OnPick` → `Bank.PickInTarget`), ou le glisser sur la sauvegarde
+  ouverte (`OnDragFrom`, `DragSource.Target` → `Bank.SendBack`), change le sens (`Bank.Reverse` : les deux sauvegardes rouvertes
+  rôles échangés, `Arrange(…, sourceOnRight)` ; chaque colonne garde sa boîte, `targetFirstBox`), puis le sélectionne ou le
+  transfère à la case visée. Refusé avec la raison (`ReverseProblem`) s'il y a des modifications en attente (« Un seul sens à la
+  fois : valide ou annule d'abord les modifications en attente. ») ou si l'autre sens n'existe pas (Épée → Noire 2). La colonne
+  d'arrivée **grise aussi** les Pokémon qui ne peuvent pas faire le trajet inverse (demande de l'utilisateur, même jour) :
+  `SaveSession.Reversed` ouvre une copie des deux sauvegardes rôles échangés (fichiers tels qu'ouverts, mêmes souvenirs), dont
+  `TransferProblem` donne la raison (`Bank.ReverseProblemAt`, gardée jusqu'au prochain transfert, annulation ou chargement ;
+  `TransferTargetBoxes.Problem`) ; sens impossible : tous grisés. Un clic sur un grisé donne la raison sans changer de sens ; il
+  ne se glisse pas. Rien n'est grisé avec des modifications en attente (le clic dit « Un seul sens à la fois »). Sens par défaut (`Bank.SavesOf`) : celui des sauvegardes déjà ouvertes, sinon de gauche à droite, sauf si seul
+  l'autre existe (`GenerationTransfer.MayLead`, d'après les noms de jeux des sauvegardes stockées). Annonce : « Autre
+  sauvegarde : … Glisse des Pokémon d'une sauvegarde à l'autre, dans un sens à la fois. » ; titre de chaque colonne : le nom
+  de la sauvegarde (« Ultra-Soleil — Cayt »), plus « Ma sauvegarde » / « Sauvegarde cible ». La liste en face de la sauvegarde
+  ouverte propose aussi les sauvegardes dont seuls les Pokémon peuvent venir (« (5G → 8G) » écrit depuis elles). Tests :
+  `TransferPlacesPageTests.TwoSaves_…` ; aide des tests `TransferPageTests.OpenPair` (choisir à gauche la sauvegarde d'arrivée
+  ne change plus le sens : le premier clic, si).
 - Déplacement entre groupes : `SaveSession.TryMove` → `Moves` (`PendingMove` : le Pokémon et son groupe d'arrivée au moment
   du geste), écrits par `StorageGroupService.MoveAsync`. Un Pokémon qui part reste marqué dans son groupe
   (`IsLeavingGroup`). Refusé à la validation : les déplacements restent en attente. Aucune sauvegarde en jeu : ni mise en
@@ -891,9 +913,10 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 1. Chaque colonne de « Transfert » montre un **groupe du stockage interne** ou une **sauvegarde stockée** (jeu ou monde
    Minecraft), choisi dans une liste où l'on écrit pour filtrer (`Shared/TransferPlaceCombobox.razor`) et noté dans l'adresse
    (`/transfert?gauche=<place>&droite=<place>`). Aucun fichier ne s'envoie depuis cette page. `BankService.OpenAsync`
-   revérifie que la sauvegarde est au joueur. « Inverser » échange les colonnes.
+   revérifie que la sauvegarde est au joueur. « Inverser » échange les colonnes (entre deux sauvegardes, le sens suit).
 2. Il dépose, retire ou déplace des Pokémon d'une colonne à l'autre (glisser-déposer, ou « Déposer (N) », « Retirer (N) »,
-   « Déplacer (N) » dans la barre de chaque boîte) ; entre deux sauvegardes, de gauche à droite (« Transférer (N) ») :
+   « Déplacer (N) » dans la barre de chaque boîte) ; entre deux sauvegardes, dans un sens ou dans l'autre, un seul à la fois
+   jusqu'à la validation (« Transférer (N) ») :
    les changements restent **en attente** (en mémoire, `SaveSession`), montrés dans la dernière colonne (une case par
    Pokémon, « × » l'annule) ; pas d'autre sauvegarde tant que c'est en attente. Un double clic sur une case ouvre la fiche
    du Pokémon dans une fenêtre, sans action.

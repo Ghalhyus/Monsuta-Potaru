@@ -17,6 +17,12 @@ l'API de la 3DS. Couverture mesurée par SonarCloud (lignes et conditions) : env
 Pikachu, rencontre au lieu 0…). Un test du contrôle le rallume (`TestDatabase.ScreenUploads()`, une seule instance de
 configuration : un service déjà créé voit le changement ; `SiteFactory { ScreenUploads = true }`) et fabrique des Pokémon
 légaux (`SwitchSaves.Legal`, puis une retouche par indice : `SaveScreeningTests`).
+**Une seule connexion SQLite** (`TestDatabase`, base en mémoire) : deux fils ne doivent jamais s'en servir en même temps. Un
+service qui écrit en arrière-plan (`BattleRecorder`, `SiteErrorRecorder`) se teste avec `SignalingFactory` : attendre
+`Saved`, arrêter le service (son arrêt attend la fin de son travail), puis seulement lire la base. Lire la base en boucle
+pendant qu'il écrit échouait de temps en temps, surtout suite lancée en parties parallèles (« SQLite Error 5 », dans
+`CreateFunction` ou « database is locked » : `SupervisionServiceTests.ErrorRecorder_WritesWhatTheLogQueues`, corrigé le
+2026-12-20, reproduit d'abord par 300 répétitions).
 Le modèle du parc en JavaScript (`wwwroot/js/parc-modele.js` : carte, chemins, hasard, caractère, humeur) et le réglage
 du son (`wwwroot/js/son.js`) ont leurs tests
 Node (`MonsutaPotaru.Tests/js/*.test.mjs`, `node --test`), lancés par `ParcJsTests` : `dotnet test` les passe aussi

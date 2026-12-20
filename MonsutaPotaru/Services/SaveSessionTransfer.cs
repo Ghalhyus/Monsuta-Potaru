@@ -44,6 +44,9 @@ public sealed class TransferTarget
 
     public string FileName { get; }
 
+    /// <summary>Le fichier tel qu'ouvert (ou après la dernière validation), sans les transferts en attente.</summary>
+    internal byte[] OriginalData => originalData;
+
     /// <summary>Nom de son jeu, exact quand le site le devine (<see cref="SaveVersion.Exact"/>).</summary>
     public string GameName => Names.GameName(Save, FileName);
 
@@ -155,6 +158,20 @@ public sealed partial class SaveSession
         else
             Target = new TransferTarget(sav, storedSaveId, version, data, fileName);
         return error.Length == 0;
+    }
+
+    /// <summary>
+    /// Les deux mêmes sauvegardes, rôles échangés (la cible ouverte, celle-ci en cible), telles qu'ouvertes, avec les mêmes
+    /// souvenirs : la page « Transfert » y lit quels Pokémon de la cible ne pourraient pas faire le trajet inverse (choix de
+    /// l'utilisateur, 2026-12-20 : grisés eux aussi). Null sans cible, ou si l'autre sens n'existe pas.
+    /// </summary>
+    public SaveSession? Reversed()
+    {
+        if (Target is not { } target || OriginalData is null || StoredSaveId is not { } id)
+            return null;
+        var mirror = new SaveSession { Origins = Origins, Memories = Memories, MemoriesOfGen3 = MemoriesOfGen3, KeptMemories = KeptMemories };
+        return mirror.Open(target.StoredSaveId, target.StoredVersion, target.OriginalData, target.FileName, out _)
+            && mirror.OpenTarget(id, StoredVersion, OriginalData, FileName, out _) ? mirror : null;
     }
 
     /// <summary>« de Noire », « d'Écarlate » : élision devant une voyelle.</summary>

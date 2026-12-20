@@ -119,6 +119,20 @@ public static class GenerationTransfer
         [EntityContext.Gen9] = [GameVersion.SL, GameVersion.VL],
     };
 
+    /// <summary>
+    /// Les Pokémon d'une sauvegarde stockée de ce jeu (<see cref="StoredSaveInfo.GameName"/>) peuvent sans doute aller dans une
+    /// sauvegarde de cet autre jeu : la page « Transfert » s'en sert pour proposer la sauvegarde et choisir le sens du transfert
+    /// avant d'ouvrir les deux. L'ouverture vérifie le reste (cartouches coréennes, langues).
+    /// </summary>
+    public static bool MayLead(string fromGame, string toGame) =>
+        ContextOfGame(fromGame) is { } from && ContextOfGame(toGame) is { } to
+        && (from == to || (Routes.TryGetValue(from, out var targets) && targets.Contains(to)));
+
+    /// <summary>Le format d'un jeu principal, d'après son nom (<see cref="PokemonOrigins.GameName"/>) ; null pour un autre.</summary>
+    private static EntityContext? ContextOfGame(string game) => Games
+        .Where(g => g.Value.Any(v => PokemonOrigins.GameName(v, japanese: false) == game || PokemonOrigins.GameName(v, japanese: true) == game))
+        .Select(g => (EntityContext?)g.Key).FirstOrDefault();
+
     /// <summary>Génération affichée pour un jeu (« 7G »).</summary>
     public static string GenerationLabel(SaveFile sav) => $"{sav.Generation}G";
 

@@ -85,13 +85,14 @@ public sealed partial class TransferPageTests : PageTestContext
         var options = await TargetOptions(cut);
         Assert.Equal(["Stockage interne", "Écarlate — Ghal · ecarlate.sav (8G → 9G)"], options);
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Écarlate — Ghal.");
+        cut.WaitForText("Autre sauvegarde : Écarlate — Ghal.");
 
-        // Ouverte depuis Écarlate : aucune cible (rien de plus récent pris en charge), le stockage interne seul.
+        // Ouverte depuis Écarlate : aucune cible (rien de plus récent pris en charge), mais Diamant Étincelant, dont les Pokémon
+        // peuvent venir (le sens se choisit en glissant).
         await ChooseTarget(cut, null);
         await Choose(cut, "ecarlate");
         cut.WaitForText("Sauvegarde ouverte : Écarlate");
-        Assert.Equal(["Stockage interne"], await TargetOptions(cut));
+        Assert.Equal(["Stockage interne", "Diamant Étincelant — Ghal · de.sav (8G → 9G)"], await TargetOptions(cut));
         Assert.Contains("Stockage interne", cut.Find(".bank-zone").TextContent);
     }
 
@@ -114,7 +115,7 @@ public sealed partial class TransferPageTests : PageTestContext
             "Légendes: Arceus — Ghal · pla.sav (7G → 8G)", "Écarlate — Ghal · ecarlate.sav (7G → 9G)"], options);
 
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "de.sav"));
-        cut.WaitForText("Sauvegarde cible : Diamant Étincelant — Ghal.");
+        cut.WaitForText("Autre sauvegarde : Diamant Étincelant — Ghal.");
         Assert.Contains("locked", SaveSlots(cut)[0].ClassList);
         await SaveSlots(cut)[0].ClickAsync(new());
         cut.WaitForText($"Brindibou : {SaveSession.SpeciesAbsentRefusal}");
@@ -147,7 +148,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Matches(@"^Rubis Oméga — .+ · ro\.sav \(6G → 6G\)$", Assert.Single(options.Skip(5)));
 
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
-        cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");
+        cut.WaitForText("Autre sauvegarde : Let's Go, Pikachu — Ghal.");
         Assert.Contains("locked", SaveSlots(cut)[0].ClassList);
         await SaveSlots(cut)[1].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -168,10 +169,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.True((await StoredSaves.AddAsync("sacha", "y.sav", y.Write().ToArray())).Ok);
         Assert.True((await StoredSaves.AddAsync("sacha", "us.sav", SwitchSaves.UltraSun().Write().ToArray())).Ok);
         var cut = Render<Bank>();
-        await Choose(cut, "y.sav");
-        cut.WaitForText("Sauvegarde ouverte : Y");
-        await ChooseTarget(cut, Db.StoredSaveId("sacha", "us.sav"));
-        cut.WaitForText("Sauvegarde cible : Ultra-Soleil — Cayt.");
+        await OpenPair(cut, "y.sav", "us.sav");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -189,8 +187,8 @@ public sealed partial class TransferPageTests : PageTestContext
 
         await ChooseTarget(cut, targetId);
 
-        cut.WaitForText("Sauvegarde cible : Écarlate — Ghal.");
-        Assert.Contains("Sauvegarde cible", cut.Find(".bank-zone").TextContent);
+        cut.WaitForText("Autre sauvegarde : Écarlate — Ghal.");
+        Assert.Contains("Écarlate — Ghal", cut.Find(".bank-zone .block-title").TextContent);
         Assert.Equal(30, TargetSlots(cut).Count);
         Assert.EndsWith($"droite={targetId}", Services.GetRequiredService<NavigationManager>().Uri);
         Assert.Contains("⇄ Transférer (0)", cut.Text());
@@ -216,7 +214,7 @@ public sealed partial class TransferPageTests : PageTestContext
     {
         var (cut, sourceId, targetId) = await RenderPair();
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible");
+        cut.WaitForText("Autre sauvegarde");
 
         // Glissé de la case 1 vers la case 3 de la cible.
         await SaveSlots(cut)[0].DragStartAsync(new());
@@ -265,7 +263,7 @@ public sealed partial class TransferPageTests : PageTestContext
     {
         var (cut, _, targetId) = await RenderPair();
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible");
+        cut.WaitForText("Autre sauvegarde");
 
         await SaveSlots(cut)[2].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -285,7 +283,7 @@ public sealed partial class TransferPageTests : PageTestContext
     {
         var (cut, sourceId, targetId) = await RenderPair();
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible");
+        cut.WaitForText("Autre sauvegarde");
 
         // Même circuit, page rouverte (lien, retour) : la cible revient avec la sauvegarde, et reste dans l'adresse.
         var navigation = Services.GetRequiredService<NavigationManager>();
@@ -332,7 +330,7 @@ public sealed partial class TransferPageTests : PageTestContext
 
         var targetId = Db.StoredSaveId("sacha", "y.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Y");
+        cut.WaitForText("Autre sauvegarde : Y");
         Assert.DoesNotContain("locked", SaveSlots(cut)[0].ClassList);
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -381,7 +379,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Matches(@"^Noire — .+ · noir\.sav \(4G → 5G\)$", options[1]);
         var targetId = Db.StoredSaveId("sacha", "noir.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Noire");
+        cut.WaitForText("Autre sauvegarde : Noire");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -430,7 +428,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Matches(@"^Rubis Oméga — .+ · ro\.sav \(4G → 6G\)$", options[2]);
         var targetId = Db.StoredSaveId("sacha", "ro.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Rubis Oméga");
+        cut.WaitForText("Autre sauvegarde : Rubis Oméga");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -475,7 +473,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains("Ultra-Soleil — Cayt · us.sav (4G → 7G)", options);
         Assert.Contains("Let's Go, Pikachu — Ghal · lgpe.sav (4G → 7G)", options);
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
-        cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");
+        cut.WaitForText("Autre sauvegarde : Let's Go, Pikachu — Ghal.");
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
         cut.WaitForText("Transfert ajouté aux modifications en attente");
@@ -513,7 +511,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains("Diamant Étincelant — Ghal · de.sav (4G → 8G)", options);
         var targetId = Db.StoredSaveId("sacha", "de.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Diamant Étincelant");
+        cut.WaitForText("Autre sauvegarde : Diamant Étincelant");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -560,7 +558,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Equal(["Stockage interne", "Épée — Ghal · epee.sav (3G → 8G)", "Écarlate — Rapture · ecarlate.sav (3G → 9G)"], options);
         var targetId = Db.StoredSaveId("sacha", file);
         await ChooseTarget(cut, targetId);
-        cut.WaitForText($"Sauvegarde cible : {game}");
+        cut.WaitForText($"Autre sauvegarde : {game}");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -608,7 +606,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.EndsWith($" · {file} (2G → {generation}G)", options[1]);
         var targetId = Db.StoredSaveId("sacha", file);
         await ChooseTarget(cut, targetId);
-        cut.WaitForText($"Sauvegarde cible : {game}");
+        cut.WaitForText($"Autre sauvegarde : {game}");
 
         await SaveSlots(cut)[index].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -657,7 +655,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.EndsWith(" · argent.sav (1G → 2G)", options[1]);
         var targetId = Db.StoredSaveId("sacha", "argent.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Argent"); // reconnue (nom du fichier) : PKHeX ne lit que « Or / Argent »
+        cut.WaitForText("Autre sauvegarde : Argent"); // reconnue (nom du fichier) : PKHeX ne lit que « Or / Argent »
 
         await SaveSlots(cut)[index].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -705,7 +703,7 @@ public sealed partial class TransferPageTests : PageTestContext
         cut.WaitForText("Sauvegarde ouverte : ");
         Assert.Contains(await TargetOptions(cut), o => o.EndsWith(" · rouge.sav (3G → 1G)", StringComparison.Ordinal));
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "rouge.sav"));
-        cut.WaitForText("Sauvegarde cible : Rouge");
+        cut.WaitForText("Autre sauvegarde : Rouge");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -721,10 +719,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
         cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
 
-        await Choose(cut, "rouge.sav");
-        cut.WaitForText("Sauvegarde ouverte : ");
-        await ChooseTarget(cut, Db.StoredSaveId("sacha", "argent.sav"));
-        cut.WaitForText("Sauvegarde cible : Argent");
+        await OpenPair(cut, "rouge.sav", "argent.sav");
         // Sa boîte dans Rouge : la première case libre de la cible l'a reçu.
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", "rouge.sav")), out var red));
         var index = Enumerable.Range(0, red!.SlotCount).First(i => red.GetBoxSlotAtIndex(i) is { Species: snorlax, TID16: tid });
@@ -765,7 +760,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains(options, o => o.EndsWith(" · argent.sav (3G → 2G)", StringComparison.Ordinal));
         var targetId = Db.StoredSaveId("sacha", "argent.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Argent");
+        cut.WaitForText("Autre sauvegarde : Argent");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -789,10 +784,7 @@ public sealed partial class TransferPageTests : PageTestContext
             Assert.Equal(female.PID, new PK3(db.Gen3Memories.Single().Data).PID);
 
         // Retour : Argent ouvert, Rouge Feu en cible ; elle redevient l'Héricendre de la 3G, sans avertissement d'illégalité.
-        await Choose(cut, "argent.sav");
-        cut.WaitForText("Sauvegarde ouverte : ");
-        await ChooseTarget(cut, Db.StoredSaveId("sacha", "rouge-feu.sav"));
-        cut.WaitForText("Sauvegarde cible : Rouge Feu");
+        await OpenPair(cut, "argent.sav", "rouge-feu.sav");
         await SaveSlots(cut).First(s => (s.GetAttribute("title") ?? "").StartsWith("Héricendre", StringComparison.Ordinal)).ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
         cut.WaitForText("Transfert ajouté aux modifications en attente");
@@ -828,7 +820,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains(options, o => o.EndsWith(" · rouge.sav (2G → 1G)", StringComparison.Ordinal));
         var targetId = Db.StoredSaveId("sacha", "rouge.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Rouge");
+        cut.WaitForText("Autre sauvegarde : Rouge");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -876,7 +868,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.EndsWith($" · {file} (1G → {generation}G)", options[1]);
         var targetId = Db.StoredSaveId("sacha", file);
         await ChooseTarget(cut, targetId);
-        cut.WaitForText($"Sauvegarde cible : {game}");
+        cut.WaitForText($"Autre sauvegarde : {game}");
 
         await SaveSlots(cut)[index].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -922,7 +914,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Matches(@"^Perle — .+ · perle\.sav \(3G → 4G\)$", options[1]);
         var targetId = Db.StoredSaveId("sacha", "perle.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Perle"); // reconnue d'après ses Pokémon : PKHeX ne lit que « Diamant / Perle »
+        cut.WaitForText("Autre sauvegarde : Perle"); // reconnue d'après ses Pokémon : PKHeX ne lit que « Diamant / Perle »
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -972,7 +964,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains(await TargetOptions(cut), o => o.EndsWith(" · rouge-feu.sav (4G → 3G)", StringComparison.Ordinal));
         var targetId = Db.StoredSaveId("sacha", "rouge-feu.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Rouge Feu");
+        cut.WaitForText("Autre sauvegarde : Rouge Feu");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -992,10 +984,7 @@ public sealed partial class TransferPageTests : PageTestContext
         var index = Enumerable.Range(0, fireRed!.SlotCount).First(i => fireRed.GetBoxSlotAtIndex(i).PID == moving.PID);
 
         // Retour : il redevient le Roucool de Perle, sans avertissement d'illégalité.
-        await Choose(cut, "rouge-feu.sav");
-        cut.WaitForText("Sauvegarde ouverte : ");
-        await ChooseTarget(cut, Db.StoredSaveId("sacha", "perle.sav"));
-        cut.WaitForText("Sauvegarde cible : Perle");
+        await OpenPair(cut, "rouge-feu.sav", "perle.sav");
         await cut.FindAll(".box-nav select")[0].ChangeAsync(new() { Value = (index / fireRed.BoxSlotCount).ToString() });
         await SaveSlots(cut)[index % fireRed.BoxSlotCount].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -1030,7 +1019,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains(await TargetOptions(cut), o => o.EndsWith(" · perle.sav (5G → 4G)", StringComparison.Ordinal));
         var targetId = Db.StoredSaveId("sacha", "perle.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Perle");
+        cut.WaitForText("Autre sauvegarde : Perle");
 
         foreach (var slot in new[] { 0, 1, 2 })
             await SaveSlots(cut)[slot].ClickAsync(new() { CtrlKey = true });
@@ -1056,10 +1045,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Equal(Nature.Modest, pearl.GetBoxSlotAtIndex(index).Nature);
 
         // Retour : il redevient le Roucool de Noire 2, sans avertissement d'illégalité.
-        await Choose(cut, "perle.sav");
-        cut.WaitForText("Sauvegarde ouverte : ");
-        await ChooseTarget(cut, Db.StoredSaveId("sacha", "noire-2.sav"));
-        cut.WaitForText("Sauvegarde cible : Noire 2");
+        await OpenPair(cut, "perle.sav", "noire-2.sav");
         await cut.FindAll(".box-nav select")[0].ChangeAsync(new() { Value = (index / pearl.BoxSlotCount).ToString() });
         await SaveSlots(cut)[index % pearl.BoxSlotCount].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -1138,7 +1124,7 @@ public sealed partial class TransferPageTests : PageTestContext
 
         var dialog = await Send(cut, "ultra-soleil.sav", "y.sav", " · y.sav (7G → 6G)", 0);
 
-        Assert.Contains("Miaouss N.30 — ne peut pas aller dans la sauvegarde cible", SaveSlots(cut)[1].GetAttribute("title"));
+        Assert.Contains("Miaouss N.30 — ne peut pas aller dans l'autre sauvegarde", SaveSlots(cut)[1].GetAttribute("title"));
         Assert.DoesNotContain("Sans retour", dialog);
         Assert.Contains("Transfert impossible dans le vrai jeu : Pokémon Bank mène de la 6e génération à la 7e, mais pas dans l'autre sens.", dialog);
         Assert.Contains("Attaques oubliées : Estocorne", dialog);
@@ -1358,15 +1344,32 @@ public sealed partial class TransferPageTests : PageTestContext
     }
 
     /// <summary>Transfère ces cases (une boîte à la fois) d'une sauvegarde à l'autre, jusqu'à la confirmation, dont il rend le texte.</summary>
+    /// <summary>
+    /// Ces deux sauvegardes, de gauche à droite. Le sens ne suit pas les colonnes : venu de <paramref name="to"/>, le Pokémon en
+    /// part encore, et le premier clic à gauche change le sens (choix de l'utilisateur, 2026-12-20).
+    /// </summary>
+    private async Task OpenPair(IRenderedComponent<Bank> cut, string from, string to)
+    {
+        var session = Services.GetRequiredService<SaveSession>();
+        int fromId = Db.StoredSaveId("sacha", from), toId = Db.StoredSaveId("sacha", to);
+        await Choose(cut, from);
+        cut.WaitForAssertion(() => Assert.Equal(fromId, session.Places.Left.SaveId));
+        await ChooseTarget(cut, toId);
+        cut.WaitForAssertion(() => Assert.Equal((toId, true), (session.Places.Right.SaveId, session.Target is not null)));
+    }
+
     private async Task<string> Send(IRenderedComponent<Bank> cut, string from, string to, string? option, params int[] indexes)
     {
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", from)), out var save));
+        var places = Services.GetRequiredService<SaveSession>();
+        int fromId = Db.StoredSaveId("sacha", from), toId = Db.StoredSaveId("sacha", to);
         await Choose(cut, from);
-        cut.WaitForText("Sauvegarde ouverte : ");
+        cut.WaitForAssertion(() => Assert.Equal(fromId, places.Places.Left.SaveId));
         if (option is not null)
             Assert.Contains(await TargetOptions(cut), o => o.EndsWith(option, StringComparison.Ordinal));
-        await ChooseTarget(cut, Db.StoredSaveId("sacha", to));
-        cut.WaitForText("Sauvegarde cible : ");
+        await ChooseTarget(cut, toId);
+        cut.WaitForAssertion(() => Assert.Equal((toId, true), (places.Places.Right.SaveId, places.Target is not null)));
+        // Venu de « to » juste avant, il en part encore : le premier clic à gauche change le sens (« Les Pokémon vont maintenant… »).
         await cut.FindAll(".box-nav select")[0].ChangeAsync(new() { Value = (indexes[0] / save!.BoxSlotCount).ToString() });
         foreach (var index in indexes)
             await SaveSlots(cut)[index % save.BoxSlotCount].ClickAsync(new() { CtrlKey = true });
@@ -1396,7 +1399,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains(await TargetOptions(cut), o => o.EndsWith(" · rouge-feu.sav (5G → 3G)", StringComparison.Ordinal));
         var targetId = Db.StoredSaveId("sacha", "rouge-feu.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Rouge Feu");
+        cut.WaitForText("Autre sauvegarde : Rouge Feu");
         foreach (var slot in new[] { 0, 1, 2 })
             await SaveSlots(cut)[slot].ClickAsync(new() { CtrlKey = true });
         await cut.Click("⇄ Transférer (3)");
@@ -1415,10 +1418,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(targetId), out var fireRed));
         var index = Enumerable.Range(0, fireRed!.SlotCount).First(i => fireRed.GetBoxSlotAtIndex(i) is { Species: 16, ID32: var id } && id == pidgey.ID32);
 
-        await Choose(cut, "rouge-feu.sav");
-        cut.WaitForText("Sauvegarde ouverte : ");
-        await ChooseTarget(cut, Db.StoredSaveId("sacha", "perle.sav"));
-        cut.WaitForText("Sauvegarde cible : Perle");
+        await OpenPair(cut, "rouge-feu.sav", "perle.sav");
         await cut.FindAll(".box-nav select")[0].ChangeAsync(new() { Value = (index / fireRed.BoxSlotCount).ToString() });
         await SaveSlots(cut)[index % fireRed.BoxSlotCount].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -1469,7 +1469,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Matches(@"^Noire — .+ · noir\.sav \(3G → 5G\)$", options[2]);
         var targetId = Db.StoredSaveId("sacha", "noir.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Noire");
+        cut.WaitForText("Autre sauvegarde : Noire");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -1512,7 +1512,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Matches(@"^Rubis Oméga — .+ · ro\.sav \(3G → 6G\)$", options[1]);
         var targetId = Db.StoredSaveId("sacha", "ro.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Rubis Oméga");
+        cut.WaitForText("Autre sauvegarde : Rubis Oméga");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -1557,7 +1557,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains(options, o => o.EndsWith("· us.sav (3G → 7G)"));
         Assert.Contains("Let's Go, Pikachu — Ghal · lgpe.sav (3G → 7G)", options);
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
-        cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");
+        cut.WaitForText("Autre sauvegarde : Let's Go, Pikachu — Ghal.");
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
         cut.WaitForText("Transfert ajouté aux modifications en attente");
@@ -1597,7 +1597,7 @@ public sealed partial class TransferPageTests : PageTestContext
         var options = await TargetOptions(cut);
         Assert.Equal(["Stockage interne", "Let's Go, Pikachu — Ghal · lgpe.sav (5G → 7G)"], options);
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
-        cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");
+        cut.WaitForText("Autre sauvegarde : Let's Go, Pikachu — Ghal.");
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
         cut.WaitForText("Transfert ajouté aux modifications en attente");
@@ -1627,7 +1627,7 @@ public sealed partial class TransferPageTests : PageTestContext
         cut.WaitForText("Sauvegarde ouverte : Noire");
         var targetId = Db.StoredSaveId("sacha", "n2.sav");
         await ChooseTarget(cut, targetId);
-        cut.WaitForText("Sauvegarde cible : Noire 2");
+        cut.WaitForText("Autre sauvegarde : Noire 2");
 
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
@@ -1663,7 +1663,7 @@ public sealed partial class TransferPageTests : PageTestContext
         var options = await TargetOptions(cut);
         Assert.Equal(["Stockage interne", "Let's Go, Pikachu — Ghal · lgpe.sav (7G → 7G)"], options);
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
-        cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");
+        cut.WaitForText("Autre sauvegarde : Let's Go, Pikachu — Ghal.");
         await SaveSlots(cut)[0].ClickAsync(new());
         await cut.Click("⇄ Transférer (1)");
         cut.WaitForText("Transfert ajouté aux modifications en attente");

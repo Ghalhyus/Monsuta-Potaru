@@ -431,27 +431,18 @@ public sealed class SupervisionServiceTests : IDisposable
     [Fact]
     public async Task ErrorRecorder_WritesWhatTheLogQueues()
     {
+        // Lire la base pendant que l'enregistreur y écrit, sur un autre fil, échouait de temps en temps (« SQLite Error 5 ») :
+        // attendre qu'il ait enregistré, l'arrêter (il retire encore les plus anciennes), puis lire (voir SignalingFactory).
         var (logger, queue) = ErrorLog();
-        using var recorder = new SiteErrorRecorder(queue, _db.Factory, Microsoft.Extensions.Logging.Abstractions.NullLogger<SiteErrorRecorder>.Instance);
+        var factory = new SignalingFactory(_db.Factory);
+        using var recorder = new SiteErrorRecorder(queue, factory, Microsoft.Extensions.Logging.Abstractions.NullLogger<SiteErrorRecorder>.Instance);
         await recorder.StartAsync(CancellationToken.None);
 
         logger.LogError("Panne de la GTS");
-
-        var saved = await WaitForErrorsAsync(1);
-        Assert.Equal("Panne de la GTS", saved.Single().Message);
+        await factory.Saved.Task.WaitAsync(TimeSpan.FromSeconds(15));
         await recorder.StopAsync(CancellationToken.None);
-    }
 
-    private async Task<List<SiteError>> WaitForErrorsAsync(int count)
-    {
-        for (var i = 0; i < 100; i++)
-        {
-            await using var db = _db.NewContext();
-            var errors = await db.SiteErrors.ToListAsync();
-            if (errors.Count >= count)
-                return errors;
-            await Task.Delay(50);
-        }
-        throw new TimeoutException("Erreurs jamais écrites.");
+        await using var db = _db.NewContext();
+        Assert.Equal("Panne de la GTS", Assert.Single(await db.SiteErrors.ToListAsync()).Message);
     }
 }

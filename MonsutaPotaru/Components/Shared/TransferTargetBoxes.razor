@@ -1,10 +1,11 @@
 @using PKHeX.Core
 @using MonsutaPotaru.Services
 @inject PokemonInfo Info
-@* Boîtes de la sauvegarde cible d'un transfert entre générations (page « Transfert », colonne de droite) : on y lâche les
-   Pokémon glissés depuis la sauvegarde ouverte ; une case vide reçoit le premier, les suivants vont dans les cases libres
-   d'après. Les Pokémon déjà transférés (en attente) sont marqués. Survoler les flèches pendant un glissement change de
-   boîte. *@
+@* Boîtes de la sauvegarde d'arrivée d'un transfert entre deux sauvegardes (page « Transfert », la colonne en face de la
+   sauvegarde ouverte) : on y lâche les Pokémon glissés depuis la sauvegarde ouverte ; une case vide reçoit le premier, les
+   suivants vont dans les cases libres d'après. Les Pokémon déjà transférés (en attente) sont marqués. Survoler les flèches
+   pendant un glissement change de boîte. Cliquer sur un de ses Pokémon, ou le glisser, demande à la page de changer de sens
+   (choix de l'utilisateur, 2026-12-20 : un seul sens à la fois, choisi en glissant). *@
 
 <div class="d-flex flex-wrap align-items-center gap-2 my-2 small">
     <span class="badge bg-secondary">@Target.GameName</span>
@@ -33,12 +34,17 @@
         var slot = s;
         var pk = Target.GetSlot(currentBox, slot);
         var locked = Target.IsLocked(currentBox, slot);
+        var refused = pk is not null && Problem?.Invoke((currentBox, slot)) is not null;
         <PokemonSlot Sprite="@(pk is null ? null : Sprite(pk))"
-                     Title="@(pk is null ? "" : Label(pk))"
+                     Title="@(pk is null ? "" : Label(pk) + (refused ? " — ne peut pas aller dans l'autre sauvegarde" : ""))"
                      Level="@(pk is null || pk.IsEgg ? 0 : pk.CurrentLevel)"
                      Shiny="@(pk is { IsShiny: true, IsEgg: false })"
-                     Locked="@locked"
+                     Locked="@(locked || refused)"
                      Pending="@Target.IsPendingSlot(currentBox, slot)"
+                     OnClick="() => Pick(slot)"
+                     Draggable="@(pk is not null && !locked && !refused && !Target.IsPendingSlot(currentBox, slot))"
+                     OnDragStart="() => OnDragFrom.InvokeAsync((currentBox, slot))"
+                     OnDragEnd="() => OnDragEnd.InvokeAsync()"
                      OnDoubleClick="() => OnShowCard.InvokeAsync(pk is null ? null : Info.Describe(pk))"
                      DropTarget="@(DropActive && Target.IsFree(currentBox, slot))"
                      OnDrop="() => Drop(slot)" />
@@ -55,10 +61,32 @@
     /// <summary>Lâcher : boîte et case visées (case -1 : ailleurs dans la grille, à partir de la première case libre de la boîte).</summary>
     [Parameter] public EventCallback<(int Box, int Slot)> OnDrop { get; set; }
 
+    /// <summary>
+    /// Pourquoi le Pokémon de cette case ne peut pas aller dans la sauvegarde ouverte (grisé, ne se glisse pas), ou null.
+    /// </summary>
+    [Parameter] public Func<(int Box, int Slot), string?>? Problem { get; set; }
+
+    /// <summary>Clic sur un Pokémon : la page change de sens et le sélectionne (un Pokémon grisé : elle donne la raison).</summary>
+    [Parameter] public EventCallback<(int Box, int Slot)> OnPick { get; set; }
+
+    /// <summary>Début d'un glissement depuis un Pokémon d'ici, vers la sauvegarde ouverte (l'autre sens).</summary>
+    [Parameter] public EventCallback<(int Box, int Slot)> OnDragFrom { get; set; }
+
+    /// <summary>Fin d'un glissement parti d'ici (lâché ou abandonné).</summary>
+    [Parameter] public EventCallback OnDragEnd { get; set; }
+
+    /// <summary>Boîte montrée d'abord (celle que montrait la colonne avant un changement de sens).</summary>
+    [Parameter] public int FirstBox { get; set; }
+
     /// <summary>Double clic sur une case : la fiche du Pokémon (null pour une case vide).</summary>
     [Parameter] public EventCallback<PokemonView?> OnShowCard { get; set; }
 
     private int currentBox;
+
+    protected override void OnInitialized() => currentBox = Math.Clamp(FirstBox, 0, Target.BoxCount - 1);
+
+    private Task Pick(int slot) =>
+        Target.GetSlot(currentBox, slot) is null || Target.IsPendingSlot(currentBox, slot) ? Task.CompletedTask : OnPick.InvokeAsync((currentBox, slot));
 
     /// <summary>Boîte affichée : un transfert par « Transférer (N) » part de ses cases libres.</summary>
     public int CurrentBox => currentBox;
