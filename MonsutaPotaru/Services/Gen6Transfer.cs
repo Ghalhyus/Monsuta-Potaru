@@ -72,7 +72,7 @@ public static class Gen6Transfer
             PokerusStrain = pk.PokerusStrain,
             PokerusDays = pk.PokerusDays,
             MarkingValue = pk.MarkingValue,
-            Version = pk.Gen6 ? arrival : pk.Version,
+            Version = BornBefore(pk) ? pk.Version : arrival,
             Ball = pk.Ball,
             FatefulEncounter = pk.FatefulEncounter,
             IV_HP = pk.IV_HP, IV_ATK = pk.IV_ATK, IV_DEF = pk.IV_DEF, IV_SPE = pk.IV_SPE, IV_SPA = pk.IV_SPA, IV_SPD = pk.IV_SPD,
@@ -92,10 +92,16 @@ public static class Gen6Transfer
         return arrived;
     }
 
-    /// <summary>Né en 6G, il a été reçu par échange ; né avant, il garde son lieu de capture (ou de Poké Fret), que la 6G a gardé.</summary>
+    /// <summary>
+    /// Né dans un jeu d'avant la 6G : il le note, et son lieu de capture en 5G est un vrai. Ni un Pokémon né en 6G, ni l'étape
+    /// d'un Pokémon né en 7G (<see cref="Gen7Transfer.Stage"/>), sans jeu d'origine.
+    /// </summary>
+    internal static bool BornBefore(PK6 pk) => pk is { Gen6: false, Version: not GameVersion.Any };
+
+    /// <summary>Né en 6G ou après, il a été reçu par échange ; né avant, il garde son lieu de capture (ou de Poké Fret), que la 6G a gardé.</summary>
     private static void CopyCapture(PK6 pk, PK5 arrived)
     {
-        if (pk.Gen6)
+        if (!BornBefore(pk))
         {
             arrived.MetLocation = InGameTrade;
             arrived.MetLevel = pk.CurrentLevel;
@@ -161,7 +167,7 @@ public static class Gen6Transfer
     /// </summary>
     private static uint Pid(PK6 pk)
     {
-        if (!pk.Gen6 && Looks(pk.EncryptionConstant, pk))
+        if (BornBefore(pk) && Looks(pk.EncryptionConstant, pk))
             return pk.EncryptionConstant;
         if (pk is { Species: (ushort)Species.Spinda, IsShiny: false })
             return SpindaPid(pk);

@@ -1158,6 +1158,43 @@ public sealed partial class TransferPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task FromUltraSunAndLetsGo_IntoBlack2_AnnounceBothSteps_ThenIntoY_AnnouncesTheRest()
+    {
+        var ultraSun = SwitchSaves.UltraSun();
+        ultraSun.SetBoxSlotAtIndex(Gen7ToGen6TransferTests.Pokemon(94), 0, 0);
+        var letsGo = SwitchSaves.LetsGo("Lili", 777);
+        letsGo.SetBoxSlotAtIndex(Gen7ToGen6TransferTests.LetsGoPokemon(), 0, 0);
+        foreach (var (file, save) in new[] { ("ultra-soleil.sav", ultraSun), ("lets-go.sav", letsGo), ("noire-2.sav", SwitchSaves.Black2()), ("y.sav", SwitchSaves.Y()) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "ultra-soleil.sav", "noire-2.sav", " · noire-2.sav (7G → 5G)", 0);
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo 3DS ne renvoient pas de Pokémon vers la Nintendo DS.", dialog);
+        Assert.Contains("S'appellera « Abcdefghij » en 5G", dialog);
+        Assert.Contains("Aura le talent Lévitation en 5G.", dialog);
+        Assert.Contains("Sera dans une Poké Ball en 5G.", dialog);
+        Assert.Contains("Aura de vrais IV à 31 en 5G pour ses stats d'entraînement ultime (Attaque, Vitesse).", dialog);
+        Assert.Contains("rendus s'il revient en 7G : lieu et date de capture, ", dialog);
+        Assert.Contains("surnom entier, nom entier du dresseur, talent Corps Maudit, Ball, vrais IV et entraînement ultime, rubans et souvenirs que la 5G ne connaît pas.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "noire-2.sav", "y.sav", null, SlotOf("noire-2.sav", 94)); // où il n'a jamais été
+        Assert.Contains("Aura en 6G la nature Modeste, talent Lévitation ; le site garde le reste jusqu'à son retour en 7G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "lets-go.sav", "noire-2.sav", " · noire-2.sav (7G → 5G)", 0);
+        Assert.Contains("n'envoie ses Pokémon que vers Pokémon HOME, pas vers la Nintendo DS.", dialog);
+        Assert.Contains("Arrivera avec 0 EV : la 5G ne connaît pas ses bonbons.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        dialog = await Send(cut, "noire-2.sav", "y.sav", null, SlotOf("noire-2.sav", 16));
+        Assert.Contains("le site garde le reste jusqu'à son retour dans Let's Go.", dialog);
+    }
+
+    [Fact]
     public async Task FromLetsGo_IntoY_AnnouncesItsCandies_ThenWhatItGetsBack()
     {
         var letsGo = SwitchSaves.LetsGo("Lili", 777);
@@ -1506,7 +1543,7 @@ public sealed partial class TransferPageTests : PageTestContext
 
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 5G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // Let's Go redescend en 5G depuis le 2026-12-20
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
         Assert.Contains($"Objet rendu à ton sac : {info.ItemName(moving.HeldItem)}", dialog);
     }

@@ -20,7 +20,8 @@ namespace MonsutaPotaru.Services;
 /// <item>Let's Go : 0 EV (ses bonbons restent dans son souvenir), sauf s'il venait de la 6G (<see cref="TransferMemories"/>) ;</item>
 /// <item>attaques et objet tenu posés ensuite par <see cref="GenerationTransfer.Complete"/>.</item>
 /// </list>
-/// Le Pokémon de la 7G est retenu par le site et rendu au retour (<see cref="TransferMemories"/>).
+/// Le Pokémon de la 7G est retenu par le site et rendu au retour (<see cref="TransferMemories"/>). Vers la 5G et avant, il passe
+/// par la 6G (<see cref="Stage"/>), puis suit les règles de <see cref="Gen6Transfer"/>.
 /// </summary>
 public static class Gen7Transfer
 {
@@ -29,6 +30,9 @@ public static class Gen7Transfer
 
     /// <summary>Dernière Ball de la 6G (Rêve Ball) ; la 7G ajoute l'Ultra Ball des Ultra-Chimères.</summary>
     private const byte LastGen6Ball = (byte)Ball.Dream;
+
+    /// <summary>Dernier objet de la 6G ; les cristaux Z tenus commencent juste après.</summary>
+    private const int LastGen6Item = 775;
 
     private const int PerfectIv = 31;
 
@@ -39,22 +43,57 @@ public static class Gen7Transfer
     /// </summary>
     public static PK6? Convert(PKM pk, SaveFile to, PokemonPast past, out EntityConverterResult result)
     {
-        result = pk switch
-        {
-            { IsEgg: true } => EntityConverterResult.NoTransferRoute,
-            _ when HasNewForm(pk) => EntityConverterResult.IncompatibleForm,
-            _ when IsChinese(pk) => EntityConverterResult.IncompatibleLanguageGB,
-            _ => EntityConverterResult.Success,
-        };
+        result = Refusal(pk);
         if (result != EntityConverterResult.Success)
             return null;
-        var arrived = pk is PB7 letsGo ? FromLetsGo(letsGo, to, past.KeptOf(6)) : FromSun((PK7)pk);
-        Arrive(pk, arrived, PokemonOrigins.ArrivalGame(to));
-        RestoreGen6(arrived, past, to);
+        var arrived = Convert(pk, PokemonOrigins.ArrivalGame(to), past, TransferMemories.HasCostumes(to));
+        SetConsole(arrived, to);
+        return arrived;
+    }
+
+    /// <summary>
+    /// Le Pokémon de la 6G par lequel passe un Pokémon de la 7G (que <see cref="Refusal"/> laisse passer) qui descend plus bas,
+    /// toujours le même pour un Pokémon (<see cref="TransferMemories"/> le retient). Né en 7G, il n'a pas de jeu d'origine (Any) :
+    /// il n'est arrivé dans aucun jeu de la 6G (<see cref="TransferMemories.NeverIn"/>). Il garde son objet, qui donne sa forme à
+    /// Arceus et à Giratina, sauf un objet de la 7G.
+    /// </summary>
+    public static PK6 Stage(PKM pk, PokemonPast past)
+    {
+        var stage = Convert(pk, GameVersion.Any, past, costumes: false);
+        stage.HeldItem = pk.HeldItem <= LastGen6Item ? pk.HeldItem : 0;
+        stage.RefreshChecksum();
+        return stage;
+    }
+
+    /// <summary>Pourquoi ce Pokémon ne peut pas descendre sous la 7G ; Success s'il le peut.</summary>
+    public static EntityConverterResult Refusal(PKM pk) => pk switch
+    {
+        { IsEgg: true } => EntityConverterResult.NoTransferRoute,
+        _ when HasNewForm(pk) => EntityConverterResult.IncompatibleForm,
+        _ when IsChinese(pk) => EntityConverterResult.IncompatibleLanguageGB,
+        _ => EntityConverterResult.Success,
+    };
+
+    private static PK6 Convert(PKM pk, GameVersion arrival, PokemonPast past, bool costumes)
+    {
+        var arrived = pk is PB7 letsGo ? FromLetsGo(letsGo, past.KeptOf(6)) : FromSun((PK7)pk);
+        Arrive(pk, arrived, arrival);
+        RestoreGen6(arrived, past, costumes);
         arrived.HealPP();
         arrived.ResetPartyStats();
         arrived.RefreshChecksum();
         return arrived;
+    }
+
+    /// <summary>
+    /// Région de la console 3DS, que Let's Go n'a pas : celle de la sauvegarde où il arrive (<paramref name="to"/>), s'il n'en a pas déjà.
+    /// </summary>
+    internal static void SetConsole(PKM arrived, SaveFile to)
+    {
+        if (arrived is not IRegionOrigin { ConsoleRegion: 0, Country: 0 } region || to is not IRegionOrigin console)
+            return;
+        (region.ConsoleRegion, region.Country, region.Region) = (console.ConsoleRegion, console.Country, console.Region);
+        arrived.RefreshChecksum();
     }
 
     /// <summary>Pokémon d'un jeu en chinois, langue ajoutée par la 7G.</summary>
@@ -82,10 +121,10 @@ public static class Gen7Transfer
     }
 
     /// <summary>
-    /// Let's Go : un autre format, sans concours, ni souvenirs, ni région de la console (celle de la sauvegarde d'arrivée). Un
+    /// Let's Go : un autre format, sans concours, ni souvenirs, ni région de la console (<see cref="SetConsole"/>). Un
     /// Pokémon venu de la 6G redevient celui qu'il y était (<paramref name="kept"/>), EV compris.
     /// </summary>
-    private static PK6 FromLetsGo(PB7 pk, SaveFile to, TransferMemory? kept)
+    private static PK6 FromLetsGo(PB7 pk, TransferMemory? kept)
     {
         if (kept is not null)
             return TransferMemories.RestoreGen6(pk, kept);
@@ -119,8 +158,6 @@ public static class Gen7Transfer
         };
         Gen4Transfer.CopyEvs(pk, arrived); // 0 pour un Pokémon de Let's Go, qui a des bonbons
         arrived.HandlingTrainerName = Gen2Transfer.TargetText(arrived, pk.HandlingTrainerName);
-        if (to is IRegionOrigin console)
-            (arrived.ConsoleRegion, arrived.Country, arrived.Region) = (console.ConsoleRegion, console.Country, console.Region);
         return arrived;
     }
 
@@ -177,9 +214,9 @@ public static class Gen7Transfer
     /// <summary>
     /// Ce que sa montée en 7G avait fait perdre à ce Pokémon, si le site l'a retenu : sac d'entraînement et souvenir du dernier
     /// dresseur de la 6G, terrain de la rencontre en 4G, et le costume d'un Pikachu Cosplay qui revient dans Rubis Oméga /
-    /// Saphir Alpha (<paramref name="to"/>).
+    /// Saphir Alpha (<paramref name="costumes"/>).
     /// </summary>
-    private static void RestoreGen6(PK6 arrived, PokemonPast past, SaveFile to)
+    private static void RestoreGen6(PK6 arrived, PokemonPast past, bool costumes)
     {
         var kept = (past.Kept ?? []).Select(TransferMemories.Read).ToList();
         if (kept.OfType<IGroundTile>().FirstOrDefault() is { } wild)
@@ -190,7 +227,7 @@ public static class Gen7Transfer
         (arrived.TrainingBag, arrived.TrainingBagHits) = (gen6.TrainingBag, gen6.TrainingBagHits);
         (arrived.HandlingTrainerMemory, arrived.HandlingTrainerMemoryFeeling) = (gen6.HandlingTrainerMemory, gen6.HandlingTrainerMemoryFeeling);
         (arrived.HandlingTrainerMemoryIntensity, arrived.HandlingTrainerMemoryVariable) = (gen6.HandlingTrainerMemoryIntensity, gen6.HandlingTrainerMemoryVariable);
-        if (Gen6Transfer.IsCosplayPikachu(gen6) && arrived.Species == gen6.Species && TransferMemories.HasCostumes(to))
+        if (Gen6Transfer.IsCosplayPikachu(gen6) && arrived.Species == gen6.Species && costumes)
             arrived.Form = gen6.Form;
     }
 

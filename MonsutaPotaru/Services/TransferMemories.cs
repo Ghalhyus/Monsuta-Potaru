@@ -79,7 +79,7 @@ public static class TransferMemories
 
     /// <summary>
     /// Étape d'un Pokémon descendu plus bas sans s'arrêter dans cette génération (4G : <see cref="Gen5Transfer.Stage"/> ; 5G :
-    /// <see cref="Gen6Transfer.Stage"/>) : il n'a jamais été dans un de ses jeux, il n'a pas de jeu d'origine.
+    /// <see cref="Gen6Transfer.Stage"/> ; 6G : <see cref="Gen7Transfer.Stage"/>) : il n'a jamais été dans un de ses jeux, il n'a pas de jeu d'origine.
     /// </summary>
     public static bool NeverIn(TransferMemory memory) => Read(memory).Version == GameVersion.Any;
 
@@ -89,9 +89,18 @@ public static class TransferMemories
     /// </summary>
     public static int HomeOf(TransferMemory memory, IReadOnlyDictionary<(string, int), TransferMemory> memories)
     {
-        while (NeverIn(memory) && memories.TryGetValue((PokemonFingerprint.Of(Read(memory)), memory.Generation + 1), out var next))
+        while (NeverIn(memory) && Next(memory, memories) is { } next)
             memory = next;
         return memory.Generation;
+    }
+
+    /// <summary>Le souvenir de l'étape d'après, en remontant ; de la 6G, celui de Soleil à Ultra-Lune, sinon celui de Let's Go.</summary>
+    private static TransferMemory? Next(TransferMemory memory, IReadOnlyDictionary<(string, int), TransferMemory> memories)
+    {
+        var fingerprint = PokemonFingerprint.Of(Read(memory));
+        if (memories.TryGetValue((fingerprint, memory.Generation + 1), out var next))
+            return next;
+        return memory.Generation == 6 ? memories.GetValueOrDefault((fingerprint, LetsGo)) : null;
     }
 
     /// <summary>Le Pokémon gardé dans ce souvenir.</summary>
@@ -361,7 +370,7 @@ public static class TransferMemories
                 (PK4 pk4, { Format: <= 3 }) => DescendAsync(db, pk4, arrived, now),
                 (PK5 pk5, { Format: <= 4 }) => DescendAsync(db, pk5, arrived, now),
                 (PK6 pk6, { Format: <= 5 }) => DescendAsync(db, pk6, arrived, now),
-                (PK7 or PB7, PK6 gen6) => DescendAsync(db, source, gen6, now),
+                (PK7 or PB7, { Format: <= 6 }) => DescendFromGen7Async(db, source, arrived, now),
                 (PK7 pk7, PB7 letsGo) => EnterLetsGoAsync(db, pk7, letsGo, now),
                 (PK6, PK6) when Gen6Transfer.IsCosplayPikachu(arrived) => DeleteAsync(db, PokemonFingerprint.Of(source), 6), // il a remis son costume
                 (PK6 pk6, PK6) when Gen6Transfer.IsCosplayPikachu(pk6) => WriteAsync(db, pk6, arrived, now), // il a quitté son costume
@@ -399,15 +408,21 @@ public static class TransferMemories
 
     /// <summary>
     /// Un Pokémon de la 7G descendu en 6G : il laisse son souvenir sous l'empreinte qu'il y a, et celui de la 6G a servi, sauf le
-    /// costume d'un Pikachu qui attend encore (arrivé dans X / Y). Celui de Let's Go attend aussi.
+    /// costume d'un Pikachu qui attend encore (arrivé dans X / Y, ou plus bas). Celui de Let's Go attend aussi. Plus bas, le
+    /// Pokémon de la 6G par lequel il est passé (<see cref="Gen7Transfer.Stage"/>) descend à son tour, comme s'il s'y était arrêté.
     /// </summary>
-    private static async Task DescendAsync(ApplicationDbContext db, PKM source, PK6 arrived, DateTime now)
+    private static async Task DescendFromGen7Async(ApplicationDbContext db, PKM source, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(source);
-        var waiting = LeftItsCostume(arrived) && await FindAsync(db, (fingerprint, 6)) is { } memory && Gen6Transfer.IsCosplayPikachu(Read(memory));
+        var older = await db.TransferMemories.AsNoTracking().Where(m => m.Fingerprint == fingerprint && m.Generation <= 6)
+            .OrderByDescending(m => m.Generation).ToListAsync();
+        var gen6 = arrived as PK6 ?? Gen7Transfer.Stage(source, new PokemonPast(Kept: older));
+        var waiting = LeftItsCostume(gen6) && await FindAsync(db, (fingerprint, 6)) is { } memory && Gen6Transfer.IsCosplayPikachu(Read(memory));
         if (!waiting)
             await DeleteAsync(db, fingerprint, 6);
-        await WriteAsync(db, source, arrived, now);
+        await WriteAsync(db, source, gen6, now);
+        if (arrived.Format <= 5)
+            await DescendAsync(db, gen6, arrived, now);
     }
 
     /// <summary>
@@ -418,7 +433,7 @@ public static class TransferMemories
     private static async Task DescendAsync(ApplicationDbContext db, PK6 source, PKM arrived, DateTime now)
     {
         var before = PokemonFingerprint.Of(source);
-        List<TransferMemory> older = source.Gen6 ? [] : await db.TransferMemories.AsNoTracking().Where(m => m.Fingerprint == before && m.Generation < 6).ToListAsync();
+        List<TransferMemory> older = !Gen6Transfer.BornBefore(source) ? [] : await db.TransferMemories.AsNoTracking().Where(m => m.Fingerprint == before && m.Generation < 6).ToListAsync();
         var gen5 = arrived as PK5 ?? Gen6Transfer.Stage(source, new PokemonPast(Kept: older));
         var after = PokemonFingerprint.Of(gen5);
         source = await WithItsCostumeAsync(db, source);
@@ -524,7 +539,8 @@ public static class TransferMemories
             await DeleteAsync(db, fingerprint, 7);
         if (arrived is PB7 || (arrived.Format >= 8 && !fromSun))
             await DeleteAsync(db, fingerprint, LetsGo);
-        await WriteAsync(db, await WithItsCostumeAsync(db, gen6), arrived, now);
+        if (gen6.Version != GameVersion.Any) // pas une étape : né en 7G, il n'a jamais été en 6G
+            await WriteAsync(db, await WithItsCostumeAsync(db, gen6), arrived, now);
     }
 
     /// <summary>Le Pokémon de la 6G que redevient ce Pokémon de la 5G en montant ; null s'il n'y est jamais allé.</summary>

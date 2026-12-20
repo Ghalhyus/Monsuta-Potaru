@@ -49,8 +49,8 @@ namespace MonsutaPotaru.Services;
 /// (Soleil / Lune / Ultra par Pokémon Bank, et Let's Go, que le vrai jeu n'accepte pas : <see cref="ArrivesIllegal"/>),
 /// vers la 8e et vers Écarlate / Violet (par Pokémon Bank puis HOME) ;
 /// la 7e (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go Pikachu / Évoli) vers la 8e (Épée / Bouclier, Diamant
-/// Étincelant / Perle Scintillante, Légendes Arceus) et vers Écarlate / Violet, et vers la 6e, par le site seul
-/// (<see cref="Gen7Transfer"/>) ; la 8e vers Écarlate / Violet. Les autres
+/// Étincelant / Perle Scintillante, Légendes Arceus) et vers Écarlate / Violet, et, par le site seul, vers la 6e
+/// (<see cref="Gen7Transfer"/>) et la 5e (de même puis comme depuis la 6e) ; la 8e vers Écarlate / Violet. Les autres
 /// conversions restent celles de PKHeX seul, jusqu'à leur tour.
 /// </para>
 /// <para>
@@ -81,8 +81,8 @@ public static class GenerationTransfer
         [EntityContext.Gen4] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen5] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen6] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
-        [EntityContext.Gen7] = [EntityContext.Gen6, EntityContext.Gen7b, .. FromGen7],
-        [EntityContext.Gen7b] = [EntityContext.Gen6, .. FromGen7],
+        [EntityContext.Gen7] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7b, .. FromGen7],
+        [EntityContext.Gen7b] = [EntityContext.Gen5, EntityContext.Gen6, .. FromGen7],
         [EntityContext.Gen8] = [EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8a] = [EntityContext.Gen8, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8b] = [EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen9],
@@ -96,7 +96,7 @@ public static class GenerationTransfer
     /// arrive illégal pour PKHeX.
     /// </summary>
     private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
-        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen1), (EntityContext.Gen4, EntityContext.Gen2), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen1), (EntityContext.Gen5, EntityContext.Gen2), (EntityContext.Gen5, EntityContext.Gen3), (EntityContext.Gen5, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen1), (EntityContext.Gen6, EntityContext.Gen2), (EntityContext.Gen6, EntityContext.Gen3), (EntityContext.Gen6, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen5), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen6), (EntityContext.Gen7b, EntityContext.Gen6)];
+        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen1), (EntityContext.Gen4, EntityContext.Gen2), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen1), (EntityContext.Gen5, EntityContext.Gen2), (EntityContext.Gen5, EntityContext.Gen3), (EntityContext.Gen5, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen1), (EntityContext.Gen6, EntityContext.Gen2), (EntityContext.Gen6, EntityContext.Gen3), (EntityContext.Gen6, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen5), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen6), (EntityContext.Gen7b, EntityContext.Gen6), (EntityContext.Gen7, EntityContext.Gen5), (EntityContext.Gen7b, EntityContext.Gen5)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -245,7 +245,7 @@ public static class GenerationTransfer
         PK5 pk5 when Leads(pk.Context, to) => FromGen5(pk5, to, out result, past),
         PK6 pk6 when to.Generation < 6 && Leads(pk.Context, to) => FromGen6(pk6, to, out result, past),
         PK6 pk6 => UpFromGen6(pk6, to, out result, past),
-        PK7 or PB7 when to is SAV6 => Gen7Transfer.Convert(pk, to, past, out result),
+        PK7 or PB7 when to.Generation < 7 && Leads(pk.Context, to) => DownFromGen7(pk, to, out result, past),
         PK7 when to is SAV7b && past.KeptOf(TransferMemories.LetsGo) is { } letsGo =>
             InFormatOf(TransferMemories.RestoreLetsGo(pk, letsGo, to), to, out result),
         _ => ByPkhex(pk, to, out result),
@@ -273,6 +273,18 @@ public static class GenerationTransfer
         : FromGen5(Gen6Transfer.Stage(pk, past), to, out result, past);
 
     /// <summary>
+    /// Un Pokémon de la 7e génération, Let's Go compris, vers la 6e : la conversion du site (<see cref="Gen7Transfer"/>) ; plus bas,
+    /// de même, puis comme un Pokémon de la 6e (<see cref="FromGen6"/>).
+    /// </summary>
+    private static PKM? DownFromGen7(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
+    {
+        if (to is SAV6)
+            return Gen7Transfer.Convert(pk, to, past, out result);
+        result = Gen7Transfer.Refusal(pk);
+        return result == EntityConverterResult.Success ? FromGen6(Gen7Transfer.Stage(pk, past), to, out result, past) : null;
+    }
+
+    /// <summary>
     /// Un Pokémon de la 6e génération vers la 7e et après : celle de PKHeX (Pokémon Bank, HOME), sans son costume pour un Pikachu
     /// Cosplay, sauf s'il vient de la 7G (<see cref="PokemonPast.Kept"/>) : il redevient le Pokémon qu'il y était. Venu de
     /// Let's Go, il le redevient dans Let's Go, en 8G et après ; dans Soleil à Ultra-Lune, il monte comme un Pokémon de la 6G,
@@ -287,7 +299,12 @@ public static class GenerationTransfer
             return InFormatOf(TransferMemories.RestoreLetsGo(pk, letsGo, to), to, out result);
         var arrived = ByPkhex(Gen6Transfer.WithoutCostume(pk), to, out result);
         if (letsGo is not null && arrived is PK7 pk7)
+        {
+            if (pk7.Version == GameVersion.Any) // venu de la 5G sans s'être arrêté en 6G
+                pk7.Version = PokemonOrigins.ArrivalGame(to);
+            Gen7Transfer.SetConsole(pk7, to);
             Gen7Transfer.RestoreTraining(pk7, letsGo);
+        }
         return arrived;
     }
 
@@ -303,7 +320,14 @@ public static class GenerationTransfer
             if (past.KeptOf(6) is not { } kept)
                 return ByPkhex(pk, to, out result);
             var restored = TransferMemories.RestoreGen6(pk, kept, to);
-            return to is SAV6 ? InFormatOf(restored, to, out result) : UpFromGen6(restored, to, out result, past);
+            if (to is not SAV6)
+                return UpFromGen6(restored, to, out result, past);
+            if (TransferMemories.NeverIn(kept)) // descendu de la 7G sans s'arrêter en 6G : il y arrive pour la première fois
+            {
+                restored.Version = PokemonOrigins.ArrivalGame(to);
+                Gen7Transfer.SetConsole(restored, to);
+            }
+            return InFormatOf(restored, to, out result);
         }
         var gen4 = Gen5Transfer.BornBefore(pk) ? past.KeptOf(4) : null; // né en 5G ou après : pas de vrai lieu de capture en 4G
         return pk.IsEgg || to is SAV4

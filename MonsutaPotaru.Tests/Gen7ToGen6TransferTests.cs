@@ -146,7 +146,6 @@ public sealed class Gen7ToGen6TransferTests
                 Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
                 Assert.True(GenerationTransfer.CanTransfer(target, source)); // le retour existe
             }
-            Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Black2())); // la 5G : à son tour
         }
     }
 
@@ -402,7 +401,7 @@ public sealed class Gen7ToGen6TransferTests
 
     // ---------- Souvenirs ----------
 
-    private static async Task<TestDatabase> Stored(params (string File, PKM Pokemon)[] added)
+    internal static async Task<TestDatabase> Stored(params (string File, PKM Pokemon)[] added)
     {
         var db = new TestDatabase("sacha");
         foreach (var (file, save) in new[]
@@ -420,7 +419,7 @@ public sealed class Gen7ToGen6TransferTests
     }
 
     /// <summary>Le Pokémon passe par ces sauvegardes, l'une après l'autre ; celui de la dernière, et son dernier transfert.</summary>
-    private static async Task<(PKM Arrived, PendingTransfer Transfer)> Travel(TestDatabase db, PKM pk, params string[] path)
+    internal static async Task<(PKM Arrived, PendingTransfer Transfer)> Travel(TestDatabase db, PKM pk, params string[] path)
     {
         (PKM Arrived, PendingTransfer Transfer) last = (pk, null!);
         for (var i = 1; i < path.Length; i++)

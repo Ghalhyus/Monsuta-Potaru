@@ -555,7 +555,19 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   Pokémon de `ultra-soleil.sav` reviennent de `y.sav` identiques, aux PP près ; un Bulbizarre de Let's Go fait Y, Ultra-Soleil, Let's Go
   et retrouve ses bonbons. Pas de vraie sauvegarde Let's Go : fabriquée. Tests : `Gen7ToGen6TransferTests`,
   `TransferPageTests.FromUltraSun_IntoY_…`, `FromLetsGo_IntoY_…`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen6 (`Gen7Transfer`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  7G → 6G commité le 2026-12-20, puis **7G → 5G** (même jour, « Passe à la 5G » ; puis 7G → 4G, 3G, 2G, 1G, même cycle) : mêmes
+  sources (Let's Go compris), cibles Noire, Blanche, Noire 2, Blanche 2 ; aucun vrai jeu. Rien de nouveau à choisir : **les deux
+  transferts enchaînés** (`GenerationTransfer.DownFromGen7` : `Gen7Transfer.Stage`, puis `FromGen6`), mêmes refus. Le Pokémon de la
+  6G de passage garde son objet, sauf un objet de la 7G ; né en 7G, il n'a **pas de jeu d'origine** (`Version` à Any), d'où
+  `Gen6Transfer.BornBefore` à la place de « pas né en 6G ». **Souvenirs** écrits comme s'il s'était arrêté en 6G
+  (`DescendFromGen7Async`, qui appelle celui d'un PK6) : 7 (ou 70) sous l'empreinte du Pokémon de la 6G de passage, 6 sous celle du
+  Pokémon de la 5G. Remonté en 6G, il y arrive pour la première fois (« Aura en 6G la… ; le site garde le reste jusqu'à son retour en
+  7G », ou « dans Let's Go » : `PendingTransfer.Home` peut valoir 70, `HomeName`) ; une étape sans jeu d'origine n'est pas retenue à la
+  montée. Un Pokémon de Let's Go prend la région de la console de la sauvegarde où il arrive (`Gen7Transfer.SetConsole`), même
+  par la 5G. Vérifié dans le navigateur : 19 vrais Pokémon de `ultra-soleil.sav` et un Bulbizarre de Let's Go reviennent de
+  `noire-2.sav` identiques, aux PP et aux attaques oubliées près. Tests : `Gen7ToGen5TransferTests`,
+  `TransferPageTests.FromUltraSunAndLetsGo_IntoBlack2_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen6 (`Gen7Transfer`) et Gen5 (puis `Gen6Transfer`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -944,7 +956,8 @@ comme depuis la 3e ; et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même pui
 sac) ; depuis la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go) vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha),
 qu'aucun vrai jeu ne fait (avertissement) : formes de la 7G (Alola, casquettes, Dominants, Zygarde…) et Pokémon chinois grisés,
 entraînement ultime changé en vrais IV à 31, talent absent de la 6G remplacé par celui du même emplacement, Let's Go à 0 EV ; le
-site garde le Pokémon de la 7G et le rend quand il y remonte (bonbons au retour dans Let's Go). Un **cristal Z** tenu disparaît en
+site garde le Pokémon de la 7G et le rend quand il y remonte (bonbons au retour dans Let's Go) ; et vers la **5e** (Noire, Blanche,
+Noire 2, Blanche 2), de même puis comme depuis la 6e. Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
