@@ -328,6 +328,70 @@ public static class SaveBag
         return null;
     }
 
+    // ---------- PP Plus des attaques oubliées (PpUpsReturn) ----------
+
+    /// <summary>PP Plus, en numéro de 4e génération et suivantes.</summary>
+    public const int PpUp = 51;
+
+    /// <summary>Le jeu a des PP Plus : tous, sauf Légendes Arceus et Légendes Z-A.</summary>
+    public static bool HasPpUps(SaveFile sav) => sav.Context is not (EntityContext.Gen8a or EntityContext.Gen9a);
+
+    /// <summary>Où ranger ces PP Plus, tous ensemble : le sac, sinon le PC d'objets (1re à 3e génération) ; null sans place.</summary>
+    public static BagPlace? PlaceForPpUps(SaveFile sav, int count) => WithPpUps(sav, count)?.Place;
+
+    /// <summary>Range ces PP Plus (<see cref="PlaceForPpUps"/>) et dit où ; null sans place (rien n'est écrit).</summary>
+    public static BagPlace? GivePpUps(SaveFile sav, int count)
+    {
+        if (WithPpUps(sav, count) is not { } added)
+            return null;
+        added.Bag.CopyTo(sav);
+        return added.Place;
+    }
+
+    /// <summary>Reprend des PP Plus rangés par <see cref="GivePpUps"/> (déplacement annulé).</summary>
+    public static void TakePpUps(SaveFile sav, int count, BagPlace place)
+    {
+        var bag = sav.Inventory;
+        if (PpUpPouch(sav, bag, place) is not { } pouch)
+            return;
+        var index = ToGame(sav, PpUp);
+        var slots = pouch.Items.Where(s => s.Index == index).ToList();
+        foreach (var slot in slots)
+        {
+            var taken = Math.Min(count, slot.Count);
+            slot.Count -= taken;
+            count -= taken;
+            if (slot.Count == 0)
+                slot.Index = 0;
+        }
+        if (slots.Exists(s => s.Count == 0))
+            pouch.ClearCount0(); // emplacements sans trou, comme au retrait (Withdraw)
+        bag.CopyTo(sav);
+    }
+
+    /// <summary>Une copie du sac avec ces PP Plus en plus, et où ils sont ; null sans place.</summary>
+    private static (PlayerBag Bag, BagPlace Place)? WithPpUps(SaveFile sav, int count)
+    {
+        foreach (var place in new[] { BagPlace.Bag, BagPlace.Pc })
+        {
+            var bag = sav.Inventory;
+            if (PpUpPouch(sav, bag, place) is not { } pouch)
+                continue;
+            var index = ToGame(sav, PpUp);
+            var already = pouch.Items.Where(s => s.Index == index).Sum(s => s.Count);
+            if (already + count <= pouch.MaxCount && pouch.GiveItem(bag, index, count) >= 0)
+                return (bag, place);
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Poche du sac (ou PC d'objets) où le jeu range les PP Plus. Dans Let's Go, celle que PKHeX nomme « Cristaux Z », jamais
+    /// touchée autrement (<see cref="UntouchedPouches"/>).
+    /// </summary>
+    private static InventoryPouch? PpUpPouch(SaveFile sav, PlayerBag bag, BagPlace place) =>
+        PouchFor(sav, bag.Pouches.Where(p => p.Type == InventoryType.PCItems == (place == BagPlace.Pc)), PpUp);
+
     /// <summary>Ce qu'un dépôt vérifie pour chaque objet (<see cref="DepositProblem"/>).</summary>
     private sealed record DepositCheck(SaveFile Sav, BagPlace Place, string GameName, Func<int, string> Name, HashSet<int> LockedItems,
         Dictionary<int, int> Totals, Dictionary<int, int> Capacities, Dictionary<int, int> Have);
@@ -494,8 +558,8 @@ public static class SaveBag
     }
 
     /// <summary>
-    /// Numéro d'Or / Argent / Cristal de l'objet tenu par un Pokémon de la 3e à la 5e génération (les CT01 à CT50 de la 3G et de la 4G
-    /// sont les mêmes, la 5G n'en tient pas) ; 0 : aucun, ou absent de la 2G. Une CT devient celle de la 2G qui apprend la même capacité, s'il y en a une ; la Baie Oran devient la « Baie ».
+    /// Numéro d'Or / Argent / Cristal de l'objet tenu par un Pokémon de la 3e à la 7e génération (les CT01 à CT50 de la 3G et de la 4G
+    /// sont les mêmes, la 5G et les suivantes n'en tiennent pas) ; 0 : aucun, ou absent de la 2G. Une CT devient celle de la 2G qui apprend la même capacité, s'il y en a une ; la Baie Oran devient la « Baie ».
     /// </summary>
     public static int HeldItemToGen2(PKM pk)
     {
@@ -506,7 +570,7 @@ public static class SaveBag
     }
 
     /// <summary>
-    /// Numéro dans un jeu de la 3e génération de l'objet tenu par un Pokémon de la 4e ou de la 5e (0 : aucun, ou absent de la 3G) ; ses
+    /// Numéro dans un jeu de la 3e génération de l'objet tenu par un Pokémon de la 4e à la 7e (0 : aucun, ou absent de la 3G) ; ses
     /// CT01 à CT50 apprennent les mêmes capacités.
     /// </summary>
     public static int HeldItemToGen3(PKM pk)

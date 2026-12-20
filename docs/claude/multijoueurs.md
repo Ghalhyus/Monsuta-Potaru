@@ -396,6 +396,10 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   hachage de toutes ses données, pas seulement PID et ID de dresseur) ou si une équipe ne garderait que
   des œufs. Les deux sauvegardes sont écrites dans une même transaction (copies `echange-avant` / `echange-apres`) et
   marquées modifiées sur le serveur (`SaveModification.PokemonTraded`).
+- **PP Plus d'une attaque oubliée** (2G → 1G, Rubis Oméga / Saphir Alpha → X / Y, Ultra-Soleil / Ultra-Lune → Soleil / Lune ;
+  choix de l'utilisateur, 2026-12-20) : rendus au jeu qui donne, entre amis comme à l'échange interne ; sans place dans son sac
+  ni son PC, Pokémon grisé et échange refusé (`PpUpsReturn`, voir `collection.md`). Annoncés à la confirmation de l'échange
+  interne, et dans le message de celui qui les récupère.
 - Quitter la page pendant un échange demande confirmation (`NavigationLock`) puis l'annule. Le pré-rendu d'une page de
   jeu en direct (échange, combat, échecs, cache-cache : un simple lien ouvert) ne quitte jamais la partie.
 - **Recommencer** (`TradeHub.Rematch`, même règle pour les combats et les échecs ; détails :
@@ -458,6 +462,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   L'offre est prise par une mise à jour conditionnelle : deux joueurs en même temps, un seul l'obtient. Compté dans
   `TradeRecords` (statistiques). Animation d'échange (voir « Échanges ») pour celui qui accepte, et pour le déposant en
   récupérant le Pokémon (gardée en JSON dans `GtsPokemon.TradeShow`).
+- **PP Plus d'une attaque oubliée** : rendus à la sauvegarde où le Pokémon arrive (offre acceptée ou boîte de réception), le jeu
+  de départ n'étant plus là ; refusé sans place (`PpUpsReturn`).
 - **Boîte de réception** : le Pokémon reçu par le déposant, et celui d'une offre expirée (`GtsExpiry`, toutes les heures,
   et à l'ouverture de la page), annulée ou retirée avec sa sauvegarde (suppression : la confirmation l'annonce). **Aucune
   sauvegarde n'est écrite sans son joueur** : il récupère le Pokémon dans un groupe du stockage interne (« Stockage

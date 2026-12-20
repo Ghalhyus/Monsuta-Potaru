@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
@@ -333,23 +332,6 @@ public sealed class BattleHubTests : IDisposable
         {
             var first = context.BattleRecords.OrderBy(b => b.Id).First();
             Assert.Equal(("sacha", "ondine", "sacha", Format), (first.FirstId, first.SecondId, first.WinnerId, first.Format));
-        }
-    }
-
-    /// <summary>
-    /// Fabrique qui prévient quand un de ses contextes a enregistré. La base de test n'a qu'une connexion SQLite, que deux
-    /// fils ne doivent pas utiliser en même temps : interroger la base pendant que le BattleRecorder y écrit (sur un autre
-    /// fil) échouait de temps en temps en CI (« SQLite Error 5 » dans CreateFunction).
-    /// </summary>
-    private sealed class SignalingFactory(IDbContextFactory<ApplicationDbContext> inner) : IDbContextFactory<ApplicationDbContext>
-    {
-        public TaskCompletionSource Saved { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public ApplicationDbContext CreateDbContext()
-        {
-            var context = inner.CreateDbContext();
-            context.SavedChanges += (_, _) => Saved.TrySetResult();
-            return context;
         }
     }
 

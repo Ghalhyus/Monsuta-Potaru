@@ -9,7 +9,8 @@ namespace MonsutaPotaru.Services;
 /// <see cref="ToGen1"/> ; de la 3e vers la 2e, par le site seul : <see cref="Gen3Transfer"/>, et vers la 1re, de même puis
 /// par le Time Capsule ; de la 4e vers la 3e, par le site seul : <see cref="Gen4Transfer"/>, et vers la 2e ou la 1re, de même puis
 /// comme depuis la 3e ; de la 5e vers la 4e, par le site seul : <see cref="Gen5Transfer"/>, et vers la 3e, la 2e ou la 1re, de même
-/// puis comme depuis la 4e), fait comme le vrai jeu (fiche <c>docs/claude/collection.md</c>,
+/// puis comme depuis la 4e ; de la 6e vers la 5e, par le site seul : <see cref="Gen6Transfer"/>, et vers la 4e,
+/// la 3e, la 2e ou la 1re, de même puis comme depuis la 5e), fait comme le vrai jeu (fiche <c>docs/claude/collection.md</c>,
 /// « Transfert entre générations ») : conversion de PKHeX, puis, vers la 8e génération et au-delà, <b>traceur HOME</b>,
 /// sans lequel PKHeX juge illégal un Pokémon venu d'un autre jeu. Le dresseur actuel (celui de la sauvegarde d'arrivée)
 /// est noté par PKHeX quand le Pokémon est rangé dans la sauvegarde (<c>SetBoxSlotAtIndex</c>, réglages par défaut).
@@ -48,7 +49,8 @@ namespace MonsutaPotaru.Services;
 /// (Soleil / Lune / Ultra par Pokémon Bank, et Let's Go, que le vrai jeu n'accepte pas : <see cref="ArrivesIllegal"/>),
 /// vers la 8e et vers Écarlate / Violet (par Pokémon Bank puis HOME) ;
 /// la 7e (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go Pikachu / Évoli) vers la 8e (Épée / Bouclier, Diamant
-/// Étincelant / Perle Scintillante, Légendes Arceus) et vers Écarlate / Violet ; la 8e vers Écarlate / Violet. Les autres
+/// Étincelant / Perle Scintillante, Légendes Arceus) et vers Écarlate / Violet, et, par le site seul, vers la 6e
+/// (<see cref="Gen7Transfer"/>), la 5e, la 4e, la 3e, la 2e et la 1re (de même puis comme depuis la 6e) ; la 8e vers Écarlate / Violet. Les autres
 /// conversions restent celles de PKHeX seul, jusqu'à leur tour.
 /// </para>
 /// <para>
@@ -78,9 +80,9 @@ public static class GenerationTransfer
         [EntityContext.Gen3] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen4] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen5] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
-        [EntityContext.Gen6] = [EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
-        [EntityContext.Gen7] = [EntityContext.Gen7b, .. FromGen7],
-        [EntityContext.Gen7b] = FromGen7,
+        [EntityContext.Gen6] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
+        [EntityContext.Gen7] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7b, .. FromGen7],
+        [EntityContext.Gen7b] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, .. FromGen7],
         [EntityContext.Gen8] = [EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8a] = [EntityContext.Gen8, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8b] = [EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen9],
@@ -89,12 +91,12 @@ public static class GenerationTransfer
     /// <summary>
     /// Transferts voulus par l'utilisateur qu'aucun vrai jeu ne fait (3G, 4G, 5G, 6G ou 7G → Let's Go, qui ne reçoit que
     /// de Pokémon GO ; 1G et 2G → 3G à 9G, les jeux Game Boy n'échangeant pas avec ceux de la GBA, de la DS ni de la 3DS, sauf la
-    /// Console virtuelle vers la 7G, dont le site n'imite pas Poké Transporter : choix de l'utilisateur) : le Pokémon
-    /// arrive illégal pour PKHeX, et ses attaques gardées sont celles que l'espèce apprend dans le jeu d'arrivée (sauf
-    /// depuis la 2G : <see cref="KeepsAllMoves"/>).
+    /// Console virtuelle vers la 7G, dont le site n'imite pas Poké Transporter ; et vers une génération plus ancienne, sauf la 2G
+    /// vers la 1G : choix de l'utilisateur) : le Pokémon
+    /// arrive illégal pour PKHeX.
     /// </summary>
     private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
-        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen1), (EntityContext.Gen4, EntityContext.Gen2), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen1), (EntityContext.Gen5, EntityContext.Gen2), (EntityContext.Gen5, EntityContext.Gen3), (EntityContext.Gen5, EntityContext.Gen4), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b)];
+        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen1), (EntityContext.Gen4, EntityContext.Gen2), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen1), (EntityContext.Gen5, EntityContext.Gen2), (EntityContext.Gen5, EntityContext.Gen3), (EntityContext.Gen5, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen1), (EntityContext.Gen6, EntityContext.Gen2), (EntityContext.Gen6, EntityContext.Gen3), (EntityContext.Gen6, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen5), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen6), (EntityContext.Gen7b, EntityContext.Gen6), (EntityContext.Gen7, EntityContext.Gen5), (EntityContext.Gen7b, EntityContext.Gen5), (EntityContext.Gen7, EntityContext.Gen4), (EntityContext.Gen7b, EntityContext.Gen4), (EntityContext.Gen7, EntityContext.Gen3), (EntityContext.Gen7b, EntityContext.Gen3), (EntityContext.Gen7, EntityContext.Gen2), (EntityContext.Gen7b, EntityContext.Gen2), (EntityContext.Gen7, EntityContext.Gen1), (EntityContext.Gen7b, EntityContext.Gen1)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -116,6 +118,20 @@ public static class GenerationTransfer
         [EntityContext.Gen8b] = [GameVersion.BD, GameVersion.SP],
         [EntityContext.Gen9] = [GameVersion.SL, GameVersion.VL],
     };
+
+    /// <summary>
+    /// Les Pokémon d'une sauvegarde stockée de ce jeu (<see cref="StoredSaveInfo.GameName"/>) peuvent sans doute aller dans une
+    /// sauvegarde de cet autre jeu : la page « Transfert » s'en sert pour proposer la sauvegarde et choisir le sens du transfert
+    /// avant d'ouvrir les deux. L'ouverture vérifie le reste (cartouches coréennes, langues).
+    /// </summary>
+    public static bool MayLead(string fromGame, string toGame) =>
+        ContextOfGame(fromGame) is { } from && ContextOfGame(toGame) is { } to
+        && (from == to || (Routes.TryGetValue(from, out var targets) && targets.Contains(to)));
+
+    /// <summary>Le format d'un jeu principal, d'après son nom (<see cref="PokemonOrigins.GameName"/>) ; null pour un autre.</summary>
+    private static EntityContext? ContextOfGame(string game) => Games
+        .Where(g => g.Value.Any(v => PokemonOrigins.GameName(v, japanese: false) == game || PokemonOrigins.GameName(v, japanese: true) == game))
+        .Select(g => (EntityContext?)g.Key).FirstOrDefault();
 
     /// <summary>Génération affichée pour un jeu (« 7G »).</summary>
     public static string GenerationLabel(SaveFile sav) => $"{sav.Generation}G";
@@ -139,7 +155,7 @@ public static class GenerationTransfer
     /// en coréen) ni des suivantes n'y va non plus.
     /// </summary>
     private static bool KoreanWithoutTimeCapsule(SaveFile from, SaveFile to) =>
-        (from is SAV1 or SAV3 or SAV4 or SAV5 && to is SAV2 { Korean: true }) || (from is SAV2 { Korean: true } && to is SAV1);
+        (from is not SAV2 && to is SAV2 { Korean: true }) || (from is SAV2 { Korean: true } && to is SAV1);
 
     /// <summary>
     /// Les Pokémon de <paramref name="from"/> arrivent illégaux pour PKHeX dans <paramref name="to"/> : aucun vrai jeu ne
@@ -215,45 +231,22 @@ public static class GenerationTransfer
 
     /// <summary>
     /// Règles de HOME sur le Pokémon arrivé (<paramref name="converted"/>, venu de <paramref name="original"/>, dont l'objet
-    /// tenu existe dans le jeu) : traceur HOME (dès la 8e génération), objet tenu remis, attaques interdites retirées. Aussi
+    /// tenu existe dans le jeu) : traceur HOME (dès la 8e génération), objet tenu remis, attaques absentes du jeu oubliées. Aussi
     /// entre jeux du même format, sans conversion, sur la page « Transfert » (choix de l'utilisateur, 2026-12-08).
     /// </summary>
     public static void Finish(PKM original, PKM converted, SaveFile to)
     {
         Track(converted);
         converted.HeldItem = HeldItemIn(original, to);
-        if (KeepsAllMoves(original, converted, to))
-            KeepMoves(original, converted, to, [true, true, true, true]);
-        else
-            KeepValidMoves(original, converted, to, Unofficial.Contains((original.Context, to.Context)) ? to : null);
+        if (converted.Species == (ushort)Species.Arceus && LosesZCrystal(original, to))
+            converted.Form = 0; // il la tirait de son cristal
+        KeepMoves(original, converted, to);
     }
-
-    /// <summary>
-    /// Depuis la 1G vers la 2G, toutes les attaques restent, comme par le Time Capsule (la 2G les a toutes). De la 2G vers
-    /// la 1G, toutes celles que la 1G connaît (choix de l'utilisateur, 2026-12-18 : comme le transfert montant, seules les
-    /// attaques de la 2G partent, même si l'espèce ne les apprend pas en 1G) ; de la 3G vers la 2G, de même (seules celles
-    /// de la 3G partent, choix de l'utilisateur, 2026-12-18), et vers la 1G (celles absentes de la 1G). Depuis la 2G
-    /// vers une génération plus récente, toutes les attaques restent aussi (choix de l'utilisateur, 2026-12-10), CS
-    /// comprises, avec leurs PP Plus : jusqu'à la 7e, le jeu les a toutes ; dès la 8e, celles qu'il n'a plus (Poursuite
-    /// dans Épée, retirée du jeu : <see cref="IsInGame"/>) partent, comme par HOME. Sauf vers Let's Go : comme depuis la
-    /// 3G, celles que l'espèce y apprend. De la 4G vers une génération plus ancienne, toutes celles que le jeu connaît ; et un Pokémon de la 4G qui y
-    /// revient de la 3G (<paramref name="converted"/>) garde celles apprises en 3G, même d'un donneur de capacités que la 4G
-    /// n'a pas (choix de l'utilisateur, 2026-12-19) ; de même de la 5G vers la 4G, et au retour.
-    /// </summary>
-    private static bool KeepsAllMoves(PKM original, PKM converted, SaveFile to) => original.Context switch
-    {
-        _ when to.Context == EntityContext.Gen7b => false,
-        EntityContext.Gen1 or EntityContext.Gen2 => to.Generation != original.Format,
-        EntityContext.Gen3 => to.Generation < 3 || (to.Generation > 3 && (converted.Gen4 || converted.Gen5)),
-        EntityContext.Gen4 => to.Generation < 4 || (to.Generation > 4 && converted.Gen5),
-        EntityContext.Gen5 => to.Generation < 5,
-        _ => false,
-    };
 
     /// <summary>
     /// Conversion au format de <paramref name="to"/> : celle de PKHeX (<see cref="ByPkhex"/>), sauf pour un Pokémon de la 1re
     /// génération (<see cref="FromGen1"/>), de la 2e (<see cref="FromGen2"/> ; vers la 1re : <see cref="ToGen1"/>), de la 3e
-    /// (<see cref="FromGen3"/>), de la 4e (<see cref="FromGen4"/>) et de la 5e vers une plus ancienne (<see cref="FromGen5"/>). <paramref name="past"/> : ce que le site
+    /// (<see cref="FromGen3"/>), de la 4e (<see cref="FromGen4"/>), de la 5e (<see cref="FromGen5"/>) et de la 6e vers une plus ancienne (<see cref="FromGen6"/>). <paramref name="past"/> : ce que le site
     /// sait de son passé (jeu Game Boy d'origine, souvenirs), rendu au passage.
     /// </summary>
     public static PKM? Convert(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past = default) => pk switch
@@ -263,7 +256,12 @@ public static class GenerationTransfer
         PK2 pk2 when Leads(pk.Context, to) => FromGen2(pk2, to, out result, past),
         PK3 pk3 when Leads(pk.Context, to) => FromGen3(pk3, to, out result, past),
         PK4 pk4 when Leads(pk.Context, to) => FromGen4(pk4, to, out result, past),
-        PK5 pk5 when to.Generation < 5 && Leads(pk.Context, to) => FromGen5(pk5, to, out result, past),
+        PK5 pk5 when Leads(pk.Context, to) => FromGen5(pk5, to, out result, past),
+        PK6 pk6 when to.Generation < 6 && Leads(pk.Context, to) => FromGen6(pk6, to, out result, past),
+        PK6 pk6 => UpFromGen6(pk6, to, out result, past),
+        PK7 or PB7 when to.Generation < 7 && Leads(pk.Context, to) => DownFromGen7(pk, to, out result, past),
+        PK7 when to is SAV7b && past.KeptOf(TransferMemories.LetsGo) is { } letsGo =>
+            InFormatOf(TransferMemories.RestoreLetsGo(pk, letsGo, to), to, out result),
         _ => ByPkhex(pk, to, out result),
     };
 
@@ -281,12 +279,75 @@ public static class GenerationTransfer
     }
 
     /// <summary>
-    /// Un Pokémon de la 5e génération vers la 4e : la conversion du site (<see cref="Gen5Transfer"/>) ; plus bas, de même, puis
-    /// comme un Pokémon de la 4e (<see cref="FromGen4"/>).
+    /// Un Pokémon de la 6e génération vers la 5e : la conversion du site (<see cref="Gen6Transfer"/>) ; plus bas, de même, puis
+    /// comme un Pokémon de la 5e (<see cref="FromGen5"/>).
     /// </summary>
-    private static PKM? FromGen5(PK5 pk, SaveFile to, out EntityConverterResult result, PokemonPast past) => pk.IsEgg || to is SAV4
-        ? Gen5Transfer.Convert(pk, to, past.KeptOf(4), out result)
-        : FromGen4(Gen5Transfer.Stage(pk, past.KeptOf(4)), to, out result, past);
+    private static PKM? FromGen6(PK6 pk, SaveFile to, out EntityConverterResult result, PokemonPast past) => pk.IsEgg || to is SAV5
+        ? Gen6Transfer.Convert(pk, to, past, out result)
+        : FromGen5(Gen6Transfer.Stage(pk, past), to, out result, past);
+
+    /// <summary>
+    /// Un Pokémon de la 7e génération, Let's Go compris, vers la 6e : la conversion du site (<see cref="Gen7Transfer"/>) ; plus bas,
+    /// de même, puis comme un Pokémon de la 6e (<see cref="FromGen6"/>).
+    /// </summary>
+    private static PKM? DownFromGen7(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
+    {
+        if (to is SAV6)
+            return Gen7Transfer.Convert(pk, to, past, out result);
+        result = Gen7Transfer.Refusal(pk);
+        return result == EntityConverterResult.Success ? FromGen6(Gen7Transfer.Stage(pk, past), to, out result, past) : null;
+    }
+
+    /// <summary>
+    /// Un Pokémon de la 6e génération vers la 7e et après : celle de PKHeX (Pokémon Bank, HOME), sans son costume pour un Pikachu
+    /// Cosplay, sauf s'il vient de la 7G (<see cref="PokemonPast.Kept"/>) : il redevient le Pokémon qu'il y était. Venu de
+    /// Let's Go, il le redevient dans Let's Go, en 8G et après ; dans Soleil à Ultra-Lune, il monte comme un Pokémon de la 6G,
+    /// avec son entraînement ultime (choix de l'utilisateur, 2026-12-20).
+    /// </summary>
+    private static PKM? UpFromGen6(PK6 pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
+    {
+        if (to is not SAV7b && past.KeptOf(7) is { } gen7)
+            return InFormatOf(TransferMemories.RestoreGen7(pk, gen7), to, out result);
+        var letsGo = past.KeptOf(TransferMemories.LetsGo);
+        if (letsGo is not null && (to is SAV7b || to.Generation > 7))
+            return InFormatOf(TransferMemories.RestoreLetsGo(pk, letsGo, to), to, out result);
+        var arrived = ByPkhex(Gen6Transfer.WithoutCostume(pk), to, out result);
+        if (letsGo is not null && arrived is PK7 pk7)
+        {
+            if (pk7.Version == GameVersion.Any) // venu de la 5G sans s'être arrêté en 6G
+                pk7.Version = PokemonOrigins.ArrivalGame(to);
+            Gen7Transfer.SetConsole(pk7, to);
+            Gen7Transfer.RestoreTraining(pk7, letsGo);
+        }
+        return arrived;
+    }
+
+    /// <summary>
+    /// Un Pokémon de la 5e génération vers la 4e : la conversion du site (<see cref="Gen5Transfer"/>) ; plus bas, de même, puis
+    /// comme un Pokémon de la 4e (<see cref="FromGen4"/>). Vers la 6e et après, celle de PKHeX (Poké Transporter…), sauf s'il
+    /// vient de la 6G (<see cref="PokemonPast.Kept"/>) : il redevient le Pokémon de la 6G qu'il était, avec ce qu'il a gagné depuis.
+    /// </summary>
+    private static PKM? FromGen5(PK5 pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
+    {
+        if (to.Generation > 5)
+        {
+            if (past.KeptOf(6) is not { } kept)
+                return ByPkhex(pk, to, out result);
+            var restored = TransferMemories.RestoreGen6(pk, kept, to);
+            if (to is not SAV6)
+                return UpFromGen6(restored, to, out result, past);
+            if (TransferMemories.NeverIn(kept)) // descendu de la 7G sans s'arrêter en 6G : il y arrive pour la première fois
+            {
+                restored.Version = PokemonOrigins.ArrivalGame(to);
+                Gen7Transfer.SetConsole(restored, to);
+            }
+            return InFormatOf(restored, to, out result);
+        }
+        var gen4 = Gen5Transfer.BornBefore(pk) ? past.KeptOf(4) : null; // né en 5G ou après : pas de vrai lieu de capture en 4G
+        return pk.IsEgg || to is SAV4
+            ? Gen5Transfer.Convert(pk, to, gen4, out result)
+            : FromGen4(Gen5Transfer.Stage(pk, gen4), to, out result, past);
+    }
 
     /// <summary>
     /// Un Pokémon de la 4e génération vers la 3e : la conversion du site (<see cref="Gen4Transfer"/>) ; vers la 2e ou la 1re,
@@ -301,7 +362,12 @@ public static class GenerationTransfer
             var gen3 = Gen4Transfer.Convert(pk, to, past.KeptOf(3), out result);
             return gen3 is null || to.Generation == 3 ? gen3 : FromGen3(gen3, to, out result, default);
         }
-        return past.KeptOf(5) is { } kept ? InFormatOf(TransferMemories.RestoreGen5(pk, kept), to, out result) : ByPkhex(pk, to, out result);
+        if (past.KeptOf(5) is not { } kept)
+            return ByPkhex(pk, to, out result);
+        var restored = TransferMemories.RestoreGen5(pk, kept);
+        if (to is SAV5 && TransferMemories.NeverIn(kept)) // descendu de la 6G sans s'arrêter en 5G : il y arrive pour la première fois
+            restored.Version = PokemonOrigins.ArrivalGame(to);
+        return to is SAV5 ? InFormatOf(restored, to, out result) : FromGen5(restored, to, out result, past);
     }
 
     /// <summary>Le Pokémon qu'il redevient (<paramref name="restored"/>) : tel quel si le jeu est de ce format, sinon converti par PKHeX.</summary>
@@ -327,7 +393,7 @@ public static class GenerationTransfer
         if (past.KeptOf(4) is not { } kept)
             return ByPkhex(pk, to, out result);
         var restored = TransferMemories.RestoreGen4(pk, kept);
-        if (to is SAV4 && TransferMemories.NeverInGen4(kept)) // descendu de la 5G sans s'arrêter en 4G : il y arrive pour la première fois
+        if (to is SAV4 && TransferMemories.NeverIn(kept)) // descendu de la 5G sans s'arrêter en 4G : il y arrive pour la première fois
             restored.Version = PokemonOrigins.ArrivalGame(to);
         return to is SAV4 ? InFormatOf(restored, to, out result) : FromGen4(restored, to, out result, past);
     }
@@ -407,23 +473,6 @@ public static class GenerationTransfer
     }
 
     /// <summary>
-    /// Attaques à l'arrivée (choix de l'utilisateur) : celles d'origine, moins celles que le Pokémon ne peut pas avoir dans le
-    /// jeu (absentes du jeu, ou que l'espèce n'y apprend pas), dans leur ordre, avec leurs PP Plus et leurs PP au maximum.
-    /// PKHeX seul remplace parfois tout le jeu d'attaques, même valides : il n'est gardé que s'il ne reste aucune attaque
-    /// (s'il est vide ou garde une attaque absente du jeu <paramref name="to"/> : dernières attaques apprises par niveau).
-    /// La validité de chaque attaque est celle de l'analyse de légalité de PKHeX, sur le Pokémon converti, et sa présence
-    /// dans le jeu (l'analyse ne regarde pas le jeu d'arrivée : Lame Pangéenne est valide vers Y) ; pour un transfert
-    /// qu'aucun vrai jeu ne fait (<paramref name="unofficial"/> : le jeu d'arrivée), l'analyse rejette tout, et ce sont les
-    /// attaques que l'espèce apprend dans ce jeu, quelle que soit son origine.
-    /// </summary>
-    private static void KeepValidMoves(PKM original, PKM converted, SaveFile to, SaveFile? unofficial)
-    {
-        ushort[] moves = [original.Move1, original.Move2, original.Move3, original.Move4];
-        var valid = unofficial is null ? LegalMoves(converted, moves) : LearnableMoves(unofficial, converted, moves);
-        KeepMoves(original, converted, to, valid);
-    }
-
-    /// <summary>
     /// Retrait du stockage interne (et boîte de réception de la GTS) vers un jeu du même format : une copie sans les attaques
     /// que le jeu n'a pas (Lame Pangéenne d'un Groudon de Rubis Oméga vers Y), les autres gardées telles quelles, même
     /// interdites (choix de l'utilisateur, 2026-12-08). Le Pokémon lui-même s'il n'en a aucune.
@@ -433,21 +482,22 @@ public static class GenerationTransfer
         if (!HasMoveAbsentFrom(to, pk))
             return pk;
         var copy = pk.Clone();
-        KeepMoves(pk, copy, to, [true, true, true, true]);
+        KeepMoves(pk, copy, to);
         return copy;
     }
 
     /// <summary>
-    /// Donne à <paramref name="converted"/> les attaques d'origine jugées <paramref name="valid"/> et présentes dans le jeu,
-    /// dans leur ordre, avec leurs PP Plus et leurs PP au maximum (voir <see cref="KeepValidMoves"/>).
+    /// Attaques à l'arrivée (choix de l'utilisateur, 2026-12-20) : un Pokémon garde toutes celles qui existent dans le jeu
+    /// (<see cref="IsInGame"/>), même si son espèce ne les y apprend pas, dans leur ordre, avec leurs PP Plus et leurs PP au
+    /// maximum ; il les connaît déjà. Même règle dans les deux sens, entre toutes les générations et entre jeux de la même. Celles
+    /// oubliées ne reviennent pas au retour. S'il n'en reste aucune, celles de la conversion de PKHeX, sinon les dernières
+    /// apprises par niveau (<see cref="SetLevelUpMoves"/>).
     /// </summary>
-    private static void KeepMoves(PKM original, PKM converted, SaveFile to, bool[] valid)
+    private static void KeepMoves(PKM original, PKM converted, SaveFile to)
     {
         ushort[] moves = [original.Move1, original.Move2, original.Move3, original.Move4];
         int[] ppUps = [original.Move1_PPUps, original.Move2_PPUps, original.Move3_PPUps, original.Move4_PPUps];
-        // Une attaque que le jeu n'a pas part aussi, même jugée valide par PKHeX (Lame Pangéenne d'un Groudon de Rubis
-        // Oméga vers Y : X / Y n'ont pas les attaques ajoutées par Rubis Oméga / Saphir Alpha).
-        var kept = Enumerable.Range(0, moves.Length).Where(i => valid[i] && IsInGame(to, converted, moves[i])).ToList();
+        var kept = Enumerable.Range(0, moves.Length).Where(i => IsInGame(to, converted, moves[i])).ToList();
         if (kept.Count == 0)
         {
             if (converted.Move1 == 0 || HasMoveAbsentFrom(to, converted))
@@ -463,34 +513,36 @@ public static class GenerationTransfer
         converted.HealPP();
     }
 
-    /// <summary>Validité de chaque attaque selon l'analyse de légalité de PKHeX, sur le Pokémon converti.</summary>
-    private static bool[] LegalMoves(PKM converted, ushort[] moves)
-    {
-        var trial = converted.Clone();
-        trial.SetMoves(moves);
-        return [.. new LegalityAnalysis(trial).Info.Moves.Select(m => m.Valid)];
-    }
-
-    /// <summary>Les attaques que l'espèce apprend dans ce jeu à son niveau (par niveau, CT, donneur de capacités), sans regarder d'où elle vient.</summary>
-    private static bool[] LearnableMoves(SaveFile to, PKM converted, ushort[] moves)
-    {
-        var learnable = new bool[converted.MaxMoveID + 1];
-        var evolution = new EvoCriteria { Species = converted.Species, Form = converted.Form, LevelMax = converted.CurrentLevel, LevelMin = 1 };
-        GameData.GetLearnSource(LearnVersion(to)).GetAllMoves(learnable, converted, evolution, MoveSourceType.All);
-        return [.. moves.Select(m => m < learnable.Length && learnable[m])];
-    }
-
     /// <summary>Le Pokémon connaît une attaque que le jeu n'a pas (numéro au-delà du dernier du jeu).</summary>
     private static bool HasMoveAbsentFrom(SaveFile to, PKM pk) =>
         pk.Moves.Any(move => move != 0 && !IsInGame(to, pk, move));
 
     /// <summary>
-    /// L'attaque existe dans le jeu <paramref name="to"/> : connue de lui (Lame Pangéenne n'existe pas dans Y) et pas retirée
-    /// du jeu, au format de <paramref name="pk"/> (dès la 8e génération : Poursuite dans Épée, presque toutes dans Légendes
-    /// Arceus).
+    /// L'attaque existe dans le jeu <paramref name="to"/>, au format de <paramref name="pk"/> : connue de lui (Lame Pangéenne
+    /// n'existe pas dans Y), pas retirée du jeu (dès la 8e génération : Poursuite dans Épée, presque toutes dans Légendes Arceus),
+    /// et, dans Let's Go, parmi celles qu'il a vraiment (Poing Météore n'y est pas, son numéro si).
     /// </summary>
     private static bool IsInGame(SaveFile to, PKM pk, ushort move) =>
-        move != 0 && move <= to.MaxMoveID && !MoveInfo.IsDummiedMove(pk, move);
+        move != 0 && move <= to.MaxMoveID && !MoveInfo.IsDummiedMove(pk, move) && (pk is not PB7 || LetsGoMoves.Value.Contains(move));
+
+    /// <summary>
+    /// Attaques de Let's Go (226 sur 742 numéros) : celles qu'une de ses espèces apprend, par niveau, CT ou maître des
+    /// capacités, et celles d'événement (Étrennes, Célébration, Mains Jointes). PKHeX a cette liste, mais ne la montre pas.
+    /// </summary>
+    private static readonly Lazy<HashSet<ushort>> LetsGoMoves = new(() =>
+    {
+        var learnt = new bool[new PB7().MaxMoveID + 1];
+        var source = GameData.GetLearnSource(GameVersion.GP);
+        for (ushort species = 1; species <= PersonalTable.GG.MaxSpeciesID; species++)
+        for (byte form = 0; form < PersonalTable.GG[species].FormCount; form++)
+        {
+            if (!PersonalTable.GG.IsPresentInGame(species, form))
+                continue;
+            var pokemon = new PB7 { Species = species, Form = form, CurrentLevel = 100 };
+            source.GetAllMoves(learnt, pokemon, new EvoCriteria { Species = species, Form = form, LevelMax = 100, LevelMin = 1 }, MoveSourceType.All);
+        }
+        return [(ushort)Move.HoldHands, (ushort)Move.Celebrate, (ushort)Move.HappyHour, .. learnt.Index().Where(m => m.Item).Select(m => (ushort)m.Index)];
+    });
 
     /// <summary>
     /// Les dernières attaques apprises par niveau dans ce jeu, quand aucune attaque d'origine ne peut rester : la conversion
@@ -546,15 +598,17 @@ public static class GenerationTransfer
     /// l'utilisateur, 2026-12-19) ;
     /// depuis la 2e génération, son équivalent dans le jeu (<see cref="SaveBag.HeldItemFromGen2"/> : une CT devient celle
     /// qui apprend la même capacité, 0 s'il n'y en a pas) ; sinon celui de la 4e génération et suivantes (<see cref="SaveBag.HeldItem"/> : 200 est les Restes en 3e
-    /// génération, 234 ensuite ; 0 pour une Lettre de la 3e génération, sans équivalent).
+    /// génération, 234 ensuite ; 0 pour une Lettre de la 3e génération, sans équivalent). Un cristal Z que le jeu n'a pas : aucun
+    /// (<see cref="LosesZCrystal"/>).
     /// </summary>
     public static int HeldItemIn(PKM pk, SaveFile to) => (pk.Format, to.Generation) switch
     {
+        _ when LosesZCrystal(pk, to) => 0,
         var (from, into) when from == into => pk.HeldItem,
         (1, _) => 0,
         (_, 1) => 0,
-        (3 or 4 or 5, 2) => SaveBag.HeldItemToGen2(pk),
-        (4 or 5, 3) => SaveBag.HeldItemToGen3(pk),
+        (>= 3 and <= 7, 2) => SaveBag.HeldItemToGen2(pk),
+        (>= 4 and <= 7, 3) => SaveBag.HeldItemToGen3(pk),
         (2, _) => SaveBag.HeldItemFromGen2(pk, to),
         _ => SaveBag.HeldItem(pk),
     };
@@ -572,14 +626,21 @@ public static class GenerationTransfer
     /// <summary>
     /// L'objet tenu par <paramref name="pk"/> peut rester sur lui dans le jeu <paramref name="to"/> (aucun objet compris, et
     /// un objet sans équivalent, refusé à part : <see cref="HoldsLostItem"/>) ; sinon il retourne au sac de la sauvegarde de
-    /// départ (un Abricot de la 2G, absent de la 3G ; tout objet de la 2G vers la 1G, qui n'en tient pas).
+    /// départ (un Abricot de la 2G, absent de la 3G ; tout objet vers la 1G, qui n'en tient pas), sauf un cristal Z, qui disparaît.
     /// </summary>
     public static bool KeepsHeldItemOf(PKM pk, SaveFile to)
     {
         if (to.Generation == 1)
-            return pk.HeldItem == 0 || HoldsLostItem(pk, to);
-        return HeldItemIn(pk, to) is var item and not 0 ? KeepsHeldItem(to, item) : SaveBag.HeldItem(pk) == 0;
+            return pk.HeldItem == 0 || HoldsLostItem(pk, to) || LosesZCrystal(pk, to);
+        return HeldItemIn(pk, to) is var item and not 0 ? KeepsHeldItem(to, item) : SaveBag.HeldItem(pk) == 0 || LosesZCrystal(pk, to);
     }
+
+    /// <summary>
+    /// Le Pokémon de la 7G tient un cristal Z que ce jeu n'a pas : il disparaît, sans être rendu au sac (choix de l'utilisateur,
+    /// 2026-12-20). Ce n'est qu'une copie, sous un autre numéro : le jeu garde l'original dans la poche des cristaux Z.
+    /// </summary>
+    public static bool LosesZCrystal(PKM pk, SaveFile to) =>
+        pk is PK7 && ItemStorage7USUM.ZCrystalHeld.Contains((ushort)pk.HeldItem) && !KeepsHeldItem(to, pk.HeldItem);
 
     /// <summary>L'objet tenu peut rester sur le Pokémon dans ce jeu (le jeu le connaît et le laisse tenir).</summary>
     public static bool KeepsHeldItem(SaveFile to, int item) =>

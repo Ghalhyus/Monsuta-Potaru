@@ -5,14 +5,17 @@ using MonsutaPotaru.Data;
 namespace MonsutaPotaru.Services;
 
 /// <summary>
-/// Souvenirs des Pokémon qui passent entre la 3G, la 4G, la 5G et après (<see cref="TransferMemory"/>, choix de
+/// Souvenirs des Pokémon qui passent entre la 3G, la 4G, la 5G, la 6G, la 7G et après (<see cref="TransferMemory"/>, choix de
 /// l'utilisateur, 2026-12-19) :
 /// <list type="bullet">
-/// <item><b>descendu</b> de la 4G ou de la 5G : le Pokémon entier (lieu et date de capture, rubans, Ball, talent, forme, PID,
-/// nature), qu'il redevient en y remontant ou en allant plus loin (<see cref="RestoreGen4"/>, <see cref="RestoreGen5"/>),
+/// <item><b>descendu</b> de la 4G, de la 5G, de la 6G ou de la 7G : le Pokémon entier (lieu et date de capture, rubans, Ball, talent, forme, PID,
+/// nature), qu'il redevient en y remontant ou en allant plus loin (<see cref="RestoreGen4"/>, <see cref="RestoreGen5"/>,
+/// <see cref="RestoreGen6"/>, <see cref="RestoreGen7"/> ; un Pokémon de Let's Go, à part : <see cref="LetsGo"/>),
 /// même après un passage en 2G ou en 1G ;</item>
 /// <item><b>monté</b> de la 3G ou de la 4G : son lieu et son niveau de capture, rendus en y redescendant
-/// (<see cref="Gen4Transfer"/>, <see cref="Gen5Transfer"/>).</item>
+/// (<see cref="Gen4Transfer"/>, <see cref="Gen5Transfer"/>) ; de la 5G : son éclat de N et ses rubans de concours, que la 6G ne note
+/// plus (<see cref="Gen6Transfer"/>) ; de la 6G : son costume de Pikachu Cosplay et le peu que la 7G ne note plus
+/// (<see cref="Gen7Transfer"/>).</item>
 /// </list>
 /// Écrits à l'arrivée (transfert, retrait, GTS), supprimés une fois rendus. Ils s'enchaînent : un Pokémon de la 5G descendu
 /// en 4G puis en 3G a deux souvenirs, chacun sous l'empreinte qu'il avait à l'étape suivante (<see cref="ChainFor"/>). Ils
@@ -21,48 +24,103 @@ namespace MonsutaPotaru.Services;
 public static class TransferMemories
 {
     /// <summary>Dernière génération d'où un Pokémon descend en laissant un souvenir.</summary>
-    private const int Latest = 5;
+    private const int Latest = 7;
+
+    /// <summary>
+    /// Génération notée pour le souvenir d'un Pokémon de Let's Go, à part de celui de Soleil à Ultra-Lune : un Pokémon peut
+    /// avoir les deux (Let's Go → 6G → Ultra-Soleil → 6G). Il attend le retour dans Let's Go, ou le passage en 8G et après.
+    /// </summary>
+    public const int LetsGo = 70;
+
+    /// <summary>La génération d'un Pokémon dans la table : son format, sauf pour Let's Go (<see cref="LetsGo"/>).</summary>
+    public static int GenerationOf(PKM pk) => pk is PB7 ? LetsGo : pk.Format;
 
     /// <summary>
     /// Les souvenirs qui servent à ce Pokémon pour aller dans ce jeu, dans l'ordre (vide : aucun). En descendant : ceux des
     /// générations traversées (4G puis 3G), d'où il est monté (aucun pour un Pokémon né en 5G, dont le lieu de capture en 4G
     /// n'était pas un vrai ; un Pokémon monté de la 3G à la 5G d'un coup n'a que celui de la 3G). En montant : celui de la 4G, puis celui de la 5G, chacun sous l'empreinte du Pokémon de l'étape d'avant ; un
-    /// Pokémon de la 1G ou de la 2G part de celui de la 3G qu'il redevient (<paramref name="gen3"/>).
+    /// Pokémon de la 1G ou de la 2G part de celui de la 3G qu'il redevient (<paramref name="gen3"/>). De la 6G vers la 5G : tous
+    /// ceux d'avant la 6G, dont les rubans ; de même de la 7G vers la 6G. Dans la 6G : celui d'un Pikachu Cosplay qui revient dans Rubis Oméga / Saphir Alpha.
     /// </summary>
     public static List<TransferMemory> ChainFor(PKM pk, Gen3Memory? gen3, SaveFile to, IReadOnlyDictionary<(string, int), TransferMemory> memories)
     {
         if (to.Generation < pk.Format)
-        {
-            var fingerprint = PokemonFingerprint.Of(pk);
-            return pk is PK4 or PK5 { Gen5: false }
-                ? [.. Enumerable.Range(3, pk.Format - 3).Reverse().Where(g => g >= to.Generation)
-                    .Select(g => memories.GetValueOrDefault((fingerprint, g))).OfType<TransferMemory>()]
-                : [];
-        }
+            return pk is PK4 or PK5 { Gen5: false } or PK6 { Gen6: false } or PK7 or PB7 ? DescendingChain(pk, to, memories) : [];
+        if (LeftItsCostume(pk) && HasCostumes(to))
+            return memories.TryGetValue((PokemonFingerprint.Of(pk), 6), out var costume) ? [costume] : [];
         List<TransferMemory> chain = [];
         var step = pk is GBPKM && gen3 is not null ? new PK3(gen3.Data.ToArray()) : pk;
-        for (var generation = step.Format + 1; step.Format >= 3 && generation <= Math.Min((int)to.Generation, Latest); generation++)
+        var last = to is SAV7b ? 6 : Math.Min((int)to.Generation, Latest); // Let's Go a son propre souvenir
+        for (var generation = step.Format + 1; step.Format >= 3 && generation <= last; generation++)
         {
             if (!memories.TryGetValue((PokemonFingerprint.Of(step), generation), out var memory))
                 break;
             chain.Add(memory);
             step = Read(memory);
         }
+        if (WaitsForLetsGo(step, to) && memories.TryGetValue((PokemonFingerprint.Of(step), LetsGo), out var letsGo))
+            chain.Add(letsGo);
         return chain;
     }
 
     /// <summary>
-    /// Descendu de la 5G sans s'arrêter en 4G (<see cref="Gen5Transfer.Stage"/>) : ce Pokémon de la 4G n'a jamais été dans un
-    /// jeu, il n'a pas de jeu d'origine.
+    /// Le souvenir de Let's Go de ce Pokémon (<paramref name="step"/>) sert pour aller dans ce jeu : dans Let's Go, il le redevient ;
+    /// de la 6G vers Soleil à Ultra-Lune, il y reprend son entraînement ultime ; en 8G et après, il le redevient aussi.
     /// </summary>
-    public static bool NeverInGen4(TransferMemory memory) => memory.Generation == 4 && Read(memory).Version == GameVersion.Any;
+    private static bool WaitsForLetsGo(PKM step, SaveFile to) => step is PK6 or PK7 && (to is SAV7b || (step is PK6 && to.Generation >= 7));
+
+    /// <summary>
+    /// Les souvenirs d'un Pokémon qui redescend, de la génération la plus récente à la plus ancienne. De la 7G, ceux d'avant la 6G
+    /// seulement s'il est né avant elle (<see cref="UsesOlder"/>).
+    /// </summary>
+    private static List<TransferMemory> DescendingChain(PKM pk, SaveFile to, IReadOnlyDictionary<(string, int), TransferMemory> memories)
+    {
+        var fingerprint = PokemonFingerprint.Of(pk);
+        return [.. Enumerable.Range(3, pk.Format - 3).Reverse().Where(g => pk.Format == 7 ? g == 6 || UsesOlder(pk) : g >= to.Generation || pk is PK6)
+            .Select(g => memories.GetValueOrDefault((fingerprint, g))).OfType<TransferMemory>()];
+    }
+
+    /// <summary>
+    /// Pokémon de la 7G né avant la 6G : ses souvenirs de la 3G à la 5G sont de vrais débuts. Né en 6G ou en 7G, il n'y a fait que
+    /// passer en redescendant : il n'y a pas de lieu de capture.
+    /// </summary>
+    private static bool UsesOlder(PKM pk) => Gen7Transfer.BornBefore(pk) && !pk.Gen6;
+
+    /// <summary>
+    /// Étape d'un Pokémon descendu plus bas sans s'arrêter dans cette génération (4G : <see cref="Gen5Transfer.Stage"/> ; 5G :
+    /// <see cref="Gen6Transfer.Stage"/> ; 6G : <see cref="Gen7Transfer.Stage"/>) : il n'a jamais été dans un de ses jeux, il n'a pas de jeu d'origine.
+    /// </summary>
+    public static bool NeverIn(TransferMemory memory) => Read(memory).Version == GameVersion.Any;
+
+    /// <summary>
+    /// La première génération où le Pokémon de ce souvenir a vraiment été, en remontant : celle du souvenir, ou celle du suivant
+    /// s'il n'a fait qu'y passer (<see cref="NeverIn"/> : un Pokémon de la 6G descendu droit en 3G n'a été ni en 4G, ni en 5G).
+    /// </summary>
+    public static int HomeOf(TransferMemory memory, IReadOnlyDictionary<(string, int), TransferMemory> memories)
+    {
+        while (NeverIn(memory) && Next(memory, memories) is { } next)
+            memory = next;
+        return memory.Generation;
+    }
+
+    /// <summary>Le souvenir de l'étape d'après, en remontant ; de la 6G, celui de Soleil à Ultra-Lune, sinon celui de Let's Go.</summary>
+    private static TransferMemory? Next(TransferMemory memory, IReadOnlyDictionary<(string, int), TransferMemory> memories)
+    {
+        var fingerprint = PokemonFingerprint.Of(Read(memory));
+        if (memories.TryGetValue((fingerprint, memory.Generation + 1), out var next))
+            return next;
+        return memory.Generation == 6 ? memories.GetValueOrDefault((fingerprint, LetsGo)) : null;
+    }
 
     /// <summary>Le Pokémon gardé dans ce souvenir.</summary>
-    private static PKM Read(TransferMemory memory) => memory.Generation switch
+    internal static PKM Read(TransferMemory memory) => memory.Generation switch
     {
         3 => new PK3(memory.Data.ToArray()),
         4 => new PK4(memory.Data.ToArray()),
-        _ => new PK5(memory.Data.ToArray()),
+        5 => new PK5(memory.Data.ToArray()),
+        6 => new PK6(memory.Data.ToArray()),
+        LetsGo => new PB7(memory.Data.ToArray()),
+        _ => new PK7(memory.Data.ToArray()),
     };
 
     /// <summary>Empreinte du Pokémon de la 3G gardé dans ce souvenir.</summary>
@@ -113,6 +171,145 @@ public static class TransferMemories
     }
 
     /// <summary>
+    /// Le Pokémon de la 6G que redevient ce Pokémon de la 5G (<paramref name="current"/>), comme <see cref="RestoreGen5"/> : il
+    /// retrouve son PID, son talent, son nom entier, et la forme que Noire / Blanche n'ont pas. Un Pikachu Cosplay ne retrouve
+    /// son costume que dans Rubis Oméga / Saphir Alpha (<paramref name="to"/>) ; ailleurs, il est normal et le site le garde
+    /// (choix de l'utilisateur, 2026-12-20).
+    /// </summary>
+    public static PK6 RestoreGen6(PK5 current, TransferMemory memory, SaveFile to)
+    {
+        var pk = new PK6(memory.Data.ToArray());
+        var evolved = pk.Species != current.Species;
+        var lost = !evolved && (Gen6Transfer.IsBlack2Form(pk.Species, pk.Form) || (Gen6Transfer.IsCosplayPikachu(pk) && HasCostumes(to)));
+        var form = Gen5Transfer.HeldForm(current, 6);
+        if (evolved)
+        {
+            var slot = pk.AbilityNumber >> 1; // 1, 2 ou 4 (caché) : premier, second ou troisième talent
+            pk.Species = current.Species;
+            pk.Form = form;
+            pk.RefreshAbility(slot);
+        }
+        else if (form != 0 || !lost)
+        {
+            pk.Form = form;
+        }
+        current.CopyContestStatsTo(pk);
+        Regain(pk, current, evolved, memory);
+        return pk;
+    }
+
+    /// <summary>
+    /// Le Pokémon de Soleil à Ultra-Lune que redevient ce Pokémon de la 6G (<paramref name="current"/>), comme
+    /// <see cref="RestoreGen6"/> : il retrouve ses vrais IV, son entraînement ultime, son talent, sa Ball et ses rubans d'Alola.
+    /// </summary>
+    public static PK7 RestoreGen7(PK6 current, TransferMemory memory)
+    {
+        var pk = new PK7(memory.Data.ToArray());
+        var evolved = Evolve(pk, current);
+        pk.Form = Gen6Transfer.IsCosplayPikachu(current) ? (byte)0 : Gen5Transfer.HeldForm(current, 7);
+        current.CopyContestStatsTo(pk);
+        RegainWithFriendships(pk, current, evolved, memory);
+        return pk;
+    }
+
+    /// <summary>
+    /// Le Pokémon de la 6G que redevient ce Pokémon de Let's Go (<paramref name="current"/>) : il retrouve ses EV, que Let's Go ne
+    /// connaît pas, ses concours et ses souvenirs ; ses IV sont ceux de Let's Go (l'entraînement ultime s'y ajoute ensuite).
+    /// </summary>
+    public static PK6 RestoreGen6(PB7 current, TransferMemory memory)
+    {
+        var pk = new PK6(memory.Data.ToArray());
+        var gen6 = pk.Clone();
+        var evolved = Evolve(pk, current);
+        pk.Form = current.Form;
+        RegainWithFriendships(pk, current, evolved, memory);
+        Gen4Transfer.CopyEvs(gen6, pk);
+        (pk.IV_HP, pk.IV_ATK, pk.IV_DEF) = (current.IV_HP, current.IV_ATK, current.IV_DEF);
+        (pk.IV_SPE, pk.IV_SPA, pk.IV_SPD) = (current.IV_SPE, current.IV_SPA, current.IV_SPD);
+        return pk;
+    }
+
+    /// <summary>
+    /// <see cref="Regain"/> d'un Pokémon qui n'est pas descendu plus bas que la 6G, où chaque dresseur a son bonheur : celui du
+    /// dresseur d'origine, et celui du dernier dresseur s'il n'a pas changé (sinon, celui du souvenir).
+    /// </summary>
+    private static void RegainWithFriendships(PKM pk, PKM current, bool evolved, TransferMemory memory)
+    {
+        var handler = current.HandlingTrainerName == pk.HandlingTrainerName ? current.HandlingTrainerFriendship : pk.HandlingTrainerFriendship;
+        Regain(pk, current, evolved, memory);
+        (pk.OriginalTrainerFriendship, pk.HandlingTrainerFriendship) = (current.OriginalTrainerFriendship, handler);
+        pk.RefreshChecksum();
+    }
+
+    /// <summary>
+    /// Le Pokémon de Let's Go que redevient ce Pokémon de la 6G ou de la 7G (<paramref name="current"/>) : il retrouve ses
+    /// bonbons, sa taille et son poids. Les EV gagnés entre-temps ne comptent pas dans Let's Go (<paramref name="to"/>), mais
+    /// le suivent en 8G et après.
+    /// </summary>
+    public static PB7 RestoreLetsGo(PKM current, TransferMemory memory, SaveFile to)
+    {
+        var pk = new PB7(memory.Data.ToArray());
+        var evolved = Evolve(pk, current);
+        RegainWithFriendships(pk, current, evolved, memory);
+        if (to is SAV7b)
+            (pk.EV_HP, pk.EV_ATK, pk.EV_DEF, pk.EV_SPE, pk.EV_SPA, pk.EV_SPD) = (0, 0, 0, 0, 0, 0);
+        pk.ResetCalculatedValues();
+        pk.RefreshChecksum();
+        return pk;
+    }
+
+    /// <summary>Donne au Pokémon d'un souvenir l'espèce et la forme qu'il a prises depuis, et le talent du même emplacement ; false s'il n'a pas évolué.</summary>
+    private static bool Evolve(PKM pk, PKM current)
+    {
+        if (pk.Species == current.Species)
+            return false;
+        var slot = pk.AbilityNumber >> 1; // 1, 2 ou 4 (caché) : premier, second ou troisième talent
+        pk.Species = current.Species;
+        pk.Form = current.Form; // avant le talent, qui en dépend (Raichu d'Alola)
+        pk.RefreshAbility(slot);
+        return true;
+    }
+
+    /// <summary>Pikachu normal de la 6G : il a peut-être laissé un costume en quittant Rubis Oméga / Saphir Alpha.</summary>
+    private static bool LeftItsCostume(PKM pk) => pk is PK6 { Species: (ushort)Species.Pikachu, Form: 0 };
+
+    /// <summary>Le jeu connaît les Pikachu Cosplay.</summary>
+    internal static bool HasCostumes(SaveFile to) => to is SAV6AO;
+
+    /// <summary>
+    /// D'un jeu de la 6G à l'autre : un Pikachu Cosplay qui va dans X / Y quitte son costume, et un Pikachu normal qui revient dans
+    /// Rubis Oméga / Saphir Alpha remet celui que le site a gardé. Une copie ; le Pokémon lui-même si rien ne change.
+    /// </summary>
+    public static PKM Dress(PKM pk, SaveFile to, PokemonPast past)
+    {
+        if (pk is PK6 pk6 && !HasCostumes(to))
+            return Gen6Transfer.WithoutCostume(pk6);
+        if (!LeftItsCostume(pk) || !HasCostumes(to) || past.KeptOf(6) is not { } kept)
+            return pk;
+        var dressed = pk.Clone();
+        dressed.Form = Read(kept).Form;
+        return dressed;
+    }
+
+    /// <summary>
+    /// Ce que la montée en 6G avait fait perdre à ce Pokémon né avant elle, qui redescend en 5G (<paramref name="arrived"/>) :
+    /// éclat de N, vedette du Pokéwood, talent que l'espèce n'a pas (Téméraire des Bargantua à motif bleu de Noire et Blanche, que
+    /// la 6G corrige), et les rubans de concours et de combat, dont la 6G ne garde que le nombre.
+    /// </summary>
+    public static void RestoreBeforeGen6(PK5 arrived, PokemonPast past)
+    {
+        foreach (var kept in (past.Kept ?? []).Where(m => m.Generation < 6).Select(Read))
+        {
+            AddRibbons(arrived, kept);
+            if (kept is not PK5 gen5)
+                continue;
+            (arrived.NSparkle, arrived.PokeStarFame) = (gen5.NSparkle, gen5.PokeStarFame);
+            if (gen5.Species == arrived.Species && gen5.Form == arrived.Form && gen5.PersonalInfo.GetIndexOfAbility(gen5.Ability) < 0)
+                arrived.Ability = gen5.Ability;
+        }
+    }
+
+    /// <summary>
     /// Rend à <paramref name="pk"/>, tiré de son souvenir, ce que le Pokémon a gagné depuis dans une génération plus ancienne
     /// (<paramref name="current"/>) : expérience, EV, attaques et PP Plus, bonheur, Pokérus, rubans, et son nom s'il a changé.
     /// </summary>
@@ -120,7 +317,7 @@ public static class TransferMemories
     {
         pk.EXP = current.EXP;
         pk.HeldItem = 0;
-        pk.OriginalTrainerFriendship = current.OriginalTrainerFriendship;
+        pk.CurrentFriendship = current.CurrentFriendship;
         pk.PokerusStrain = current.PokerusStrain;
         pk.PokerusDays = current.PokerusDays;
         if (current.Nickname != memory.Nickname || (evolved && !pk.IsNicknamed))
@@ -142,16 +339,28 @@ public static class TransferMemories
     }
 
     /// <summary>
-    /// Ajoute à <paramref name="pk"/> (4G ou 5G, qui ont les mêmes) les rubans de <paramref name="from"/> ; depuis la 3G, la
-    /// conversion de PKHeX vers la 4G sait changer ses compteurs de concours en rubans.
+    /// Ajoute à <paramref name="pk"/> (4G, 5G ou 6G) les rubans de <paramref name="from"/> que sa génération connaît ; depuis la
+    /// 3G, la conversion de PKHeX vers la 4G sait changer ses compteurs de concours en rubans, et vers la 6G, ces rubans en
+    /// nombres (le plus grand des deux reste).
     /// </summary>
     internal static void AddRibbons(PKM pk, PKM from)
     {
-        var owner = from is PK3 ? EntityConverter.ConvertToType(from, typeof(PK4), out _) : from;
+        var owner = from switch
+        {
+            PK3 => EntityConverter.ConvertToType(from, typeof(PK4), out _),
+            PK5 when pk is PK6 => EntityConverter.ConvertToType(from, typeof(PK6), out _),
+            _ => from,
+        };
         if (owner is null)
             return;
-        foreach (var ribbon in PKHeX.Core.RibbonInfo.GetRibbonInfo(owner).Where(r => r.HasRibbon))
-            pk.GetType().GetProperty(ribbon.Name)!.SetValue(pk, true);
+        foreach (var name in PKHeX.Core.RibbonInfo.GetRibbonInfo(owner).Where(r => r.HasRibbon || r.RibbonCount > 0).Select(r => r.Name))
+        {
+            var ribbon = pk.GetType().GetProperty(name);
+            if (ribbon?.PropertyType == typeof(bool))
+                ribbon.SetValue(pk, true);
+            else if (ribbon?.GetValue(pk) is byte count)
+                ribbon.SetValue(pk, Math.Max(count, (byte)owner.GetType().GetProperty(name)!.GetValue(owner)!));
+        }
     }
 
     /// <summary>Ce Pokémon a un ruban que la 3G ne connaît pas (Sinnoh, Super Concours…), pour la confirmation.</summary>
@@ -165,25 +374,96 @@ public static class TransferMemories
     public static async Task RecordAsync(ApplicationDbContext db, IEnumerable<(PKM Source, PKM Arrived)> moves, DateTime now)
     {
         foreach (var (source, arrived) in moves)
-        {
-            if (source is PK4 pk4 && arrived.Format <= 3)
+            await ((source, arrived) switch
             {
-                await DescendAsync(db, pk4, arrived, now);
-            }
-            else if (source is PK5 pk5 && arrived.Format <= 4)
-            {
-                await DescendAsync(db, pk5, arrived, now);
-            }
-            else if (arrived.Format >= 4 && arrived.Format > source.Format)
-            {
-                var gen3 = await Gen3Of(db, source);
-                var gen4 = source as PK4 ?? (gen3 is null ? null : await Gen4Of(db, gen3));
-                if (gen3 is not null)
-                    await ClimbAsync(db, gen3, arrived, now);
-                if (gen4 is not null && arrived.Format >= 5)
-                    await ClimbFromGen4Async(db, gen4, arrived, now);
-            }
-        }
+                (PK4 pk4, { Format: <= 3 }) => DescendAsync(db, pk4, arrived, now),
+                (PK5 pk5, { Format: <= 4 }) => DescendAsync(db, pk5, arrived, now),
+                (PK6 pk6, { Format: <= 5 }) => DescendAsync(db, pk6, arrived, now),
+                (PK7 or PB7, { Format: <= 6 }) => DescendFromGen7Async(db, source, arrived, now),
+                (PK7 pk7, PB7 letsGo) => EnterLetsGoAsync(db, pk7, letsGo, now),
+                (PK6, PK6) when Gen6Transfer.IsCosplayPikachu(arrived) => DeleteAsync(db, PokemonFingerprint.Of(source), 6), // il a remis son costume
+                (PK6 pk6, PK6) when Gen6Transfer.IsCosplayPikachu(pk6) => WriteAsync(db, pk6, arrived, now), // il a quitté son costume
+                _ when arrived.Format >= 4 && arrived.Format > source.Format => ClimbAsync(db, source, arrived, now),
+                _ => Task.CompletedTask,
+            });
+    }
+
+    /// <summary>Un Pokémon monté en 4G ou plus loin : chaque étape, de celle d'où il part, ou qu'il redevient, jusqu'à l'arrivée.</summary>
+    private static async Task ClimbAsync(ApplicationDbContext db, PKM source, PKM arrived, DateTime now)
+    {
+        var gen3 = await Gen3Of(db, source);
+        var gen4 = source as PK4 ?? (gen3 is null ? null : await Gen4Of(db, gen3));
+        var gen5 = source as PK5 ?? (gen4 is null ? null : await Gen5Of(db, gen4));
+        var gen6 = source as PK6 ?? (gen5 is null ? null : await Gen6Of(db, gen5)); // lu avant d'être consommé
+        if (gen3 is not null)
+            await ClimbFromGen3Async(db, gen3, arrived, now);
+        if (gen4 is not null && arrived.Format >= 5)
+            await ClimbFromGen4Async(db, gen4, arrived, now);
+        if (gen5 is not null && arrived.Format >= 6)
+            await ClimbFromGen5Async(db, gen5, arrived, now);
+        if (gen6 is not null && arrived.Format >= 7)
+            await ClimbFromGen6Async(db, gen6, arrived, now);
+    }
+
+    /// <summary>
+    /// D'Ultra-Soleil vers Let's Go : il est redevenu celui de Let's Go, s'il en venait (souvenir supprimé), et laisse celui de la
+    /// 7G, qu'il retrouvera en y revenant par la 6G (aucun chemin direct).
+    /// </summary>
+    private static async Task EnterLetsGoAsync(ApplicationDbContext db, PK7 source, PB7 arrived, DateTime now)
+    {
+        await DeleteAsync(db, PokemonFingerprint.Of(source), LetsGo);
+        await WriteAsync(db, source, arrived, now);
+    }
+
+    /// <summary>
+    /// Un Pokémon de la 7G descendu en 6G : il laisse son souvenir sous l'empreinte qu'il y a, et celui de la 6G a servi, sauf le
+    /// costume d'un Pikachu qui attend encore (arrivé dans X / Y, ou plus bas). Celui de Let's Go attend aussi. Plus bas, le
+    /// Pokémon de la 6G par lequel il est passé (<see cref="Gen7Transfer.Stage"/>) descend à son tour, comme s'il s'y était arrêté.
+    /// </summary>
+    private static async Task DescendFromGen7Async(ApplicationDbContext db, PKM source, PKM arrived, DateTime now)
+    {
+        var fingerprint = PokemonFingerprint.Of(source);
+        var oldest = UsesOlder(source) ? 3 : 6;
+        var older = await db.TransferMemories.AsNoTracking().Where(m => m.Fingerprint == fingerprint && m.Generation >= oldest && m.Generation <= 6)
+            .OrderByDescending(m => m.Generation).ToListAsync();
+        var gen6 = arrived as PK6 ?? Gen7Transfer.Stage(source, new PokemonPast(Kept: older));
+        var waiting = LeftItsCostume(gen6) && await FindAsync(db, (fingerprint, 6)) is { } memory && Gen6Transfer.IsCosplayPikachu(Read(memory));
+        if (!waiting)
+            await DeleteAsync(db, fingerprint, 6);
+        await WriteAsync(db, source, gen6, now);
+        if (arrived.Format <= 5)
+            await DescendAsync(db, gen6, arrived, now);
+    }
+
+    /// <summary>
+    /// Un Pokémon de la 6G descendu : il laisse son souvenir sous l'empreinte qu'il a en 5G, et celui de la 5G a servi. Ceux de la
+    /// 3G et de la 4G, s'il en est monté, suivent son empreinte. Un Pikachu dont le costume attend encore le garde. Plus bas, le
+    /// Pokémon de la 5G par lequel il est passé (<see cref="Gen6Transfer.Stage"/>) descend à son tour, comme s'il s'y était arrêté.
+    /// </summary>
+    private static async Task DescendAsync(ApplicationDbContext db, PK6 source, PKM arrived, DateTime now)
+    {
+        var before = PokemonFingerprint.Of(source);
+        List<TransferMemory> older = !Gen6Transfer.BornBefore(source) ? [] : await db.TransferMemories.AsNoTracking().Where(m => m.Fingerprint == before && m.Generation < 6).ToListAsync();
+        var gen5 = arrived as PK5 ?? Gen6Transfer.Stage(source, new PokemonPast(Kept: older));
+        var after = PokemonFingerprint.Of(gen5);
+        source = await WithItsCostumeAsync(db, source);
+        await DeleteAsync(db, before, 5);
+        await DeleteAsync(db, before, 6);
+        if (before != after)
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE OR REPLACE TransferMemories SET Fingerprint = {after} WHERE Fingerprint = {before} AND Generation < 6"); // celui de la 7G reste sous l'empreinte de la 6G
+        await WriteAsync(db, source, gen5, now);
+        if (arrived.Format <= 4)
+            await DescendAsync(db, gen5, arrived, now);
+    }
+
+    /// <summary>Le Pokémon de la 6G à retenir : un Pikachu dont le costume attend encore (<see cref="LeftItsCostume"/>) le garde dans son souvenir.</summary>
+    private static async Task<PK6> WithItsCostumeAsync(ApplicationDbContext db, PK6 pk)
+    {
+        if (!LeftItsCostume(pk) || await FindAsync(db, (PokemonFingerprint.Of(pk), 6)) is not { } costume)
+            return pk;
+        var dressed = (PK6)pk.Clone();
+        dressed.Form = Read(costume).Form;
+        return dressed;
     }
 
     /// <summary>
@@ -194,7 +474,7 @@ public static class TransferMemories
     private static async Task DescendAsync(ApplicationDbContext db, PK5 source, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(source);
-        var gen4 = arrived as PK4 ?? Gen5Transfer.Stage(source, source.Gen5 ? null : await FindAsync(db, (fingerprint, 4)));
+        var gen4 = arrived as PK4 ?? Gen5Transfer.Stage(source, Gen5Transfer.BornBefore(source) ? await FindAsync(db, (fingerprint, 4)) : null);
         await DeleteAsync(db, fingerprint, 4);
         await WriteAsync(db, source, gen4, now);
         if (arrived.Format <= 3)
@@ -220,7 +500,7 @@ public static class TransferMemories
     /// Un Pokémon de la 3G (<paramref name="gen3"/>) monté en 4G ou plus loin : il y a retrouvé son souvenir de la 4G, s'il en
     /// avait un (supprimé) ; s'il est né en 3G, il y laisse son lieu et son niveau de capture.
     /// </summary>
-    private static async Task ClimbAsync(ApplicationDbContext db, PK3 gen3, PKM arrived, DateTime now)
+    private static async Task ClimbFromGen3Async(ApplicationDbContext db, PK3 gen3, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(gen3);
         var restored = await FindAsync(db, (fingerprint, 4));
@@ -241,6 +521,46 @@ public static class TransferMemories
         await WriteAsync(db, gen4, arrived, now);
     }
 
+    /// <summary>
+    /// Un Pokémon de la 5G (<paramref name="gen5"/>) monté en 6G ou plus loin : il y a retrouvé son souvenir de la 6G, s'il en
+    /// avait un (supprimé, sauf celui d'un Pikachu Cosplay arrivé ailleurs que dans Rubis Oméga / Saphir Alpha, qui attend son
+    /// costume). Il laisse celui de la 5G : ce que la 6G perd (<see cref="RestoreBeforeGen6"/>), et l'empreinte qu'il y avait.
+    /// </summary>
+    private static async Task ClimbFromGen5Async(ApplicationDbContext db, PK5 gen5, PKM arrived, DateTime now)
+    {
+        var fingerprint = PokemonFingerprint.Of(gen5);
+        var gen6 = await FindAsync(db, (fingerprint, 6)) is { } memory ? Read(memory) : null;
+        await DeleteAsync(db, fingerprint, 6);
+        if (gen6 is not null && Gen6Transfer.IsCosplayPikachu(gen6) && arrived.Species == gen6.Species && !Gen6Transfer.IsCosplayPikachu(arrived))
+            await WriteAsync(db, gen6, arrived, now);
+        await WriteAsync(db, gen5, arrived, now);
+    }
+
+    /// <summary>
+    /// Un Pokémon de la 6G (<paramref name="gen6"/>) monté en 7G ou plus loin : il y a retrouvé son souvenir de la 7G, ou de
+    /// Let's Go, s'il en avait un (supprimé). De Let's Go dans Soleil à Ultra-Lune, ou l'inverse, l'autre souvenir attend. Il laisse
+    /// celui de la 6G (costume, ce que la 7G ne note plus).
+    /// </summary>
+    private static async Task ClimbFromGen6Async(ApplicationDbContext db, PK6 gen6, PKM arrived, DateTime now)
+    {
+        var fingerprint = PokemonFingerprint.Of(gen6);
+        var fromSun = await FindAsync(db, (fingerprint, 7)) is not null;
+        if (arrived is not PB7)
+            await DeleteAsync(db, fingerprint, 7);
+        if (arrived is PB7 || (arrived.Format >= 8 && !fromSun))
+            await DeleteAsync(db, fingerprint, LetsGo);
+        if (gen6.Version != GameVersion.Any) // pas une étape : né en 7G, il n'a jamais été en 6G
+            await WriteAsync(db, await WithItsCostumeAsync(db, gen6), arrived, now);
+    }
+
+    /// <summary>Le Pokémon de la 6G que redevient ce Pokémon de la 5G en montant ; null s'il n'y est jamais allé.</summary>
+    private static async Task<PK6?> Gen6Of(ApplicationDbContext db, PK5 gen5) =>
+        await FindAsync(db, (PokemonFingerprint.Of(gen5), 6)) is { } memory ? new PK6(memory.Data.ToArray()) : null;
+
+    /// <summary>Le Pokémon de la 5G que redevient ce Pokémon de la 4G en montant ; null s'il n'y est jamais allé.</summary>
+    private static async Task<PK5?> Gen5Of(ApplicationDbContext db, PK4 gen4) =>
+        await FindAsync(db, (PokemonFingerprint.Of(gen4), 5)) is { } memory ? new PK5(memory.Data.ToArray()) : null;
+
     /// <summary>Le Pokémon de la 4G que redevient ce Pokémon de la 3G en montant ; null s'il n'y est jamais allé.</summary>
     private static async Task<PK4?> Gen4Of(ApplicationDbContext db, PK3 gen3) =>
         await FindAsync(db, (PokemonFingerprint.Of(gen3), 4)) is { } memory ? new PK4(memory.Data.ToArray()) : null;
@@ -255,7 +575,7 @@ public static class TransferMemories
 
     private static async Task WriteAsync(ApplicationDbContext db, PKM source, PKM arrived, DateTime now)
     {
-        var (fingerprint, generation, data) = (PokemonFingerprint.Of(arrived), (int)source.Format, BankService.StoredData(source));
+        var (fingerprint, generation, data) = (PokemonFingerprint.Of(arrived), GenerationOf(source), BankService.StoredData(source));
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO TransferMemories (Fingerprint, Generation, Data, Nickname, RecordedAt)
             VALUES ({fingerprint}, {generation}, {data}, {arrived.Nickname}, {now})
@@ -313,7 +633,7 @@ public static class TransferMemories
 
     /// <summary>
     /// Empreintes actuelles des Pokémon du compte qui avaient l'une de ces empreintes (<paramref name="former"/>) avant un
-    /// transfert qui a changé leur PID (5G → 4G, pour garder la nature ; de même un Zarbi vers la 3G, ou un Pokémon parti en 2G
+    /// transfert qui a changé leur PID (6G → 5G, pour garder le sexe ; 5G → 4G, la nature ; de même un Zarbi vers la 3G, ou un Pokémon parti en 2G
     /// ou en 1G), à l'aller comme au retour : une vieille copie de leur sauvegarde d'avant ne doit pas les faire revenir
     /// (<see cref="PokemonFingerprint.FindAsync"/>).
     /// </summary>

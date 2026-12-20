@@ -18,8 +18,8 @@ public readonly record struct TradeSlot(int Box, int Slot)
 /// <see cref="SpriteUrl"/> : l'image de l'œuf pour un œuf (celle de l'espèce révélerait ce qu'il contient, et s'il est
 /// chromatique).
 /// </summary>
-/// <param name="Problem">Échange interne : pourquoi ce Pokémon ne peut pas être choisi avec celui déjà choisi en face
-/// (une équipe qui garderait seulement des œufs) ; null s'il peut l'être.</param>
+/// <param name="Problem">Pourquoi ce Pokémon ne peut pas être choisi : objet tenu vers la 1G, PP Plus d'une attaque oubliée
+/// sans place dans le jeu qui donne, et, pour l'échange interne, une équipe qui garderait seulement des œufs ; null s'il peut l'être.</param>
 /// <param name="Traits">Ce que regardent la recherche et les filtres de « Ma collection » au-dessus de la grille.</param>
 public sealed record TradeCandidate(TradeSlot Slot, string Fingerprint, ushort Species, string Name, string SpeciesName, int Level,
     bool IsEgg, bool IsShiny, string SpriteUrl, string Location, PokemonFilterTraits Traits, string? Problem = null);
@@ -96,7 +96,8 @@ public sealed record InternalTradeSave(StoredSaveInfo Save, IReadOnlyList<int> P
 /// choisir de nouveau), sinon les évolutions annoncées (« Kadabra évoluera en Alakazam... »), null s'il n'y en a pas.
 /// <see cref="FirstEvolution"/> : le Pokémon envoyé par la première sauvegarde.
 /// </summary>
-public sealed record TradePreview(string? Problem, bool Retry, string? FirstEvolution, string? SecondEvolution);
+/// <param name="PpUps">PP Plus des attaques oubliées, rendus au jeu qui donne (<see cref="PpUpsReturn"/>) ; null s'il n'y en a pas.</param>
+public sealed record TradePreview(string? Problem, bool Retry, string? FirstEvolution, string? SecondEvolution, string? PpUps = null);
 
 /// <summary>
 /// Échanges de Pokémon entre deux sauvegardes stockées : celles de deux amis (Multijoueurs → Échanges ; le déroulé en direct
@@ -215,7 +216,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     public async Task<List<TradeCandidate>> CandidatesAsync(string ownerId, int ownerSaveId, string receiverId, int receiverSaveId)
     {
         var pair = await ReadPairAsync(ownerId, ownerSaveId, receiverId, receiverSaveId);
-        return pair is null ? [] : Candidates(pair.From, pair.To, (_, _) => null, betweenPlayers: ownerId != receiverId);
+        return pair is null ? [] : Candidates(pair, (_, _) => null, betweenPlayers: ownerId != receiverId);
     }
 
     /// <summary>
@@ -244,7 +245,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         var (second, first) = (pair.From, pair.To);
         var sent = Get(first, firstGives.Slot) is { Species: > 0 } pk && FingerprintOf(pk) == firstGives.Fingerprint ? pk : null;
         var sentIsEgg = sent?.IsEgg ?? firstGives.IsEgg;
-        return Candidates(second, first, (slot, received) =>
+        return Candidates(pair, (slot, received) =>
         {
             if (!LeavesAPokemon(first, firstGives.Slot, received.IsEgg))
                 return $"L'équipe de « {Label(pair.ToSave)} » garderait seulement des œufs.";
@@ -255,8 +256,9 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     /// <summary>« Noire — Ghal », comme <see cref="StoredSaveInfo.Label"/>.</summary>
     private static string Label(StoredSave save) => $"{save.GameName} — {save.TrainerName}";
 
-    private List<TradeCandidate> Candidates(SaveFile from, SaveFile to, Func<TradeSlot, PKM, string?> problem, bool betweenPlayers = false)
+    private List<TradeCandidate> Candidates(SavePair pair, Func<TradeSlot, PKM, string?> problem, bool betweenPlayers = false)
     {
+        var (from, to) = (pair.From, pair.To);
         var candidates = new List<TradeCandidate>();
         foreach (var (slot, pk) in Pokemon(from))
         {
@@ -265,12 +267,13 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
                 continue;
             // Vers la 1G, un Pokémon qui tient un objet est montré grisé : il passerait sans son objet.
             var itemProblem = HeldItemProblem(pk, to, view.HeldItem);
-            if (ConvertFor(itemProblem is null ? pk : WithoutHeldItem(pk), to) is null)
+            if (ConvertFor(itemProblem is null ? pk : WithoutHeldItem(pk), to) is not { } converted)
                 continue;
+            var refusal = itemProblem ?? PpUpsReturn.Problem(from, Label(pair.FromSave), pk, converted);
             var location = slot.InParty ? $"Équipe {slot.Slot + 1}" : $"Boîte {slot.Box + 1}, case {slot.Slot + 1}";
             candidates.Add(new TradeCandidate(slot, FingerprintOf(pk), pk.Species, view.Nickname,
                 pk.IsEgg ? "" : view.SpeciesName, pk.IsEgg ? 0 : pk.CurrentLevel, pk.IsEgg, pk.IsShiny && !pk.IsEgg,
-                PokemonSprites.Url(pk), location, PokemonFilterTraits.Of(pk, view), itemProblem ?? problem(slot, pk)));
+                PokemonSprites.Url(pk), location, PokemonFilterTraits.Of(pk, view), refusal ?? problem(slot, pk)));
         }
         return candidates;
     }
@@ -416,11 +419,13 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     /// <summary>
     /// Un échange prêt à écrire : les deux sauvegardes (suivies par le contexte), les Pokémon qui partent, et ce que chacune
     /// reçoit, déjà converti et évolué (<c>ReceivedByA</c> : son nom avant l'évolution). Pour l'animation : <c>SentByA</c>, le
-    /// Pokémon que donne A tel qu'il part, et <c>ArrivingA</c>, celui que reçoit A, avec son évolution.
+    /// Pokémon que donne A tel qu'il part, et <c>ArrivingA</c>, celui que reçoit A, avec son évolution. <c>PpUpsA</c> : ce que
+    /// A récupère pour les attaques que son Pokémon oublie, déjà rangé dans sa sauvegarde (<see cref="PpUpsReturn"/>).
     /// </summary>
     private sealed record Prepared(StoredSave SaveA, SaveFile SavA, PKM PkA, PKM ToA, string ReceivedByA, ushort? EvolvedToA,
         StoredSave SaveB, SaveFile SavB, PKM PkB, PKM ToB, string ReceivedByB, ushort? EvolvedToB,
-        TradeShowPokemon SentByA, TradeShowPokemon ArrivingA, TradeShowPokemon SentByB, TradeShowPokemon ArrivingB)
+        TradeShowPokemon SentByA, TradeShowPokemon ArrivingA, TradeShowPokemon SentByB, TradeShowPokemon ArrivingB,
+        PpUpsReturn? PpUpsA, PpUpsReturn? PpUpsB)
     {
         /// <summary>Ce que voit A : le Pokémon qu'il envoie, celui qu'il reçoit (et son évolution).</summary>
         public TradeShow ShowA(string partner) => new(partner, SentByA, ArrivingA);
@@ -465,6 +470,11 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         var toA = ConvertFor(pkB, savA, await Gen2Memories.OfAsync(db, pkB), await Gen3Memories.OfAsync(db, pkB));
         if (toA is null || toB is null)
             return (null, TradeOutcome.Failed("Un des deux Pokémon ne peut plus aller dans l'autre jeu : choisis-en un autre."));
+        // PP Plus des attaques oubliées : au jeu qui donne.
+        if ((PpUpsReturn.Problem(savA, Label(saveA), pkA, toB) ?? PpUpsReturn.Problem(savB, Label(saveB), pkB, toA)) is { } full)
+            return (null, TradeOutcome.Failed(full));
+        var ppUpsA = PpUpsReturn.Give(savA, pkA, toB);
+        var ppUpsB = PpUpsReturn.Give(savB, pkB, toA);
         var receivedByA = ReceivedName(toA); // avant l'évolution : « tu as reçu Kadabra, qui a évolué en Alakazam »
         var receivedByB = ReceivedName(toB);
         var arrivingA = TradeShowPokemon.Of(info, toA);
@@ -473,7 +483,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         var evolvedToA = EvolveByTrade(toA, pkA.Species);
         return (new Prepared(saveA, savA, pkA, toA, receivedByA, evolvedToA, saveB, savB, pkB, toB, receivedByB, evolvedToB,
             TradeShowPokemon.Of(info, pkA), arrivingA.Evolving(info, toA, evolvedToA),
-            TradeShowPokemon.Of(info, pkB), arrivingB.Evolving(info, toB, evolvedToB)), null);
+            TradeShowPokemon.Of(info, pkB), arrivingB.Evolving(info, toB, evolvedToB), ppUpsA, ppUpsB), null);
     }
 
     /// <summary>
@@ -544,7 +554,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         var pseudos = await db.Users.AsNoTracking().Where(u => u.Id == first.UserId || u.Id == second.UserId)
             .ToDictionaryAsync(u => u.Id, u => u.UserName);
         string PseudoOf(string id) => pseudos.GetValueOrDefault(id) is { } name && AccountService.HasPseudo(name) ? name : "ton ami";
-        return new(true, Received(p.ReceivedByA, p.ToA, p.EvolvedToA, p.SaveA), Received(p.ReceivedByB, p.ToB, p.EvolvedToB, p.SaveB),
+        return new(true, Received(p.ReceivedByA, p.ToA, p.EvolvedToA, p.SaveA, p.PpUpsA), Received(p.ReceivedByB, p.ToB, p.EvolvedToB, p.SaveB, p.PpUpsB),
             FirstShow: p.ShowA(PseudoOf(second.UserId)), SecondShow: p.ShowB(PseudoOf(first.UserId)));
     }
 
@@ -558,7 +568,14 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         var (p, failure) = await PrepareAsync(db, new TradeSide(userId, firstSaveId, firstGives), new TradeSide(userId, secondSaveId, secondGives));
         if (p is null)
             return new(failure!.FirstMessage, failure.Retry, null, null);
-        return new(null, false, Evolution(p.ReceivedByB, p.ToB, p.EvolvedToB, p.SaveB), Evolution(p.ReceivedByA, p.ToA, p.EvolvedToA, p.SaveA));
+        return new(null, false, Evolution(p.ReceivedByB, p.ToB, p.EvolvedToB, p.SaveB), Evolution(p.ReceivedByA, p.ToA, p.EvolvedToA, p.SaveA), PpUps(p));
+    }
+
+    /// <summary>Échange interne : les PP Plus rendus à chaque sauvegarde (une phrase chacune) ; null s'il n'y en a pas.</summary>
+    private static string? PpUps(Prepared p)
+    {
+        var sentences = new[] { p.PpUpsA?.Describe(Label(p.SaveA)), p.PpUpsB?.Describe(Label(p.SaveB)) }.OfType<string>().ToList();
+        return sentences.Count == 0 ? null : string.Join(' ', sentences);
     }
 
     /// <summary>« Kadabra évoluera en Alakazam en arrivant dans « Noire 2 — Ghal ». » ; null sans évolution.</summary>
@@ -585,6 +602,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
 
         var message = $"Échange réussi : « {Label(p.SaveA)} » a reçu {p.ReceivedByA}{Evolved(p.ToA, p.EvolvedToA)}, "
             + $"et « {Label(p.SaveB)} » a reçu {p.ReceivedByB}{Evolved(p.ToB, p.EvolvedToB)}. "
+            + (PpUps(p) is { } ppUps ? $"{ppUps} " : "")
             + "Télécharge les deux sauvegardes (« Mes sauvegardes », ou « Récupérer » depuis ta 3DS) et remets-les dans tes jeux.";
         var show = p.InternalShow($"« {Label(p.SaveB)} »");
         return new(true, message, message, FirstShow: show, SecondShow: show);
@@ -610,8 +628,10 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     /// <summary>« , qui a évolué en Alakazam » ; vide sans évolution.</summary>
     private string Evolved(PKM pk, ushort? evolvedTo) => evolvedTo is null ? "" : $", qui a évolué en {info.Describe(pk).SpeciesName}";
 
-    private string Received(string name, PKM pk, ushort? evolvedTo, StoredSave save) =>
+    /// <summary>Ce que voit un joueur après l'échange ; <paramref name="ppUps"/> : ceux que sa sauvegarde récupère.</summary>
+    private string Received(string name, PKM pk, ushort? evolvedTo, StoredSave save, PpUpsReturn? ppUps) =>
         $"Échange réussi : tu as reçu {name}{Evolved(pk, evolvedTo)} dans « {Label(save)} ». "
+        + (ppUps is null ? "" : $"{ppUps.Describe(Label(save))} ")
         + "Télécharge cette sauvegarde (« Mes sauvegardes », ou « Récupérer » depuis ta 3DS) et remets-la dans ton jeu.";
 
     /// <summary>

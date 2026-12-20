@@ -172,7 +172,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   (`SaveBag.HeldItem`), jamais par le numéro du jeu du Pokémon (la 2e et la 3e génération ont les leurs).
 - Catégories : `SaveBag.ItemPouches` (objets ordinaires), `BallItems`, `MedicineItems`, `BerryItems`, CT et DT.
 - **Jamais montrés ni touchés** (ne pas bloquer la progression) : CS (même quand toutes les CT sont retirées), objets
-  rares, Lettres (`SaveBag.MailItems`), Cristaux Z, Baie Enigma de 3e génération, baies plantées, objets d'Or / Argent
+  rares, Lettres (`SaveBag.MailItems`), Cristaux Z (dans Let's Go, la poche de ce type a les PP Plus : seuls ceux d'une attaque
+  oubliée y sont rendus, `SaveBag.GivePpUps`, voir `collection.md`), Baie Enigma de 3e génération, baies plantées, objets d'Or / Argent
   sans équivalent. Chaque jeu décide de la poche : un objet rare chez lui est refusé au dépôt. Rouge / Bleu (pas de poche
   « Objets rares ») : seuls les objets de la table de conversion passent.
 - Un objet est repéré par son **numéro PKHeX de 4e génération et suivantes** ; la 2e et la 3e sont converties par PKHeX,

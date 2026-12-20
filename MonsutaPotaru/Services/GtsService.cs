@@ -83,9 +83,10 @@ public sealed record GtsResult(bool Ok, string Message, TradeShow? Show = null);
 
 /// <summary>
 /// Ce que donnera l'échange choisi : <paramref name="Problem"/> s'il ne peut plus se faire, sinon les évolutions annoncées
-/// (le Pokémon reçu, puis celui qui part ; null s'il n'y en a pas).
+/// (le Pokémon reçu, puis celui qui part ; null s'il n'y en a pas). <paramref name="PpUps"/> : PP Plus des attaques que le
+/// Pokémon reçu oublie, rendus à la sauvegarde où il arrive (<see cref="PpUpsReturn"/> ; null s'il n'y en a pas).
 /// </summary>
-public sealed record GtsPreview(string? Problem, string? ReceivedEvolution, string? GivenEvolution, string Arrival);
+public sealed record GtsPreview(string? Problem, string? ReceivedEvolution, string? GivenEvolution, string Arrival, string? PpUps = null);
 
 /// <summary>Signale les changements de la boîte de réception d'un compte (pastille du menu), d'un circuit à l'autre.</summary>
 public sealed class GtsEvents
@@ -364,6 +365,9 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             return new(false, $"{name} ne peut pas aller dans « {Label(save)} » : {error}");
         if (FreeBoxSlot(sav) is not { } slot)
             return new(false, $"Les boîtes de « {Label(save)} » sont pleines.");
+        if (PpUpsReturn.Problem(sav, Label(save), pk, converted) is { } full)
+            return new(false, full);
+        var ppUps = PpUpsReturn.Give(sav, pk, converted); // attaques oubliées : le jeu de départ n'est plus là
         TradeService.Set(sav, slot, converted);
         var data = sav.Write().ToArray();
 
@@ -384,7 +388,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         }
         await storedSaves.WriteBackupAsync(userId, save, "gts-apres");
         events.Notify(userId);
-        return new(true, $"{name} est arrivé dans « {Label(save)} » (boîte {slot.Box + 1}, case {slot.Slot + 1}). {DownloadAdvice}", show);
+        return new(true, $"{name} est arrivé dans « {Label(save)} » (boîte {slot.Box + 1}, case {slot.Slot + 1}). {Sentence(ppUps, save)}{DownloadAdvice}", show);
     }
 
     /// <summary>
@@ -804,9 +808,9 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             return "Ce Pokémon a changé de place dans sa sauvegarde : recharge la page.";
         if (!slot.InParty && sav.IsBoxSlotOverwriteProtected(slot.Box, slot.Slot))
             return "Cette case est verrouillée par le jeu : ce Pokémon ne peut pas en sortir.";
-        if (TradeService.ConvertFor(offered, sav) is null)
+        if (TradeService.ConvertFor(offered, sav) is not { } received)
             return $"« {Label(stored.Save)} » ne peut pas recevoir le Pokémon de l'offre (espèce, attaque ou objet inconnus de ce jeu).";
-        return null;
+        return PpUpsReturn.Problem(sav, Label(stored.Save), offered, received);
     }
 
     private static Task<GtsPokemon?> OnlineOfferAsync(ApplicationDbContext db, string userId, int offerId)
@@ -820,11 +824,13 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     /// Un échange prêt à écrire : l'offre (suivie), le Pokémon donné et son entrée, sa sauvegarde s'il en vient, ce que
     /// reçoit chacun (converti, évolué) et les noms avant l'évolution.
     /// Pour l'animation d'échange : <c>OfferedShow</c> et <c>GivenShow</c>, les deux Pokémon tels qu'ils partent ;
-    /// <c>ReceivedShow</c> et <c>GivenArriving</c>, tels qu'ils arrivent, avec leur évolution.
+    /// <c>ReceivedShow</c> et <c>GivenArriving</c>, tels qu'ils arrivent, avec leur évolution. <c>PpUps</c> : ceux des attaques
+    /// que le Pokémon reçu oublie, déjà rangés dans la sauvegarde.
     /// </summary>
     private sealed record Prepared(GtsPokemon Offer, BankPokemon Entry, StoredSave? Save, SaveFile? Sav, TradeSlot? Slot,
         PKM Received, string ReceivedName, ushort? ReceivedEvolvedTo, PKM Given, string GivenName, ushort? GivenEvolvedTo, string Arrival,
-        TradeShowPokemon OfferedShow, TradeShowPokemon ReceivedShow, TradeShowPokemon GivenShow, TradeShowPokemon GivenArriving);
+        TradeShowPokemon OfferedShow, TradeShowPokemon ReceivedShow, TradeShowPokemon GivenShow, TradeShowPokemon GivenArriving,
+        PpUpsReturn? PpUps);
 
     /// <summary>« ton stockage interne », ou « ton groupe « Chromatiques » » : où arrive un Pokémon du stockage interne.</summary>
     private static string GroupPlace(int? groupId, string groupName) =>
@@ -864,6 +870,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
 
         // Stockage interne : le Pokémon reçu y reste à son format.
         var received = stored is null ? offered.Clone() : TradeService.ConvertFor(offered, stored.Sav, await Gen2Memories.OfAsync(db, offered), await Gen3Memories.OfAsync(db, offered))!;
+        var ppUps = stored is null ? null : PpUpsReturn.Give(stored.Sav, offered, received);
         var given = pk.Clone();
         var receivedName = FullName(received);
         var givenName = FullName(given);
@@ -877,7 +884,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         return (new(offer, entry, stored?.Save, stored?.Sav, stored is null ? null : SlotAt(stored.Sav, entry.Position),
             received, receivedName, receivedEvolvedTo, given, givenName, givenEvolvedTo, arrival,
             TradeShowPokemon.Of(info, offered), receivedShow.Evolving(info, received, receivedEvolvedTo),
-            givenShow, givenShow.Evolving(info, given, givenEvolvedTo)), null);
+            givenShow, givenShow.Evolving(info, given, givenEvolvedTo), ppUps), null);
     }
 
     /// <summary>Ce que donnera l'échange (évolutions annoncées), ou pourquoi il ne peut pas se faire. Rien n'est écrit.</summary>
@@ -890,7 +897,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         return new(null,
             p.ReceivedEvolvedTo is null ? null : $"{p.ReceivedName} évoluera en {info.Describe(p.Received).SpeciesName} en arrivant dans {p.Arrival}.",
             p.GivenEvolvedTo is null ? null : $"{p.GivenName} évoluera en {info.Describe(p.Given).SpeciesName} en arrivant chez l'autre joueur.",
-            p.Arrival);
+            p.Arrival, p.Save is null ? null : p.PpUps?.Describe(Label(p.Save)));
     }
 
     /// <summary>
@@ -972,7 +979,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
 
         var receivedEvolved = p.ReceivedEvolvedTo is null ? "" : $", qui a évolué en {info.Describe(p.Received).SpeciesName}";
         var message = $"Échange réussi : tu as reçu {p.ReceivedName}{receivedEvolved} dans {p.Arrival}.";
-        return new(true, p.Save is null ? message : $"{message} {DownloadAdvice}",
+        return new(true, p.Save is null ? message : $"{message} {Sentence(p.PpUps, p.Save)}{DownloadAdvice}",
             new TradeShow(depositorPseudo ?? "un dresseur", p.GivenShow, p.ReceivedShow));
     }
 
@@ -988,6 +995,9 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         var view = info.Describe(pk);
         return view.Nickname == view.SpeciesName ? view.SpeciesName : $"{view.Nickname} ({view.SpeciesName})";
     }
+
+    /// <summary>Les PP Plus rendus à cette sauvegarde, en une phrase suivie d'une espace ; vide s'il n'y en a pas.</summary>
+    private static string Sentence(PpUpsReturn? ppUps, StoredSave save) => ppUps is null ? "" : $"{ppUps.Describe(Label(save))} ";
 
     private static string Label(StoredSave save) => $"{save.GameName} — {save.TrainerName}";
 

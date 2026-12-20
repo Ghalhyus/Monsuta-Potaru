@@ -114,8 +114,8 @@ public sealed class Gen1TransferTests
         {
             Assert.True(GenerationTransfer.CanTransfer(source, target));
             Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
-            // Le retour existe depuis la 3G (2026-12-18) la 4G et la 5G (2026-12-19), pas encore depuis les suivantes : « sans retour ».
-            Assert.Equal(target.Generation is 3 or 4 or 5, GenerationTransfer.CanTransfer(target, source));
+            // Le retour existe depuis la 3G (2026-12-18), la 4G et la 5G (2026-12-19), la 6G et la 7G (2026-12-20), pas encore depuis les suivantes : « sans retour ».
+            Assert.Equal(target.Generation is >= 3 and <= 7, GenerationTransfer.CanTransfer(target, source));
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // ni Pokémon Box,
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni Colosseum, ni XD
@@ -319,7 +319,7 @@ public sealed class Gen1TransferTests
     }
 
     [Fact]
-    public void RealSave_EveryPokemon_IntoLetsGo_KeepsTheMovesLearnedThere()
+    public void RealSave_EveryPokemon_IntoLetsGo_KeepsEveryMove()
     {
         // Comme depuis la 2G : toutes les espèces de la 1G existent dans Let's Go ; elles gardent les attaques que l'espèce y
         // apprend, sans objet, IV d'après les DV.
@@ -337,19 +337,14 @@ public sealed class Gen1TransferTests
 
         var arrived = session.Target!.Transfers.Select(t => Arrived(session, t)).ToList();
         Assert.Equal(moving.Count, arrived.Count);
-        var forgotten = 0;
         for (var i = 0; i < moving.Count; i++)
         {
             var (from, to) = (moving[i], Assert.IsType<PB7>(arrived[i]));
             Assert.Equal((from.Species, from.EXP, (int)(from.EXP % 25)), (to.Species, to.EXP, (int)to.Nature));
             Assert.Equal(from.IV_ATK * 2 + 1, to.IV_ATK);
             Assert.Equal(0, to.HeldItem);
-            Assert.NotEqual(0, to.Move1);
-            if (to.Moves.Any(m => m != 0 && !from.Moves.Contains(m)))
-                continue; // aucune attaque d'origine apprise dans Let's Go : les dernières apprises par niveau
-            forgotten += from.Moves.Count(m => m != 0) - to.Moves.Count(m => m != 0);
+            Assert.Equal(from.Moves.Where(m => m != 0), to.Moves.Where(m => m != 0)); // Let's Go a toutes les attaques de la 1G
         }
-        Assert.True(forgotten > 0); // des attaques que l'espèce n'apprend pas dans Let's Go sont oubliées
     }
 
     // ---------- 8e et 9e générations ----------

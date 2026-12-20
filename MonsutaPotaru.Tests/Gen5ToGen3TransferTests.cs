@@ -207,7 +207,7 @@ public sealed class Gen5ToGen3TransferTests
 
         Assert.Equal(5, up.Kept?.Generation);
         Assert.Equal((format, original.PID, Nature.Modest, BigPecks, original.Ball, GameVersion.B2), (back.Format, back.PID, back.Nature, back.Ability, back.Ball, back.Version));
-        Assert.DoesNotContain(5, await Generations(db));
+        Assert.Equal(format >= 6, (await Generations(db)).Contains(5)); // rendu ; en 6G et après, il en laisse un autre (2026-12-20 : éclat de N, rubans de concours)
     }
 
     [Fact]

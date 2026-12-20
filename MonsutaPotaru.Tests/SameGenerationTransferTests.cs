@@ -89,8 +89,8 @@ public sealed class SameGenerationTransferTests
     [Theory]
     [InlineData("Let's Go", "Ultra-Soleil", "Le transfert de Let's Go, Pikachu vers Ultra-Soleil n'est pas encore possible.")]
     [InlineData("Écarlate", "Diamant Étincelant", "Le transfert d'Écarlate vers Diamant Étincelant n'est pas encore possible.")]
-    [InlineData("Y", "perle.sav", "Le transfert d'Y vers Perle n'est pas encore possible.")] // reconnue d'après ses Pokémon
-    [InlineData("Y", "Noire", "Le transfert d'Y vers Noire n'est pas encore possible.")]
+    [InlineData("Épée", "perle.sav", "Le transfert d'Épée vers Perle n'est pas encore possible.")] // reconnue d'après ses Pokémon
+    [InlineData("Épée", "Noire", "Le transfert d'Épée vers Noire n'est pas encore possible.")]
     public void OlderGenerationOrLetsGoInto7G_Refused(string from, string to, string message)
     {
         var session = new SaveSession();
@@ -154,14 +154,14 @@ public sealed class SameGenerationTransferTests
     }
 
     [Fact]
-    public void Transfer_SameFormat_RemovesIllegalMoves()
+    public void Transfer_SameFormat_KeepsMovesOfTheGame_EvenIfTheSpeciesCannotLearnThem()
     {
         var session = OpenPair(SwitchSaves.Black(), SwitchSaves.Black2(), PatratWithIllegalMove());
 
         Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
 
         var transfer = Assert.Single(session.Target!.Transfers);
-        Assert.Equal([Tackle], Moves(session.Target.GetSlot(transfer.Box, transfer.Slot)!));
+        Assert.Equal([Tackle, HydroPump], Moves(session.Target.GetSlot(transfer.Box, transfer.Slot)!)); // choix de l'utilisateur, 2026-12-20
     }
 
     private const ushort Groudon = 383, PrecipiceBlades = 619;
@@ -205,7 +205,7 @@ public sealed class SameGenerationTransferTests
     }
 
     [Fact]
-    public void Transfer_EveryRealPokemon_OmegaRubyIntoY_OnlyCosplayPikachuGreyed()
+    public void Transfer_EveryRealPokemon_OmegaRubyIntoY()
     {
         var source = SwitchSaves.OmegaRuby();
         var y = SwitchSaves.Y();
@@ -216,13 +216,10 @@ public sealed class SameGenerationTransferTests
         {
             if (session.GetSlot(box, slot) is not { Species: not 0 } pk)
                 continue;
-            if (pk is { Species: Pikachu, Form: not 0 })
-            {
-                Assert.NotNull(session.TransferProblem(box, slot)); // Pikachu Cosplay : formes absentes de X / Y
-                continue;
-            }
             Assert.Null(session.TransferProblem(box, slot));
             Assert.True(session.TryTransfer(box, slot, -1, -1, out var error), error);
+            var transfer = session.Target!.Transfers[^1];
+            Assert.Equal(pk.Species == Pikachu ? 0 : pk.Form, session.Target.GetSlot(transfer.Box, transfer.Slot)!.Form); // Pikachu Cosplay : forme absente de X / Y
             passed++;
         }
 

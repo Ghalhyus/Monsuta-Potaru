@@ -31,6 +31,11 @@ Pour les sacs, objets et CT : `inventaire.md`.
   PK9, vérifié le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture d'une
   sauvegarde d'Émeraude ; seuls CK3 et XK3 y vont ; test `Gen2TransferTests.NewerPokemon_TowardGen3_AreRefusedWithoutHanging`).
   PK4 → PK3 est fait par le site (`Gen4Transfer`, 2026-12-19), comme PK5 → PK4 (`Gen5Transfer`) et PK5 → PK3 (les deux à la suite).
+  PK6 → PK5 : `NoTransferRoute`, fait par le site (`Gen6Transfer`, 2026-12-20), comme PK6 → PK4 (puis `Gen5Transfer`) et PK6 → PK3 (puis `Gen4Transfer`). PK5 → PK6 met la constante de chiffrement au PID
+  d'origine, inverse le bit 31 du PID si l'écart avec le dresseur va de 8 à 15, remplace les rubans de concours et de combat par
+  leur nombre (`RibbonCountMemoryContest`, sans poser `HasContestMemoryRibbon`), perd `NSparkle`, et donne Tête de Roc aux
+  Bargantua bleus qui ont Téméraire dans Noire / Blanche (légal en 5G). Noms : PK5 10 et 7 lettres, PK6 12 et 12, coupés sans
+  erreur à l'écriture. EV : 252 au plus dès la 6G (`MaxEV`), 255 avant, non vérifié à l'écriture.
   `PK4.Nature` se lit dans le PID : l'écrire ne change rien, sans erreur. `PK4.Ball` ne garde une Ball d'HeartGold / SoulSilver que
   si `Version` (posée avant) est l'un des deux.
   Un PK3 a ses pièges : `Language` se pose **avant** les noms (il décide de leur alphabet), `IsNicknamed` se lit sur le nom,
@@ -54,9 +59,9 @@ Pour les sacs, objets et CT : `inventaire.md`.
   pose le traceur et remet l'objet (voir `collection.md`, « Transfert entre générations ») ; de même pour 7G → 8G
   et 7G → 9G (PK7 / PB7 → PK8, PB8, PA8, PK9, depuis le 2026-12-06). Ses **attaques** ne suivent pas de règle régulière : parfois seules les
   interdites partent (Rongourmand), parfois tout le jeu est remplacé par les dernières attaques apprises par niveau, même
-  valides (Pikachu d'Épée perdait Vive-Attaque). `GenerationTransfer.KeepValidMoves` refait le tri : la validité de
-  chaque attaque se lit dans `new LegalityAnalysis(pk).Info.Moves[i].Valid`, sur le Pokémon converti avec ses attaques
-  d'origine.
+  valides (Pikachu d'Épée perdait Vive-Attaque). `GenerationTransfer.KeepMoves` remet toutes celles qui existent dans le
+  jeu (2026-12-20). La validité d'une attaque pour PKHeX se lit dans `new LegalityAnalysis(pk).Info.Moves[i].Valid`, pas dans
+  `Results`. Attaques de Let's Go : `MoveInfo7b.IsAllowedMoveGG`, interne ; `MoveInfo.IsDummiedMove` n'en dit rien pour un PB7.
 - **Analyse de légalité par catégorie** (contrôle des envois, `SaveScreening`, vérifié le 2026-12-18 sur 26.10.18) :
   `LegalityAnalysis(pk).Results` (`Identifier`, `Valid`, `Result`) ; les capacités dans `Info.Moves[i].Valid`. Une
   console d'une autre région donne `Geography:GeoHardwareInvalid`, un nom d'espèce d'une autre langue
@@ -80,7 +85,7 @@ Pour les sacs, objets et CT : `inventaire.md`.
 - **6G → 7G** (2026-12-07) : PK6 → PK7 garde l'objet et les attaques, et le Pokémon reste légal sans traceur (Pokémon
   Bank n'en met pas : PK7 n'est pas `IHomeTrack`). Un **Pikachu Cosplay** (formes 1 à 6 de Rubis Oméga / Saphir Alpha)
   fait répondre `IncompatibleForm` (en 7G, ces numéros sont les Pikachu à casquette) : `SaveSession.ConversionRefusal`
-  le dit en français. **PK6 → PB7** (Let's Go, choix de l'utilisateur, aucun vrai jeu) : la conversion laisse le Pokémon
+  le disait en français ; depuis le 2026-12-20, le site le convertit sans son costume (`Gen6Transfer.WithoutCostume`). **PK6 → PB7** (Let's Go, choix de l'utilisateur, aucun vrai jeu) : la conversion laisse le Pokémon
   **sans aucune attaque**, et l'analyse de légalité rejette tout (Ball, Evolution), attaques comprises ; les attaques
   gardées se lisent donc dans `GameData.GetLearnSource(version).GetAllMoves` (ce que l'espèce apprend dans le jeu, sans
   regarder son origine), et s'il n'en reste aucune, `SetEncounterMoves` donne les dernières apprises par niveau. Let's Go
@@ -106,5 +111,5 @@ Pour les sacs, objets et CT : `inventaire.md`.
 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
 
-- Sur Noir 2 / Blanc 2, PKHeX accepte les Pokémon de génération 5 ou antérieure ; un Pokémon de génération 6+
-  déposé depuis un autre jeu restera dans le stockage interne.
+- Sur Noir 2 / Blanc 2, PKHeX accepte les Pokémon de génération 5 ou antérieure ; un Pokémon de génération 6
+  passe par la conversion du site (`Gen6Transfer`) ; de génération 7+, il restera dans le stockage interne.

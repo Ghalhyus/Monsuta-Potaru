@@ -1,3 +1,4 @@
+using PKHeX.Core;
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -222,59 +223,147 @@ public sealed class TransferPlacesPageTests : PageTestContext
         Assert.EndsWith($"gauche={saveId}&droite=groupe-{team}", Navigation.Uri);
     }
 
-    [Fact]
-    public async Task Swap_TwoSaves_OnlyWhenTheWayBackExists()
+    // ---------- Deux sauvegardes : les deux sens, un seul à la fois ----------
+
+    /// <summary>Les cases de la sauvegarde d'arrivée sont-elles dans cette colonne ?</summary>
+    private static bool ArrivesIn(IRenderedComponent<Bank> cut, int side) => cut.FindAll($"[data-side='{side}'] .transfer-target-grid").Count == 1;
+
+    /// <summary>La ligne de cette place dans la liste de la colonne : « Épée — Ghal » et « epee.sav (5G → 8G) ».</summary>
+    private static async Task<string> OptionText(IRenderedComponent<Bank> cut, int side, string place)
     {
-        Assert.True((await StoredSaves.AddAsync("sacha", "noir.sav", SwitchSaves.Black().Write().ToArray())).Ok);
-        Assert.True((await StoredSaves.AddAsync("sacha", "n2.sav", SwitchSaves.Black2().Write().ToArray())).Ok);
-        Assert.True((await StoredSaves.AddAsync("sacha", "y.sav", SwitchSaves.Y().Write().ToArray())).Ok);
-        int black = Db.StoredSaveId("sacha", "noir.sav"), black2 = Db.StoredSaveId("sacha", "n2.sav"), y = Db.StoredSaveId("sacha", "y.sav");
-        Navigation.NavigateTo($"transfert?sauvegarde={black}&cible={black2}"); // ancienne adresse
-        var cut = Render<Bank>();
-        cut.WaitForText("Sauvegarde cible : Noire 2");
-
-        await SwapButton(cut).ClickAsync(new());
-        cut.WaitForAssertion(() => Assert.Equal((black2, black), (Session.StoredSaveId, Session.Target?.StoredSaveId)));
-        cut.WaitForText("Sauvegarde cible : Noire —");
-        Assert.EndsWith($"transfert?gauche={black2}&droite={black}", Navigation.Uri);
-
-        // Noire 2 → Y existe, Y → Noire 2 non.
-        await Choose(cut, 1, $"{y}");
-        cut.WaitForText("Sauvegarde cible : Y");
-        Assert.True(SwapButton(cut).HasAttribute("disabled"));
-        Assert.Contains("ne peuvent pas aller dans « Noire 2", SwapButton(cut).GetAttribute("title"));
-
-        // Une autre sauvegarde à gauche, qui ne mène pas à celle de droite : elle s'ouvre, « Stockage interne » en face.
-        await Choose(cut, 1, $"{black}");
-        cut.WaitForText("Sauvegarde cible : Noire");
-        Assert.DoesNotContain($"{black2}", await Options(cut, 1)); // la sauvegarde ouverte n'est pas sa propre cible
-        await Choose(cut, 0, $"{y}");
-        cut.WaitForText("L'autre colonne montre « Stockage interne ».");
-        Assert.Equal((TransferPlace.OfSave(y), TransferPlace.DefaultGroup), Session.Places);
-        Assert.Contains("n'est pas encore possible", cut.Find(".alert-warning li").TextContent);
+        await cut.Find(Field(side)).FocusInAsync(new());
+        var text = cut.Find($".save-combobox-list [data-place='{place}']").TextContent;
+        await cut.Find($"[data-side='{side}'] .save-combobox").FocusOutAsync(new());
+        return text;
     }
 
     [Fact]
-    public async Task Swap_RealBlueAndRed_BothWays_AndBlueIsOfferedAsATarget()
+    public async Task TwoSaves_EitherWay_OneDirectionAtATime()
     {
-        // Bleu occidental : PKHeX le connaît sous la version « GN », qu'il nomme autrement que le site.
+        // Choix de l'utilisateur (2026-12-20) : entre deux sauvegardes, on glisse dans un sens ou dans l'autre, comme avec un groupe,
+        // mais un seul sens jusqu'à la validation. Vraies sauvegardes de Bleu et de Rouge, qui échangent dans les deux sens.
         var blue = await StoreReal("sacha", "bleu.sav");
         var red = await StoreReal("sacha", "rouge.sav");
-        var silver = await StoreReal("sacha", "argent.sav");
         Navigation.NavigateTo($"transfert?gauche={blue}&droite={red}");
         var cut = Render<Bank>();
-        cut.WaitForText("Sauvegarde cible : Rouge");
-        Assert.False(SwapButton(cut).HasAttribute("disabled"), SwapButton(cut).GetAttribute("title"));
+        cut.WaitForText("Autre sauvegarde : Rouge");
+        Assert.DoesNotContain("Ma sauvegarde", cut.Markup);
+        Assert.DoesNotContain("Sauvegarde cible", cut.Markup);
+        Assert.StartsWith("Bleu — ", cut.Find("[data-side='0'] .block-title").TextContent.Trim());
+        Assert.StartsWith("Rouge — ", cut.Find("[data-side='1'] .block-title").TextContent.Trim());
+        Assert.True(ArrivesIn(cut, 1));
 
-        await SwapButton(cut).ClickAsync(new());
-        cut.WaitForText("Sauvegarde cible : Bleu");
+        // Un transfert de gauche à droite : l'autre sens est refusé, en cliquant comme en glissant.
+        await Slots(cut, 0)[0].DragStartAsync(new());
+        await cut.Find("[data-side='1'] .transfer-target-grid").DropAsync(new());
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        var occupied = Slots(cut, 1).First(s => s.GetAttribute("title")!.Length > 0 && !s.ClassList.Contains("pending"));
+        await occupied.ClickAsync(new());
+        cut.WaitForText("Un seul sens à la fois : valide ou annule d'abord les modifications en attente.");
+        await Slots(cut, 1)[0].DragStartAsync(new());
+        await cut.Find("[data-side='0']").DropAsync(new());
+        Assert.Equal((blue, red), (Session.StoredSaveId, Session.Target?.StoredSaveId));
+        Assert.Single(cut.FindAll(".pending-item .slot"));
+
+        // Tout annulé : un clic sur un Pokémon de Rouge change de sens, et le sélectionne.
+        await cut.Click("Tout annuler");
+        await Slots(cut, 1)[0].ClickAsync(new());
+        cut.WaitForText("Les Pokémon vont maintenant de « Rouge — ");
         Assert.Equal((red, blue), (Session.StoredSaveId, Session.Target?.StoredSaveId));
-        Assert.False(SwapButton(cut).HasAttribute("disabled"), SwapButton(cut).GetAttribute("title"));
-        Assert.Contains($"{blue}", await Options(cut, 1));
+        Assert.True(ArrivesIn(cut, 0));
+        Assert.Contains("⇄ Transférer (1)", cut.Markup);
+        Assert.EndsWith($"gauche={blue}&droite={red}", Navigation.Uri); // les colonnes n'ont pas bougé
+        Assert.StartsWith("Bleu — ", cut.Find("[data-side='0'] .block-title").TextContent.Trim());
+        Assert.Contains($"{blue}", await Options(cut, 0)); // Bleu est proposé comme cible de Rouge
 
-        await Choose(cut, 0, $"{silver}");
-        cut.WaitForText("Sauvegarde ouverte : Argent");
-        Assert.Contains($"{blue}", await Options(cut, 1));
+        await cut.Click("⇄ Transférer (1)");
+        cut.WaitForText("Transfert ajouté aux modifications en attente");
+        await cut.Click("Valider");
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(blue), out var written));
+        var before = SwitchSaves.Old("bleu.sav");
+        Assert.Equal(before.BoxData.Count(p => p.Species != 0) + 1, written!.BoxData.Count(p => p.Species != 0));
+
+        // « Inverser » : le sens suit les colonnes, rien n'est rouvert.
+        await SwapButton(cut).ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.True(ArrivesIn(cut, 1)));
+        Assert.Equal((red, blue), (Session.StoredSaveId, Session.Target?.StoredSaveId));
+        Assert.EndsWith($"gauche={red}&droite={blue}", Navigation.Uri);
+    }
+
+    [Fact]
+    public async Task TwoSaves_DraggingFromTheOtherSave_ChangesDirection()
+    {
+        var blackSave = SwitchSaves.Black();
+        blackSave.SetBoxSlotAtIndex(SwitchSaves.Legal(blackSave, 504), 0, 0); // Ratentif
+        Assert.True((await StoredSaves.AddAsync("sacha", "noir.sav", blackSave.Write().ToArray())).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "n2.sav", SwitchSaves.Black2().Write().ToArray())).Ok);
+        int black = Db.StoredSaveId("sacha", "noir.sav"), black2 = Db.StoredSaveId("sacha", "n2.sav");
+        Navigation.NavigateTo($"transfert?sauvegarde={black2}&cible={black}"); // ancienne adresse
+        var cut = Render<Bank>();
+        cut.WaitForText("Autre sauvegarde : Noire");
+
+        // Ratentif de Noire glissé dans une case vide de Noire 2.
+        await cut.Find("[data-side='0'] .box-nav select").ChangeAsync(new() { Value = "20" }); // la vraie Noire 2 a ses premières boîtes pleines
+        var empty = Slots(cut, 0).ToList().FindIndex(s => s.GetAttribute("title")!.Length == 0);
+        await Slots(cut, 1)[0].DragStartAsync(new());
+        await Slots(cut, 0)[empty].DropAsync(new());
+        cut.WaitForText("Transfert ajouté aux modifications en attente (");
+        Assert.Equal((black, black2), (Session.StoredSaveId, Session.Target?.StoredSaveId));
+        Assert.True(ArrivesIn(cut, 0));
+        Assert.Contains($"case {empty + 1})", cut.Find(".pending-item .slot").GetAttribute("title"));
+        Assert.Contains("pending", Slots(cut, 0)[empty].ClassList);
+    }
+
+    [Fact]
+    public async Task TwoSaves_TheOtherSave_GreysWhatCannotComeBack()
+    {
+        // Demande de l'utilisateur (2026-12-20) : dans la sauvegarde d'arrivée aussi, les Pokémon qui ne peuvent pas faire le
+        // trajet inverse sont grisés. Vraies sauvegardes : de Bleu (1G) vers Y (6G) ; une espèce d'après Mew ne va pas en 1G.
+        var blue = await StoreReal("sacha", "bleu.sav");
+        var y = await StoreReal("sacha", "y.sav");
+        Navigation.NavigateTo($"transfert?gauche={blue}&droite={y}");
+        var cut = Render<Bank>();
+        cut.WaitForText("Autre sauvegarde : Y");
+        var slots = Slots(cut, 1).Where(s => s.GetAttribute("title")!.Length > 0).ToList();
+        var refused = slots.Where(s => s.ClassList.Contains("locked")).ToList();
+        Assert.NotEmpty(refused);
+        Assert.Contains(slots, s => !s.ClassList.Contains("locked")); // ceux de la 1G peuvent venir
+        Assert.All(refused, s => Assert.EndsWith(" — ne peut pas aller dans l'autre sauvegarde", s.GetAttribute("title")));
+
+        // Un clic donne la raison, sans changer de sens ; il ne se glisse pas.
+        await refused[0].ClickAsync(new());
+        cut.WaitForText("Ce Pokémon n'existe pas dans cette génération (espèce n°");
+        Assert.Equal((blue, y), (Session.StoredSaveId, Session.Target?.StoredSaveId));
+        Assert.Equal("false", refused[0].GetAttribute("draggable"));
+    }
+
+    [Fact]
+    public async Task TwoSaves_OnlyOneWay_StartsFromTheOneThatCanSend()
+    {
+        // Noire 2 → Épée existe, Épée → Noire 2 non : Épée à gauche, les Pokémon partent quand même de Noire 2.
+        var swordSave = SwitchSaves.Sword();
+        swordSave.SetBoxSlotAtIndex(SwitchSaves.Legal(swordSave, 25), 0, 0);
+        Assert.True((await StoredSaves.AddAsync("sacha", "epee.sav", SwitchSaves.File(swordSave))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "n2.sav", SwitchSaves.Black2().Write().ToArray())).Ok);
+        int black2 = Db.StoredSaveId("sacha", "n2.sav"), sword = Db.StoredSaveId("sacha", "epee.sav");
+        Navigation.NavigateTo($"transfert?gauche={sword}");
+        var cut = Render<Bank>();
+        cut.WaitForText("Sauvegarde ouverte : Épée");
+        Assert.Contains("n2.sav (5G → 8G)", await OptionText(cut, 1, $"{black2}")); // proposée : ses Pokémon peuvent venir
+
+        await Choose(cut, 1, $"{black2}");
+        cut.WaitForText("Autre sauvegarde : Épée");
+        Assert.Equal((black2, sword), (Session.StoredSaveId, Session.Target?.StoredSaveId));
+        Assert.True(ArrivesIn(cut, 0));
+        Assert.False(SwapButton(cut).HasAttribute("disabled")); // « Inverser » ne change que les colonnes
+
+        Assert.Contains("locked", Slots(cut, 0)[0].ClassList); // aucun ne peut aller dans Noire 2
+        await Slots(cut, 0)[0].ClickAsync(new());
+        cut.WaitForText("Les Pokémon de « Épée — ");
+        Assert.Contains("ne peuvent pas aller dans « Noire 2 — ", cut.Find(".alert-danger").TextContent);
+        Assert.Equal((black2, sword), (Session.StoredSaveId, Session.Target?.StoredSaveId));
     }
 
     // ---------- Adresses ----------

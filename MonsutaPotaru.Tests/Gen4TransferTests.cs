@@ -12,7 +12,7 @@ namespace MonsutaPotaru.Tests;
 /// gardées</b> (le vrai jeu refuse un Pokémon qui en connaît ; PKHeX le juge légal en 5G et en 6G, mais sa conversion vers
 /// la 6G les retire). Œufs et Pichu Troizépi refusés, comme dans le vrai jeu ; pas de traceur HOME. Vers Let's Go (choix
 /// de l'utilisateur, aucun vrai jeu ne le fait, comme depuis la 5G et la 6G) : seules ses espèces, illégales à l'arrivée,
-/// objet rendu au sac, attaques que l'espèce apprend dans Let's Go.
+/// objet rendu au sac, attaques qui existent dans Let's Go.
 /// Vraies sauvegardes de l'utilisateur : <c>perle.sav</c>, <c>heartgold.sav</c>, <c>soulsilver.sav</c> (sources),
 /// <c>noir.sav</c>, <c>noire-2.sav</c>, <c>y.sav</c>, <c>rubis-omega.sav</c>, <c>ultra-soleil.sav</c> (cibles) ; Let's Go,
 /// 8e génération, Écarlate et Platine fabriquées
@@ -24,7 +24,7 @@ public sealed class Gen4TransferTests
     private const ushort Tackle = 33;
     private const int Leftovers = 234, Tm01 = 328, ExpShare = 216, GrowthMulch = 95, OddKeystone = 111;
 
-    private const ushort RockClimb = 431, Spinda = 327;
+    private const ushort Spinda = 327;
 
     /// <summary>Les CS de la 4e génération : Coupe, Vol, Surf, Force, Anti-Brume, Éclate-Roc, Cascade, Escalade, Siphon.</summary>
     private static readonly ushort[] HiddenMoves = [15, 19, 57, 70, 432, 249, 127, 431, 250];
@@ -49,6 +49,31 @@ public sealed class Gen4TransferTests
     };
 
     private static ushort[] Moves(PKM pk) => [.. new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 }.Where(m => m != 0)];
+
+    /// <summary>
+    /// Les attaques que PKHeX reproche au Pokémon : gardées au transfert parce qu'elles existent dans le jeu, même si
+    /// l'espèce ne les y apprend pas (choix de l'utilisateur, 2026-12-20).
+    /// </summary>
+    private static ushort[] RejectedMoves(PKM pk)
+    {
+        var checks = new LegalityAnalysis(pk).Info.Moves;
+        ushort[] moves = [pk.Move1, pk.Move2, pk.Move3, pk.Move4];
+        return [.. moves.Where((move, i) => move != 0 && !checks[i].Valid)];
+    }
+
+    /// <summary>
+    /// Arrivé légal, sauf les attaques qu'il connaissait déjà et que son espèce n'apprend pas dans ce jeu : PKHeX ne
+    /// retrouve alors plus sa rencontre (Roulade du Ronflex de heartgold.sav, vers Écarlate : rencontre, PID et Ball
+    /// reprochés) ; sans elles, rien d'autre ne doit lui être reproché.
+    /// </summary>
+    private static void AssertLegalExceptKeptMoves(PKM original, PKM arrived)
+    {
+        var rejected = RejectedMoves(arrived);
+        Assert.All(rejected, move => Assert.Contains(move, Moves(original)));
+        var withoutThem = arrived.Clone();
+        withoutThem.SetMoves([.. Moves(arrived).Except(rejected)]);
+        Assert.Empty(SwitchSaves.Illegalities(withoutThem));
+    }
 
     /// <summary>Keunotor légal de HeartGold, avec Charge, tenant <paramref name="item"/>.</summary>
     private static PKM HoldingBidoof(SaveFile sav, int item)
@@ -98,7 +123,9 @@ public sealed class Gen4TransferTests
         Assert.True(GenerationTransfer.CanTransfer(SwitchSaves.Black(), Game(game))); // 5G → 4G existe (2026-12-19)
         Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.Black2()));
         Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Y()));
-        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Y(), Game(game)));
+        Assert.True(GenerationTransfer.CanTransfer(SwitchSaves.Y(), Game(game))); // 6G → 4G existe (2026-12-20)
+        Assert.True(GenerationTransfer.CanTransfer(SwitchSaves.UltraSun(), Game(game))); // 7G → 4G existe (2026-12-20)
+        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Sword(), Game(game)));
         Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.OmegaRuby()));
         Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.UltraSun()));
         Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.UltraSun()));
@@ -154,8 +181,8 @@ public sealed class Gen4TransferTests
             Assert.Equal(original.Species, arrived.Species);
             Assert.Equal(original.PID, arrived.PID);
             Assert.Equal(original.HeldItem, arrived.HeldItem + transfer.ReturnedItem);
-            // CS comprises (choix de l'utilisateur), sauf Escalade, interdite après la 4G d'après PKHeX (Typhlosion de heartgold.sav)
-            Assert.Equal(Moves(original).Where(m => m != RockClimb), Moves(arrived));
+            // CS comprises (choix de l'utilisateur), Escalade aussi (Typhlosion de heartgold.sav) : elle existe dans ces jeux.
+            Assert.Equal(Moves(original), Moves(arrived));
             Assert.Empty(SwitchSaves.Illegalities(arrived));
         }
     }
@@ -276,7 +303,7 @@ public sealed class Gen4TransferTests
     // ---------- Vers Let's Go (aucun vrai jeu ne le fait) ----------
 
     [Fact]
-    public void Transfer_FromHeartGoldIntoLetsGo_OnlyLetsGoSpecies_ItemBackToBag_LearnableMoves()
+    public void Transfer_FromHeartGoldIntoLetsGo_OnlyLetsGoSpecies_ItemBackToBag()
     {
         var source = Game("HeartGold");
         var expected = source.BoxData.Count(p => p.Species != 0 && !p.IsEgg && PersonalTable.GG.IsPresentInGame(p.Species, p.Form));
@@ -414,7 +441,7 @@ public sealed class Gen4TransferTests
             // L'objet tenu suit le Pokémon si le jeu le connaît, sinon il retourne au sac (Légendes Arceus n'en a pas).
             Assert.Equal(transfer.Original.HeldItem, arrived.HeldItem + transfer.ReturnedItem);
             Assert.NotEmpty(Moves(arrived));
-            Assert.Empty(SwitchSaves.Illegalities(arrived));
+            AssertLegalExceptKeptMoves(transfer.Original, arrived);
         }
     }
 

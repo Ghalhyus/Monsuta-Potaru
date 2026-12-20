@@ -2,7 +2,7 @@ namespace MonsutaPotaru.Data;
 
 /// <summary>
 /// Souvenir d'un Pokémon tel qu'il était dans un format qu'il a quitté, pour le lui rendre quand il y revient (choix de
-/// l'utilisateur, 2026-12-19) : le Pokémon de la 4G ou de la 5G descendu, et celui de la 3G ou de la 4G monté plus loin. Une seule
+/// l'utilisateur, 2026-12-19) : le Pokémon de la 4G à la 7G descendu, et celui de la 3G à la 6G monté plus loin. Une seule
 /// table pour la 4G et les générations suivantes ; la 1G et la 2G ont les leurs (<see cref="Gen2Memory"/>,
 /// <see cref="Gen3Memory"/>). Une ligne par empreinte (<see cref="Services.PokemonFingerprint"/>) et par génération
 /// retenue, pour tout le serveur. Voir <see cref="Services.TransferMemories"/>.
@@ -12,7 +12,7 @@ public class TransferMemory
     /// <summary>Empreinte du Pokémon là où il est arrivé.</summary>
     public string Fingerprint { get; set; } = "";
 
-    /// <summary>Génération du Pokémon retenu : 3 (monté de la 3G), 4 (descendu de la 4G, ou monté de la 4G en 5G et après) ou 5 (descendu de la 5G).</summary>
+    /// <summary>Génération du Pokémon retenu : 3 (monté de la 3G), 4 (descendu de la 4G, ou monté de la 4G en 5G et après), 5 et 6 (de même pour la 5G et la 6G), 7 (descendu de Soleil à Ultra-Lune) ou 70 (descendu de Let's Go : <see cref="Services.TransferMemories.LetsGo"/>).</summary>
     public int Generation { get; set; }
 
     /// <summary>Le Pokémon retenu, au format de cette génération (octets des boîtes, non chiffrés).</summary>

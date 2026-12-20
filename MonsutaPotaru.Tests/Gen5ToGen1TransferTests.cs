@@ -107,7 +107,7 @@ public sealed class Gen5ToGen1TransferTests : PageTestContext
         Assert.Equal((5, 5), (up.Kept?.Generation, up.Home));
         Assert.Equal((format, original.PID, Nature.Modest, BigPecks, original.Ball, GameVersion.B2), (back.Format, back.PID, back.Nature, back.Ability, back.Ball, back.Version));
         Assert.Equal((original.IV_ATK, original.EV_ATK), (back.IV_ATK, back.EV_ATK)); // pas ceux des DV
-        Assert.DoesNotContain(5, await Generations(db));
+        Assert.Equal(format >= 6, (await Generations(db)).Contains(5)); // rendu ; en 6G et après, il en laisse un autre (2026-12-20 : éclat de N, rubans de concours)
         Assert.Equal(0, await Gen4ToGen2TransferTests.Gen3Count(db));
         if (back is PK5) // Poké Transporter, vers la 6G, remet le bonheur à la valeur de base
             Assert.Equal((180, 1, 2), (back.OriginalTrainerFriendship, back.PokerusStrain, back.PokerusDays));

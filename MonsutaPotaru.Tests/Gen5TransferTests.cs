@@ -8,7 +8,7 @@ namespace MonsutaPotaru.Tests;
 /// la 7e (Soleil / Lune / Ultra), comme par Poké Transporter et Pokémon Bank : pas de traceur HOME, attaques gardées, et
 /// <b>objet tenu gardé</b> (choix de l'utilisateur, le vrai Poké Transporter le renvoie au sac ; la conversion de PKHeX le
 /// retire toujours). Vers Let's Go (choix de l'utilisateur, aucun vrai jeu ne le fait) : seules les espèces de Let's Go,
-/// illégales à l'arrivée, objet rendu au sac, attaques que l'espèce apprend dans Let's Go. Vers la 8e (Épée, Diamant
+/// illégales à l'arrivée, objet rendu au sac, attaques qui existent dans Let's Go. Vers la 8e (Épée, Diamant
 /// Étincelant, Légendes Arceus) et Écarlate / Violet, comme par Pokémon Bank puis HOME : traceur HOME, objet gardé ou rendu
 /// au sac, attaques interdites retirées, espèces absentes grisées.
 /// Vraies sauvegardes de l'utilisateur : <c>noir.sav</c>, <c>noire-2.sav</c> (sources, Pokémon tous légaux), <c>y.sav</c>,
@@ -213,7 +213,7 @@ public sealed class Gen5TransferTests
         [.. sav.BoxData.Where(p => p.Species != 0 && PersonalTable.GG.IsPresentInGame(p.Species, p.Form))];
 
     [Fact]
-    public void Transfer_FromBlack2IntoLetsGo_OnlyLetsGoSpecies_ItemBackToBag_LearnableMoves()
+    public void Transfer_FromBlack2IntoLetsGo_OnlyLetsGoSpecies_ItemBackToBag()
     {
         var source = SwitchSaves.Black2();
         var session = OpenPair(source, SwitchSaves.LetsGo());

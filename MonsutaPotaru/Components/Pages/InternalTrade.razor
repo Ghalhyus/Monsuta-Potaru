@@ -176,6 +176,10 @@ else
                     {
                         <p class="text-muted small">Vérification…</p>
                     }
+                    @if (preview?.PpUps is { } ppUps)
+                    {
+                        <p class="small pp-ups-return">@ppUps</p>
+                    }
                     <div class="alert alert-warning small mb-0">
                         Seule la copie du serveur est modifiée : <strong>tes jeux n'ont pas encore cet échange.</strong> Après
                         l'échange, télécharge les deux sauvegardes depuis « Mes sauvegardes » et remplace celles de tes jeux. Leur

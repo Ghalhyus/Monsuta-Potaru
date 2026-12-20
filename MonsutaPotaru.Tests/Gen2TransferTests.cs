@@ -131,11 +131,11 @@ public sealed class Gen2TransferTests
     public async Task NewerPokemon_TowardGen3_AreRefusedWithoutHanging()
     {
         // PKHeX (26.10.18) ne rend jamais la main non plus pour un Pokémon de la 4e à la 9e génération vers le format de la
-        // 3e (ceux de la 4e et de la 5e sont convertis par le site seul, sans lui : Gen4ToGen3TransferTests, Gen5ToGen3TransferTests ; bug signalé le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture
+        // 3e (ceux de la 4e à la 7e sont convertis par le site seul, sans lui : Gen4ToGen3TransferTests à Gen7ToGen3TransferTests ; bug signalé le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture
         // d'une sauvegarde d'Émeraude) : refus sans passer par PKHeX, aucun transfert vers une génération plus ancienne
         // n'existant depuis ces formats.
         var target = FireRed();
-        PKM[] pokemon = [new PK6(), new PK7(), new PB7(), new PK8(), new PA8(), new PB8(), new PK9()];
+        PKM[] pokemon = [new PK8(), new PA8(), new PB8(), new PK9()];
         foreach (var pk in pokemon)
         {
             pk.Species = Pikachu;
@@ -198,8 +198,8 @@ public sealed class Gen2TransferTests
         {
             Assert.True(GenerationTransfer.CanTransfer(source, target));
             Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
-            // Le retour existe depuis la 3G (2026-12-18) la 4G et la 5G (2026-12-19), pas encore depuis les suivantes : « sans retour ».
-            Assert.Equal(target.Generation is 3 or 4 or 5, GenerationTransfer.CanTransfer(target, source));
+            // Le retour existe depuis la 3G (2026-12-18), la 4G et la 5G (2026-12-19), la 6G et la 7G (2026-12-20), pas encore depuis les suivantes : « sans retour ».
+            Assert.Equal(target.Generation is >= 3 and <= 7, GenerationTransfer.CanTransfer(target, source));
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV9ZA())); // Légendes Z-A, exclu comme depuis les autres générations
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // choix de l'utilisateur : ni Pokémon Box,

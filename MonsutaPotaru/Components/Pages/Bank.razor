@@ -251,37 +251,54 @@
         left == TransferPlace.DefaultGroup ? TransferPlace.None : TransferPlace.DefaultGroup;
 
     /// <summary>
-    /// Sauvegardes à ouvrir pour ces colonnes : celle de gauche, et celle de droite comme cible ; une seule sauvegarde est
-    /// toujours la sauvegarde ouverte, quel que soit son côté.
+    /// Sauvegardes à ouvrir pour ces colonnes : une seule est toujours la sauvegarde ouverte, quel que soit son côté. Deux : celle
+    /// d'où partent les Pokémon est la sauvegarde ouverte, l'autre la cible ; à droite si <paramref name="sourceOnRight"/>, sinon
+    /// comme elles le sont déjà, sinon à gauche, sauf si seul le sens inverse existe (choix de l'utilisateur, 2026-12-20 : le sens
+    /// se choisit en glissant, un seul à la fois).
     /// </summary>
-    private static (int? Source, int? Target) SavesOf(TransferPlace left, TransferPlace right) =>
-        left.SaveId is { } source ? (source, right.SaveId) : (right.SaveId, null);
+    private (int? Source, int? Target) SavesOf(TransferPlace left, TransferPlace right, bool? sourceOnRight = null)
+    {
+        if (left.SaveId is not { } l)
+            return (right.SaveId, null);
+        if (right.SaveId is not { } r)
+            return (l, null);
+        var onRight = sourceOnRight ?? (OpenSaves == (r, l) || (OpenSaves != (l, r) && !MayLead(l, r) && MayLead(r, l)));
+        return onRight ? (r, l) : (l, r);
+    }
+
+    /// <summary>Les Pokémon de cette sauvegarde stockée peuvent sans doute aller dans l'autre (<see cref="GenerationTransfer.MayLead"/>).</summary>
+    private bool MayLead(int from, int to) =>
+        saves.Find(s => s.Id == from) is { } a && saves.Find(s => s.Id == to) is { } b && GenerationTransfer.MayLead(a.GameName, b.GameName);
 
     private (int? Source, int? Target) OpenSaves => (Session.StoredSaveId, Session.Target?.StoredSaveId);
 
-    /// <summary>Colonne de la sauvegarde ouverte (-1 : deux groupes, ou rien).</summary>
+    /// <summary>Colonne de la sauvegarde ouverte, celle d'où partent les Pokémon (-1 : deux groupes, ou rien).</summary>
     private int SaveSide
     {
         get
         {
-            if (PlaceAt(0).SaveId is not null)
+            var (left, right) = (PlaceAt(0).SaveId, PlaceAt(1).SaveId);
+            if (left is not null && (right is null || left == Session.StoredSaveId))
                 return 0;
-            return PlaceAt(1).SaveId is not null ? 1 : -1;
+            return right is not null ? 1 : -1;
         }
     }
+
+    /// <summary>Colonne de la sauvegarde où arrivent les Pokémon (-1 : aucune).</summary>
+    private int TargetSide => Session.Target is null || SaveSide < 0 ? -1 : 1 - SaveSide;
 
     /// <summary>
     /// Montre ces deux places : ouvre ou referme les sauvegardes s'il le faut (les services vérifient qu'elles sont au
     /// joueur), puis lit les groupes. False, avec la raison affichée, si rien n'a changé.
     /// </summary>
-    private async Task<bool> Arrange(TransferPlace left, TransferPlace right, bool announce, bool reopen = false)
+    private async Task<bool> Arrange(TransferPlace left, TransferPlace right, bool announce, bool reopen = false, bool? sourceOnRight = null)
     {
         if (left == right && left != TransferPlace.None)
         {
             Show("Choisis deux groupes ou sauvegardes différents.", isError: true);
             return false;
         }
-        var wanted = SavesOf(left, right);
+        var wanted = SavesOf(left, right, sourceOnRight);
         if (reopen || wanted != OpenSaves)
         {
             if (Session.HasChanges)
@@ -291,8 +308,8 @@
             }
             if (!await OpenWanted(wanted, announce, reopen))
                 return false;
-            if (wanted.Target is not null && Session.Target is null)
-                right = TransferPlace.DefaultGroup; // cible refusée : la sauvegarde de gauche est ouverte quand même
+            if (wanted.Target is { } refused && Session.Target is null) // cible refusée : la sauvegarde ouverte reste, « Stockage interne » en face
+                (left, right) = left.SaveId == refused ? (TransferPlace.DefaultGroup, right) : (left, TransferPlace.DefaultGroup);
         }
         var before = Session.Places;
         Session.Places = (left, right);
@@ -329,7 +346,7 @@
             return sourceChanges;
         }
         if (announce)
-            Show($"{opened}Sauvegarde cible : {TargetLabel(Session.Target!)}. Glisse tes Pokémon vers ses boîtes pour les transférer.");
+            Show($"{opened}Autre sauvegarde : {TargetLabel(Session.Target!)}. Glisse des Pokémon d'une sauvegarde à l'autre, dans un sens à la fois.");
         return true;
     }
 
@@ -400,7 +417,9 @@
                 <Help>
                     <p>Choisis dans chaque colonne un de tes groupes ou une de tes sauvegardes.</p>
                     <p>Glisse un Pokémon, ou toute ta sélection, d'une colonne à l'autre.</p>
-                    <p>Entre deux sauvegardes, le transfert va de gauche à droite : « Inverser » échange les colonnes.</p>
+                    <p>Entre deux sauvegardes, glisse les Pokémon dans un sens ou dans l'autre.</p>
+                    <p>Un seul sens à la fois : valide ou annule avant de changer de sens.</p>
+                    <p>« Inverser » échange les deux colonnes.</p>
                     <p>Double-clique sur un Pokémon pour voir sa fiche.</p>
                     <p>Crée et renomme tes groupes dans <a href="groupes">Mes groupes</a>.</p>
                 </Help>
@@ -419,7 +438,7 @@
             return GroupName(place.Id);
         if (place == TransferPlace.None)
             return "Groupe ou sauvegarde";
-        return side == SaveSide ? "Ma sauvegarde" : "Sauvegarde cible";
+        return saves.Find(s => s.Id == place.SaveId)?.Label ?? "Sauvegarde";
     }
 
     private RenderFragment ColumnContent(int side) => __builder =>
@@ -433,10 +452,10 @@
             @OpenedSave()
             @SaveBoxes()
         }
-        else if (side == 1 && Session.Target is { } target)
+        else if (side == TargetSide && Session.Target is { } target)
         {
-            <TransferTargetBoxes @ref="targetBoxes" Target="target" DropActive="@(dragSource == DragSource.Save)"
-                                 OnDrop="DropOnTarget" OnShowCard="ShowCard" />
+            <TransferTargetBoxes @ref="targetBoxes" Target="target" DropActive="@(dragSource == DragSource.Save)" FirstBox="targetFirstBox" Problem="ReverseProblemAt"
+                                 OnDrop="DropOnTarget" OnShowCard="ShowCard" OnPick="PickInTarget" OnDragFrom="StartDragFromTarget" OnDragEnd="EndDrag" />
         }
     };
 
@@ -459,7 +478,7 @@
         </div>
 
         @* Lâcher entre deux cases : à partir de la première case libre de la boîte. *@
-        <div class="box-grid @(dragSource == DragSource.Bank ? "drop-active" : "")"
+        <div class="box-grid @(DropsOnSave ? "drop-active" : "")"
              @ondrop="() => DropOnSave(-1)">
             @for (int s = 0; s < Session.SlotCount(currentBox); s++)
             {
@@ -479,7 +498,7 @@
         var problem = TransferProblemAt((currentBox, slot));
         var selected = selectedSaveSlots.Contains((currentBox, slot));
         <PokemonSlot Sprite="@pk?.Sprite"
-                     Title="@((pk?.Label ?? "") + (problem is null ? "" : " — ne peut pas aller dans la sauvegarde cible"))"
+                     Title="@((pk?.Label ?? "") + (problem is null ? "" : " — ne peut pas aller dans l'autre sauvegarde"))"
                      Level="@(pk?.Level ?? 0)"
                      Shiny="@(pk?.Shiny ?? false)"
                      Locked="@(locked || problem is not null)"
@@ -490,13 +509,13 @@
                      Draggable="@(!busy && problem is null)"
                      DragCount="@(selected ? moveCount : 1)"
                      Dragging="@(dragSource == DragSource.Save && dragSaveSlots.Contains((currentBox, slot)))"
-                     DropTarget="@(dragSource == DragSource.Bank && !locked)"
+                     DropTarget="@(DropsOnSave && !locked)"
                      OnDragStart="() => StartDragFromSave(slot)"
                      OnDragEnd="EndDrag"
                      OnDrop="() => DropOnSave(slot)" />
     };
 
-    /// <summary>« Déposer (N) » vers le stockage interne, ou « Transférer (N) » vers la sauvegarde cible.</summary>
+    /// <summary>« Déposer (N) » vers le stockage interne, ou « Transférer (N) » vers l'autre sauvegarde.</summary>
     private RenderFragment MoveButton(List<(int Box, int Slot)> toMove) => __builder =>
     {
         if (Session.Target is { } target)
@@ -632,10 +651,16 @@
     {
         var choices = groups.Select(g => new TransferChoice(TransferPlace.OfGroup(g.Id), g.Name, g.CountLabel, g.Name));
         if (!Session.HasChanges || PlaceAt(side).SaveId is not null)
-            choices = choices.Concat(side == 1 && SaveSide == 0 ? TargetChoices() : saves.Select(s => SaveChoice(s, "")));
+            choices = choices.Concat(ListsOnlyPartners(side) ? TargetChoices() : saves.Select(s => SaveChoice(s, "")));
         // Rien ici : choisir ce que montre l'autre colonne ne ferait que la vider.
         return [.. choices.Where(c => PlaceAt(side) != TransferPlace.None || c.Place != PlaceAt(1 - side))];
     }
+
+    /// <summary>
+    /// La liste de cette colonne ne propose que les sauvegardes qui échangent avec la sauvegarde ouverte, en face : à droite, ou
+    /// à gauche quand elle montre déjà l'autre sauvegarde.
+    /// </summary>
+    private bool ListsOnlyPartners(int side) => SaveSide == 1 - side && (side == 1 || PlaceAt(side).SaveId is not null);
 
     /// <param name="route">Les générations d'un transfert (« (7G → 8G) » avec l'espace devant), vide sinon.</param>
     private static TransferChoice SaveChoice(StoredSaveInfo s, string route) =>
@@ -694,21 +719,108 @@
     {
         if (busy || PlaceAt(0) == TransferPlace.None || PlaceAt(1) == TransferPlace.None)
             return "Choisis d'abord un groupe ou une sauvegarde dans chaque colonne";
-        if (Session.HasChanges)
-            return "Valide ou annule d'abord les modifications en attente";
-        if (Session.Target is { } target && saves.Find(s => s.Id == Session.StoredSaveId) is { } source && !GenerationTransfer.TargetGameNames(target.Save).Contains(source.GameName))
-            return $"Les Pokémon de « {TargetLabel(target)} » ne peuvent pas aller dans « {source.Label} »";
-        return null;
+        return Session.HasChanges ? "Valide ou annule d'abord les modifications en attente" : null;
     }
 
-    /// <summary>« Inverser » : ce que montre la colonne de gauche passe à droite, et l'inverse.</summary>
+    /// <summary>
+    /// « Inverser » : ce que montre la colonne de gauche passe à droite, et l'inverse. Entre deux sauvegardes, le sens du transfert
+    /// suit les colonnes : rien n'est rouvert.
+    /// </summary>
     private async Task Swap()
     {
         if (SwapProblem() is not null)
             return;
         var (left, right) = Session.Places;
-        if (await Arrange(right, left, announce: true))
+        targetFirstBox = targetBoxes?.CurrentBox ?? 0;
+        if (await Arrange(right, left, announce: true, sourceOnRight: Session.Target is null ? null : SaveSide == 0))
             WriteAddress();
+    }
+
+    /// <summary>Boîte que montre d'abord la sauvegarde d'arrivée (après « Inverser » ou un changement de sens : celle qu'elle montrait).</summary>
+    private int targetFirstBox;
+
+    // ---------- Sens du transfert entre deux sauvegardes ----------
+
+    /// <summary>Pourquoi le transfert ne peut pas changer de sens, ou null.</summary>
+    private string? ReverseProblem()
+    {
+        if (Session.HasChanges)
+            return "Un seul sens à la fois : valide ou annule d'abord les modifications en attente.";
+        if (Session.Target is { } target && !GenerationTransfer.CanTransfer(target.Save, Session.Save!))
+            return $"Les Pokémon de « {TargetLabel(target)} » ne peuvent pas aller dans « {SaveLabel(Session.StoredSaveId, Session.GameName)} ».";
+        return null;
+    }
+
+    /// <summary>
+    /// Change le sens du transfert : la sauvegarde d'arrivée devient celle d'où partent les Pokémon (les deux sont rouvertes ;
+    /// chaque colonne garde la boîte qu'elle montrait). False, avec la raison affichée, s'il ne peut pas changer.
+    /// </summary>
+    private async Task<bool> Reverse()
+    {
+        if (ReverseProblem() is { } problem)
+        {
+            Show(problem, isError: true);
+            return false;
+        }
+        var (sourceBox, targetBox) = (currentBox, targetBoxes?.CurrentBox ?? 0);
+        if (!await Arrange(PlaceAt(0), PlaceAt(1), announce: false, sourceOnRight: SaveSide == 0))
+            return false;
+        (currentBox, targetFirstBox) = (targetBox, sourceBox);
+        ClearSelection();
+        return true;
+    }
+
+    /// <summary>« De « A » vers « B » » : le sens du transfert.</summary>
+    private string Direction() => $"de « {SaveLabel(Session.StoredSaveId, Session.GameName)} » vers « {TargetLabel(Session.Target!)} »";
+
+    private (object? Save, object? Target, int Epoch) reverseChecked; // état pour lequel « reverse » a été préparé
+    private SaveSession? reverse; // les deux sauvegardes, rôles échangés (null : l'autre sens n'existe pas)
+    private readonly Dictionary<(int Box, int Slot), string?> reverseProblems = [];
+
+    /// <summary>
+    /// Pourquoi le Pokémon de cette case de la sauvegarde d'arrivée ne peut pas aller dans la sauvegarde ouverte, ou null
+    /// (aussi avec des modifications en attente : un clic dit alors « Un seul sens à la fois »). Choix de l'utilisateur
+    /// (2026-12-20) : grisé lui aussi. Calculé sur les deux sauvegardes rôles échangés (<see cref="SaveSession.Reversed"/>),
+    /// gardé jusqu'au prochain transfert, annulation ou chargement.
+    /// </summary>
+    private string? ReverseProblemAt((int Box, int Slot) p)
+    {
+        if (Session.Target is not { } target || Session.HasChanges)
+            return null;
+        var state = ((object?)Session.Save, (object?)target.Save, transferEpoch);
+        if (!Equals(reverseChecked, state))
+        {
+            reverseProblems.Clear();
+            reverseChecked = state;
+            reverse = Session.Reversed();
+        }
+        if (!reverseProblems.TryGetValue(p, out var problem))
+            reverseProblems[p] = problem = reverse is null ? ReverseProblem() : reverse.TransferProblem(p.Box, p.Slot);
+        return problem;
+    }
+
+    /// <summary>« Opermine : Ce Pokémon n'existe pas… » : pourquoi ce Pokémon de la sauvegarde d'arrivée ne peut pas venir, ou null.</summary>
+    private string? RefusalInTarget((int Box, int Slot) at) =>
+        ReverseProblemAt(at) is { } problem && Session.Target?.GetSlot(at.Box, at.Slot) is { } pk ? $"{SpeciesFr(pk)} : {problem}" : null;
+
+    /// <summary>Clic sur un Pokémon de la sauvegarde d'arrivée : le transfert change de sens, et il est sélectionné.</summary>
+    private async Task PickInTarget((int Box, int Slot) at)
+    {
+        if (RefusalInTarget(at) is { } refusal)
+        {
+            Show(refusal, isError: true);
+            return;
+        }
+        if (busy || !await Reverse())
+            return;
+        if (TransferProblemAt(at) is { } problem)
+        {
+            Show($"Les Pokémon vont maintenant {Direction()}. {SlotAt(at.Box, at.Slot)?.Name} : {problem}", isError: true);
+            return;
+        }
+        selectedSaveSlots.Add(at);
+        saveAnchor = at;
+        Show($"Les Pokémon vont maintenant {Direction()}.");
     }
 
     /// <summary>La partie ouverte : jeu et dresseur, ou monde Minecraft.</summary>
@@ -796,6 +908,13 @@
     /// <summary>Le Pokémon retiré est déjà dans sa case de la sauvegarde : il se lit là.</summary>
     private PendingView? WithdrawalView(PendingWithdrawal w) =>
         SlotAt(w.Box, w.Slot) is { } pk ? new(pk, $"→ {BoxName(w.Box)}, case {w.Slot + 1}", () => UndoWithdrawal(w)) : null;
+
+    /// <summary>PP Plus des attaques oubliées par les Pokémon placés dans ces cases, une phrase par endroit ; vide s'il n'y en a pas.</summary>
+    private string PpUpsOf(List<(int Box, int Slot)> placed)
+    {
+        var returns = Session.Withdrawals.Where(w => placed.Contains((w.Box, w.Slot))).Select(w => w.PpUps).OfType<PpUpsReturn>();
+        return string.Concat(returns.GroupBy(r => r.Place).Select(g => " " + new PpUpsReturn(g.Sum(r => r.Count), g.Key).Describe(Session.GameName)));
+    }
 
     private PendingView MoveView(PendingMove move)
     {
@@ -1155,11 +1274,10 @@
         if (placed.Count > 0)
             currentBox = placed[0].Box;
         var where = placed.Count == 0 ? "" : $"{BoxName(placed[0].Box)}, case {placed[0].Slot + 1}";
-        ShowResult(placed.Count,
-            placed.Count == 1
-                ? $"Retrait ajouté aux modifications en attente ({where})."
-                : $"{placed.Count} retraits ajoutés aux modifications en attente (à partir de {where}).",
-            errors);
+        var success = placed.Count == 1
+            ? $"Retrait ajouté aux modifications en attente ({where})."
+            : $"{placed.Count} retraits ajoutés aux modifications en attente (à partir de {where}).";
+        ShowResult(placed.Count, success + PpUpsOf(placed), errors);
     }
 
     /// <summary>Déplace ces Pokémon dans le groupe de la colonne <paramref name="toSide"/> (en attente de validation).</summary>
@@ -1187,15 +1305,17 @@
     /// Sauvegardes stockées proposées comme cible : celles des jeux où les Pokémon de la sauvegarde ouverte peuvent aller
     /// (<see cref="GenerationTransfer.TargetVersions"/> : les jeux de la même génération, de la 1re à la 9e, puis 6e, 7e,
     /// 8e générations et Écarlate / Violet depuis la 5e, 7e génération et au-delà depuis la 6e, 8e génération et Écarlate /
-    /// Violet depuis la 7e, Écarlate / Violet depuis la 8e), reconnues à leur nom de jeu ; aucune sinon.
+    /// Violet, la 6e, la 5e et la 4e, depuis la 7e, Écarlate / Violet depuis la 8e), reconnues à leur nom de jeu ; aucune sinon.
     /// </summary>
     private IEnumerable<TransferChoice> TargetChoices()
     {
         if (Session.Save is not { } sav)
             return [];
         var games = GenerationTransfer.TargetGameNames(sav);
-        return saves.Where(s => s.Id != Session.StoredSaveId && !s.IsMinecraft && games.Contains(s.GameName))
-            .Select(s => SaveChoice(s, $" ({GenerationOf(sav)} → {s.Generation}G)"));
+        var sourceGame = saves.Find(s => s.Id == Session.StoredSaveId)?.GameName ?? "";
+        return saves.Where(s => s.Id != Session.StoredSaveId && !s.IsMinecraft)
+            .Where(s => games.Contains(s.GameName) || GenerationTransfer.MayLead(s.GameName, sourceGame))
+            .Select(s => SaveChoice(s, games.Contains(s.GameName) ? $" ({GenerationOf(sav)} → {s.Generation}G)" : $" ({s.Generation}G → {GenerationOf(sav)})"));
     }
 
     /// <summary>
@@ -1213,7 +1333,7 @@
         {
             var name = SlotAt(b, s)?.Name ?? "?";
             (box, slot) = target.FindFreeSlot(box, slot);
-            if (box < 0) { errors.Add("Plus aucun emplacement libre dans les boîtes de la sauvegarde cible."); break; }
+            if (box < 0) { errors.Add("Plus aucun emplacement libre dans les boîtes de l'autre sauvegarde."); break; }
             if (Session.TryTransfer(b, s, box, slot, out var error))
             {
                 placed.Add((box, slot));
@@ -1235,18 +1355,23 @@
 
     // ---------- Glisser-déposer ----------
 
-    private enum DragSource { None, Save, Bank }
+    private enum DragSource { None, Save, Bank, Target }
 
     private DragSource dragSource;
     private List<(int Box, int Slot)> dragSaveSlots = [];
     private int dragSide; // colonne du groupe d'où partent les Pokémon glissés
     private List<BankPokemon> dragEntries = [];
+    private (int Box, int Slot) dragTargetSlot; // Pokémon glissé depuis la sauvegarde d'arrivée, dans l'autre sens
+
+    /// <summary>Les boîtes de la sauvegarde ouverte attendent les Pokémon glissés (d'un groupe, ou de l'autre sauvegarde).</summary>
+    private bool DropsOnSave => dragSource is DragSource.Bank or DragSource.Target;
 
     /// <summary>Cette colonne attend les Pokémon glissés : un groupe ou une cible en face de la sauvegarde, ou l'autre groupe.</summary>
     private bool AcceptsDrop(int side) => dragSource switch
     {
         DragSource.Save => side != SaveSide && PlaceAt(side) != TransferPlace.None,
         DragSource.Bank => side != dragSide && PlaceAt(side).IsGroup,
+        DragSource.Target => side == SaveSide,
         _ => false,
     };
 
@@ -1278,7 +1403,31 @@
         dragSource = DragSource.Bank;
     }
 
+    private void StartDragFromTarget((int Box, int Slot) at)
+    {
+        dragTargetSlot = at;
+        dragSource = DragSource.Target;
+    }
+
     private void EndDrag() => dragSource = DragSource.None;
+
+    /// <summary>
+    /// Un Pokémon de la sauvegarde d'arrivée lâché sur la sauvegarde ouverte : le transfert change de sens, puis il y va, à
+    /// partir de la case visée (<paramref name="at"/>, null : la boîte affichée).
+    /// </summary>
+    private async Task SendBack((int Box, int Slot)? at)
+    {
+        var moving = dragTargetSlot;
+        EndDrag();
+        if (RefusalInTarget(moving) is { } refusal)
+        {
+            Show(refusal, isError: true);
+            return;
+        }
+        if (busy || !await Reverse())
+            return;
+        TransferMany([moving], at);
+    }
 
     private void DragOverArrow(int delta)
     {
@@ -1287,11 +1436,16 @@
     }
 
     /// <summary>Lâcher dans une colonne : déplacer d'un groupe à l'autre, déposer dans le groupe, ou transférer vers la cible.</summary>
-    private void DropOnColumn(int side)
+    private async Task DropOnColumn(int side)
     {
         if (!AcceptsDrop(side))
             return;
         var source = dragSource;
+        if (source == DragSource.Target)
+        {
+            await SendBack(null);
+            return;
+        }
         EndDrag();
         if (source == DragSource.Bank)
             MoveMany(dragEntries, side);
@@ -1313,11 +1467,16 @@
     /// Lâcher sur une case vide : le premier Pokémon y va, les suivants dans les cases libres d'après.
     /// Ailleurs dans la boîte (case occupée, bordure) : à partir de la première case libre de la boîte.
     /// </summary>
-    private void DropOnSave(int slot)
+    private async Task DropOnSave(int slot)
     {
-        if (dragSource != DragSource.Bank) return;
-        EndDrag();
+        if (!DropsOnSave) return;
         var from = slot >= 0 && Session.IsEmpty(currentBox, slot) ? (currentBox, slot) : (currentBox, 0);
+        if (dragSource == DragSource.Target)
+        {
+            await SendBack(from);
+            return;
+        }
+        EndDrag();
         WithdrawMany(dragEntries, from);
     }
 
@@ -1327,7 +1486,12 @@
             Show("Plus de place dans les boîtes pour remettre ce Pokémon.", isError: true);
     }
 
-    private void UndoWithdrawal(PendingWithdrawal w) => Session.UndoWithdrawal(w);
+    private void UndoWithdrawal(PendingWithdrawal w)
+    {
+        Session.UndoWithdrawal(w);
+        if (w.PpUps is not null)
+            incompatibilities.Clear(); // ses PP Plus quittent le sac : de la place pour ceux d'un Pokémon grisé
+    }
 
     private void UndoTransfer(PendingTransfer transfer)
     {
