@@ -22,7 +22,8 @@ public sealed record PlayerPage(PublicPages Page, string Title, string Slug);
 /// <summary>
 /// Multijoueurs : recherche d'un joueur par son pseudo et consultation de ses pages, en lecture seule, selon sa
 /// visibilité (<see cref="ProfileAudience"/>) : tout le monde ; ses amis seulement (trouvable par tous, pour recevoir des
-/// demandes) ; personne (introuvable, même par ses amis). Un profil caché, une page non visible ou un compte sans pseudo
+/// demandes) ; personne (introuvable, même par ses amis). Deux joueurs dont l'un a bloqué l'autre
+/// (<see cref="BlockService"/>) sont introuvables l'un pour l'autre. Un profil caché, une page non visible ou un compte sans pseudo
 /// répondent comme un joueur inexistant (<see cref="HiddenMessage"/>), administrateurs compris.
 /// </summary>
 public sealed class PlayerService(IDbContextFactory<ApplicationDbContext> dbFactory)
@@ -48,9 +49,9 @@ public sealed class PlayerService(IDbContextFactory<ApplicationDbContext> dbFact
     /// <summary>
     /// Pseudos des profils trouvables (« Tout le monde » et « Amis seulement ») qui contiennent la recherche (sans tenir
     /// compte des majuscules ni des accents), par ordre alphabétique ; rien sous <see cref="MinSearchLength"/> caractères
-    /// (pas d'annuaire de tous les joueurs).
+    /// (pas d'annuaire de tous les joueurs). Sans ceux que <paramref name="viewerId"/> a bloqués, ni ceux qui l'ont bloqué.
     /// </summary>
-    public async Task<List<string>> SearchAsync(string? query)
+    public async Task<List<string>> SearchAsync(string? viewerId, string? query)
     {
         var key = BankPokemon.SortKey(AccountService.NormalizePseudo(query));
         if (key.Length < MinSearchLength)
@@ -58,7 +59,7 @@ public sealed class PlayerService(IDbContextFactory<ApplicationDbContext> dbFact
         await using var db = await dbFactory.CreateDbContextAsync();
         var now = DateTime.UtcNow;
         var names = await db.Users.AsNoTracking().Where(u => u.Audience != ProfileAudience.Nobody)
-            .Where(NotSuspended(now)).Select(u => u.UserName).ToListAsync();
+            .Where(NotSuspended(now)).Where(BlockService.NotBlocked(db, viewerId)).Select(u => u.UserName).ToListAsync();
         return names
             .Where(n => AccountService.HasPseudo(n) && BankPokemon.SortKey(n!).Contains(key, StringComparison.Ordinal))
             .Select(n => n!)
@@ -69,7 +70,7 @@ public sealed class PlayerService(IDbContextFactory<ApplicationDbContext> dbFact
 
     /// <summary>
     /// Joueur de ce pseudo, vu par <paramref name="viewerId"/> : null s'il est introuvable (« Personne », compte sans
-    /// pseudo) ou si <paramref name="page"/> (sauf <see cref="PublicPages.None"/>) ne lui est pas visible, sans dire
+    /// pseudo, blocage entre les deux) ou si <paramref name="page"/> (sauf <see cref="PublicPages.None"/>) ne lui est pas visible, sans dire
     /// pourquoi. Le joueur lui-même voit ses pages comme un ami.
     /// </summary>
     public async Task<PlayerProfile?> FindAsync(string? viewerId, string? pseudo, PublicPages page = PublicPages.None)
@@ -80,7 +81,7 @@ public sealed class PlayerService(IDbContextFactory<ApplicationDbContext> dbFact
         await using var db = await dbFactory.CreateDbContextAsync();
         var player = await db.Users.AsNoTracking()
             .Where(u => u.NormalizedUserName == normalized && u.Audience != ProfileAudience.Nobody)
-            .Where(NotSuspended(DateTime.UtcNow))
+            .Where(NotSuspended(DateTime.UtcNow)).Where(BlockService.NotBlocked(db, viewerId))
             .Select(u => new { u.Id, u.UserName, u.PublicPages, u.Audience })
             .FirstOrDefaultAsync();
         if (player is null || !AccountService.HasPseudo(player.UserName))

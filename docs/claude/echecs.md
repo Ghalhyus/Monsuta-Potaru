@@ -205,6 +205,8 @@ pièces », bouton « Types », place d'« Abandonner », cases « Désactiver l
   (**privée par défaut**) ; l'ancienne « partie publique » est devenue la partie privée (code seulement) ; **le code
   reste** pour les deux (donner le code = inviter ; invités sans compte compris) ; « Inviter » un ami inchangé (jamais
   publique) ; la liste n'est montrée **qu'aux joueurs connectés** (un visiteur garde le code).
+- Joueurs bloqués (`PlayerBlocks`, voir `multijoueurs.md`) : partie absente de la liste, refusée par code, invitation et
+  « Recommencer » compris, avec le message d'une partie qui n'existe pas.
 - `ChessSession.IsPublic` (paramètre `isPublic`, toujours faux sans code). `ChessHub.PublicGames(userId)` : `Requested`,
   publiques, pas celles de ce joueur, les plus anciennes d'abord. `JoinPublic(Guid, ChessParty)` revérifie tout (compte :
   `MiniGamePlay.AccountOrNull`, partie toujours en attente et publique, pas la sienne, joueur libre) ; pas de limite

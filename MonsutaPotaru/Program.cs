@@ -109,6 +109,8 @@ builder.Services.AddScoped<PokemonOriginService>(); // vrai jeu d'origine des Po
 builder.Services.AddScoped<SyncService>();
 builder.Services.AddScoped<PlayerService>();
 builder.Services.AddScoped<FriendService>();
+builder.Services.AddSingleton<PlayerBlocks>(); // joueurs bloqués, en mémoire : échanges et parties en direct
+builder.Services.AddScoped<BlockService>();
 builder.Services.AddScoped<TradeService>();
 builder.Services.AddSingleton<TradeHub>(); // échanges en cours, partagés entre les deux joueurs
 builder.Services.AddScoped<GtsService>(); // Multijoueurs → GTS
@@ -150,6 +152,7 @@ using (var scope = app.Services.CreateScope())
     await AdminService.InitializeAsync(db, app.Configuration, app.Logger); // premier code d'invitation (serveur neuf), premier administrateur
     await MenuRightsService.ResetClosedThemesAsync(db); // thèmes fermés aux joueurs : leur choix est effacé
     await scope.ServiceProvider.GetRequiredService<AccountRestrictions>().LoadAsync(db); // suspensions et pseudos imposés
+    await scope.ServiceProvider.GetRequiredService<PlayerBlocks>().LoadAsync(db); // joueurs bloqués
     await BankService.FillSortNamesAsync(db); // nom de tri des Pokémon enregistrés avant son ajout
     await BankService.FillSpriteDetailsAsync(db); // sexe et objet tenu (image) des Pokémon enregistrés avant leur ajout
     await BankService.FillFilterDetailsAsync(db); // types, nature, IV... (filtres de « Ma collection ») des Pokémon plus anciens

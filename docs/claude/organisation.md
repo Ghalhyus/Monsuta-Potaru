@@ -42,8 +42,11 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Pages/Admin.razor` | Page « Général » (Administration) : onglet « Général » (codes d'invitation, mode debug, comptes et rôles), onglet « Échecs » (équilibrage, avec ou sans les brouillons) et onglet « Brouillons d'échecs » |
 | `MonsutaPotaru/Services/PlayerService.cs` | Multijoueurs : recherche par pseudo, joueur consultable selon sa visibilité et le lien avec le visiteur, visibilité du profil |
 | `MonsutaPotaru/Services/FriendService.cs` | Amis : code ami, demandes (par pseudo ou par code), acceptation, refus, annulation, retrait, listes, compteur du menu |
-| `MonsutaPotaru/Components/Pages/Friends.razor` | « Multijoueurs » → « Amis » : onglets Amis (recherche, retrait) et Demandes (code ami, reçues, envoyées) |
+| `MonsutaPotaru/Services/BlockService.cs` | Bloquer et débloquer un joueur, liste des bloqués, filtres des requêtes (comptes, offres de la GTS) |
+| `MonsutaPotaru/Services/PlayerBlocks.cs` | Blocages gardés en mémoire pour les échanges, échecs et cache-cache en direct |
+| `MonsutaPotaru/Components/Pages/Friends.razor` | « Multijoueurs » → « Amis » : onglets Amis (recherche, retrait), Demandes (code ami, reçues, envoyées) et Bloqués |
 | `MonsutaPotaru/Data/Friendship.cs` | Tables des amitiés (deux lignes par amitié) et des demandes d'ami |
+| `MonsutaPotaru/Data/PlayerBlock.cs` | Table des joueurs bloqués |
 | `MonsutaPotaru/Services/TradeService.cs` | Échanges entre amis et échange interne : sauvegardes compatibles (`TradeFamily`, Time Capsule), Pokémon proposés, évolution par échange, écriture des deux sauvegardes, statistiques |
 | `MonsutaPotaru/Services/TradeSounds.cs` | Musiques de l'animation d'échange présentes sur le serveur (`images/sons/`, hors Git), regardées à chaque animation |
 | `MonsutaPotaru/Services/TradeShow.cs` | Ce que montre l'animation d'échange à un joueur (`TradeShow`) : Pokémon envoyé, Pokémon reçu, évolutions (noms et images avant et après) |
@@ -90,6 +93,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Shared/ParkMoods.razor` | Fenêtre « Humeurs » du parc : ses Pokémon en trois groupes (heureux, neutres, malheureux, selon l'habitat), avec la raison ; un clic ouvre la fiche |
 | `MonsutaPotaru/Components/Shared/PokemonCard.razor` | Fiche détaillée d'un Pokémon (fenêtre de « Ma collection », « Transfert », parc, living dex, rubans), en onglets Générale / Statistiques / Rubans ; un œuf n'y montre que le dresseur et le jeu d'origine |
 | `MonsutaPotaru/Components/Shared/IllegalBadge.razor` | Pastille « Illégal » (fiche, GTS, équipe d'un combat) : raisons de PKHeX au survol |
+| `MonsutaPotaru/Components/Shared/BlockButton.razor` | Bouton « Bloquer » un joueur et sa confirmation (profil, amis, demandes reçues) |
 | `MonsutaPotaru/Components/Shared/PokemonPickerSearch.razor` | Recherche et pastilles de « Ma collection » au-dessus des Pokémon à choisir d'une équipe de combat |
 | `MonsutaPotaru/Components/Shared/PokemonPickerGrid.razor` | Grille des Pokémon à choisir d'un échange ou de la GTS : grandes cases ou petites cases de « Ma collection », fiche au double clic |
 | `MonsutaPotaru/Components/Shared/PokemonPickerBar.razor` | Barre de cette grille, celle de « Ma collection » (origine, tri, pastilles ; « Condenser » à la place du mode compact ; colonnes en condensé seulement) |
@@ -294,6 +298,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru.Tests/SaveScreeningTests.cs` | Contrôle des hackroms et des Pokémon modifiés : chaque indice refusé (motif dans le message), région de la console et langue ignorées, Pokémon fabriqués par le site acceptés, envois gardés de côté, Accepter / Rejeter / Rétablir le contrôle, 3DS, temps d'analyse d'une Épée pleine |
 | `MonsutaPotaru.Tests/IllegalityReasonTests.cs` | Raisons de la pastille « Illégal » : textes français, capacité citée, œuf muet, fiche, GTS, équipe d'un combat |
 | `MonsutaPotaru.Tests/LivingDexOriginTests.cs` | Living dex : Pokémon capturé dans un jeu d'une génération plus récente écarté, raison de la case, Épée par HOME, Time Capsule, remplissage au démarrage |
+| `MonsutaPotaru.Tests/PlayerBlockTests.cs` | Joueurs bloqués : profils, amitié, GTS, échanges et parties coupés dans les deux sens, déblocage, pages |
 | `MonsutaPotaru.Tests/RefusedUploadPagesTests.cs` | Envois refusés dans les pages : message de « Mes sauvegardes », onglet « Envois refusés » (accepter, rejeter, rétablir), mise à jour d'une sauvegarde acceptée |
 | `MonsutaPotaru.Tests/NameFilterTests.cs` | Noms insultants : contournements, noms innocents, espèces, vraies sauvegardes |
 | `MonsutaPotaru.Tests/NameModerationTests.cs` | Noms insultants sur le site : visiteurs, multijoueurs, règles, démarrage, onglet d'administration |

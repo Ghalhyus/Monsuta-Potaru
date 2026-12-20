@@ -441,11 +441,14 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
             .Select(r => new { r.To!.UserName, r.CreatedAt }).ToListAsync(cancel);
         var received = await db.FriendRequests.AsNoTracking().Where(r => r.ToId == userId)
             .Select(r => new { r.From!.UserName, r.CreatedAt }).ToListAsync(cancel);
+        var blocked = await db.PlayerBlocks.AsNoTracking().Where(b => b.BlockerId == userId).OrderBy(b => b.CreatedAt)
+            .Select(b => new { b.Blocked!.UserName, b.CreatedAt }).ToListAsync(cancel); // pas ceux qui l'ont bloqué
         return new JsonObject
         {
             ["Amis"] = Node(friends.Select(f => new FriendData(PseudoOf(f.UserName), Date(f.Since))).ToList()),
             ["Demandes envoyées"] = Node(sent.Select(r => new FriendData(PseudoOf(r.UserName), Date(r.CreatedAt))).ToList()),
             ["Demandes reçues"] = Node(received.Select(r => new FriendData(PseudoOf(r.UserName), Date(r.CreatedAt))).ToList()),
+            ["Joueurs bloqués"] = Node(blocked.Select(b => new FriendData(PseudoOf(b.UserName), Date(b.CreatedAt))).ToList()),
         };
     }
 

@@ -103,6 +103,7 @@ public sealed class PersonalDataTests : IDisposable
             Species = 25, SpeciesName = "Pikachu", Nickname = "Pika", Level = 12, CreatedAt = DateTime.UtcNow });
         db.Friendships.AddRange(new Friendship { UserId = "sacha", FriendId = "ondine", Since = DateTime.UtcNow },
             new Friendship { UserId = "ondine", FriendId = "sacha", Since = DateTime.UtcNow });
+        db.PlayerBlocks.Add(new PlayerBlock { BlockerId = "sacha", BlockedId = "ondine", CreatedAt = DateTime.UtcNow });
         db.TradeRecords.Add(new TradeRecord { At = DateTime.UtcNow, FirstId = "ondine", SecondId = "sacha", FirstGave = 67, FirstGaveEvolvedTo = 68, SecondGave = 25 });
         db.TradeRecords.Add(new TradeRecord { At = DateTime.UtcNow, FirstId = "arbitre", SecondId = "ondine", FirstGave = 1, SecondGave = 4 }); // pas le sien
         db.SyncDevices.Add(new SyncDevice { OwnerId = "sacha", Name = "3DS du salon", TokenHash = "JETON-SECRET", LinkedAt = DateTime.UtcNow });
@@ -163,6 +164,7 @@ public sealed class PersonalDataTests : IDisposable
         var save = account["Sauvegardes stockées"]![0]!;
         Assert.Equal(("noir2.sav", 2), ((string?)save["Nom"], (int)save["Copies de sécurité"]!));
         Assert.Equal("Ondine", (string?)account["Amis"]!["Amis"]![0]!["Pseudo"]);
+        Assert.Equal("Ondine", (string?)account["Amis"]!["Joueurs bloqués"]![0]!["Pseudo"]);
         var trade = Assert.Single(account["Échanges"]!.AsArray())!;
         Assert.Equal(("Ondine", "Pikachu", "Machopeur (devenu Mackogneur)"), ((string?)trade["Avec"], (string?)trade["Donné"], (string?)trade["Reçu"]));
         Assert.Equal("Reçu en échange (boîte de réception)", (string?)account["GTS"]![0]!["État"]);

@@ -37,13 +37,13 @@ public sealed class PlayerServiceTests : IDisposable
     [Fact]
     public async Task Search_FindsVisiblePseudos_ByAnyPart_IgnoringCaseAndAccents()
     {
-        Assert.Empty(await _players.SearchAsync("s")); // trop court : pas d'annuaire de tous les joueurs
-        Assert.Empty(await _players.SearchAsync("   "));
+        Assert.Empty(await _players.SearchAsync(null, "s")); // trop court : pas d'annuaire de tous les joueurs
+        Assert.Empty(await _players.SearchAsync(null, "   "));
         // « Amis seulement » est trouvable (pour recevoir des demandes) ; ni « Personne », ni l'adresse d'un ancien compte.
-        Assert.Equal(["Sacha du Bourg", "Sachamie"], await _players.SearchAsync("SACH"));
-        Assert.Equal(["Sacha du Bourg"], await _players.SearchAsync(" du  bourg "));
-        Assert.Equal(["Éloïse"], await _players.SearchAsync("eloi"));
-        Assert.Empty(await _players.SearchAsync("kanto"));
+        Assert.Equal(["Sacha du Bourg", "Sachamie"], await _players.SearchAsync(null, "SACH"));
+        Assert.Equal(["Sacha du Bourg"], await _players.SearchAsync(null, " du  bourg "));
+        Assert.Equal(["Éloïse"], await _players.SearchAsync(null, "eloi"));
+        Assert.Empty(await _players.SearchAsync(null, "kanto"));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class PlayerServiceTests : IDisposable
             db.Users.AddRange(User("zeli", "Zeli"), User("elie", "Élie"));
             await db.SaveChangesAsync();
         }
-        Assert.Equal(["Élie", "Zeli"], await _players.SearchAsync("LI")); // « Élie » rangée à « e », avant « Zeli »
+        Assert.Equal(["Élie", "Zeli"], await _players.SearchAsync(null, "LI")); // « Élie » rangée à « e », avant « Zeli »
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class PlayerServiceTests : IDisposable
         // « Personne » : introuvable, même par ses amis.
         await BeFriends("ondine", "cache");
         Assert.Null(await _players.FindAsync("ondine", "Sachaprivé"));
-        Assert.Empty(await _players.SearchAsync("prive"));
+        Assert.Empty(await _players.SearchAsync(null, "prive"));
     }
 
     private async Task BeFriends(string a, string b)
@@ -110,7 +110,7 @@ public sealed class PlayerServiceTests : IDisposable
         Assert.Contains("code", hidden.Message);
         Assert.Equal(new ProfileVisibility(ProfileAudience.Nobody, PublicPages.Collection), await _players.VisibilityAsync("pierre"));
         Assert.Null(await _players.FindAsync("sacha", "Pierre", PublicPages.Collection)); // personne : rien, même la page cochée
-        Assert.Empty(await _players.SearchAsync("pierre"));
+        Assert.Empty(await _players.SearchAsync(null, "pierre"));
 
         Assert.True((await _players.SetVisibilityAsync("pierre", ProfileAudience.Everyone, (PublicPages)0xFF)).Ok); // valeurs inconnues ignorées
         await using var db = _db.NewContext();

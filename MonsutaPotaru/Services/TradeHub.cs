@@ -97,12 +97,17 @@ public sealed class TradeHub : IDisposable
     private readonly List<TradeJoinRequest> joins = [];
     private readonly Timer expiry;
     private readonly TimeProvider time;
+    private readonly PlayerBlocks? blocks;
 
     public TradeHub() : this(TimeProvider.System) { }
 
-    public TradeHub(TimeProvider time)
+    /// <param name="blocks">Joueurs bloqués : échanges publics cachés et refusés entre eux (null dans un test : aucun).</param>
+    public TradeHub(TimeProvider time, PlayerBlocks? blocks = null)
     {
         this.time = time;
+        this.blocks = blocks;
+        if (blocks is not null)
+            blocks.Changed += () => PublicTradesChanged?.Invoke();
         expiry = new Timer(_ => ExpireRequests(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
     }
 
@@ -111,6 +116,9 @@ public sealed class TradeHub : IDisposable
 
     /// <summary>Un échange public vient d'ouvrir, d'être fermé ou de trouver son joueur : les pages relisent <see cref="PublicTrades"/>.</summary>
     public event Action? PublicTradesChanged;
+
+    /// <summary>L'un des deux a bloqué l'autre (<see cref="PlayerBlocks"/>).</summary>
+    private bool Blocked(string a, string b) => blocks?.Between(a, b) == true;
 
     /// <summary>Échange en cours de ce joueur (demande comprise), s'il en a un.</summary>
     public TradeSession? Active(string userId)
@@ -160,6 +168,8 @@ public sealed class TradeHub : IDisposable
 
     private (TradeSession? Session, string Message) Create(TradeParty first, TradeParty second, Guid? rematchOf, bool isPublic)
     {
+        if (Blocked(first.UserId, second.UserId))
+            return (null, $"{second.Pseudo} n'est pas disponible.");
         TradeSession session;
         lock (gate)
         {
@@ -205,11 +215,11 @@ public sealed class TradeHub : IDisposable
         return (session, "Ton échange public est ouvert : attends qu'un joueur demande à échanger avec toi.");
     }
 
-    /// <summary>Échanges publics ouverts, sauf celui de ce joueur, les plus anciens d'abord (la page garde ceux de ses jeux).</summary>
+    /// <summary>Échanges publics ouverts, sauf le sien et ceux d'un joueur bloqué (dans un sens ou l'autre), les plus anciens d'abord (la page garde ceux de ses jeux).</summary>
     public List<TradeSession> PublicTrades(string userId)
     {
         lock (gate)
-            return [.. sessions.Where(s => s.Stage == TradeStage.Open && s.First.UserId != userId).OrderBy(s => s.CreatedAt)];
+            return [.. sessions.Where(s => s.Stage == TradeStage.Open && s.First.UserId != userId && !Blocked(s.First.UserId, userId)).OrderBy(s => s.CreatedAt)];
     }
 
     /// <summary>
@@ -221,7 +231,7 @@ public sealed class TradeHub : IDisposable
         TradeJoinRequest request;
         lock (gate)
         {
-            if (session.Stage != TradeStage.Open)
+            if (session.Stage != TradeStage.Open || Blocked(session.First.UserId, joiner.UserId))
                 return (null, "Cet échange public n'est plus ouvert.");
             if (session.IsFirst(joiner.UserId))
                 return (null, "C'est ton propre échange public.");

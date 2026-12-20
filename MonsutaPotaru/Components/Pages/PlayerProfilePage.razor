@@ -7,6 +7,8 @@
 @using MonsutaPotaru.Services
 @inject PlayerService Players
 @inject FriendService Friends
+@inject BlockService Blocks
+@inject NavigationManager Navigation
 
 <PageTitle>@(player?.Pseudo ?? (loaded ? "Joueur introuvable" : "Joueur"))</PageTitle>
 
@@ -55,6 +57,10 @@ else
                 <button type="button" class="btn btn-primary" @onclick="Request" disabled="@busy">Demander en ami</button>
                 break;
         }
+        @if (player.Relation != PlayerRelation.Self)
+        {
+            <BlockButton @key="player.Id" Pseudo="@player.Pseudo" OnBlock="Block" Disabled="busy" />
+        }
     </div>
 
     @if (player.Pages != PublicPages.None)
@@ -79,6 +85,21 @@ else
         userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
         player = await Players.FindAsync(userId, Pseudo);
         loaded = true;
+    }
+
+    /// <summary>Bloque ce joueur : sa page n'existe plus pour moi, on va à la liste des bloqués.</summary>
+    private async Task Block()
+    {
+        busy = true;
+        var result = Friends.Notify(await Blocks.BlockAsync(userId, player!.Id));
+        busy = false;
+        if (result.Ok)
+        {
+            Navigation.NavigateTo("amis?onglet=bloques");
+            return;
+        }
+        message = result.Message;
+        messageIsError = true;
     }
 
     /// <summary>Demande d'ami ; si le joueur m'en avait déjà fait une, nous voilà amis.</summary>

@@ -316,6 +316,21 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
   **remettre l'original** (le supprimer casse la page). Le Pokémon du parc se clique en cherchant ses pixels dans le
   canvas (`getImageData`).
 
+## Joueurs bloqués (2026-12-20)
+- `PlayerBlock` (clé `BlockerId` + `BlockedId`, dans le sens de celui qui bloque ; cascade avec les comptes ; migration
+  `PlayerBlocks`). Les deux peuvent se bloquer : débloquer d'un côté laisse l'autre blocage.
+- Lu de deux façons : en base par les services (`BlockService.NotBlocked(db, userId)` sur les comptes,
+  `OwnerNotBlocked` sur les offres de la GTS, `BetweenAsync`) ; en mémoire par les hubs, qui ne lisent pas la base
+  (`PlayerBlocks`, singleton relu au démarrage, paramètre facultatif de `TradeHub`, `ChessHub` et `HideSeekHub` ;
+  `Changed` fait relire les listes publiques des pages ouvertes). Les combats n'en ont pas besoin : entre amis seulement,
+  amitié revérifiée par `BattleService.SavePairsAsync`.
+- Au blocage, `LiveActivity.EndBetween` : celui qui bloque quitte ce qu'ils ont en cours, comme s'il fermait la page, avec
+  les messages habituels. Un combat ou une partie d'échecs commencés sont donc **perdus pour lui** (bloquer n'évite pas une
+  défaite) ; hôte d'un cache-cache où l'autre est joueur ou invité, il ferme la salle.
+- Limite : sans compte (code des mini-jeux), un joueur bloqué n'est pas reconnu.
+- « Données personnelles » : les joueurs bloqués par le compte, jamais ceux qui l'ont bloqué.
+- Tests : `PlayerBlockTests`.
+
 ## Essai à deux dans le navigateur
 Cookies partagés entre onglets : un joueur sur `localhost:5299`, l'autre sur `127.0.0.1:5299` (un cookie est propre au
 nom d'hôte).
@@ -341,6 +356,13 @@ Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : 
   régénérable (`FriendCode`), demandes reçues et envoyées, compteur rouge dans le menu. Deux demandes croisées sont
   acceptées d'emblée. Tables `FriendRequests` (une par sens et par paire) et `Friendships` (deux lignes par amitié),
   supprimées avec le compte.
+- **Joueurs bloqués** (choix de l'utilisateur, 2026-12-20 ; `Services/BlockService.cs`, table `PlayerBlocks`) : « Bloquer »
+  (confirmé) sur un profil, un ami ou une demande reçue ; « Amis » → « Bloqués » pour débloquer. Effets **dans les deux
+  sens** : introuvables l'un pour l'autre (recherche, profil, pages, code ami), offres de la GTS cachées et refusées,
+  échanges et parties publics cachés, pas d'entrée dans la partie de l'autre, même par code. Bloquer retire l'amitié et les
+  demandes ; débloquer ne les rend pas. **Le joueur bloqué n'est jamais prévenu** : un refus a le message d'un joueur,
+  d'une offre ou d'une partie qui n'existe pas. Cache-cache : seul l'hôte compte (chez un troisième joueur, les deux
+  peuvent se retrouver dans la même salle). **Toute nouvelle page ou action qui met deux joueurs en contact le vérifie.**
 - **Noms insultants** (`docs/claude/noms-interdits.md`) : Pokémon et sauvegardes concernés absents de toutes ces pages, des
   échanges, de la GTS, des combats et du cache-cache.
 - **Compte suspendu** (`docs/claude/comptes.md`, « Faire respecter le règlement ») : introuvable (`PlayerService.NotSuspended`,

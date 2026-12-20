@@ -151,6 +151,7 @@ Réponses à mes questions :
 - Après un mauvais clic, le parc est teinté de rouge (`.hide-seek-blocked`, `pointer-events: none` : le serveur ignore les
   clics de toute façon).
 - Message au-dessus du parc : `data-hors-mesure` (voir `parc.md`).
+- Joueurs bloqués (`PlayerBlocks`, voir `multijoueurs.md`) : entre l'hôte et celui qui rejoint seulement.
 - Essais de codes limités avec ceux des échecs (`AccountLimiter.TryChessCode`, 10 par minute et par adresse).
 
 ## Tester

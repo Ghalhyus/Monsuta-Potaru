@@ -86,6 +86,13 @@ public sealed class HideSeekSession(HideSeekParty host, HideSeekSettings setting
     public bool IsHost(string userId) => Host.UserId == userId;
     public bool IsPlayer(string userId) => Players.Any(p => p.UserId == userId);
 
+    /// <summary>Joueur ou invité de cette partie.</summary>
+    public bool Has(string userId)
+    {
+        lock (Gate)
+            return IsPlayer(userId) || Invited.Exists(p => p.UserId == userId);
+    }
+
     /// <summary>Joueurs encore là (pas partis en cours de route).</summary>
     internal IEnumerable<HideSeekParty> Active => Players.Where(p => !Left.Contains(p.UserId));
 
@@ -146,13 +153,18 @@ public sealed class HideSeekHub : IDisposable
     private readonly List<HideSeekSession> sessions = [];
     private readonly Timer? timer;
     private readonly TimeProvider time;
+    private readonly PlayerBlocks? blocks;
 
     public HideSeekHub() : this(TimeProvider.System) { }
 
     /// <param name="ticking">Faux pour les tests : <see cref="Tick"/> est alors appelé à la main.</param>
-    public HideSeekHub(TimeProvider time, bool ticking = true)
+    /// <param name="blocks">Joueurs bloqués : parties de l'hôte cachées et refusées à l'autre (null dans un test : aucun).</param>
+    public HideSeekHub(TimeProvider time, bool ticking = true, PlayerBlocks? blocks = null)
     {
         this.time = time;
+        this.blocks = blocks;
+        if (blocks is not null)
+            blocks.Changed += () => PublicGamesChanged?.Invoke();
         if (ticking)
             timer = new Timer(_ => Tick(), null, TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(250));
     }
@@ -170,6 +182,12 @@ public sealed class HideSeekHub : IDisposable
     public event Action<HideSeekSession>? Finished;
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
+
+    /// <summary>
+    /// L'un des deux a bloqué l'autre (<see cref="PlayerBlocks"/>). Vérifié avec l'hôte seulement (choix de l'utilisateur) :
+    /// chez un troisième joueur, les deux peuvent se retrouver dans la même salle.
+    /// </summary>
+    private bool Blocked(string a, string b) => blocks?.Between(a, b) == true;
 
     /// <summary>L'heure du hub (UTC) : les pages comptent les secondes restantes avec elle.</summary>
     public DateTime UtcNow => Now;
@@ -192,15 +210,15 @@ public sealed class HideSeekHub : IDisposable
     }
 
     /// <summary>
-    /// Salles d'attente publiques où il reste de la place (les plus anciennes d'abord), sauf celle où est ce joueur : la
-    /// liste « Parties publiques » de la page.
+    /// Salles d'attente publiques où il reste de la place (les plus anciennes d'abord), sauf celle où est ce joueur et
+    /// celles d'un hôte bloqué (dans un sens ou l'autre) : la liste « Parties publiques » de la page.
     /// </summary>
     public List<HideSeekPublicGame> PublicGames(string userId)
     {
         List<HideSeekPublicGame> games = [];
         lock (gate)
         {
-            foreach (var s in sessions.OrderBy(s => s.CreatedAt))
+            foreach (var s in sessions.Where(s => !Blocked(s.Host.UserId, userId)).OrderBy(s => s.CreatedAt))
             {
                 lock (s.Gate)
                 {
@@ -271,6 +289,8 @@ public sealed class HideSeekHub : IDisposable
     /// </summary>
     public (bool Ok, string Message) Invite(HideSeekSession session, string userId, HideSeekParty friend)
     {
+        if (Blocked(userId, friend.UserId))
+            return (false, $"{friend.Pseudo} n'est pas disponible.");
         lock (gate)
         {
             lock (session.Gate)
@@ -329,7 +349,7 @@ public sealed class HideSeekHub : IDisposable
         lock (gate)
         {
             found = sessions.FirstOrDefault(s => s.Stage == HideSeekStage.Lobby && s.Code == key);
-            if (found is null)
+            if (found is null || Blocked(found.Host.UserId, player.UserId))
                 return (null, "Aucune partie n'attend avec ce code : vérifie-le, ou demande un nouveau code.");
             if (found.IsHost(player.UserId))
                 return (null, "C'est ta propre partie : donne ce code aux autres joueurs.");
@@ -351,7 +371,7 @@ public sealed class HideSeekHub : IDisposable
         lock (gate)
         {
             found = sessions.FirstOrDefault(s => s.Id == sessionId && s.Stage == HideSeekStage.Lobby);
-            if (found is null)
+            if (found is null || Blocked(found.Host.UserId, player.UserId))
                 return (null, NoLongerPublic);
             entry = Enter(found, player, true);
         }
@@ -577,7 +597,7 @@ public sealed class HideSeekHub : IDisposable
             if (ActiveLocked(userId) is not null)
                 return (null, AlreadyPlaying);
             lock (previous.Gate)
-                others = previous.Active.Where(p => p.UserId != userId).ToList();
+                others = previous.Active.Where(p => p.UserId != userId && !Blocked(userId, p.UserId)).ToList();
             session = new HideSeekSession(previous.Host, previous.Settings, Now, NewCode()) { RematchOf = previous.Id };
             session.Invited.AddRange(others);
             sessions.Add(session);

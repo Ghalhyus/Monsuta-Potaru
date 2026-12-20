@@ -5,12 +5,14 @@
 @using MonsutaPotaru.Data
 @using MonsutaPotaru.Services
 @inject FriendService FriendStore
+@inject BlockService BlockStore
 @inject NavigationManager Navigation
 
 <PageTitle>Amis</PageTitle>
 
 @* Multijoueurs → Amis : la liste de mes amis (avec une recherche par pseudo), et les demandes (mon code ami, la saisie
-   du code d'un autre joueur, les demandes reçues et envoyées). Onglet gardé dans l'adresse (?onglet=demandes). *@
+   du code d'un autre joueur, les demandes reçues et envoyées), et les joueurs bloqués. Onglet gardé dans
+   l'adresse (?onglet=demandes, ?onglet=bloques). *@
 
 <PageHeader Title="Amis" Icon="bi-person-fill-nav-menu" />
 
@@ -24,18 +26,28 @@
 
 <ul class="nav nav-tabs mb-3" role="tablist">
     <li class="nav-item" role="presentation">
-        <button type="button" role="tab" class="nav-link @(requestsTab ? "" : "active")" aria-selected="@(requestsTab ? "false" : "true")"
-                @onclick="() => ShowTab(false)">
+        <button type="button" role="tab" class="nav-link @(tab == Tab.Friends ? "active" : "")" aria-selected="@(tab == Tab.Friends ? "true" : "false")"
+                @onclick="() => ShowTab(Tab.Friends)">
             Amis <span class="badge text-bg-light ms-1">@(overview?.Friends.Count ?? 0)</span>
         </button>
     </li>
     <li class="nav-item" role="presentation">
-        <button type="button" role="tab" class="nav-link @(requestsTab ? "active" : "")" aria-selected="@(requestsTab ? "true" : "false")"
-                @onclick="() => ShowTab(true)">
+        <button type="button" role="tab" class="nav-link @(tab == Tab.Requests ? "active" : "")" aria-selected="@(tab == Tab.Requests ? "true" : "false")"
+                @onclick="() => ShowTab(Tab.Requests)">
             Demandes
             @if (overview?.Received.Count > 0)
             {
                 <span class="badge bg-danger ms-1" title="Demandes reçues">@overview.Received.Count</span>
+            }
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button type="button" role="tab" class="nav-link @(tab == Tab.Blocked ? "active" : "")" aria-selected="@(tab == Tab.Blocked ? "true" : "false")"
+                @onclick="() => ShowTab(Tab.Blocked)">
+            Bloqués
+            @if (blocked.Count > 0)
+            {
+                <span class="badge text-bg-light ms-1">@blocked.Count</span>
             }
         </button>
     </li>
@@ -45,7 +57,11 @@
 {
     <p class="text-muted">Chargement…</p>
 }
-else if (!requestsTab)
+else if (tab == Tab.Blocked)
+{
+    @BlockedPlayers
+}
+else if (tab == Tab.Friends)
 {
     @* ---------- Amis ---------- *@
     @if (overview.Friends.Count == 0)
@@ -80,6 +96,7 @@ else if (!requestsTab)
                     else
                     {
                         <button type="button" class="btn btn-sm btn-outline-danger ms-auto" @onclick="() => confirmRemove = f.UserId">Retirer</button>
+                        <BlockButton @key="f.UserId" Pseudo="@PseudoOf(f)" OnBlock="() => Block(f)" Disabled="busy" />
                     }
                 </div>
             }
@@ -136,6 +153,7 @@ else
                     <span class="small text-muted">le @r.At.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
                     <button type="button" class="btn btn-sm btn-primary ms-auto" @onclick="() => Accept(r)" disabled="@busy">Accepter</button>
                     <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => Decline(r)" disabled="@busy">Refuser</button>
+                    <BlockButton @key="r.UserId" Pseudo="@PseudoOf(r)" OnBlock="() => Block(r)" Disabled="busy" />
                 </div>
             }
         </div>
@@ -166,10 +184,13 @@ else
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
     [SupplyParameterFromQuery(Name = "onglet")] private string? TabFromQuery { get; set; }
 
+    private enum Tab { Friends, Requests, Blocked }
+
     private string userId = "";
     private FriendsOverview? overview;
     private string myCode = "";
-    private bool requestsTab;
+    private List<FriendEntry> blocked = [];
+    private Tab tab;
     private string search = "";
     private string codeInput = "";
     private string? confirmRemove; // ami dont on confirme le retrait
@@ -185,13 +206,52 @@ else
         await Reload();
     }
 
-    protected override void OnParametersSet() => requestsTab = TabFromQuery == "demandes";
-
-    private void ShowTab(bool requests)
+    protected override void OnParametersSet() => tab = TabFromQuery switch
     {
-        requestsTab = requests;
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("onglet", requests ? "demandes" : null), replace: true);
+        "demandes" => Tab.Requests,
+        "bloques" => Tab.Blocked,
+        _ => Tab.Friends,
+    };
+
+    private void ShowTab(Tab chosen)
+    {
+        tab = chosen;
+        var slug = chosen switch { Tab.Requests => "demandes", Tab.Blocked => "bloques", _ => null };
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("onglet", slug), replace: true);
     }
+
+    /// <summary>Les joueurs que j'ai bloqués, avec « Débloquer ».</summary>
+    private RenderFragment BlockedPlayers => __builder =>
+    {
+        <div class="small text-muted mb-2">
+            Joueurs bloqués
+            <HelpTip Label="Aide : joueurs bloqués">
+                <p>Un joueur bloqué et toi ne pouvez plus vous trouver ni consulter vos pages.</p>
+                <p>Plus de demande d'ami, d'échange, de combat ni de partie entre vous.</p>
+                <p>Vos offres de la GTS vous sont cachées l'un à l'autre.</p>
+                <p>Il n'est pas prévenu.</p>
+                <p>« Bloquer » est sur son profil, dans tes amis et dans tes demandes reçues.</p>
+            </HelpTip>
+        </div>
+        @if (blocked.Count == 0)
+        {
+            <p class="text-muted">Tu n'as bloqué aucun joueur.</p>
+        }
+        else
+        {
+            <div class="list-group blocked-players">
+                @foreach (var player in blocked)
+                {
+                    var b = player;
+                    <div class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                        <span class="fw-semibold">@PseudoOf(b)</span>
+                        <span class="small text-muted">bloqué le @b.At.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                        <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" @onclick="() => Unblock(b)" disabled="@busy">Débloquer</button>
+                    </div>
+                }
+            </div>
+        }
+    };
 
     private bool Matches(FriendEntry f)
     {
@@ -235,6 +295,9 @@ else
         return await FriendStore.RemoveAsync(userId, f.UserId);
     });
 
+    private Task Block(FriendEntry f) => Run(() => BlockStore.BlockAsync(userId, f.UserId));
+    private Task Unblock(FriendEntry b) => Run(() => BlockStore.UnblockAsync(userId, b.UserId));
+
     /// <summary>Une action, son message, puis les listes relues (et le compteur du menu, à la prochaine navigation).</summary>
     private async Task Run(Func<Task<AccountResult>> action)
     {
@@ -252,5 +315,9 @@ else
         }
     }
 
-    private async Task Reload() => overview = await FriendStore.ListAsync(userId);
+    private async Task Reload()
+    {
+        overview = await FriendStore.ListAsync(userId);
+        blocked = await BlockStore.ListAsync(userId);
+    }
 }

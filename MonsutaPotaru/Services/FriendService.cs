@@ -85,7 +85,7 @@ public sealed class FriendService(IDbContextFactory<ApplicationDbContext> dbFact
         await using var db = await dbFactory.CreateDbContextAsync();
         var target = normalized.Length == 0 ? null : await db.Users
             .Where(u => u.NormalizedUserName == normalized && u.Audience != ProfileAudience.Nobody)
-            .Where(PlayerService.NotSuspended(DateTime.UtcNow))
+            .Where(PlayerService.NotSuspended(DateTime.UtcNow)).Where(BlockService.NotBlocked(db, userId))
             .Select(u => new { u.Id, u.UserName }).FirstOrDefaultAsync();
         if (target is null || !AccountService.HasPseudo(target.UserName))
             return new(false, PlayerService.HiddenMessage);
@@ -100,7 +100,7 @@ public sealed class FriendService(IDbContextFactory<ApplicationDbContext> dbFact
             return new(false, "Un code ami fait 8 caractères (ABCD-EFGH).");
         await using var db = await dbFactory.CreateDbContextAsync();
         var target = await db.Users.Where(u => u.FriendCode == SyncService.FormatCode(typed))
-            .Where(PlayerService.NotSuspended(DateTime.UtcNow))
+            .Where(PlayerService.NotSuspended(DateTime.UtcNow)).Where(BlockService.NotBlocked(db, userId))
             .Select(u => new { u.Id, u.UserName }).FirstOrDefaultAsync();
         if (target is null)
             return new(false, "Aucun joueur n'a ce code ami.");
@@ -142,6 +142,8 @@ public sealed class FriendService(IDbContextFactory<ApplicationDbContext> dbFact
         await using var db = await dbFactory.CreateDbContextAsync();
         var request = await db.FriendRequests.Include(r => r.From).FirstOrDefaultAsync(r => r.Id == requestId && r.ToId == userId);
         if (request is null)
+            return new(false, "Cette demande n'existe plus.");
+        if (await BlockService.BetweenAsync(db, userId, request.FromId)) // bloqué pendant que la page était ouverte
             return new(false, "Cette demande n'existe plus.");
         await BefriendAsync(db, request);
         return new(true, $"{Name(request.From?.UserName)} est maintenant ton ami.");

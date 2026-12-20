@@ -71,6 +71,8 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<SyncService>();
         Services.AddScoped<PlayerService>();
         Services.AddScoped<FriendService>();
+        Services.AddSingleton<PlayerBlocks>();
+        Services.AddScoped<BlockService>();
         Services.AddScoped<TradeService>();
         Services.AddSingleton<TradeHub>();
         Services.AddScoped<GtsService>();
@@ -79,9 +81,9 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<ChessService>();
         Services.AddScoped<ChessDraftService>();
         Services.AddScoped<MiniGameService>();
-        Services.AddSingleton(_ => new ChessHub(TimeProvider.System, ticking: false));
+        Services.AddSingleton(sp => new ChessHub(TimeProvider.System, ticking: false, sp.GetRequiredService<PlayerBlocks>()));
         Services.AddScoped<HideSeekService>();
-        Services.AddSingleton(_ => new HideSeekHub(TimeProvider.System, ticking: false));
+        Services.AddSingleton(sp => new HideSeekHub(TimeProvider.System, ticking: false, sp.GetRequiredService<PlayerBlocks>()));
         Services.AddSingleton<AccountLimiter>();
         Services.AddSingleton(TimeProvider.System);
         Services.AddSingleton<ParkTileTokens>(); // jeton du jour des planches du parc (Parc, cache-cache)
@@ -127,11 +129,16 @@ public abstract class PageTestContext : BunitContext
     /// Page rendue pour un autre compte que celui de <see cref="SignIn"/> (deux joueurs dans le même test : échanges, combats),
     /// par un état de connexion transmis à la page.
     /// </summary>
-    protected IRenderedComponent<T> RenderAs<T>(string userId) where T : Microsoft.AspNetCore.Components.IComponent
+    protected IRenderedComponent<T> RenderAs<T>(string userId, Action<ComponentParameterCollectionBuilder<T>>? parameters = null)
+        where T : Microsoft.AspNetCore.Components.IComponent
     {
         var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Name, userId)], "Test");
         var state = Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(new ClaimsPrincipal(identity)));
-        return Render<T>(p => p.AddCascadingValue(state));
+        return Render<T>(p =>
+        {
+            p.AddCascadingValue(state);
+            parameters?.Invoke(p);
+        });
     }
 
     /// <summary>Page rendue pour un visiteur sans compte (par exemple un invité des échecs), à côté du compte connecté.</summary>

@@ -21,6 +21,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SiteSetting> SiteSettings => Set<SiteSetting>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<FriendRequest> FriendRequests => Set<FriendRequest>();
+    public DbSet<PlayerBlock> PlayerBlocks => Set<PlayerBlock>();
     public DbSet<TradeRecord> TradeRecords => Set<TradeRecord>();
     public DbSet<BattleRecord> BattleRecords => Set<BattleRecord>();
     public DbSet<ChessRecord> ChessRecords => Set<ChessRecord>();
@@ -137,6 +138,14 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasIndex(r => r.ToId);
             e.HasOne(r => r.From).WithMany().HasForeignKey(r => r.FromId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(r => r.To).WithMany().HasForeignKey(r => r.ToId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PlayerBlock>(e =>
+        {
+            e.HasKey(b => new { b.BlockerId, b.BlockedId });
+            e.HasIndex(b => b.BlockedId); // les effets valent dans les deux sens
+            e.HasOne(b => b.Blocker).WithMany().HasForeignKey(b => b.BlockerId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(b => b.Blocked).WithMany().HasForeignKey(b => b.BlockedId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<BankPokemon>(e =>

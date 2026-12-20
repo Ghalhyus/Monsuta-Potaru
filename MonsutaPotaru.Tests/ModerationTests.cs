@@ -87,7 +87,7 @@ public sealed class ModerationTests : PageTestContext
         Assert.Equal(InAWeek, ModerationService.LastDay(Restrictions.SuspensionOf("ondine")!));
         // Introuvable pour les autres, marqué chez ses amis, plus d'échange ni de partie.
         var players = Services.GetRequiredService<PlayerService>();
-        Assert.Empty(await players.SearchAsync("ondine"));
+        Assert.Empty(await players.SearchAsync(null, "ondine"));
         Assert.Null(await players.FindAsync("pierre", "ondine"));
         Assert.True((await Services.GetRequiredService<FriendService>().ListAsync("pierre")).Friends.Single().Suspended);
         Assert.Equal(TradeStage.Cancelled, trade!.Stage);
@@ -105,7 +105,7 @@ public sealed class ModerationTests : PageTestContext
         // Levée : tout revient.
         Assert.Equal(new AdminResult(true, "La suspension de ondine est levée."), await Moderation.LiftAsync("sacha", "ondine"));
         Assert.Null(Restrictions.SuspensionOf("ondine"));
-        Assert.Equal(["ondine"], await players.SearchAsync("ondine"));
+        Assert.Equal(["ondine"], await players.SearchAsync(null, "ondine"));
         Assert.False((await Services.GetRequiredService<FriendService>().ListAsync("pierre")).Friends.Single().Suspended);
         Assert.Equal(new AdminResult(false, "ondine n'est pas suspendu."), await Moderation.LiftAsync("sacha", "ondine"));
         Assert.Equal(AdminActionKind.SuspensionLifted, Journal()[^1].Kind);
@@ -155,7 +155,7 @@ public sealed class ModerationTests : PageTestContext
 
         Assert.False(AccountService.HasPseudo(User("ondine").UserName));
         Assert.True(Restrictions.MustChangePseudo("ondine"));
-        Assert.Empty(await Services.GetRequiredService<PlayerService>().SearchAsync("ondine"));
+        Assert.Empty(await Services.GetRequiredService<PlayerService>().SearchAsync(null, "ondine"));
         Assert.Equal("Pseudo grossier.", await Moderation.PseudoChangeReasonAsync("ondine"));
         var listed = (await Services.GetRequiredService<AdminService>().ListAccountsAsync("sacha")).Single(a => a.Id == "ondine");
         Assert.Equal((null, "ondine", "ondine"), (listed.Pseudo, listed.FormerPseudo, listed.Name));

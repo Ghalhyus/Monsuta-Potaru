@@ -642,7 +642,8 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     {
         var now = DateTime.UtcNow;
         await using var db = await dbFactory.CreateDbContextAsync();
-        var query = db.GtsPokemon.AsNoTracking().Where(g => g.Status == GtsStatus.Offered && g.ExpiresAt > now && g.OwnerId != userId);
+        var query = db.GtsPokemon.AsNoTracking().Where(g => g.Status == GtsStatus.Offered && g.ExpiresAt > now && g.OwnerId != userId)
+            .Where(BlockService.OwnerNotBlocked(db, userId));
         if (search.Species is { } species)
             query = query.Where(g => g.Species == species);
         if (search.MinLevel is { } min)
@@ -673,6 +674,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         await using var db = await dbFactory.CreateDbContextAsync();
         var row = await db.GtsPokemon.AsNoTracking()
             .Where(g => g.Id == offerId && g.Status == GtsStatus.Offered && g.ExpiresAt > now && g.OwnerId != userId)
+            .Where(BlockService.OwnerNotBlocked(db, userId))
             .Select(g => new { Offer = g, g.Wishes, Pseudo = g.Owner!.Audience == ProfileAudience.Nobody ? null : g.Owner.UserName })
             .FirstOrDefaultAsync();
         if (row is null)
@@ -810,7 +812,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     private static Task<GtsPokemon?> OnlineOfferAsync(ApplicationDbContext db, string userId, int offerId)
     {
         var now = DateTime.UtcNow;
-        return db.GtsPokemon.Include(g => g.Wishes)
+        return db.GtsPokemon.Include(g => g.Wishes).Where(BlockService.OwnerNotBlocked(db, userId))
             .FirstOrDefaultAsync(g => g.Id == offerId && g.Status == GtsStatus.Offered && g.ExpiresAt > now && g.OwnerId != userId);
     }
 

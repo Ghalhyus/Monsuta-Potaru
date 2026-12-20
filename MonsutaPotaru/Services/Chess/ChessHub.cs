@@ -323,13 +323,18 @@ public sealed class ChessHub : IDisposable
     private readonly List<ChessSession> sessions = [];
     private readonly Timer? timer;
     private readonly TimeProvider time;
+    private readonly PlayerBlocks? blocks;
 
     public ChessHub() : this(TimeProvider.System) { }
 
     /// <param name="ticking">Faux pour les tests : <see cref="Tick"/> est alors appelé à la main.</param>
-    public ChessHub(TimeProvider time, bool ticking = true)
+    /// <param name="blocks">Joueurs bloqués : parties publiques cachées et parties refusées entre eux (null dans un test : aucun).</param>
+    public ChessHub(TimeProvider time, bool ticking = true, PlayerBlocks? blocks = null)
     {
         this.time = time;
+        this.blocks = blocks;
+        if (blocks is not null)
+            blocks.Changed += () => PublicGamesChanged?.Invoke();
         if (ticking)
             timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
     }
@@ -344,6 +349,9 @@ public sealed class ChessHub : IDisposable
     public event Action<ChessSession>? Finished;
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
+
+    /// <summary>L'un des deux a bloqué l'autre (<see cref="PlayerBlocks"/>).</summary>
+    private bool Blocked(string a, string b) => blocks?.Between(a, b) == true;
 
     /// <summary>Partie en cours de ce joueur (invitation envoyée comprise), s'il en a une.</summary>
     public ChessSession? Active(string userId)
@@ -360,13 +368,13 @@ public sealed class ChessHub : IDisposable
     }
 
     /// <summary>
-    /// Parties publiques qui attendent un adversaire (les plus anciennes d'abord), sauf celle de ce joueur : la liste
-    /// « Parties publiques » de la page.
+    /// Parties publiques qui attendent un adversaire (les plus anciennes d'abord), sauf celle de ce joueur et celles d'un
+    /// joueur bloqué (dans un sens ou l'autre) : la liste « Parties publiques » de la page.
     /// </summary>
     public List<ChessSession> PublicGames(string userId)
     {
         lock (gate)
-            return sessions.Where(s => s.Stage == ChessStage.Requested && s.IsPublic && !s.IsHost(userId)).OrderBy(s => s.CreatedAt).ToList();
+            return sessions.Where(s => s.Stage == ChessStage.Requested && s.IsPublic && !s.IsHost(userId) && !Blocked(s.Host.UserId, userId)).OrderBy(s => s.CreatedAt).ToList();
     }
 
     /// <summary>Identifiant d'un invité sans compte, tiré par le serveur pour la durée de sa page.</summary>
@@ -408,6 +416,8 @@ public sealed class ChessHub : IDisposable
             return (null, "Ce temps par coup n'est pas proposé.");
         if (host.UserId == guest.UserId)
             return (null, "Tu ne peux pas jouer contre toi-même.");
+        if (Blocked(host.UserId, guest.UserId))
+            return (null, $"{guest.Pseudo} n'est pas disponible.");
         ChessSession session;
         lock (gate)
         {
@@ -435,7 +445,7 @@ public sealed class ChessHub : IDisposable
         var other = previous.Other(userId);
         lock (gate)
         {
-            if (!previous.IsOver || !previous.Accepted || !previous.Involves(userId) || other.UserId.Length == 0)
+            if (!previous.IsOver || !previous.Accepted || !previous.Involves(userId) || other.UserId.Length == 0 || Blocked(userId, other.UserId))
                 return (null, "Cette partie ne peut pas être recommencée : crée une nouvelle partie.");
             offer = OfferLocked(previous, userId);
             if (offer is null)
@@ -510,7 +520,7 @@ public sealed class ChessHub : IDisposable
         lock (gate)
         {
             found = sessions.FirstOrDefault(s => s.Stage == ChessStage.Requested && s.Code == key);
-            if (found is null)
+            if (found is null || Blocked(found.Host.UserId, player.UserId))
                 return (null, "Aucune partie n'attend avec ce code : vérifie-le, ou demande un nouveau code.");
             if (found.Host.UserId == player.UserId)
                 return (null, "C'est ta propre partie : donne ce code à ton adversaire.");
@@ -533,7 +543,7 @@ public sealed class ChessHub : IDisposable
         lock (gate)
         {
             found = sessions.FirstOrDefault(s => s.Id == sessionId && s.Stage == ChessStage.Requested && s.IsPublic);
-            if (found is null)
+            if (found is null || Blocked(found.Host.UserId, player.UserId))
                 return (null, "Cette partie n'attend plus d'adversaire : quelqu'un l'a rejointe, ou elle a été annulée.");
             if (found.Host.UserId == player.UserId)
                 return (null, "C'est ta propre partie.");

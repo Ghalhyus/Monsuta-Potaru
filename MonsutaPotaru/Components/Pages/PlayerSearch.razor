@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @using Microsoft.AspNetCore.Authorization
 @using MonsutaPotaru.Services
+@using System.Security.Claims
 @inject PlayerService Players
 
 <PageTitle>Rechercher un joueur</PageTitle>
@@ -44,6 +45,8 @@ else
 }
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
     private string query = "";
     private List<string> results = [];
     private int searchVersion; // seule la dernière recherche lancée s'affiche
@@ -51,7 +54,8 @@ else
     private async Task Search()
     {
         var version = ++searchVersion;
-        var found = await Players.SearchAsync(query);
+        var viewer = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var found = await Players.SearchAsync(viewer, query);
         if (version == searchVersion)
             results = found;
     }

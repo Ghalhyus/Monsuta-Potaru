@@ -1007,6 +1007,24 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("ParkMembers");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.PlayerBlock", b =>
+                {
+                    b.Property<string>("BlockerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BlockedId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("BlockerId", "BlockedId");
+
+                    b.HasIndex("BlockedId");
+
+                    b.ToTable("PlayerBlocks");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.PokemonOrigin", b =>
                 {
                     b.Property<string>("Fingerprint")
@@ -1804,6 +1822,25 @@ namespace MonsutaPotaru.Migrations
                     b.Navigation("BankPokemon");
 
                     b.Navigation("Park");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.PlayerBlock", b =>
+                {
+                    b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Blocked")
+                        .WithMany()
+                        .HasForeignKey("BlockedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Blocker")
+                        .WithMany()
+                        .HasForeignKey("BlockerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Blocked");
+
+                    b.Navigation("Blocker");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.RefusedUpload", b =>
