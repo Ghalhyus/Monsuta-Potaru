@@ -70,6 +70,16 @@
                     </HelpTip>
                     <ValidationMessage For="() => Input.InviteCode" class="text-danger" />
                 </div>
+                <div class="form-check mb-2">
+                    <InputCheckbox @bind-Value="Input.AcceptsRules" id="Input.AcceptsRules" class="darker-border-checkbox form-check-input" aria-required="true" />
+                    <label for="Input.AcceptsRules" class="form-check-label">J'ai lu et j'accepte le <a href="@SiteRules.Page" target="_blank">règlement du site</a></label>
+                    <ValidationMessage For="() => Input.AcceptsRules" class="text-danger" />
+                </div>
+                <div class="form-check mb-3">
+                    <InputCheckbox @bind-Value="Input.IsAdult" id="Input.IsAdult" class="darker-border-checkbox form-check-input" aria-required="true" />
+                    <label for="Input.IsAdult" class="form-check-label">J'ai @SiteRules.MinimumAge ans ou plus</label>
+                    <ValidationMessage For="() => Input.IsAdult" class="text-danger" />
+                </div>
                 <button type="submit" class="w-100 btn btn-lg btn-primary">S'inscrire</button>
             </EditForm>
         </Block>
@@ -115,7 +125,7 @@
         RedirectManager.RedirectTo(ReturnUrl);
     }
 
-    private sealed class InputModel
+    private sealed class InputModel : RulesConsent // les deux cases : règlement, âge
     {
         [Required(ErrorMessage = "Le pseudo est obligatoire.")]
         public string Pseudo { get; set; } = "";

@@ -57,6 +57,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(AccountService.ConfigureIdenti
 // Mails du compte (Services/Mail) : mis en file par AccountMailService, envoyés en tâche de fond par Gmail
 // (GMAIL_ADDRESS et GMAIL_APP_PASSWORD du .env), ou écrits dans le journal sans compte d'envoi (développement).
 builder.Services.AddSingleton<MailSettings>();
+builder.Services.AddSingleton<SiteInfo>(); // site en bêta ou non, adresse de contact
 builder.Services.AddSingleton<MailQueue>();
 if (new MailSettings(builder.Configuration).IsConfigured)
     builder.Services.AddSingleton<IMailSender, SmtpMailSender>();
@@ -151,7 +152,7 @@ using (var scope = app.Services.CreateScope())
     await db.Database.MigrateAsync();
     await AdminService.InitializeAsync(db, app.Configuration, app.Logger); // premier code d'invitation (serveur neuf), premier administrateur
     await MenuRightsService.ResetClosedThemesAsync(db); // thèmes fermés aux joueurs : leur choix est effacé
-    await scope.ServiceProvider.GetRequiredService<AccountRestrictions>().LoadAsync(db); // suspensions et pseudos imposés
+    await scope.ServiceProvider.GetRequiredService<AccountRestrictions>().LoadAsync(db); // suspensions, pseudos imposés, règlement à accepter
     await scope.ServiceProvider.GetRequiredService<PlayerBlocks>().LoadAsync(db); // joueurs bloqués
     await BankService.FillSortNamesAsync(db); // nom de tri des Pokémon enregistrés avant son ajout
     await BankService.FillSpriteDetailsAsync(db); // sexe et objet tenu (image) des Pokémon enregistrés avant leur ajout
@@ -168,8 +169,9 @@ PokemonSprites.Load(app.Environment.WebRootPath); // images des Pokémon et de l
 ParkHabitats.Load(app.Environment.WebRootPath); // types de cases des cartes du parc
 TradeSounds.Load(app.Environment.WebRootPath); // musiques de l'animation d'échange (images/sons, hors Git)
 
-// En-têtes de sécurité (nosniff, Referrer-Policy, CSP stricte : aucun script écrit dans la page) : SecurityHeaders.cs.
-app.UseSecurityHeaders(app.Environment.IsDevelopment());
+// En-têtes de sécurité (nosniff, Referrer-Policy, CSP stricte : aucun script écrit dans la page) : SecurityHeaders.cs. En
+// bêta, les moteurs de recherche sont priés de ne pas référencer le site.
+app.UseSecurityHeaders(app.Environment.IsDevelopment(), app.Services.GetRequiredService<SiteInfo>().IsBeta);
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

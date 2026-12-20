@@ -74,6 +74,9 @@ public sealed class SiteFactory : WebApplicationFactory<Program>
     /// <summary>Contrôle des hackroms et des Pokémon modifiés (<see cref="SaveScreening"/>) : coupé par défaut, comme dans TestDatabase.</summary>
     public bool ScreenUploads { get; init; }
 
+    /// <summary>Site en bêta (<see cref="SiteInfo.IsBeta"/>), ou ouvert à tous.</summary>
+    public bool Beta { get; init; } = true;
+
     /// <summary>Mails envoyés par le site (au lieu de Gmail).</summary>
     public RecordingMailSender Mails { get; } = new();
 
@@ -86,6 +89,7 @@ public sealed class SiteFactory : WebApplicationFactory<Program>
         builder.UseSetting("Bank:KeysPath", Path.Combine(_folder, "keys"));
         builder.UseSetting("Bank:InviteCode", InviteCode);
         builder.UseSetting("Bank:AdminPseudo", "Sacha");
+        builder.UseSetting("Bank:Beta", Beta ? "true" : "false");
         builder.UseSetting(StoredSaveService.ScreenUploadsSetting, ScreenUploads ? "true" : "false"); // voir TestDatabase.Config
         builder.ConfigureTestServices(services => services.AddSingleton<IMailSender>(Mails));
     }
@@ -109,7 +113,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
     /// Envoie un formulaire de la page comme le navigateur : ses champs (cachés compris : jeton antiforgery, nom du formulaire)
     /// avec leurs valeurs, remplacées ou complétées par <paramref name="values"/>.
     /// </summary>
-    private static async Task<(HttpResponseMessage Response, string Html)> Submit(HttpClient browser, string url, string formName,
+    internal static async Task<(HttpResponseMessage Response, string Html)> Submit(HttpClient browser, string url, string formName,
         IDictionary<string, string> values)
     {
         var page = await browser.GetStringAsync(url);
@@ -149,9 +153,11 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             ["Input.Password"] = SiteFactory.Password,
             ["Input.ConfirmPassword"] = SiteFactory.Password,
             ["Input.InviteCode"] = invite ?? await NewInviteCodeAsync(),
+            ["Input.AcceptsRules"] = "True",
+            ["Input.IsAdult"] = "True",
         });
 
-    private static Task<(HttpResponseMessage Response, string Html)> Login(HttpClient browser, string email, string password = SiteFactory.Password) =>
+    internal static Task<(HttpResponseMessage Response, string Html)> Login(HttpClient browser, string email, string password = SiteFactory.Password) =>
         Submit(browser, "/Account/Login", "login", new Dictionary<string, string>
         {
             ["Input.Email"] = email,
@@ -169,6 +175,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.DoesNotContain("Rejoindre une partie d'échecs avec un code", WebUtility.HtmlDecode(await home.Content.ReadAsStringAsync()));
         Assert.True(File.Exists(site.DatabasePath)); // la base temporaire, pas celle du poste
         Assert.True(home.Headers.Contains("Content-Security-Policy"));
+        Assert.Equal("noindex, nofollow", Assert.Single(home.Headers.GetValues("X-Robots-Tag"))); // en bêta
         var page = await browser.GetAsync("/inventaire");
         Assert.Contains("/Account/Login", page.RequestMessage!.RequestUri!.ToString());
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/Account/Register")).StatusCode);
@@ -199,6 +206,11 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal("/credits", credits.RequestMessage!.RequestUri!.AbsolutePath);
         Assert.Contains("Cute Fantasy RPG", WebUtility.HtmlDecode(await credits.Content.ReadAsStringAsync()));
         Assert.Contains("href=\"credits\"", await browser.GetStringAsync("/"));
+        // Règlement : de même
+        var rules = await browser.GetAsync("/reglement");
+        Assert.Equal("/reglement", rules.RequestMessage!.RequestUri!.AbsolutePath);
+        Assert.Contains(SiteRules.VersionText, WebUtility.HtmlDecode(await rules.Content.ReadAsStringAsync()));
+        Assert.Contains("href=\"reglement\"", await browser.GetStringAsync("/"));
         Assert.Contains("href=\"credits\"", await browser.GetStringAsync("/Account/Login"));
         var json = await browser.GetAsync("/images/introuvable.json"); // en-tête « no-cache » des descriptions d'images
         Assert.Equal(HttpStatusCode.NotFound, json.StatusCode);
@@ -332,6 +344,33 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Contains("text-danger", invalid);
         var (_, login) = await Login(browser, "personne@exemple.fr", "Faux-mot-de-passe-1");
         Assert.Contains("alert-danger", login);
+    }
+
+    /// <summary>Case décochée ou formulaire trafiqué : le serveur refuse, aucun compte n'est créé et le code reste libre.</summary>
+    [Theory]
+    [InlineData("Input.IsAdult", "Accepte le règlement pour continuer.")]
+    [InlineData("Input.AcceptsRules", "Le site est réservé aux adultes pour l'instant.")]
+    public async Task Register_Refused_WithoutBothBoxes(string onlyBox, string expected)
+    {
+        var browser = site.Browser();
+        var email = $"case-{Guid.NewGuid():N}@exemple.fr";
+        var code = await NewInviteCodeAsync();
+        var (_, html) = await Submit(browser, "/Account/Register", "register", new Dictionary<string, string>
+        {
+            ["Input.Pseudo"] = "Sans case",
+            ["Input.Email"] = email,
+            ["Input.Password"] = SiteFactory.Password,
+            ["Input.ConfirmPassword"] = SiteFactory.Password,
+            ["Input.InviteCode"] = code,
+            [onlyBox] = "True",
+        });
+        var messages = Parser.ParseDocument(html).QuerySelectorAll(".validation-message").Select(m => m.TextContent.Trim()).Distinct();
+        Assert.Equal([expected], messages);
+        using var scope = site.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.False(await db.Users.AnyAsync(u => u.Email == email));
+        var normalized = SyncService.NormalizeCode(code);
+        Assert.Null((await db.InviteCodes.SingleAsync(c => c.Code == normalized)).UsedById);
     }
 
     [Fact]
@@ -941,6 +980,7 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
             Assert.DoesNotContain("href=\"mini-jeux/echecs\"", login);
             Assert.Contains("href=\"mini-jeux/cache-cache\"", login);
             Assert.Equal("/credits", (await visitor.GetAsync("/credits")).RequestMessage!.RequestUri!.AbsolutePath); // jamais fermés
+            Assert.Equal("/reglement", (await visitor.GetAsync("/reglement")).RequestMessage!.RequestUri!.AbsolutePath);
 
             // La console d'un administrateur passe
             using (var scope = site.Services.CreateScope())
@@ -967,6 +1007,40 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
     private sealed record SyncEndpointsLink(string jeton, string compte, string message);
 }
 
+/// <summary>Accord demandé aux comptes qui n'ont pas accepté le règlement en vigueur (son propre site : les connexions de SiteTests sont limitées par adresse IP).</summary>
+public sealed class RulesSiteTests(SiteFactory site) : IClassFixture<SiteFactory>
+{
+    /// <summary>Compte d'avant le règlement : rien d'autre avant l'accord, donné par les deux cases ; ses données restent accessibles.</summary>
+    [Fact]
+    public async Task OldAccount_MustAcceptTheRules_BeforeGoingOn()
+    {
+        var email = $"regle-{Guid.NewGuid():N}@exemple.fr";
+        using (var scope = site.Services.CreateScope()) // sans le formulaire d'inscription : limité par adresse IP
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            Assert.True((await users.CreateAsync(new ApplicationUser { UserName = "Régulier", Email = email }, SiteFactory.Password)).Succeeded);
+            await site.Services.GetRequiredService<AccountRestrictions>().LoadAsync(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>()); // comme au démarrage
+        }
+        var browser = site.Browser();
+        await SiteTests.Login(browser, email);
+        async Task<string> PathOf(string url) => (await browser.GetAsync(url)).RequestMessage!.RequestUri!.AbsolutePath;
+        Assert.Equal("/Account/Reglement", await PathOf("/collection"));
+        Assert.Equal("/reglement", await PathOf("/reglement"));
+        Assert.Equal("/Account/Manage/PersonalData", await PathOf("/Account/Manage/PersonalData"));
+        Assert.Contains("Le site a maintenant un règlement.", WebUtility.HtmlDecode(await browser.GetStringAsync("/Account/Reglement")));
+
+        var (_, refused) = await SiteTests.Submit(browser, "/Account/Reglement", "accept-rules", new Dictionary<string, string> { ["Input.AcceptsRules"] = "True" });
+        Assert.Contains("Le site est réservé aux adultes pour l'instant.", WebUtility.HtmlDecode(refused));
+        Assert.Equal("/Account/Reglement", await PathOf("/collection"));
+
+        var (accepted, _) = await SiteTests.Submit(browser, "/Account/Reglement", "accept-rules",
+            new Dictionary<string, string> { ["Input.AcceptsRules"] = "True", ["Input.IsAdult"] = "True" });
+        Assert.Equal("/", accepted.RequestMessage!.RequestUri!.AbsolutePath);
+        Assert.Equal("/collection", await PathOf("/collection"));
+        Assert.Equal("/", await PathOf("/Account/Reglement")); // plus rien à accepter
+    }
+}
+
 /// <summary>Le site en production : page d'erreur, HSTS, CSP sans les exceptions de développement.</summary>
 public sealed class ProductionSiteTests : IDisposable
 {
@@ -981,5 +1055,16 @@ public sealed class ProductionSiteTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, home.StatusCode);
         Assert.DoesNotContain("localhost", string.Join(" ", home.Headers.GetValues("Content-Security-Policy")));
         Assert.Equal(HttpStatusCode.OK, (await _site.CreateClient().GetAsync("/Error")).StatusCode);
+    }
+
+    /// <summary>Site ouvert à tous (BETA=false) : les moteurs de recherche peuvent le référencer, l'accueil ne parle plus de bêta.</summary>
+    [Fact]
+    public async Task OpenedSite_CanBeIndexed()
+    {
+        using var opened = new SiteFactory { EnvironmentName = "Production", Beta = false };
+        var home = await opened.CreateClient().GetAsync("/");
+        Assert.Equal(HttpStatusCode.OK, home.StatusCode);
+        Assert.False(home.Headers.Contains("X-Robots-Tag"));
+        Assert.DoesNotContain("home-beta", await home.Content.ReadAsStringAsync());
     }
 }

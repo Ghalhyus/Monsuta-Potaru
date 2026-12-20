@@ -55,6 +55,15 @@ public class ApplicationUser : IdentityUser
     /// <summary>Motif de la suspension, affiché au joueur (<see cref="Services.ModerationService.ReasonMaxLength"/> caractères au plus).</summary>
     [System.ComponentModel.DataAnnotations.MaxLength(500)]
     public string? SuspensionReason { get; set; }
+
+    /// <summary>
+    /// Version du règlement acceptée (<see cref="Services.SiteRules.Version"/>) ; null : jamais demandé (compte d'avant le
+    /// règlement). Différente de la version en vigueur : le site attend l'accord du joueur (<c>PseudoGuard</c>).
+    /// </summary>
+    public int? RulesVersion { get; set; }
+
+    /// <summary>Quand cette version a été acceptée (UTC).</summary>
+    public DateTime? RulesAcceptedAt { get; set; }
 }
 
 /// <summary>Pages d'un joueur que les autres peuvent consulter (profil public), en lecture seule.</summary>

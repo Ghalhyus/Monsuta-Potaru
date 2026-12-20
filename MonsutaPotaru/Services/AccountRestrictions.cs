@@ -14,7 +14,8 @@ public sealed record Suspension(DateTime Until, string Reason)
 }
 
 /// <summary>
-/// Comptes suspendus, à qui un pseudo est imposé ou supprimés par un administrateur (<see cref="ModerationService"/>),
+/// Comptes suspendus, à qui un pseudo est imposé ou supprimés par un administrateur (<see cref="ModerationService"/>), et
+/// comptes qui doivent accepter le règlement (<see cref="SiteRules"/>),
 /// gardés en mémoire (singleton, relus de la base au démarrage) : le garde des pages (<c>PseudoGuard</c>) les lit à
 /// chaque page sans aller en base, et <see cref="Changed"/> fait recharger tout de suite les onglets ouverts du compte.
 /// </summary>
@@ -22,6 +23,7 @@ public sealed class AccountRestrictions(TimeProvider time)
 {
     private readonly ConcurrentDictionary<string, Suspension> suspended = new();
     private readonly ConcurrentDictionary<string, byte> pseudoToChange = new();
+    private readonly ConcurrentDictionary<string, byte> rulesToAccept = new();
     private readonly ConcurrentDictionary<string, byte> deleted = new();
 
     /// <summary>Un compte vient d'être suspendu, levé, renommé d'office ou supprimé (identifiant du compte).</summary>
@@ -33,6 +35,13 @@ public sealed class AccountRestrictions(TimeProvider time)
 
     /// <summary>Un administrateur a imposé à ce compte de choisir un autre pseudo, et il ne l'a pas encore fait.</summary>
     public bool MustChangePseudo(string? userId) => userId is not null && pseudoToChange.ContainsKey(userId);
+
+    /// <summary>
+    /// Ce compte n'a pas accepté la version en vigueur du règlement (<see cref="SiteRules.Version"/>). Elle ne change
+    /// qu'avec une mise en ligne, donc un redémarrage : la liste lue au démarrage est complète, un compte créé ensuite
+    /// l'a acceptée en s'inscrivant.
+    /// </summary>
+    public bool MustAcceptRules(string? userId) => userId is not null && rulesToAccept.ContainsKey(userId);
 
     /// <summary>Compte supprimé par un administrateur depuis le démarrage : son cookie de connexion est refusé.</summary>
     public bool IsDeleted(string? userId) => userId is not null && deleted.ContainsKey(userId);
@@ -57,15 +66,21 @@ public sealed class AccountRestrictions(TimeProvider time)
 
     internal void PseudoChosen(string userId) => pseudoToChange.TryRemove(userId, out _);
 
+    internal void RulesAccepted(string userId) => rulesToAccept.TryRemove(userId, out _);
+
     internal void Delete(string userId)
     {
+        rulesToAccept.TryRemove(userId, out _);
         suspended.TryRemove(userId, out _);
         pseudoToChange.TryRemove(userId, out _);
         deleted[userId] = 0;
         Changed?.Invoke(userId);
     }
 
-    /// <summary>Au démarrage : suspensions en cours et pseudos imposés (<see cref="ModerationService.PseudoToChangePrefix"/>).</summary>
+    /// <summary>
+    /// Au démarrage : suspensions en cours, pseudos imposés (<see cref="ModerationService.PseudoToChangePrefix"/>) et
+    /// comptes qui n'ont pas accepté le règlement en vigueur.
+    /// </summary>
     public async Task LoadAsync(ApplicationDbContext db)
     {
         var now = time.GetUtcNow().UtcDateTime;
@@ -77,6 +92,8 @@ public sealed class AccountRestrictions(TimeProvider time)
                      .Where(u => u.UserName != null && u.UserName.StartsWith(ModerationService.PseudoToChangePrefix))
                      .Select(u => u.Id).ToListAsync())
             pseudoToChange[id] = 0;
+        foreach (var id in await db.Users.AsNoTracking().Where(u => u.RulesVersion != SiteRules.Version).Select(u => u.Id).ToListAsync())
+            rulesToAccept[id] = 0;
     }
 
     /// <summary>

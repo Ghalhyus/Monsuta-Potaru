@@ -70,6 +70,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   Blazor), formulaires ; ni plugin, ni page du site dans le cadre d'un autre site. Les styles écrits dans la page restent
   permis (Blazor en écrit). La CSP que Blazor ajoute de lui-même est retirée (`ContentSecurityFrameAncestorsPolicy`) : la
   nôtre la contient. En `Development` seulement, les scripts de rechargement de Visual Studio (`localhost:*`) sont permis.
+  Tant que le site est en bêta (`BETA` du `.env`), s'y ajoute `X-Robots-Tag: noindex, nofollow` (pas de référencement).
 - **Aucun script écrit dans la page** : la CSP ne l'exécuterait pas. Les scripts du site sont dans `wwwroot/js` :
   `app.js` (chargé dans le `<head>` d'`App.razor` : images de remplacement, téléchargement, largeur d'écran, grille de
   l'inventaire, glisser-déposer, fermeture du menu sur téléphone), `parc.js` (qui importe `parc-modele.js`) et

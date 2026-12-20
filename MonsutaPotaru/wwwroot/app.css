@@ -27,6 +27,13 @@ h1:focus {
 /* Page « Crédits » (Pages/Credits.razor) */
 .credits-author { color: var(--bs-secondary-color); }
 
+/* Page « Règlement » (Pages/Rules.razor) : un seul bloc centré, à la largeur de son texte (aligné à gauche), ses sections
+   séparées par un trait, une phrase par ligne */
+main .block.site-rules { max-width: 58rem; margin-inline: auto; }
+.site-rules section + section { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--bs-border-color); }
+.site-rules p, .site-rules ul { margin-bottom: .4rem; }
+.site-rules section > :last-child { margin-bottom: 0; }
+
 /* En-tête de page et blocs (Shared/PageHeader.razor, Block.razor) : sans cadre ici, comme les titres d'avant ; le thème
    Ardoise en fait un bandeau et des panneaux blancs (themes/ardoise.css). Les boutons d'action vont sous le titre, jamais
    collés à droite. */
@@ -1570,6 +1577,10 @@ button.livingdex-slot:hover { border-color: var(--bs-primary); box-shadow: 0 0 0
 
 .bi-book-nav-menu {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='white' class='bi bi-book-fill' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.783C7.015.936 5.587.81 4.287.94c-1.514.153-3.042.672-3.994 1.105A.5.5 0 0 0 0 2.5v11a.5.5 0 0 0 .707.455c.882-.4 2.303-.881 3.68-1.02 1.409-.142 2.59.087 3.223.877a.5.5 0 0 0 .78 0c.633-.79 1.814-1.019 3.222-.877 1.378.139 2.8.62 3.681 1.02A.5.5 0 0 0 16 13.5v-11a.5.5 0 0 0-.293-.455c-.952-.433-2.48-.952-3.994-1.105C10.413.809 8.985.936 8 1.783'/%3E%3C/svg%3E");
+}
+
+.bi-file-text-nav-menu {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='white' class='bi bi-file-text-fill' viewBox='0 0 16 16'%3E%3Cpath d='M12 0H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2M5 4h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1 0-1m-.5 2.5A.5.5 0 0 1 5 6h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1-.5-.5M5 8h6a.5.5 0 0 1 0 1H5a.5.5 0 0 1 0-1m0 2h3a.5.5 0 0 1 0 1H5a.5.5 0 0 1 0-1'/%3E%3C/svg%3E");
 }
 
 .bi-tree-nav-menu {

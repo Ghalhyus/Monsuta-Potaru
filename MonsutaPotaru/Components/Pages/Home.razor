@@ -1,12 +1,17 @@
 ﻿@page "/"
 @using MonsutaPotaru.Services
 @inject MenuRightsService RightsStore
+@inject SiteInfo Site
 
 <PageTitle>Monsuta Potaru</PageTitle>
 
 <PageHeader Title="Monsuta Potaru" Icon="bi-house-door-fill-nav-menu">
     <Description>
         <p class="lead">Le gestionnaire de sauvegardes Pokémon, propulsé par <a href="https://github.com/kwsch/PKHeX" target="_blank" rel="noopener">PKHeX</a>.</p>
+        @if (Site.IsBeta)
+        {
+            <p class="home-beta"><span class="badge text-bg-warning">Bêta</span> Le site est en bêta : on s'y inscrit sur invitation.</p>
+        }
     </Description>
     <Actions>
         <AuthorizeView>

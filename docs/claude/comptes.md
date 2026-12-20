@@ -296,7 +296,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   après « Sauvegardes », dans les deux menus, visiteurs compris ; une page, « Crédits ». C'est là que vont les
   informations utiles à tous : une page ajoutée va dans `SiteMenus.Information` (à part de `SiteMenus.Sections`, donc absente de
   « Gestion des droits » et jamais fermée : des auteurs demandent d'être cités), dans `Breadcrumbs.For` et dans
-  `SiteMenusTests`. Les pages légales (carte Trello « Pages légales et acceptation du règlement ») y viendront.
+  `SiteMenusTests`. « Règlement » y est depuis le 2026-12-20 ; la confidentialité, puis les mentions légales y viendront
+  (un texte à la fois, relu par l'utilisateur).
 - **Pas de bas de page** : le lien « Crédits » du bas de chaque page (`SiteFooter`, 2026-12-15) a été enlevé le 2026-12-19
   (choix de l'utilisateur : le menu suffit).
 - **Page `/credits`** (`Pages/Credits.razor`) : ouverte à tous, visiteurs compris, **hors de `SiteMenus.Sections`** (jamais fermée
@@ -306,6 +307,32 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   « Crédits ») : une ressource ajoutée au README qui se voit sur le site va aussi dans `Credits.Groups`. Les auteurs
   de SpriteCollab : lien vers `images/donjon/credits.txt` (écrit par `outils/images.py`). Tests : `CreditsPageTests`,
   `SiteTests` (ouverte sans compte, lien du menu, jamais fermée), `BreadcrumbsTests`.
+
+## Règlement et bêta (2026-12-20)
+- **Choix de l'utilisateur** : « privé » remplacé partout par « en bêta, sur invitation » ; **18 ans minimum** pendant la bêta
+  (case à part, aucune date de naissance ; à revoir à l'ouverture à tous : seuil de 15 ans de la loi Informatique et
+  Libertés) ; page bloquante quand le règlement change ; textes écrits un par un ; éditeur anonyme, hébergeur OVH (serveur en
+  Allemagne), contact = le Gmail du site.
+- **Texte** : `Pages/Rules.razor` (`/reglement`, menu « Informations », jamais fermé), **un seul bloc** centré dans la page, une section par sujet,
+  une phrase courte par ligne, et la mention « Le site est codé avec une IA » (choix de l'utilisateur ; même présentation pour
+  les pages légales à venir). Version, date et âge : `SiteRules`.
+  Changement qui compte pour les joueurs : texte, `SiteRules.Version` + 1 et `SiteRules.Date` ensemble ; faute corrigée :
+  le texte seul. Une nouvelle version ne prend effet qu'au redémarrage (donc à la mise en ligne).
+- **Accord** : colonnes `RulesVersion` et `RulesAcceptedAt` d'`AspNetUsers` (migration `RulesAcceptance` ; null : compte
+  d'avant). Cases `RulesConsent` (règlement, âge), classe de base du formulaire d'inscription et modèle de
+  `/Account/Reglement` (`AcceptRules.razor`) : revérifiées par le serveur à l'envoi (rendu statique).
+  `AccountService.RegisterAsync` note la version ; `AcceptRulesAsync` aussi, sans changer la date d'un accord déjà donné.
+- **Blocage** : `AccountRestrictions.MustAcceptRules` (en mémoire, lu au démarrage : comptes dont la version n'est pas celle en
+  vigueur), appliqué par `PseudoGuard` après la suspension et avant le pseudo. Restent ouverts : le menu « Informations »,
+  « Données personnelles », la suppression du compte, la déconnexion. Pas de rappel d'adresse à confirmer pendant ce temps
+  (il mène à « Profil », fermé). La **3DS continue de marcher**. Invités sans compte (Échecs, Cache-cache) : une phrase avec
+  le lien (`.guest-rules`), pas de case.
+- **Bêta** (`SiteInfo.IsBeta`, `Bank:Beta`, `BETA` du `.env`, oui par défaut) : mention sur l'accueil et en-tête
+  `X-Robots-Tag: noindex, nofollow` sur toutes les réponses. Le jour de l'ouverture : `BETA=false`, et à part les textes du
+  règlement (bêta, invitation, âge) et le code d'invitation, toujours obligatoire.
+- **Contact** : `SiteInfo.Contact` = `Mail:Address` (jamais dans le code, dépôt public) ; vide : « l'administrateur du site ».
+- Tests : `SiteRulesTests`, `RulesSiteTests` (formulaire d'accord, son propre site : les 10 connexions par minute et par IP
+  de `SiteTests` étaient dépassées), `SiteTests.Register_Refused_WithoutBothBoxes`, `ProductionSiteTests.OpenedSite_CanBeIndexed`.
 
 ## Tests
 - `AccountServiceTests` monte Identity comme `Program.cs` (`AccountService.ConfigureIdentity`) sur la base de test.
@@ -321,7 +348,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 `FrenchIdentityErrorDescriber`). Détails : `docs/claude/comptes.md`.
 
 - **Inscription** : pseudo, adresse, mot de passe, **code d'invitation** à usage unique (voir « Administration » ;
-  majuscules, tirets et espaces ignorés ; `?code=` dans l'adresse remplit le champ). Le code est réservé par une mise à
+  majuscules, tirets et espaces ignorés ; `?code=` dans l'adresse remplit le champ), et deux cases obligatoires : règlement
+  accepté, 18 ans ou plus. Le code est réservé par une mise à
   jour conditionnelle (deux inscriptions avec le même code : une seule passe), rendu si Identity refuse le compte, relié
   au compte sinon. Un seul message pour un code faux, révoqué, expiré ou déjà pris (`InviteService.InvalidCodeMessage`) ;
   les essais sont limités par `AccountLimiter` (10 inscriptions par heure et par adresse IP). Rôle Standard. Mot de passe de 12 caractères au moins (`AccountService.PasswordMinLength`),
@@ -350,7 +378,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   `Path.GetTempFileName` (règle de sécurité S5445 de SonarCloud : un nom prévisible se prépare à l'avance).
   Permis au compte suspendu (`PseudoGuard.SuspendedPages`). Contenu :
   - `compte.json` : tout ce que garde le compte, clés en français, dates à l'heure de Paris (compte et préférences,
-    rôles, suspension en cours, actions des administrateurs sur ce compte **sans leur auteur** (donnée d'un autre),
+    rôles, règlement accepté, suspension en cours, actions des administrateurs sur ce compte **sans leur auteur** (donnée d'un autre),
     stockage interne et groupes, sauvegardes, porte-monnaie, parcs, living dex, complétions, rubans suivis, GTS, amis
     et demandes, échanges, combats, échecs, cache-cache, consoles 3DS et emplacements). Autres joueurs : leur pseudo,
     ou « compte sans pseudo », « compte supprimé ».
@@ -373,6 +401,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   de l'utilisateur, 2026-12-04 : une colonne d'un quart de la largeur laissait trop de vide). Sous 992 px, le menu passe
   en ligne au-dessus de la page (`flex-lg-column`).
 - **Retirés** : téléphone, double authentification, connexions externes (migration `RemovePhoneAndTwoFactor`).
+- **Règlement** (2026-12-20) : page `/reglement` ouverte à tous ; chaque compte garde la version acceptée et sa date. Une
+  nouvelle version (`SiteRules.Version`) ferme le site au compte jusqu'à son accord (`/Account/Reglement`), sauf le menu
+  « Informations », l'export et la suppression de ses données. Détail : « Règlement et bêta ».
 - **Crédits** (2026-12-15) : page `/credits` ouverte à tous, dans le menu « Informations » (`SiteMenus.Information`, jamais
   fermé par « Gestion des droits ») ; avertissement de site de fans, puis les ressources que le joueur voit, chacune avec
   son lien, son auteur et sa licence (Kenmi et les auteurs de SpriteCollab doivent être cités). Détail : « Crédits
@@ -438,7 +469,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 - **Menu en rubriques**, le même dans les deux menus (`NavMenu`, `ArdoiseLayout`) : Accueil ; Mes Pokémon (Ma collection,
   Parc, Transfert, Mes groupes, Échange interne) ; Inventaire (Banque d'objets, Transfert d'inventaire) ; Défis (Living dex) ;
   Multijoueurs (Rechercher un joueur, Amis, Échange, GTS, Combat) ; Mini-jeux (Échecs, Cache-cache) ; Sauvegardes (Mes
-  sauvegardes, Synchronisation 3DS) ; Informations (Crédits ; toujours ouverte) ; Administration (Général, Gestion des droits, Supervision ; administrateurs seulement). Menus et
+  sauvegardes, Synchronisation 3DS) ; Informations (Règlement, Crédits ; toujours ouverte) ; Administration (Général, Gestion des droits, Supervision ; administrateurs seulement). Menus et
   pages viennent de `Services/SiteMenus.cs` ; ne s'affichent que ceux ouverts au compte (voir « Administration »). Chaque rubrique est fermée et s'ouvre d'elle-même sur l'une de ses pages
   (`SiteMenuBase`, `pokemonOpen`…), puis d'un clic. Le nom d'une page est le même dans le menu, son titre et le fil
   d'Ariane ; les adresses n'ont pas changé (`/transfert`, `/inventaire`, `/livingdex`, `/echanges`, `/combats`).

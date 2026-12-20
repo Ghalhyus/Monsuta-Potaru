@@ -7,6 +7,8 @@
 @* Garde de toutes les pages (MainLayout) :
    - compte suspendu (ModerationService) : seulement la page de sa suspension, l'export de ses données et la suppression
      de son compte ;
+   - règlement en vigueur pas encore accepté (SiteRules) : la page qui le demande, celles du menu « Informations » (dont le
+     règlement), l'export de ses données et la suppression de son compte ;
    - compte sans pseudo (créé avant le pseudo, ou pseudo imposé par un administrateur) : seulement la page qui le lui fait
      choisir (voir AccountService.HasPseudo) ;
    - adresse mail pas encore confirmée : rappel en haut de la page (EmailReminder).
@@ -19,7 +21,10 @@
         }
         else
         {
-            <EmailReminder UserId="@(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!)" />
+            @if (!Restrictions.MustAcceptRules(context.User.FindFirstValue(ClaimTypes.NameIdentifier))) // « Profil », où mène le rappel, n'est pas encore ouvert
+            {
+                <EmailReminder UserId="@(context.User.FindFirstValue(ClaimTypes.NameIdentifier)!)" />
+            }
             @ChildContent
         }
     </Authorized>
@@ -31,9 +36,16 @@
 @code {
     public const string SuspendedPage = "Account/Suspendu";
     public const string PseudoPage = "Account/Pseudo";
+    public const string RulesPage = "Account/Reglement";
 
-    /// <summary>Pages qu'un compte suspendu peut encore ouvrir (droits du RGPD : accès à ses données, effacement).</summary>
-    private static readonly string[] SuspendedPages = [SuspendedPage, "Account/Manage/PersonalData", "Account/Manage/DeletePersonalData"];
+    /// <summary>Droits du RGPD (accès à ses données, effacement) : ces pages restent ouvertes à un compte arrêté.</summary>
+    private static readonly string[] PersonalDataPages = ["Account/Manage/PersonalData", "Account/Manage/DeletePersonalData"];
+
+    /// <summary>Pages qu'un compte suspendu peut encore ouvrir.</summary>
+    private static readonly string[] SuspendedPages = [SuspendedPage, .. PersonalDataPages];
+
+    /// <summary>Pages ouvertes avant d'avoir accepté le règlement.</summary>
+    private static readonly string[] BeforeRulesPages = [RulesPage, .. PersonalDataPages, .. SiteMenus.Information.Pages.Select(p => p.Href)];
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
@@ -53,6 +65,8 @@
         var id = user.FindFirstValue(ClaimTypes.NameIdentifier);
         if (Restrictions.SuspensionOf(id) is not null)
             return SuspendedPages.Any(OnPage) ? null : SuspendedPage;
+        if (Restrictions.MustAcceptRules(id))
+            return BeforeRulesPages.Any(OnPage) ? null : RulesPage;
         var hasPseudo = AccountService.HasPseudo(user.Identity?.Name) && !Restrictions.MustChangePseudo(id);
         return hasPseudo || OnPage(PseudoPage) ? null : PseudoPage;
     }

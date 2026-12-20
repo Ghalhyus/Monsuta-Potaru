@@ -1,6 +1,6 @@
 # Monsuta Potaru
 
-Banque Pokémon privée pour un cercle d'amis, basée sur [PKHeX](https://github.com/kwsch/PKHeX).
+Banque Pokémon en ligne, basée sur [PKHeX](https://github.com/kwsch/PKHeX). Le site est en bêta : on s'y inscrit sur invitation.
 
 Chacun y range les Pokémon et les objets de ses sauvegardes, échange avec ses amis,
 se lance des défis (living dex, rubans, complétion à 100 %) et joue à des mini-jeux.
@@ -133,4 +133,4 @@ Monsuta Potaru s'appuie sur le travail d'autres projets. Ceux que les joueurs vo
 ---
 
 Pokémon et tous les noms et images associés sont des marques et créations de Nintendo, Creatures Inc., GAME FREAK Inc.
-et The Pokémon Company. Monsuta Potaru est un projet de fan privé, sans lien avec eux.
+et The Pokémon Company. Monsuta Potaru est un projet de fan gratuit et non officiel, sans lien avec eux.

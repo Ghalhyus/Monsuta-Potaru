@@ -705,6 +705,7 @@ public sealed class ChessPageTests : PageTestContext
         Assert.Empty(guest.FindAll("button.chess-create"));
         Assert.DoesNotContain("Parties publiques", guest.Text()); // la liste : avec un compte seulement
         Assert.Contains("Connecte-toi", guest.Text());
+        Assert.Equal("reglement", guest.Find(".guest-rules a").GetAttribute("href")); // pas de compte, donc pas de case à cocher
         await guest.ChangeOn("input.chess-code-input", code.ToLowerInvariant());
         await guest.Click("Rejoindre");
         guest.WaitForText("Ton prénom doit faire de 2 à 20 caractères.");

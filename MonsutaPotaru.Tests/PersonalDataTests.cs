@@ -90,6 +90,7 @@ public sealed class PersonalDataTests : IDisposable
         (user.Theme, user.Audience, user.PublicPages, user.FriendCode) = (SiteThemes.Pokedex, ProfileAudience.Friends, PublicPages.Park, "ABCD-EFGH");
         user.SortPreferences = """{"collection":"espece"}""";
         (user.SuspendedUntil, user.SuspensionReason) = (DateTime.MaxValue, "Triche à la GTS.");
+        (user.RulesVersion, user.RulesAcceptedAt) = (3, new DateTime(2026, 12, 25, 10, 30, 0, DateTimeKind.Utc));
         db.Users.Single(u => u.Id == "ondine").UserName = "Ondine";
         var group = new StorageGroup { OwnerId = "sacha", Name = "Équipe : A", CreatedAt = DateTime.UtcNow };
         db.StorageGroups.Add(group);
@@ -152,6 +153,7 @@ public sealed class PersonalDataTests : IDisposable
         Assert.Equal(["Parc"], me["Pages publiques"]!.AsArray().Select(p => (string?)p));
         Assert.Equal("espece", (string?)me["Préférences"]!["collection"]);
         Assert.Equal(("définitivement", "Triche à la GTS."), ((string?)me["Suspension en cours"]!["Durée"], (string?)me["Suspension en cours"]!["Motif"]));
+        Assert.Equal((3, "25/12/2026 11:30"), ((int)me["Règlement accepté"]!["Version"]!, (string?)me["Règlement accepté"]!["Date"])); // heure de Paris
         var action = account["Actions des administrateurs sur ce compte"]![0]!;
         Assert.Equal(("Suspension définitivement", "Triche à la GTS."), ((string?)action["Action"], (string?)action["Motif"]));
 
@@ -183,6 +185,7 @@ public sealed class PersonalDataTests : IDisposable
         var account = JsonNode.Parse(AccountText(zip))!;
         Assert.Equal("ondine", (string?)account["Compte"]!["Identifiant"]);
         Assert.Null(account["Compte"]!["Suspension en cours"]);
+        Assert.Null(account["Compte"]!["Règlement accepté"]); // jamais demandé à ce compte
         Assert.Empty(account["Sauvegardes stockées"]!.AsArray());
         Assert.Contains("ne sont pas dans cet export", (string?)account["Export"]!["Copies de sécurité"]);
     }

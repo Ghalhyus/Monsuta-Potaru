@@ -1,0 +1,136 @@
+@page "/reglement"
+@using MonsutaPotaru.Services
+@inject SiteInfo Site
+
+@* Règlement du site, ouvert à tous (visiteurs compris) : menu « Informations » (SiteMenus.Information), jamais fermé par
+   « Gestion des droits ». Version et date : SiteRules, à changer avec le texte dès que le changement compte pour les
+   joueurs (chacun devra l'accepter à nouveau). Un seul bloc, une section par sujet, une phrase courte par ligne (choix de
+   l'utilisateur). *@
+
+<PageTitle>Règlement</PageTitle>
+
+<PageHeader Title="Règlement" Icon="bi-file-text-nav-menu">
+    <Description>
+        <p class="rules-version">@SiteRules.VersionText.</p>
+    </Description>
+</PageHeader>
+
+<Block Class="site-rules">
+    <section>
+        <h2 class="h5">1. Le site</h2>
+        <p>Monsuta Potaru est un site de fans, gratuit et non officiel.</p>
+        <p>Il sert à ranger et à échanger les Pokémon de tes sauvegardes.</p>
+        <p>Il n'a aucun lien avec Nintendo, Creatures, GAME FREAK et The Pokémon Company.</p>
+        <p class="rules-ai">Le site est codé avec une IA.</p>
+        <p>Ce règlement vaut pour tous ceux qui utilisent le site, avec ou sans compte.</p>
+        <p>Pour avoir un compte, il faut l'accepter.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">2. Ton compte</h2>
+        <ul>
+            <li>Tu dois avoir @SiteRules.MinimumAge ans ou plus.</li>
+            <li>L'inscription se fait sur invitation.</li>
+            <li>Ton code d'invitation est pour toi : ne le publie pas.</li>
+            <li>Ton compte est personnel : garde ton mot de passe pour toi.</li>
+            <li>Tu peux supprimer ton compte quand tu veux, dans « Mon compte », « Données personnelles ».</li>
+        </ul>
+    </section>
+
+    <section>
+        <h2 class="h5">3. Un site en bêta</h2>
+        <p>Le site est encore en test.</p>
+        <p>Il peut y avoir des bugs, des coupures et, dans le pire des cas, des pertes de données.</p>
+        <p><strong>Garde toujours une copie de tes sauvegardes ailleurs que sur le site :</strong></p>
+        <ul>
+            <li>avant de les envoyer ;</li>
+            <li>avant de remplacer celle de ton jeu.</li>
+        </ul>
+        <p>À la fin de la bêta, les comptes et leurs données sont gardés.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">4. Ce que tu envoies</h2>
+        <ul>
+            <li>Envoie seulement tes propres sauvegardes.</li>
+            <li>N'envoie jamais de ROM.</li>
+            <li>N'envoie jamais de fichier fait pour nuire au site ou aux autres.</li>
+            <li>Le site peut refuser une sauvegarde de jeu modifié (hackrom) ou qui contient des Pokémon trafiqués.</li>
+            <li>Tes sauvegardes restent à toi : le site s'en sert seulement pour fonctionner.</li>
+        </ul>
+    </section>
+
+    <section>
+        <h2 class="h5">5. Respecte les autres</h2>
+        <p>Les autres joueurs peuvent voir ton pseudo, les surnoms de tes Pokémon et tes noms de dresseur.</p>
+        <ul>
+            <li>Pas d'insulte, de propos haineux, de contenu sexuel ni de menace.</li>
+            <li>Pas de harcèlement.</li>
+            <li>Pas d'informations personnelles sur quelqu'un.</li>
+            <li>Ne te fais pas passer pour quelqu'un d'autre.</li>
+        </ul>
+        <p>Un Pokémon au nom choquant peut être caché aux autres.</p>
+        <p>Un pseudo choquant doit être changé.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">6. Joue franc jeu</h2>
+        <ul>
+            <li>Ne profite pas d'un bug ou d'une faille, par exemple pour copier des Pokémon.</li>
+            <li>Si tu en trouves un, signale-le en privé (voir « Nous contacter »).</li>
+            <li>N'en parle pas aux autres avant qu'il soit corrigé.</li>
+            <li>N'essaie pas d'entrer dans le compte d'un autre joueur.</li>
+            <li>Ne surcharge pas le site, par exemple avec un robot.</li>
+        </ul>
+    </section>
+
+    <section>
+        <h2 class="h5">7. Si le règlement n'est pas respecté</h2>
+        <p>Selon la gravité, un administrateur peut :</p>
+        <ul>
+            <li>t'envoyer un avertissement ;</li>
+            <li>te demander de changer de pseudo ;</li>
+            <li>suspendre ton compte, pour un temps ou définitivement ;</li>
+            <li>supprimer ton compte.</li>
+        </ul>
+        <p>Si ton compte est suspendu, le site t'en donne la raison.</p>
+        <p>Tu peux encore télécharger tes données.</p>
+        <p>Si tu n'es pas d'accord avec une décision, écris-nous.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">8. Ce que le site ne peut pas garantir</h2>
+        <p>Le site est gratuit et tenu par un particulier sur son temps libre.</p>
+        <p>Il est fourni tel quel : il peut être en panne, changer ou s'arrêter.</p>
+        <p>Son éditeur n'est pas responsable d'une sauvegarde perdue ou abîmée, dans les limites permises par la loi.</p>
+        <p>Si le site doit fermer, les joueurs seront prévenus à l'avance, dans la mesure du possible.</p>
+        <p>Ils pourront ainsi récupérer leurs données.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">9. Si ce règlement change</h2>
+        <p>Quand un changement compte pour toi, le site te demande d'accepter la nouvelle version à ta visite suivante.</p>
+        <p>Si tu refuses, tu peux télécharger tes données et supprimer ton compte.</p>
+        <p>Ce règlement suit la loi française.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">10. Nous contacter</h2>
+        <p>Écris-nous pour :</p>
+        <ul>
+            <li>poser une question ;</li>
+            <li>signaler un abus ou une faille ;</li>
+            <li>faire retirer un contenu.</li>
+        </ul>
+        <p class="rules-contact">
+            @if (Site.Contact is { } contact)
+            {
+                <text>Adresse : <a href="mailto:@contact">@contact</a></text>
+            }
+            else
+            {
+                <text>Écris à l'administrateur du site.</text>
+            }
+        </p>
+    </section>
+</Block>

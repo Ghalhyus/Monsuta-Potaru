@@ -1,6 +1,6 @@
 # Notes pour Claude
 
-Monsuta Potaru (anciennement PokeBank) : banque Pokémon privée (ASP.NET Core 10, Blazor Server, EF Core + SQLite,
+Monsuta Potaru (anciennement PokeBank) : banque Pokémon en ligne, en bêta sur invitation (ASP.NET Core 10, Blazor Server, EF Core + SQLite,
 Identity, PKHeX.Core, xUnit). « Monsuta Potaru » affiché, `MonsutaPotaru` dans le code, `monsuta-potaru` sur le serveur
 (dossiers, service, volumes Docker). Restent « PokeBank » exprès : le homebrew 3DS **PokeBank Sync** (autre dépôt, à
 renommer plus tard) et `SetApplicationName("PokeBank")` (le changer déconnecte tout le monde).
@@ -28,7 +28,7 @@ connecteur dans la session, demander à l'utilisateur de le brancher.
 
 | Sujet | Fiche |
 |---|---|
-| Comptes, connexion, rôles, thèmes, pages du compte, mails du compte (Gmail : confirmation de l'adresse, mot de passe oublié, changement d'adresse), aides du site (toutes derrière un « ? »), tris par défaut (« Préférences »), menus (catalogue `SiteMenus`) et « Gestion des droits » (menus ouverts aux joueurs et aux visiteurs, pages fermées, fonctionnalités fermées par défaut comme All the Mons) | `docs/claude/comptes.md` |
+| Comptes, connexion, rôles, thèmes, pages du compte, mails du compte (Gmail : confirmation de l'adresse, mot de passe oublié, changement d'adresse), règlement à accepter et bêta, aides du site (toutes derrière un « ? »), tris par défaut (« Préférences »), menus (catalogue `SiteMenus`) et « Gestion des droits » (menus ouverts aux joueurs et aux visiteurs, pages fermées, fonctionnalités fermées par défaut comme All the Mons) | `docs/claude/comptes.md` |
 | Multijoueurs : pages des joueurs, visibilité, amis, joueurs bloqués (à vérifier partout où deux joueurs se croisent), échanges (entre amis, publics et « Échange interne », Time Capsule), GTS, valeurs trafiquées | `docs/claude/multijoueurs.md` |
 | Noms interdits (pseudos, Pokémon et dresseurs insultants) : liste de mots, Pokémon cachés aux autres et exclus du multijoueurs, pseudo imposé, onglet d'administration ; à lire avant d'ajouter une page qui montre les Pokémon d'un autre joueur | `docs/claude/noms-interdits.md` |
 | Combats (Showdown) | `docs/claude/combats.md` |

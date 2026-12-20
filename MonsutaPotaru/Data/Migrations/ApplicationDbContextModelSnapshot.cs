@@ -268,6 +268,12 @@ namespace MonsutaPotaru.Migrations
                     b.Property<int>("PublicPages")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("RulesAcceptedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("RulesVersion")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("TEXT");
 

@@ -70,12 +70,13 @@ public static class SiteMenus
     ];
 
     /// <summary>
-    /// Menu « Informations » : ce qui est utile à tous, visiteurs compris (crédits ; une page d'information s'ajoute ici).
+    /// Menu « Informations » : ce qui est utile à tous, visiteurs compris (règlement, crédits ; une page d'information s'ajoute ici).
     /// Dessiné après <see cref="Sections"/> sans en faire partie : « Gestion des droits » ne peut pas le fermer (des
     /// auteurs demandent d'être cités).
     /// </summary>
     public static readonly SiteMenuSection Information = new("informations", "Informations", "bi-info-circle-nav-menu",
     [
+        new("reglement", "Règlement", SiteRules.Page, "bi-file-text-nav-menu"),
         new("credits", "Crédits", "credits", "bi-book-nav-menu"),
     ]);
 

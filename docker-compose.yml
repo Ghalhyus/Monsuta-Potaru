@@ -21,6 +21,9 @@ services:
       - Bank__InviteCode=${INVITE_CODE:?INVITE_CODE manquant dans .env}
       # Pseudo du premier administrateur (tant que le site n'en a aucun).
       - Bank__AdminPseudo=${ADMIN_PSEUDO:-}
+      # Site en bêta (oui par défaut) : mention sur l'accueil, pas de référencement par les moteurs de recherche.
+      # BETA=false dans .env le jour de l'ouverture à tous.
+      - Bank__Beta=${BETA:-true}
       # Compte Gmail qui envoie les mails du site (mot de passe oublié, confirmation des adresses) et son mot de passe
       # d'application. Vides : aucun mail ne part (le journal le dit).
       - Mail__Address=${GMAIL_ADDRESS:-}

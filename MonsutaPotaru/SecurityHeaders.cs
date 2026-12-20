@@ -29,8 +29,13 @@ public static class SecurityHeaders
             "frame-ancestors 'self'");
     }
 
-    /// <summary>Ajoute les en-têtes à chaque réponse (avant tout le reste du pipeline : fichiers statiques compris).</summary>
-    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app, bool development)
+    /// <summary>
+    /// Ajoute les en-têtes à chaque réponse (avant tout le reste du pipeline : fichiers statiques compris).
+    /// <paramref name="hideFromSearch"/> (site en bêta, <see cref="Services.SiteInfo.IsBeta"/>) : demande en plus aux moteurs
+    /// de recherche de ne rien référencer. Pas de <c>robots.txt</c> qui interdirait de lire les pages : un moteur qui ne les
+    /// lit pas ne voit pas cette demande et peut quand même citer leur adresse.
+    /// </summary>
+    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app, bool development, bool hideFromSearch)
     {
         var policy = ContentSecurityPolicy(development);
         return app.Use((context, next) =>
@@ -39,6 +44,8 @@ public static class SecurityHeaders
             headers.XContentTypeOptions = "nosniff";
             headers["Referrer-Policy"] = "same-origin";
             headers.ContentSecurityPolicy = policy;
+            if (hideFromSearch)
+                headers["X-Robots-Tag"] = "noindex, nofollow";
             return next(context);
         });
     }

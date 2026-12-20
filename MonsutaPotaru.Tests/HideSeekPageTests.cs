@@ -247,6 +247,7 @@ public sealed class HideSeekPageTests : PageTestContext
         var guest = RenderAnonymous<HideSeek>();
         guest.WaitForText("Rejoindre une partie");
         Assert.Empty(guest.FindAll("button.hide-seek-create")); // sans compte : seulement rejoindre
+        Assert.Equal("reglement", guest.Find(".guest-rules a").GetAttribute("href"));
         await guest.ChangeOn("input.hide-seek-code-input", code);
         await guest.ChangeOn("input.hide-seek-guest-name", "L");
         await guest.Click("Rejoindre");

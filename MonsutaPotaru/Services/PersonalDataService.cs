@@ -116,7 +116,12 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
         [property: JsonPropertyName("Places dans la collection")] int CollectionLimit,
         [property: JsonPropertyName("Préférences")] JsonNode? Preferences,
         [property: JsonPropertyName("Rôles")] string[] Roles,
+        [property: JsonPropertyName("Règlement accepté")] RulesData? Rules,
         [property: JsonPropertyName("Suspension en cours")] SuspensionData? Suspension);
+
+    private sealed record RulesData(
+        [property: JsonPropertyName("Version")] int Version,
+        [property: JsonPropertyName("Date")] string? At);
 
     private sealed record SuspensionData(
         [property: JsonPropertyName("Durée")] string Until,
@@ -128,7 +133,8 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
             .Join(db.Roles, r => r.RoleId, role => role.Id, (_, role) => role.Name!).ToArrayAsync(cancel);
         return new(user.Id, AccountService.HasPseudo(user.UserName) ? user.UserName : null, user.Email, Date(user.LastSeenAt),
             ThemeName(user.Theme), AudienceText(user.Audience), PagesText(user.PublicPages), user.FriendCode,
-            user.CollectionLimit, ParseJson(user.SortPreferences), roles, SuspensionOf(user));
+            user.CollectionLimit, ParseJson(user.SortPreferences), roles,
+            user.RulesVersion is { } rules ? new(rules, Date(user.RulesAcceptedAt)) : null, SuspensionOf(user));
     }
 
     private SuspensionData? SuspensionOf(ApplicationUser user)

@@ -126,6 +126,8 @@ public sealed partial class AccountServiceTests : IDisposable
         Assert.Equal(("Sacha", "sacha@kanto.fr"), (created.User!.UserName, created.User.Email));
         Assert.True(AccountService.HasPseudo(created.User.UserName));
         Assert.Equal([SiteRoles.StandardId], await RolesOf(created.User.Id));
+        Assert.Equal(SiteRules.Version, created.User.RulesVersion); // règlement accepté sur la page d'inscription
+        Assert.InRange(created.User.RulesAcceptedAt!.Value, DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow);
 
         Assert.Equal(created.User.Id, (await _accounts.FindForLoginAsync(" SACHA@kanto.fr ", Password))?.Id);
         Assert.Null(await _accounts.FindForLoginAsync("Sacha", Password)); // le pseudo ne sert pas à se connecter

@@ -1,0 +1,75 @@
+@page "/Account/Reglement"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+
+@using MonsutaPotaru.Data
+@using MonsutaPotaru.Services
+
+@inject AccountService Accounts
+@inject AccountRestrictions Restrictions
+@inject IdentityUserAccessor UserAccessor
+@inject IdentityRedirectManager RedirectManager
+
+@* Compte qui n'a pas accepté la version en vigueur du règlement (SiteRules) : le reste du site attend son accord
+   (PseudoGuard), sauf les pages du menu « Informations », l'export de ses données et la suppression de son compte. *@
+
+<PageTitle>Règlement à accepter</PageTitle>
+
+<PageHeader Title="Règlement à accepter" Icon="bi-file-text-nav-menu" />
+
+<div class="row">
+    <div class="col-lg-6">
+        <Block>
+            <p id="reglement-raison" class="fs-5">
+                @(user?.RulesVersion is null ? "Le site a maintenant un règlement." : "Le règlement du site a changé.")
+            </p>
+            <p>Lis-le et accepte-le pour continuer. Tes Pokémon et tes sauvegardes n'ont pas bougé.</p>
+            <EditForm Model="Input" method="post" OnValidSubmit="AcceptAsync" FormName="accept-rules">
+                <DataAnnotationsValidator />
+                <div class="form-check mb-2">
+                    <InputCheckbox @bind-Value="Input.AcceptsRules" id="Input.AcceptsRules" class="darker-border-checkbox form-check-input" aria-required="true" />
+                    <label for="Input.AcceptsRules" class="form-check-label">J'ai lu et j'accepte le <a href="@SiteRules.Page" target="_blank">règlement du site</a></label>
+                    <ValidationMessage For="() => Input.AcceptsRules" class="text-danger" />
+                </div>
+                <div class="form-check mb-3">
+                    <InputCheckbox @bind-Value="Input.IsAdult" id="Input.IsAdult" class="darker-border-checkbox form-check-input" aria-required="true" />
+                    <label for="Input.IsAdult" class="form-check-label">J'ai @SiteRules.MinimumAge ans ou plus</label>
+                    <ValidationMessage For="() => Input.IsAdult" class="text-danger" />
+                </div>
+                <button type="submit" class="w-100 btn btn-lg btn-primary">Accepter et continuer</button>
+            </EditForm>
+        </Block>
+        <Block Title="Tu ne veux pas l'accepter ?">
+            <p>Tu peux récupérer tes données, puis supprimer ton compte.</p>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="Account/Manage/PersonalData" class="btn btn-outline-primary">Télécharger mes données</a>
+                <a href="Account/Manage/DeletePersonalData" class="btn btn-outline-danger">Supprimer mon compte</a>
+            </div>
+        </Block>
+    </div>
+</div>
+
+@code {
+    private ApplicationUser? user;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private RulesConsent Input { get; set; } = default!; // null pendant un envoi de formulaire : créé dans OnInitialized
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        user = await UserAccessor.GetRequiredUserAsync(HttpContext);
+        if (user is not null && !Restrictions.MustAcceptRules(user.Id))
+            RedirectManager.RedirectTo("");
+    }
+
+    private async Task AcceptAsync()
+    {
+        if (user is null)
+            return; // compte supprimé : page redirigée
+        await Accounts.AcceptRulesAsync(user.Id);
+        RedirectManager.RedirectTo("");
+    }
+}

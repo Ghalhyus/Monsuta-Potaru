@@ -43,6 +43,8 @@ public abstract class PageTestContext : BunitContext
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddErrorDescriber<FrenchIdentityErrorDescriber>()
             .AddAccountTokens();
+        Services.AddSingleton<MailSettings>();
+        Services.AddSingleton<SiteInfo>();
         Services.AddSingleton<MailQueue>(); // mails lus dans la file (rien ne les envoie)
         Services.AddScoped<AccountMailService>();
         Services.AddSingleton<AccountSettings>();

@@ -117,7 +117,8 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
 
     /// <summary>
     /// Crée un compte (rôle Standard) avec un code d'invitation à usage unique (<see cref="InviteService"/>) : le code est
-    /// réservé, puis relié au compte ; rendu si la création échoue (pseudo pris, mot de passe refusé…).
+    /// réservé, puis relié au compte ; rendu si la création échoue (pseudo pris, mot de passe refusé…). La page a déjà
+    /// vérifié que le règlement est accepté (<see cref="RulesConsent"/>) : sa version est notée dans le compte.
     /// </summary>
     public async Task<AccountResult> RegisterAsync(string pseudo, string email, string password, string inviteCode)
     {
@@ -127,7 +128,13 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         if (await invites.ReserveAsync(inviteCode) is not { } invite)
             return new(false, InviteService.InvalidCodeMessage);
 
-        var user = new ApplicationUser { UserName = pseudo, Email = email.Trim() };
+        var user = new ApplicationUser
+        {
+            UserName = pseudo,
+            Email = email.Trim(),
+            RulesVersion = SiteRules.Version,
+            RulesAcceptedAt = DateTime.UtcNow,
+        };
         var result = await userManager.CreateAsync(user, password);
         if (!result.Succeeded)
         {
@@ -221,6 +228,20 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
     public static string PasswordCheckMessage(PasswordCheck check) => check == PasswordCheck.LockedOut
         ? $"Trop de mauvais mots de passe : réessaie dans {LoginLockout.TotalMinutes:0} minutes."
         : "Mot de passe incorrect.";
+
+    /// <summary>
+    /// Note que ce compte accepte la version en vigueur du règlement (<see cref="SiteRules"/>) : le reste du site s'ouvre
+    /// aussitôt. Rien à faire si c'est déjà fait : la date de l'accord ne change pas.
+    /// </summary>
+    public async Task AcceptRulesAsync(string userId)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        await db.Users.Where(u => u.Id == userId && u.RulesVersion != SiteRules.Version)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.RulesVersion, SiteRules.Version).SetProperty(u => u.RulesAcceptedAt, DateTime.UtcNow));
+        restrictions.RulesAccepted(userId);
+        if (logger.IsEnabled(LogLevel.Information))
+            logger.LogInformation("Compte {User} : règlement accepté (version {Version}).", userId, SiteRules.Version);
+    }
 
     /// <summary>
     /// Pseudo d'un compte créé avant le pseudo, ou à qui un administrateur en a imposé un autre

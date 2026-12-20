@@ -25,7 +25,7 @@ public sealed class SiteMenusTests : PageTestContext
         ["Rechercher un joueur", "Amis", "Échange", "GTS", "Combat"],
         ["Échecs", "Cache-cache"],
         ["Mes sauvegardes", "Synchronisation 3DS"],
-        ["Crédits"],
+        ["Règlement", "Crédits"],
     ];
 
     private static readonly string[][] Hrefs =
@@ -36,7 +36,7 @@ public sealed class SiteMenusTests : PageTestContext
         ["joueurs", "amis", "echanges", "gts", "combats"],
         ["mini-jeux/echecs", "mini-jeux/cache-cache"],
         ["sauvegardes", "sauvegardes/3ds"],
-        ["credits"],
+        ["reglement", "credits"],
     ];
 
     private void GoTo(string url) => Services.GetRequiredService<NavigationManager>().NavigateTo(url);
@@ -116,6 +116,7 @@ public sealed class SiteMenusTests : PageTestContext
     [InlineData("mini-jeux/echecs", 4)]
     [InlineData("sauvegardes/3ds", 5)]
     [InlineData("credits", 6)]
+    [InlineData("reglement", 6)]
     [InlineData("statistiques", -1)]
     public void Sections_ClosedExceptOnTheirPages(string url, int open)
     {
@@ -135,6 +136,7 @@ public sealed class SiteMenusTests : PageTestContext
     [InlineData("inventaire/transfert", "Transfert d'inventaire")]
     [InlineData("sauvegardes", "Mes sauvegardes")]
     [InlineData("credits", "Crédits")]
+    [InlineData("reglement", "Règlement")]
     public void OnlyThePageShown_IsActive(string url, string page)
     {
         // « Banque d'objets » (inventaire) ne s'allume pas sur « Transfert d'inventaire » (inventaire/transfert)
@@ -206,7 +208,7 @@ public sealed class SiteMenusTests : PageTestContext
         var ardoise = ArdoiseHrefs(Ardoise(""));
         var classic = ClassicHrefs(Classic(""));
         string[] expected = ["collection", "transfert", "groupes", "echange-interne", "inventaire", "inventaire/transfert", "livingdex", "rubans",
-            "completion", "joueurs", "amis", "echanges", "combats", "mini-jeux/echecs", "mini-jeux/cache-cache", "sauvegardes", "sauvegardes/3ds", "credits"];
+            "completion", "joueurs", "amis", "echanges", "combats", "mini-jeux/echecs", "mini-jeux/cache-cache", "sauvegardes", "sauvegardes/3ds", "reglement", "credits"];
         Assert.Equal(expected, ardoise);
         Assert.Equal(expected, classic.Take(expected.Length)); // puis le compte (paramètres, statistiques)
     }
@@ -275,7 +277,7 @@ public sealed class SiteMenusTests : PageTestContext
         Assert.DoesNotContain("parc", players);
     }
 
-    /// <summary>« Informations » ne se ferme pas : tout fermé, il reste seul, pour les joueurs comme pour les visiteurs.</summary>
+    /// <summary>« Informations » ne se ferme pas : tout fermé, elle reste seule, pour les joueurs comme pour les visiteurs.</summary>
     [Fact]
     public async Task Information_StaysWhenEverythingIsClosed()
     {
@@ -283,9 +285,9 @@ public sealed class SiteMenusTests : PageTestContext
         await SetRights(all, all);
         GoTo("");
 
-        Assert.Equal(["credits"], ArdoiseHrefs(Ardoise("")));
-        Assert.Equal(["credits"], ArdoiseHrefs(RenderAnonymous<ArdoiseLayout>()));
-        Assert.Equal(["credits", "Account/Manage", "statistiques"], ClassicHrefs(Classic(""))); // puis le compte
+        Assert.Equal(["reglement", "credits"], ArdoiseHrefs(Ardoise("")));
+        Assert.Equal(["reglement", "credits"], ArdoiseHrefs(RenderAnonymous<ArdoiseLayout>()));
+        Assert.Equal(["reglement", "credits", "Account/Manage", "statistiques"], ClassicHrefs(Classic(""))); // puis le compte
     }
 
     [Fact]
