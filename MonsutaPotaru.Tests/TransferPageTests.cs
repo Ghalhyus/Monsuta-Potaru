@@ -883,8 +883,8 @@ public sealed partial class TransferPageTests : PageTestContext
         cut.WaitForText("Transfert ajouté aux modifications en attente");
         await cut.Click("Valider");
         var dialog = string.Join(' ', cut.Find(".transfer-confirm").TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        // Le retour existe depuis la 3G (2026-12-18), la 4G et la 5G (2026-12-19) et la 6G (2026-12-20), pas encore depuis les suivantes.
-        Assert.Equal(generation > 6, dialog.Contains("il ne pourra plus revenir dans un jeu de 1G", StringComparison.Ordinal));
+        // Le retour existe depuis la 3G (2026-12-18), la 4G et la 5G (2026-12-19), la 6G et la 7G (2026-12-20), pas encore depuis les suivantes.
+        Assert.Equal(generation > 7, dialog.Contains("il ne pourra plus revenir dans un jeu de 1G", StringComparison.Ordinal));
         Assert.Contains($"Transfert impossible dans le vrai jeu : {reason}.", dialog);
         var nature = new PokemonInfo().NatureName((byte)(moving.EXP % 25));
         Assert.Contains($"Nature {nature}, talent ", dialog);

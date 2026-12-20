@@ -50,7 +50,7 @@ namespace MonsutaPotaru.Services;
 /// vers la 8e et vers Écarlate / Violet (par Pokémon Bank puis HOME) ;
 /// la 7e (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go Pikachu / Évoli) vers la 8e (Épée / Bouclier, Diamant
 /// Étincelant / Perle Scintillante, Légendes Arceus) et vers Écarlate / Violet, et, par le site seul, vers la 6e
-/// (<see cref="Gen7Transfer"/>), la 5e, la 4e, la 3e et la 2e (de même puis comme depuis la 6e) ; la 8e vers Écarlate / Violet. Les autres
+/// (<see cref="Gen7Transfer"/>), la 5e, la 4e, la 3e, la 2e et la 1re (de même puis comme depuis la 6e) ; la 8e vers Écarlate / Violet. Les autres
 /// conversions restent celles de PKHeX seul, jusqu'à leur tour.
 /// </para>
 /// <para>
@@ -81,8 +81,8 @@ public static class GenerationTransfer
         [EntityContext.Gen4] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen5] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
         [EntityContext.Gen6] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen7, EntityContext.Gen7b, .. FromGen7],
-        [EntityContext.Gen7] = [EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7b, .. FromGen7],
-        [EntityContext.Gen7b] = [EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, .. FromGen7],
+        [EntityContext.Gen7] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7b, .. FromGen7],
+        [EntityContext.Gen7b] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, .. FromGen7],
         [EntityContext.Gen8] = [EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8a] = [EntityContext.Gen8, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8b] = [EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen9],
@@ -96,7 +96,7 @@ public static class GenerationTransfer
     /// arrive illégal pour PKHeX.
     /// </summary>
     private static readonly HashSet<(EntityContext From, EntityContext To)> Unofficial =
-        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen1), (EntityContext.Gen4, EntityContext.Gen2), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen1), (EntityContext.Gen5, EntityContext.Gen2), (EntityContext.Gen5, EntityContext.Gen3), (EntityContext.Gen5, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen1), (EntityContext.Gen6, EntityContext.Gen2), (EntityContext.Gen6, EntityContext.Gen3), (EntityContext.Gen6, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen5), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen6), (EntityContext.Gen7b, EntityContext.Gen6), (EntityContext.Gen7, EntityContext.Gen5), (EntityContext.Gen7b, EntityContext.Gen5), (EntityContext.Gen7, EntityContext.Gen4), (EntityContext.Gen7b, EntityContext.Gen4), (EntityContext.Gen7, EntityContext.Gen3), (EntityContext.Gen7b, EntityContext.Gen3), (EntityContext.Gen7, EntityContext.Gen2), (EntityContext.Gen7b, EntityContext.Gen2)];
+        [(EntityContext.Gen1, EntityContext.Gen3), (EntityContext.Gen1, EntityContext.Gen4), (EntityContext.Gen1, EntityContext.Gen5), (EntityContext.Gen1, EntityContext.Gen6), (EntityContext.Gen1, EntityContext.Gen7), (EntityContext.Gen1, EntityContext.Gen7b), (EntityContext.Gen1, EntityContext.Gen8), (EntityContext.Gen1, EntityContext.Gen8a), (EntityContext.Gen1, EntityContext.Gen8b), (EntityContext.Gen1, EntityContext.Gen9), (EntityContext.Gen2, EntityContext.Gen3), (EntityContext.Gen2, EntityContext.Gen4), (EntityContext.Gen2, EntityContext.Gen5), (EntityContext.Gen2, EntityContext.Gen6), (EntityContext.Gen2, EntityContext.Gen7), (EntityContext.Gen2, EntityContext.Gen7b), (EntityContext.Gen2, EntityContext.Gen8), (EntityContext.Gen2, EntityContext.Gen8a), (EntityContext.Gen2, EntityContext.Gen8b), (EntityContext.Gen2, EntityContext.Gen9), (EntityContext.Gen3, EntityContext.Gen1), (EntityContext.Gen3, EntityContext.Gen2), (EntityContext.Gen3, EntityContext.Gen7b), (EntityContext.Gen4, EntityContext.Gen1), (EntityContext.Gen4, EntityContext.Gen2), (EntityContext.Gen4, EntityContext.Gen3), (EntityContext.Gen4, EntityContext.Gen7b), (EntityContext.Gen5, EntityContext.Gen1), (EntityContext.Gen5, EntityContext.Gen2), (EntityContext.Gen5, EntityContext.Gen3), (EntityContext.Gen5, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen1), (EntityContext.Gen6, EntityContext.Gen2), (EntityContext.Gen6, EntityContext.Gen3), (EntityContext.Gen6, EntityContext.Gen4), (EntityContext.Gen6, EntityContext.Gen5), (EntityContext.Gen5, EntityContext.Gen7b), (EntityContext.Gen6, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen7b), (EntityContext.Gen7, EntityContext.Gen6), (EntityContext.Gen7b, EntityContext.Gen6), (EntityContext.Gen7, EntityContext.Gen5), (EntityContext.Gen7b, EntityContext.Gen5), (EntityContext.Gen7, EntityContext.Gen4), (EntityContext.Gen7b, EntityContext.Gen4), (EntityContext.Gen7, EntityContext.Gen3), (EntityContext.Gen7b, EntityContext.Gen3), (EntityContext.Gen7, EntityContext.Gen2), (EntityContext.Gen7b, EntityContext.Gen2), (EntityContext.Gen7, EntityContext.Gen1), (EntityContext.Gen7b, EntityContext.Gen1)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -612,12 +612,12 @@ public static class GenerationTransfer
     /// <summary>
     /// L'objet tenu par <paramref name="pk"/> peut rester sur lui dans le jeu <paramref name="to"/> (aucun objet compris, et
     /// un objet sans équivalent, refusé à part : <see cref="HoldsLostItem"/>) ; sinon il retourne au sac de la sauvegarde de
-    /// départ (un Abricot de la 2G, absent de la 3G ; tout objet de la 2G vers la 1G, qui n'en tient pas).
+    /// départ (un Abricot de la 2G, absent de la 3G ; tout objet vers la 1G, qui n'en tient pas), sauf un cristal Z, qui disparaît.
     /// </summary>
     public static bool KeepsHeldItemOf(PKM pk, SaveFile to)
     {
         if (to.Generation == 1)
-            return pk.HeldItem == 0 || HoldsLostItem(pk, to);
+            return pk.HeldItem == 0 || HoldsLostItem(pk, to) || LosesZCrystal(pk, to);
         return HeldItemIn(pk, to) is var item and not 0 ? KeepsHeldItem(to, item) : SaveBag.HeldItem(pk) == 0 || LosesZCrystal(pk, to);
     }
 

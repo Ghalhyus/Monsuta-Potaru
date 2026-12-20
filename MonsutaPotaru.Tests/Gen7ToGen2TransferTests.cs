@@ -38,7 +38,7 @@ public sealed class Gen7ToGen2TransferTests : PageTestContext
     private static int[] Ivs(PKM pk) => [pk.IV_HP, pk.IV_ATK, pk.IV_DEF, pk.IV_SPA, pk.IV_SPD, pk.IV_SPE];
 
     /// <summary>Les sauvegardes de <see cref="Gen7ToGen6TransferTests.Stored"/>, et Rouge Feu, Argent et Rouge.</summary>
-    private static async Task<TestDatabase> Stored(params (string File, PKM Pokemon)[] added)
+    internal static async Task<TestDatabase> Stored(params (string File, PKM Pokemon)[] added)
     {
         var db = await Gen7ToGen6TransferTests.Stored(added);
         foreach (var file in new[] { "rouge-feu.sav", "argent.sav", "rouge.sav" })
@@ -65,7 +65,6 @@ public sealed class Gen7ToGen2TransferTests : PageTestContext
             Assert.True(GenerationTransfer.ArrivesIllegal(source, Silver())); // aucun vrai jeu ne le fait
             Assert.True(GenerationTransfer.CanTransfer(Silver(), source)); // le retour existe
             Assert.False(GenerationTransfer.CanTransfer(source, new SAV2(LanguageID.Korean, GameVersion.GS)));
-            Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("rouge.sav"))); // la 1G : à son tour
         }
     }
 
