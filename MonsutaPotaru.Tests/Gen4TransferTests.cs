@@ -96,7 +96,8 @@ public sealed class Gen4TransferTests
         Assert.True(GenerationTransfer.CanTransfer(SwitchSaves.Black(), Game(game))); // 5G → 4G existe (2026-12-19)
         Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.Black2()));
         Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Y()));
-        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Y(), Game(game)));
+        Assert.True(GenerationTransfer.CanTransfer(SwitchSaves.Y(), Game(game))); // 6G → 4G existe (2026-12-20)
+        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.UltraSun(), Game(game)));
         Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.OmegaRuby()));
         Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.UltraSun()));
         Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.UltraSun()));

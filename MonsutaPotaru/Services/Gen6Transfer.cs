@@ -39,6 +39,19 @@ public static class Gen6Transfer
         return pk.IsEgg ? null : Convert(pk, PokemonOrigins.ArrivalGame(to), FormIn(pk, to), past);
     }
 
+    /// <summary>
+    /// Le Pokémon de la 5G par lequel passe un Pokémon de la 6G (pas un œuf) qui descend plus bas, toujours le même pour un
+    /// Pokémon (<see cref="TransferMemories"/> le retient). Né en 6G, il n'a pas de jeu d'origine (Any) : il n'est arrivé dans
+    /// aucun jeu de la 5G (<see cref="TransferMemories.NeverIn"/>). Il garde son objet, qui donne sa forme à Arceus et à Giratina.
+    /// </summary>
+    public static PK5 Stage(PK6 pk, PokemonPast past)
+    {
+        var stage = Convert(pk, GameVersion.Any, IsCosplayPikachu(pk) ? (byte)0 : Gen5Transfer.HeldForm(pk, 5), past);
+        stage.HeldItem = pk.HeldItem;
+        stage.RefreshChecksum();
+        return stage;
+    }
+
     private static PK5 Convert(PK6 pk, GameVersion arrival, byte form, PokemonPast past)
     {
         var arrived = new PK5
@@ -143,7 +156,8 @@ public static class Gen6Transfer
     /// Le PID en 5G. Né avant la 6G : celui qu'il avait, que la 6G garde dans sa constante de chiffrement (elle change parfois
     /// le PID pour qu'il ne devienne pas chromatique). Né en 6G : le sien s'il donne déjà son sexe, son chromatique et son
     /// talent ; sinon un autre, tiré d'un hasard fixé par le Pokémon : annuler puis refaire le transfert redonne le même. Un
-    /// sexe impossible (données trafiquées) n'est pas cherché : aucun PID ne le donnerait.
+    /// sexe impossible (données trafiquées) n'est pas cherché : aucun PID ne le donnerait. Celui d'un Spinda chromatique, dont les
+    /// taches changent de toute façon, donne aussi sa nature : la 4G, où Spinda garde son PID, la gardera.
     /// </summary>
     private static uint Pid(PK6 pk)
     {
@@ -186,6 +200,7 @@ public static class Gen6Transfer
 
     /// <summary>De même, avec l'emplacement de son talent (bit 16, sauf caché) et l'évolution de Chenipotte, que la 6G tire de sa constante de chiffrement.</summary>
     private static bool Fits(uint pid, PK6 pk) => Looks(pid, pk)
+        && (pk.Species != (ushort)Species.Spinda || pk.Nature > Nature.Quirky || pid % 25 == (uint)pk.Nature)
         && (pk.AbilityNumber == 4 || (pid >> 16 & 1) == (pk.AbilityNumber == 2 ? 1u : 0u))
         && ((pk.Species != (ushort)Species.Wurmple && !WurmpleUtil.IsWurmpleEvo(pk.Species))
             || WurmpleUtil.GetWurmpleEvoVal(pid) == WurmpleUtil.GetWurmpleEvoVal(pk.EncryptionConstant));

@@ -46,9 +46,15 @@ public static class Gen5Transfer
     /// <summary>
     /// Le Pokémon de la 4G par lequel passe un Pokémon de la 5G (pas un œuf) qui descend plus bas, toujours le même pour un
     /// Pokémon (<see cref="TransferMemories"/> le retient). Né en 5G, il n'a pas de jeu d'origine (Any) : il n'est arrivé dans
-    /// aucun jeu de la 4G (<see cref="TransferMemories.NeverInGen4"/>).
+    /// aucun jeu de la 4G (<see cref="TransferMemories.NeverIn"/>).
     /// </summary>
     public static PK4 Stage(PK5 pk, TransferMemory? kept) => Convert(pk, GameVersion.Any, HeldForm(pk, 4), kept);
+
+    /// <summary>
+    /// Né dans un jeu d'avant la 5G : il le note, et son lieu de capture en 4G est un vrai. Ni un Pokémon né en 5G, ni l'étape
+    /// d'un Pokémon né après (<see cref="Gen6Transfer.Stage"/>), sans jeu d'origine.
+    /// </summary>
+    internal static bool BornBefore(PK5 pk) => pk is { Gen5: false, Version: not GameVersion.Any };
 
     private static PK4 Convert(PK5 pk, GameVersion arrival, byte form, TransferMemory? kept)
     {
@@ -69,7 +75,7 @@ public static class Gen5Transfer
             PokerusStrain = pk.PokerusStrain,
             PokerusDays = pk.PokerusDays,
             MarkingValue = pk.MarkingValue,
-            Version = pk.Gen5 ? arrival : pk.Version, // avant la Ball : la 4G ne note celles d'HG / SS que pour elles
+            Version = BornBefore(pk) ? pk.Version : arrival, // avant la Ball : la 4G ne note celles d'HG / SS que pour elles
             Ball = pk.Ball is > 0 and <= LastGen4Ball ? pk.Ball : (byte)Ball.Poke,
             MetLocation = pk.Gen3 ? Locations.Transfer3 : InGameTrade,
             MetLevel = pk.CurrentLevel,

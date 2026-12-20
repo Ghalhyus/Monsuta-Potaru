@@ -59,10 +59,10 @@ public static class TransferMemories
     }
 
     /// <summary>
-    /// Descendu de la 5G sans s'arrêter en 4G (<see cref="Gen5Transfer.Stage"/>) : ce Pokémon de la 4G n'a jamais été dans un
-    /// jeu, il n'a pas de jeu d'origine.
+    /// Étape d'un Pokémon descendu plus bas sans s'arrêter dans cette génération (4G : <see cref="Gen5Transfer.Stage"/> ; 5G :
+    /// <see cref="Gen6Transfer.Stage"/>) : il n'a jamais été dans un de ses jeux, il n'a pas de jeu d'origine.
     /// </summary>
-    public static bool NeverInGen4(TransferMemory memory) => memory.Generation == 4 && Read(memory).Version == GameVersion.Any;
+    public static bool NeverIn(TransferMemory memory) => Read(memory).Version == GameVersion.Any;
 
     /// <summary>Le Pokémon gardé dans ce souvenir.</summary>
     private static PKM Read(TransferMemory memory) => memory.Generation switch
@@ -256,7 +256,7 @@ public static class TransferMemories
             {
                 (PK4 pk4, { Format: <= 3 }) => DescendAsync(db, pk4, arrived, now),
                 (PK5 pk5, { Format: <= 4 }) => DescendAsync(db, pk5, arrived, now),
-                (PK6 pk6, PK5) => DescendAsync(db, pk6, arrived, now),
+                (PK6 pk6, { Format: <= 5 }) => DescendAsync(db, pk6, arrived, now),
                 (PK6, _) when Gen6Transfer.IsCosplayPikachu(arrived) => DeleteAsync(db, PokemonFingerprint.Of(source), 6), // il a remis son costume
                 (PK6 pk6, { Format: >= 6 }) when Gen6Transfer.IsCosplayPikachu(pk6) => WriteAsync(db, pk6, arrived, now), // il a quitté son costume
                 _ when arrived.Format >= 4 && arrived.Format > source.Format => ClimbAsync(db, source, arrived, now),
@@ -280,11 +280,15 @@ public static class TransferMemories
 
     /// <summary>
     /// Un Pokémon de la 6G descendu : il laisse son souvenir sous l'empreinte qu'il a en 5G, et celui de la 5G a servi. Ceux de la
-    /// 3G et de la 4G, s'il en est monté, suivent son empreinte. Un Pikachu dont le costume attend encore le garde.
+    /// 3G et de la 4G, s'il en est monté, suivent son empreinte. Un Pikachu dont le costume attend encore le garde. Plus bas, le
+    /// Pokémon de la 5G par lequel il est passé (<see cref="Gen6Transfer.Stage"/>) descend à son tour, comme s'il s'y était arrêté.
     /// </summary>
     private static async Task DescendAsync(ApplicationDbContext db, PK6 source, PKM arrived, DateTime now)
     {
-        var (before, after) = (PokemonFingerprint.Of(source), PokemonFingerprint.Of(arrived));
+        var before = PokemonFingerprint.Of(source);
+        List<TransferMemory> older = source.Gen6 ? [] : await db.TransferMemories.AsNoTracking().Where(m => m.Fingerprint == before && m.Generation < 6).ToListAsync();
+        var gen5 = arrived as PK5 ?? Gen6Transfer.Stage(source, new PokemonPast(Kept: older));
+        var after = PokemonFingerprint.Of(gen5);
         if (LeftItsCostume(source) && await FindAsync(db, (before, 6)) is { } costume)
         {
             source = (PK6)source.Clone();
@@ -294,7 +298,9 @@ public static class TransferMemories
         await DeleteAsync(db, before, 6);
         if (before != after)
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE OR REPLACE TransferMemories SET Fingerprint = {after} WHERE Fingerprint = {before}");
-        await WriteAsync(db, source, arrived, now);
+        await WriteAsync(db, source, gen5, now);
+        if (arrived.Format <= 4)
+            await DescendAsync(db, gen5, arrived, now);
     }
 
     /// <summary>
@@ -305,7 +311,7 @@ public static class TransferMemories
     private static async Task DescendAsync(ApplicationDbContext db, PK5 source, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(source);
-        var gen4 = arrived as PK4 ?? Gen5Transfer.Stage(source, source.Gen5 ? null : await FindAsync(db, (fingerprint, 4)));
+        var gen4 = arrived as PK4 ?? Gen5Transfer.Stage(source, Gen5Transfer.BornBefore(source) ? await FindAsync(db, (fingerprint, 4)) : null);
         await DeleteAsync(db, fingerprint, 4);
         await WriteAsync(db, source, gen4, now);
         if (arrived.Format <= 3)

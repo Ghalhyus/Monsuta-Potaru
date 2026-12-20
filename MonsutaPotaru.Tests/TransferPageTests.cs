@@ -439,7 +439,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Rubis Oméga ?", dialog);
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // la 6G redescend en 4G depuis le 2026-12-20
         Assert.Contains("Arrive tel quel.", dialog);
 
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
@@ -1120,13 +1120,50 @@ public sealed partial class TransferPageTests : PageTestContext
         // Directement vers Y : il le quitte de nouveau.
         dialog = await Send(cut, "rubis-omega.sav", "y.sav", null, SlotOf("rubis-omega.sav", 25));
         Assert.Contains("Sera un Pikachu normal, que PKHeX jugera illégal ; le site garde son costume jusqu'à son retour dans Rubis Oméga / Saphir Alpha.", dialog);
+    }
 
-        // Le Pikachu de 4321 : la case où il est arrivé.
-        int SlotOf(string file, ushort species)
-        {
-            Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", file)), out var save));
-            return Enumerable.Range(0, save!.SlotCount).Single(i => save.GetBoxSlotAtIndex(i) is { TID16: 4321 } p && p.Species == species);
-        }
+    [Fact]
+    public async Task FromY_IntoPearl_AnnouncesBothSteps_ThenIntoBlack2_AnnouncesTheRest()
+    {
+        // Y (6G) → Perle (4G), par les règles de la 5G puis de la 4G ; puis Noire 2 (5G), où il n'a jamais été, et Y.
+        var y = SwitchSaves.Y();
+        var rotom = Gen6ToGen5TransferTests.Pokemon(479, 0x22345679, 0);
+        rotom.Form = 2;
+        y.SetBoxSlotAtIndex(Gen6ToGen5TransferTests.Pokemon(), 0, 0);
+        y.SetBoxSlotAtIndex(Gen6ToGen5TransferTests.Pokemon(327, 0x32345679, 0), 0, 1);
+        y.SetBoxSlotAtIndex(rotom, 0, 2);
+        foreach (var (file, save) in new[] { ("y.sav", y), ("noire-2.sav", SwitchSaves.Black2()), ("perle.sav", SwitchSaves.Old("perle.sav")) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "y.sav", "perle.sav", " · perle.sav (6G → 4G)", 0, 1, 2);
+
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo 3DS ne renvoient pas de Pokémon vers la Nintendo DS.", dialog);
+        Assert.Contains("S'appellera « Abcdefghij » en 4G : un surnom y a 10 lettres au plus.", dialog);
+        Assert.Contains("Son dresseur s'appellera « Ghalhyu » en 4G : un nom y a 7 lettres au plus.", dialog);
+        Assert.Contains("Aura le talent Regard Vif en 4G.", dialog);
+        Assert.Contains("Sera dans une Poké Ball en 4G.", dialog);
+        Assert.Contains("Garde ses taches, mais aura la nature ", dialog);
+        Assert.Contains("Une de ses taches se décalera un peu en 4G, pour garder son sexe.", dialog);
+        Assert.Contains("Prendra sa forme normale : Perle n'a pas l'autre.", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 6G : lieu et date de capture, PID, surnom entier, nom entier du dresseur, talent Cœur de Coq, Ball, rubans et souvenirs de la 6G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "perle.sav", "noire-2.sav", null, SlotOf("perle.sav", 16));
+        Assert.Contains("Aura en 5G la nature Modeste, talent Cœur de Coq ; le site garde le reste jusqu'à son retour en 6G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        dialog = await Send(cut, "noire-2.sav", "y.sav", null, SlotOf("noire-2.sav", 16));
+        Assert.Contains("Redevient le Pokémon qu'il était en 6G : nature Modeste, talent Cœur de Coq.", dialog);
+    }
+
+    /// <summary>La case du Pokémon de cette espèce, du dresseur 4321, dans cette sauvegarde stockée.</summary>
+    private int SlotOf(string file, ushort species)
+    {
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", file)), out var save));
+        return Enumerable.Range(0, save!.SlotCount).Single(i => save.GetBoxSlotAtIndex(i) is { TID16: 4321 } p && p.Species == species);
     }
 
     /// <summary>Transfère ces cases (une boîte à la fois) d'une sauvegarde à l'autre, jusqu'à la confirmation, dont il rend le texte.</summary>

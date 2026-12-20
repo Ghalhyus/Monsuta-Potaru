@@ -213,10 +213,11 @@ public sealed partial class SaveSession
 
     /// <summary>
     /// Le souvenir qui compte à l'arrivée (<see cref="PendingTransfer.Kept"/>) : en montant, celui du Pokémon qu'il redevient ;
-    /// en descendant, celui de la génération d'arrivée, dont il reprend le lieu de capture (pas celui d'une étape d'avant).
+    /// en descendant, celui de la génération d'arrivée, dont il reprend le lieu de capture (pas celui d'une étape d'avant, ni d'une
+    /// génération plus ancienne que lui : il n'y a pas été capturé).
     /// </summary>
     private TransferMemory? KeptMemory(PKM pk, SaveFile to) =>
-        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format || m.Generation == Math.Max((int)to.Generation, 3));
+        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format || (m.Generation == Math.Max((int)to.Generation, 3) && m.Generation >= pk.Generation));
 
     /// <summary>
     /// Génération du jeu d'où est descendu un Pokémon de la Game Boy, d'après son souvenir de la 3G (<paramref name="gen3"/>) :
@@ -230,7 +231,7 @@ public sealed partial class SaveSession
         if (!Gen3Memories.NeverInGen3(gen3))
             return 3;
         var key = (PokemonFingerprint.Of(new PK3(gen3.Data.ToArray())), 4);
-        return KeptMemories.TryGetValue(key, out var gen4) && TransferMemories.NeverInGen4(gen4) ? 5 : 4;
+        return KeptMemories.TryGetValue(key, out var gen4) && TransferMemories.NeverIn(gen4) ? 5 : 4;
     }
 
     /// <summary>Remet un Pokémon transféré dans sa case (ou la première libre), et son objet sur lui. False s'il n'y a plus de place.</summary>

@@ -490,7 +490,21 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `ToGen5Notes`, `CostumeNotes`. Vérifié dans le navigateur : 24 vrais Pokémon de `rubis-omega.sav` (dont le Pikachu Cosplay)
   reviennent de `noire-2.sav` identiques, aux PP remis au maximum et aux attaques de la 6G près. Tests :
   `Gen6ToGen5TransferTests`, `TransferPageTests.FromOmegaRuby_IntoBlack_…`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen6 → Gen5 (`Gen6Transfer`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  Pikachu Cosplay commité le 2026-12-20, puis **6G → 4G** (même jour, « Passe à la 4G » ; puis 6G → 3G, 2G, 1G, même cycle) :
+  cibles Diamant, Perle, Platine, HeartGold, SoulSilver ; aucun vrai jeu. Rien de nouveau à choisir : **les deux transferts
+  enchaînés** (`GenerationTransfer.FromGen6` : `Gen6Transfer.Stage`, puis `FromGen5`). Le Pokémon de la 5G de passage garde son
+  objet : il donne sa forme à Arceus (Plaque) et à Giratina. **Spinda** garde ses taches et change de nature (règle de la 5G vers
+  la 4G) ; chromatique, ses taches changent de toute façon : son PID est tiré pour donner aussi sa nature (dès la 5G).
+  **Souvenirs** écrits comme s'il s'était arrêté en 5G (`DescendAsync` d'un PK6, qui appelle celui d'un PK5) : 6 sous
+  l'empreinte du Pokémon de la 5G de passage, 5 sous celle du Pokémon de la 4G. Né en 6G, celui de la 5G n'a **pas de jeu
+  d'origine** (`Version` à Any : `TransferMemories.NeverIn`, ex-`NeverInGen4`) : remonté en 5G, il prend le jeu d'arrivée (« Aura
+  en 5G la nature X, talent Y ; le site garde le reste jusqu'à son retour en 6G. »). Piège : `!pk.Gen5` ne veut pas dire « né
+  avant la 5G » pour ce Pokémon de passage, d'où `Gen5Transfer.BornBefore`. Un Pokémon né en 5G, descendu en 4G puis monté en 6G,
+  a un souvenir 4 qui ne sert qu'à son empreinte : ni `FromGen5` ni `SaveSession.KeptMemory` n'y cherchent un lieu de capture.
+  Né en 4G et monté en 6G, il retrouve son lieu, sa Ball et ses rubans de concours. Vérifié dans le navigateur : 20 vrais Pokémon
+  de `rubis-omega.sav` (dont le Pikachu Cosplay) reviennent de `perle.sav` identiques, aux PP, aux attaques oubliées et à l'objet
+  rendu au sac près. Tests : `Gen6ToGen4TransferTests`, `TransferPageTests.FromY_IntoPearl_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen6 → Gen5 (`Gen6Transfer`) et Gen4 (puis `Gen5Transfer`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -690,7 +704,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (3G → 2G, souvenir de la 3G), `Gen3ToGen1TransferTests` (3G → 1G, escale en 2G),
   `Gen4ToGen3TransferTests` (4G → 3G, les deux souvenirs, chaîne avec la 2G, stockage interne et GTS),
   `Gen4ToGen2TransferTests` (4G → 2G, retours vers la 3G, la 4G et la 5G, talent affiché), `Gen4ToGen1TransferTests`
-  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen5ToGen2TransferTests` (5G → 2G), `Gen5ToGen1TransferTests` (5G → 1G), `Gen6ToGen5TransferTests` (6G → 5G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen5ToGen2TransferTests` (5G → 2G), `Gen5ToGen1TransferTests` (5G → 1G), `Gen6ToGen5TransferTests` (6G → 5G), `Gen6ToGen4TransferTests` (6G → 4G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Envois refusés : hackroms et Pokémon modifiés (2026-12-18)
@@ -854,7 +868,8 @@ et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule
 décale pour garder son sexe), surnom et nom de dresseur trop longs coupés, talent absent de la 5G remplacé par celui du même
 emplacement, formes absentes de Noire / Blanche normales, Pikachu Cosplay normal jusqu'à son retour dans Rubis Oméga / Saphir
 Alpha, attaques de la 6G oubliées, objet gardé s'il existe en 5G sinon rendu au sac ; le site garde le Pokémon de la 6G et le
-rend quand il y remonte, et retient dès la montée l'éclat de N et les rubans de concours d'un Pokémon de la 5G.
+rend quand il y remonte, et retient dès la montée l'éclat de N et les rubans de concours d'un Pokémon de la 5G ; et vers la
+**4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), de même puis comme depuis la 5e.
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu

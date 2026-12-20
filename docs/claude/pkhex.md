@@ -31,7 +31,7 @@ Pour les sacs, objets et CT : `inventaire.md`.
   PK9, vérifié le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture d'une
   sauvegarde d'Émeraude ; seuls CK3 et XK3 y vont ; test `Gen2TransferTests.NewerPokemon_TowardGen3_AreRefusedWithoutHanging`).
   PK4 → PK3 est fait par le site (`Gen4Transfer`, 2026-12-19), comme PK5 → PK4 (`Gen5Transfer`) et PK5 → PK3 (les deux à la suite).
-  PK6 → PK5 : `NoTransferRoute`, fait par le site (`Gen6Transfer`, 2026-12-20). PK5 → PK6 met la constante de chiffrement au PID
+  PK6 → PK5 : `NoTransferRoute`, fait par le site (`Gen6Transfer`, 2026-12-20), comme PK6 → PK4 (puis `Gen5Transfer`). PK5 → PK6 met la constante de chiffrement au PID
   d'origine, inverse le bit 31 du PID si l'écart avec le dresseur va de 8 à 15, remplace les rubans de concours et de combat par
   leur nombre (`RibbonCountMemoryContest`, sans poser `HasContestMemoryRibbon`), perd `NSparkle`, et donne Tête de Roc aux
   Bargantua bleus qui ont Téméraire dans Noire / Blanche (légal en 5G). Noms : PK5 10 et 7 lettres, PK6 12 et 12, coupés sans
