@@ -567,7 +567,15 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   par la 5G. Vérifié dans le navigateur : 19 vrais Pokémon de `ultra-soleil.sav` et un Bulbizarre de Let's Go reviennent de
   `noire-2.sav` identiques, aux PP et aux attaques oubliées près. Tests : `Gen7ToGen5TransferTests`,
   `TransferPageTests.FromUltraSunAndLetsGo_IntoBlack2_…`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen6 (`Gen7Transfer`) et Gen5 (puis `Gen6Transfer`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  7G → 5G commité le 2026-12-20, puis **7G → 4G** (même jour, « Passe à la 4G » ; puis 7G → 3G, 2G, 1G, même cycle) : mêmes
+  sources, cibles Diamant, Perle, Platine, HeartGold, SoulSilver ; aucun vrai jeu. Rien de nouveau à choisir : **les trois
+  transferts enchaînés** (`DownFromGen7` → `FromGen6` → `FromGen5`), mêmes refus. **Souvenirs** 7 (ou 70), 6 et 5 écrits comme s'il
+  s'était arrêté à chaque étape ; tous les retours marchent, tout droit ou pas à pas. Un Pokémon né en 4G et monté en 7G retrouve son
+  lieu, sa Ball et son terrain de rencontre (légal) ; né en 6G ou en 7G, les souvenirs de la 3G à la 5G ne sont que des passages : ils ne
+  servent pas à redescendre (`TransferMemories.UsesOlder`). Vérifié dans le navigateur : 17 vrais Pokémon de `ultra-soleil.sav` et un
+  Bulbizarre de Let's Go reviennent de `perle.sav` identiques, aux PP et aux attaques oubliées près. Tests :
+  `Gen7ToGen4TransferTests`, `TransferPageTests.FromUltraSun_IntoPearl_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`) et Gen4 (puis `Gen5Transfer`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -957,7 +965,8 @@ sac) ; depuis la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go) vers 
 qu'aucun vrai jeu ne fait (avertissement) : formes de la 7G (Alola, casquettes, Dominants, Zygarde…) et Pokémon chinois grisés,
 entraînement ultime changé en vrais IV à 31, talent absent de la 6G remplacé par celui du même emplacement, Let's Go à 0 EV ; le
 site garde le Pokémon de la 7G et le rend quand il y remonte (bonbons au retour dans Let's Go) ; et vers la **5e** (Noire, Blanche,
-Noire 2, Blanche 2), de même puis comme depuis la 6e. Un **cristal Z** tenu disparaît en
+Noire 2, Blanche 2), de même puis comme depuis la 6e ; et vers la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), de même
+puis comme depuis la 5e. Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un

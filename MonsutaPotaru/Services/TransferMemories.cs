@@ -69,13 +69,22 @@ public static class TransferMemories
     /// </summary>
     private static bool WaitsForLetsGo(PKM step, SaveFile to) => step is PK6 or PK7 && (to is SAV7b || (step is PK6 && to.Generation >= 7));
 
-    /// <summary>Les souvenirs d'un Pokémon qui redescend, de la génération la plus récente à la plus ancienne.</summary>
+    /// <summary>
+    /// Les souvenirs d'un Pokémon qui redescend, de la génération la plus récente à la plus ancienne. De la 7G, ceux d'avant la 6G
+    /// seulement s'il est né avant elle (<see cref="UsesOlder"/>).
+    /// </summary>
     private static List<TransferMemory> DescendingChain(PKM pk, SaveFile to, IReadOnlyDictionary<(string, int), TransferMemory> memories)
     {
         var fingerprint = PokemonFingerprint.Of(pk);
-        return [.. Enumerable.Range(3, pk.Format - 3).Reverse().Where(g => g >= to.Generation || pk is PK6 or PK7 or PB7)
+        return [.. Enumerable.Range(3, pk.Format - 3).Reverse().Where(g => pk.Format == 7 ? g == 6 || UsesOlder(pk) : g >= to.Generation || pk is PK6)
             .Select(g => memories.GetValueOrDefault((fingerprint, g))).OfType<TransferMemory>()];
     }
+
+    /// <summary>
+    /// Pokémon de la 7G né avant la 6G : ses souvenirs de la 3G à la 5G sont de vrais débuts. Né en 6G ou en 7G, il n'y a fait que
+    /// passer en redescendant : il n'y a pas de lieu de capture.
+    /// </summary>
+    private static bool UsesOlder(PKM pk) => Gen7Transfer.BornBefore(pk) && !pk.Gen6;
 
     /// <summary>
     /// Étape d'un Pokémon descendu plus bas sans s'arrêter dans cette génération (4G : <see cref="Gen5Transfer.Stage"/> ; 5G :
@@ -414,7 +423,8 @@ public static class TransferMemories
     private static async Task DescendFromGen7Async(ApplicationDbContext db, PKM source, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(source);
-        var older = await db.TransferMemories.AsNoTracking().Where(m => m.Fingerprint == fingerprint && m.Generation <= 6)
+        var oldest = UsesOlder(source) ? 3 : 6;
+        var older = await db.TransferMemories.AsNoTracking().Where(m => m.Fingerprint == fingerprint && m.Generation >= oldest && m.Generation <= 6)
             .OrderByDescending(m => m.Generation).ToListAsync();
         var gen6 = arrived as PK6 ?? Gen7Transfer.Stage(source, new PokemonPast(Kept: older));
         var waiting = LeftItsCostume(gen6) && await FindAsync(db, (fingerprint, 6)) is { } memory && Gen6Transfer.IsCosplayPikachu(Read(memory));

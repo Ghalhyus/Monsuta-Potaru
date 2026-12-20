@@ -407,7 +407,7 @@ public sealed class Gen7ToGen6TransferTests
         foreach (var (file, save) in new[]
                  {
                      ("ultra-soleil.sav", UltraSun()), ("lets-go.sav", SwitchSaves.LetsGo("Lili", 777)), ("y.sav", Y()), ("rubis-omega.sav", OmegaRuby()),
-                     ("noire-2.sav", SwitchSaves.Black2()), ("epee.sav", SwitchSaves.Sword("Nabil", 778)),
+                     ("noire-2.sav", SwitchSaves.Black2()), ("perle.sav", SwitchSaves.Old("perle.sav")), ("epee.sav", SwitchSaves.Sword("Nabil", 778)),
                  })
         {
             foreach (var (_, pokemon) in added.Where(a => a.File == file))

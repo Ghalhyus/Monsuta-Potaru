@@ -48,7 +48,6 @@ public sealed class Gen7ToGen5TransferTests
                 Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
                 Assert.True(GenerationTransfer.CanTransfer(target, source)); // le retour existe
             }
-            Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("perle.sav"))); // la 4G : à son tour
         }
     }
 

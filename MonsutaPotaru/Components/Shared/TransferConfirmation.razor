@@ -15,7 +15,7 @@
    5G vers la 4G, de même (souvenir de la 5G), avec la nature de Spinda, le talent caché, la Rêve Ball et les formes que
    Diamant / Perle n'ont pas, et vers la 3G, la 2G ou la 1G, les étapes à la suite. De la 6G vers une plus ancienne, de même (souvenir de la 6G), avec
    les noms trop longs, les taches de Spinda, le talent et les formes que la 5G n'a pas, et le costume d'un Pikachu Cosplay. De la 7G
-   vers la 6G et la 5G, de même (souvenir de la 7G ou de Let's Go), avec les IV à 31 de l'entraînement ultime, la Ball et le talent que la 6G
+   vers la 6G, la 5G et la 4G, de même (souvenir de la 7G ou de Let's Go), avec les IV à 31 de l'entraînement ultime, la Ball et le talent que la 6G
    n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). Les boutons viennent de la page. *@
 
 <div class="card">
@@ -215,8 +215,8 @@
             notes.AddRange(ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null));
         if (transfer.Original is PK6 fromGen6 && arrived is PK3 or PK4 or PK5)
             notes.AddRange(FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation));
-        if (transfer.Original is PK7 or PB7 && arrived is PK5 or PK6)
-            notes.AddRange(FromGen7Notes(transfer.Original, arrived));
+        if (transfer.Original is PK7 or PB7 && arrived is PK4 or PK5 or PK6)
+            notes.AddRange(FromGen7Notes(transfer.Original, arrived, transfer.Kept?.Generation));
         if (arrived is { Format: >= 6 } && Gen6Transfer.IsCosplayPikachu(transfer.Original) && !Gen6Transfer.IsCosplayPikachu(arrived))
             notes.Add("Sera un Pikachu normal, que PKHeX jugera illégal ; le site garde son costume jusqu'à son retour dans Rubis Oméga / Saphir Alpha.");
         if (transfer.Kept is { Generation: 6 } && arrived is { Species: (ushort)Species.Pikachu })
@@ -367,13 +367,15 @@
     }
 
     /// <summary>
-    /// De la 7G (Let's Go compris) vers la 6G ou la 5G : ce que le jeu change (talent, Ball, IV de l'entraînement ultime, bonbons ; en
+    /// De la 7G (Let's Go compris) vers la 6G, la 5G ou la 4G : ce que le jeu change (talent, Ball, IV de l'entraînement ultime, bonbons ; en
     /// 5G, de même que depuis la 6G) et ce que le site garde. Un Pokémon né avant la 6G (en 6G, avant la 7G) garde son lieu de
-    /// capture.
+    /// capture, sauf en 4G, où il le retrouve s'il en est monté (<paramref name="restored"/> : la génération de son souvenir).
     /// </summary>
-    private IEnumerable<string> FromGen7Notes(PKM original, PKM arrived)
+    private IEnumerable<string> FromGen7Notes(PKM original, PKM arrived, int? restored)
     {
-        var keepsItsPlace = Gen7Transfer.BornBefore(original) && (arrived is PK6 || !original.Gen6);
+        if (restored <= 4)
+            yield return $"Retrouve son lieu et son niveau de capture de la {restored}G.";
+        var keepsItsPlace = Gen7Transfer.BornBefore(original) && (arrived is PK6 || (arrived is PK5 && !original.Gen6));
         List<string> kept = keepsItsPlace ? [] : ["lieu et date de capture"];
         foreach (var change in arrived is PK6 ? NatureAbilityAndBall(original, arrived, kept) : BeforeGen6Changes(original, arrived, kept))
             yield return change;

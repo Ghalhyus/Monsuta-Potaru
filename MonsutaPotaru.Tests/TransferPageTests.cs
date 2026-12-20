@@ -482,7 +482,7 @@ public sealed partial class TransferPageTests : PageTestContext
 
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // Let's Go redescend en 4G depuis le 2026-12-20
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
         Assert.Contains($"Objet rendu à ton sac : {info.ItemName(moving.HeldItem)}", dialog);
     }
@@ -1192,6 +1192,31 @@ public sealed partial class TransferPageTests : PageTestContext
         cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
         dialog = await Send(cut, "noire-2.sav", "y.sav", null, SlotOf("noire-2.sav", 16));
         Assert.Contains("le site garde le reste jusqu'à son retour dans Let's Go.", dialog);
+    }
+
+    [Fact]
+    public async Task FromUltraSun_IntoPearl_AnnouncesTheThreeSteps_ThenIntoBlack2_AnnouncesTheRest()
+    {
+        var ultraSun = SwitchSaves.UltraSun();
+        ultraSun.SetBoxSlotAtIndex(Gen7ToGen6TransferTests.Pokemon(94), 0, 0);
+        ultraSun.SetBoxSlotAtIndex(Gen7ToGen6TransferTests.Pokemon(327, 0x22345679), 0, 1);
+        foreach (var (file, save) in new[] { ("ultra-soleil.sav", ultraSun), ("perle.sav", SwitchSaves.Old("perle.sav")), ("noire-2.sav", SwitchSaves.Black2()) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "ultra-soleil.sav", "perle.sav", " · perle.sav (7G → 4G)", 0, 1);
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo 3DS ne renvoient pas de Pokémon vers la Nintendo DS.", dialog);
+        Assert.Contains("S'appellera « Abcdefghij » en 4G", dialog);
+        Assert.Contains("Aura le talent Lévitation en 4G.", dialog);
+        Assert.Contains("Garde ses taches, mais aura la nature ", dialog);
+        Assert.Contains("Aura de vrais IV à 31 en 4G pour ses stats d'entraînement ultime (Attaque, Vitesse).", dialog);
+        Assert.Contains("vrais IV et entraînement ultime, rubans et souvenirs que la 4G ne connaît pas.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "perle.sav", "noire-2.sav", null, SlotOf("perle.sav", 94)); // où il n'a jamais été
+        Assert.Contains("Aura en 5G la nature Modeste, talent Lévitation ; le site garde le reste jusqu'à son retour en 7G.", dialog);
     }
 
     [Fact]
