@@ -27,7 +27,7 @@ h1:focus {
 /* Page « Crédits » (Pages/Credits.razor) */
 .credits-author { color: var(--bs-secondary-color); }
 
-/* Pages « Règlement » et « Confidentialité » (Pages/Rules.razor, Privacy.razor) : un seul bloc centré, à la largeur de son texte (aligné à gauche), ses sections
+/* Pages « Règlement », « Confidentialité » et « Mentions légales » (Pages/Rules.razor, Privacy.razor, LegalNotice.razor) : un seul bloc centré, à la largeur de son texte (aligné à gauche), ses sections
    séparées par un trait, une phrase par ligne */
 main .block.legal-text { max-width: 58rem; margin-inline: auto; }
 .legal-text section + section { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--bs-border-color); }

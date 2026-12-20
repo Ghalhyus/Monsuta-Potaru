@@ -57,6 +57,7 @@ public static class Breadcrumbs
             "statistiques" => [new("Mon compte", "Account/Manage"), new("Statistiques", null)],
             "reglement" => [new(Information, null), new("Règlement", null)],
             "confidentialite" => [new(Information, null), new("Confidentialité", null)],
+            "mentions-legales" => [new(Information, null), new("Mentions légales", null)],
             "credits" => [new(Information, null), new("Crédits", null)],
             "account" => Account(parts.Skip(1).ToArray()),
             _ => [],

@@ -26,6 +26,9 @@ public static class SiteRules
     /// <summary>Adresse de la page « Confidentialité » (une information : elle ne s'accepte pas), relative au site.</summary>
     public const string PrivacyPage = "confidentialite";
 
+    /// <summary>Adresse de la page « Mentions légales » (éditeur, hébergeur), relative au site.</summary>
+    public const string LegalNoticePage = "mentions-legales";
+
     /// <summary>« Version 1, du 20 décembre 2026 ».</summary>
     public static string VersionText => $"Version {Version}, du {DateText(Date)}";
 

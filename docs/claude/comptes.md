@@ -296,8 +296,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   après « Sauvegardes », dans les deux menus, visiteurs compris ; une page, « Crédits ». C'est là que vont les
   informations utiles à tous : une page ajoutée va dans `SiteMenus.Information` (à part de `SiteMenus.Sections`, donc absente de
   « Gestion des droits » et jamais fermée : des auteurs demandent d'être cités), dans `Breadcrumbs.For` et dans
-  `SiteMenusTests`. « Règlement » et « Confidentialité » y sont depuis le 2026-12-20 ; les mentions légales y viendront
-  (un texte à la fois, relu par l'utilisateur).
+  `SiteMenusTests`. « Règlement », « Confidentialité » et « Mentions légales » y sont depuis le 2026-12-20 (un texte à la
+  fois, relu par l'utilisateur).
 - **Pas de bas de page** : le lien « Crédits » du bas de chaque page (`SiteFooter`, 2026-12-15) a été enlevé le 2026-12-19
   (choix de l'utilisateur : le menu suffit).
 - **Page `/credits`** (`Pages/Credits.razor`) : ouverte à tous, visiteurs compris, **hors de `SiteMenus.Sections`** (jamais fermée
@@ -324,6 +324,11 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   2026-12-20) : **toute donnée ajoutée au compte, nouveau cookie, durée ou prestataire changé la met à jour dans la même
   tâche** (comme l'export). À venir : la copie des sauvegardes chez un autre fournisseur. Changement important : augmenter
   aussi `SiteRules.Version`, seul moyen de prévenir tout le monde (la page promet de prévenir).
+- **Mentions légales** : `Pages/LegalNotice.razor` (`/mentions-legales`, même présentation, cinq sections). Éditeur nommé
+  par `SiteInfo.Publisher` (« Ghalhyus », choix de l'utilisateur), particulier non professionnel : la loi (LCEN, art. 1-1 II)
+  lui permet de ne pas donner son identité si l'hébergeur la connaît, à condition d'afficher le nom et l'adresse de
+  l'hébergeur (OVH SAS, 2 rue Kellermann, 59100 Roubaix ; serveur en Allemagne ; pas de téléphone, non exigé dans ce cas).
+  Un changement d'hébergeur se reporte ici et dans « Confidentialité ».
 - Combats et 3DS : cités seulement si « Gestion des droits » les ouvre aux joueurs (fermés en production pour l'instant, dit
   par l'utilisateur le 2026-12-20) ; les ouvrir les fait paraître sans toucher au texte, mais `UpdatedOn` reste à changer.
 - Durées écrites : `sauvegarder.sh` garde 14 jours révolus, donc environ 15 ; journal de Caddy limité en taille (30 Mo),
@@ -416,6 +421,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   nouvelle version (`SiteRules.Version`) ferme le site au compte jusqu'à son accord (`/Account/Reglement`), sauf le menu
   « Informations », l'export et la suppression de ses données. Détail : « Règlement et bêta ».
 - **Confidentialité** (2026-12-20) : page `/confidentialite` ouverte à tous ; à tenir à jour avec ce que le site garde.
+- **Mentions légales** (2026-12-20) : page `/mentions-legales` ouverte à tous ; éditeur (pseudo), hébergeur, signalement.
 - **Crédits** (2026-12-15) : page `/credits` ouverte à tous, dans le menu « Informations » (`SiteMenus.Information`, jamais
   fermé par « Gestion des droits ») ; avertissement de site de fans, puis les ressources que le joueur voit, chacune avec
   son lien, son auteur et sa licence (Kenmi et les auteurs de SpriteCollab doivent être cités). Détail : « Crédits
@@ -481,7 +487,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 - **Menu en rubriques**, le même dans les deux menus (`NavMenu`, `ArdoiseLayout`) : Accueil ; Mes Pokémon (Ma collection,
   Parc, Transfert, Mes groupes, Échange interne) ; Inventaire (Banque d'objets, Transfert d'inventaire) ; Défis (Living dex) ;
   Multijoueurs (Rechercher un joueur, Amis, Échange, GTS, Combat) ; Mini-jeux (Échecs, Cache-cache) ; Sauvegardes (Mes
-  sauvegardes, Synchronisation 3DS) ; Informations (Règlement, Confidentialité, Crédits ; toujours ouverte) ; Administration (Général, Gestion des droits, Supervision ; administrateurs seulement). Menus et
+  sauvegardes, Synchronisation 3DS) ; Informations (Règlement, Confidentialité, Mentions légales, Crédits ; toujours ouverte) ; Administration (Général, Gestion des droits, Supervision ; administrateurs seulement). Menus et
   pages viennent de `Services/SiteMenus.cs` ; ne s'affichent que ceux ouverts au compte (voir « Administration »). Chaque rubrique est fermée et s'ouvre d'elle-même sur l'une de ses pages
   (`SiteMenuBase`, `pokemonOpen`…), puis d'un clic. Le nom d'une page est le même dans le menu, son titre et le fil
   d'Ariane ; les adresses n'ont pas changé (`/transfert`, `/inventaire`, `/livingdex`, `/echanges`, `/combats`).

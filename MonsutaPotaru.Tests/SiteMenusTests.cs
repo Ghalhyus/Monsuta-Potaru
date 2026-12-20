@@ -25,7 +25,7 @@ public sealed class SiteMenusTests : PageTestContext
         ["Rechercher un joueur", "Amis", "Échange", "GTS", "Combat"],
         ["Échecs", "Cache-cache"],
         ["Mes sauvegardes", "Synchronisation 3DS"],
-        ["Règlement", "Confidentialité", "Crédits"],
+        ["Règlement", "Confidentialité", "Mentions légales", "Crédits"],
     ];
 
     private static readonly string[][] Hrefs =
@@ -36,7 +36,7 @@ public sealed class SiteMenusTests : PageTestContext
         ["joueurs", "amis", "echanges", "gts", "combats"],
         ["mini-jeux/echecs", "mini-jeux/cache-cache"],
         ["sauvegardes", "sauvegardes/3ds"],
-        ["reglement", "confidentialite", "credits"],
+        ["reglement", "confidentialite", "mentions-legales", "credits"],
     ];
 
     private void GoTo(string url) => Services.GetRequiredService<NavigationManager>().NavigateTo(url);
@@ -138,6 +138,7 @@ public sealed class SiteMenusTests : PageTestContext
     [InlineData("credits", "Crédits")]
     [InlineData("reglement", "Règlement")]
     [InlineData("confidentialite", "Confidentialité")]
+    [InlineData("mentions-legales", "Mentions légales")]
     public void OnlyThePageShown_IsActive(string url, string page)
     {
         // « Banque d'objets » (inventaire) ne s'allume pas sur « Transfert d'inventaire » (inventaire/transfert)
@@ -209,7 +210,7 @@ public sealed class SiteMenusTests : PageTestContext
         var ardoise = ArdoiseHrefs(Ardoise(""));
         var classic = ClassicHrefs(Classic(""));
         string[] expected = ["collection", "transfert", "groupes", "echange-interne", "inventaire", "inventaire/transfert", "livingdex", "rubans",
-            "completion", "joueurs", "amis", "echanges", "combats", "mini-jeux/echecs", "mini-jeux/cache-cache", "sauvegardes", "sauvegardes/3ds", "reglement", "confidentialite", "credits"];
+            "completion", "joueurs", "amis", "echanges", "combats", "mini-jeux/echecs", "mini-jeux/cache-cache", "sauvegardes", "sauvegardes/3ds", "reglement", "confidentialite", "mentions-legales", "credits"];
         Assert.Equal(expected, ardoise);
         Assert.Equal(expected, classic.Take(expected.Length)); // puis le compte (paramètres, statistiques)
     }
@@ -286,9 +287,9 @@ public sealed class SiteMenusTests : PageTestContext
         await SetRights(all, all);
         GoTo("");
 
-        Assert.Equal(["reglement", "confidentialite", "credits"], ArdoiseHrefs(Ardoise("")));
-        Assert.Equal(["reglement", "confidentialite", "credits"], ArdoiseHrefs(RenderAnonymous<ArdoiseLayout>()));
-        Assert.Equal(["reglement", "confidentialite", "credits", "Account/Manage", "statistiques"], ClassicHrefs(Classic(""))); // puis le compte
+        Assert.Equal(["reglement", "confidentialite", "mentions-legales", "credits"], ArdoiseHrefs(Ardoise("")));
+        Assert.Equal(["reglement", "confidentialite", "mentions-legales", "credits"], ArdoiseHrefs(RenderAnonymous<ArdoiseLayout>()));
+        Assert.Equal(["reglement", "confidentialite", "mentions-legales", "credits", "Account/Manage", "statistiques"], ClassicHrefs(Classic(""))); // puis le compte
     }
 
     [Fact]

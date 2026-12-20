@@ -71,7 +71,7 @@ public static class SiteMenus
     ];
 
     /// <summary>
-    /// Menu « Informations » : ce qui est utile à tous, visiteurs compris (règlement, confidentialité, crédits ; une page d'information s'ajoute ici).
+    /// Menu « Informations » : ce qui est utile à tous, visiteurs compris (règlement, confidentialité, mentions légales, crédits ; une page d'information s'ajoute ici).
     /// Dessiné après <see cref="Sections"/> sans en faire partie : « Gestion des droits » ne peut pas le fermer (des
     /// auteurs demandent d'être cités).
     /// </summary>
@@ -79,6 +79,7 @@ public static class SiteMenus
     [
         new("reglement", "Règlement", SiteRules.Page, "bi-file-text-nav-menu"),
         new("confidentialite", "Confidentialité", SiteRules.PrivacyPage, "bi-lock-nav-menu"),
+        new("mentions-legales", "Mentions légales", SiteRules.LegalNoticePage, "bi-info-circle-nav-menu"),
         new("credits", "Crédits", "credits", "bi-book-nav-menu"),
     ]);
 

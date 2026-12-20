@@ -44,11 +44,11 @@ public sealed class SiteRulesTests : PageTestContext
     }
 
     /// <summary>Un seul bloc, une section numérotée par sujet, et une phrase courte par ligne (demandes de l'utilisateur).</summary>
-    private static void AssertReadable(IRenderedComponent<IComponent> cut)
+    private static void AssertReadable(IRenderedComponent<IComponent> cut, int sections = 10)
     {
         Assert.Single(cut.FindAll(".block"));
         var titles = cut.FindAll(".legal-text section h2").Select(t => t.TextContent).ToList();
-        Assert.Equal(10, titles.Count);
+        Assert.Equal(sections, titles.Count);
         Assert.All(titles, (title, i) => Assert.StartsWith($"{i + 1}. ", title));
         Assert.All(cut.FindAll(".legal-text p, .legal-text li"), line =>
         {
@@ -86,6 +86,21 @@ public sealed class SiteRulesTests : PageTestContext
     }
 
     [Fact]
+    public void LegalNoticePage_NamesThePublisherAndTheHost()
+    {
+        Db.Config["Mail:Address"] = "site@exemple.fr";
+        var cut = RenderAnonymous<LegalNotice>();
+        AssertReadable(cut, sections: 5);
+        Assert.Equal("Monsuta Potaru est édité par Ghalhyus, un particulier, à titre non professionnel.", cut.Find(".legal-publisher").TextContent);
+        var host = cut.Find(".legal-host").TextContent; // nom et adresse de l'hébergeur : exigés par la loi d'un éditeur anonyme
+        Assert.Contains("OVH SAS", host);
+        Assert.Contains("2 rue Kellermann, 59100 Roubaix, France", host);
+        Assert.Equal(2, cut.FindAll("a[href='mailto:site@exemple.fr']").Count); // éditeur, signalement
+        Assert.Equal(["credits", "reglement", "confidentialite"],
+            cut.FindAll(".legal-text a").Select(a => a.GetAttribute("href")!).Where(h => !h.Contains(':')));
+    }
+
+    [Fact]
     public void RulesPage_WithoutAnAddress_SendsToTheAdministrator()
     {
         Db.Config["Mail:Address"] = " ";
@@ -99,8 +114,10 @@ public sealed class SiteRulesTests : PageTestContext
     {
         Assert.Empty(SiteMenus.PagesFor(SiteRules.Page));
         Assert.Empty(SiteMenus.PagesFor(SiteRules.PrivacyPage));
+        Assert.Empty(SiteMenus.PagesFor(SiteRules.LegalNoticePage));
         Assert.Contains(SiteMenus.Information.Pages, p => p.Href == SiteRules.Page);
         Assert.Contains(SiteMenus.Information.Pages, p => p.Href == SiteRules.PrivacyPage);
+        Assert.Contains(SiteMenus.Information.Pages, p => p.Href == SiteRules.LegalNoticePage);
     }
 
     [Fact]
@@ -133,6 +150,7 @@ public sealed class SiteRulesTests : PageTestContext
     [Theory]
     [InlineData("reglement")]
     [InlineData("confidentialite")]
+    [InlineData("mentions-legales")]
     [InlineData("credits")]
     [InlineData("Account/Reglement")]
     [InlineData("Account/Manage/PersonalData")]

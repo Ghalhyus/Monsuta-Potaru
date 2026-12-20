@@ -1,0 +1,53 @@
+@page "/mentions-legales"
+@using MonsutaPotaru.Services
+
+@* Mentions légales (LCEN, article 1-1), ouvertes à tous : menu « Informations » (SiteMenus.Information), jamais fermées par
+   « Gestion des droits ». Même présentation que le règlement et la confidentialité. L'éditeur, un particulier, y est nommé par
+   son pseudo : la loi le permet tant que l'hébergeur connaît son identité, et à condition de donner le nom et l'adresse de
+   l'hébergeur. Hébergeur changé : ici et dans Privacy.razor. *@
+
+<PageTitle>Mentions légales</PageTitle>
+
+<PageHeader Title="Mentions légales" Icon="bi-info-circle-nav-menu" />
+
+<Block Class="legal-text">
+    <section>
+        <h2 class="h5">1. Éditeur du site</h2>
+        <p class="legal-publisher">Monsuta Potaru est édité par @SiteInfo.Publisher, un particulier, à titre non professionnel.</p>
+        <p>L'hébergeur du site connaît son identité, comme le prévoit la loi.</p>
+        <p>Contact : <SiteContact />.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">2. Hébergeur</h2>
+        <ul class="legal-host">
+            <li>Nom : OVH SAS (OVHcloud).</li>
+            <li>Adresse : 2 rue Kellermann, 59100 Roubaix, France.</li>
+            <li>Site : <a href="https://www.ovhcloud.com/fr/" target="_blank" rel="noopener">ovhcloud.com</a>.</li>
+        </ul>
+        <p>Le serveur du site se trouve en Allemagne.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">3. Propriété intellectuelle</h2>
+        <p>Monsuta Potaru est un site de fans, gratuit et non officiel.</p>
+        <p>Il n'a aucun lien avec Nintendo, Creatures, GAME FREAK et The Pokémon Company.</p>
+        <p>Pokémon et les noms des Pokémon sont des marques de Nintendo, Creatures et GAME FREAK.</p>
+        <p>Les images et les sons des jeux appartiennent à leurs propriétaires.</p>
+        <p>Le site ne distribue aucun jeu ni aucune ROM.</p>
+        <p>Les autres projets utilisés par le site sont cités dans <a href="credits">« Crédits »</a>.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">4. Signalement et retrait d'un contenu</h2>
+        <p>Pour signaler un contenu illégal, ou demander le retrait d'un contenu qui t'appartient, écris à <SiteContact />.</p>
+        <p>Indique la page concernée et la raison de ta demande.</p>
+        <p>Un contenu clairement illégal sera retiré rapidement.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">5. Règlement et données personnelles</h2>
+        <p>Les règles d'utilisation du site sont dans <a href="@SiteRules.Page">« Règlement »</a>.</p>
+        <p>L'utilisation de tes données est décrite dans <a href="@SiteRules.PrivacyPage">« Confidentialité »</a>.</p>
+    </section>
+</Block>
