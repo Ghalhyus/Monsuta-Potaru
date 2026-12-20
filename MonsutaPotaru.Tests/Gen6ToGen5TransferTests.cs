@@ -338,6 +338,66 @@ public sealed class Gen6ToGen5TransferTests
         Assert.DoesNotContain(6, await Gen4ToGen3TransferTests.Generations(db));
     }
 
+    [Theory]
+    [InlineData("y.sav")]
+    [InlineData("y.sav", "noire-2.sav")]
+    public async Task CosplayPikachu_StraightIntoY_PutsItsCostumeBackInOmegaRuby(params string[] path)
+    {
+        var original = Cosplay();
+        using var db = await Stored(("rubis-omega.sav", original));
+        PKM current = original;
+        var from = "rubis-omega.sav";
+        foreach (var to in path)
+        {
+            (current, _) = await Send(db, from, to, current);
+            Assert.Equal((Pikachu, 0), (current.Species, current.Form));
+            from = to;
+        }
+        Assert.Equal([6], await Gen4ToGen3TransferTests.Generations(db));
+
+        (current, _) = await Send(db, from, "rubis-omega.sav", current);
+
+        Assert.Equal((Pikachu, 3, original.PID), (current.Species, current.Form, current.PID));
+        Assert.DoesNotContain(6, await Gen4ToGen3TransferTests.Generations(db));
+    }
+
+    [Theory]
+    [InlineData("rubis-omega.sav", "ultra-soleil.sav")]
+    [InlineData("rubis-omega.sav", "y.sav", "ultra-soleil.sav")]
+    [InlineData("rubis-omega.sav", "noire-2.sav", "ultra-soleil.sav")]
+    public async Task CosplayPikachu_IntoUltraSun_TheSiteKeepsItsCostume(params string[] path)
+    {
+        var original = Cosplay();
+        using var db = await Stored(("rubis-omega.sav", original));
+        Assert.True((await db.StoredSaves().AddAsync("sacha", "ultra-soleil.sav", SwitchSaves.File(SwitchSaves.UltraSun()))).Ok);
+        PKM current = original;
+        for (var i = 1; i < path.Length; i++)
+            (current, _) = await Send(db, path[i - 1], path[i], current);
+
+        Assert.Equal((Pikachu, 0), (Assert.IsType<PK7>(current).Species, current.Form));
+        await using var context = db.NewContext();
+        var fingerprint = PokemonFingerprint.Of(current);
+        var costume = context.TransferMemories.Single(m => m.Generation == 6); // pour le futur retour de la 7G vers la 6G
+        Assert.Equal((fingerprint, 3), (costume.Fingerprint, new PK6(costume.Data).Form));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CosplayPikachu_FromStorageOrGts_IntoYAndBack(bool gts)
+    {
+        var original = Cosplay();
+        using var db = await Stored();
+        var arrive = gts ? (Func<TestDatabase, PKM, string, Task>)Gen4ToGen3TransferTests.RetrieveFromGts : Gen4ToGen3TransferTests.WithdrawFromStorage;
+
+        await arrive(db, original, "y.sav");
+        var inY = Gen5ToGen4TransferTests.Find(db, "y.sav", original.PID);
+        Assert.Equal(0, inY.Form);
+        await arrive(db, inY, "rubis-omega.sav");
+
+        Assert.Equal(3, Gen5ToGen4TransferTests.Find(db, "rubis-omega.sav", original.PID).Form);
+    }
+
     [Fact]
     public async Task CosplayPikachu_WithdrawnFromStorage_PutsItsCostumeBack()
     {

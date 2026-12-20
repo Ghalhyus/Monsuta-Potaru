@@ -469,16 +469,14 @@ public sealed partial class SaveSession
     /// Un Pokémon déjà au format de <paramref name="sav"/> : tel quel, moins les attaques que le jeu n'a pas (une copie :
     /// Lame Pangéenne d'un Groudon de Rubis Oméga vers Y) ; au transfert de la page « Transfert », une copie suit les
     /// règles de HOME (choix de l'utilisateur, 2026-12-08 : Noire → Noire 2, Épée → Bouclier…). Dans les deux cas, un Pikachu
-    /// Cosplay qui revient dans Rubis Oméga / Saphir Alpha y remet son costume (<see cref="TransferMemories.PutCostumeBack"/>).
+    /// Cosplay quitte son costume pour X / Y et le remet dans Rubis Oméga / Saphir Alpha (<see cref="TransferMemories.Dress"/>).
     /// </summary>
     private static PKM SameFormat(SaveFile sav, PKM pk, bool transfer, PokemonPast past)
     {
-        if (!transfer && past.KeptOf(6) is null)
-            return GenerationTransfer.WithoutAbsentMoves(pk, sav);
-        var copy = pk.Clone();
-        TransferMemories.PutCostumeBack(copy, sav, past);
+        var dressed = TransferMemories.Dress(pk, sav, past);
         if (!transfer)
-            return GenerationTransfer.WithoutAbsentMoves(copy, sav);
+            return GenerationTransfer.WithoutAbsentMoves(dressed, sav);
+        var copy = dressed.Clone();
         GenerationTransfer.Finish(pk, copy, sav);
         return copy;
     }
@@ -517,7 +515,6 @@ public sealed partial class SaveSession
     private static string ConversionRefusal(PKM pk, SaveFile sav, EntityConverterResult result) => result switch
     {
         EntityConverterResult.IncompatibleSpecies => SpeciesAbsentRefusal,
-        EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pikachu, Form: not 0, Context: EntityContext.Gen6 } => CosplayPikachuRefusal,
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pichu, Form: not 0, Context: EntityContext.Gen4 } => SpikyPichuRefusal,
         EntityConverterResult.IncompatibleForm => FormAbsentRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK4 { Language: (int)LanguageID.Korean } or PK5 { Language: (int)LanguageID.Korean } =>
@@ -555,9 +552,6 @@ public sealed partial class SaveSession
 
     /// <summary>Refus d'une espèce que le jeu n'a pas (même si son numéro y existe).</summary>
     public const string SpeciesAbsentRefusal = "Cette espèce n'existe pas dans ce jeu.";
-
-    /// <summary>Refus d'un Pikachu Cosplay de Rubis Oméga / Saphir Alpha, que la vraie Pokémon Bank refuse aussi.</summary>
-    public const string CosplayPikachuRefusal = "Un Pikachu Cosplay ne peut pas quitter Rubis Oméga / Saphir Alpha.";
 
     /// <summary>Refus d'un Pichu Troizépi de HeartGold / SoulSilver, que le vrai Poké Transfer refuse aussi.</summary>
     public const string SpikyPichuRefusal = "Un Pichu Troizépi ne peut pas quitter la 4e génération.";

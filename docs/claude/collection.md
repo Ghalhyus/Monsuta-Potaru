@@ -166,7 +166,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (Écarlate / Violet, mêmes règles) ajouté le même jour.
   Carte suivante (2026-12-07, « 6G ») : 6G → 7G d'abord (puis 6G → 8G, 6G → 9G, même cycle) ; sources X, Y, Rubis Oméga,
   Saphir Alpha ; cibles Soleil, Lune, Ultra-Soleil, Ultra-Lune **et Let's Go** (choix de l'utilisateur, aucun vrai jeu ne
-  le fait) ; Pikachu Cosplay refusé (comme la vraie Pokémon Bank) ; illégaux de départ acceptés ; objet et attaques : même
+  le fait) ; Pikachu Cosplay refusé (comme la vraie Pokémon Bank ; accepté sans son costume depuis le 2026-12-20) ; illégaux de départ acceptés ; objet et attaques : même
   règle. 6G → 7G commité le 2026-12-07, puis 6G → 8G (les trois jeux de 8G, mêmes règles que 7G → 8G : traceur
   HOME) ajouté le même jour, commité, puis 6G → 9G (Écarlate / Violet seulement, mêmes règles) le même jour.
   Carte suivante (2026-12-07, « 5G ») : 5G → 6G d'abord (puis 5G → 7G, 8G, 9G, même cycle) ; sources Noire, Blanche,
@@ -476,8 +476,12 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   dresseur actuel. Lieu « Échange Link (PNJ) » (30002) ; né avant la 6G, il garde le sien (légal).
   **Pikachu Cosplay** (choix de l'utilisateur : « il doit pouvoir aller dans les autres jeux », costume rendu dans Rubis Oméga /
   Saphir Alpha) : normal en 5G, puis partout ailleurs ; son souvenir reste tant qu'il n'a pas remis son costume
-  (`ClimbFromGen5Async`, `PutCostumeBack`, y compris de X / Y vers Rubis Oméga, même format, et au retrait). Le départ direct de
-  Rubis Oméga vers X, Y, la 7G et après reste refusé pour l'instant : à lever dans un commit à part, avant 6G → 4G.
+  (`ClimbFromGen5Async`, `TransferMemories.Dress`, y compris de X / Y vers Rubis Oméga, même format, et au retrait). 6G → 5G
+  commité le 2026-12-20, puis, dans un commit à part (même jour), le **départ direct** de Rubis Oméga vers X, Y, la 7G et après,
+  refusé jusque-là : même règle (`Gen6Transfer.WithoutCostume`, retrait et GTS compris) ; le souvenir 6 y est écrit au départ et
+  attend le futur 7G → 6G. Sans costume, PKHeX le juge illégal (`EncInvalid`, annoncé dans la confirmation) mais juge encore ses
+  attaques une à une : seule celle du costume part (Poing Météore…). Les échanges (Échange interne, entre amis, GTS en direct)
+  le refusent toujours vers X / Y : ils n'écrivent pas de souvenir, son costume serait perdu.
   **Souvenirs** (`TransferMemories`, sans migration) : **6**, le Pokémon de la 6G descendu (`RestoreGen6`, EV plafonnés à 252) ;
   **5**, aussi, le Pokémon de la 5G **retenu dès sa montée** en 6G ou plus loin : éclat de N, rubans de concours et de combat
   (la 6G n'en garde que le nombre), talent Téméraire des Bargantua bleus de Noire / Blanche, que la 6G change en Tête de Roc
@@ -634,8 +638,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   Diamant Étincelant : 0 et 21, aucune espèce d'Unys ; Légendes Arceus : 1 et 11). **5G → 9G** : de même (Écarlate : 39
   de Noire, 36 de Noire 2, objets gardés ; attaques absentes d'Écarlate retirées).
 - **6G → 7G, comme Pokémon Bank** : pas de traceur HOME (PK7 n'en a pas), PKHeX garde l'objet et les attaques ; le
-  Pokémon reste légal. Pikachu Cosplay : `CosplayPikachuRefusal` (PKHeX répond `IncompatibleForm`, traduit par
-  `SaveSession.ConversionRefusal`). **Vers Let's Go** (`GenerationTransfer.Unofficial`, `ArrivesIllegal`) : seules les
+  Pokémon reste légal. Pikachu Cosplay : sans son costume (`Gen6Transfer.WithoutCostume` ; PKHeX, avec lui, répond
+  `IncompatibleForm`). **Vers Let's Go** (`GenerationTransfer.Unofficial`, `ArrivesIllegal`) : seules les
   espèces de Let's Go, toutes illégales pour PKHeX à l'arrivée (Ball, Evolution) ; pas d'objet tenu dans ce jeu (rendu au
   sac de la source, ou retrait refusé depuis le stockage interne) ; attaques gardées : celles que l'espèce apprend dans
   Let's Go (`LearnableMoves`, l'analyse de légalité rejetant tout), sinon les dernières apprises par niveau
@@ -817,7 +821,8 @@ Poké Transporter et Pokémon Bank : sans traceur HOME, objet tenu gardé ; et L
 **8e** et **Écarlate / Violet** (comme ci-dessous pour la 6e), depuis la **6e génération** (X, Y,
 Rubis Oméga, Saphir Alpha) vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, comme par Pokémon Bank : sans
 traceur HOME ; et Let's Go, que le vrai jeu n'accepte pas : le Pokémon y arrive illégal, la confirmation le dit, il garde
-les attaques que son espèce apprend dans Let's Go ; Pikachu Cosplay refusé), vers la **8e** et vers **Écarlate / Violet**
+les attaques que son espèce apprend dans Let's Go ; un Pikachu Cosplay y devient un Pikachu normal et le site garde son costume,
+de même vers X / Y et la 8e et après), vers la **8e** et vers **Écarlate / Violet**
 (comme ci-dessous pour la 7e, par Pokémon Bank puis HOME), depuis la **7e génération**
 (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go Pikachu / Évoli) vers la **8e** (Épée / Bouclier, Diamant Étincelant /
 Perle Scintillante, Légendes Arceus) et vers **Écarlate / Violet**, et depuis la **8e** vers **Écarlate / Violet**. **Vers une génération plus

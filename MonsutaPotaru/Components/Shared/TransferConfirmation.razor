@@ -173,6 +173,8 @@
             notes.AddRange(ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null));
         if (transfer.Original is PK6 fromGen6 && arrived is PK5 inGen5)
             notes.AddRange(ToGen5Notes(fromGen6, inGen5));
+        if (arrived is not null and not PK5 && Gen6Transfer.IsCosplayPikachu(transfer.Original) && !Gen6Transfer.IsCosplayPikachu(arrived))
+            notes.Add("Sera un Pikachu normal, que PKHeX jugera illégal ; le site garde son costume jusqu'à son retour dans Rubis Oméga / Saphir Alpha.");
         if (transfer.Kept is { Generation: 6 } && arrived is { Species: (ushort)Species.Pikachu })
             notes.AddRange(CostumeNotes(transfer.Kept, arrived));
         return notes;

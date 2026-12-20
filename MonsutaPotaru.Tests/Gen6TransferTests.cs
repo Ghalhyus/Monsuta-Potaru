@@ -168,14 +168,21 @@ public sealed class Gen6TransferTests : IDisposable
     [InlineData("Épée")]
     [InlineData("Diamant Étincelant")]
     [InlineData("Écarlate")]
-    public void TransferProblem_CosplayPikachu_GreyedInFrench(string target)
+    public void CosplayPikachu_LeavesItsCostume_AndKeepsItsKnownMoves(string target)
     {
         var session = OpenPair(SwitchSaves.OmegaRuby(), Game(target));
         Assert.Equal((Pikachu, (byte)1), (session.GetSlot(0, CosplaySlot)!.Species, session.GetSlot(0, CosplaySlot)!.Form));
 
-        Assert.Equal(SaveSession.CosplayPikachuRefusal, session.TransferProblem(0, CosplaySlot));
-        Assert.False(session.TryTransfer(0, CosplaySlot, -1, -1, out var error));
-        Assert.Equal(SaveSession.CosplayPikachuRefusal, error);
+        // Choix de l'utilisateur, 2026-12-20 (refusé avant, comme par la vraie Pokémon Bank) : un Pikachu normal ; Poing
+        // Météore vient de son costume.
+        Assert.Null(session.TransferProblem(0, CosplaySlot));
+        Assert.True(session.TryTransfer(0, CosplaySlot, -1, -1, out var error), error);
+        var transfer = Assert.Single(session.Target!.Transfers);
+        var arrived = session.Target.GetSlot(transfer.Box, transfer.Slot)!;
+        Assert.Equal((Pikachu, (byte)0, transfer.Original.PID), (arrived.Species, arrived.Form, arrived.PID));
+        Assert.Equal((byte)1, transfer.Original.Form); // l'original n'est pas touché
+        Assert.Contains((ushort)98, arrived.Moves); // Vive-Attaque
+        Assert.DoesNotContain((ushort)309, arrived.Moves);
     }
 
     [Fact]

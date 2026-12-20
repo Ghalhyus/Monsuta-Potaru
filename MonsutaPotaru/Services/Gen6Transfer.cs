@@ -126,6 +126,20 @@ public static class Gen6Transfer
     public static bool IsCosplayPikachu(PKM pk) => pk is PK6 { Species: (ushort)Species.Pikachu, Form: not 0 };
 
     /// <summary>
+    /// Ce Pokémon sans son costume s'il est un Pikachu Cosplay (une copie), lui-même sinon : hors de Rubis Oméga / Saphir Alpha,
+    /// il devient un Pikachu normal, et le site garde son costume (choix de l'utilisateur, 2026-12-20 ; la vraie Pokémon Bank le
+    /// refuse, et X / Y ne connaissent pas ces formes).
+    /// </summary>
+    public static PK6 WithoutCostume(PK6 pk)
+    {
+        if (!IsCosplayPikachu(pk))
+            return pk;
+        var normal = pk.Clone();
+        normal.Form = 0;
+        return normal;
+    }
+
+    /// <summary>
     /// Le PID en 5G. Né avant la 6G : celui qu'il avait, que la 6G garde dans sa constante de chiffrement (elle change parfois
     /// le PID pour qu'il ne devienne pas chromatique). Né en 6G : le sien s'il donne déjà son sexe, son chromatique et son
     /// talent ; sinon un autre, tiré d'un hasard fixé par le Pokémon : annuler puis refaire le transfert redonne le même. Un

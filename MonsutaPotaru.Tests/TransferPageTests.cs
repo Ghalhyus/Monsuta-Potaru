@@ -1114,6 +1114,12 @@ public sealed partial class TransferPageTests : PageTestContext
         cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
         dialog = await Send(cut, "y.sav", "rubis-omega.sav", null, SlotOf("y.sav", 25));
         Assert.Contains("Remet son costume de Pikachu Cosplay.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        // Directement vers Y : il le quitte de nouveau.
+        dialog = await Send(cut, "rubis-omega.sav", "y.sav", null, SlotOf("rubis-omega.sav", 25));
+        Assert.Contains("Sera un Pikachu normal, que PKHeX jugera illégal ; le site garde son costume jusqu'à son retour dans Rubis Oméga / Saphir Alpha.", dialog);
 
         // Le Pikachu de 4321 : la case où il est arrivé.
         int SlotOf(string file, ushort species)

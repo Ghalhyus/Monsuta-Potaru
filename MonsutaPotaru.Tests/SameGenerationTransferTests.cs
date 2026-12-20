@@ -205,7 +205,7 @@ public sealed class SameGenerationTransferTests
     }
 
     [Fact]
-    public void Transfer_EveryRealPokemon_OmegaRubyIntoY_OnlyCosplayPikachuGreyed()
+    public void Transfer_EveryRealPokemon_OmegaRubyIntoY()
     {
         var source = SwitchSaves.OmegaRuby();
         var y = SwitchSaves.Y();
@@ -216,13 +216,10 @@ public sealed class SameGenerationTransferTests
         {
             if (session.GetSlot(box, slot) is not { Species: not 0 } pk)
                 continue;
-            if (pk is { Species: Pikachu, Form: not 0 })
-            {
-                Assert.NotNull(session.TransferProblem(box, slot)); // Pikachu Cosplay : formes absentes de X / Y
-                continue;
-            }
             Assert.Null(session.TransferProblem(box, slot));
             Assert.True(session.TryTransfer(box, slot, -1, -1, out var error), error);
+            var transfer = session.Target!.Transfers[^1];
+            Assert.Equal(pk.Species == Pikachu ? 0 : pk.Form, session.Target.GetSlot(transfer.Box, transfer.Slot)!.Form); // Pikachu Cosplay : forme absente de X / Y
             passed++;
         }
 

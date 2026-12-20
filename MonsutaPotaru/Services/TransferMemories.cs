@@ -155,13 +155,18 @@ public static class TransferMemories
     private static bool HasCostumes(SaveFile to) => to is SAV6AO;
 
     /// <summary>
-    /// Un Pikachu normal de la 6G (<paramref name="pk"/>, une copie) qui revient dans Rubis Oméga / Saphir Alpha : il y remet le
-    /// costume que le site a gardé. Rien pour un autre.
+    /// D'un jeu de la 6G à l'autre : un Pikachu Cosplay qui va dans X / Y quitte son costume, et un Pikachu normal qui revient dans
+    /// Rubis Oméga / Saphir Alpha remet celui que le site a gardé. Une copie ; le Pokémon lui-même si rien ne change.
     /// </summary>
-    public static void PutCostumeBack(PKM pk, SaveFile to, PokemonPast past)
+    public static PKM Dress(PKM pk, SaveFile to, PokemonPast past)
     {
-        if (LeftItsCostume(pk) && HasCostumes(to) && past.KeptOf(6) is { } kept)
-            pk.Form = Read(kept).Form;
+        if (pk is PK6 pk6 && !HasCostumes(to))
+            return Gen6Transfer.WithoutCostume(pk6);
+        if (!LeftItsCostume(pk) || !HasCostumes(to) || past.KeptOf(6) is not { } kept)
+            return pk;
+        var dressed = pk.Clone();
+        dressed.Form = Read(kept).Form;
+        return dressed;
     }
 
     /// <summary>
@@ -253,6 +258,7 @@ public static class TransferMemories
                 (PK5 pk5, { Format: <= 4 }) => DescendAsync(db, pk5, arrived, now),
                 (PK6 pk6, PK5) => DescendAsync(db, pk6, arrived, now),
                 (PK6, _) when Gen6Transfer.IsCosplayPikachu(arrived) => DeleteAsync(db, PokemonFingerprint.Of(source), 6), // il a remis son costume
+                (PK6 pk6, { Format: >= 6 }) when Gen6Transfer.IsCosplayPikachu(pk6) => WriteAsync(db, pk6, arrived, now), // il a quitté son costume
                 _ when arrived.Format >= 4 && arrived.Format > source.Format => ClimbAsync(db, source, arrived, now),
                 _ => Task.CompletedTask,
             });

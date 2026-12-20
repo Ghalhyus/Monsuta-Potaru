@@ -267,6 +267,7 @@ public static class GenerationTransfer
         PK4 pk4 when Leads(pk.Context, to) => FromGen4(pk4, to, out result, past),
         PK5 pk5 when Leads(pk.Context, to) => FromGen5(pk5, to, out result, past),
         PK6 pk6 when to is SAV5 => Gen6Transfer.Convert(pk6, to, past, out result),
+        PK6 pk6 => ByPkhex(Gen6Transfer.WithoutCostume(pk6), to, out result),
         _ => ByPkhex(pk, to, out result),
     };
 
