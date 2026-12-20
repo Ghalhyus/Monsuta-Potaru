@@ -9,7 +9,7 @@ using Park = MonsutaPotaru.Components.Pages.Park;
 namespace MonsutaPotaru.Tests;
 
 /// <summary>
-/// Groupes du stockage interne dans les pages : « Mes groupes » (création, nom, suppression, déplacement), et le choix du
+/// Groupes du stockage interne dans les pages : « Mes groupes » (création, nom, suppression, « Ranger »), et le choix du
 /// groupe dans « Transfert », les living dex globaux, « Ma collection », la GTS et le Parc.
 /// </summary>
 public sealed class StorageGroupsPageTests : PageTestContext
@@ -30,9 +30,6 @@ public sealed class StorageGroupsPageTests : PageTestContext
         return db.BankPokemon.Single(p => p.Id == pokemonId).StorageGroupId;
     }
 
-    private static IReadOnlyList<AngleSharp.Dom.IElement> ColumnSlots(IRenderedComponent<StorageGroups> cut, int side) =>
-        cut.FindAll($".storage-column[data-side='{side}'] .box-grid .slot");
-
     private static List<string> GroupNames(IRenderedComponent<StorageGroups> cut) =>
         cut.FindAll(".storage-group strong").Select(s => s.TextContent).ToList();
 
@@ -51,8 +48,6 @@ public sealed class StorageGroupsPageTests : PageTestContext
         await cut.Find(".storage-group-create").SubmitAsync();
         cut.WaitForText("Groupe « Chromas » créé.");
         Assert.Equal(["Stockage interne", "Chromas"], GroupNames(cut));
-        // Les deux colonnes montraient « Stockage interne » : celle de droite passe au nouveau groupe.
-        Assert.Equal(["", $"groupe-{(await Groups.ListAsync("sacha"))[1].Id}"], cut.FindAll(".storage-column select").Select(s => s.GetAttribute("value")));
         await cut.Find(".storage-group-create input").ChangeAsync(new() { Value = "stockage interne" });
         await cut.Find(".storage-group-create").SubmitAsync();
         cut.WaitForText("« Stockage interne » est le nom du groupe par défaut : choisis-en un autre.");
@@ -81,61 +76,34 @@ public sealed class StorageGroupsPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task Page_MovesPokemon_WithTheButtonAndByDragging()
+    public async Task Page_OpensTransfer_WithTheGroupAlreadyChosen()
     {
-        var ids = AddToBank("sacha", 25, 133, 1);
-        var shiny = await Create("Chromatiques");
         var cut = Render<StorageGroups>();
-        // À gauche « Stockage interne », à droite le premier groupe créé.
-        cut.WaitForAssertion(() => Assert.Equal(3, ColumnSlots(cut, 0).Count));
-        Assert.Contains("Ce groupe est vide.", cut.Find(".storage-column[data-side='1']").TextContent);
-        Assert.Equal($"groupe-{shiny}", cut.Find(".storage-column[data-side='1'] select").GetAttribute("value"));
+        cut.WaitForAssertion(() => Assert.Equal(["Stockage interne"], GroupNames(cut)));
+        Assert.Empty(cut.FindAll("a[href^=transfert]")); // un seul groupe : rien à ranger
 
-        // Bouton : deux Pokémon choisis (Ctrl+clic) partent à droite.
-        Assert.True(cut.Find(".storage-column[data-side='0'] .storage-move").HasAttribute("disabled"));
-        await ColumnSlots(cut, 0)[0].ClickAsync(new());
-        await ColumnSlots(cut, 0)[1].ClickAsync(new() { CtrlKey = true });
-        Assert.Equal("Déplacer (2) →", cut.Find(".storage-column[data-side='0'] .storage-move").TextContent.Trim());
-        await cut.Find(".storage-column[data-side='0'] .storage-move").ClickAsync(new());
-        cut.WaitForText("2 Pokémon déplacés dans « Chromatiques ».");
-        Assert.Equal((1, 2), (ColumnSlots(cut, 0).Count, ColumnSlots(cut, 1).Count));
-        Assert.Equal(2, ids.Count(id => GroupOf(id) == shiny));
-
-        // Glisser-déposer : de droite à gauche ; la colonne d'arrivée attend le Pokémon.
-        await ColumnSlots(cut, 1)[0].DragStartAsync(new());
-        Assert.Contains("drop-active", cut.Find(".storage-column[data-side='0']").ClassName);
-        Assert.Contains("Lâche ici pour déplacer dans « Stockage interne »", cut.Markup);
-        await cut.Find(".storage-column[data-side='0']").DropAsync(new());
-        cut.WaitForText("1 Pokémon déplacé dans « Stockage interne ».");
-        Assert.Equal((2, 1), (ColumnSlots(cut, 0).Count, ColumnSlots(cut, 1).Count));
-
-        // Le même groupe des deux côtés : rien à déplacer ; recherche et sélection d'une page entière.
-        await cut.Find(".storage-column[data-side='1'] select").ChangeAsync(new() { Value = "" });
-        await cut.FindAll(".storage-column[data-side='0'] .btn-link")[0].ClickAsync(new());
-        Assert.True(cut.Find(".storage-column[data-side='0'] .storage-move").HasAttribute("disabled"));
-        Assert.Contains("Choisis un autre groupe", cut.Find(".storage-column[data-side='0'] .storage-move").GetAttribute("title"));
-        await cut.Find(".storage-column[data-side='0'] input").InputAsync(new() { Value = "zzz" });
-        cut.WaitForText("Aucun Pokémon ne correspond.");
+        var shiny = await Create("Chromatiques");
+        cut.Dispose();
+        cut = Render<StorageGroups>();
+        cut.WaitForText("Chromatiques");
+        Assert.Equal(["transfert?gauche=stockage", $"transfert?gauche=groupe-{shiny}"], cut.FindAll(".storage-group a").Select(a => a.GetAttribute("href")));
+        Assert.All(cut.FindAll(".storage-group a"), a => Assert.Equal("Ranger", a.TextContent));
     }
 
     [Fact]
-    public async Task Page_ShowsTheCard_OnDoubleClick_AndSelectsARange()
+    public async Task Page_HidesTheTransferLink_WhenThatPageIsClosed()
     {
-        AddToBank("sacha", 25, 133, 1);
+        using (var db = Db.NewContext())
+        {
+            var closed = MenuRights.AllOpen with { ClosedToPlayers = new HashSet<string> { "depot-retrait" } };
+            db.SiteSettings.Add(new SiteSetting { Key = MenuRightsService.SettingKey, Value = MenuRightsService.Serialize(closed), UpdatedAt = DateTime.UtcNow });
+            db.SaveChanges();
+        }
         await Create("Chromatiques");
         var cut = Render<StorageGroups>();
-        cut.WaitForAssertion(() => Assert.Equal(3, ColumnSlots(cut, 0).Count));
-        await ColumnSlots(cut, 0)[0].ClickAsync(new());
-        await ColumnSlots(cut, 0)[2].ClickAsync(new() { ShiftKey = true });
-        Assert.Equal("Déplacer (3) →", cut.Find(".storage-column[data-side='0'] .storage-move").TextContent.Trim());
-        await cut.Find("#groups-multi").ChangeAsync(new() { Value = true });
-        await ColumnSlots(cut, 0)[1].ClickAsync(new());
-        Assert.Equal("Déplacer (2) →", cut.Find(".storage-column[data-side='0'] .storage-move").TextContent.Trim());
-
-        await ColumnSlots(cut, 0)[0].DoubleClickAsync(new());
-        Assert.NotNull(cut.Find(".collection-dialog"));
-        await cut.Click("Fermer");
-        Assert.Empty(cut.FindAll(".collection-dialog"));
+        cut.WaitForText("Chromatiques");
+        Assert.Empty(cut.FindAll("a[href^=transfert]"));
+        Assert.Single(cut.Buttons("Renommer"));
     }
 
     // ---------- « Transfert » ----------
@@ -146,13 +114,15 @@ public sealed class StorageGroupsPageTests : PageTestContext
         var shiny = await Create("Chromatiques");
         Assert.True((await StoredSaves.AddAsync("sacha", "noir2.sav", SaveSessionTests.CreateBw2Save())).Ok);
         var cut = Render<Bank>();
-        await cut.Find("#bank-save").FocusInAsync(new());
-        await cut.Find("#bank-save").InputAsync(new() { Value = "noir2" });
+        await cut.Find("#transfert-gauche").FocusInAsync(new());
+        await cut.Find("#transfert-gauche").InputAsync(new() { Value = "noir2" });
         await cut.Find(".save-combobox-list [role=option]").MouseDownAsync(new());
         cut.WaitForText("Sauvegarde ouverte");
 
-        Assert.Equal(["Stockage interne (0)", "Chromatiques (0)"], cut.FindAll("#bank-group option").Select(o => o.TextContent));
-        await cut.Find("#bank-group").ChangeAsync(new() { Value = $"groupe-{shiny}" });
+        await cut.Find("#transfert-droite").FocusInAsync(new());
+        Assert.Equal([("Stockage interne", "0 Pokémon"), ("Chromatiques", "0 Pokémon")],
+            cut.FindAll(".save-combobox-list [role=option]").Select(o => (o.Children[0].TextContent, o.Children[1].TextContent)));
+        await cut.Find($".save-combobox-list [data-place='groupe-{shiny}']").MouseDownAsync(new());
         cut.WaitForText("Le groupe « Chromatiques » est vide.");
         await cut.FindAll(".row > section:first-child .box-grid .slot")[0].ClickAsync(new());
         await cut.Click("Déposer (1)");

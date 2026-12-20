@@ -108,7 +108,7 @@ public sealed class TransferTarget
 }
 
 /// <summary>
-/// Transfert entre générations dans « Transfert » : la colonne du milieu peut être une autre sauvegarde stockée
+/// Transfert entre générations dans « Transfert » : la colonne de droite peut être une autre sauvegarde stockée
 /// (<see cref="Target"/>) au lieu du stockage interne ; un Pokémon y passe directement, converti comme par Pokémon HOME
 /// (<see cref="GenerationTransfer"/>). Son objet tenu le suit si le jeu cible le connaît, sinon il retourne dans le sac de la
 /// sauvegarde ouverte. Les deux sauvegardes sont réécrites ensemble à la validation (<see cref="BankService.CommitAsync"/>).

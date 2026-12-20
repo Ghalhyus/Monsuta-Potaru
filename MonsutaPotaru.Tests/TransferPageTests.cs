@@ -45,13 +45,31 @@ public sealed partial class TransferPageTests : PageTestContext
 
     private static async Task Choose(IRenderedComponent<Bank> cut, string text)
     {
-        await cut.Find("#bank-save").FocusInAsync(new());
-        await cut.Find("#bank-save").InputAsync(new() { Value = text });
+        await cut.Find("#transfert-gauche").FocusInAsync(new());
+        await cut.Find("#transfert-gauche").InputAsync(new() { Value = text });
         await cut.Find(".save-combobox-list [role=option]").MouseDownAsync(new());
     }
 
     private static Task ChooseTarget(IRenderedComponent<Bank> cut, int? id) =>
-        cut.Find("#bank-target").ChangeAsync(new ChangeEventArgs { Value = id?.ToString() ?? "" });
+        ChoosePlace(cut, id?.ToString() ?? "stockage");
+
+    /// <summary>Choisit cette ligne dans la liste de la colonne de droite.</summary>
+    private static async Task ChoosePlace(IRenderedComponent<Bank> cut, string place)
+    {
+        await cut.Find("#transfert-droite").FocusInAsync(new());
+        await cut.Find($".save-combobox-list [data-place='{place}']").MouseDownAsync(new());
+    }
+
+    /// <summary>Lignes de la liste de droite : « Stockage interne », « Écarlate — Ghal · ecarlate.sav (8G → 9G) ».</summary>
+    private static async Task<List<string>> TargetOptions(IRenderedComponent<Bank> cut)
+    {
+        await cut.Find("#transfert-droite").FocusInAsync(new());
+        var options = cut.FindAll(".save-combobox-list [role=option]")
+            .Select(o => (Name: o.Children[0].TextContent, Detail: o.Children[1].TextContent, IsGroup: o.GetAttribute("data-place")!.StartsWith('s')))
+            .Select(o => o.IsGroup ? o.Name : $"{o.Name} · {o.Detail}").ToList();
+        await cut.Find("[data-side='1'] .save-combobox").FocusOutAsync(new());
+        return options;
+    }
 
     private static IReadOnlyList<AngleSharp.Dom.IElement> SaveSlots(IRenderedComponent<Bank> cut) =>
         cut.FindAll(".row > section:first-child .box-grid .slot");
@@ -64,14 +82,16 @@ public sealed partial class TransferPageTests : PageTestContext
     {
         var (cut, _, targetId) = await RenderPair();
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(["Stockage interne", "Écarlate — Ghal · ecarlate.sav (8G → 9G)"], options);
-        Assert.Contains(cut.FindAll("#bank-target option"), o => o.GetAttribute("value") == targetId.ToString());
+        await ChooseTarget(cut, targetId);
+        cut.WaitForText("Sauvegarde cible : Écarlate — Ghal.");
 
-        // Ouverte depuis Écarlate : aucune cible (rien de plus récent pris en charge), le stockage interne comme avant.
+        // Ouverte depuis Écarlate : aucune cible (rien de plus récent pris en charge), le stockage interne seul.
+        await ChooseTarget(cut, null);
         await Choose(cut, "ecarlate");
         cut.WaitForText("Sauvegarde ouverte : Écarlate");
-        Assert.Empty(cut.FindAll("#bank-target"));
+        Assert.Equal(["Stockage interne"], await TargetOptions(cut));
         Assert.Contains("Stockage interne", cut.Find(".bank-zone").TextContent);
     }
 
@@ -89,7 +109,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "ultra");
         cut.WaitForText("Sauvegarde ouverte : Ultra-Soleil");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToHashSet();
+        var options = (await TargetOptions(cut)).ToHashSet();
         Assert.Equal(["Stockage interne", "Épée — Ghal · epee.sav (7G → 8G)", "Diamant Étincelant — Ghal · de.sav (7G → 8G)",
             "Légendes: Arceus — Ghal · pla.sav (7G → 8G)", "Écarlate — Ghal · ecarlate.sav (7G → 9G)"], options);
 
@@ -120,7 +140,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "y.sav");
         cut.WaitForText("Sauvegarde ouverte : Y");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         // Rubis Oméga (même génération) aussi. Dresseur de la vraie Ultra-Soleil : Cayt.
         Assert.Equal(["Stockage interne", "Ultra-Soleil — Cayt · us.sav (6G → 7G)", "Let's Go, Pikachu — Ghal · lgpe.sav (6G → 7G)",
             "Épée — Ghal · epee.sav (6G → 8G)", "Écarlate — Ghal · ecarlate.sav (6G → 9G)"], options.Take(5));
@@ -172,7 +192,7 @@ public sealed partial class TransferPageTests : PageTestContext
         cut.WaitForText("Sauvegarde cible : Écarlate — Ghal.");
         Assert.Contains("Sauvegarde cible", cut.Find(".bank-zone").TextContent);
         Assert.Equal(30, TargetSlots(cut).Count);
-        Assert.EndsWith($"cible={targetId}", Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.EndsWith($"droite={targetId}", Services.GetRequiredService<NavigationManager>().Uri);
         Assert.Contains("⇄ Transférer (0)", cut.Text());
 
         // Ponyta n'existe pas dans Écarlate : grisé, un clic donne la raison.
@@ -187,8 +207,7 @@ public sealed partial class TransferPageTests : PageTestContext
 
         // Retour au stockage interne.
         await ChooseTarget(cut, null);
-        cut.WaitForText("Cible : le stockage interne.");
-        Assert.Empty(TargetSlots(cut));
+        cut.WaitForAssertion(() => Assert.Empty(TargetSlots(cut)));
         Assert.DoesNotContain("locked", SaveSlots(cut)[1].ClassList);
     }
 
@@ -208,7 +227,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Equal("Ouisticram N.", pending.GetAttribute("title")![..13]);
         Assert.Contains("(8G → 9G, Box 1, case 3)", pending.GetAttribute("title"));
         Assert.Contains("pending", TargetSlots(cut)[2].ClassList);
-        Assert.True(cut.Find("#bank-target").HasAttribute("disabled"));
+        Assert.True(cut.Find("#transfert-droite").HasAttribute("disabled"));
         Assert.Contains("La validation modifie tes deux sauvegardes sur le serveur.", cut.Find(".bank-commit-warning").TextContent);
 
         // « Valider » demande d'abord confirmation ; « Annuler » ne change rien.
@@ -258,7 +277,7 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Empty(cut.FindAll(".pending-item .slot"));
         Assert.StartsWith("Ouisticram", SaveSlots(cut)[2].GetAttribute("title"));
         Assert.Equal("", TargetSlots(cut)[0].GetAttribute("title"));
-        Assert.False(cut.Find("#bank-target").HasAttribute("disabled"));
+        Assert.False(cut.Find("#transfert-droite").HasAttribute("disabled"));
     }
 
     [Fact]
@@ -274,7 +293,7 @@ public sealed partial class TransferPageTests : PageTestContext
             new Dictionary<string, object?> { ["sauvegarde"] = sourceId, ["cible"] = targetId }));
         var again = Render<Bank>();
         again.WaitForAssertion(() => Assert.Equal(30, TargetSlots(again).Count));
-        Assert.Equal(targetId.ToString(), again.Find("#bank-target").GetAttribute("value"));
+        Assert.Equal("Écarlate — Ghal · ecarlate.sav", again.Find("#transfert-droite").GetAttribute("value"));
         Assert.EndsWith($"cible={targetId}", navigation.Uri);
     }
 
@@ -301,7 +320,7 @@ public sealed partial class TransferPageTests : PageTestContext
         cut.WaitForText("Sauvegarde ouverte : Noire");
 
         // Noire 2 (même génération), puis les jeux de la 6e génération à Écarlate.
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(7, options.Count);
         Assert.Equal("Stockage interne", options[0]);
         Assert.Matches(@"^Noire 2 — .+ · n2\.sav \(5G → 5G\)$", options[1]);
@@ -356,7 +375,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "perle.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(2, options.Count);
         Assert.Equal("Stockage interne", options[0]);
         Assert.Matches(@"^Noire — .+ · noir\.sav \(4G → 5G\)$", options[1]);
@@ -405,7 +424,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "perle.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(3, options.Count);
         Assert.Matches(@"^Noire — .+ · noir\.sav \(4G → 5G\)$", options[1]);
         Assert.Matches(@"^Rubis Oméga — .+ · ro\.sav \(4G → 6G\)$", options[2]);
@@ -451,7 +470,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "hg.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(3, options.Count);
         Assert.Contains("Ultra-Soleil — Cayt · us.sav (4G → 7G)", options);
         Assert.Contains("Let's Go, Pikachu — Ghal · lgpe.sav (4G → 7G)", options);
@@ -487,7 +506,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "perle.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(4, options.Count);
         Assert.Contains("Écarlate — Rapture · ecarlate.sav (4G → 9G)", options);
         Assert.Contains("Épée — Ghal · epee.sav (4G → 8G)", options);
@@ -537,7 +556,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "vert-feuille.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(["Stockage interne", "Épée — Ghal · epee.sav (3G → 8G)", "Écarlate — Rapture · ecarlate.sav (3G → 9G)"], options);
         var targetId = Db.StoredSaveId("sacha", file);
         await ChooseTarget(cut, targetId);
@@ -583,7 +602,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "argent.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(2, options.Count);
         Assert.StartsWith($"{game} — ", options[1]);
         Assert.EndsWith($" · {file} (2G → {generation}G)", options[1]);
@@ -633,7 +652,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "rouge.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(2, options.Count);
         Assert.EndsWith(" · argent.sav (1G → 2G)", options[1]);
         var targetId = Db.StoredSaveId("sacha", "argent.sav");
@@ -684,7 +703,7 @@ public sealed partial class TransferPageTests : PageTestContext
         var cut = Render<Bank>();
         await Choose(cut, "rouge-feu.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
-        Assert.Contains(cut.FindAll("#bank-target option"), o => o.TextContent.Trim().EndsWith(" · rouge.sav (3G → 1G)", StringComparison.Ordinal));
+        Assert.Contains(await TargetOptions(cut), o => o.EndsWith(" · rouge.sav (3G → 1G)", StringComparison.Ordinal));
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "rouge.sav"));
         cut.WaitForText("Sauvegarde cible : Rouge");
 
@@ -742,7 +761,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "rouge-feu.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Contains(options, o => o.EndsWith(" · argent.sav (3G → 2G)", StringComparison.Ordinal));
         var targetId = Db.StoredSaveId("sacha", "argent.sav");
         await ChooseTarget(cut, targetId);
@@ -805,7 +824,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "argent.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Contains(options, o => o.EndsWith(" · rouge.sav (2G → 1G)", StringComparison.Ordinal));
         var targetId = Db.StoredSaveId("sacha", "rouge.sav");
         await ChooseTarget(cut, targetId);
@@ -852,7 +871,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "rouge.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(2, options.Count);
         Assert.EndsWith($" · {file} (1G → {generation}G)", options[1]);
         var targetId = Db.StoredSaveId("sacha", file);
@@ -897,7 +916,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "vert-feuille.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(2, options.Count);
         Assert.Equal("Stockage interne", options[0]);
         Assert.Matches(@"^Perle — .+ · perle\.sav \(3G → 4G\)$", options[1]);
@@ -950,7 +969,7 @@ public sealed partial class TransferPageTests : PageTestContext
         var cut = Render<Bank>();
         await Choose(cut, "perle.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
-        Assert.Contains(cut.FindAll("#bank-target option"), o => o.TextContent.Trim().EndsWith(" · rouge-feu.sav (4G → 3G)", StringComparison.Ordinal));
+        Assert.Contains(await TargetOptions(cut), o => o.EndsWith(" · rouge-feu.sav (4G → 3G)", StringComparison.Ordinal));
         var targetId = Db.StoredSaveId("sacha", "rouge-feu.sav");
         await ChooseTarget(cut, targetId);
         cut.WaitForText("Sauvegarde cible : Rouge Feu");
@@ -1008,7 +1027,7 @@ public sealed partial class TransferPageTests : PageTestContext
         var cut = Render<Bank>();
         await Choose(cut, "noire-2.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
-        Assert.Contains(cut.FindAll("#bank-target option"), o => o.TextContent.Trim().EndsWith(" · perle.sav (5G → 4G)", StringComparison.Ordinal));
+        Assert.Contains(await TargetOptions(cut), o => o.EndsWith(" · perle.sav (5G → 4G)", StringComparison.Ordinal));
         var targetId = Db.StoredSaveId("sacha", "perle.sav");
         await ChooseTarget(cut, targetId);
         cut.WaitForText("Sauvegarde cible : Perle");
@@ -1068,7 +1087,7 @@ public sealed partial class TransferPageTests : PageTestContext
         var cut = Render<Bank>();
         await Choose(cut, "noire-2.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
-        Assert.Contains(cut.FindAll("#bank-target option"), o => o.TextContent.Trim().EndsWith(" · rouge-feu.sav (5G → 3G)", StringComparison.Ordinal));
+        Assert.Contains(await TargetOptions(cut), o => o.EndsWith(" · rouge-feu.sav (5G → 3G)", StringComparison.Ordinal));
         var targetId = Db.StoredSaveId("sacha", "rouge-feu.sav");
         await ChooseTarget(cut, targetId);
         cut.WaitForText("Sauvegarde cible : Rouge Feu");
@@ -1138,7 +1157,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "vert-feuille.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(3, options.Count);
         Assert.Matches(@"^Perle — .+ · perle\.sav \(3G → 4G\)$", options[1]);
         Assert.Matches(@"^Noire — .+ · noir\.sav \(3G → 5G\)$", options[2]);
@@ -1182,7 +1201,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "vert-feuille.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(2, options.Count);
         Assert.Matches(@"^Rubis Oméga — .+ · ro\.sav \(3G → 6G\)$", options[1]);
         var targetId = Db.StoredSaveId("sacha", "ro.sav");
@@ -1227,7 +1246,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "vert-feuille.sav");
         cut.WaitForText("Sauvegarde ouverte : ");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(3, options.Count);
         Assert.Contains(options, o => o.EndsWith("· us.sav (3G → 7G)"));
         Assert.Contains("Let's Go, Pikachu — Ghal · lgpe.sav (3G → 7G)", options);
@@ -1269,7 +1288,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "n2.sav");
         cut.WaitForText("Sauvegarde ouverte : Noire 2");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(["Stockage interne", "Let's Go, Pikachu — Ghal · lgpe.sav (5G → 7G)"], options);
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
         cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");
@@ -1335,7 +1354,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await Choose(cut, "us.sav");
         cut.WaitForText("Sauvegarde ouverte : Ultra-Soleil");
 
-        var options = cut.FindAll("#bank-target option").Select(o => o.TextContent.Trim()).ToList();
+        var options = await TargetOptions(cut);
         Assert.Equal(["Stockage interne", "Let's Go, Pikachu — Ghal · lgpe.sav (7G → 7G)"], options);
         await ChooseTarget(cut, Db.StoredSaveId("sacha", "lgpe.sav"));
         cut.WaitForText("Sauvegarde cible : Let's Go, Pikachu — Ghal.");

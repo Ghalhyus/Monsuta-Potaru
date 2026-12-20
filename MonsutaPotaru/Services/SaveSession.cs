@@ -14,6 +14,12 @@ public sealed record PendingDeposit(PKM? Pokemon, int Box, int Slot, CobblemonPo
 public sealed record PendingWithdrawal(int BankId, int Box, int Slot);
 
 /// <summary>
+/// Pokémon du stockage interne qui change de groupe, en attente de validation : <see cref="Entry"/> tel qu'il est dans son
+/// groupe de départ, <see cref="GroupId"/> le groupe d'arrivée (null : « Stockage interne »).
+/// </summary>
+public sealed record PendingMove(BankPokemon Entry, int? GroupId);
+
+/// <summary>
 /// Sauvegarde ouverte dans « Transfert » pendant la session de l'utilisateur (un circuit Blazor) : une sauvegarde
 /// stockée (<see cref="StoredSaveId"/>), de jeu (<see cref="Save"/>, PKHeX) ou monde Minecraft All the Mons
 /// (<see cref="Minecraft"/>, Cobblemon). Les dépôts/retraits restent « en attente » tant que l'utilisateur n'a pas validé
@@ -42,6 +48,18 @@ public sealed partial class SaveSession
 
     public List<PendingDeposit> Deposits { get; } = [];
     public List<PendingWithdrawal> Withdrawals { get; } = [];
+
+    /// <summary>
+    /// Déplacements d'un groupe à l'autre (aucune sauvegarde ouverte : les deux colonnes montrent un groupe), écrits par
+    /// <see cref="StorageGroupService.MoveAsync"/> à la validation.
+    /// </summary>
+    public List<PendingMove> Moves { get; } = [];
+
+    /// <summary>
+    /// Ce que montrent les deux colonnes de « Transfert » (gauche, droite), gardé d'une visite de la page à l'autre. Au
+    /// départ : rien à gauche, « Stockage interne » à droite.
+    /// </summary>
+    public (TransferPlace Left, TransferPlace Right) Places { get; set; } = (TransferPlace.None, TransferPlace.DefaultGroup);
 
     /// <summary>
     /// Jeu d'origine connu des Pokémon de la 1re et de la 2e génération du compte, par empreinte
@@ -102,7 +120,7 @@ public sealed partial class SaveSession
     public string GameName => Save is null ? "" : Names.GameName(Save, FileName);
 
     public bool IsLoaded => Save is not null || Minecraft is not null;
-    public bool HasChanges => Deposits.Count > 0 || Withdrawals.Count > 0 || Target?.Transfers.Count > 0;
+    public bool HasChanges => Deposits.Count > 0 || Withdrawals.Count > 0 || Moves.Count > 0 || Target?.Transfers.Count > 0;
 
     /// <summary>Refus d'un Pokémon des jeux dans un monde Minecraft.</summary>
     public const string GameToMinecraftRefusal = "Les Pokémon des jeux ne peuvent pas aller dans Minecraft.";
@@ -171,6 +189,7 @@ public sealed partial class SaveSession
         OriginalData = data;
         Deposits.Clear();
         Withdrawals.Clear();
+        Moves.Clear();
     }
 
     /// <summary>Annule toutes les opérations en attente en rechargeant la sauvegarde d'origine.</summary>
@@ -178,6 +197,7 @@ public sealed partial class SaveSession
     {
         if (OriginalData is not null)
             Load(OriginalData, FileName, out _);
+        Moves.Clear();
         Target?.Reset();
     }
 
@@ -191,6 +211,7 @@ public sealed partial class SaveSession
         StoredSaveId = null;
         Deposits.Clear();
         Withdrawals.Clear();
+        Moves.Clear();
     }
 
     // ---------- Boîtes (communes aux deux formats) ----------
@@ -232,6 +253,9 @@ public sealed partial class SaveSession
         : "Cet emplacement est verrouillé par le jeu (Boîte Combat...).";
 
     public bool IsPendingWithdrawal(int bankId) => Withdrawals.Any(w => w.BankId == bankId);
+
+    /// <summary>Ce Pokémon du stockage interne part déjà : retiré vers la sauvegarde, ou déplacé vers un autre groupe.</summary>
+    public bool IsLeavingGroup(int bankId) => IsPendingWithdrawal(bankId) || Moves.Any(m => m.Entry.Id == bankId);
 
     public bool IsPendingSlot(int box, int slot) => Withdrawals.Any(w => w.Box == box && w.Slot == slot);
 
@@ -584,6 +608,19 @@ public sealed partial class SaveSession
         Clear(withdrawal.Box, withdrawal.Slot);
         Withdrawals.Remove(withdrawal);
     }
+
+    // ---------- Déplacements entre groupes ----------
+
+    /// <summary>Déplace un Pokémon du stockage interne vers ce groupe, en attente ; false s'il part déjà ou s'il y est déjà.</summary>
+    public bool TryMove(BankPokemon entry, int? groupId)
+    {
+        if (IsLeavingGroup(entry.Id) || entry.StorageGroupId == groupId)
+            return false;
+        Moves.Add(new PendingMove(entry, groupId));
+        return true;
+    }
+
+    public void UndoMove(PendingMove move) => Moves.Remove(move);
 
     // ---------- Validation ----------
 

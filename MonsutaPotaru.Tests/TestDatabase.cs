@@ -209,3 +209,11 @@ public sealed class RecordingLogger<T> : ILogger<T>
         }
     }
 }
+
+/// <summary>Déplacements d'un groupe à l'autre, pour les tests qui ont besoin de Pokémon déjà rangés.</summary>
+internal static class StorageGroupServiceExtensions
+{
+    /// <summary>Déplace ces Pokémon dans un groupe (null : « Stockage interne ») par la validation de « Transfert ».</summary>
+    public static Task<StorageGroupResult> MoveAsync(this StorageGroupService groups, string ownerId, IReadOnlyCollection<int> pokemonIds, int? groupId) =>
+        groups.MoveAsync(ownerId, [.. pokemonIds.Select(id => new PendingMove(new BankPokemon { Id = id }, groupId))]);
+}

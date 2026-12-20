@@ -55,7 +55,7 @@ public sealed class BankService(
 {
     /// <summary>
     /// Pokémon d'un groupe du stockage interne (null : « Stockage interne ») : ceux que « Transfert » peut retirer
-    /// et que « Mes groupes » déplace.
+    /// ou déplacer dans un autre groupe.
     /// </summary>
     public async Task<List<BankPokemon>> ListAsync(string ownerId, string? search = null, int? groupId = null)
     {

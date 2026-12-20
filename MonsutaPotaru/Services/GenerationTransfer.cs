@@ -159,6 +159,14 @@ public static class GenerationTransfer
     }
 
     /// <summary>
+    /// Noms de ces jeux (<see cref="TargetVersions"/>) tels que les portent les sauvegardes stockées
+    /// (<see cref="StoredSaveInfo.GameName"/>). PKHeX a une seule version pour Bleu occidental et Vert japonais : les deux noms
+    /// y sont (<see cref="PokemonOrigins.GameName"/>).
+    /// </summary>
+    public static HashSet<string> TargetGameNames(SaveFile from) =>
+        [.. TargetVersions(from).SelectMany(v => new[] { PokemonOrigins.GameName(v, japanese: false), PokemonOrigins.GameName(v, japanese: true) })];
+
+    /// <summary>
     /// Le contexte <paramref name="from"/> mène à la sauvegarde <paramref name="to"/> (Légendes Z-A : contexte Gen9a, exclu ;
     /// ni Colosseum, ni XD, ni Pokémon Box à l'arrivée, choix de l'utilisateur, 2026-12-10).
     /// </summary>

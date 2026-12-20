@@ -60,86 +60,20 @@
             <p>Maj+clic sélectionne une plage.</p>
         </HelpTip>
     </div>
+    <button class="btn btn-sm btn-outline-secondary transfer-swap" title="@(SwapProblem() ?? "Échanger les deux colonnes")"
+            @onclick="Swap" disabled="@(SwapProblem() is not null)">⇄ Inverser</button>
 </div>
 
 <div class="row g-4">
-    @* ---------- Sauvegarde ---------- *@
-    @* « col-xl » ici et pour le stockage interne : les deux fenêtres se partagent à parts égales la place laissée par les
-       modifications en attente (col-xl-3). *@
-    <section class="col-xl col-lg-6">
-        <Block Title="Ma sauvegarde">
-            <Help>
-                <p>Glisse un Pokémon, ou toute ta sélection, vers le stockage interne pour le déposer.</p>
-                <p>Glisse-le du stockage interne vers une case pour le retirer.</p>
-                <p>Avec une sauvegarde cible, glisse-le vers ses boîtes pour le transférer.</p>
-                <p>Double-clique sur un Pokémon pour voir sa fiche.</p>
-            </Help>
-            <ChildContent>
-            @SaveChoice()
-            @if (Session.IsLoaded)
-            {
-                @OpenedSave()
-
-                @* Pendant un glissement depuis le stockage interne, survoler les flèches change de boîte (comme dans les jeux). *@
-                var toMove = SelectedSave().Where(CanLeave).ToList();
-                <div class="box-nav">
-                    <button class="btn btn-sm btn-light" @onclick="() => ChangeBox(-1)" @ondragenter="() => DragOverArrow(-1)" aria-label="Boîte précédente">◀</button>
-                    <select class="form-select form-select-sm" @bind="currentBox">
-                        @for (int b = 0; b < Session.BoxCount; b++)
-                        {
-                            <option value="@b">@BoxName(b)</option>
-                        }
-                    </select>
-                    <button class="btn btn-sm btn-light" @onclick="() => ChangeBox(1)" @ondragenter="() => DragOverArrow(1)" aria-label="Boîte suivante">▶</button>
-                    <button class="btn btn-sm btn-link" @onclick="SelectWholeBox">Tout sélectionner</button>
-                    @MoveButton(toMove)
-                </div>
-
-                @* Lâcher entre deux cases : à partir de la première case libre de la boîte. *@
-                <div class="box-grid @(dragSource == DragSource.Bank ? "drop-active" : "")"
-                     @ondrop="() => DropOnSave(-1)">
-                    @for (int s = 0; s < Session.SlotCount(currentBox); s++)
-                    {
-                        @SaveSlot(s, toMove.Count)
-                    }
-                </div>
-            }
-            </ChildContent>
-        </Block>
-    </section>
-
-    @* ---------- Stockage interne, ou sauvegarde cible d'un transfert ---------- *@
-    @* Toute la colonne sert de zone de dépôt quand on glisse un Pokémon de la sauvegarde. *@
-    <section class="col-xl col-lg-6 bank-zone @(dragSource == DragSource.Save ? "drop-active" : "")"
-             @ondrop="DropOnBank">
-        <Block Title="@(Session.Target is null ? "Stockage interne" : "Sauvegarde cible")"
-               Count="@(Session.Target is null ? bankEntries.Count.ToString() : null)">
-            <Help>
-                <p>Tes Pokémon déposés sont rangés par groupes.</p>
-                <p>Choisis le groupe affiché : tes dépôts y vont.</p>
-                <p>Crée tes groupes et range tes Pokémon dans <a href="groupes">Mes groupes</a>.</p>
-                <p>Une sauvegarde d'une génération plus récente peut aussi être la cible : ses Pokémon y passent directement.</p>
-            </Help>
-            <ChildContent>
-            @TargetChoice()
-            @if (Session.Target is { } target)
-            {
-                <TransferTargetBoxes @ref="targetBoxes" Target="target" DropActive="@(dragSource == DragSource.Save)"
-                                     OnDrop="DropOnTarget" OnShowCard="ShowCard" />
-            }
-            else
-            {
-                @StorageContent()
-            }
-            </ChildContent>
-        </Block>
-    </section>
+    @* ---------- Les deux colonnes : un groupe du stockage interne ou une sauvegarde chacune ---------- *@
+    @Column(0)
+    @Column(1)
 
     @* ---------- Modifications en attente ---------- *@
     <section class="col-xl-3">
         <Block Title="Modifications en attente" Count="@(Session.HasChanges ? PendingCount.ToString() : null)">
             <Help>
-                <p>Les Pokémon que tu déposes, retires ou transfères apparaissent ici jusqu'à ce que tu valides.</p>
+                <p>Les Pokémon que tu déposes, retires, déplaces ou transfères apparaissent ici jusqu'à ce que tu valides.</p>
                 <p>Double-clique sur un Pokémon pour voir sa fiche.</p>
             </Help>
             <ChildContent>@PendingChanges()</ChildContent>
@@ -175,30 +109,57 @@
 
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
-    /// <summary>Sauvegarde stockée à ouvrir (« ?sauvegarde=12 ») : une actualisation de la page la garde ouverte.</summary>
-    [SupplyParameterFromQuery(Name = "sauvegarde")] public int? SaveParam { get; set; }
+    /// <summary>
+    /// Ce que montrent les colonnes (<see cref="TransferPlace.Key"/> : « ?gauche=12&amp;droite=groupe-3 ») : une actualisation
+    /// de la page les garde. Sans « droite » : « Stockage interne ».
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "gauche")] public string? LeftParam { get; set; }
 
-    /// <summary>Sauvegarde cible d'un transfert entre générations (« ?cible=34 ») ; sans elle, le stockage interne.</summary>
-    [SupplyParameterFromQuery(Name = "cible")] public int? TargetParam { get; set; }
+    [SupplyParameterFromQuery(Name = "droite")] public string? RightParam { get; set; }
 
+    /// <summary>Anciennes adresses (« ?sauvegarde=12&amp;cible=34 »), gardées pour les favoris.</summary>
+    [SupplyParameterFromQuery(Name = "sauvegarde")] public string? SaveParam { get; set; }
+
+    [SupplyParameterFromQuery(Name = "cible")] public string? TargetParam { get; set; }
+
+    /// <summary>Une colonne qui montre un groupe : sa recherche, ses Pokémon, sa page et sa sélection.</summary>
+    private sealed class GroupColumn
+    {
+        public string Search = "";
+        public List<BankPokemon> Entries = [];
+        public int Page;
+        public readonly HashSet<int> Selected = [];
+        public int? Anchor; // point de départ d'une plage (Maj+clic)
+
+        public void ClearSelection()
+        {
+            Selected.Clear();
+            Anchor = null;
+        }
+
+        /// <summary>Un autre groupe : tout repart de zéro.</summary>
+        public void Reset()
+        {
+            Search = "";
+            Entries = [];
+            Page = 0;
+            ClearSelection();
+        }
+    }
+
+    private readonly GroupColumn[] columns = [new(), new()]; // gauche, droite
+    private bool started; // premiers paramètres déjà lus
     private string userId = "";
     private string userName = ""; // pseudo : dresseur affiché des Pokémon du joueur Minecraft
     private bool allTheMons; // All the Mons ouvert au compte : les mondes Minecraft sont cités quand il n'a rien de stocké
-    private List<BankPokemon> bankEntries = [];
     private List<StorageGroupInfo> groups = []; // groupes du stockage interne
-    private int? groupId; // groupe affiché, où vont les dépôts (null : « Stockage interne »)
     private List<StoredSaveInfo> saves = []; // sauvegardes stockées, proposées dans la liste
     private readonly Dictionary<int, PokemonView?> bankViews = [];
-    private string search = "";
-    private int bankPage;
-
     private int currentBox;
 
-    // Sélection : soit des cases de la sauvegarde, soit des Pokémon de la banque, jamais les deux.
+    // Sélection : soit des cases de la sauvegarde, soit des Pokémon d'une colonne de groupe, jamais les deux.
     private readonly HashSet<(int Box, int Slot)> selectedSaveSlots = [];
-    private readonly HashSet<int> selectedBankIds = [];
     private (int Box, int Slot)? saveAnchor; // point de départ d'une plage (Maj+clic)
-    private int? bankAnchor;
     private bool multiSelect;                 // un simple clic ajoute / retire (utile sur écran tactile)
 
     private bool busy;
@@ -218,50 +179,294 @@
         userId = user.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
         userName = user.Identity?.Name ?? "";
         allTheMons = await RightsStore.AllowsAllTheMonsAsync(user);
-        await LoadBank();
         usage = await BankStore.GetUsageAsync(userId);
         saves = await StoredSaves.ListAsync(userId);
-        // Sauvegarde restée ouverte (la session dure autant que l'onglet) : relue, elle a pu changer depuis (échange, GTS...).
-        if (Session.StoredSaveId is not { } open || (SaveParam ?? open) != open)
-            return;
-        if (!Session.HasChanges)
-        {
-            var previousTarget = Session.Target?.StoredSaveId;
-            if (await OpenSave(open, announce: false) && (TargetParam ?? previousTarget) is { } target)
-                await SetTarget(target, announce: false);
-        }
-        if (Session.StoredSaveId == open && (SaveParam is null || TargetParam != Session.Target?.StoredSaveId))
-            Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
-                { ["sauvegarde"] = open, ["cible"] = Session.Target?.StoredSaveId }), replace: true);
     }
 
     protected override async Task OnParametersSetAsync()
     {
-        if (SaveParam is { } wanted && wanted != Session.StoredSaveId)
+        if (!started)
+        {
+            started = true;
+            await Start();
+        }
+        else if (PlacesOfAddress() is { } wanted && wanted != Session.Places)
+        {
+            await Arrange(wanted.Left, wanted.Right, announce: true);
+        }
+    }
+
+    /// <summary>
+    /// Premier affichage : les colonnes de l'adresse, sinon celles laissées à la dernière visite (la session dure autant que
+    /// l'onglet). Sans rien en attente, la sauvegarde restée ouverte est relue : elle a pu changer depuis (échange, GTS...).
+    /// </summary>
+    private async Task Start()
+    {
+        await LoadGroups();
+        var wanted = PlacesOfAddress();
+        var (left, right) = wanted ?? Session.Places;
+        if (!Session.HasChanges)
+            await Arrange(left, right, announce: SavesOf(left, right) != OpenSaves, reopen: true);
+        else if (wanted is not null)
+            await Arrange(left, right, announce: false);
+        if (wanted is null)
+            WriteAddress();
+    }
+
+    /// <summary>Les colonnes demandées par l'adresse, null si elle n'en dit rien.</summary>
+    private (TransferPlace Left, TransferPlace Right)? PlacesOfAddress()
+    {
+        string? leftKey = LeftParam ?? SaveParam, rightKey = RightParam ?? TargetParam;
+        if (leftKey is null && rightKey is null)
+            return null;
+        TransferPlace left = TransferPlace.Parse(leftKey), right = TransferPlace.Parse(rightKey);
+        if (right != TransferPlace.None)
+            return (left, right);
+        // « Ranger » de « Stockage interne » : en face, le premier groupe créé.
+        if (left == TransferPlace.DefaultGroup && groups.Find(g => !g.IsDefault) is { } first)
+            return (left, TransferPlace.OfGroup(first.Id));
+        return (left, Fallback(left));
+    }
+
+    /// <summary>Note les colonnes dans l'adresse (sans « droite » pour « Stockage interne »), si elle ne les dit pas déjà.</summary>
+    private void WriteAddress()
+    {
+        var (left, right) = Session.Places;
+        var address = Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+        {
+            ["gauche"] = left == TransferPlace.None ? null : left.Key,
+            ["droite"] = right == Fallback(left) ? null : right.Key,
+            ["sauvegarde"] = null,
+            ["cible"] = null,
+        });
+        if (address != Navigation.Uri)
+            Navigation.NavigateTo(address, replace: true);
+    }
+
+    /// <summary>Ce que montre cette colonne (0 : gauche, 1 : droite).</summary>
+    private TransferPlace PlaceAt(int side) => side == 0 ? Session.Places.Left : Session.Places.Right;
+
+    /// <summary>Ce que montre la colonne de droite à défaut d'autre chose : « Stockage interne », sauf s'il est déjà à gauche.</summary>
+    private static TransferPlace Fallback(TransferPlace left) =>
+        left == TransferPlace.DefaultGroup ? TransferPlace.None : TransferPlace.DefaultGroup;
+
+    /// <summary>
+    /// Sauvegardes à ouvrir pour ces colonnes : celle de gauche, et celle de droite comme cible ; une seule sauvegarde est
+    /// toujours la sauvegarde ouverte, quel que soit son côté.
+    /// </summary>
+    private static (int? Source, int? Target) SavesOf(TransferPlace left, TransferPlace right) =>
+        left.SaveId is { } source ? (source, right.SaveId) : (right.SaveId, null);
+
+    private (int? Source, int? Target) OpenSaves => (Session.StoredSaveId, Session.Target?.StoredSaveId);
+
+    /// <summary>Colonne de la sauvegarde ouverte (-1 : deux groupes, ou rien).</summary>
+    private int SaveSide
+    {
+        get
+        {
+            if (PlaceAt(0).SaveId is not null)
+                return 0;
+            return PlaceAt(1).SaveId is not null ? 1 : -1;
+        }
+    }
+
+    /// <summary>
+    /// Montre ces deux places : ouvre ou referme les sauvegardes s'il le faut (les services vérifient qu'elles sont au
+    /// joueur), puis lit les groupes. False, avec la raison affichée, si rien n'a changé.
+    /// </summary>
+    private async Task<bool> Arrange(TransferPlace left, TransferPlace right, bool announce, bool reopen = false)
+    {
+        if (left == right && left != TransferPlace.None)
+        {
+            Show("Choisis deux groupes ou sauvegardes différents.", isError: true);
+            return false;
+        }
+        var wanted = SavesOf(left, right);
+        if (reopen || wanted != OpenSaves)
         {
             if (Session.HasChanges)
             {
                 Show("Valide ou annule d'abord les modifications en attente.", isError: true);
-                return;
+                return false;
             }
-            if (!await OpenSave(wanted, announce: true))
-                return;
+            if (!await OpenWanted(wanted, announce, reopen))
+                return false;
+            if (wanted.Target is not null && Session.Target is null)
+                right = TransferPlace.DefaultGroup; // cible refusée : la sauvegarde de gauche est ouverte quand même
         }
-        // Une cible dans l'adresse (lien, actualisation) : ouverte si rien n'est en attente.
-        if (TargetParam is { } target && target != Session.Target?.StoredSaveId && Session.Save is not null && !Session.HasChanges)
-            await SetTarget(target, announce: false);
+        var before = Session.Places;
+        Session.Places = (left, right);
+        if (before.Left != left)
+            columns[0].Reset();
+        if (before.Right != right)
+            columns[1].Reset();
+        await LoadGroups();
+        return true;
     }
 
-    private async Task LoadBank()
+    /// <summary>Ouvre la sauvegarde, puis la cible ; false (refus affiché) si rien n'a pu changer.</summary>
+    private async Task<bool> OpenWanted((int? Source, int? Target) wanted, bool announce, bool reopen)
+    {
+        var sourceChanges = reopen || wanted.Source != Session.StoredSaveId;
+        if (sourceChanges && !await OpenSource(wanted.Source))
+            return false;
+        ClearSelection();
+        transferEpoch++;
+        var opened = sourceChanges && wanted.Source is not null ? $"Sauvegarde ouverte : {SaveLabel(wanted.Source, Session.GameName)}. " : "";
+        if (announce && opened.Length > 0)
+            Show(opened.TrimEnd());
+        if (wanted.Target is not { } target)
+        {
+            Session.CloseTarget();
+            return true;
+        }
+        if (await BankStore.OpenTargetAsync(userId, target, Session) is { } refusal)
+        {
+            if (sourceChanges)
+                ShowResult(1, $"{opened}L'autre colonne montre « {StorageGroupService.DefaultName} ».", [refusal]);
+            else
+                Show(refusal, isError: true);
+            return sourceChanges;
+        }
+        if (announce)
+            Show($"{opened}Sauvegarde cible : {TargetLabel(Session.Target!)}. Glisse tes Pokémon vers ses boîtes pour les transférer.");
+        return true;
+    }
+
+    /// <summary>Ouvre cette sauvegarde (null : aucune) ; false avec le refus affiché.</summary>
+    private async Task<bool> OpenSource(int? saveId)
+    {
+        if (saveId is not { } id)
+        {
+            Session.Close();
+            return true;
+        }
+        if (await BankStore.OpenAsync(userId, id, Session) is { } refusal)
+        {
+            if (Session.StoredSaveId == id)
+                CloseMissingSave(); // supprimée entre-temps
+            saves = await StoredSaves.ListAsync(userId);
+            await LoadGroups();
+            Show(refusal, isError: true);
+            return false;
+        }
+        currentBox = 0;
+        return true;
+    }
+
+    /// <summary>La sauvegarde ouverte n'existe plus : ses colonnes se vident (« Stockage interne » à droite).</summary>
+    private void CloseMissingSave()
+    {
+        Session.Close();
+        var (left, right) = Session.Places;
+        left = left.SaveId is null ? left : TransferPlace.None;
+        Session.Places = (left, right.SaveId is null ? right : Fallback(left));
+    }
+
+    /// <summary>Relit les groupes du joueur et les Pokémon des colonnes ; un groupe supprimé (autre onglet) ou trafiqué quitte sa colonne.</summary>
+    private async Task LoadGroups()
     {
         groups = await Groups.ListAsync(userId);
-        if (groups.All(g => g.Id != groupId))
-            groupId = null; // supprimé depuis un autre onglet
-        bankEntries = await BankStore.ListAsync(userId, search, groupId);
+        var (left, right) = Session.Places;
+        left = IsMissingGroup(left) ? TransferPlace.None : left;
+        Session.Places = (left, IsMissingGroup(right) ? Fallback(left) : right);
+        await LoadColumn(0);
+        await LoadColumn(1);
+    }
+
+    private bool IsMissingGroup(TransferPlace place) => place.IsGroup && groups.All(g => g.Id != place.Id);
+
+    private async Task LoadColumn(int side)
+    {
+        var column = columns[side];
+        column.Entries = PlaceAt(side) is { IsGroup: true } place ? await BankStore.ListAsync(userId, column.Search, place.Id) : [];
+        column.Selected.IntersectWith(column.Entries.Select(e => e.Id));
     }
 
     /// <summary>Nom d'un groupe (« Stockage interne » pour null, ou s'il a disparu).</summary>
     private string GroupName(int? id) => groups.FirstOrDefault(g => g.Id == id)?.Name ?? StorageGroupService.DefaultName;
+
+    // ---------- Colonnes ----------
+
+    /// <summary>Une des deux colonnes : la liste où choisir ce qu'elle montre, puis un groupe, la sauvegarde ouverte ou la cible.</summary>
+    private RenderFragment Column(int side) => __builder =>
+    {
+        var place = PlaceAt(side);
+        @* « col-xl » : les deux colonnes se partagent à parts égales la place laissée par les modifications en attente (col-xl-3).
+           Un groupe ou une cible : toute la colonne sert de zone de dépôt. *@
+        <section class="col-xl col-lg-6 @(side != SaveSide && place != TransferPlace.None ? "bank-zone" : "") @(AcceptsDrop(side) ? "drop-active" : "")"
+                 data-side="@side" @ondrop="() => DropOnColumn(side)">
+            <Block Title="@ColumnTitle(side)" Count="@(place.IsGroup ? columns[side].Entries.Count.ToString() : null)">
+                <Help>
+                    <p>Choisis dans chaque colonne un de tes groupes ou une de tes sauvegardes.</p>
+                    <p>Glisse un Pokémon, ou toute ta sélection, d'une colonne à l'autre.</p>
+                    <p>Entre deux sauvegardes, le transfert va de gauche à droite : « Inverser » échange les colonnes.</p>
+                    <p>Double-clique sur un Pokémon pour voir sa fiche.</p>
+                    <p>Crée et renomme tes groupes dans <a href="groupes">Mes groupes</a>.</p>
+                </Help>
+                <ChildContent>
+                @PlaceChoice(side)
+                @ColumnContent(side)
+                </ChildContent>
+            </Block>
+        </section>
+    };
+
+    private string ColumnTitle(int side)
+    {
+        var place = PlaceAt(side);
+        if (place.IsGroup)
+            return GroupName(place.Id);
+        if (place == TransferPlace.None)
+            return "Groupe ou sauvegarde";
+        return side == SaveSide ? "Ma sauvegarde" : "Sauvegarde cible";
+    }
+
+    private RenderFragment ColumnContent(int side) => __builder =>
+    {
+        if (PlaceAt(side).IsGroup)
+        {
+            @GroupContent(side)
+        }
+        else if (side == SaveSide && Session.IsLoaded)
+        {
+            @OpenedSave()
+            @SaveBoxes()
+        }
+        else if (side == 1 && Session.Target is { } target)
+        {
+            <TransferTargetBoxes @ref="targetBoxes" Target="target" DropActive="@(dragSource == DragSource.Save)"
+                                 OnDrop="DropOnTarget" OnShowCard="ShowCard" />
+        }
+    };
+
+    /// <summary>Boîte affichée de la sauvegarde ouverte, avec « Déposer (N) » ou « Transférer (N) ».</summary>
+    private RenderFragment SaveBoxes() => __builder =>
+    {
+        @* Pendant un glissement depuis un groupe, survoler les flèches change de boîte (comme dans les jeux). *@
+        var toMove = SelectedSave().Where(CanLeave).ToList();
+        <div class="box-nav">
+            <button class="btn btn-sm btn-light" @onclick="() => ChangeBox(-1)" @ondragenter="() => DragOverArrow(-1)" aria-label="Boîte précédente">◀</button>
+            <select class="form-select form-select-sm" aria-label="Boîte" @bind="currentBox">
+                @for (int b = 0; b < Session.BoxCount; b++)
+                {
+                    <option value="@b">@BoxName(b)</option>
+                }
+            </select>
+            <button class="btn btn-sm btn-light" @onclick="() => ChangeBox(1)" @ondragenter="() => DragOverArrow(1)" aria-label="Boîte suivante">▶</button>
+            <button class="btn btn-sm btn-link" @onclick="SelectWholeBox">Tout sélectionner</button>
+            @MoveButton(toMove)
+        </div>
+
+        @* Lâcher entre deux cases : à partir de la première case libre de la boîte. *@
+        <div class="box-grid @(dragSource == DragSource.Bank ? "drop-active" : "")"
+             @ondrop="() => DropOnSave(-1)">
+            @for (int s = 0; s < Session.SlotCount(currentBox); s++)
+            {
+                @SaveSlot(s, toMove.Count)
+            }
+        </div>
+    };
 
     /// <summary>
     /// Case de la sauvegarde ouverte. Avec une sauvegarde cible, un Pokémon qui ne peut pas y aller est grisé (un clic donne
@@ -302,143 +507,209 @@
             </button>
             return;
         }
-        <button class="btn btn-sm btn-success" title="@($"Déposer la sélection dans « {GroupName(groupId)} »")"
-                @onclick="() => DepositMany(toMove)" disabled="@(busy || toMove.Count == 0)">
+        var facing = PlaceAt(1 - SaveSide);
+        <button class="btn btn-sm btn-success" title="@(facing.IsGroup ? $"Déposer la sélection dans « {GroupName(facing.Id)} »" : ChooseFacing)"
+                @onclick="() => DepositMany(toMove)" disabled="@(busy || !facing.IsGroup || toMove.Count == 0)">
             ⬆ Déposer (@toMove.Count)
         </button>
     };
 
-    /// <summary>Colonne du milieu quand la cible est le stockage interne : groupe, recherche, Pokémon à retirer.</summary>
-    private RenderFragment StorageContent() => __builder =>
+    private const string ChooseFacing = "Choisis d'abord un groupe ou une sauvegarde dans l'autre colonne";
+
+    /// <summary>Un groupe du stockage interne : recherche, Pokémon à retirer vers la sauvegarde ou à déplacer vers l'autre groupe.</summary>
+    private RenderFragment GroupContent(int side) => __builder =>
     {
-        @GroupChoice()
+        var column = columns[side];
+        <input class="form-control form-control-sm mb-2" placeholder="Rechercher (espèce ou surnom)…" aria-label="Rechercher un Pokémon"
+               @bind="column.Search" @bind:event="oninput" @bind:after="() => LoadColumn(side)" />
 
-        <input class="form-control form-control-sm mb-2" placeholder="Rechercher (espèce ou surnom)…"
-               @bind="search" @bind:event="oninput" @bind:after="LoadBank" />
-
-        @if (dragSource == DragSource.Save)
+        @if (AcceptsDrop(side))
         {
-            <div class="drop-hint">⬆ Lâche ici pour déposer dans « @GroupName(groupId) »</div>
+            <div class="drop-hint">@(dragSource == DragSource.Save ? "⬆ Lâche ici pour déposer" : "Lâche ici pour déplacer") dans « @GroupName(PlaceAt(side).Id) »</div>
         }
 
-        @if (bankEntries.Count == 0)
+        @if (column.Entries.Count > 0)
         {
-            <p class="text-muted">@(groupId is null ? "Le stockage interne est vide." : $"Le groupe « {GroupName(groupId)} » est vide.") Glisse ici un Pokémon de ta sauvegarde, ou sélectionne-le puis « Déposer ».</p>
-            return;
+            @GroupNav(side)
+            @GroupGrid(side)
         }
-        @BankEntries()
+        else
+        {
+            <p class="text-muted">@EmptyGroupText(side)</p>
+        }
     };
 
-    /// <summary>Pokémon du stockage interne (page affichée), avec « Retirer (N) ».</summary>
-    private RenderFragment BankEntries() => __builder =>
+    /// <summary>Pourquoi la colonne d'un groupe ne montre aucun Pokémon.</summary>
+    private string EmptyGroupText(int side)
     {
-        var pageCount = (bankEntries.Count + PageSize - 1) / PageSize;
-        bankPage = Math.Clamp(bankPage, 0, pageCount - 1);
-
-        var toWithdraw = SelectedBank().Where(e => !Session.IsPendingWithdrawal(e.Id) && Incompatibility(e) is null).ToList();
-        <div class="box-nav">
-            <button class="btn btn-sm btn-light" @onclick="() => bankPage--" disabled="@(bankPage == 0)" aria-label="Page précédente">◀</button>
-            <span class="small">Page @(bankPage + 1) / @pageCount</span>
-            <button class="btn btn-sm btn-light" @onclick="() => bankPage++" disabled="@(bankPage >= pageCount - 1)" aria-label="Page suivante">▶</button>
-            <button class="btn btn-sm btn-link" @onclick="SelectWholeBankPage">Tout sélectionner</button>
-            <button class="btn btn-sm btn-success"
-                    title="@(Session.IsLoaded ? "Retirer la sélection vers la sauvegarde" : "Choisis d'abord une sauvegarde")"
-                    @onclick="() => WithdrawMany(toWithdraw)" disabled="@(busy || !Session.IsLoaded || toWithdraw.Count == 0)">
-                ⬇ Retirer (@toWithdraw.Count)
-            </button>
-        </div>
-
-        <div class="box-grid">
-            @foreach (var entry in bankEntries.Skip(bankPage * PageSize).Take(PageSize))
-            {
-                var e = entry;
-                @* Incompatible avec la sauvegarde chargée : grisé, ni sélectionnable ni glissable, un clic donne la raison. *@
-                var problem = Incompatibility(e);
-                <PokemonSlot Sprite="@PokemonSprites.Url(e)"
-                             Title="@BankSlotTitle(e, problem)"
-                             Level="ShownLevel(e)"
-                             Shiny="ShownShiny(e)"
-                             Locked="@(problem is not null)"
-                             Pending="@Session.IsPendingWithdrawal(e.Id)"
-                             Selected="@selectedBankIds.Contains(e.Id)"
-                             OnClick="args => ClickBank(e, args)"
-                             OnDoubleClick="() => ShowCard(BankView(e))"
-                             Draggable="@(!busy && Session.IsLoaded && !Session.IsPendingWithdrawal(e.Id))"
-                             DragCount="@(selectedBankIds.Contains(e.Id) ? toWithdraw.Count : 1)"
-                             Dragging="@(dragSource == DragSource.Bank && dragBankIds.Contains(e.Id))"
-                             OnDragStart="() => StartDragFromBank(e)"
-                             OnDragEnd="EndDrag" />
-            }
-        </div>
-    };
-
-    /// <summary>
-    /// Choix de la cible : « Stockage interne », ou une sauvegarde stockée vers laquelle la sauvegarde ouverte peut
-    /// transférer (7G → 8G ou Écarlate / Violet, 8G → Écarlate / Violet). Seulement s'il y en a une ; bloqué tant que des modifications sont
-    /// en attente.
-    /// </summary>
-    private RenderFragment TargetChoice() => __builder =>
-    {
-        var choices = TargetChoices();
-        if (choices.Count == 0)
-            return;
-        <label class="form-label small mb-1" for="bank-target">Cible</label>
-        <select id="bank-target" class="form-select form-select-sm mb-2" value="@(Session.Target?.StoredSaveId.ToString() ?? "")"
-                @onchange="ChooseTarget" disabled="@(busy || Session.HasChanges)">
-            <option value="">@StorageGroupService.DefaultName</option>
-            @foreach (var s in choices)
-            {
-                <option value="@s.Id">@s.LabelAndFile (@(GenerationOf(Session.Save!)) → @(s.Generation)G)</option>
-            }
-        </select>
-    };
-
-    /// <summary>Choix du groupe affiché (seulement s'il y en a plusieurs) : ses Pokémon, et les dépôts qui suivent y vont.</summary>
-    private RenderFragment GroupChoice() => __builder =>
-    {
-        if (groups.Count < 2)
-            return;
-        <label class="form-label small mb-1" for="bank-group">Groupe</label>
-        <select id="bank-group" class="form-select form-select-sm mb-2" value="@StorageGroupService.KeyOf(groupId)" @onchange="ChooseGroup">
-            @foreach (var g in groups)
-            {
-                <option value="@g.Key">@g.Name (@g.Count)</option>
-            }
-        </select>
-    };
-
-    private async Task ChooseGroup(ChangeEventArgs e)
-    {
-        groupId = StorageGroupService.ParseKey(e.Value?.ToString());
-        bankPage = 0;
-        selectedBankIds.Clear();
-        bankAnchor = null;
-        await LoadBank();
+        if (columns[side].Search.Length > 0)
+            return "Aucun Pokémon ne correspond.";
+        var name = PlaceAt(side).Id is null ? "Le stockage interne" : $"Le groupe « {GroupName(PlaceAt(side).Id)} »";
+        return $"{name} est vide. Glisse ici un Pokémon de l'autre colonne.";
     }
 
-    /// <summary>Choix de la sauvegarde stockée (bloqué tant que des modifications sont en attente), ou le lien vers « Mes sauvegardes ».</summary>
-    private RenderFragment SaveChoice() => __builder =>
+    /// <summary>Pokémon sélectionnés de cette colonne qui peuvent partir vers l'autre, dans l'ordre d'affichage.</summary>
+    private List<BankPokemon> ToLeave(int side) =>
+        columns[side].Entries.Where(e => columns[side].Selected.Contains(e.Id) && CanLeaveGroup(e)).ToList();
+
+    private bool CanLeaveGroup(BankPokemon e) => !Session.IsLeavingGroup(e.Id) && Incompatibility(e) is null;
+
+    /// <summary>Pages, « Tout sélectionner », et « Retirer (N) » ou « Déplacer (N) ».</summary>
+    private RenderFragment GroupNav(int side) => __builder =>
     {
-        if (saves.Count == 0)
+        var column = columns[side];
+        var pageCount = (column.Entries.Count + PageSize - 1) / PageSize;
+        column.Page = Math.Clamp(column.Page, 0, pageCount - 1);
+        <div class="box-nav">
+            <button class="btn btn-sm btn-light" @onclick="() => column.Page--" disabled="@(column.Page == 0)" aria-label="Page précédente">◀</button>
+            <span class="small">Page @(column.Page + 1) / @pageCount</span>
+            <button class="btn btn-sm btn-light" @onclick="() => column.Page++" disabled="@(column.Page >= pageCount - 1)" aria-label="Page suivante">▶</button>
+            <button class="btn btn-sm btn-link" @onclick="() => SelectWholePage(side)">Tout sélectionner</button>
+            @LeaveButton(side)
+        </div>
+    };
+
+    /// <summary>« Déplacer (N) » vers l'autre groupe, ou « Retirer (N) » vers la sauvegarde.</summary>
+    private RenderFragment LeaveButton(int side) => __builder =>
+    {
+        var leaving = ToLeave(side);
+        var facing = PlaceAt(1 - side);
+        if (facing.IsGroup)
         {
-            <p class="text-muted">Tu n'as aucune sauvegarde stockée.</p>
-            <p class="text-muted">
-                Ajoute ta sauvegarde de jeu@(allTheMons ? ", ou ton monde Minecraft," : "") dans <a href="sauvegardes">Mes sauvegardes</a>.
-            </p>
+            <button class="btn btn-sm btn-success" title="@($"Déplacer la sélection dans « {GroupName(facing.Id)} »")"
+                    @onclick="() => MoveMany(leaving, 1 - side)" disabled="@(busy || leaving.Count == 0)">
+                @(side == 0 ? $"Déplacer ({leaving.Count}) →" : $"← Déplacer ({leaving.Count})")
+            </button>
             return;
         }
-        <label class="form-label small mb-1" for="bank-save">Sauvegarde</label>
-        <StoredSaveCombobox Id="bank-save" Saves="saves" SelectedId="Session.StoredSaveId" SelectedIdChanged="ChooseSave"
-                            Disabled="@(busy || Session.HasChanges)" />
-        if (Session.HasChanges)
-        {
-            <p class="small text-muted mt-1 mb-0">Valide ou annule les modifications en attente pour changer de sauvegarde.</p>
-        }
-        else if (!Session.IsLoaded)
-        {
-            <p class="text-muted mt-2">Choisis une de tes sauvegardes stockées pour y déposer ou retirer des Pokémon.</p>
-        }
+        <button class="btn btn-sm btn-success" title="@(Session.IsLoaded ? "Retirer la sélection vers la sauvegarde" : ChooseFacing)"
+                @onclick="() => WithdrawMany(leaving)" disabled="@(busy || !Session.IsLoaded || leaving.Count == 0)">
+            ⬇ Retirer (@leaving.Count)
+        </button>
     };
+
+    /// <summary>Pokémon du groupe (page affichée).</summary>
+    private RenderFragment GroupGrid(int side) => __builder =>
+    {
+        var column = columns[side];
+        var leaving = ToLeave(side).Count;
+        <div class="box-grid">
+            @foreach (var entry in column.Entries.Skip(column.Page * PageSize).Take(PageSize))
+            {
+                @GroupSlot(side, entry, leaving)
+            }
+        </div>
+    };
+
+    /// <summary>Un Pokémon du groupe. Incompatible avec la sauvegarde ouverte : grisé, ni sélectionnable ni glissable, un clic donne la raison.</summary>
+    private RenderFragment GroupSlot(int side, BankPokemon e, int leaveCount) => __builder =>
+    {
+        var problem = Incompatibility(e);
+        var selected = columns[side].Selected.Contains(e.Id);
+        <PokemonSlot Sprite="@PokemonSprites.Url(e)"
+                     Title="@BankSlotTitle(e, problem)"
+                     Level="ShownLevel(e)"
+                     Shiny="ShownShiny(e)"
+                     Locked="@(problem is not null)"
+                     Pending="@Session.IsLeavingGroup(e.Id)"
+                     Selected="@selected"
+                     OnClick="args => ClickGroupSlot(side, e, args)"
+                     OnDoubleClick="() => ShowCard(BankView(e))"
+                     Draggable="@(!busy && PlaceAt(1 - side) != TransferPlace.None && !Session.IsLeavingGroup(e.Id))"
+                     DragCount="@(selected ? leaveCount : 1)"
+                     Dragging="@(dragSource == DragSource.Bank && dragEntries.Contains(e))"
+                     OnDragStart="() => StartDragFromGroup(side, e)"
+                     OnDragEnd="EndDrag" />
+    };
+
+    // ---------- Choix de ce que montre une colonne ----------
+
+    /// <summary>
+    /// Ce que cette colonne peut montrer : les groupes et les sauvegardes. À droite d'une sauvegarde, seulement celles où ses
+    /// Pokémon peuvent aller. Avec des modifications en attente, plus que les groupes.
+    /// </summary>
+    private List<TransferChoice> Choices(int side)
+    {
+        var choices = groups.Select(g => new TransferChoice(TransferPlace.OfGroup(g.Id), g.Name, g.CountLabel, g.Name));
+        if (!Session.HasChanges || PlaceAt(side).SaveId is not null)
+            choices = choices.Concat(side == 1 && SaveSide == 0 ? TargetChoices() : saves.Select(s => SaveChoice(s, "")));
+        // Rien ici : choisir ce que montre l'autre colonne ne ferait que la vider.
+        return [.. choices.Where(c => PlaceAt(side) != TransferPlace.None || c.Place != PlaceAt(1 - side))];
+    }
+
+    /// <param name="route">Les générations d'un transfert (« (7G → 8G) » avec l'espace devant), vide sinon.</param>
+    private static TransferChoice SaveChoice(StoredSaveInfo s, string route) =>
+        new(TransferPlace.OfSave(s.Id), s.Label, s.FileName + route, s.LabelAndFile);
+
+    /// <summary>La liste de la colonne, bloquée sur une sauvegarde tant que des modifications sont en attente.</summary>
+    private RenderFragment PlaceChoice(int side) => __builder =>
+    {
+        var choices = Choices(side);
+        var id = side == 0 ? "transfert-gauche" : "transfert-droite";
+        if (choices.Count > 0)
+        {
+            <label class="form-label small mb-1" for="@id">Groupe ou sauvegarde</label>
+            <div class="mb-2">
+                <TransferPlaceCombobox Id="@id" Choices="choices" Selected="PlaceAt(side)" SelectedChanged="place => ChoosePlace(side, place)"
+                                       Disabled="@(busy || (Session.HasChanges && PlaceAt(side).SaveId is not null))" />
+            </div>
+        }
+        @PlaceHint(side)
+    };
+
+    /// <summary>Sous la liste : pourquoi elle est bloquée, quoi choisir, ou comment ajouter une première sauvegarde.</summary>
+    private RenderFragment PlaceHint(int side) => __builder =>
+    {
+        if (Session.HasChanges && side == Math.Max(SaveSide, 0))
+        {
+            <p class="small text-muted">Valide ou annule les modifications en attente pour @(SaveSide < 0 ? "choisir une" : "changer de") sauvegarde.</p>
+        }
+        if (PlaceAt(side) != TransferPlace.None)
+            return;
+        if (saves.Count > 0)
+        {
+            <p class="text-muted">Choisis une de tes sauvegardes stockées ou un de tes groupes, pour y prendre ou y mettre des Pokémon.</p>
+            return;
+        }
+        <p class="text-muted">Tu n'as aucune sauvegarde stockée.</p>
+        <p class="text-muted">
+            Ajoute ta sauvegarde de jeu@(allTheMons ? ", ou ton monde Minecraft," : "") dans <a href="sauvegardes">Mes sauvegardes</a>.
+        </p>
+    };
+
+    /// <summary>Choix dans la liste d'une colonne, noté dans l'adresse de la page. Choisir ce que montre l'autre colonne les échange.</summary>
+    private async Task ChoosePlace(int side, TransferPlace place)
+    {
+        if (busy)
+            return;
+        var facing = PlaceAt(1 - side);
+        if (facing == place)
+            facing = PlaceAt(side);
+        if (await (side == 0 ? Arrange(place, facing, announce: true) : Arrange(facing, place, announce: true)))
+            WriteAddress();
+    }
+
+    /// <summary>Pourquoi les deux colonnes ne peuvent pas être échangées, ou null.</summary>
+    private string? SwapProblem()
+    {
+        if (busy || PlaceAt(0) == TransferPlace.None || PlaceAt(1) == TransferPlace.None)
+            return "Choisis d'abord un groupe ou une sauvegarde dans chaque colonne";
+        if (Session.HasChanges)
+            return "Valide ou annule d'abord les modifications en attente";
+        if (Session.Target is { } target && saves.Find(s => s.Id == Session.StoredSaveId) is { } source && !GenerationTransfer.TargetGameNames(target.Save).Contains(source.GameName))
+            return $"Les Pokémon de « {TargetLabel(target)} » ne peuvent pas aller dans « {source.Label} »";
+        return null;
+    }
+
+    /// <summary>« Inverser » : ce que montre la colonne de gauche passe à droite, et l'inverse.</summary>
+    private async Task Swap()
+    {
+        if (SwapProblem() is not null)
+            return;
+        var (left, right) = Session.Places;
+        if (await Arrange(right, left, announce: true))
+            WriteAddress();
+    }
 
     /// <summary>La partie ouverte : jeu et dresseur, ou monde Minecraft.</summary>
     private RenderFragment OpenedSave() => __builder =>
@@ -473,10 +744,10 @@
     /// Ce qu'affiche une case de la sauvegarde, qu'elle vienne d'un jeu ou de Minecraft. Un œuf : l'image de l'œuf, « Œuf »,
     /// ni niveau (0) ni étoile.
     /// </summary>
-    private sealed record SaveSlotView(string Sprite, string Name, int Level, bool Shiny, Func<PokemonView> Describe, bool IsEgg = false)
+    private sealed record SaveSlotView(string Sprite, string Name, int Level, bool Shiny, Func<PokemonView?> Describe, bool IsEgg = false)
     {
         /// <summary>Bulle de la case : « espèce N.niveau », « Œuf » pour un œuf.</summary>
-        public string Label => IsEgg ? Name : $"{Name} N.{Level}";
+        public string Label { get; init; } = IsEgg ? Name : $"{Name} N.{Level}";
     }
 
     /// <summary>Case d'un Pokémon d'une sauvegarde (jeu de Nintendo).</summary>
@@ -506,7 +777,7 @@
 
     // ---------- Modifications en attente ----------
 
-    /// <summary>Case d'un Pokémon déposé ou retiré, dans la colonne de droite : sa fiche au double clic, « × » l'annule.</summary>
+    /// <summary>Case d'un Pokémon déposé, retiré, déplacé ou transféré, dans la dernière colonne : sa fiche au double clic, « × » l'annule.</summary>
     private sealed record PendingView(SaveSlotView Pokemon, string Where, Action Undo);
 
     private PendingView DepositView(PendingDeposit d)
@@ -526,6 +797,13 @@
     private PendingView? WithdrawalView(PendingWithdrawal w) =>
         SlotAt(w.Box, w.Slot) is { } pk ? new(pk, $"→ {BoxName(w.Box)}, case {w.Slot + 1}", () => UndoWithdrawal(w)) : null;
 
+    private PendingView MoveView(PendingMove move)
+    {
+        var e = move.Entry;
+        var pokemon = new SaveSlotView(PokemonSprites.Url(e), e.SpeciesName, ShownLevel(e), ShownShiny(e), () => BankView(e)) { Label = BankSlotTitle(e, null) };
+        return new(pokemon, $"« {GroupName(e.StorageGroupId)} » → « {GroupName(move.GroupId)} »", () => Session.UndoMove(move));
+    }
+
     /// <summary>
     /// Pokémon transféré : il se lit dans sa case de la sauvegarde cible, avec les générations (« 8G → 9G ») et sa case.
     /// </summary>
@@ -539,9 +817,9 @@
             .Select(t => new PendingView(SlotView(target.GetSlot(t.Box, t.Slot)!), $"{generations}, {target.BoxName(t.Box)}, case {t.Slot + 1}", () => UndoTransfer(t)))];
     }
 
-    private int PendingCount => Session.Deposits.Count + Session.Withdrawals.Count + (Session.Target?.Transfers.Count ?? 0);
+    private int PendingCount => Session.Deposits.Count + Session.Withdrawals.Count + Session.Moves.Count + (Session.Target?.Transfers.Count ?? 0);
 
-    /// <summary>Colonne de droite : les Pokémon déposés, puis les retirés et les transférés, et la validation.</summary>
+    /// <summary>Colonne de droite : les Pokémon déposés, puis les retirés, les déplacés et les transférés, et la validation.</summary>
     private RenderFragment PendingChanges() => __builder =>
     {
         if (!Session.HasChanges)
@@ -551,6 +829,7 @@
         }
         @PendingGroup("⬆ Déposés", Session.Deposits.Select(DepositView).ToList())
         @PendingGroup("⬇ Retirés", Session.Withdrawals.Select(WithdrawalView).OfType<PendingView>().ToList())
+        @PendingGroup("⇄ Déplacés", Session.Moves.Select(MoveView).ToList())
         @PendingGroup("⇄ Transférés", TransferViews())
         @CommitPanel()
     };
@@ -585,9 +864,12 @@
         @* Mise en garde : reste affichée (pas dans un « ? »), une phrase courte par ligne *@
         <div class="small text-muted mt-3 mb-2 bank-commit-warning">
             <p class="mb-1">Rien n'est enregistré tant que tu n'as pas validé.</p>
-            <p class="mb-1">La validation modifie @(CommitWhat()) sur le serveur.</p>
-            <p class="mb-1"><strong>@(CommitAdvice())</strong></p>
-            <p class="mb-0">Sinon, tu te retrouves avec des Pokémon en double ou perdus.</p>
+            @if (Session.IsLoaded)
+            {
+                <p class="mb-1">La validation modifie @(CommitWhat()) sur le serveur.</p>
+                <p class="mb-1"><strong>@(CommitAdvice())</strong></p>
+                <p class="mb-0">Sinon, tu te retrouves avec des Pokémon en double ou perdus.</p>
+            }
         </div>
         <div class="d-flex flex-wrap gap-2">
             <button class="btn btn-primary" @onclick="AskCommit" disabled="@busy">Valider</button>
@@ -706,9 +988,6 @@
             ? selectedSaveSlots.Where(p => !Session.IsEmpty(p.Box, p.Slot)).OrderBy(SlotIndex).ToList()
             : [];
 
-    /// <summary>Pokémon de la banque sélectionnés (et visibles avec la recherche en cours), dans l'ordre d'affichage.</summary>
-    private List<BankPokemon> SelectedBank() => bankEntries.Where(e => selectedBankIds.Contains(e.Id)).ToList();
-
     private static bool AddsToSelection(MouseEventArgs e) => e.CtrlKey || e.MetaKey;
 
     private void ClickSaveSlot(int slot, MouseEventArgs e)
@@ -719,8 +998,7 @@
             Show($"{SlotAt(currentBox, slot)?.Name} : {problem}", isError: true);
             return;
         }
-        selectedBankIds.Clear();
-        bankAnchor = null;
+        ClearGroupSelections();
 
         if (e.ShiftKey && saveAnchor is { } anchor)
         {
@@ -752,36 +1030,39 @@
         }
     }
 
-    private void ClickBank(BankPokemon entry, MouseEventArgs e)
+    /// <summary>Clic simple : ce Pokémon seul ; Ctrl+clic ou sélection multiple : ajouté ou retiré ; Maj+clic : une plage.</summary>
+    private void ClickGroupSlot(int side, BankPokemon entry, MouseEventArgs e)
     {
         if (Incompatibility(entry) is { } problem)
         {
             Show($"{entry.Nickname} : {problem}", isError: true);
             return;
         }
+        var column = columns[side];
+        columns[1 - side].ClearSelection(); // une sélection à la fois, dans une seule colonne
         selectedSaveSlots.Clear();
         saveAnchor = null;
 
-        var anchorIndex = bankAnchor is { } id ? bankEntries.FindIndex(x => x.Id == id) : -1;
+        var anchorIndex = column.Anchor is { } id ? column.Entries.FindIndex(x => x.Id == id) : -1;
         if (e.ShiftKey && anchorIndex >= 0)
         {
-            if (!AddsToSelection(e)) selectedBankIds.Clear();
-            var index = bankEntries.IndexOf(entry);
-            foreach (var x in bankEntries.Skip(Math.Min(anchorIndex, index)).Take(Math.Abs(anchorIndex - index) + 1).Where(x => Incompatibility(x) is null))
-                selectedBankIds.Add(x.Id);
+            if (!AddsToSelection(e)) column.Selected.Clear();
+            var index = column.Entries.IndexOf(entry);
+            foreach (var x in column.Entries.Skip(Math.Min(anchorIndex, index)).Take(Math.Abs(anchorIndex - index) + 1).Where(x => Incompatibility(x) is null))
+                column.Selected.Add(x.Id);
             return;
         }
 
         if (AddsToSelection(e) || multiSelect)
         {
-            if (!selectedBankIds.Remove(entry.Id)) selectedBankIds.Add(entry.Id);
+            if (!column.Selected.Remove(entry.Id)) column.Selected.Add(entry.Id);
         }
         else
         {
-            selectedBankIds.Clear();
-            selectedBankIds.Add(entry.Id);
+            column.Selected.Clear();
+            column.Selected.Add(entry.Id);
         }
-        bankAnchor = entry.Id;
+        column.Anchor = entry.Id;
     }
 
     private void SelectWholeBox()
@@ -791,74 +1072,49 @@
             if (IsMovable((currentBox, s))) selectedSaveSlots.Add((currentBox, s));
     }
 
-    private void SelectWholeBankPage()
+    private void SelectWholePage(int side)
     {
         ClearSelection();
-        foreach (var e in bankEntries.Skip(bankPage * PageSize).Take(PageSize).Where(e => !Session.IsPendingWithdrawal(e.Id) && Incompatibility(e) is null))
-            selectedBankIds.Add(e.Id);
+        var column = columns[side];
+        foreach (var e in column.Entries.Skip(column.Page * PageSize).Take(PageSize).Where(CanLeaveGroup))
+            column.Selected.Add(e.Id);
     }
 
     private void ClearSelection()
     {
         selectedSaveSlots.Clear();
-        selectedBankIds.Clear();
         saveAnchor = null;
-        bankAnchor = null;
+        ClearGroupSelections();
     }
 
-    /// <summary>Sauvegarde choisie dans la liste : ouverte, et notée dans l'adresse de la page.</summary>
-    private async Task ChooseSave(int? saveId)
+    private void ClearGroupSelections()
     {
-        if (saveId is not { } id || busy)
-            return;
-        if (Session.HasChanges)
-        {
-            Show("Valide ou annule d'abord les modifications en attente.", isError: true);
-            return;
-        }
-        if (await OpenSave(id, announce: true))
-            Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
-                { ["sauvegarde"] = id, ["cible"] = null }), replace: true);
-    }
-
-    /// <summary>Ouvre une sauvegarde stockée (le service vérifie qu'elle est au joueur) ; false avec le refus affiché.</summary>
-    private async Task<bool> OpenSave(int saveId, bool announce)
-    {
-        if (await BankStore.OpenAsync(userId, saveId, Session) is { } error)
-        {
-            if (Session.StoredSaveId == saveId)
-                Session.Close(); // supprimée entre-temps
-            saves = await StoredSaves.ListAsync(userId);
-            Show(error, isError: true);
-            return false;
-        }
-        currentBox = 0;
-        ClearSelection();
-        if (announce)
-            Show($"Sauvegarde ouverte : {saves.FirstOrDefault(s => s.Id == saveId)?.Label ?? Session.FileName}.");
-        return true;
+        foreach (var column in columns)
+            column.ClearSelection();
     }
 
     /// <summary>Fin d'un achat d'emplacements (fenêtre de la jauge).</summary>
     private async Task OnPurchase(PurchaseResult result)
     {
         // Payé peut-être par la sauvegarde ouverte, alors modifiée sur le serveur : relue (sans rien en attente à perdre).
-        if (result.Ok && Session.StoredSaveId is { } open && !Session.HasChanges)
-            await OpenSave(open, announce: false);
+        if (result.Ok && Session.IsLoaded && !Session.HasChanges)
+            await Arrange(Session.Places.Left, Session.Places.Right, announce: false, reopen: true);
         Show(result.Message, !result.Ok);
         usage = await BankStore.GetUsageAsync(userId);
     }
 
-    /// <summary>Dépose les Pokémon de ces cases dans la banque (en attente de validation).</summary>
+    /// <summary>Dépose les Pokémon de ces cases dans le groupe de l'autre colonne (en attente de validation).</summary>
     private void DepositMany(IReadOnlyList<(int Box, int Slot)> slots)
     {
+        if (PlaceAt(1 - SaveSide) is not { IsGroup: true } group)
+            return;
         var errors = new List<string>();
         int deposited = 0, cancelled = 0;
         foreach (var (box, slot) in slots)
         {
             var name = SlotAt(box, slot)?.Name ?? "?";
             var wasWithdrawn = Session.IsPendingSlot(box, slot); // le remettre en banque annule simplement le retrait
-            if (Session.TryDeposit(box, slot, groupId, out var error))
+            if (Session.TryDeposit(box, slot, group.Id, out var error))
             {
                 if (wasWithdrawn) cancelled++; else deposited++;
                 selectedSaveSlots.Remove((box, slot));
@@ -891,7 +1147,7 @@
             if (Session.TryWithdraw(entry, box, slot, out var error))
             {
                 placed.Add((box, slot));
-                selectedBankIds.Remove(entry.Id);
+                columns[1 - SaveSide].Selected.Remove(entry.Id);
             }
             else errors.Add($"{entry.Nickname} : {error}");
         }
@@ -906,14 +1162,26 @@
             errors);
     }
 
+    /// <summary>Déplace ces Pokémon dans le groupe de la colonne <paramref name="toSide"/> (en attente de validation).</summary>
+    private void MoveMany(List<BankPokemon> entries, int toSide)
+    {
+        if (PlaceAt(toSide) is not { IsGroup: true } group)
+            return;
+        var moved = entries.Count(e => Session.TryMove(e, group.Id));
+        ClearGroupSelections();
+        if (moved > 0)
+            Show(moved == 1 ? "1 déplacement ajouté aux modifications en attente." : $"{moved} déplacements ajoutés aux modifications en attente.");
+    }
+
     // ---------- Transfert entre générations ----------
 
     /// <summary>« 7G » pour un jeu de 7e génération.</summary>
     private static string GenerationOf(SaveFile sav) => GenerationTransfer.GenerationLabel(sav);
 
     /// <summary>« Écarlate — Ghal », comme dans la liste des sauvegardes.</summary>
-    private string TargetLabel(TransferTarget target) =>
-        saves.FirstOrDefault(s => s.Id == target.StoredSaveId)?.Label ?? target.GameName;
+    private string TargetLabel(TransferTarget target) => SaveLabel(target.StoredSaveId, target.GameName);
+
+    private string SaveLabel(int? saveId, string gameName) => saves.Find(s => s.Id == saveId)?.Label ?? gameName;
 
     /// <summary>
     /// Sauvegardes stockées proposées comme cible : celles des jeux où les Pokémon de la sauvegarde ouverte peuvent aller
@@ -921,43 +1189,13 @@
     /// 8e générations et Écarlate / Violet depuis la 5e, 7e génération et au-delà depuis la 6e, 8e génération et Écarlate /
     /// Violet depuis la 7e, Écarlate / Violet depuis la 8e), reconnues à leur nom de jeu ; aucune sinon.
     /// </summary>
-    private List<StoredSaveInfo> TargetChoices()
+    private IEnumerable<TransferChoice> TargetChoices()
     {
         if (Session.Save is not { } sav)
             return [];
-        var games = GenerationTransfer.TargetVersions(sav).Select(Info.GameName).ToHashSet();
-        return [.. saves.Where(s => s.Id != Session.StoredSaveId && !s.IsMinecraft && games.Contains(s.GameName))];
-    }
-
-    private async Task ChooseTarget(ChangeEventArgs e)
-    {
-        if (busy || Session.HasChanges)
-            return;
-        int? id = int.TryParse(e.Value?.ToString(), out var value) ? value : null;
-        if (await SetTarget(id, announce: true))
-            Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("cible", id), replace: true);
-    }
-
-    /// <summary>Choisit la cible (null : le stockage interne) ; false avec le refus affiché.</summary>
-    private async Task<bool> SetTarget(int? targetId, bool announce)
-    {
-        ClearSelection();
-        transferEpoch++;
-        if (targetId is not { } id)
-        {
-            Session.CloseTarget();
-            if (announce)
-                Show("Cible : le stockage interne.");
-            return true;
-        }
-        if (await BankStore.OpenTargetAsync(userId, id, Session) is { } error)
-        {
-            Show(error, isError: true);
-            return false;
-        }
-        if (announce)
-            Show($"Sauvegarde cible : {TargetLabel(Session.Target!)}. Glisse tes Pokémon vers ses boîtes pour les transférer.");
-        return true;
+        var games = GenerationTransfer.TargetGameNames(sav);
+        return saves.Where(s => s.Id != Session.StoredSaveId && !s.IsMinecraft && games.Contains(s.GameName))
+            .Select(s => SaveChoice(s, $" ({GenerationOf(sav)} → {s.Generation}G)"));
     }
 
     /// <summary>
@@ -1001,7 +1239,16 @@
 
     private DragSource dragSource;
     private List<(int Box, int Slot)> dragSaveSlots = [];
-    private List<int> dragBankIds = [];
+    private int dragSide; // colonne du groupe d'où partent les Pokémon glissés
+    private List<BankPokemon> dragEntries = [];
+
+    /// <summary>Cette colonne attend les Pokémon glissés : un groupe ou une cible en face de la sauvegarde, ou l'autre groupe.</summary>
+    private bool AcceptsDrop(int side) => dragSource switch
+    {
+        DragSource.Save => side != SaveSide && PlaceAt(side) != TransferPlace.None,
+        DragSource.Bank => side != dragSide && PlaceAt(side).IsGroup,
+        _ => false,
+    };
 
     /// <summary>Glisser un Pokémon sélectionné emporte toute la sélection ; sinon, lui seul (et il devient la sélection).</summary>
     private void StartDragFromSave(int slot)
@@ -1017,15 +1264,17 @@
         dragSource = DragSource.Save;
     }
 
-    private void StartDragFromBank(BankPokemon entry)
+    private void StartDragFromGroup(int side, BankPokemon entry)
     {
-        if (!selectedBankIds.Contains(entry.Id))
+        var column = columns[side];
+        if (!column.Selected.Contains(entry.Id))
         {
             ClearSelection();
-            selectedBankIds.Add(entry.Id);
-            bankAnchor = entry.Id;
+            column.Selected.Add(entry.Id);
+            column.Anchor = entry.Id;
         }
-        dragBankIds = SelectedBank().Where(e => !Session.IsPendingWithdrawal(e.Id) && Incompatibility(e) is null).Select(e => e.Id).ToList();
+        dragEntries = ToLeave(side);
+        dragSide = side;
         dragSource = DragSource.Bank;
     }
 
@@ -1037,11 +1286,16 @@
             ChangeBox(delta);
     }
 
-    private void DropOnBank()
+    /// <summary>Lâcher dans une colonne : déplacer d'un groupe à l'autre, déposer dans le groupe, ou transférer vers la cible.</summary>
+    private void DropOnColumn(int side)
     {
-        if (dragSource != DragSource.Save) return;
+        if (!AcceptsDrop(side))
+            return;
+        var source = dragSource;
         EndDrag();
-        if (Session.Target is not null)
+        if (source == DragSource.Bank)
+            MoveMany(dragEntries, side);
+        else if (Session.Target is not null)
             TransferMany(dragSaveSlots, null);
         else
             DepositMany(dragSaveSlots);
@@ -1063,9 +1317,8 @@
     {
         if (dragSource != DragSource.Bank) return;
         EndDrag();
-        var entries = bankEntries.Where(e => dragBankIds.Contains(e.Id)).ToList();
         var from = slot >= 0 && Session.IsEmpty(currentBox, slot) ? (currentBox, slot) : (currentBox, 0);
-        WithdrawMany(entries, from);
+        WithdrawMany(dragEntries, from);
     }
 
     private void UndoDeposit(PendingDeposit d)
@@ -1115,12 +1368,17 @@
         busy = true;
         try
         {
+            if (Session.Moves.Count > 0)
+            {
+                await CommitMoves();
+                return;
+            }
             var targetId = HasTransfers ? Session.Target!.StoredSaveId : (int?)null;
             await BankStore.CommitAsync(userId, Session);
             bankViews.Clear();
             ClearSelection();
             transferEpoch++;
-            await LoadBank();
+            await LoadGroups();
             saves = await StoredSaves.ListAsync(userId);
             Show(CommitDone(targetId is not null));
             foreach (var id in new[] { Session.StoredSaveId, targetId }.OfType<int>())
@@ -1131,6 +1389,20 @@
             Show(ex.Message, isError: true);
         }
         finally { busy = false; }
+    }
+
+    /// <summary>Valide les déplacements entre groupes : aucune sauvegarde ouverte, rien à télécharger. Refusés, ils restent en attente.</summary>
+    private async Task CommitMoves()
+    {
+        var result = await Groups.MoveAsync(userId, Session.Moves);
+        if (result.Ok)
+        {
+            Session.Moves.Clear();
+            bankViews.Clear();
+            ClearSelection();
+        }
+        await LoadGroups();
+        Show(result.Message, !result.Ok);
     }
 
     /// <summary>Message d'une validation réussie.</summary>

@@ -1,0 +1,139 @@
+@using MonsutaPotaru.Services
+@* Choix d'un groupe du stockage interne ou d'une sauvegarde stockée (jeu ou monde Minecraft) dans une liste déroulante où
+   l'on peut écrire (colonnes de « Transfert ») : le texte tapé ne garde que les lignes dont le nom (le groupe ; le jeu, le
+   dresseur ou le monde, et le nom du fichier) contient chacun de ses mots, sans tenir compte des majuscules ni des accents.
+   Choix au clic, ou au clavier (flèches, Entrée ; Échap ferme la liste). Rien n'est vérifié ici : la page qui reçoit
+   Selected revérifie que le groupe ou la sauvegarde est bien au joueur. *@
+
+<div class="dropdown save-combobox" @onfocusout="Close">
+    <input id="@Id" type="text" class="form-control" role="combobox" autocomplete="off"
+           aria-expanded="@(open ? "true" : "false")" aria-controls="@ListId" aria-autocomplete="list"
+           aria-activedescendant="@(open && active >= 0 && active < shown.Count ? OptionId(active) : null)"
+           placeholder="@(open && SelectedLabel.Length > 0 ? SelectedLabel : Placeholder)" disabled="@Disabled"
+           value="@(open ? query : SelectedLabel)"
+           @onfocusin="OpenList" @onclick="OpenList" @oninput="Typed" @onkeydown="KeyDown" />
+    @if (open)
+    {
+        <ul id="@ListId" class="dropdown-menu show w-100 save-combobox-list" role="listbox">
+            @if (shown.Count == 0)
+            {
+                <li class="dropdown-item-text text-muted small">Rien ne correspond à « @query.Trim() ».</li>
+            }
+            @for (int i = 0; i < shown.Count; i++)
+            {
+                @Option(i)
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    /// <summary>Ce que la colonne peut montrer : les groupes d'abord, puis les sauvegardes.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TransferChoice> Choices { get; set; } = [];
+
+    [Parameter] public TransferPlace Selected { get; set; }
+    [Parameter] public EventCallback<TransferPlace> SelectedChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Identifiant du champ, pour son étiquette (<c>&lt;label for&gt;</c>).</summary>
+    [Parameter] public string Id { get; set; } = "place-combobox";
+
+    [Parameter] public string Placeholder { get; set; } = "Choisis, ou écris pour chercher…";
+
+    private static readonly System.Globalization.CompareInfo French = System.Globalization.CultureInfo.GetCultureInfo("fr-FR").CompareInfo;
+    private const System.Globalization.CompareOptions IgnoreCaseAndAccents =
+        System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace;
+
+    private bool open;
+    private string query = "";
+    private int active = -1; // option mise en avant par les flèches
+    private List<TransferChoice> shown = [];
+
+    private string ListId => $"{Id}-liste";
+    private string OptionId(int index) => $"{Id}-option-{index}";
+
+    /// <summary>Texte du champ fermé : ce que montre la colonne (« Noire — Ghal · noir.sav », « Chromatiques »), ou rien.</summary>
+    private string SelectedLabel => Choices.FirstOrDefault(c => c.Place == Selected)?.FieldText ?? "";
+
+    /// <summary>Une ligne de la liste, précédée de « Groupes » ou « Sauvegardes » quand elle commence son genre et que la liste a les deux.</summary>
+    private RenderFragment Option(int index) => __builder =>
+    {
+        var choice = shown[index];
+        var selected = choice.Place == Selected;
+        if (StartsKind(index))
+        {
+            <li class="dropdown-header" role="presentation">@(choice.Place.IsGroup ? "Groupes" : "Sauvegardes")</li>
+        }
+        <li id="@OptionId(index)" role="option" aria-selected="@(selected ? "true" : "false")" data-place="@choice.Place.Key"
+            class="dropdown-item @(index == active ? "active" : "") @(selected ? "fw-semibold" : "")"
+            @onmousedown="() => Choose(choice)" @onmousedown:preventDefault>
+            <span>@choice.Label</span>
+            <span class="save-combobox-file">@choice.Detail</span>
+        </li>
+    };
+
+    private bool StartsKind(int index) =>
+        shown[0].Place.Kind != shown[^1].Place.Kind && (index == 0 || shown[index - 1].Place.Kind != shown[index].Place.Kind);
+
+    /// <summary>Les lignes dont le nom contient chacun des mots tapés.</summary>
+    private static List<TransferChoice> Filter(IEnumerable<TransferChoice> choices, string text)
+    {
+        var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return choices.Where(c => words.All(w => French.IndexOf(c.FieldText, w, IgnoreCaseAndAccents) >= 0)).ToList();
+    }
+
+    private void OpenList()
+    {
+        if (open || Disabled)
+            return;
+        open = true;
+        query = "";
+        Refresh();
+    }
+
+    private void Close() => open = false;
+
+    private void Typed(ChangeEventArgs e)
+    {
+        open = true;
+        query = e.Value?.ToString() ?? "";
+        Refresh();
+    }
+
+    /// <summary>Liste filtrée, l'option mise en avant sur celle déjà choisie (sinon la première).</summary>
+    private void Refresh()
+    {
+        shown = Filter(Choices, query);
+        var selected = shown.FindIndex(c => c.Place == Selected);
+        active = selected >= 0 ? selected : Math.Min(0, shown.Count - 1);
+    }
+
+    private async Task KeyDown(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown" when open && shown.Count > 0:
+                active = (active + 1) % shown.Count;
+                break;
+            case "ArrowUp" when open && shown.Count > 0:
+                active = (active - 1 + shown.Count) % shown.Count;
+                break;
+            case "ArrowDown" or "ArrowUp":
+                OpenList();
+                break;
+            case "Enter" when open && active >= 0 && active < shown.Count:
+                await Choose(shown[active]);
+                break;
+            case "Escape":
+                Close();
+                break;
+        }
+    }
+
+    private async Task Choose(TransferChoice choice)
+    {
+        open = false;
+        if (choice.Place != Selected)
+            await SelectedChanged.InvokeAsync(choice.Place);
+    }
+}
