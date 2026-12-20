@@ -578,7 +578,7 @@ public sealed class ParkServiceTests : IDisposable
         var forest = await Forest();
         await _park.SetAsync("sacha", forest, [pikachu]);
         using (var db = _db.NewContext())
-            await db.BankPokemon.Where(p => p.Id == pikachu).ExecuteDeleteAsync(); // comme une sauvegarde mise à jour ou supprimée
+            await db.BankPokemon.Where(p => p.Id == pikachu).ExecuteDeleteAsync(); // comme une sauvegarde supprimée
         Assert.Empty(await _park.ListAsync("sacha", forest));
         using (var db = _db.NewContext())
             Assert.Empty(db.ParkMembers);

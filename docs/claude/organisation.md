@@ -183,6 +183,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/wwwroot/parc/parc-1-1.json` … `parc-1-4.json` | Cartes de la forêt, une par taille (export de Tiled par `outils/carte-parc.py` : numéros de tuiles, calques, zones « Départ » et « Parc », types de cases) |
 | `MonsutaPotaru/Services/ParkHabitats.cs` | Types de cases du parc : feuille « Habitat » (ce que chaque type de Pokémon aime ou non), types de chaque carte et leur nombre dans la zone « Parc » (lus au démarrage), humeur d'un Pokémon (`MoodOf`), façon de se déplacer (`MovementOf` : nage, vol ; à la montagne, tout type Vol vole) |
 | `MonsutaPotaru/Services/ParkService.cs` | Parcs d'un joueur (la Forêt créée à la première visite, achat d'un autre paysage, agrandissements) et leurs Pokémon : liste, choix (20 à 80, avec des sprites Donjon Mystère, un parc par Pokémon), retrait, vidage, famille d'évolution, humeurs (`ListMoodsAsync`) ; malus « attaqué » (`RecordAttackAsync`, `ParkMalus`) |
+| `MonsutaPotaru/Services/ParkStays.cs` | Places au parc gardées quand une sauvegarde stockée est remplacée |
 | `MonsutaPotaru/Services/ParkLandscapes.cs` | Paysages des parcs (Forêt, Plage, Volcan, Désert, Océan, Grotte, Montagne, Donjon) : nom, carte, pictogramme, textes de la page, et qui ne peut pas y vivre (`Refusal` : l'océan, seulement les nageurs ; `ChooserNote` : la remarque de la fenêtre de choix, à l'océan et à la montagne) |
 | `MonsutaPotaru/Data/Park.cs` | Table des parcs (un par paysage et par compte, avec ses agrandissements) et énumération `ParkLandscape` |
 | `MonsutaPotaru/Data/ParkMember.cs` | Table des Pokémon au parc (leur parc, leur malus « attaqué » ; supprimée avec le Pokémon ou le parc) |
@@ -299,6 +300,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru.Tests/IllegalityReasonTests.cs` | Raisons de la pastille « Illégal » : textes français, capacité citée, œuf muet, fiche, GTS, équipe d'un combat |
 | `MonsutaPotaru.Tests/LivingDexOriginTests.cs` | Living dex : Pokémon capturé dans un jeu d'une génération plus récente écarté, raison de la case, Épée par HOME, Time Capsule, remplissage au démarrage |
 | `MonsutaPotaru.Tests/PlayerBlockTests.cs` | Joueurs bloqués : profils, amitié, GTS, échanges et parties coupés dans les deux sens, déblocage, pages |
+| `MonsutaPotaru.Tests/ParkSaveUpdateTests.cs` | Le parc garde ses Pokémon quand leur sauvegarde est mise à jour ou échangée |
 | `MonsutaPotaru.Tests/RefusedUploadPagesTests.cs` | Envois refusés dans les pages : message de « Mes sauvegardes », onglet « Envois refusés » (accepter, rejeter, rétablir), mise à jour d'une sauvegarde acceptée |
 | `MonsutaPotaru.Tests/NameFilterTests.cs` | Noms insultants : contournements, noms innocents, espèces, vraies sauvegardes |
 | `MonsutaPotaru.Tests/NameModerationTests.cs` | Noms insultants sur le site : visiteurs, multijoueurs, règles, démarrage, onglet d'administration |

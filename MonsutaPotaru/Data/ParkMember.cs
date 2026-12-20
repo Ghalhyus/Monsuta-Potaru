@@ -3,7 +3,8 @@ namespace MonsutaPotaru.Data;
 /// <summary>
 /// Pokémon de la collection installé dans l'un des parcs de son dresseur (un seul à la fois ; 20 à 80 par parc selon ses
 /// agrandissements, voir <see cref="Services.ParkService"/>).
-/// Supprimé avec le Pokémon : retiré de la collection, ou recréé par la mise à jour de sa sauvegarde stockée, il quitte le parc.
+/// Supprimé avec le Pokémon, quand il quitte la collection. Une sauvegarde stockée remplacée recrée ses Pokémon : ceux qui y
+/// sont toujours gardent leur place (<see cref="Services.ParkStays"/>).
 /// </summary>
 public class ParkMember
 {

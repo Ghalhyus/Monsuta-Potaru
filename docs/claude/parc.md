@@ -975,8 +975,13 @@ côté de « Choisir les Pokémon », le vide d'un coup après confirmation (`Pa
 la collection. Ni l'un ni l'autre pour un visiteur. Un clic sur un Pokémon du parc le fait se tourner vers toi et ouvre sa fiche, avec « Retirer du parc ». La fiche n'est
 donnée que pour un Pokémon de ce parc (`ParkService.GetMemberAsync`) : le numéro vient du navigateur, et un visiteur ne
 doit pas lire ainsi le reste de la collection.
-Un Pokémon qui quitte la collection (retiré, sauvegarde mise à jour ou supprimée) quitte le parc (table `ParkMembers`,
-suppression en cascade).
+Un Pokémon qui quitte la collection (retiré, sauvegarde supprimée) quitte le parc (table `ParkMembers`, suppression en
+cascade). **Sauvegarde remplacée** (mise à jour sur le site ou par la 3DS, échange, GTS, « Transfert ») : ses Pokémon sont
+effacés puis recréés en base, mais ceux qui y sont toujours **gardent leur place** (parc, ordre, malus) : `ParkStays`, relevé
+avant l'effacement et rendu après par `StoredSaveService` (`UpdateAsync`, `ApplyServerVersionAsync`), reconnaît le même
+Pokémon à son empreinte, même évolué ou changé de case (demandé le 2026-12-20 ; avant, le parc se vidait). Celui que le parc
+n'accepterait plus (évolution sans sprites, ou qui ne nage pas, pour l'océan) le quitte. Les mondes Minecraft n'ont pas de
+Pokémon au parc. Tests : `ParkSaveUpdateTests`.
 
 Animation dans le navigateur (`wwwroot/js/parc.js`, Phaser), avec les sprites Donjon Mystère Idle, Walk, Sleep, Charge, Attack et Hurt (8 directions)
 de la **forme** du Pokémon (Raichu d'Alola, Ponyta de Galar, Zarbi B...) ou de sa **Méga-Évolution** s'il tient sa gemme,
@@ -1042,7 +1047,7 @@ chaque paysage, générateurs, types de cases, comportement, tests) : `docs/clau
   visite, puis Plage, Volcan, Désert, Océan, Grotte, Montagne et Donjon à **25 000 ₽** (`ParkService.ParkPrice`,
   `BuyAsync` : `INSERT OR IGNORE` dans la transaction du paiement). Chaque parc a sa taille. Chaque méthode revérifie que
   le parc (numéro venu du navigateur) est à ce joueur. **Un Pokémon dans un seul parc** (table `ParkMembers`, suppression
-  en cascade quand il quitte la collection). Nom, cartes et textes de chaque paysage : `ParkLandscapes`.
+  en cascade quand il quitte la collection ; il y reste quand sa sauvegarde est remplacée, s'il y est toujours : `ParkStays`). Nom, cartes et textes de chaque paysage : `ParkLandscapes`.
 - Océan : seuls les nageurs (`ParkLandscapes.Refusal`, revérifié par `ParkService.SetAsync`). Espèces sans sprites
   SpriteCollab : refusées. Dans la fenêtre de choix, un Pokémon qui ne peut pas venir (`ParkCandidate.Locked`) est
   grisé (sprite en noir et blanc, pâle) et rangé à la fin ; un clic donne la raison sans le cocher.

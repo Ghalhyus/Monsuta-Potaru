@@ -194,7 +194,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasKey(m => m.BankPokemonId); // un Pokémon est dans un parc (un seul) ou dans aucun
             e.HasIndex(m => m.OwnerId);
             e.HasIndex(m => m.ParkId);
-            // Le Pokémon disparaît (retiré, sauvegarde mise à jour ou supprimée) : il quitte le parc.
+            // Le Pokémon disparaît (retiré, sauvegarde supprimée) : il quitte le parc. Sauvegarde remplacée : ParkStays.
             e.HasOne(m => m.BankPokemon).WithOne().HasForeignKey<ParkMember>(m => m.BankPokemonId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(m => m.Park).WithMany().HasForeignKey(m => m.ParkId).OnDelete(DeleteBehavior.Cascade);
         });

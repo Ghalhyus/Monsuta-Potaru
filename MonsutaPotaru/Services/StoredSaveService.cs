@@ -258,13 +258,14 @@ public sealed class StoredSaveService(
         if (CollectionCapacity.Exceeds(usage, usage.Used - save.PokemonCount + pokemon.Count))
             return new(StoreStatus.CollectionFull, CollectionCapacity.SaveFullMessage(usage, pokemon.Count, save.PokemonCount));
 
+        var parkStays = await ParkStays.OfSaveAsync(db, save.Id);
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
         var now = DateTime.UtcNow;
         Fill(save, sav, identity, fileName, data, now);
         if (acceptedByAdmin)
             save.ScreeningExempt = true;
         ClearIfMoreAdvanced(db, modification, identity.PlayTimeSeconds, save);
-        await AddPokemonAsync(db, save, pokemon, ownerId, now);
+        await AddPokemonAsync(db, save, pokemon, ownerId, now, parkStays);
         await PokemonOrigins.RecordSaveAsync(db, sav, fileName, pokemon.Select(p => p.Pokemon), now);
         try
         {
@@ -684,9 +685,11 @@ public sealed class StoredSaveService(
 
     /// <summary>
     /// Les Pokémon de la sauvegarde entrent dans la collection, avec la nature et le talent de leur souvenir de la 3G s'ils
-    /// en ont un (<see cref="Gen3Memories.ApplyNaturesAsync"/>).
+    /// en ont un (<see cref="Gen3Memories.ApplyNaturesAsync"/>). <paramref name="parkStays"/> : les places au parc de la
+    /// version qu'elle remplace, rendues à ceux qui y sont toujours.
     /// </summary>
-    private async Task AddPokemonAsync(ApplicationDbContext db, StoredSave save, IEnumerable<(PKM Pokemon, string Location)> pokemon, string ownerId, DateTime now)
+    private async Task AddPokemonAsync(ApplicationDbContext db, StoredSave save, IEnumerable<(PKM Pokemon, string Location)> pokemon, string ownerId,
+        DateTime now, ParkStays? parkStays = null)
     {
         List<BankPokemon> entries = [];
         foreach (var (pk, location) in pokemon)
@@ -699,6 +702,7 @@ public sealed class StoredSaveService(
         }
         await Gen3Memories.ApplyNaturesAsync(db, entries);
         db.BankPokemon.AddRange(entries);
+        parkStays?.Return(db, entries);
         save.PokemonCount = entries.Count;
     }
 
@@ -712,6 +716,7 @@ public sealed class StoredSaveService(
         Action<SaveModification> describe, DateTime now)
     {
         var before = await db.BankPokemon.Where(p => p.StoredSaveId == save.Id && p.Fingerprint != null).Select(p => p.Fingerprint!).ToListAsync();
+        var parkStays = await ParkStays.OfSaveAsync(db, save.Id);
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
         save.Data = data;
         SaveMoney.Fill(save, sav);
@@ -719,7 +724,7 @@ public sealed class StoredSaveService(
         save.Version++;
         var pokemon = ReadAllPokemon(sav).ToList();
         await RecordSitePokemonAsync(db, pokemon.Select(p => PokemonFingerprint.Of(p.Pokemon)).Except(before), now);
-        await AddPokemonAsync(db, save, pokemon, save.OwnerId, now);
+        await AddPokemonAsync(db, save, pokemon, save.OwnerId, now, parkStays);
         await PokemonOrigins.RecordSaveAsync(db, sav, save.FileName, pokemon.Select(p => p.Pokemon), now);
         await MarkModifiedAsync(db, save, sav.Money, SaveModification.Hash(data), describe, now);
     }
