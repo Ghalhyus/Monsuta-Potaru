@@ -44,21 +44,45 @@ public sealed class SiteRulesTests : PageTestContext
     }
 
     /// <summary>Un seul bloc, une section numérotée par sujet, et une phrase courte par ligne (demandes de l'utilisateur).</summary>
-    [Fact]
-    public void RulesPage_IsOneBlock_WithNumberedSections_AndShortLines()
+    private static void AssertReadable(IRenderedComponent<IComponent> cut)
     {
-        var cut = RenderAnonymous<Rules>();
         Assert.Single(cut.FindAll(".block"));
-        var titles = cut.FindAll(".site-rules section h2").Select(t => t.TextContent).ToList();
+        var titles = cut.FindAll(".legal-text section h2").Select(t => t.TextContent).ToList();
         Assert.Equal(10, titles.Count);
         Assert.All(titles, (title, i) => Assert.StartsWith($"{i + 1}. ", title));
-        Assert.All(cut.FindAll(".site-rules p, .site-rules li"), line =>
+        Assert.All(cut.FindAll(".legal-text p, .legal-text li"), line =>
         {
             var text = PageTestExtensions.Normalize(line.TextContent);
             Assert.InRange(text.Length, 1, 115);
             Assert.DoesNotContain(". ", text); // deux phrases : deux lignes
         });
+    }
+
+    [Fact]
+    public void RulesPage_IsReadable_AndSaysTheSiteIsCodedWithAnAi()
+    {
+        var cut = RenderAnonymous<Rules>();
+        AssertReadable(cut);
         Assert.Equal("Le site est codé avec une IA.", cut.Find(".rules-ai").TextContent);
+        Assert.Single(cut.FindAll("a[href=confidentialite]"));
+    }
+
+    [Fact]
+    public void PrivacyPage_SaysWhoHowLongAndWhichRights()
+    {
+        Db.Config["Mail:Address"] = "site@exemple.fr";
+        var cut = RenderAnonymous<Privacy>();
+        AssertReadable(cut);
+        Assert.Matches(@"^Mise à jour le \d{1,2} \p{L}+ 20\d\d\.$", cut.Find(".privacy-date").TextContent);
+        Assert.Equal("Le responsable est Ghalhyus, un particulier, éditeur du site.", cut.Find(".privacy-publisher").TextContent);
+        Assert.Equal(2, cut.FindAll("a[href='mailto:site@exemple.fr']").Count); // responsable, droits
+        var text = cut.Text();
+        Assert.Contains($"les {BankService.KeptBackups} dernières de chacune", text);
+        Assert.Contains("OVHcloud", text);
+        Assert.Contains("contrat", text); // les deux bases légales, que le RGPD oblige à nommer
+        Assert.Contains("intérêt légitime", text);
+        Assert.Contains("Gmail", text);
+        Assert.Single(cut.FindAll("a[href='https://www.cnil.fr/fr/plaintes']"));
     }
 
     [Fact]
@@ -71,10 +95,12 @@ public sealed class SiteRulesTests : PageTestContext
     }
 
     [Fact]
-    public void RulesPage_IsNeverClosedByTheRights()
+    public void InformationPages_AreNeverClosedByTheRights()
     {
         Assert.Empty(SiteMenus.PagesFor(SiteRules.Page));
+        Assert.Empty(SiteMenus.PagesFor(SiteRules.PrivacyPage));
         Assert.Contains(SiteMenus.Information.Pages, p => p.Href == SiteRules.Page);
+        Assert.Contains(SiteMenus.Information.Pages, p => p.Href == SiteRules.PrivacyPage);
     }
 
     [Fact]
@@ -106,6 +132,7 @@ public sealed class SiteRulesTests : PageTestContext
 
     [Theory]
     [InlineData("reglement")]
+    [InlineData("confidentialite")]
     [InlineData("credits")]
     [InlineData("Account/Reglement")]
     [InlineData("Account/Manage/PersonalData")]

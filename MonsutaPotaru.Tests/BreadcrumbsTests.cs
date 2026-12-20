@@ -11,6 +11,7 @@ public class BreadcrumbsTests
     [InlineData("", "Accueil")]
     [InlineData("credits", "Informations › Crédits")]
     [InlineData("reglement", "Informations › Règlement")]
+    [InlineData("confidentialite", "Informations › Confidentialité")]
     [InlineData("Account/Reglement", "Règlement à accepter")]
     [InlineData("transfert", "Mes Pokémon › Transfert")]
     [InlineData("banque", "Mes Pokémon › Transfert")]

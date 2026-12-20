@@ -53,7 +53,7 @@ l'administration, application aux comptes), `Shared/AdminNames.razor` (onglet), 
 
 ## Règles en bref
 
-- Pseudo (inscription, choix) et prénom d'un invité des mini-jeux (`ChessHub.GuestPseudo`) : refusés, sans dire quel mot.
+- Pseudo (inscription, choix) et pseudo d'un invité des mini-jeux (`ChessHub.GuestPseudo`) : refusés, sans dire quel mot.
 - Compte au pseudo insultant : `ModerationService.ImposePseudoAsync`, auteur « Le site » au journal ; ses échanges et
   parties en cours sont annulés.
 - Pokémon au nom ou au dresseur insultant : absent de ce que voient les autres (collection, parc, living dex), des échanges

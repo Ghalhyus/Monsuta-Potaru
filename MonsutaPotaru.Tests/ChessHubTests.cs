@@ -563,7 +563,7 @@ public sealed class ChessHubTests : IDisposable
     [InlineData("  Marie   Ève ", "Marie Ève (invité)")]
     [InlineData("O'Neil-Jr.", "O'Neil-Jr. (invité)")]
     [InlineData("L", null)]
-    [InlineData("Un prénom bien trop long", null)]
+    [InlineData("Un pseudo bien trop long", null)]
     [InlineData("<script>", null)]
     [InlineData(null, null)]
     public void GuestPseudo_IsChecked(string? typed, string? expected)

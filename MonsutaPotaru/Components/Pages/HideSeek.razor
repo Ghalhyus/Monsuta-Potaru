@@ -63,7 +63,7 @@ else
 }
 else if (!signedIn)
 {
-    @* Sans compte : rien d'autre que « Rejoindre une partie » (code et prénom) *@
+    @* Sans compte : rien d'autre que « Rejoindre une partie » (code et pseudo) *@
     @JoinBlock
 }
 else
@@ -264,7 +264,7 @@ else
         await Join(request);
     }
 
-    /// <summary>Entre dans une partie par son code (essais limités par adresse IP) ; sans compte, sous un prénom.</summary>
+    /// <summary>Entre dans une partie par son code (essais limités par adresse IP) ; sans compte, sous un pseudo.</summary>
     private async Task JoinWithCode()
     {
         joinError = null;
@@ -1231,13 +1231,13 @@ else
         </Block>
     };
 
-    /// <summary>« Rejoindre une partie » : le code et, sans compte, un prénom.</summary>
+    /// <summary>« Rejoindre une partie » : le code et, sans compte, un pseudo.</summary>
     private RenderFragment JoinBlock => __builder =>
     {
         <Block Title="Rejoindre une partie">
             <Help>
                 <p>Quelqu'un a créé une partie ?</p>
-                <p>Saisis le code qu'il t'a donné@(signedIn ? "" : ", et ton prénom").</p>
+                <p>Saisis le code qu'il t'a donné@(signedIn ? "" : ", et ton pseudo").</p>
                 @Rules
             </Help>
             <ChildContent>
@@ -1246,8 +1246,8 @@ else
                            maxlength="16" autocomplete="off" spellcheck="false" @bind="joinCode" />
                     @if (!signedIn)
                     {
-                        <input type="text" class="form-control hide-seek-guest-name" aria-label="Ton prénom" placeholder="Ton prénom"
-                               maxlength="@ChessHub.GuestNameMax" autocomplete="given-name" @bind="guestName" />
+                        <input type="text" class="form-control hide-seek-guest-name" aria-label="Ton pseudo" placeholder="Ton pseudo"
+                               maxlength="@ChessHub.GuestNameMax" autocomplete="nickname" @bind="guestName" />
                     }
                     <button type="button" class="btn btn-primary hide-seek-join" @onclick="JoinWithCode">Rejoindre</button>
                 </div>
@@ -1258,7 +1258,7 @@ else
                 @if (!signedIn)
                 {
                     <p class="small text-muted mt-2 mb-0">
-                        Tu as un compte ? <a href="@LoginLink">Connecte-toi</a> pour jouer sous ton pseudo.
+                        Tu as un compte ? <a href="@LoginLink">Connecte-toi</a> pour jouer avec ton compte.
                     </p>
                     <p class="small text-muted mb-0 guest-rules">
                         En jouant, tu acceptes le <a href="@SiteRules.Page" target="_blank">règlement du site</a>.

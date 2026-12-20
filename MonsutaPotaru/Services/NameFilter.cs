@@ -5,7 +5,7 @@ using PKHeX.Core;
 namespace MonsutaPotaru.Services;
 
 /// <summary>
-/// Noms insultants : pseudos, prénoms d'invités, surnoms et dresseurs des Pokémon, dresseurs des sauvegardes, groupes. La
+/// Noms insultants : pseudos (invités compris), surnoms et dresseurs des Pokémon, dresseurs des sauvegardes, groupes. La
 /// liste du site (français et anglais) et celle des jeux, toutes langues (<see cref="GameWordList"/>), complétées par les règles de l'administration (<see cref="NameRule"/>), gardées en
 /// mémoire (singleton, chargées par <see cref="NameModerationService"/>). Un nom d'espèce, dans toutes les langues des
 /// jeux, n'est jamais bloqué.
@@ -18,7 +18,7 @@ namespace MonsutaPotaru.Services;
 /// </remarks>
 public sealed class NameFilter
 {
-    /// <summary>Refus d'un pseudo ou d'un prénom d'invité ; sans dire quel mot (il suffirait de le contourner).</summary>
+    /// <summary>Refus d'un pseudo (invité compris) ; sans dire quel mot (il suffirait de le contourner).</summary>
     public const string RefusedMessage = "Ce nom n'est pas permis sur le site : choisis-en un autre.";
 
     /// <summary>Mots trouvés seulement seuls (au pluriel aussi) : au milieu d'un autre, ils bloqueraient des noms innocents.</summary>

@@ -23,8 +23,14 @@ public static class SiteRules
     /// <summary>Adresse de la page, relative au site.</summary>
     public const string Page = "reglement";
 
+    /// <summary>Adresse de la page « Confidentialité » (une information : elle ne s'accepte pas), relative au site.</summary>
+    public const string PrivacyPage = "confidentialite";
+
     /// <summary>« Version 1, du 20 décembre 2026 ».</summary>
-    public static string VersionText => $"Version {Version}, du {Date.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"))}";
+    public static string VersionText => $"Version {Version}, du {DateText(Date)}";
+
+    /// <summary>« 20 décembre 2026 ».</summary>
+    public static string DateText(DateOnly date) => date.ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("fr-FR"));
 }
 
 /// <summary>

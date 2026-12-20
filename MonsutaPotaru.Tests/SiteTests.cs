@@ -211,6 +211,9 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         Assert.Equal("/reglement", rules.RequestMessage!.RequestUri!.AbsolutePath);
         Assert.Contains(SiteRules.VersionText, WebUtility.HtmlDecode(await rules.Content.ReadAsStringAsync()));
         Assert.Contains("href=\"reglement\"", await browser.GetStringAsync("/"));
+        // Confidentialité : de même, et annoncée là où les données sont demandées
+        Assert.Equal("/confidentialite", (await browser.GetAsync("/confidentialite")).RequestMessage!.RequestUri!.AbsolutePath);
+        Assert.NotNull(Parser.ParseDocument(await browser.GetStringAsync("/Account/Register")).QuerySelector(".register-privacy a[href=confidentialite]"));
         Assert.Contains("href=\"credits\"", await browser.GetStringAsync("/Account/Login"));
         var json = await browser.GetAsync("/images/introuvable.json"); // en-tête « no-cache » des descriptions d'images
         Assert.Equal(HttpStatusCode.NotFound, json.StatusCode);

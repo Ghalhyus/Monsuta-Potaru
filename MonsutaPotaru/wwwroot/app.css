@@ -27,12 +27,12 @@ h1:focus {
 /* Page « Crédits » (Pages/Credits.razor) */
 .credits-author { color: var(--bs-secondary-color); }
 
-/* Page « Règlement » (Pages/Rules.razor) : un seul bloc centré, à la largeur de son texte (aligné à gauche), ses sections
+/* Pages « Règlement » et « Confidentialité » (Pages/Rules.razor, Privacy.razor) : un seul bloc centré, à la largeur de son texte (aligné à gauche), ses sections
    séparées par un trait, une phrase par ligne */
-main .block.site-rules { max-width: 58rem; margin-inline: auto; }
-.site-rules section + section { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--bs-border-color); }
-.site-rules p, .site-rules ul { margin-bottom: .4rem; }
-.site-rules section > :last-child { margin-bottom: 0; }
+main .block.legal-text { max-width: 58rem; margin-inline: auto; }
+.legal-text section + section { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--bs-border-color); }
+.legal-text p, .legal-text ul { margin-bottom: .4rem; }
+.legal-text section > :last-child { margin-bottom: 0; }
 
 /* En-tête de page et blocs (Shared/PageHeader.razor, Block.razor) : sans cadre ici, comme les titres d'avant ; le thème
    Ardoise en fait un bandeau et des panneaux blancs (themes/ardoise.css). Les boutons d'action vont sous le titre, jamais

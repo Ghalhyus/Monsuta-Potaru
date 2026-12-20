@@ -495,4 +495,22 @@ public sealed class MenuRightsTests : PageTestContext
         Assert.False(FeatureBox(cut, "visiteurs").HasAttribute("checked"));
         Assert.DoesNotContain("Modifications non enregistrées.", cut.Markup);
     }
+
+    // --- Confidentialité ---
+
+    [Fact]
+    public async Task PrivacyPage_NamesBattlesAndConsoles_OnlyWhenOpenToPlayers()
+    {
+        var open = RenderAnonymous<Privacy>();
+        Assert.Contains("tes offres de la GTS, tes combats et les résultats de tes mini-jeux ;", open.Text());
+        Assert.Contains("les résultats de tes échanges, combats et mini-jeux, sans ton pseudo ;", open.Text());
+        Assert.Single(open.FindAll(".privacy-consoles"));
+
+        await SetRights([SiteMenus.BattlesKey, SiteMenus.SyncKey]);
+        var closed = RenderAnonymous<Privacy>();
+        Assert.Contains("tes offres de la GTS et les résultats de tes mini-jeux ;", closed.Text());
+        Assert.Contains("les résultats de tes échanges et mini-jeux, sans ton pseudo ;", closed.Text());
+        Assert.DoesNotContain("combat", closed.Find(".legal-text").TextContent);
+        Assert.DoesNotContain("3DS", closed.Find(".legal-text").TextContent);
+    }
 }

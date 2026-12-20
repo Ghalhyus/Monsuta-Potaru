@@ -181,7 +181,7 @@ pièces », bouton « Types », place d'« Abandonner », cases « Désactiver l
   expiré ») ; une fois.
 - Choix de l'utilisateur : **lien à partager** (`?code=`, `[SupplyParameterFromQuery]`, code déjà rempli ; « Copier le
   code » / « Copier le lien » par `navigator.clipboard.writeText`, message de repli si la copie est refusée) et **lien
-  sur la connexion** (sans compte ; d'abord aussi un bouton sur l'accueil, retiré le 2026-11-23 à sa demande) ; l'invité **tape un prénom** (`ChessHub.GuestPseudo` : 2 à 20 caractères,
+  sur la connexion** (sans compte ; d'abord aussi un bouton sur l'accueil, retiré le 2026-11-23 à sa demande) ; l'invité **tape un pseudo** (`ChessHub.GuestPseudo` : 2 à 20 caractères,
   lettres, chiffres, espaces, tirets, apostrophes, points ; « Léo (invité) ») ; parties **comptées pour l'hôte**
   (`ChessRecords.BlackId` = identifiant d'invité, pas de clé étrangère) ; un joueur **connecté** peut aussi saisir un
   code (sous son pseudo, comptée pour lui).
@@ -192,7 +192,7 @@ pièces », bouton « Types », place d'« Abandonner », cases « Désactiver l
 - **Essais limités par IP** : `AccountLimiter.TryChessCode` (10 par minute). Un composant interactif n'a pas de
   `HttpContext` : App.razor passe `RemoteIpAddress` à `Routes` (`ClientIp`), qui le cascade (`Name = "ClientIp"`) ; les
   paramètres d'un composant racine interactif sont protégés dans la page (non modifiables par le navigateur).
-- Tests : `ChessHubTests` (code, saisie libre, une fois, expiration, joueur occupé, prénoms, résultat compté),
+- Tests : `ChessHubTests` (code, saisie libre, une fois, expiration, joueur occupé, pseudos d'invités, résultat compté),
   `ChessPageTests` (invité sans compte de bout en bout, lien pour un joueur connecté, limite d'essais : `RenderAnonymous`),
   `SiteTests` (page ouverte sans compte, code du lien rempli, lien de la connexion, plus de bouton sur l'accueil).
 - Piège de test : la page de l'hôte a un `NavigationLock` (quitter annule la partie) ; un `NavigateTo` vers le lien avec
@@ -537,7 +537,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   aussi dans le bloc **« Parties publiques »** des joueurs connectés (`ChessHub.PublicGames`, en direct par
   `PublicGamesChanged`), qui la rejoignent d'un clic (`JoinPublic`, identifiant revérifié : publique, en attente, compte
   obligatoire). L'invitation d'un ami n'est jamais publique. La page n'exige pas de
-  connexion, mais sans compte elle ne montre que « Rejoindre une partie » (code et prénom de 2 à 20 caractères, affiché
+  connexion, mais sans compte elle ne montre que « Rejoindre une partie » (code et pseudo de 2 à 20 caractères, affiché
   « Léo (invité) », identifiant d'invité tiré par le serveur pour la durée de la page ; pas de liste publique). Essais de codes : 10 par minute
   et par adresse IP (`AccountLimiter.TryChessCode`, IP lue par App.razor et transmise en paramètre protégé). Partie
   contre un invité : comptée pour l'hôte seulement. Puis chacun choisit son équipe (il peut en changer tant que l'autre n'a pas choisi la sienne, voir « Équipes ») ; l'hôte joue les blancs. Une

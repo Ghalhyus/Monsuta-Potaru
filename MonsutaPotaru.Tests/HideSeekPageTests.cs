@@ -249,9 +249,10 @@ public sealed class HideSeekPageTests : PageTestContext
         Assert.Empty(guest.FindAll("button.hide-seek-create")); // sans compte : seulement rejoindre
         Assert.Equal("reglement", guest.Find(".guest-rules a").GetAttribute("href"));
         await guest.ChangeOn("input.hide-seek-code-input", code);
+        Assert.Equal("Ton pseudo", guest.Find("input.hide-seek-guest-name").GetAttribute("placeholder"));
         await guest.ChangeOn("input.hide-seek-guest-name", "L");
         await guest.Click("Rejoindre");
-        guest.WaitForText("Ton prénom doit faire de 2 à 20 caractères.");
+        guest.WaitForText("Ton pseudo doit faire de 2 à 20 caractères.");
         await guest.ChangeOn("input.hide-seek-guest-name", "Léo");
         await guest.Click("Rejoindre");
         guest.WaitForText("En attente du lancement de la partie par sacha");

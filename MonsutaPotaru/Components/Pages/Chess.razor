@@ -14,7 +14,7 @@
 
 @* Mini-jeux → Échecs : échecs Pokémon en direct (règles : ChessGame). L'hôte invite un ami, ou crée une partie (privée
    ou publique) dont il donne le code (8 caractères) ; l'ami accepte, ou l'adversaire saisit le code : avec un compte, ou
-   sans (page ouverte à tous, mais un visiteur sans compte n'y voit que « Rejoindre une partie », sous un prénom) ; une
+   sans (page ouverte à tous, mais un visiteur sans compte n'y voit que « Rejoindre une partie », sous un pseudo) ; une
    partie publique est aussi dans la liste « Parties publiques » des joueurs connectés, qui la rejoignent d'un clic ; chacun prend une
    équipe sans voir celle de l'autre (la même : chacun la garde ou en change, sans voir la décision de l'autre) ; l'hôte joue les blancs. Le plateau est dessiné
    et animé par wwwroot/js/echecs.js (Phaser, pixel art) : il signale les clics sur les cases, la page décide (coups permis
@@ -349,7 +349,7 @@ else
 }
 else if (!signedIn)
 {
-    @* Sans compte : rien d'autre que « Rejoindre une partie » (code et prénom) *@
+    @* Sans compte : rien d'autre que « Rejoindre une partie » (code et pseudo) *@
     @JoinBlock
 }
 else
@@ -740,7 +740,7 @@ else
             Join(created);
     }
 
-    /// <summary>Rejoint une partie publique par son code (essais limités par adresse IP) ; sans compte, sous un prénom.</summary>
+    /// <summary>Rejoint une partie publique par son code (essais limités par adresse IP) ; sans compte, sous un pseudo.</summary>
     private void JoinWithCode()
     {
         joinError = null;
@@ -1394,7 +1394,7 @@ else
     };
 
     /// <summary>
-    /// « Rejoindre une partie » : le code d'une partie (privée ou publique) et, sans compte, un prénom. Bouton et non formulaire : un
+    /// « Rejoindre une partie » : le code d'une partie (privée ou publique) et, sans compte, un pseudo. Bouton et non formulaire : un
     /// formulaire envoyé avant que la page soit interactive partirait au serveur sans être attendu.
     /// </summary>
     private RenderFragment JoinBlock => __builder =>
@@ -1402,7 +1402,7 @@ else
         <Block Title="Rejoindre une partie">
             <Help>
                 <p>Quelqu'un a créé une partie et t'a donné son code ?</p>
-                <p>Saisis-le ici@(signedIn ? "" : ", avec ton prénom").</p>
+                <p>Saisis-le ici@(signedIn ? "" : ", avec ton pseudo").</p>
                 @Rules
             </Help>
             <ChildContent>
@@ -1411,8 +1411,8 @@ else
                            maxlength="16" autocomplete="off" spellcheck="false" @bind="joinCode" />
                     @if (!signedIn)
                     {
-                        <input type="text" class="form-control chess-guest-name" aria-label="Ton prénom" placeholder="Ton prénom"
-                               maxlength="@ChessHub.GuestNameMax" autocomplete="given-name" @bind="guestName" />
+                        <input type="text" class="form-control chess-guest-name" aria-label="Ton pseudo" placeholder="Ton pseudo"
+                               maxlength="@ChessHub.GuestNameMax" autocomplete="nickname" @bind="guestName" />
                     }
                     <button type="button" class="btn btn-primary chess-join-button" @onclick="JoinWithCode">Rejoindre</button>
                 </div>
@@ -1423,7 +1423,7 @@ else
                 @if (!signedIn)
                 {
                     <p class="small text-muted mt-2 mb-0">
-                        Tu as un compte ? <a href="@LoginLink">Connecte-toi</a> pour jouer sous ton pseudo.
+                        Tu as un compte ? <a href="@LoginLink">Connecte-toi</a> pour jouer avec ton compte.
                     </p>
                     <p class="small text-muted mb-0 guest-rules">
                         En jouant, tu acceptes le <a href="@SiteRules.Page" target="_blank">règlement du site</a>.

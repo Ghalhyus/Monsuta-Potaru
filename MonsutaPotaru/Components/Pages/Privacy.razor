@@ -1,0 +1,181 @@
+@page "/confidentialite"
+@using MonsutaPotaru.Services
+@inject MenuRightsService RightsStore
+
+@* Confidentialité (RGPD, article 13), ouverte à tous : menu « Informations » (SiteMenus.Information), jamais fermée par
+   « Gestion des droits ». Même présentation que le règlement : un seul bloc, une section par sujet (titre
+   sobre, de page légale), une phrase courte par ligne. Elle décrit ce que le site fait vraiment : une donnée ajoutée au compte, un nouveau cookie, une durée ou un
+   prestataire changé (hébergeur, mails, copie des sauvegardes ailleurs) se met ici dans la même tâche, avec UpdatedOn.
+   Les combats et les 3DS ne sont cités que si « Gestion des droits » les ouvre aux joueurs. *@
+
+<PageTitle>Confidentialité</PageTitle>
+
+<PageHeader Title="Confidentialité" Icon="bi-lock-nav-menu">
+    <Description>
+        <p class="privacy-date">Mise à jour le @SiteRules.DateText(UpdatedOn).</p>
+    </Description>
+</PageHeader>
+
+<Block Class="legal-text">
+    <section>
+        <h2 class="h5">1. Principes généraux</h2>
+        <ul>
+            <li>Le site garde seulement ce qu'il lui faut pour fonctionner.</li>
+            <li>Pas de publicité, pas de suivi publicitaire, pas de revente de données.</li>
+            <li>Tu peux télécharger tes données et supprimer ton compte quand tu veux.</li>
+        </ul>
+    </section>
+
+    <section>
+        <h2 class="h5">2. Responsable du traitement</h2>
+        <p class="privacy-publisher">Le responsable est @SiteInfo.Publisher, un particulier, éditeur du site.</p>
+        <p>Pour toute question sur tes données, écris à <SiteContact />.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">3. Données collectées</h2>
+        <p><strong>À l'inscription :</strong></p>
+        <ul>
+            <li>ton pseudo, ton adresse mail et ton mot de passe (jamais en clair) ;</li>
+            <li>le code d'invitation utilisé ;</li>
+            <li>la version du règlement que tu as acceptée, et quand.</li>
+        </ul>
+        <p>Le pseudo, l'adresse mail et le mot de passe sont obligatoires pour avoir un compte.</p>
+        <p><strong>Pendant l'utilisation du site :</strong></p>
+        <ul>
+            <li>tes sauvegardes, avec leurs Pokémon, leurs objets et tes noms de dresseur ;</li>
+            <li>tes groupes, tes parcs, tes défis et tes préférences ;</li>
+            <li>tes amis, tes demandes d'ami et les joueurs que tu as bloqués ;</li>
+            <li>tes échanges, tes offres de la GTS@(HasBattles ? ", tes combats" : "") et les résultats de tes mini-jeux ;</li>
+            @if (HasConsoles)
+            {
+                <li class="privacy-consoles">tes 3DS reliées : leur nom, leur dernière connexion et l'emplacement de tes sauvegardes dessus ;</li>
+            }
+            <li>la date de ta dernière visite ;</li>
+            <li>les décisions des administrateurs sur ton compte, comme une suspension et sa raison.</li>
+        </ul>
+        <p><strong>À chaque visite, avec ou sans compte :</strong></p>
+        <ul>
+            <li>ton adresse IP, les pages demandées et le type de ton navigateur, dans le journal du serveur ;</li>
+            <li>les erreurs du site, avec la page concernée.</li>
+        </ul>
+        <p><strong>Lors d'une partie sans compte :</strong></p>
+        <ul>
+            <li>ton pseudo sert seulement pendant la partie, il n'est pas gardé ;</li>
+            <li>le résultat de la partie est gardé sous un numéro tiré au hasard.</li>
+        </ul>
+    </section>
+
+    <section>
+        <h2 class="h5">4. Utilisation des données</h2>
+        <p>La loi n'autorise un site à utiliser tes données que pour des raisons précises.</p>
+        <p>Ici, il y en a deux.</p>
+        <p><strong>Te fournir le service demandé en t'inscrivant</strong> (la loi parle de « contrat ») :</p>
+        <ul>
+            <li>faire fonctionner ton compte ;</li>
+            <li>garder tes sauvegardes ;</li>
+            <li>te permettre de jouer et d'échanger avec les autres.</li>
+        </ul>
+        <p><strong>Assurer le bon fonctionnement du site</strong> (la loi parle d'« intérêt légitime ») :</p>
+        <ul>
+            <li>protéger le site et corriger ses erreurs ;</li>
+            <li>faire respecter le règlement ;</li>
+            <li>compter les joueurs qui utilisent le site.</li>
+        </ul>
+        <p>Tu peux t'opposer aux usages de cette deuxième liste : voir « Droits sur les données ».</p>
+    </section>
+
+    <section>
+        <h2 class="h5">5. Destinataires des données</h2>
+        <p><strong>Les autres joueurs</strong> voient ton pseudo et les pages que tu leur ouvres.</p>
+        <p>Au départ, tes pages sont ouvertes à tout le monde.</p>
+        <p>Tu peux changer ce choix dans « Mon compte », « Visibilité ».</p>
+        <p>Ton adresse mail ne leur est jamais montrée.</p>
+        <p><strong>Les administrateurs</strong> voient ce qu'il faut pour gérer le site et faire respecter le règlement.</p>
+        <p><strong>Deux entreprises</strong> font fonctionner le site :</p>
+        <ul>
+            <li>OVHcloud, qui héberge le site et toutes ses données, en Allemagne ;</li>
+            <li>Google, dont le service Gmail envoie les mails du site.</li>
+        </ul>
+        <p>Google reçoit ton adresse mail, ton pseudo et le texte de ces mails.</p>
+        <p>
+            Il peut les traiter hors de l'Union européenne, dans
+            <a href="https://policies.google.com/privacy/frameworks?hl=fr" target="_blank" rel="noopener">le cadre qu'il décrit ici</a>.
+        </p>
+        <p>Tes données peuvent aussi être remises à la justice, si la loi l'impose.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">6. Durées de conservation</h2>
+        <ul>
+            <li>Ton compte et son contenu : jusqu'à ce que tu le supprimes.</li>
+            <li>Les copies de sécurité de tes sauvegardes : les @BankService.KeptBackups dernières de chacune, effacées avec ton compte.</li>
+            <li>Les copies de tout le site, faites chaque nuit : environ 15 jours.</li>
+            <li>Le journal du serveur, avec les adresses IP : 30 Mo au plus, les lignes les plus anciennes s'effacent.</li>
+            <li>Les erreurs du site : les 200 dernières.</li>
+            <li>Les mails envoyés : une copie reste dans la boîte du site, tu peux demander son effacement.</li>
+        </ul>
+        <p><strong>Après la suppression de ton compte,</strong> il reste :</p>
+        <ul>
+            <li>ce que contiennent les copies de la nuit, pendant environ 15 jours ;</li>
+            <li>les résultats de tes échanges@(HasBattles ? ", combats" : "") et mini-jeux, sans ton pseudo ;</li>
+            <li>les Pokémon que tu as échangés, chez ceux qui les ont reçus ;</li>
+            <li>ton pseudo et la raison d'une décision des administrateurs, pendant un an, s'il y en a eu une.</li>
+        </ul>
+    </section>
+
+    <section>
+        <h2 class="h5">7. Cookies et stockage local</h2>
+        <p>Le site utilise seulement les cookies dont il a besoin :</p>
+        <ul>
+            <li>ta connexion : jusqu'à la fermeture du navigateur, ou 14 jours sans visite avec « Rester connecté » ;</li>
+            <li>la protection des formulaires : jusqu'à la fermeture du navigateur ;</li>
+            <li>le message affiché après un formulaire : quelques secondes ;</li>
+            <li>le menu replié, si tu le replies : un an.</li>
+        </ul>
+        <p>Ton navigateur retient aussi le volume du son et la façon d'afficher tes objets.</p>
+        <p>Il n'y a aucun cookie publicitaire, donc pas de bandeau à accepter.</p>
+    </section>
+
+    <section>
+        <h2 class="h5">8. Sécurité des données</h2>
+        <ul>
+            <li>Tout ce que tu échanges avec le site est chiffré (HTTPS).</li>
+            <li>Ton mot de passe n'est pas lisible, même par les administrateurs.</li>
+            <li>Si une fuite de données présente un risque élevé pour toi, tu seras prévenu.</li>
+        </ul>
+    </section>
+
+    <section>
+        <h2 class="h5">9. Droits sur les données</h2>
+        <ul>
+            <li>Voir et récupérer tes données : « Mon compte », « Données personnelles », bouton « Télécharger ».</li>
+            <li>Les effacer : au même endroit, bouton « Supprimer mon compte ».</li>
+            <li>Corriger ton adresse mail : « Mon compte », « Profil ».</li>
+            <li>Corriger autre chose, limiter l'usage de tes données ou t'y opposer : écris à <SiteContact />.</li>
+        </ul>
+        <p>Tu auras une réponse dans le mois.</p>
+        <p>
+            Si elle ne te convient pas, tu peux
+            <a href="https://www.cnil.fr/fr/plaintes" target="_blank" rel="noopener">te plaindre à la CNIL</a>.
+        </p>
+    </section>
+
+    <section>
+        <h2 class="h5">10. Modification de cette page</h2>
+        <p>La date en haut de la page change avec elle.</p>
+        <p>Si le changement est important, le site te préviendra.</p>
+    </section>
+</Block>
+
+@code {
+    /// <summary>Jour de la dernière mise à jour du texte.</summary>
+    private static readonly DateOnly UpdatedOn = new(2026, 12, 20);
+
+    private MenuRights rights = MenuRights.AllOpen;
+
+    private bool HasBattles => rights.Allows(MenuAudience.Players, SiteMenus.BattlesKey);
+    private bool HasConsoles => rights.Allows(MenuAudience.Players, SiteMenus.SyncKey);
+
+    protected override async Task OnInitializedAsync() => rights = await RightsStore.CurrentAsync();
+}

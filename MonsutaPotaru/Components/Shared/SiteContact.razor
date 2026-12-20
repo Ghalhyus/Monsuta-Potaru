@@ -1,0 +1,7 @@
+@inject MonsutaPotaru.Services.SiteInfo Site
+
+@* Adresse à qui écrire, dans une phrase (« écris à … ») : celle du site, ou l'administrateur si elle n'est pas réglée. *@
+@if (Site.Contact is { } contact)
+{<a href="mailto:@contact">@contact</a>}
+else
+{<text>l'administrateur du site</text>}

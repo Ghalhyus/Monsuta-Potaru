@@ -80,6 +80,7 @@
                     <label for="Input.IsAdult" class="form-check-label">J'ai @SiteRules.MinimumAge ans ou plus</label>
                     <ValidationMessage For="() => Input.IsAdult" class="text-danger" />
                 </div>
+                <p class="small register-privacy"><a href="@SiteRules.PrivacyPage" target="_blank">Ce que le site garde sur toi, et tes droits</a></p>
                 <button type="submit" class="w-100 btn btn-lg btn-primary">S'inscrire</button>
             </EditForm>
         </Block>

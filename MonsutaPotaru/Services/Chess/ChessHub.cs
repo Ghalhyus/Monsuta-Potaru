@@ -310,7 +310,7 @@ public sealed class ChessHub : IDisposable
     /// <summary>Caractères des codes : sans 0, O, 1, I ni L, qui se confondent à la lecture (31 caractères : 31⁸ codes).</summary>
     public const string CodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-    /// <summary>Longueur permise du prénom d'un invité sans compte.</summary>
+    /// <summary>Longueur permise du pseudo d'un invité sans compte.</summary>
     public const int GuestNameMin = 2, GuestNameMax = 20;
 
     /// <summary>Préfixe des identifiants d'invités sans compte (jamais celui d'un compte : ceux-ci sont des GUID).</summary>
@@ -388,16 +388,16 @@ public sealed class ChessHub : IDisposable
     public static string FormatCode(string code) => code.Length == CodeLength ? $"{code[..4]} {code[4..]}" : code;
 
     /// <summary>
-    /// Prénom d'un invité sans compte (venu du navigateur) : 2 à 20 caractères, lettres, chiffres, espaces, tirets,
+    /// Pseudo d'un invité sans compte (venu du navigateur) : 2 à 20 caractères, lettres, chiffres, espaces, tirets,
     /// apostrophes et points, pas de nom insultant. Rend le pseudo affiché (« Léo (invité) ») ou un message d'erreur.
     /// </summary>
     public static (string? Pseudo, string? Error) GuestPseudo(string? raw, NameFilter names)
     {
         var name = string.Join(' ', (raw ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         if (name.Length is < GuestNameMin or > GuestNameMax)
-            return (null, $"Ton prénom doit faire de {GuestNameMin} à {GuestNameMax} caractères.");
+            return (null, $"Ton pseudo doit faire de {GuestNameMin} à {GuestNameMax} caractères.");
         if (!name.All(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '\'' or '’' or '.'))
-            return (null, "Ton prénom ne peut contenir que des lettres, des chiffres, des espaces, des tirets, des apostrophes et des points.");
+            return (null, "Ton pseudo ne peut contenir que des lettres, des chiffres, des espaces, des tirets, des apostrophes et des points.");
         if (names.IsBlocked(name))
             return (null, NameFilter.RefusedMessage);
         return ($"{name} (invité)", null);

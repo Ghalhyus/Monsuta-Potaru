@@ -698,7 +698,7 @@ public sealed class ChessPageTests : PageTestContext
         Assert.Equal($"http://localhost/mini-jeux/echecs?code={code}",
             JSInterop.Invocations.Last(i => i.Identifier == "navigator.clipboard.writeText").Arguments[0]);
 
-        // Sans compte : seulement « Rejoindre une partie », avec un prénom
+        // Sans compte : seulement « Rejoindre une partie », avec un pseudo
         var guest = RenderAnonymous<Chess>();
         guest.WaitForText("Rejoindre une partie");
         Assert.DoesNotContain("Nouvelle partie", guest.Text());
@@ -708,7 +708,8 @@ public sealed class ChessPageTests : PageTestContext
         Assert.Equal("reglement", guest.Find(".guest-rules a").GetAttribute("href")); // pas de compte, donc pas de case à cocher
         await guest.ChangeOn("input.chess-code-input", code.ToLowerInvariant());
         await guest.Click("Rejoindre");
-        guest.WaitForText("Ton prénom doit faire de 2 à 20 caractères.");
+        guest.WaitForText("Ton pseudo doit faire de 2 à 20 caractères.");
+        Assert.Equal("Ton pseudo", guest.Find("input.chess-guest-name").GetAttribute("placeholder"));
         await guest.ChangeOn("input.chess-guest-name", "Léo");
         await guest.ChangeOn("input.chess-code-input", OtherCode(code));
         await guest.Click("Rejoindre");
@@ -752,7 +753,7 @@ public sealed class ChessPageTests : PageTestContext
         var session = Services.GetRequiredService<ChessHub>().CreateWithCode(new ChessParty("sacha", "sacha"), 120, false).Session!;
         var code = session.Code!;
 
-        // Ondine, connectée, ouvre le lien : le code est rempli, sans prénom à donner
+        // Ondine, connectée, ouvre le lien : le code est rempli, sans pseudo à donner
         Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>()
             .NavigateTo($"mini-jeux/echecs?code={code.ToLowerInvariant()}");
         var ondine = RenderAs<Chess>("ondine");
