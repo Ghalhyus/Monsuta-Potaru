@@ -460,7 +460,33 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   attaques > 165 oubliées, objet toujours rendu au sac de la 5G. Souvenirs écrits et rendus comme depuis la 2G ; à une escale en
   2G, bonheur et Pokérus reviennent tout de suite (« Retrouve ce qu'il avait en 5G : … »). Vérifié dans le navigateur : le vrai
   Smogo de `noire-2.sav` revient de `rouge.sav` identique octet pour octet. Tests : `Gen5ToGen1TransferTests`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  Carte suivante (2026-12-20, « 6G descendante ») : 5G → 1G commité le 2026-12-19, puis **6G → 5G** (puis 6G → 4G, 3G, 2G, 1G,
+  une génération cible à la fois, même cycle) : sources X, Y, Rubis Oméga, Saphir Alpha ; cibles Noire, Blanche, Noire 2,
+  Blanche 2 ; **aucun vrai jeu** (avertissement, `Unofficial`). Conversion du site (`Services/Gen6Transfer.cs`, PKHeX ne sait
+  pas). **PID** (`Pid`) : la 5G en tire le sexe, le chromatique (écart sous 8, pas 16) et le talent (bit 16), que la 6G note à
+  part. Né avant la 6G : celui d'origine, que la 6G garde dans sa **constante de chiffrement** (elle change le PID de ceux dont
+  l'écart va de 8 à 15). Né en 6G : le sien s'il convient, sinon un autre (hasard fixé ; Chenipotte garde son évolution, tirée de
+  la constante en 6G). La nature a sa propre case dans les deux : gardée sans rien faire. **Spinda** (choix de l'utilisateur) :
+  ses taches viennent de la constante en 6G, qui devient son PID ; si le sexe ne va pas, seul l'octet de droite change, du moins
+  possible (une tache sur quatre) ; chromatique, il le reste avec d'autres taches. **Noms** : surnom coupé à 10 lettres, dresseur
+  à 7 (« Ghalhyus » → « Ghalhyu »). **Talent** absent de la 5G (22 espèces : Battant, Infiltration, Protéen…) : celui du même
+  emplacement, caché compris. **Formes** de Noire 2 / Blanche 2 (`IsBlack2Form` : Totémiques, Kyurem Blanc et Noir, Keldeo
+  Décidé) : normales dans Noire / Blanche, rendues au retour ; le dragon absorbé par Kyurem reste dans la 6G. Attaques > 559
+  oubliées, 72 objets tenus sur 426 rendus au sac (Méga-Gemmes, Plaque Pixie : Arceus redevient normal). Bonheur : celui du
+  dresseur actuel. Lieu « Échange Link (PNJ) » (30002) ; né avant la 6G, il garde le sien (légal).
+  **Pikachu Cosplay** (choix de l'utilisateur : « il doit pouvoir aller dans les autres jeux », costume rendu dans Rubis Oméga /
+  Saphir Alpha) : normal en 5G, puis partout ailleurs ; son souvenir reste tant qu'il n'a pas remis son costume
+  (`ClimbFromGen5Async`, `PutCostumeBack`, y compris de X / Y vers Rubis Oméga, même format, et au retrait). Le départ direct de
+  Rubis Oméga vers X, Y, la 7G et après reste refusé pour l'instant : à lever dans un commit à part, avant 6G → 4G.
+  **Souvenirs** (`TransferMemories`, sans migration) : **6**, le Pokémon de la 6G descendu (`RestoreGen6`, EV plafonnés à 252) ;
+  **5**, aussi, le Pokémon de la 5G **retenu dès sa montée** en 6G ou plus loin : éclat de N, rubans de concours et de combat
+  (la 6G n'en garde que le nombre), talent Téméraire des Bargantua bleus de Noire / Blanche, que la 6G change en Tête de Roc
+  (`RestoreBeforeGen6`, qui lit aussi les souvenirs 3 et 4 : d'où `DescendingChain`, qui les donne tous depuis la 6G). Un Pokémon
+  monté avant le 2026-12-20 n'a pas ce souvenir. Les souvenirs 3 et 4 suivent l'empreinte si le PID change. Confirmation :
+  `ToGen5Notes`, `CostumeNotes`. Vérifié dans le navigateur : 24 vrais Pokémon de `rubis-omega.sav` (dont le Pikachu Cosplay)
+  reviennent de `noire-2.sav` identiques, aux PP remis au maximum et aux attaques de la 6G près. Tests :
+  `Gen6ToGen5TransferTests`, `TransferPageTests.FromOmegaRuby_IntoBlack_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen6 → Gen5 (`Gen6Transfer`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -660,7 +686,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (3G → 2G, souvenir de la 3G), `Gen3ToGen1TransferTests` (3G → 1G, escale en 2G),
   `Gen4ToGen3TransferTests` (4G → 3G, les deux souvenirs, chaîne avec la 2G, stockage interne et GTS),
   `Gen4ToGen2TransferTests` (4G → 2G, retours vers la 3G, la 4G et la 5G, talent affiché), `Gen4ToGen1TransferTests`
-  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen5ToGen2TransferTests` (5G → 2G), `Gen5ToGen1TransferTests` (5G → 1G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen5ToGen2TransferTests` (5G → 2G), `Gen5ToGen1TransferTests` (5G → 1G), `Gen6ToGen5TransferTests` (6G → 5G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Envois refusés : hackroms et Pokémon modifiés (2026-12-18)
@@ -817,7 +843,13 @@ autre PID (sauf Spinda, qui garde ses taches et change de nature), talent caché
 Perle remplacés, attaques de la 5G oubliées, objet gardé s'il existe en 4G sinon rendu au sac ; le site garde le Pokémon de
 la 5G et le rend quand il y remonte, et retient dès la montée le lieu de capture d'un Pokémon né en 4G ; et vers la **3e** (Rubis,
 Saphir, Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e ; et vers la **2e** (Or, Argent, Cristal), de même ;
-et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule (objet toujours rendu au sac).
+et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule (objet toujours rendu au sac) ; depuis la
+**6e** (X, Y, Rubis Oméga, Saphir Alpha) vers la **5e** (Noire, Blanche, Noire 2, Blanche 2), qu'aucun vrai jeu ne fait
+(avertissement) : sexe, chromatique et talent gardés, par un autre PID s'il le faut, taches de Spinda gardées (une seule se
+décale pour garder son sexe), surnom et nom de dresseur trop longs coupés, talent absent de la 5G remplacé par celui du même
+emplacement, formes absentes de Noire / Blanche normales, Pikachu Cosplay normal jusqu'à son retour dans Rubis Oméga / Saphir
+Alpha, attaques de la 6G oubliées, objet gardé s'il existe en 5G sinon rendu au sac ; le site garde le Pokémon de la 6G et le
+rend quand il y remonte, et retient dès la montée l'éclat de N et les rubans de concours d'un Pokémon de la 5G.
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu

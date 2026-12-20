@@ -227,8 +227,8 @@ public sealed class TransferPlacesPageTests : PageTestContext
     {
         Assert.True((await StoredSaves.AddAsync("sacha", "noir.sav", SwitchSaves.Black().Write().ToArray())).Ok);
         Assert.True((await StoredSaves.AddAsync("sacha", "n2.sav", SwitchSaves.Black2().Write().ToArray())).Ok);
-        Assert.True((await StoredSaves.AddAsync("sacha", "y.sav", SwitchSaves.Y().Write().ToArray())).Ok);
-        int black = Db.StoredSaveId("sacha", "noir.sav"), black2 = Db.StoredSaveId("sacha", "n2.sav"), y = Db.StoredSaveId("sacha", "y.sav");
+        Assert.True((await StoredSaves.AddAsync("sacha", "us.sav", SwitchSaves.UltraSun().Write().ToArray())).Ok);
+        int black = Db.StoredSaveId("sacha", "noir.sav"), black2 = Db.StoredSaveId("sacha", "n2.sav"), ultraSun = Db.StoredSaveId("sacha", "us.sav");
         Navigation.NavigateTo($"transfert?sauvegarde={black}&cible={black2}"); // ancienne adresse
         var cut = Render<Bank>();
         cut.WaitForText("Sauvegarde cible : Noire 2");
@@ -238,9 +238,9 @@ public sealed class TransferPlacesPageTests : PageTestContext
         cut.WaitForText("Sauvegarde cible : Noire —");
         Assert.EndsWith($"transfert?gauche={black2}&droite={black}", Navigation.Uri);
 
-        // Noire 2 → Y existe, Y → Noire 2 non.
-        await Choose(cut, 1, $"{y}");
-        cut.WaitForText("Sauvegarde cible : Y");
+        // Noire 2 → Ultra-Soleil existe, Ultra-Soleil → Noire 2 non.
+        await Choose(cut, 1, $"{ultraSun}");
+        cut.WaitForText("Sauvegarde cible : Ultra-Soleil");
         Assert.True(SwapButton(cut).HasAttribute("disabled"));
         Assert.Contains("ne peuvent pas aller dans « Noire 2", SwapButton(cut).GetAttribute("title"));
 
@@ -248,9 +248,9 @@ public sealed class TransferPlacesPageTests : PageTestContext
         await Choose(cut, 1, $"{black}");
         cut.WaitForText("Sauvegarde cible : Noire");
         Assert.DoesNotContain($"{black2}", await Options(cut, 1)); // la sauvegarde ouverte n'est pas sa propre cible
-        await Choose(cut, 0, $"{y}");
+        await Choose(cut, 0, $"{ultraSun}");
         cut.WaitForText("L'autre colonne montre « Stockage interne ».");
-        Assert.Equal((TransferPlace.OfSave(y), TransferPlace.DefaultGroup), Session.Places);
+        Assert.Equal((TransferPlace.OfSave(ultraSun), TransferPlace.DefaultGroup), Session.Places);
         Assert.Contains("n'est pas encore possible", cut.Find(".alert-warning li").TextContent);
     }
 

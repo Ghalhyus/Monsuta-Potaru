@@ -105,8 +105,10 @@ public static class Gen4Transfer
 
     internal static void CopyEvs(PKM from, PKM to)
     {
-        (to.EV_HP, to.EV_ATK, to.EV_DEF) = (from.EV_HP, from.EV_ATK, from.EV_DEF);
-        (to.EV_SPE, to.EV_SPA, to.EV_SPD) = (from.EV_SPE, from.EV_SPA, from.EV_SPD);
+        (to.EV_HP, to.EV_ATK, to.EV_DEF) = (Ev(from.EV_HP), Ev(from.EV_ATK), Ev(from.EV_DEF));
+        (to.EV_SPE, to.EV_SPA, to.EV_SPD) = (Ev(from.EV_SPE), Ev(from.EV_SPA), Ev(from.EV_SPD));
+
+        int Ev(int value) => Math.Min(value, to.MaxEV); // 255 jusqu'à la 5G, 252 ensuite
     }
 
     /// <summary>Rubans que la 3G connaît ; ceux des concours y sont des compteurs (Normal, Super, Hyper, Master).</summary>

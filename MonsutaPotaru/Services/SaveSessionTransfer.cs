@@ -10,7 +10,7 @@ namespace MonsutaPotaru.Services;
 /// sauvegarde ouverte (0 : aucun). <see cref="Restored"/> : le souvenir de la 2G qu'un Pokémon de la 1G retrouve en la
 /// quittant (<see cref="Gen2Memories"/> ; null : aucun). <see cref="Restored3"/> : le souvenir de la 3G qu'un Pokémon de la 1G
 /// ou de la 2G retrouve en allant en 3G et après (<see cref="Gen3Memories"/> ; null : aucun). <see cref="Kept"/> : celui de la
-/// 4G ou de la 5G qu'il redevient en y remontant, ou de la 3G ou de la 4G dont il reprend le lieu de capture en y redescendant
+/// 4G à la 6G qu'il redevient en y remontant, ou de la 3G à la 5G dont il reprend ce qu'il y avait en y redescendant
 /// (<see cref="TransferMemories"/> ; null : aucun). <see cref="Home"/> : pour un Pokémon de la Game Boy venu d'un jeu plus
 /// récent, la génération du jeu où il était avant d'y descendre (3, 4 ou 5 ; 0 : né sur Game Boy).
 /// </summary>
@@ -216,7 +216,7 @@ public sealed partial class SaveSession
     /// en descendant, celui de la génération d'arrivée, dont il reprend le lieu de capture (pas celui d'une étape d'avant).
     /// </summary>
     private TransferMemory? KeptMemory(PKM pk, SaveFile to) =>
-        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format || m.Generation <= Math.Max((int)to.Generation, 3));
+        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format || m.Generation == Math.Max((int)to.Generation, 3));
 
     /// <summary>
     /// Génération du jeu d'où est descendu un Pokémon de la Game Boy, d'après son souvenir de la 3G (<paramref name="gen3"/>) :

@@ -341,7 +341,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Y ?", dialog);
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 5G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // la 6G redescend en 5G depuis le 2026-12-20
         Assert.Contains("Ratentif", dialog);
         Assert.Contains("Arrive tel quel.", dialog);
         Assert.Empty(cut.FindAll(".transfer-illegal"));
@@ -1068,6 +1068,78 @@ public sealed partial class TransferPageTests : PageTestContext
         dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Redevient le Pokémon qu'il était en 5G : nature Modeste, talent Cœur de Coq.", dialog);
         Assert.Empty(cut.FindAll(".transfer-illegal"));
+    }
+
+    [Fact]
+    public async Task FromOmegaRuby_IntoBlack_AnnouncesWhatChangesAndWhatIsKept_ThenIntoYAndBack()
+    {
+        // Rubis Oméga (6G) → Noire (5G), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-20) : Pikachu Cosplay au nom
+        // et au dresseur trop longs, Funécire (talent caché absent de la 5G), Spinda et Keldeo Décidé ; puis Y et Rubis Oméga.
+        var omegaRuby = SwitchSaves.OmegaRuby();
+        var pikachu = Gen6ToGen5TransferTests.Pokemon(25, gender: 1);
+        pikachu.Form = 3;
+        pikachu.HeldItem = 640;
+        var litwick = Gen6ToGen5TransferTests.Pokemon(607, 0x22345679);
+        var spinda = Gen6ToGen5TransferTests.Pokemon(327, 0x32345679, 0);
+        var keldeo = Gen6ToGen5TransferTests.Pokemon(647, 0x42345679, 0);
+        keldeo.Form = 1;
+        foreach (var (pk, slot) in new[] { pikachu, litwick, spinda, keldeo }.Select((p, i) => (p, i)))
+            omegaRuby.SetBoxSlotAtIndex(pk, 0, slot);
+        foreach (var (file, save) in new[] { ("rubis-omega.sav", omegaRuby), ("noir.sav", SwitchSaves.Black()), ("y.sav", SwitchSaves.Y()) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "rubis-omega.sav", "noir.sav", " · noir.sav (6G → 5G)", 0, 1, 2, 3);
+
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : le Poké Transporter mène de la 5e génération à la 6e, mais pas dans l'autre sens.", dialog);
+        Assert.Contains("Attaques oubliées : Camaraderie", dialog);
+        Assert.Contains("Objet rendu à ton sac : Veste de Combat", dialog);
+        Assert.Contains("S'appellera « Abcdefghij » en 5G : un surnom y a 10 lettres au plus.", dialog);
+        Assert.Contains("Son dresseur s'appellera « Ghalhyu » en 5G : un nom y a 7 lettres au plus.", dialog);
+        Assert.Contains("Sera un Pikachu normal, jusqu'à son retour dans Rubis Oméga / Saphir Alpha.", dialog);
+        Assert.Contains("surnom entier, nom entier du dresseur, costume, rubans et souvenirs de la 6G.", dialog);
+        Assert.Contains("Aura le talent Marque Ombre en 5G.", dialog);
+        Assert.Contains("Une de ses taches se décalera un peu en 5G, pour garder son sexe.", dialog);
+        Assert.Contains("Prendra sa forme normale : Noire n'a pas l'autre.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        // Vers Y : il redevient celui de la 6G, sans son costume ; puis Rubis Oméga : il le remet.
+        dialog = await Send(cut, "noir.sav", "y.sav", null, SlotOf("noir.sav", 25));
+        Assert.Contains("Redevient le Pokémon qu'il était en 6G : nature Modeste, talent Paratonnerre.", dialog);
+        Assert.Contains("Reste un Pikachu normal ; le site garde son costume jusqu'à son retour dans Rubis Oméga / Saphir Alpha.", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal"));
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        dialog = await Send(cut, "y.sav", "rubis-omega.sav", null, SlotOf("y.sav", 25));
+        Assert.Contains("Remet son costume de Pikachu Cosplay.", dialog);
+
+        // Le Pikachu de 4321 : la case où il est arrivé.
+        int SlotOf(string file, ushort species)
+        {
+            Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", file)), out var save));
+            return Enumerable.Range(0, save!.SlotCount).Single(i => save.GetBoxSlotAtIndex(i) is { TID16: 4321 } p && p.Species == species);
+        }
+    }
+
+    /// <summary>Transfère ces cases (une boîte à la fois) d'une sauvegarde à l'autre, jusqu'à la confirmation, dont il rend le texte.</summary>
+    private async Task<string> Send(IRenderedComponent<Bank> cut, string from, string to, string? option, params int[] indexes)
+    {
+        Assert.True(SaveUtil.TryGetSaveFile(Db.StoredData(Db.StoredSaveId("sacha", from)), out var save));
+        await Choose(cut, from);
+        cut.WaitForText("Sauvegarde ouverte : ");
+        if (option is not null)
+            Assert.Contains(await TargetOptions(cut), o => o.EndsWith(option, StringComparison.Ordinal));
+        await ChooseTarget(cut, Db.StoredSaveId("sacha", to));
+        cut.WaitForText("Sauvegarde cible : ");
+        await cut.FindAll(".box-nav select")[0].ChangeAsync(new() { Value = (indexes[0] / save!.BoxSlotCount).ToString() });
+        foreach (var index in indexes)
+            await SaveSlots(cut)[index % save.BoxSlotCount].ClickAsync(new() { CtrlKey = true });
+        await cut.Click($"⇄ Transférer ({indexes.Length})");
+        cut.WaitForText("en attente");
+        await cut.Click("Valider");
+        return Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
     }
 
     [Fact]

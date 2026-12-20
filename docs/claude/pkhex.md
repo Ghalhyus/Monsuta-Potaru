@@ -31,6 +31,11 @@ Pour les sacs, objets et CT : `inventaire.md`.
   PK9, vérifié le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture d'une
   sauvegarde d'Émeraude ; seuls CK3 et XK3 y vont ; test `Gen2TransferTests.NewerPokemon_TowardGen3_AreRefusedWithoutHanging`).
   PK4 → PK3 est fait par le site (`Gen4Transfer`, 2026-12-19), comme PK5 → PK4 (`Gen5Transfer`) et PK5 → PK3 (les deux à la suite).
+  PK6 → PK5 : `NoTransferRoute`, fait par le site (`Gen6Transfer`, 2026-12-20). PK5 → PK6 met la constante de chiffrement au PID
+  d'origine, inverse le bit 31 du PID si l'écart avec le dresseur va de 8 à 15, remplace les rubans de concours et de combat par
+  leur nombre (`RibbonCountMemoryContest`, sans poser `HasContestMemoryRibbon`), perd `NSparkle`, et donne Tête de Roc aux
+  Bargantua bleus qui ont Téméraire dans Noire / Blanche (légal en 5G). Noms : PK5 10 et 7 lettres, PK6 12 et 12, coupés sans
+  erreur à l'écriture. EV : 252 au plus dès la 6G (`MaxEV`), 255 avant, non vérifié à l'écriture.
   `PK4.Nature` se lit dans le PID : l'écrire ne change rien, sans erreur. `PK4.Ball` ne garde une Ball d'HeartGold / SoulSilver que
   si `Version` (posée avant) est l'un des deux.
   Un PK3 a ses pièges : `Language` se pose **avant** les noms (il décide de leur alphabet), `IsNicknamed` se lit sur le nom,
@@ -106,5 +111,5 @@ Pour les sacs, objets et CT : `inventaire.md`.
 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
 
-- Sur Noir 2 / Blanc 2, PKHeX accepte les Pokémon de génération 5 ou antérieure ; un Pokémon de génération 6+
-  déposé depuis un autre jeu restera dans le stockage interne.
+- Sur Noir 2 / Blanc 2, PKHeX accepte les Pokémon de génération 5 ou antérieure ; un Pokémon de génération 6
+  passe par la conversion du site (`Gen6Transfer`) ; de génération 7+, il restera dans le stockage interne.

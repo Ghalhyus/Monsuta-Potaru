@@ -452,7 +452,7 @@ public sealed partial class SaveSession
             return null;
         }
 
-        var converted = pk.GetType() == sav.PKMType ? SameFormat(sav, pk, transfer) : Convert(sav, pk, past, out error);
+        var converted = pk.GetType() == sav.PKMType ? SameFormat(sav, pk, transfer, past) : Convert(sav, pk, past, out error);
         if (converted is null)
             return null;
 
@@ -468,13 +468,17 @@ public sealed partial class SaveSession
     /// <summary>
     /// Un Pokémon déjà au format de <paramref name="sav"/> : tel quel, moins les attaques que le jeu n'a pas (une copie :
     /// Lame Pangéenne d'un Groudon de Rubis Oméga vers Y) ; au transfert de la page « Transfert », une copie suit les
-    /// règles de HOME (choix de l'utilisateur, 2026-12-08 : Noire → Noire 2, Épée → Bouclier…).
+    /// règles de HOME (choix de l'utilisateur, 2026-12-08 : Noire → Noire 2, Épée → Bouclier…). Dans les deux cas, un Pikachu
+    /// Cosplay qui revient dans Rubis Oméga / Saphir Alpha y remet son costume (<see cref="TransferMemories.PutCostumeBack"/>).
     /// </summary>
-    private static PKM SameFormat(SaveFile sav, PKM pk, bool transfer)
+    private static PKM SameFormat(SaveFile sav, PKM pk, bool transfer, PokemonPast past)
     {
-        if (!transfer)
+        if (!transfer && past.KeptOf(6) is null)
             return GenerationTransfer.WithoutAbsentMoves(pk, sav);
         var copy = pk.Clone();
+        TransferMemories.PutCostumeBack(copy, sav, past);
+        if (!transfer)
+            return GenerationTransfer.WithoutAbsentMoves(copy, sav);
         GenerationTransfer.Finish(pk, copy, sav);
         return copy;
     }
@@ -694,7 +698,7 @@ public sealed partial class SaveSession
 /// <summary>
 /// Ce que le site sait du passé d'un Pokémon, rendu au passage : son vrai jeu d'origine s'il vient de la 1re ou de la 2e
 /// génération (<see cref="PokemonOrigins"/> ; Any s'il est inconnu), son souvenir de la 2G (<see cref="Gen2Memories"/>), celui
-/// de la 3G (<see cref="Gen3Memories"/>), et <see cref="Kept"/>, ceux de la 3G, de la 4G et de la 5G qui servent pour aller
+/// de la 3G (<see cref="Gen3Memories"/>), et <see cref="Kept"/>, ceux de la 3G à la 6G qui servent pour aller
 /// dans le jeu d'arrivée (<see cref="TransferMemories.ChainFor"/>).
 /// </summary>
 public readonly record struct PokemonPast(GameVersion Origin = GameVersion.Any, Gen2Memory? Gen2 = null, Gen3Memory? Gen3 = null,
