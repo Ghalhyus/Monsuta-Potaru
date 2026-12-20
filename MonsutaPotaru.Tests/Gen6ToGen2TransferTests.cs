@@ -133,7 +133,7 @@ public sealed class Gen6ToGen2TransferTests : PageTestContext
 
     // ---------- Retours ----------
 
-    private static async Task<TestDatabase> Stored(params (string File, PKM Pokemon)[] added)
+    internal static async Task<TestDatabase> Stored(params (string File, PKM Pokemon)[] added)
     {
         var db = new TestDatabase("sacha");
         foreach (var file in new[] { "rubis-omega.sav", "y.sav", "noire-2.sav", "perle.sav", "rouge-feu.sav", "argent.sav", "rouge.sav" })

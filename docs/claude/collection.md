@@ -523,7 +523,13 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   actuel (dans la 6G, un Pokémon reçu d'un autre dresseur repart de la valeur de base). Vérifié dans le navigateur : les 11
   Pokémon de la boîte 1 de `rubis-omega.sav` qui existent en 2G (dont le Pikachu Cosplay) reviennent d'`argent.sav` identiques, aux
   PP et aux attaques oubliées près. Tests : `Gen6ToGen2TransferTests`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`) et Gen2 (puis `Gen3Transfer`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  6G → 2G commité le 2026-12-20, puis **6G → 1G** (même jour, « à la 1G » ; la 6G a alors toutes ses cibles plus anciennes) :
+  cibles Rouge, Bleu, Vert, Jaune ; mêmes règles que 5G → 1G, sans rien de nouveau à choisir : le 6G → 2G puis le Time Capsule,
+  attaques > 165 oubliées, objet toujours rendu au sac de la 6G. Souvenirs écrits et rendus comme depuis la 2G ; à une escale en
+  2G, bonheur et Pokérus reviennent tout de suite. Vérifié dans le navigateur : les 10 Pokémon de la boîte 1 de `rubis-omega.sav`
+  qui existent en 1G (dont le Pikachu Cosplay) reviennent de `rouge.sav` identiques, aux PP et aux attaques oubliées près. Tests :
+  `Gen6ToGen1TransferTests`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -723,7 +729,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (3G → 2G, souvenir de la 3G), `Gen3ToGen1TransferTests` (3G → 1G, escale en 2G),
   `Gen4ToGen3TransferTests` (4G → 3G, les deux souvenirs, chaîne avec la 2G, stockage interne et GTS),
   `Gen4ToGen2TransferTests` (4G → 2G, retours vers la 3G, la 4G et la 5G, talent affiché), `Gen4ToGen1TransferTests`
-  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen5ToGen2TransferTests` (5G → 2G), `Gen5ToGen1TransferTests` (5G → 1G), `Gen6ToGen5TransferTests` (6G → 5G), `Gen6ToGen4TransferTests` (6G → 4G), `Gen6ToGen3TransferTests` (6G → 3G), `Gen6ToGen2TransferTests` (6G → 2G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen5ToGen2TransferTests` (5G → 2G), `Gen5ToGen1TransferTests` (5G → 1G), `Gen6ToGen5TransferTests` (6G → 5G), `Gen6ToGen4TransferTests` (6G → 4G), `Gen6ToGen3TransferTests` (6G → 3G), `Gen6ToGen2TransferTests` (6G → 2G), `Gen6ToGen1TransferTests` (6G → 1G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Envois refusés : hackroms et Pokémon modifiés (2026-12-18)
@@ -890,7 +896,8 @@ Alpha, attaques de la 6G oubliées, objet gardé s'il existe en 5G sinon rendu a
 rend quand il y remonte, et retient dès la montée l'éclat de N et les rubans de concours d'un Pokémon de la 5G ; et vers la
 **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), de même puis comme depuis la 5e ; et vers la **3e** (Rubis, Saphir,
 Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e ; et vers la **2e** (Or, Argent, Cristal), de même puis
-comme depuis la 3e.
+comme depuis la 3e ; et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule (objet toujours rendu au
+sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu

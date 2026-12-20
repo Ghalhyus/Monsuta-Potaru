@@ -71,10 +71,11 @@ public sealed class Gen6TransferTests : IDisposable
     // ---------- Paires ----------
 
     [Fact]
-    public void TargetVersions_FromGen6_AreSecondToEighthGenerationGamesAndScarletViolet()
+    public void TargetVersions_FromGen6_AreFirstToEighthGenerationGamesAndScarletViolet()
     {
         var expected = new[]
         {
+            GameVersion.RD, GameVersion.GN, GameVersion.BU, GameVersion.YW, GameVersion.RB, // 2026-12-20 : Gen6ToGen1TransferTests
             GameVersion.GD, GameVersion.SI, GameVersion.C, GameVersion.GS, // 2026-12-20 : Gen6ToGen2TransferTests
             GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.RS, GameVersion.FRLG, // 2026-12-20 : Gen6ToGen3TransferTests
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS, // 2026-12-20 : Gen6ToGen4TransferTests
@@ -89,13 +90,13 @@ public sealed class Gen6TransferTests : IDisposable
     }
 
     [Fact]
-    public void OpenTarget_FromY_SameGenerationAccepted_OlderRefused()
+    public void OpenTarget_FromY_SameOlderAndNewerGenerationsAccepted()
     {
         var session = new SaveSession();
         Assert.True(session.TryLoad(SwitchSaves.File(SwitchSaves.Y()), "y", out var error), error);
 
-        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Old("rouge.sav")), "rouge", out error));
-        Assert.Equal("Le transfert d'Y vers Rouge n'est pas encore possible.", error);
+        Assert.True(session.OpenTarget(4, 1, SwitchSaves.File(SwitchSaves.Old("rouge.sav")), "rouge", out error), error); // toutes les plus anciennes depuis le 2026-12-20
+        Assert.True(session.CloseTarget());
         Assert.True(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.OmegaRuby()), "ro", out error), error);
         Assert.True(session.CloseTarget());
         Assert.True(session.OpenTarget(3, 1, SwitchSaves.File(SwitchSaves.Scarlet()), "ecarlate", out error), error);
