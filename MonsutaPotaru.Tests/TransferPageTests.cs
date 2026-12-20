@@ -1159,6 +1159,36 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains("Redevient le Pokémon qu'il était en 6G : nature Modeste, talent Cœur de Coq.", dialog);
     }
 
+    [Fact]
+    public async Task FromY_IntoFireRed_AnnouncesTheThreeSteps_ThenIntoPearl_NamesItsHome()
+    {
+        // Y (6G) → Rouge Feu (3G), par les règles de la 5G, de la 4G puis de la 3G ; puis Perle (4G), où il n'a jamais été.
+        var y = SwitchSaves.Y();
+        var pidgey = Gen6ToGen5TransferTests.Pokemon();
+        pidgey.HeldItem = 270; // Orbe Vie, absent de la 3G
+        y.SetBoxSlotAtIndex(pidgey, 0, 0);
+        y.SetBoxSlotAtIndex(Gen6ToGen5TransferTests.Pokemon(386, 0x22345679, 0), 0, 1);
+        foreach (var (file, save) in new[] { ("y.sav", y), ("rouge-feu.sav", SwitchSaves.Old("rouge-feu.sav")), ("perle.sav", SwitchSaves.Old("perle.sav")) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "y.sav", "rouge-feu.sav", " · rouge-feu.sav (6G → 3G)", 0, 1);
+
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo 3DS ne renvoient pas de Pokémon vers la Game Boy Advance.", dialog);
+        Assert.Contains("Objet rendu à ton sac : Orbe Vie", dialog);
+        Assert.Contains("Son dresseur s'appellera « Ghalhyu » en 3G : un nom y a 7 lettres au plus.", dialog);
+        Assert.Contains("Aura le talent Regard Vif en 3G.", dialog);
+        Assert.Contains("Sera dans une Poké Ball en 3G.", dialog);
+        Assert.Contains("Prendra la forme que Rouge Feu donne à Deoxys.", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 6G : lieu et date de capture, PID, surnom entier, nom entier du dresseur, talent Cœur de Coq, Ball, rubans et souvenirs de la 6G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "rouge-feu.sav", "perle.sav", null, SlotOf("rouge-feu.sav", 16));
+        Assert.Contains("Aura en 4G la nature Modeste, talent Regard Vif ; le site garde le reste jusqu'à son retour en 6G.", dialog);
+    }
+
     /// <summary>La case du Pokémon de cette espèce, du dresseur 4321, dans cette sauvegarde stockée.</summary>
     private int SlotOf(string file, ushort species)
     {
@@ -1330,7 +1360,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Rubis Oméga ?", dialog);
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // la 6G redescend en 3G depuis le 2026-12-20
         Assert.Contains("Arrive tel quel.", dialog);
 
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »

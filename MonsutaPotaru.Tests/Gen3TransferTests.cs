@@ -146,7 +146,7 @@ public sealed class Gen3TransferTests
         Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Noire")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Y")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Rubis Oméga")));
-        Assert.False(GenerationTransfer.CanTransfer(Game("Y"), source));
+        Assert.True(GenerationTransfer.CanTransfer(Game("Y"), source)); // 6G → 3G existe (2026-12-20)
         Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Y")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Ultra-Soleil")));
         Assert.False(GenerationTransfer.CanTransfer(Game("Ultra-Soleil"), source));

@@ -13,7 +13,7 @@
    Pokémon de la 3G qu'il redevient (en 2G depuis la 1G : son bonheur et son Pokérus de la 3G). De même de la 4G vers la
    3G (souvenir de la 4G : TransferMemories), avec le talent, la Ball et la forme de Deoxys que la 3G change ; et de la 4G vers la 2G ou la 1G, les deux souvenirs à la fois. De la
    5G vers la 4G, de même (souvenir de la 5G), avec la nature de Spinda, le talent caché, la Rêve Ball et les formes que
-   Diamant / Perle n'ont pas, et vers la 3G, la 2G ou la 1G, les étapes à la suite. De la 6G vers la 5G ou la 4G, de même (souvenir de la 6G), avec
+   Diamant / Perle n'ont pas, et vers la 3G, la 2G ou la 1G, les étapes à la suite. De la 6G vers la 5G, la 4G ou la 3G, de même (souvenir de la 6G), avec
    les noms trop longs, les taches de Spinda, le talent et les formes que la 5G n'a pas, et le costume d'un Pikachu Cosplay. Les boutons viennent de la page. *@
 
 <div class="card">
@@ -86,7 +86,7 @@
     {
         { Generation: <= 2 } => $"les jeux {(Source.Generation >= 4 ? "Nintendo DS" : "Game Boy Advance")} n'échangent pas avec ceux de la Game Boy",
         { Generation: 3 } when Source.Generation == 4 => "les jeux Nintendo DS reçoivent les Pokémon de la Game Boy Advance, mais n'y en renvoient pas",
-        { Generation: 3 } when Source.Generation == 5 => "les jeux Nintendo DS ne renvoient pas de Pokémon vers la Game Boy Advance",
+        { Generation: 3 } when Source.Generation is 5 or 6 => $"les jeux Nintendo {(Source.Generation == 5 ? "DS" : "3DS")} ne renvoient pas de Pokémon vers la Game Boy Advance",
         { Generation: 4 } when Source.Generation == 5 => "les jeux de la 5e génération reçoivent les Pokémon de la 4e, mais n'y en renvoient pas",
         { Generation: 4 } when Source.Generation == 6 => "les jeux Nintendo 3DS ne renvoient pas de Pokémon vers la Nintendo DS",
         { Generation: 5 } when Source.Generation == 6 => "le Poké Transporter mène de la 5e génération à la 6e, mais pas dans l'autre sens",
@@ -172,8 +172,8 @@
             notes.AddRange(ToGbaNotes(transfer.Original, inGba, transfer.Kept is not null));
         if (transfer.Original is PK5 fromGen5 && arrived is PK4 inGen4)
             notes.AddRange(ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null));
-        if (transfer.Original is PK6 fromGen6 && arrived is PK4 or PK5)
-            notes.AddRange(FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation == 4));
+        if (transfer.Original is PK6 fromGen6 && arrived is PK3 or PK4 or PK5)
+            notes.AddRange(FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation));
         if (arrived is { Format: >= 6 } && Gen6Transfer.IsCosplayPikachu(transfer.Original) && !Gen6Transfer.IsCosplayPikachu(arrived))
             notes.Add("Sera un Pikachu normal, que PKHeX jugera illégal ; le site garde son costume jusqu'à son retour dans Rubis Oméga / Saphir Alpha.");
         if (transfer.Kept is { Generation: 6 } && arrived is { Species: (ushort)Species.Pikachu })
@@ -190,7 +190,7 @@
         { Restored3: { } gen3 } when Target.Save.Generation == 2 => $"Retrouve ce qu'il avait en {transfer.Home}G : {Gen3Memories.DescribeInGen2(gen3)}.",
         _ when arrived is null => null,
         { Kept: { } memory } when Target.Save.Generation == memory.Generation && TransferMemories.NeverIn(memory) =>
-            $"Aura en {memory.Generation}G la {NatureAndAbility(arrived)} ; le site garde le reste jusqu'à son retour en {memory.Generation + 1}G.",
+            $"Aura en {memory.Generation}G la {NatureAndAbility(arrived)} ; le site garde le reste jusqu'à son retour en {transfer.Home}G.",
         { Kept.Generation: >= 4 and var kept } when Target.Save.Generation > Source.Generation =>
             $"Redevient le Pokémon qu'il était en {kept}G : {NatureAndAbility(arrived)}.",
         { Restored3: { } gen3 } when Gen3Memories.NeverInGen3(gen3) =>
@@ -271,17 +271,17 @@
     }
 
     /// <summary>
-    /// De la 6G vers la 5G ou la 4G : le lieu de capture que retrouve un Pokémon monté de la 4G (<paramref name="restored"/>), ce
-    /// que le jeu change (nom coupé, taches et nature de Spinda, talent, Ball, forme) et ce que le site garde. En 5G, un Pokémon né
-    /// avant la 6G garde son lieu de capture.
+    /// De la 6G vers la 5G, la 4G ou la 3G : le lieu de capture que retrouve un Pokémon monté de la 4G ou de la 3G
+    /// (<paramref name="restored"/> : la génération de son souvenir), ce que le jeu change (nom coupé, taches et nature de Spinda,
+    /// talent, Ball, forme) et ce que le site garde. En 5G, un Pokémon né avant la 6G garde son lieu de capture.
     /// </summary>
-    private IEnumerable<string> FromGen6Notes(PK6 original, PKM arrived, bool restored)
+    private IEnumerable<string> FromGen6Notes(PK6 original, PKM arrived, int? restored)
     {
-        if (restored)
-            yield return "Retrouve son lieu et son niveau de capture de la 4G.";
-        List<string> kept = original.Gen6 || arrived.Format == 4 ? ["lieu et date de capture"] : [];
+        if (restored <= 4)
+            yield return $"Retrouve son lieu et son niveau de capture de la {restored}G.";
+        List<string> kept = original.Gen6 || arrived.Format <= 4 ? ["lieu et date de capture"] : [];
         if (arrived.PID != original.PID)
-            kept.Add("PID"); // un autre PID pour garder son sexe, son chromatique, son talent ou (en 4G) sa nature
+            kept.Add("PID"); // un autre PID pour garder son sexe, son chromatique, son talent, ou (en 4G et en 3G) sa nature
         foreach (var change in CutNames(original, arrived, kept))
             yield return change;
         foreach (var change in NatureAbilityAndBall(original, arrived, kept))
@@ -298,11 +298,16 @@
             kept.Add("forme");
             yield return $"Prendra sa forme normale : {Target.GameName} n'a pas l'autre.";
         }
+        else if (arrived is PK3 && original.Species == (ushort)Species.Deoxys)
+        {
+            kept.Add("forme");
+            yield return $"Prendra la forme que {Target.GameName} donne à Deoxys.";
+        }
         kept.Add("rubans et souvenirs de la 6G");
         yield return $"Gardés par le site, rendus s'il revient en 6G : {string.Join(", ", kept)}.";
     }
 
-    /// <summary>Surnom et nom du dresseur trop longs pour la 5G ou la 4G (10 et 7 lettres), coupés ; ajoutés à ce que le site garde (<paramref name="kept"/>).</summary>
+    /// <summary>Surnom et nom du dresseur trop longs avant la 6G (10 et 7 lettres), coupés ; ajoutés à ce que le site garde (<paramref name="kept"/>).</summary>
     private static IEnumerable<string> CutNames(PK6 original, PKM arrived, List<string> kept)
     {
         if (original.IsNicknamed && original.Nickname.Length > arrived.MaxStringLengthNickname)

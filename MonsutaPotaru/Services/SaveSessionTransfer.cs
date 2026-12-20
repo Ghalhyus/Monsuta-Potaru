@@ -11,8 +11,9 @@ namespace MonsutaPotaru.Services;
 /// quittant (<see cref="Gen2Memories"/> ; null : aucun). <see cref="Restored3"/> : le souvenir de la 3G qu'un Pokémon de la 1G
 /// ou de la 2G retrouve en allant en 3G et après (<see cref="Gen3Memories"/> ; null : aucun). <see cref="Kept"/> : celui de la
 /// 4G à la 6G qu'il redevient en y remontant, ou de la 3G à la 5G dont il reprend ce qu'il y avait en y redescendant
-/// (<see cref="TransferMemories"/> ; null : aucun). <see cref="Home"/> : pour un Pokémon de la Game Boy venu d'un jeu plus
-/// récent, la génération du jeu où il était avant d'y descendre (3, 4 ou 5 ; 0 : né sur Game Boy).
+/// (<see cref="TransferMemories"/> ; null : aucun). <see cref="Home"/> : pour un Pokémon qui remonte, la
+/// génération du jeu où il était avant de descendre, s'il vient de la Game Boy ou s'il n'a fait que passer par la génération
+/// d'arrivée (3 à 6 ; 0 sinon).
 /// </summary>
 public sealed record PendingTransfer(PKM Original, int FromBox, int FromSlot, int Box, int Slot, int ReturnedItem, Gen2Memory? Restored = null,
     Gen3Memory? Restored3 = null, TransferMemory? Kept = null, int Home = 0);
@@ -206,7 +207,8 @@ public sealed partial class SaveSession
         var restored = target.Save.Generation > 1 ? MemoryOf(pk) : null;
         // En montant depuis la 1G ou la 2G : vers la 3G et après, il redevient le Pokémon de la 3G ; en 2G, il y reprend son bonheur.
         var restored3 = target.Save.Generation > Save.Generation ? Gen3MemoryOf(pk) : null;
-        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3, KeptMemory(pk, target.Save), Home(restored3)));
+        var kept = KeptMemory(pk, target.Save);
+        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3, kept, Home(restored3, kept)));
         Clear(box, slot);
         return true;
     }
@@ -220,18 +222,21 @@ public sealed partial class SaveSession
         KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format || (m.Generation == Math.Max((int)to.Generation, 3) && m.Generation >= pk.Generation));
 
     /// <summary>
-    /// Génération du jeu d'où est descendu un Pokémon de la Game Boy, d'après son souvenir de la 3G (<paramref name="gen3"/>) :
-    /// la 3G, sauf s'il n'a fait qu'y passer (<see cref="Gen3Memories.NeverInGen3"/>) : la 4G, ou la 5G s'il n'a fait que
-    /// passer par la 4G aussi ; 0 sans souvenir.
+    /// Génération du jeu d'où est descendu ce Pokémon (<see cref="PendingTransfer.Home"/>) : celle du souvenir
+    /// rendu (<paramref name="kept"/>), ou, pour un Pokémon de la Game Boy qui ne dépasse pas la 3G, celle de son souvenir de la
+    /// 3G (<paramref name="gen3"/>) ; s'il n'a fait qu'y passer, la première génération plus récente où il a vraiment été. 0 sans
+    /// souvenir.
     /// </summary>
-    private int Home(Gen3Memory? gen3)
+    private int Home(Gen3Memory? gen3, TransferMemory? kept)
     {
+        if (kept is not null)
+            return TransferMemories.HomeOf(kept, KeptMemories);
         if (gen3 is null)
             return 0;
         if (!Gen3Memories.NeverInGen3(gen3))
             return 3;
         var key = (PokemonFingerprint.Of(new PK3(gen3.Data.ToArray())), 4);
-        return KeptMemories.TryGetValue(key, out var gen4) && TransferMemories.NeverIn(gen4) ? 5 : 4;
+        return KeptMemories.TryGetValue(key, out var gen4) ? TransferMemories.HomeOf(gen4, KeptMemories) : 4;
     }
 
     /// <summary>Remet un Pokémon transféré dans sa case (ou la première libre), et son objet sur lui. False s'il n'y a plus de place.</summary>

@@ -64,6 +64,17 @@ public static class TransferMemories
     /// </summary>
     public static bool NeverIn(TransferMemory memory) => Read(memory).Version == GameVersion.Any;
 
+    /// <summary>
+    /// La première génération où le Pokémon de ce souvenir a vraiment été, en remontant : celle du souvenir, ou celle du suivant
+    /// s'il n'a fait qu'y passer (<see cref="NeverIn"/> : un Pokémon de la 6G descendu droit en 3G n'a été ni en 4G, ni en 5G).
+    /// </summary>
+    public static int HomeOf(TransferMemory memory, IReadOnlyDictionary<(string, int), TransferMemory> memories)
+    {
+        while (NeverIn(memory) && memories.TryGetValue((PokemonFingerprint.Of(Read(memory)), memory.Generation + 1), out var next))
+            memory = next;
+        return memory.Generation;
+    }
+
     /// <summary>Le Pokémon gardé dans ce souvenir.</summary>
     private static PKM Read(TransferMemory memory) => memory.Generation switch
     {
