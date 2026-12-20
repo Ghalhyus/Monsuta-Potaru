@@ -479,7 +479,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (`ClimbFromGen5Async`, `TransferMemories.Dress`, y compris de X / Y vers Rubis Oméga, même format, et au retrait). 6G → 5G
   commité le 2026-12-20, puis, dans un commit à part (même jour), le **départ direct** de Rubis Oméga vers X, Y, la 7G et après,
   refusé jusque-là : même règle (`Gen6Transfer.WithoutCostume`, retrait et GTS compris) ; le souvenir 6 y est écrit au départ et
-  attend le futur 7G → 6G. Sans costume, PKHeX le juge illégal (`EncInvalid`, annoncé dans la confirmation) mais il garde
+  attend son retour de la 7G (7G → 6G, même jour). Sans costume, PKHeX le juge illégal (`EncInvalid`, annoncé dans la confirmation) mais il garde
   ses attaques, celle du costume comprise (Poing Météore…), partout où elles existent (pas dans Let's Go ; règle du 2026-12-20). Les échanges (Échange interne, entre amis, GTS en direct)
   le refusent toujours vers X / Y : ils n'écrivent pas de souvenir, son costume serait perdu.
   **Souvenirs** (`TransferMemories`, sans migration) : **6**, le Pokémon de la 6G descendu (`RestoreGen6`, EV plafonnés à 252) ;
@@ -529,7 +529,33 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   2G, bonheur et Pokérus reviennent tout de suite. Vérifié dans le navigateur : les 10 Pokémon de la boîte 1 de `rubis-omega.sav`
   qui existent en 1G (dont le Pikachu Cosplay) reviennent de `rouge.sav` identiques, aux PP et aux attaques oubliées près. Tests :
   `Gen6ToGen1TransferTests`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  Carte suivante (2026-12-20, « 7G descendante ») : 6G → 1G commité le 2026-12-20, puis **7G → 6G** (puis 7G → 5G, 4G, 3G, 2G, 1G,
+  une génération cible à la fois, même cycle : essai de l'utilisateur, son commit, la suivante) : sources Soleil, Lune, Ultra-Soleil,
+  Ultra-Lune **et Let's Go** ; cibles X, Y, Rubis Oméga, Saphir Alpha ; **aucun vrai jeu** (avertissement, `Unofficial`).
+  Conversion du site (`Services/Gen7Transfer.cs`, PKHeX ne sait pas) : le PK7 est un PK6 à quelques octets près (0xDE :
+  entraînement ultime / terrain de la 4G, 0x16-0x17 : marquages / sac d'entraînement, 0x35-0x36 : rubans d'Alola), copié puis
+  corrigé ; PID et empreinte ne changent pas. Choix de l'utilisateur (formulaires) :
+  **formes de la 7G grisées** (`HasNewForm` : Alola, Dominants, Pikachu à casquette dont les numéros sont ceux du Cosplay, Amphinobi
+  Synergie, Zygarde ; Pikachu et Évoli Partenaires) ; **entraînement ultime → vrais IV à 31** en 6G (la Puissance Cachée peut
+  changer), les vrais IV reviennent en 7G ; **cristal Z tenu : il disparaît**, vers la 8G, la 9G et Let's Go aussi
+  (`LosesZCrystal` : le Pokémon en tient une copie, numéros 776 et suivants, l'original reste dans sa poche ; Arceus perd la forme
+  qu'il en tirait) ; **Pokémon chinois grisés** (`ChineseRefusal`). Talent absent de la 6G (17 espèces, Ectoplasma…) : celui du même
+  emplacement ; Ultra Ball des Ultra-Chimères : Poké Ball. Né en 7G ou sur la Console virtuelle : jeu d'arrivée, lieu 30001
+  (« Échange Link (PNJ) » en 6G ; 30002 en 5G) ; né avant : les siens, légal.
+  **Let's Go** : **0 EV**, bonbons gardés ; région de la console de la sauvegarde d'arrivée ; il a un talent, même si le jeu ne le montre
+  pas. Détour **permis** par la 6G vers Ultra-Soleil : il y retrouve ses vrais IV et son entraînement (`RestoreTraining`), ses bonbons
+  attendent Let's Go ; en 8G et après, il redevient celui de Let's Go. Un Pokémon de la 6G allé dans Let's Go retrouve ses EV, sa Ball,
+  ses concours et ses souvenirs (`RestoreGen6(PB7, …)`) ; d'Ultra-Soleil vers Let's Go, le retour existe par la 6G (« Pas de retour
+  direct »).
+  **Souvenirs** (sans migration) : **7**, le Pokémon de la 7G descendu (`RestoreGen7`) ; **70** (`TransferMemories.LetsGo`), celui de
+  Let's Go, à part car un Pokémon peut avoir les deux ; **6**, aussi, le Pokémon de la 6G **retenu dès sa montée** (costume, sac
+  d'entraînement, souvenir du dresseur ; un Pikachu Cosplay remet son costume en revenant de la 7G dans Rubis Oméga). À la descente de la
+  6G vers la 5G, seuls les souvenirs d'avant la 6G suivent l'empreinte : celui de la 7G reste sous celle de la 6G. Bonheur : en 6G et en
+  7G, chaque dresseur a le sien (`RegainWithFriendships`). Confirmation : `ToGen6Notes`. Vérifié dans le navigateur : 22 vrais
+  Pokémon de `ultra-soleil.sav` reviennent de `y.sav` identiques, aux PP près ; un Bulbizarre de Let's Go fait Y, Ultra-Soleil, Let's Go
+  et retrouve ses bonbons. Pas de vraie sauvegarde Let's Go : fabriquée. Tests : `Gen7ToGen6TransferTests`,
+  `TransferPageTests.FromUltraSun_IntoY_…`, `FromLetsGo_IntoY_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen6 (`Gen7Transfer`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -915,7 +941,11 @@ rend quand il y remonte, et retient dès la montée l'éclat de N et les rubans 
 **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), de même puis comme depuis la 5e ; et vers la **3e** (Rubis, Saphir,
 Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e ; et vers la **2e** (Or, Argent, Cristal), de même puis
 comme depuis la 3e ; et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule (objet toujours rendu au
-sac).
+sac) ; depuis la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go) vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha),
+qu'aucun vrai jeu ne fait (avertissement) : formes de la 7G (Alola, casquettes, Dominants, Zygarde…) et Pokémon chinois grisés,
+entraînement ultime changé en vrais IV à 31, talent absent de la 6G remplacé par celui du même emplacement, Let's Go à 0 EV ; le
+site garde le Pokémon de la 7G et le rend quand il y remonte (bonbons au retour dans Let's Go). Un **cristal Z** tenu disparaît en
+quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon jugé illégal par PKHeX passe quand même. **Attaques** (2026-12-20, une seule règle, dans les deux sens et partout) : il

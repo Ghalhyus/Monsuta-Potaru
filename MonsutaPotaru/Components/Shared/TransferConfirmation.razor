@@ -14,13 +14,22 @@
    3G (souvenir de la 4G : TransferMemories), avec le talent, la Ball et la forme de Deoxys que la 3G change ; et de la 4G vers la 2G ou la 1G, les deux souvenirs à la fois. De la
    5G vers la 4G, de même (souvenir de la 5G), avec la nature de Spinda, le talent caché, la Rêve Ball et les formes que
    Diamant / Perle n'ont pas, et vers la 3G, la 2G ou la 1G, les étapes à la suite. De la 6G vers une plus ancienne, de même (souvenir de la 6G), avec
-   les noms trop longs, les taches de Spinda, le talent et les formes que la 5G n'a pas, et le costume d'un Pikachu Cosplay. Les boutons viennent de la page. *@
+   les noms trop longs, les taches de Spinda, le talent et les formes que la 5G n'a pas, et le costume d'un Pikachu Cosplay. De la 7G
+   vers la 6G, de même (souvenir de la 7G ou de Let's Go), avec les IV à 31 de l'entraînement ultime, la Ball et le talent que la 6G
+   n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). Les boutons viennent de la page. *@
 
 <div class="card">
     <div class="card-body">
         <h2 class="h5">Transférer @Count(Target.Transfers.Count) vers @Target.GameName ?</h2>
 
-        @if (!GenerationTransfer.CanTransfer(Target.Save, Source))
+        @if (Target.Save is SAV7b && Source is SAV7)
+        {
+            <p class="mb-2">
+                <strong>Pas de retour direct :</strong> pour revenir dans @SourceGameName, @(Target.Transfers.Count == 1 ? "il devra" : "ils devront")
+                passer par un jeu de 6G.
+            </p>
+        }
+        else if (!GenerationTransfer.CanTransfer(Target.Save, Source))
         {
             <p class="mb-2">
                 <strong>Sans retour pour l'instant :</strong> @(Target.Transfers.Count == 1 ? "il ne pourra plus revenir" : "ils ne pourront plus revenir")
@@ -71,11 +80,14 @@
 
     /// <summary>
     /// Aucun vrai jeu ne fait ce transfert (<see cref="GenerationTransfer.ArrivesIllegal"/>) ; sauf si tous les Pokémon
-    /// redeviennent celui de la 3G à la 6G qu'ils étaient (<see cref="PendingTransfer.Restored3"/>,
-    /// <see cref="PendingTransfer.Kept"/>), hors Let's Go.
+    /// redeviennent celui de la 3G à la 7G qu'ils étaient (<see cref="PendingTransfer.Restored3"/>,
+    /// <see cref="PendingTransfer.Kept"/>) ; dans Let's Go, seulement ceux qui en viennent.
     /// </summary>
     private bool ArrivesIllegal => GenerationTransfer.ArrivesIllegal(Source, Target.Save)
-        && (Target.Save.Context == EntityContext.Gen7b || Target.Save.Generation <= 2 || !Target.Transfers.TrueForAll(IsItselfAgain));
+        && (Target.Save.Generation <= 2 || !Target.Transfers.TrueForAll(Target.Save is SAV7b ? IsFromLetsGo : IsItselfAgain));
+
+    /// <summary>Le Pokémon vient de Let's Go, par la 6G : le site a gardé ce qu'il y était.</summary>
+    private static bool IsFromLetsGo(PendingTransfer transfer) => transfer.Kept?.Generation == TransferMemories.LetsGo;
 
     /// <summary>Le Pokémon redevient celui d'un jeu où il a été (pas descendu de la 4G en 2G, qui arrive en 3G pour la première fois, ni de la 5G en 3G, qui arrive en 4G).</summary>
     private static bool IsItselfAgain(PendingTransfer transfer) =>
@@ -90,6 +102,8 @@
         { Generation: 4 } when Source.Generation == 5 => "les jeux de la 5e génération reçoivent les Pokémon de la 4e, mais n'y en renvoient pas",
         { Generation: 4 } when Source.Generation == 6 => "les jeux Nintendo 3DS ne renvoient pas de Pokémon vers la Nintendo DS",
         { Generation: 5 } when Source.Generation == 6 => "le Poké Transporter mène de la 5e génération à la 6e, mais pas dans l'autre sens",
+        { Generation: 6 } when Source is SAV7b => $"{SourceGameName} n'envoie ses Pokémon que vers Pokémon HOME, pas vers la Nintendo 3DS",
+        { Generation: 6 } when Source.Generation == 7 => "Pokémon Bank mène de la 6e génération à la 7e, mais pas dans l'autre sens",
         { Context: EntityContext.Gen7b } => $"{Target.GameName} ne reçoit que des Pokémon de Pokémon GO",
         { Generation: 7 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, avec d'autres règles",
         { Generation: 8 or 9 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, Pokémon Bank et HOME, avec d'autres règles",
@@ -113,8 +127,7 @@
     };
 
     /// <summary>
-    /// Où le Pokémon ne pourra plus revenir : « un jeu de 6G », ou le jeu de départ dans la même génération (Ultra-Soleil →
-    /// Let's Go : PKHeX ne sait pas faire le chemin inverse).
+    /// Où le Pokémon ne pourra plus revenir : « un jeu de 8G », ou le jeu de départ dans la même génération.
     /// </summary>
     private string Origin() => Source.Generation == Target.Save.Generation
         ? SourceGameName
@@ -140,9 +153,17 @@
             {
                 <div class="small">@PpUpsLine(ppUps)</div>
             }
-            @Arrival(Notes(transfer, arrived), forgotten.Count == 0 && transfer.ReturnedItem == 0)
+            @if (GenerationTransfer.LosesZCrystal(transfer.Original, Target.Save))
+            {
+                <div class="small">Part sans son cristal Z (@Info.ItemName(transfer.Original.HeldItem)) : ce n'est qu'une copie, l'original reste dans ton sac.</div>
+            }
+            @Arrival(Notes(transfer, arrived), forgotten.Count == 0 && !LeavesItsItem(transfer))
         </li>
     };
+
+    /// <summary>L'objet tenu ne le suit pas : rendu au sac, ou cristal Z disparu.</summary>
+    private bool LeavesItsItem(PendingTransfer transfer) =>
+        transfer.ReturnedItem != 0 || GenerationTransfer.LosesZCrystal(transfer.Original, Target.Save);
 
     /// <summary>PP Plus des attaques oubliées : rendus au sac ou au PC d'objets, ou perdus si le jeu de départ n'en a pas.</summary>
     private string PpUpsLine(PpUpsReturn ppUps) => ppUps.Place switch
@@ -194,6 +215,8 @@
             notes.AddRange(ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null));
         if (transfer.Original is PK6 fromGen6 && arrived is PK3 or PK4 or PK5)
             notes.AddRange(FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation));
+        if (transfer.Original is PK7 or PB7 && arrived is PK6 inGen6)
+            notes.AddRange(ToGen6Notes(transfer.Original, inGen6));
         if (arrived is { Format: >= 6 } && Gen6Transfer.IsCosplayPikachu(transfer.Original) && !Gen6Transfer.IsCosplayPikachu(arrived))
             notes.Add("Sera un Pikachu normal, que PKHeX jugera illégal ; le site garde son costume jusqu'à son retour dans Rubis Oméga / Saphir Alpha.");
         if (transfer.Kept is { Generation: 6 } && arrived is { Species: (ushort)Species.Pikachu })
@@ -211,6 +234,9 @@
         _ when arrived is null => null,
         { Kept: { } memory } when Target.Save.Generation == memory.Generation && TransferMemories.NeverIn(memory) =>
             $"Aura en {memory.Generation}G la {NatureAndAbility(arrived)} ; le site garde le reste jusqu'à son retour en {transfer.Home}G.",
+        { Kept.Generation: TransferMemories.LetsGo } when arrived is PK7 =>
+            "Retrouve ses vrais IV et son entraînement ultime ; le site garde ses bonbons jusqu'à son retour dans Let's Go.",
+        { Kept.Generation: TransferMemories.LetsGo } => $"Redevient le Pokémon qu'il était dans Let's Go : {NatureAndAbility(arrived)}.",
         { Kept.Generation: >= 4 and var kept } when Target.Save.Generation > Source.Generation =>
             $"Redevient le Pokémon qu'il était en {kept}G : {NatureAndAbility(arrived)}.",
         { Restored3: { } gen3 } when Gen3Memories.NeverInGen3(gen3) =>
@@ -326,6 +352,40 @@
         kept.Add("rubans et souvenirs de la 6G");
         yield return $"Gardés par le site, rendus s'il revient en 6G : {string.Join(", ", kept)}.";
     }
+
+    /// <summary>
+    /// De la 7G (Let's Go compris) vers la 6G : ce que la 6G change (talent, Ball, IV de l'entraînement ultime, bonbons) et ce que
+    /// le site garde. Un Pokémon né avant la 7G garde son lieu de capture.
+    /// </summary>
+    private IEnumerable<string> ToGen6Notes(PKM original, PK6 arrived)
+    {
+        List<string> kept = Gen7Transfer.BornBefore(original) ? [] : ["lieu et date de capture"];
+        foreach (var change in NatureAbilityAndBall(original, arrived, kept))
+            yield return change;
+        if (original is IHyperTrain trained && TrainedStats(trained) is { Length: > 0 } stats)
+        {
+            kept.Add("vrais IV et entraînement ultime");
+            yield return $"Aura de vrais IV à 31 en 6G pour ses stats d'entraînement ultime ({stats}).";
+        }
+        if (original is PB7 letsGo && letsGo.AwakeningSum() > 0)
+        {
+            kept.Add("bonbons");
+            yield return arrived.EVTotal == 0
+                ? "Arrivera avec 0 EV : la 6G ne connaît pas ses bonbons."
+                : "Retrouvera ses EV de la 6G, qui ne connaît pas ses bonbons.";
+        }
+        if (original is PK7 { RibbonChampionAlola: true } or PK7 { RibbonBattleRoyale: true } or PK7 { RibbonBattleTreeGreat: true } or PK7 { RibbonBattleTreeMaster: true })
+            kept.Add("rubans de la 7G");
+        if (kept.Count > 0)
+            yield return $"Gardés par le site, rendus s'il revient {(original is PB7 ? "dans Let's Go" : "en 7G")} : {string.Join(", ", kept)}.";
+    }
+
+    /// <summary>« Attaque, Vitesse » : les stats de l'entraînement ultime ; vide sans entraînement.</summary>
+    private static string TrainedStats(IHyperTrain trained) => string.Join(", ", new[]
+    {
+        (trained.HT_HP, "PV"), (trained.HT_ATK, "Attaque"), (trained.HT_DEF, "Défense"),
+        (trained.HT_SPA, "Attaque Spéciale"), (trained.HT_SPD, "Défense Spéciale"), (trained.HT_SPE, "Vitesse"),
+    }.Where(s => s.Item1).Select(s => s.Item2));
 
     /// <summary>Un Pikachu Cosplay qui descend dans une génération plus ancienne.</summary>
     private const string CosplayLeaves = "Sera un Pikachu normal, jusqu'à son retour dans Rubis Oméga / Saphir Alpha.";

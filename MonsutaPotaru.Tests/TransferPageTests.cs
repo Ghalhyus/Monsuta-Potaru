@@ -155,7 +155,7 @@ public sealed partial class TransferPageTests : PageTestContext
 
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 6G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // Let's Go redescend en 6G depuis le 2026-12-20
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO. PKHeX jugera ce Pokémon illégal à l'arrivée.", dialog);
         Assert.Contains("Objet rendu à ton sac : Restes", dialog);
     }
@@ -1123,6 +1123,69 @@ public sealed partial class TransferPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task FromUltraSun_IntoY_AnnouncesWhatChangesAndWhatIsKept_ThenBack()
+    {
+        // Ultra-Soleil (7G) → Y (6G), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-20) : Ectoplasma entraîné, au
+        // cristal Z, et un Miaouss d'Alola grisé ; puis le retour.
+        var ultraSun = SwitchSaves.UltraSun();
+        var gengar = Gen7ToGen6TransferTests.Pokemon(94);
+        gengar.HeldItem = 776;
+        ultraSun.SetBoxSlotAtIndex(gengar, 0, 0);
+        ultraSun.SetBoxSlotAtIndex(Gen7ToGen6TransferTests.Pokemon(52, 0x22345679, form: 1), 0, 1);
+        foreach (var (file, save) in new[] { ("ultra-soleil.sav", ultraSun), ("y.sav", SwitchSaves.Y()) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "ultra-soleil.sav", "y.sav", " · y.sav (7G → 6G)", 0);
+
+        Assert.Contains("Miaouss N.30 — ne peut pas aller dans la sauvegarde cible", SaveSlots(cut)[1].GetAttribute("title"));
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : Pokémon Bank mène de la 6e génération à la 7e, mais pas dans l'autre sens.", dialog);
+        Assert.Contains("Attaques oubliées : Estocorne", dialog);
+        Assert.Contains("PP Plus rendus à ton sac : 1", dialog);
+        Assert.Contains("Part sans son cristal Z (Normazélite) : ce n'est qu'une copie, l'original reste dans ton sac.", dialog);
+        Assert.DoesNotContain("Objet rendu", dialog);
+        Assert.Contains("Aura le talent Lévitation en 6G.", dialog);
+        Assert.Contains("Sera dans une Poké Ball en 6G.", dialog);
+        Assert.Contains("Aura de vrais IV à 31 en 6G pour ses stats d'entraînement ultime (Attaque, Vitesse).", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 7G : lieu et date de capture, talent Corps Maudit, Ball, vrais IV et entraînement ultime, rubans de la 7G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "y.sav", "ultra-soleil.sav", null, SlotOf("y.sav", 94));
+        Assert.Contains("Redevient le Pokémon qu'il était en 7G : nature Modeste, talent Corps Maudit.", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal")); // le vrai sens de Pokémon Bank
+    }
+
+    [Fact]
+    public async Task FromLetsGo_IntoY_AnnouncesItsCandies_ThenWhatItGetsBack()
+    {
+        var letsGo = SwitchSaves.LetsGo("Lili", 777);
+        letsGo.SetBoxSlotAtIndex(Gen7ToGen6TransferTests.LetsGoPokemon(), 0, 0);
+        foreach (var (file, save) in new[] { ("lets-go.sav", letsGo), ("y.sav", SwitchSaves.Y()), ("ultra-soleil.sav", SwitchSaves.UltraSun()) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "lets-go.sav", "y.sav", " · y.sav (7G → 6G)", 0);
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Let's Go, Pikachu n'envoie ses Pokémon que vers Pokémon HOME, pas vers la Nintendo 3DS.", dialog);
+        Assert.Contains("Arrivera avec 0 EV : la 6G ne connaît pas ses bonbons.", dialog);
+        Assert.Contains("stats d'entraînement ultime (Défense).", dialog);
+        Assert.Contains("rendus s'il revient dans Let's Go : lieu et date de capture, vrais IV et entraînement ultime, bonbons.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "y.sav", "ultra-soleil.sav", null, SlotOf("y.sav", 16));
+        Assert.Contains("Retrouve ses vrais IV et son entraînement ultime ; le site garde ses bonbons jusqu'à son retour dans Let's Go.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "ultra-soleil.sav", "lets-go.sav", null, SlotOf("ultra-soleil.sav", 16));
+        Assert.Contains("Redevient le Pokémon qu'il était dans Let's Go : nature Modeste, talent ", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal"));
+    }
+
+    [Fact]
     public async Task FromY_IntoPearl_AnnouncesBothSteps_ThenIntoBlack2_AnnouncesTheRest()
     {
         // Y (6G) → Perle (4G), par les règles de la 5G puis de la 4G ; puis Noire 2 (5G), où il n'a jamais été, et Y.
@@ -1509,7 +1572,7 @@ public sealed partial class TransferPageTests : PageTestContext
 
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
-        Assert.Contains("Sans retour pour l'instant : il ne pourra plus revenir dans Ultra-Soleil.", dialog);
+        Assert.Contains("Pas de retour direct : pour revenir dans Ultra-Soleil, il devra passer par un jeu de 6G.", dialog);
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
     }
 }

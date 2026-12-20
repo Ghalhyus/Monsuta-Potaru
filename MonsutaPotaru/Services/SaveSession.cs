@@ -489,7 +489,14 @@ public sealed partial class SaveSession
     {
         var dressed = TransferMemories.Dress(pk, sav, past);
         if (!transfer)
+        {
+            if (GenerationTransfer.LosesZCrystal(dressed, sav)) // d'Ultra-Soleil vers Soleil
+            {
+                dressed = dressed.Clone();
+                dressed.HeldItem = 0;
+            }
             return GenerationTransfer.WithoutAbsentMoves(dressed, sav);
+        }
         var copy = dressed.Clone();
         GenerationTransfer.Finish(pk, copy, sav);
         return copy;
@@ -531,6 +538,7 @@ public sealed partial class SaveSession
         EntityConverterResult.IncompatibleSpecies => SpeciesAbsentRefusal,
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pichu, Form: not 0, Context: EntityContext.Gen4 } => SpikyPichuRefusal,
         EntityConverterResult.IncompatibleForm => FormAbsentRefusal,
+        EntityConverterResult.IncompatibleLanguageGB when Gen7Transfer.IsChinese(pk) => ChineseRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is (PK4 or PK5 or PK6) and { Language: (int)LanguageID.Korean } =>
             sav.Generation == 3 ? Gen4KoreanRefusal : Gen4KoreanToGameBoyRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK3 or PK4 or PK5 or PK6 => Gen3RegionRefusal,
@@ -563,6 +571,9 @@ public sealed partial class SaveSession
 
     /// <summary>Refus d'un Pokémon coréen de la 4e à la 6e génération vers la 2e (ses jeux coréens, Or et Argent, ne sont pas pris en charge à l'arrivée).</summary>
     public const string Gen4KoreanToGameBoyRefusal = "Un Pokémon coréen de la 4G à la 6G ne peut pas aller dans un jeu Game Boy.";
+
+    /// <summary>Refus d'un Pokémon chinois de la 7e génération vers la 6e, qui n'a aucun jeu en chinois (choix de l'utilisateur, 2026-12-20).</summary>
+    public const string ChineseRefusal = "Un Pokémon chinois ne peut pas aller en 6e génération : aucun jeu de la 6G n'est en chinois.";
 
     /// <summary>Refus d'une espèce que le jeu n'a pas (même si son numéro y existe).</summary>
     public const string SpeciesAbsentRefusal = "Cette espèce n'existe pas dans ce jeu.";
@@ -708,7 +719,7 @@ public sealed partial class SaveSession
 /// <summary>
 /// Ce que le site sait du passé d'un Pokémon, rendu au passage : son vrai jeu d'origine s'il vient de la 1re ou de la 2e
 /// génération (<see cref="PokemonOrigins"/> ; Any s'il est inconnu), son souvenir de la 2G (<see cref="Gen2Memories"/>), celui
-/// de la 3G (<see cref="Gen3Memories"/>), et <see cref="Kept"/>, ceux de la 3G à la 6G qui servent pour aller
+/// de la 3G (<see cref="Gen3Memories"/>), et <see cref="Kept"/>, ceux de la 3G à la 7G qui servent pour aller
 /// dans le jeu d'arrivée (<see cref="TransferMemories.ChainFor"/>).
 /// </summary>
 public readonly record struct PokemonPast(GameVersion Origin = GameVersion.Any, Gen2Memory? Gen2 = null, Gen3Memory? Gen3 = null,
