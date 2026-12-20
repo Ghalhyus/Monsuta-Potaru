@@ -84,8 +84,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Mise en li
   lue comme « coupé » par un visiteur, reprise une fois dans le compte d'un joueur (`takeOldTradeMuted`, qui la retire).
 - `Shared/SoundControl.razor` : haut-parleur (coupe / remet ; remis à 0 %, il repart à 50 %), curseur (`input` : appliqué
   tout de suite ; `change` : enregistré), pourcentage ou « Coupé ». Placé par `PageHeader Sound="true"` : après
-  les boutons d'action si la page en a (Parc, le sien et celui d'un autre joueur ; demandé le 2026-12-19), sinon à côté du
-  titre (Combat, Cache-cache) ; dans le panneau du cache-cache pendant la partie (pas d'en-tête), et
+  les boutons d'action si la page en a (son propre Parc), sinon à côté du titre (Combat, Cache-cache), et toujours à côté
+  du titre sur la page d'un autre joueur (`Small` : son Parc, même avec la liste des parcs dessous ; demandé le
+  2026-12-20 pour laisser plus de hauteur à la carte) ; dans le panneau du cache-cache pendant la partie (pas d'en-tête), et
   sous l'animation d'échange quand une musique est là (`TradeAnimation.HasSound`).
 - « Préférences » : bloc « Son » (dernier), curseur `name="volume"` (le pourcentage suit par `app.js`, `data-pourcent`),
   case `son-coupe`. Pas de lien depuis le bouton.

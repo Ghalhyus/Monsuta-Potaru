@@ -2,7 +2,7 @@
    description et boutons d'action dessous (jamais collés à droite, sauf Aside : le journal de l'inventaire). Thèmes
    Classique et Pokédex : le titre et sa description comme avant. Thème Ardoise : un bandeau blanc, l'icône de la page dans un carré orange
    (wwwroot/themes/ardoise.css). Sound : le bouton du son (SoundControl), sur les pages qui jouent du son : après les
-   boutons d'action, ou à côté du titre d'une page sans boutons. *@
+   boutons d'action, ou à côté du titre (page sans boutons, ou page d'un autre joueur : Small). *@
 
 <header class="page-header @(Small ? "page-header-small" : "")">
     @if (Icon is not null)
@@ -26,7 +26,7 @@
             {
                 <HelpTip Label="@($"Aide : {Title}")">@Help</HelpTip>
             }
-            @if (Sound && Actions is null)
+            @if (SoundNextToTitle)
             {
                 <SoundControl Class="page-header-sound" />
             }
@@ -39,7 +39,7 @@
         {
             <div class="page-header-actions">
                 @Actions
-                @if (Sound)
+                @if (Sound && !SoundNextToTitle)
                 {
                     <SoundControl />
                 }
@@ -62,8 +62,10 @@
     /// <summary>Icône du menu (« bi-save-nav-menu », app.css) : affichée par le thème Ardoise seulement.</summary>
     [Parameter] public string? Icon { get; set; }
 
-    /// <summary>La page joue du son (cris, musiques) : le bouton du son après les boutons d'action (sans eux : à côté du titre).</summary>
+    /// <summary>La page joue du son (cris, musiques) : le bouton du son après les boutons d'action (sans eux, ou avec <see cref="Small"/> : à côté du titre).</summary>
     [Parameter] public bool Sound { get; set; }
+
+    private bool SoundNextToTitle => Sound && (Small || Actions is null);
 
     /// <summary>Titre plus petit : page d'un autre joueur, sous son en-tête (<c>PlayerHeader</c>).</summary>
     [Parameter] public bool Small { get; set; }

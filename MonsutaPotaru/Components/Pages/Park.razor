@@ -39,7 +39,8 @@ else
 {
     <PlayerHeader Player="player" Current="PublicPages.Park" />
 }
-<PageHeader Title="Parc" Sound="true" Count="@($"{members.Count} / {Capacity}")" Small="Visitor" Icon="@(Visitor ? null : "bi-tree-nav-menu")">
+<PageHeader Title="Parc" Sound="true" Count="@($"{members.Count} / {Capacity}")" Small="Visitor" Icon="@(Visitor ? null : "bi-tree-nav-menu")"
+            Actions="HeaderActions">
     <Help>
         <p>@(Visitor ? $"Les Pokémon de {player!.Pseudo} vivent ici." : "Tes Pokémon vivent ici.")</p>
         <p>Ils se promènent, se reposent et rendent visite à leur famille.</p>
@@ -49,43 +50,6 @@ else
             <li>Fais glisser la carte pour explorer les alentours.</li>
         </ul>
     </Help>
-    <Actions>
-        @if (parks.Count > 1)
-        {
-            <select class="form-select w-auto park-choice" aria-label="Parc affiché" value="@ParkId" @onchange="ChangePark" disabled="@busy">
-                @foreach (var p in parks)
-                {
-                    <option value="@p.Id">@p.Name (@p.Count / @p.Capacity)</option>
-                }
-            </select>
-        }
-        @if (!Visitor)
-        {
-            <button type="button" class="btn btn-outline-danger" @onclick="() => confirmClear = true"
-                    disabled="@(busy || members.Count == 0)">Vider le parc</button>
-            <button type="button" class="btn btn-primary" @onclick="OpenChooser">Choisir les Pokémon</button>
-            <button type="button" class="btn btn-outline-primary" @onclick="OpenMoods"
-                    disabled="@(busy || members.Count == 0)">Humeurs</button>
-            @if (expansions < ParkService.MaxExpansions)
-            {
-                <button type="button" class="btn btn-outline-success" @onclick="OpenExpand" disabled="@busy">Agrandir le parc</button>
-            }
-            @if (Purchasable().Count > 0)
-            {
-                <button type="button" class="btn btn-outline-success" @onclick="OpenBuy" disabled="@busy">Acheter un parc</button>
-            }
-            @if (debug)
-            {
-                @* Mode debug (page « Administration ») : gratuit, revérifié par DebugService *@
-                <button type="button" class="btn btn-outline-warning" @onclick="() => Resize(true)"
-                        disabled="@(busy || expansions >= ParkService.MaxExpansions)">+ taille (debug)</button>
-                <button type="button" class="btn btn-outline-warning" @onclick="() => Resize(false)"
-                        disabled="@(busy || expansions <= 0)">− taille (debug)</button>
-                <button type="button" class="btn @(showHabitats ? "btn-warning" : "btn-outline-warning")"
-                        @onclick="ToggleHabitats" aria-pressed="@(showHabitats ? "true" : "false")">Habitats (debug)</button>
-            }
-        }
-    </Actions>
 </PageHeader>
 
 @* data-hors-mesure : parc.js ne compte pas ce message dans la hauteur du parc (sinon, affiché au redémarrage après un
@@ -427,6 +391,58 @@ else
     private string? selectedPortrait; // son portrait Donjon Mystère (Normal, Happy, Sad), à la place du sprite
     private string? selectedMalus; // son malus « attaqué » en cours, prêt à afficher (ParkMalus.Message), ou null
     private List<ParkMoodEntry>? moods; // fenêtre « Humeurs » ouverte : les Pokémon du parc et leur humeur
+
+    /// <summary>
+    /// Sous le titre : le choix du parc (s'il y en a plusieurs) et les boutons du propriétaire. Rien pour un visiteur devant
+    /// un seul parc : pas de ligne vide entre le titre et la carte.
+    /// </summary>
+    private RenderFragment? HeaderActions => Visitor && parks.Count <= 1 ? null : HeaderButtons;
+
+    private RenderFragment HeaderButtons => @<text>
+        @if (parks.Count > 1)
+        {
+            <select class="form-select w-auto park-choice" aria-label="Parc affiché" value="@ParkId" @onchange="ChangePark" disabled="@busy">
+                @foreach (var p in parks)
+                {
+                    <option value="@p.Id">@p.Name (@p.Count / @p.Capacity)</option>
+                }
+            </select>
+        }
+        @if (!Visitor)
+        {
+            @OwnerButtons
+        }
+    </text>;
+
+    private RenderFragment OwnerButtons => @<text>
+        <button type="button" class="btn btn-outline-danger" @onclick="() => confirmClear = true"
+                disabled="@(busy || members.Count == 0)">Vider le parc</button>
+        <button type="button" class="btn btn-primary" @onclick="OpenChooser">Choisir les Pokémon</button>
+        <button type="button" class="btn btn-outline-primary" @onclick="OpenMoods"
+                disabled="@(busy || members.Count == 0)">Humeurs</button>
+        @if (expansions < ParkService.MaxExpansions)
+        {
+            <button type="button" class="btn btn-outline-success" @onclick="OpenExpand" disabled="@busy">Agrandir le parc</button>
+        }
+        @if (Purchasable().Count > 0)
+        {
+            <button type="button" class="btn btn-outline-success" @onclick="OpenBuy" disabled="@busy">Acheter un parc</button>
+        }
+        @if (debug)
+        {
+            @DebugButtons
+        }
+    </text>;
+
+    private RenderFragment DebugButtons => @<text>
+        @* Mode debug (page « Administration ») : gratuit, revérifié par DebugService *@
+        <button type="button" class="btn btn-outline-warning" @onclick="() => Resize(true)"
+                disabled="@(busy || expansions >= ParkService.MaxExpansions)">+ taille (debug)</button>
+        <button type="button" class="btn btn-outline-warning" @onclick="() => Resize(false)"
+                disabled="@(busy || expansions <= 0)">− taille (debug)</button>
+        <button type="button" class="btn @(showHabitats ? "btn-warning" : "btn-outline-warning")"
+                @onclick="ToggleHabitats" aria-pressed="@(showHabitats ? "true" : "false")">Habitats (debug)</button>
+    </text>;
 
     protected override async Task OnInitializedAsync()
     {

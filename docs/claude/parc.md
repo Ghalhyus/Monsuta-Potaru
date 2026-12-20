@@ -524,8 +524,15 @@ Projet à venir (refuge, IA par espèce) : `docs/projet-parc.md`.
 ## Affichage (Phaser 3.90.0, `wwwroot/lib/phaser/phaser.esm.min.js`)
 - Importé par `parc.js` (module ES, CSP : rien à ajouter ; `img-src blob:` déjà permis pour le chargeur de Phaser ; son
   `new Function("return this")` est dans un `try`). Phaser 4 existe (4.2.1 le 2026-10-30), pas adopté.
+- **Hauteur** (`parkSize` de `parc-modele.js`, testée par Node) : toute la place libre sous les en-têtes (moins la marge
+  du bas de la page, `spaceBelow`, 24 px au moins ; jamais sous 240 px : la page défile alors), et le zoom entier le plus
+  proche de « la zone « Départ » remplit cette hauteur » (au pire, ses trois quarts se voient). Téléphone (zone « Départ »
+  limitée par la largeur) : hauteur = zoom × 320. Ne pas revenir à une hauteur multiple du zoom : jusqu'au 2026-12-20,
+  l'en-tête d'un autre joueur (138 px) suffisait à faire tomber son parc d'un cran (427 → 213 px de haut, « écrasé »).
+- `resize` : `scale.resize` **puis** `scale.setZoom`. Dans l'autre ordre, à 100 % (`devicePixelRatio` 1), Phaser ne met pas
+  à jour la taille affichée du canvas : le parc garde celle d'avant, étiré.
 - Netteté : canvas en pixels physiques (`scale.zoom = 1 / devicePixelRatio`, `Scale.NONE`), caméra à un zoom entier `k`
-  (hauteur = `k × 320`, la zone « Départ ») : chez l'utilisateur `k` = 3. Sprites : `spriteK = round(k × 2/3)` pixels
+  (jamais d'étirement) : chez l'utilisateur `k` = 2 ou 3 selon la place. Sprites : `spriteK = round(k × 2/3)` pixels
   d'écran par pixel de sprite (jamais moins de 2 si `k` ≥ 2), positions arrondies au pixel d'écran (`snap`). Il a voulu
   les sprites 20 % plus petits que ×3 ; 2,4 n'étant pas net, il a choisi ×2. Ne pas revenir à un étirement.
 - Tous les Pokémon à la même taille : des tailles selon l'espèce (ratio de 1 à 4 d'après la taille réelle, feuille
@@ -739,7 +746,7 @@ Projet à venir (refuge, IA par espèce) : `docs/projet-parc.md`.
 - Sorti de `parc.js` pour être testé sans navigateur (choix de l'utilisateur : séparer le modèle du dessin, pas exporter
   l'intérieur de `parc.js` pour les tests) : `Ground` (cases libres, eau et lave libres avec l'écume, sommets, A*,
   lissage, endroits au hasard), masques `LAND`…`AIR`, `TILE`, `seeded`, `between`, `hypot`, `clamp`, `distance`,
-  `MOODS` / `loweredMood`, `nightLevel`, `personalityOf`. N'exporte que ce que `parc.js` utilise ; rien ne dépend de
+  `MOODS` / `loweredMood`, `nightLevel`, `personalityOf`, `parkSize` (taille dans la page). N'exporte que ce que `parc.js` utilise ; rien ne dépend de
   Phaser ni de `document`. Le reste (décisions, attaques, dessin) est encore dans `create` de `parc.js`, sans tests :
   le séparer serait la suite (simulation à part du dessin), plus lourde à cause des règles « pas de déchets à chaque
   image » et du hasard commun.
@@ -814,9 +821,8 @@ départ) et le rectangle **« Parc »**, où vivent les Pokémon. **Une carte pa
 chaque agrandissement fait reculer la forêt et dévoile un anneau de plus, sans rien reprendre de la taille d'avant. Autour de la zone, tout est de
 la **forêt dense** (lisière irrégulière, buissons) qui s'assombrit en s'éloignant : on ne voit pas ce qu'il reste à
 débloquer. On **fait glisser la carte** (souris ou doigt) pour parcourir le parc ; la vue s'arrête à 6 cases de forêt
-au-delà de la zone. La hauteur du parc est le plus grand nombre entier de
-fois la zone « Départ » en pixels d'écran qui tient dans la hauteur visible (3, soit 960 pixels, sur un écran de 1440 à
-150 %) ; sur un téléphone, pas plus que la zone entière en largeur. Les sprites sont dessinés aux deux tiers des pixels de
+au-delà de la zone. Le parc prend toute la hauteur libre de la fenêtre, chez toi comme chez un autre joueur, avec le zoom
+entier où la zone « Départ » remplit à peu près cette hauteur ; sur un téléphone, pas plus que la zone entière en largeur. Les sprites sont dessinés aux deux tiers des pixels de
 la carte, arrondis à un nombre entier de pixels d'écran (×2 quand la carte est à ×3, jamais moins de ×2) : dessin net,
 sans pixels de tailles inégales. **Zoom et plein écran** : boutons **−**, **+** et **plein écran** en haut à gauche de la
 carte (visiteurs compris). Le zoom va par crans entiers, du zoom de départ (le plus grand) jusqu'à ×1 ; les sprites
@@ -1065,8 +1071,9 @@ chaque paysage, générateurs, types de cases, comportement, tests) : `docs/clau
   sans le malus « attaqué »** (choix de l'utilisateur) ; un clic sur l'un d'eux ouvre sa fiche par-dessus la fenêtre, qui reste ouverte (demande du 2026-12-04) ; retiré du parc depuis sa fiche, la fenêtre se met à jour.
 - Fenêtre « Choisir les Pokémon » : liste « Tous les Pokémon » (par défaut) / « Ceux de ce parc » / « Dans aucun parc »,
   d'après le parc enregistré (rien ne bouge avant « Valider ») ; un filtre d'affichage seulement, `SetAsync` revérifie.
-- Un clic sur un Pokémon joue son **cri** (`ParkPokemon.Cry`, `wwwroot/js/cris.js`), visiteur compris ; bouton du son à
-  côté du titre (volume, son coupé : voir « Images », réglage du son).
+- Un clic sur un Pokémon joue son **cri** (`ParkPokemon.Cry`, `wwwroot/js/cris.js`), visiteur compris ; bouton du son
+  après les boutons d'action sur son propre parc, à côté du titre sur celui d'un autre joueur (volume, son coupé : voir
+  « Images », réglage du son).
 - La fiche n'est donnée que pour un Pokémon de ce parc (`ParkService.GetMemberAsync`). Positions et déplacements à la
   souris ne sont pas enregistrés (navigateur seulement). Visiteurs : rien qui modifie.
 - Déplacer un Pokémon : **appui d'une demi-seconde sans bouger** (souris ou doigt), un cercle se remplit à côté de lui ;

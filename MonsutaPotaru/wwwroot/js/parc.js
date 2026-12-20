@@ -13,12 +13,12 @@
 // bulles, torches) sont jouées par-dessus la carte dessinée ; une grotte est dans la pénombre, éclairée par ses torches et
 // ses cristaux (calque « Lumières »).
 import * as Phaser from "../lib/phaser/phaser.esm.min.js";
-import { TILE, LAND, WATER, LAVA, LIQUID, SUMMIT, AIR, Ground, seeded, hypot, clamp, distance, loweredMood, nightLevel, personalityOf }
+import { TILE, LAND, WATER, LAVA, LIQUID, SUMMIT, AIR, Ground, seeded, hypot, clamp, distance, loweredMood, nightLevel, parkSize, personalityOf }
     from "./parc-modele.js";
 import { playCry } from "./cris.js";
 
-// Carte : coordonnées du parc en pixels de la carte (16 par tuile). La hauteur affichée est celle de la zone « Départ »
-// (320 pixels), à un nombre entier de pixels d'écran par pixel de carte (dessin net). Une carte par paysage (« parc-1 »,
+// Carte : coordonnées du parc en pixels de la carte (16 par tuile). La hauteur affichée est à peu près celle de la zone
+// « Départ » (320 pixels), à un nombre entier de pixels d'écran par pixel de carte (dessin net). Une carte par paysage (« parc-1 »,
 // « plage-1 », « volcan-1 », « grotte-1 »... : ParkLandscapes.MapName) et par taille du parc (1 à 4, agrandissements achetés + 1, ParkService), toutes de
 // la même taille pour un paysage : seule la zone « Parc » et ce qui la cache autour changent.
 const MAP_URL = (map, size) => `parc/${map}-${size}.json`;
@@ -407,10 +407,10 @@ export async function create(container, component, options) {
     const animated = []; // tuiles animées de la carte : { image, animation, offset, index } (animatedTiles)
     let animationClock = 0; // millisecondes écoulées (tuiles animées)
 
-    // ---------- Taille : toute la largeur du conteneur ; en hauteur, un nombre entier de fois la zone « Départ » en
-    // pixels d'écran (chaque pixel de la carte et des sprites couvre autant de pixels d'écran : dessin net), le plus grand
-    // qui tient dans la hauteur visible sous le parc (sur un téléphone : pas plus que la zone entière en largeur). En plein
-    // écran : tout l'écran, et le plus grand zoom où la zone « Départ » tient en hauteur ----------
+    // ---------- Taille : toute la largeur du conteneur et toute la hauteur libre de la fenêtre, avec un zoom entier (chaque
+    // pixel de la carte et des sprites couvre autant de pixels d'écran : dessin net) où la zone « Départ » remplit à peu
+    // près cette hauteur (parkSize ; sur un téléphone : pas plus que la zone entière en largeur). En plein écran : tout
+    // l'écran, et le plus grand zoom où la zone « Départ » tient en hauteur ----------
     const isFullscreen = () => document.fullscreenElement === fullscreenTarget;
     /** Hauteur (pixels CSS, marges comprises) des messages passagers placés avant le parc dans la page. */
     const transientAbove = () => [...document.querySelectorAll("[data-hors-mesure]")]
@@ -427,8 +427,8 @@ export async function create(container, component, options) {
         return { x, y, w, h };
     }
     /**
-     * Marges et bordures du bas des éléments qui contiennent le parc (pixels CSS : le bas du contenu de la page) : en mode
-     * fill, le parc s'arrête au-dessus, la page ne défile pas.
+     * Marges et bordures du bas des éléments qui contiennent le parc (pixels CSS : le bas du contenu de la page) : le
+     * parc s'arrête au-dessus, la page ne défile pas.
      */
     const spaceBelow = () => {
         let sum = 0;
@@ -470,10 +470,9 @@ export async function create(container, component, options) {
         // Les messages passagers au-dessus du parc ([data-hors-mesure] : « Parc agrandi »...) ne comptent pas : la carte
         // garde la même taille, qu'ils soient affichés ou non.
         const top = container.getBoundingClientRect().top + window.scrollY - transientAbove();
-        const visible = Math.max(240, window.innerHeight - top - 24) * ratio;
-        const fitWidth = Math.round(width * ratio / viewW); // zone à peu près entière en largeur
-        const zoom = Math.max(1, Math.round(240 * ratio / viewH), Math.min(Math.floor(visible / viewH), fitWidth));
-        return { ratio, zoom, width: Math.round(width * ratio), height: zoom * viewH };
+        const room = window.innerHeight - top - Math.max(24, spaceBelow()); // au moins de quoi voir l'ombre du cadre
+        const { zoom, height } = parkSize({ width, room, ratio, viewW, viewH });
+        return { ratio, zoom, width: Math.round(width * ratio), height };
     };
     let maxZoom = 1; // le plus grand zoom permis : le zoom par défaut (on dézoome de là jusqu'à ×1), ou en mode fill deux crans de plus que le zoom qui couvre
     let minZoom = 1; // le plus petit : ×1, ou en mode fill le zoom de départ (toute la carte se voit)
@@ -518,8 +517,10 @@ export async function create(container, component, options) {
         if (!scene) return;
         const size = measure();
         const center = viewCenter();
-        game.scale.setZoom(1 / size.ratio); // canvas en pixels physiques, affiché en pixels CSS
+        // Canvas en pixels physiques, affiché en pixels CSS. setZoom après resize : à 100 % (ratio 1), resize ne touche pas à
+        // la taille affichée du canvas, qui gardait celle d'avant (parc étiré)
         game.scale.resize(size.width, size.height);
+        game.scale.setZoom(1 / size.ratio);
         if (size.zoom !== baseZoom) { setBaseZoom(size); applyZoom(baseZoom); } // autre taille (plein écran...) : zoom par défaut
         else applyZoom(clamp(k, minZoom, maxZoom));
         camera.centerOn(center.x, center.y);

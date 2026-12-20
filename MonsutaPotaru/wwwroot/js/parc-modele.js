@@ -41,6 +41,23 @@ export function loweredMood(mood, levels) {
     return MOODS[Math.max(0, (rank < 0 ? 1 : rank) - levels)];
 }
 
+/**
+ * Taille du parc dans la page : <width> × <room> pixels CSS libres, <ratio> pixels d'écran par pixel CSS, zone « Départ »
+ * de <viewW> × <viewH> pixels de la carte. Rend le zoom de départ (entier : dessin net) et la hauteur du canvas en pixels
+ * d'écran : toute la place libre. Le zoom est le plus proche de celui où la zone « Départ » remplit cette hauteur (au
+ * pire, les trois quarts s'en voient). Ne pas ramener la hauteur à un multiple du zoom : quelques lignes de plus au-dessus
+ * du parc (l'en-tête d'un autre joueur) lui faisaient alors perdre la moitié de sa hauteur.
+ */
+export function parkSize({ width, room, ratio, viewW, viewH }) {
+    const visible = Math.floor(Math.max(240, room) * ratio);
+    const fitHeight = Math.max(1, Math.round(visible / viewH));
+    const fitWidth = Math.round(width * ratio / viewW); // zone à peu près entière en largeur
+    if (fitWidth >= fitHeight) return { zoom: fitHeight, height: visible };
+    // Fenêtre étroite (téléphone) : pas plus que la zone entière, la page défile autour du parc
+    const zoom = Math.max(1, Math.round(240 * ratio / viewH), fitWidth);
+    return { zoom, height: zoom * viewH };
+}
+
 /** Heure de la nuit : 0 le jour, 1 la nuit (22 h – 6 h), progressif le soir (19 h – 22 h) et à l'aube (6 h – 8 h). */
 export function nightLevel(date = new Date()) {
     const h = date.getHours() + date.getMinutes() / 60;

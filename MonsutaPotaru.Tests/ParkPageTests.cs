@@ -430,6 +430,9 @@ public sealed class ParkPageTests : PageTestContext
         cut.WaitForText("Les Pokémon de ondine vivent ici");
         Assert.False(cut.HasButton("Choisir les Pokémon"));
         Assert.False(cut.HasButton("Humeurs")); // réservé au propriétaire
+        // Le bouton du son à côté du titre « Parc » ; pas de ligne vide dessous (un seul parc : rien à choisir)
+        Assert.Contains("Parc", Assert.Single(cut.FindAll(".sound-control")).ParentElement!.QuerySelector("h1")!.TextContent);
+        Assert.Empty(cut.FindAll(".page-header-actions"));
         // Son parc à elle, où le visiteur ne peut rien déplacer
         cut.WaitForAssertion(() => Assert.Equal([("parc-1", 1, false)], Starts()));
         Assert.Equal(ids, ShownInThePark());
@@ -442,6 +445,21 @@ public sealed class ParkPageTests : PageTestContext
         UpdateUser("pierre", u => u.Audience = ProfileAudience.Nobody);
         var hidden = Render<Park>(p => p.Add(x => x.Pseudo, "pierre"));
         hidden.WaitForAssertion(() => Assert.DoesNotContain("vivent ici", hidden.Text()));
+    }
+
+    [Fact]
+    public async Task Visitor_ChoosesAmongSeveralParks_WithTheSoundStillNextToTheTitle()
+    {
+        await Parks.ListParksAsync("ondine"); // crée la Forêt
+        using (var db = Db.NewContext())
+        {
+            db.Parks.Add(new() { OwnerId = "ondine", Landscape = ParkLandscape.Beach });
+            db.SaveChanges();
+        }
+        var cut = Render<Park>(p => p.Add(x => x.Pseudo, "ondine"));
+        cut.WaitForText("Les Pokémon de ondine vivent ici");
+        Assert.Equal(2, cut.FindAll(".page-header-actions select.park-choice option").Count);
+        Assert.Contains("Parc", Assert.Single(cut.FindAll(".sound-control")).ParentElement!.QuerySelector("h1")!.TextContent);
     }
 
     [Fact]

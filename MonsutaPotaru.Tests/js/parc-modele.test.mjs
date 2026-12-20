@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
     TILE, LAND, WATER, LAVA, LIQUID, SUMMIT, AIR, Ground, seeded, between, hypot, clamp, distance, MOODS, loweredMood,
-    nightLevel, personalityOf,
+    nightLevel, parkSize, personalityOf,
 } from "../../MonsutaPotaru/wwwroot/js/parc-modele.js";
 
 const MAPS = ["parc-1", "plage-1", "volcan-1", "desert-1", "ocean-1", "grotte-1", "montagne-1", "donjon-1"];
@@ -43,6 +43,40 @@ describe("hasard et calculs", () => {
         assert.equal(hypot(0.1, 0.2), Math.sqrt(0.1 * 0.1 + 0.2 * 0.2));
         assert.equal(distance({ x: 1, y: 1 }, { x: 4, y: 5 }), 5);
         assert.deepEqual([clamp(-1, 0, 1), clamp(0.5, 0, 1), clamp(2, 0, 1)], [0, 0.5, 1]);
+    });
+});
+
+describe("taille du parc dans la page", () => {
+    // Zone « Départ » de toutes les cartes : 24 × 20 cases
+    const size = (width, room, ratio) => parkSize({ width, room, ratio, viewW: 24 * TILE, viewH: 20 * TILE });
+
+    test("parc d'un autre joueur : son en-tête ne retire au parc que sa propre hauteur", () => {
+        // Fenêtre de 2293 × 830 à 150 % : 523 pixels libres sur son propre parc, 385 sous l'en-tête d'un autre joueur
+        // (le parc tombait de 427 à 213 pixels de haut, sur 1990 de large)
+        const own = size(1990, 523, 1.5), visited = size(1990, 385, 1.5);
+        assert.equal(Math.floor(523 * 1.5), own.height);
+        assert.equal(Math.floor(385 * 1.5), visited.height);
+        assert.equal(visited.zoom, own.zoom); // Pokémon de la même taille
+    });
+
+    test("la hauteur suit la place libre, sans jamais la dépasser ni laisser un cran vide", () => {
+        for (const ratio of [1, 1.25, 1.5, 2])
+            for (let room = 240; room <= 1300; room += 7) {
+                const { zoom, height } = size(1990, room, ratio);
+                assert.ok(height <= room * ratio && height > room * ratio - 1, `${room} px à ${ratio} : ${height}`);
+                assert.ok(Number.isInteger(zoom) && zoom >= 1, `zoom net : ${zoom}`);
+                assert.ok(zoom === 1 || height / zoom >= 20 * TILE * 0.75, `zone « Départ » visible aux trois quarts : ${room} px à ${ratio}`);
+            }
+    });
+
+    test("trop peu de place : 240 pixels au moins (la page défile)", () => {
+        assert.deepEqual(size(1990, 60, 1), { zoom: 1, height: 240 });
+        assert.deepEqual(size(1990, -100, 2), { zoom: 2, height: 480 });
+    });
+
+    test("téléphone : pas plus que la zone « Départ » entière en largeur, la page défile autour", () => {
+        assert.deepEqual(size(390, 600, 3), { zoom: 3, height: 3 * 20 * TILE });
+        assert.deepEqual(size(390, 600, 2), { zoom: 2, height: 2 * 20 * TILE });
     });
 });
 
