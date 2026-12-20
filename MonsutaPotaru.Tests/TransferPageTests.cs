@@ -1220,6 +1220,42 @@ public sealed partial class TransferPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task FromUltraSunAndLetsGo_IntoFireRed_AnnounceTheFourSteps_ThenIntoPearl_AnnouncesTheRest()
+    {
+        // Ultra-Soleil et Let's Go (7G) → Rouge Feu (3G), qu'aucun vrai jeu ne fait : Ectoplasma entraîné et Deoxys Défense ; puis
+        // Perle (4G), où Ectoplasma n'a jamais été.
+        var ultraSun = SwitchSaves.UltraSun();
+        ultraSun.SetBoxSlotAtIndex(Gen7ToGen6TransferTests.Pokemon(94), 0, 0);
+        ultraSun.SetBoxSlotAtIndex(Gen7ToGen6TransferTests.Pokemon(386, 0x22345679, form: 2), 0, 1);
+        var letsGo = SwitchSaves.LetsGo("Lili", 777);
+        letsGo.SetBoxSlotAtIndex(Gen7ToGen6TransferTests.LetsGoPokemon(), 0, 0);
+        foreach (var (file, save) in new[] { ("ultra-soleil.sav", ultraSun), ("lets-go.sav", letsGo), ("rouge-feu.sav", SwitchSaves.Old("rouge-feu.sav")), ("perle.sav", SwitchSaves.Old("perle.sav")) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "ultra-soleil.sav", "rouge-feu.sav", " · rouge-feu.sav (7G → 3G)", 0, 1);
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo 3DS ne renvoient pas de Pokémon vers la Game Boy Advance.", dialog);
+        Assert.Contains("S'appellera « Abcdefghij » en 3G", dialog);
+        Assert.Contains("Aura le talent Lévitation en 3G.", dialog);
+        Assert.Contains("Prendra la forme que Rouge Feu donne à Deoxys.", dialog);
+        Assert.Contains("Aura de vrais IV à 31 en 3G pour ses stats d'entraînement ultime (Attaque, Vitesse).", dialog);
+        Assert.Contains("rendus s'il revient en 7G : lieu et date de capture, ", dialog);
+        Assert.Contains("vrais IV et entraînement ultime, rubans et souvenirs que la 3G ne connaît pas.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "rouge-feu.sav", "perle.sav", null, SlotOf("rouge-feu.sav", 94));
+        Assert.Contains("Aura en 4G la nature Modeste, talent Lévitation ; le site garde le reste jusqu'à son retour en 7G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "lets-go.sav", "rouge-feu.sav", " · rouge-feu.sav (7G → 3G)", 0);
+        Assert.Contains("n'envoie ses Pokémon que vers Pokémon HOME, pas vers la Game Boy Advance.", dialog);
+        Assert.Contains("Arrivera avec 0 EV : la 3G ne connaît pas ses bonbons.", dialog);
+    }
+
+    [Fact]
     public async Task FromLetsGo_IntoY_AnnouncesItsCandies_ThenWhatItGetsBack()
     {
         var letsGo = SwitchSaves.LetsGo("Lili", 777);
@@ -1528,7 +1564,7 @@ public sealed partial class TransferPageTests : PageTestContext
 
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // Let's Go → 3G existe (2026-12-20)
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
         Assert.Contains("Objet rendu à ton sac : Baie Oran", dialog);
 

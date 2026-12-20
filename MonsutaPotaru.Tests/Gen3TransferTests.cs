@@ -138,7 +138,7 @@ public sealed class Gen3TransferTests
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Perle")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("HeartGold")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Platine")));
-        Assert.True(GenerationTransfer.CanTransfer(Game("Perle"), source)); // le retour existe (4G → 3G, 2026-12-19), pas encore depuis les suivantes
+        Assert.True(GenerationTransfer.CanTransfer(Game("Perle"), source)); // le retour existe (4G → 3G, 2026-12-19)
         Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Perle")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Noire")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Noire 2")));
@@ -149,7 +149,7 @@ public sealed class Gen3TransferTests
         Assert.True(GenerationTransfer.CanTransfer(Game("Y"), source)); // 6G → 3G existe (2026-12-20)
         Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Y")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Ultra-Soleil")));
-        Assert.False(GenerationTransfer.CanTransfer(Game("Ultra-Soleil"), source));
+        Assert.True(GenerationTransfer.CanTransfer(Game("Ultra-Soleil"), source)); // 7G → 3G existe (2026-12-20)
         Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Ultra-Soleil")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Let's Go")));
         Assert.True(GenerationTransfer.ArrivesIllegal(source, Game("Let's Go"))); // aucun vrai jeu ne le fait

@@ -570,7 +570,7 @@ public static class SaveBag
     }
 
     /// <summary>
-    /// Numéro dans un jeu de la 3e génération de l'objet tenu par un Pokémon de la 4e à la 6e (0 : aucun, ou absent de la 3G) ; ses
+    /// Numéro dans un jeu de la 3e génération de l'objet tenu par un Pokémon de la 4e à la 7e (0 : aucun, ou absent de la 3G) ; ses
     /// CT01 à CT50 apprennent les mêmes capacités.
     /// </summary>
     public static int HeldItemToGen3(PKM pk)

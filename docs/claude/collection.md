@@ -575,7 +575,16 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   servent pas à redescendre (`TransferMemories.UsesOlder`). Vérifié dans le navigateur : 17 vrais Pokémon de `ultra-soleil.sav` et un
   Bulbizarre de Let's Go reviennent de `perle.sav` identiques, aux PP et aux attaques oubliées près. Tests :
   `Gen7ToGen4TransferTests`, `TransferPageTests.FromUltraSun_IntoPearl_…`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`) et Gen4 (puis `Gen5Transfer`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  7G → 4G commité le 2026-12-20, puis **7G → 3G** (même jour, « Passe à la 3G » ; puis 7G → 2G, 1G, même cycle) : mêmes sources,
+  cibles Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille ; aucun vrai jeu. Rien de nouveau à choisir : **les quatre transferts
+  enchaînés** (`DownFromGen7` → `FromGen6` → `FromGen5` → `FromGen4`), mêmes refus, et les Pokémon coréens (`Gen4KoreanRefusal`). Objet
+  tenu sous son numéro de la 3G (`SaveBag.HeldItemToGen3`), sinon rendu au sac de la 7G. **Souvenirs** 7 (ou 70), 6, 5 et 4 écrits comme
+  s'il s'était arrêté à chaque étape ; tous les retours marchent, tout droit, pas à pas ou après la 2G. Né en 3G et monté en 7G ou dans
+  Let's Go, il retrouve son lieu de capture. Vérifié dans le navigateur : 26 vrais Pokémon de `ultra-soleil.sav` et un Ectoplasma
+  fabriqué reviennent de `rouge-feu.sav` identiques, aux PP, aux attaques oubliées et à l'objet rendu au sac près ; un Bulbizarre de
+  Let's Go (fabriqué) fait Rouge Feu, Perle, Let's Go et retrouve ses bonbons. Tests : `Gen7ToGen3TransferTests`,
+  `TransferPageTests.FromUltraSunAndLetsGo_IntoFireRed_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`) et Gen3 (puis `Gen4Transfer`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -793,7 +802,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (3G → 2G, souvenir de la 3G), `Gen3ToGen1TransferTests` (3G → 1G, escale en 2G),
   `Gen4ToGen3TransferTests` (4G → 3G, les deux souvenirs, chaîne avec la 2G, stockage interne et GTS),
   `Gen4ToGen2TransferTests` (4G → 2G, retours vers la 3G, la 4G et la 5G, talent affiché), `Gen4ToGen1TransferTests`
-  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen5ToGen2TransferTests` (5G → 2G), `Gen5ToGen1TransferTests` (5G → 1G), `Gen6ToGen5TransferTests` (6G → 5G), `Gen6ToGen4TransferTests` (6G → 4G), `Gen6ToGen3TransferTests` (6G → 3G), `Gen6ToGen2TransferTests` (6G → 2G), `Gen6ToGen1TransferTests` (6G → 1G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen5ToGen2TransferTests` (5G → 2G), `Gen5ToGen1TransferTests` (5G → 1G), `Gen6ToGen5TransferTests` (6G → 5G), `Gen6ToGen4TransferTests` (6G → 4G), `Gen6ToGen3TransferTests` (6G → 3G), `Gen6ToGen2TransferTests` (6G → 2G), `Gen6ToGen1TransferTests` (6G → 1G), `Gen7ToGen6TransferTests` à `Gen7ToGen3TransferTests` (7G et Let's Go → 6G, 5G, 4G, 3G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Envois refusés : hackroms et Pokémon modifiés (2026-12-18)
@@ -966,7 +975,8 @@ qu'aucun vrai jeu ne fait (avertissement) : formes de la 7G (Alola, casquettes, 
 entraînement ultime changé en vrais IV à 31, talent absent de la 6G remplacé par celui du même emplacement, Let's Go à 0 EV ; le
 site garde le Pokémon de la 7G et le rend quand il y remonte (bonbons au retour dans Let's Go) ; et vers la **5e** (Noire, Blanche,
 Noire 2, Blanche 2), de même puis comme depuis la 6e ; et vers la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), de même
-puis comme depuis la 5e. Un **cristal Z** tenu disparaît en
+puis comme depuis la 5e ; et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e
+(Pokémon coréens refusés). Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un

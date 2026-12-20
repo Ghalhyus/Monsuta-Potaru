@@ -97,9 +97,9 @@
     private string IllegalReason() => Target.Save switch
     {
         { Generation: <= 2 } => $"les jeux {SourceConsole()} n'échangent pas avec ceux de la Game Boy",
-        { Generation: 3 } when Source.Generation == 4 => "les jeux Nintendo DS reçoivent les Pokémon de la Game Boy Advance, mais n'y en renvoient pas",
-        { Generation: 3 } when Source.Generation is 5 or 6 => $"les jeux Nintendo {(Source.Generation == 5 ? "DS" : "3DS")} ne renvoient pas de Pokémon vers la Game Boy Advance",
         { Generation: <= 6 } when Source is SAV7b => $"{SourceGameName} n'envoie ses Pokémon que vers Pokémon HOME, pas vers la {TargetConsole()}",
+        { Generation: 3 } when Source.Generation == 4 => "les jeux Nintendo DS reçoivent les Pokémon de la Game Boy Advance, mais n'y en renvoient pas",
+        { Generation: 3 } when Source.Generation >= 5 => $"les jeux Nintendo {(Source.Generation == 5 ? "DS" : "3DS")} ne renvoient pas de Pokémon vers la Game Boy Advance",
         { Generation: 4 } when Source.Generation == 5 => "les jeux de la 5e génération reçoivent les Pokémon de la 4e, mais n'y en renvoient pas",
         { Generation: 4 or 5 } when Source.Generation > Target.Save.Generation + 1 => "les jeux Nintendo 3DS ne renvoient pas de Pokémon vers la Nintendo DS",
         { Generation: 5 } when Source.Generation == 6 => "le Poké Transporter mène de la 5e génération à la 6e, mais pas dans l'autre sens",
@@ -215,7 +215,7 @@
             notes.AddRange(ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null));
         if (transfer.Original is PK6 fromGen6 && arrived is PK3 or PK4 or PK5)
             notes.AddRange(FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation));
-        if (transfer.Original is PK7 or PB7 && arrived is PK4 or PK5 or PK6)
+        if (transfer.Original is PK7 or PB7 && arrived is PK3 or PK4 or PK5 or PK6)
             notes.AddRange(FromGen7Notes(transfer.Original, arrived, transfer.Kept?.Generation));
         if (arrived is { Format: >= 6 } && Gen6Transfer.IsCosplayPikachu(transfer.Original) && !Gen6Transfer.IsCosplayPikachu(arrived))
             notes.Add("Sera un Pikachu normal, que PKHeX jugera illégal ; le site garde son costume jusqu'à son retour dans Rubis Oméga / Saphir Alpha.");
@@ -367,9 +367,9 @@
     }
 
     /// <summary>
-    /// De la 7G (Let's Go compris) vers la 6G, la 5G ou la 4G : ce que le jeu change (talent, Ball, IV de l'entraînement ultime, bonbons ; en
+    /// De la 7G (Let's Go compris) vers la 6G, la 5G, la 4G ou la 3G : ce que le jeu change (talent, Ball, IV de l'entraînement ultime, bonbons ; en
     /// 5G, de même que depuis la 6G) et ce que le site garde. Un Pokémon né avant la 6G (en 6G, avant la 7G) garde son lieu de
-    /// capture, sauf en 4G, où il le retrouve s'il en est monté (<paramref name="restored"/> : la génération de son souvenir).
+    /// capture, sauf en 4G et en 3G, où il le retrouve s'il en est monté (<paramref name="restored"/> : la génération de son souvenir).
     /// </summary>
     private IEnumerable<string> FromGen7Notes(PKM original, PKM arrived, int? restored)
     {

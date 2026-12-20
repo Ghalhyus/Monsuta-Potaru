@@ -539,7 +539,7 @@ public sealed partial class SaveSession
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pichu, Form: not 0, Context: EntityContext.Gen4 } => SpikyPichuRefusal,
         EntityConverterResult.IncompatibleForm => FormAbsentRefusal,
         EntityConverterResult.IncompatibleLanguageGB when Gen7Transfer.IsChinese(pk) => ChineseRefusal,
-        EntityConverterResult.IncompatibleLanguageGB when pk is (PK4 or PK5 or PK6) and { Language: (int)LanguageID.Korean } =>
+        EntityConverterResult.IncompatibleLanguageGB when pk is { Format: >= 4 and <= 7, Language: (int)LanguageID.Korean } =>
             sav.Generation == 3 ? Gen4KoreanRefusal : Gen4KoreanToGameBoyRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK3 or PK4 or PK5 or PK6 => Gen3RegionRefusal,
         EntityConverterResult.IncompatibleLanguageGB when sav is SAV1 => TimeCapsuleRegionRefusal,
@@ -566,7 +566,7 @@ public sealed partial class SaveSession
     public const string Gen3RegionRefusal =
         "Un Pokémon japonais ne va que dans un jeu japonais, et inversement ; aucun ne va dans Or ou Argent coréen.";
 
-    /// <summary>Refus d'un Pokémon coréen de la 4e à la 6e génération vers la 3e, qui n'a aucun jeu en coréen.</summary>
+    /// <summary>Refus d'un Pokémon coréen de la 4e à la 7e génération vers la 3e, qui n'a aucun jeu en coréen.</summary>
     public const string Gen4KoreanRefusal = "Un Pokémon coréen ne peut pas aller en 3e génération : aucun jeu de la 3G n'est en coréen.";
 
     /// <summary>Refus d'un Pokémon coréen de la 4e à la 6e génération vers la 2e (ses jeux coréens, Or et Argent, ne sont pas pris en charge à l'arrivée).</summary>
