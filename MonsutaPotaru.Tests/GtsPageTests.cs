@@ -70,6 +70,7 @@ public sealed class GtsPageTests : PageTestContext
         UpdateUser("ondine", u => u.UserName = "Ondine");
         UpdateUser("sacha", u => u.UserName = "Sacha");
         var hers = RenderAs<Gts>("ondine");
+        await hers.Click("Rechercher une offre");
         hers.WaitForText("Tu as ce Pokémon");
         Assert.Contains("De Sacha", hers.Text());
         await hers.Find("#gts-search-species").InputAsync(new ChangeEventArgs { Value = "Pikachou" });
@@ -127,6 +128,68 @@ public sealed class GtsPageTests : PageTestContext
         Assert.DoesNotContain("Boîte de réception", cut.Text());
     }
 
+    /// <summary>L'onglet ouvert, et les blocs qu'il montre.</summary>
+    private static (string Tab, string Blocks) Shown(IRenderedComponent<Gts> cut) =>
+        (PageTestExtensions.Normalize(cut.Find(".gts-tabs [aria-selected=true]").TextContent),
+            string.Join(' ', cut.FindAll(".gts-inbox, .gts-mine, .gts-search").Select(b => b.ClassList.First(c => c.StartsWith("gts-")))));
+
+    [Fact]
+    public async Task Tabs_SeparateMyOffersFromTheOthers_AndCountTheInbox()
+    {
+        var mine = AddToBank("sacha", 25, 64);
+        var theirs = AddToBank("ondine", 120)[0];
+        Assert.True((await Gts.DepositAsync("sacha", mine[0], [new GtsWanted(1)])).Ok);
+        Assert.True((await Gts.DepositAsync("ondine", theirs, [new GtsWanted(64)])).Ok);
+
+        // « Mes offres » d'abord : les miennes seulement, rien dans la boîte de réception
+        var cut = Render<Gts>();
+        cut.WaitForText("1 / 5");
+        Assert.Equal(("Mes offres", "gts-mine"), Shown(cut));
+        Assert.Contains("Pikachu", cut.Text());
+        Assert.DoesNotContain("Stari", cut.Text());
+
+        // « Rechercher une offre » : celles des autres
+        await cut.Click("Rechercher une offre");
+        cut.WaitForText("1 offre.");
+        Assert.Equal(("Rechercher une offre", "gts-search"), Shown(cut));
+        Assert.Contains("Stari", cut.Find(".gts-results").TextContent);
+        Assert.DoesNotContain("Pikachu", cut.Find(".gts-results").TextContent);
+        Assert.False(cut.HasButton("Déposer un Pokémon"));
+
+        // Une offre qui se termine pendant ce temps : la pastille de « Mes offres », sans changer d'onglet
+        Assert.True((await Gts.CancelAsync("sacha", Rows<GtsPokemon>().Single(g => g.OwnerId == "sacha").Id)).Ok);
+        cut.WaitForAssertion(() => Assert.Equal("1", cut.Find(".gts-tabs .badge").TextContent));
+        Assert.Equal("Rechercher une offre", Shown(cut).Tab);
+
+        // Les critères restent d'un onglet à l'autre, et la recherche est refaite : une offre de plus entre-temps
+        await cut.Find("#gts-search-species").InputAsync(new ChangeEventArgs { Value = "Salamèche" });
+        await cut.Click("Chercher");
+        cut.WaitForText("Aucune offre ne correspond.");
+        await cut.Click("Mes offres");
+        Assert.Equal(("Mes offres 1", "gts-inbox gts-mine"), Shown(cut));
+        Assert.True((await Gts.DepositAsync("ondine", AddToBank("ondine", 4)[0], [new GtsWanted(1)])).Ok);
+        await cut.Click("Rechercher une offre");
+        cut.WaitForText("1 offre.");
+        Assert.Equal("Salamèche", cut.Find("#gts-search-species").GetAttribute("value"));
+    }
+
+    [Fact]
+    public async Task Accept_Abandoned_ComesBackToTheSearch()
+    {
+        AddToBank("sacha", 64);
+        Assert.True((await Gts.DepositAsync("ondine", AddToBank("ondine", 120)[0], [new GtsWanted(64)])).Ok);
+        var cut = Render<Gts>();
+        await cut.Click("Rechercher une offre");
+        cut.WaitForText("Tu as ce Pokémon");
+        await cut.Click("Échanger");
+        cut.WaitForText("Choisis le Pokémon que tu donnes");
+        Assert.Empty(cut.FindAll(".gts-tabs")); // pendant les étapes, pas d'onglets
+
+        await cut.Click("Retour");
+
+        Assert.Equal(("Rechercher une offre", "gts-search"), Shown(cut));
+    }
+
     [Fact]
     public async Task Deposit_SeveralWishes_AddedRemoved_AndShownWithOr()
     {
@@ -167,6 +230,7 @@ public sealed class GtsPageTests : PageTestContext
         // Ondine a un Stari : l'offre est « à elle ».
         AddToBank("ondine", 120);
         var hers = RenderAs<Gts>("ondine");
+        await hers.Click("Rechercher une offre");
         hers.WaitForText("Tu as ce Pokémon");
         Assert.Equal(2, hers.FindAll(".gts-results .gts-wish").Count);
     }

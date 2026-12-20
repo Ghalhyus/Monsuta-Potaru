@@ -127,11 +127,20 @@ public sealed partial class HelpTipTests : PageTestContext
         var bubbles = AllReadable(Render<Park>()) + AllReadable(Render<InternalTrade>()) + AllReadable(Render<InventoryTransfer>())
             + AllReadable(Render<LivingDexes>()) + AllReadable(Render<RibbonList>()) + AllReadable(Render<PlayerSearch>())
             + AllReadable(Render<Saves>()) + AllReadable(Render<Sync3ds>()) + AllReadable(Render<Statistics>())
-            + AllReadable(Render<Trades>()) + AllReadable(Render<Battles>()) + AllReadable(Render<Gts>())
+            + AllReadable(Render<Trades>()) + AllReadable(Render<Battles>()) + AllReadable(Render<Gts>()) + AllReadable(GtsSearch())
             + AllReadable(Render<Chess>()) + AllReadable(Render<HideSeek>()) + AllReadable(Render<CompletionList>())
             + AllReadable(Render<Bank>()) + AllReadable(Render<Inventory>())
             + AllReadable(Render<AccessRights>()) + AllReadable(Render<Admin>());
         Assert.True(bubbles >= 30, $"{bubbles} bulles seulement");
+    }
+
+    /// <summary>La GTS, à l'onglet « Rechercher une offre ».</summary>
+    private IRenderedComponent<Gts> GtsSearch()
+    {
+        var cut = Render<Gts>();
+        cut.FindAll(".gts-tabs button")[1].Click();
+        cut.WaitForText("« Échanger » demande d'avoir l'un des Pokémon demandés");
+        return cut;
     }
 
     /// <summary>Les bulles d'une page, une fois chargée : toutes lisibles ; rien d'explicatif en clair. Renvoie leur nombre.</summary>

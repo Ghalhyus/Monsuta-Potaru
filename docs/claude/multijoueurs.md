@@ -271,6 +271,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
   `IsLegal` n'est qu'un affichage). L'offre est prise par `ExecuteUpdateAsync` conditionnel (`Status == Offered`, pas
   expirée) dans la transaction : un second joueur reçoit « n'est plus disponible ». Le Pokémon donné évolue par échange
   avant d'aller dans la boîte du déposant.
+- Onglets de la page (`searchTab`, `ShowTab`, fragments `Tabs`, `MineTab`, `SearchTab`) : la recherche n'est faite qu'à
+  l'ouverture de son onglet, et refaite à chaque fois avec les critères gardés (les offres, et « Tu as ce Pokémon », ont pu
+  changer). Un test qui cherche une offre clique d'abord « Rechercher une offre ».
 - Expiration : `GtsExpiry` (`BackgroundService`, toutes les heures) et `ExpireAsync` à l'ouverture de la page ; la
   recherche ignore déjà une offre dont `ExpiresAt` est passé.
 - Pastille du menu : `SiteMenuBase.gtsInbox`, relue à chaque navigation et sur `GtsEvents.InboxChanged` (échange accepté
@@ -282,6 +285,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
   donnes » (`.gts-candidates`) : 1 fois et 2 fois l'image de 96 px à 150 %, donc des pixels nets. Les échanges gardent 56 px (`.trade-pokemon-sprite`).
 - Tests : `GtsServiceTests` (service ; plusieurs demandes : `Deposit_UpToThreeWishes_NeverTwiceTheSame`,
   `Accept_APokemonForAnyOfTheWishes`), `GtsPageTests` (page, deux joueurs avec `RenderAs`, boîte mise à jour en direct ;
+  `Tabs_SeparateMyOffersFromTheOthers_AndCountTheInbox`, `Accept_Abandoned_ComesBackToTheSearch`,
   `Deposit_SeveralWishes_AddedRemoved_AndShownWithOr`), `MigrationsTests.GtsWishes_TheWantedPokemonBecomesTheFirstWish`.
   Les Pokémon de test doivent avoir réellement le niveau demandé (pas seulement la colonne `Level`) : la légalité et le
   niveau sont relus dans les octets.
@@ -408,6 +412,10 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 
 `/gts`, `Pages/Gts.razor` ; mécanique `Services/GtsService.cs` (table `GtsPokemon`). Détails : `docs/claude/multijoueurs.md`.
 
+- **Deux onglets** (choix de l'utilisateur, 2026-12-20) : « Mes offres », ouvert d'abord (la boîte de réception, puis ses
+  offres et « Déposer un Pokémon » ; pastille rouge : Pokémon à récupérer, visible aussi depuis l'autre onglet) et
+  « Rechercher une offre » (celles des autres). Pas d'onglets pendant les étapes d'un dépôt ou d'un échange ; on revient à
+  l'onglet de départ. Rien dans l'adresse.
 - **Dépôt** : un Pokémon de toute « Ma collection » (stockage interne, ou équipe et boîtes d'une sauvegarde stockée ; ni œuf,
   ni pension, ni case verrouillée, ni dernier Pokémon hors œufs de l'équipe), choisi avec la recherche, l'origine, le tri et
   les pastilles de « Ma collection » (sans mode compact ; colonnes au curseur, sinon selon la largeur de la fenêtre, gardées le
