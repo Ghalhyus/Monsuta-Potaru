@@ -102,16 +102,16 @@ public sealed class AccountPagesTests : PageTestContext
 
         // Mise à jour : la même (refusée : pas plus de temps de jeu), puis plus ancienne (confirmation)
         var inputs = cut.FindComponents<Microsoft.AspNetCore.Components.Forms.InputFile>();
-        await cut.InvokeAsync(() => inputs[1].Instance.OnChange.InvokeAsync(
+        await cut.InvokeAsync(() => inputs[2].Instance.OnChange.InvokeAsync(
             new(new[] { new BankPageTests.FakeBrowserFile("noir2.sav", data) })));
         var older = new PKHeX.Core.SAV5B2W2(data.ToArray()) { PlayedHours = 0, PlayedMinutes = 1 };
         older.SetBoxSlotAtIndex(SaveSessionTests.CreatePk5(25, 20), 0, 0);
-        await cut.InvokeAsync(() => cut.FindComponents<Microsoft.AspNetCore.Components.Forms.InputFile>()[1].Instance.OnChange.InvokeAsync(
+        await cut.InvokeAsync(() => cut.FindComponents<Microsoft.AspNetCore.Components.Forms.InputFile>()[2].Instance.OnChange.InvokeAsync(
             new(new[] { new BankPageTests.FakeBrowserFile("noir2.sav", older.Write().ToArray()) })));
         if (cut.HasButton("Remplacer quand même"))
         {
             await cut.Click("Annuler");
-            await cut.InvokeAsync(() => cut.FindComponents<Microsoft.AspNetCore.Components.Forms.InputFile>()[1].Instance.OnChange.InvokeAsync(
+            await cut.InvokeAsync(() => cut.FindComponents<Microsoft.AspNetCore.Components.Forms.InputFile>()[2].Instance.OnChange.InvokeAsync(
                 new(new[] { new BankPageTests.FakeBrowserFile("noir2.sav", older.Write().ToArray()) })));
             await cut.Click("Remplacer quand même");
         }

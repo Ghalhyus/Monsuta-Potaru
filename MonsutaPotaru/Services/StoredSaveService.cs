@@ -42,6 +42,12 @@ public sealed record StoreResult(StoreStatus Status, string Message, int OldPlay
     public bool Ok => Status == StoreStatus.Ok;
 }
 
+/// <summary>Partie reconnue dans un fichier (<see cref="StoredSaveService.FindMatchAsync"/>).</summary>
+/// <param name="SaveId">La sauvegarde stockée du compte qui est cette partie ; null si elle n'est pas encore stockée.</param>
+/// <param name="Label">« Or HeartGold — Rapture », pour l'affichage ; vide si le fichier n'est pas reconnu.</param>
+/// <param name="Refusal">Pourquoi le fichier ne peut pas être envoyé ; null s'il peut l'être.</param>
+public sealed record SaveMatch(int? SaveId, string Label, StoreResult? Refusal = null);
+
 /// <summary>Personne qui a déjà stocké une sauvegarde donnée.</summary>
 public sealed record SaveHolder(string OwnerId, string FileName);
 
@@ -205,6 +211,46 @@ public sealed class StoredSaveService(
     }
 
     /// <summary>
+    /// La sauvegarde stockée du compte qui est la même partie que ce fichier (bouton « Mettre à jour une sauvegarde »), sans
+    /// rien changer. Refusé d'avance : fichier non reconnu, partie d'un autre compte, sauvegarde modifiée sur le serveur et
+    /// pas téléchargée depuis (son bouton « Mettre à jour » est grisé dans la liste). Les autres contrôles sont ceux de
+    /// <see cref="UpdateAsync(string, int, string, byte[], bool)"/> ou de <see cref="AddAsync(string, string, byte[])"/>.
+    /// </summary>
+    public async Task<SaveMatch> FindMatchAsync(string ownerId, string fileName, byte[] data)
+    {
+        var (key, label, refusal) = await IdentifyAsync(ownerId, SyncService.CleanFileName(fileName), data);
+        if (refusal is not null)
+            return new(null, label, refusal);
+
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var stored = await db.StoredSaves.Where(s => s.IdentityKey == key)
+            .Select(s => new { s.Id, s.OwnerId, s.DownloadedSinceModification }).FirstOrDefaultAsync();
+        if (stored is null)
+            return new(null, label);
+        if (stored.OwnerId != ownerId)
+            return new(null, label, new(StoreStatus.AlreadyStored, OtherAccountMessage));
+        var modification = stored.DownloadedSinceModification ? null : await db.SaveModifications.FindAsync(key);
+        return new(stored.Id, label, modification is null ? null : NotDownloadedRefusal(modification));
+    }
+
+    /// <summary>Empreinte et nom affiché de la partie (ou du monde Minecraft) d'un fichier, ou le refus s'il n'est pas reconnu.</summary>
+    private async Task<(string Key, string Label, StoreResult? Refusal)> IdentifyAsync(string ownerId, string fileName, byte[] data)
+    {
+        if (CobblemonSave.IsZip(data))
+        {
+            if (!await WorldAllowedAsync(ownerId))
+                return ("", "", Invalid());
+            return ReadWorld(data, out var refusal) is { } world
+                ? (world.IdentityKey!, $"{CobblemonSave.GameName} — {world.WorldName}", null)
+                : ("", "", refusal);
+        }
+        if (!TryRead(data, fileName, out var sav))
+            return ("", "", Invalid());
+        var identity = SaveIdentity.Of(sav);
+        return (identity.Key, $"{info.GameName(sav, fileName)} — {identity.TrainerName}", null);
+    }
+
+    /// <summary>
     /// Remplace une sauvegarde stockée par une version plus récente de la même partie, et ses Pokémon par ceux du fichier.
     /// Si le fichier a moins de temps de jeu (vieille copie ?), rien n'est fait sans <paramref name="acceptOlder"/>.
     /// Si le serveur a modifié la partie (retrait de Pokédollars), il faut l'avoir téléchargée, et le fichier doit être
@@ -325,10 +371,13 @@ public sealed class StoredSaveService(
         Func<SaveModification, bool> isServerVersion)
     {
         if (!save.DownloadedSinceModification)
-            return new(StoreStatus.ModifiedOnServer,
-                $"{Capitalize(DescribeServerChanges(modification))} a modifié cette sauvegarde sur le serveur : télécharge-la et remplace celle de ton jeu avant de la mettre à jour.");
+            return NotDownloadedRefusal(modification);
         return CheckServerModification(modification, playTime, isServerVersion);
     }
+
+    /// <summary>Refus tant que la version modifiée sur le serveur n'a pas été téléchargée.</summary>
+    private static StoreResult NotDownloadedRefusal(SaveModification modification) => new(StoreStatus.ModifiedOnServer,
+        $"{Capitalize(DescribeServerChanges(modification))} a modifié cette sauvegarde sur le serveur : télécharge-la et remplace celle de ton jeu avant de la mettre à jour.");
 
     /// <summary>
     /// Refuse le fichier d'une partie modifiée par le serveur s'il n'est pas plus avancé que la version modifiée :

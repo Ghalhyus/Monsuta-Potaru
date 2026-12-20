@@ -64,8 +64,9 @@ public sealed class StoredWorldPageTests : PageTestContext
         // Ajout par un zip, comme une sauvegarde
         await BankPageTests.Upload(cut, new BankPageTests.FakeBrowserFile("Kantalia.zip", CobblemonTests.World()));
         cut.WaitForText("Monde « Kantalia » stocké");
-        // Un monde se met à jour par son dossier seulement : pas d'envoi de fichier sur sa ligne
-        Assert.Single(cut.FindComponents<Microsoft.AspNetCore.Components.Forms.InputFile>());
+        // Sur sa ligne, un monde se met à jour par son dossier seulement : les deux envois de fichier sont ceux du haut
+        Assert.Equal(2, cut.FindComponents<Microsoft.AspNetCore.Components.Forms.InputFile>().Count);
+        Assert.Empty(cut.FindAll(".list-group-item input[type=file]:not([webkitdirectory])"));
         Assert.DoesNotContain("(zip)", cut.Find(".list-group-item").TextContent);
     }
 }

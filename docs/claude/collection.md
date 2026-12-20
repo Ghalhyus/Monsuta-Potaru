@@ -943,6 +943,15 @@ les déplace, en réécrivant la sauvegarde sur le serveur.
   secret + nom du dresseur (`SaveIdentity`) ; dissuasif, pas infaillible. Pas d'ID secret en 1re et 2e génération.
 - « Transfert » ne travaille que sur les sauvegardes stockées : il les réécrit sur le serveur (voir plus haut).
 - Mise à jour avec moins de temps de jeu : confirmation demandée.
+- **« Mettre à jour une sauvegarde »** (en haut de la page, dès qu'une sauvegarde est stockée ; choix de l'utilisateur,
+  2026-12-20) : le joueur ne choisit qu'un fichier (un seul à la fois), `StoredSaveService.FindMatchAsync` trouve la
+  sauvegarde du compte par l'empreinte de la partie (`SaveIdentity`, ou celle du monde pour un zip), puis le chemin normal
+  (`UpdateAsync`, tous ses contrôles). Partie pas encore stockée : « Ajouter » ou « Annuler », jamais ajoutée sans
+  confirmation ; celle d'un autre compte : `OtherAccountMessage`. Modifiée sur le serveur et pas téléchargée : refusée par
+  `FindMatchAsync`, avant le contrôle des doublons (qui donnerait une autre raison au joueur), avec un bouton
+  « Télécharger » dans le message. Messages et questions en haut, avec le nom de la sauvegarde (`PendingUpdate.FromTop`).
+  Les boutons « Mettre à jour » des lignes restent (ils refusent une autre partie) ; un monde par son dossier : sa ligne
+  seulement. Tests : `SavesPageTests`.
 - **Suppression** : « télécharger et supprimer » ou « supprimer sans télécharger », ce second choix refusé par le serveur
   (`StoredSaveService.DeleteWithoutDownloadAsync`) tant qu'une version modifiée sur le serveur n'a pas été téléchargée.
   Une copie est gardée dans `Data/backups/` à chaque fois (non mentionnée au joueur).

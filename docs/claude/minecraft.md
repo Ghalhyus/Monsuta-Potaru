@@ -339,6 +339,11 @@ Avant :
 > Tu peux stocker au plus 100 sauvegardes et mondes Minecraft en tout. Au-delà, l'ajout est refusé : supprimes-en une
 > d'abord.
 
+« Mettre à jour », paragraphe retiré le 2026-12-20, entre « Si le site a modifié cette sauvegarde et que tu ne l'as pas
+encore téléchargée… » et « Si le nouveau fichier a moins de temps de jeu… » :
+
+> Un monde Minecraft choisi par son dossier se met à jour depuis sa ligne.
+
 Sous-section entière retirée, entre « Rouge Feu ou Vert Feuille » et le chapitre « Synchronisation 3DS ». Titre de
 niveau 3 « Un monde Minecraft », puis neuf paragraphes :
 

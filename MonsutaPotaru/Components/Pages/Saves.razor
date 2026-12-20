@@ -25,6 +25,7 @@
             <li>Ils ne peuvent pas être transférés.</li>
             <li>La sauvegarde est refusée dans « Transfert » tant qu'elle est stockée.</li>
         </ul>
+        <p>« Mettre à jour une sauvegarde » reconnaît la partie du fichier choisi.</p>
         <p>Tous les jeux lus par PKHeX sont acceptés.</p>
         <p>Seuls Noir 2 / Blanc 2 ont été testés.</p>
         @if (allTheMons)
@@ -37,6 +38,14 @@
             + Ajouter une sauvegarde
             <InputFile @key="fileInputVersion" class="d-none" OnChange="AddSave" disabled="@busy" />
         </label>
+        @if (saves.Count > 0)
+        {
+            @* La partie du fichier choisit la sauvegarde à mettre à jour (StoredSaveService.FindMatchAsync) *@
+            <label class="btn btn-outline-primary mb-0 save-update-any @(busy ? "disabled" : "")">
+                Mettre à jour une sauvegarde
+                <InputFile @key="fileInputVersion" class="d-none" OnChange="UpdateAnySave" disabled="@busy" />
+            </label>
+        }
         @if (allTheMons)
         {
             <WorldFolderPicker Label="+ Ajouter un monde Minecraft" CssClass="btn btn-outline-primary mb-0" Disabled="@busy"
@@ -51,8 +60,40 @@
 @if (message is not null)
 {
     <div class="alert @(messageIsError ? "alert-danger" : "alert-success") alert-dismissible" role="alert">
+        @if (messageSave is not null)
+        {
+            <strong>@messageSave</strong>
+            <br />
+        }
         @message
+        @if (messageDownload is { } toDownload)
+        {
+            <div class="mt-2">
+                <button class="btn btn-sm btn-outline-secondary" @onclick="() => DownloadSave(toDownload)" disabled="@busy">Télécharger</button>
+            </div>
+        }
         <button type="button" class="btn-close" aria-label="Fermer" @onclick="() => message = null"></button>
+    </div>
+}
+@if (pendingUpdate is { FromTop: true } fromTop)
+{
+    @* « Mettre à jour une sauvegarde » : la question en haut, la ligne de la sauvegarde peut être loin dans la liste *@
+    <div class="alert alert-warning save-question" role="alert">
+        <strong>@fromTop.Save.LabelAndFile</strong>
+        <br />
+        @OlderQuestion(fromTop)
+    </div>
+}
+@if (pendingAdd is { } unknown)
+{
+    <div class="alert alert-warning save-question" role="alert">
+        <strong>@unknown.Label</strong>
+        <br />
+        Cette partie n'est pas encore stockée : veux-tu ajouter « @unknown.FileName » à tes sauvegardes ?
+        <div class="d-flex gap-2 mt-2">
+            <button class="btn btn-sm btn-primary" @onclick="ConfirmAdd" disabled="@busy">Ajouter</button>
+            <button class="btn btn-sm btn-outline-secondary" @onclick="() => pendingAdd = null">Annuler</button>
+        </div>
     </div>
 }
 
@@ -122,15 +163,9 @@ else
                         }
                     </div>
                 }
-                @if (pendingUpdate is { } pending && pending.Save.Id == s.Id)
+                @if (pendingUpdate is { FromTop: false } pending && pending.Save.Id == s.Id)
                 {
-                    <div class="alert alert-warning small mt-2 mb-0">
-                        @pending.Warning
-                        <div class="d-flex gap-2 mt-2">
-                            <button class="btn btn-sm btn-warning" @onclick="ConfirmOlderUpdate" disabled="@busy">Remplacer quand même</button>
-                            <button class="btn btn-sm btn-outline-secondary" @onclick="() => pendingUpdate = null">Annuler</button>
-                        </div>
-                    </div>
+                    <div class="alert alert-warning small mt-2 mb-0">@OlderQuestion(pending)</div>
                 }
                 @if (confirmDeleteId == s.Id && !deleteWithoutDownload)
                 {
@@ -217,6 +252,16 @@ else
             <li>Un zip de ces fichiers marche aussi avec « Ajouter une sauvegarde ».</li>
         </ul>
     };
+
+    /// <summary>Fichier avec moins de temps de jeu que la version stockée : remplacer quand même, ou annuler.</summary>
+    private RenderFragment OlderQuestion(PendingUpdate pending) => @<text>
+        @pending.Warning
+        <div class="d-flex gap-2 mt-2">
+            <button class="btn btn-sm btn-warning" @onclick="ConfirmOlderUpdate" disabled="@busy">Remplacer quand même</button>
+            <button class="btn btn-sm btn-outline-secondary" @onclick="() => pendingUpdate = null">Annuler</button>
+        </div>
+    </text>;
+
     private List<StoredSaveInfo> saves = [];
     private Dictionary<int, string> livingDexBySave = []; // nom du jeu de son living dex, supprimé avec elle
     private Dictionary<int, string> completionBySave = []; // nom du jeu de sa complétion, supprimée avec elle
@@ -227,11 +272,20 @@ else
     private int? confirmDeleteId;
     private bool deleteWithoutDownload; // deuxième étape de « Supprimer » : confirmation de la suppression sans téléchargement
     private PendingUpdate? pendingUpdate;
+    private PendingAdd? pendingAdd;
     private string? message;
+    private string? messageSave; // sauvegarde dont parle le message (« Mettre à jour une sauvegarde » : le joueur ne l'a pas choisie)
+    private StoredSaveInfo? messageDownload; // sauvegarde à télécharger d'abord : bouton « Télécharger » dans le message
     private bool messageIsError;
 
-    /// <summary>Mise à jour en attente de confirmation (le fichier a moins de temps de jeu que la version stockée).</summary>
-    private sealed record PendingUpdate(StoredSaveInfo Save, string FileName, byte[] Data, string Warning);
+    /// <summary>
+    /// Mise à jour en attente de confirmation (le fichier a moins de temps de jeu que la version stockée) ;
+    /// <paramref name="FromTop"/> : par « Mettre à jour une sauvegarde », la question est en haut de la page.
+    /// </summary>
+    private sealed record PendingUpdate(StoredSaveInfo Save, string FileName, byte[] Data, string Warning, bool FromTop);
+
+    /// <summary>« Mettre à jour une sauvegarde » avec une partie pas encore stockée : à ajouter, si le joueur le confirme.</summary>
+    private sealed record PendingAdd(string Label, string FileName, byte[] Data);
 
     protected override async Task OnInitializedAsync()
     {
@@ -243,9 +297,49 @@ else
     private Task AddSave(InputFileChangeEventArgs e) =>
         RunBusy(async () =>
         {
-            var result = await StoredSaves.AddAsync(userId, e.File.Name, await ReadFile(e));
-            Show(result.Message, !result.Ok);
-            if (result.Ok) await RefreshAsync();
+            CloseQuestions();
+            await RunAdd(e.File.Name, await ReadFile(e));
+        });
+
+    private Task ConfirmAdd() =>
+        pendingAdd is { } p
+            ? RunBusy(async () =>
+            {
+                CloseQuestions();
+                await RunAdd(p.FileName, p.Data);
+            })
+            : Task.CompletedTask;
+
+    private async Task RunAdd(string fileName, byte[] data)
+    {
+        var result = await StoredSaves.AddAsync(userId, fileName, data);
+        Show(result.Message, !result.Ok);
+        if (result.Ok) await RefreshAsync();
+    }
+
+    /// <summary>« Mettre à jour une sauvegarde » : la sauvegarde stockée est celle de la partie du fichier.</summary>
+    private Task UpdateAnySave(InputFileChangeEventArgs e) =>
+        RunBusy(async () =>
+        {
+            CloseQuestions();
+            message = null;
+            var data = await ReadFile(e);
+            var match = await StoredSaves.FindMatchAsync(userId, e.File.Name, data);
+            if (match.SaveId is null)
+            {
+                if (match.Refusal is { } refusal)
+                    Show(refusal.Message, isError: true);
+                else
+                    pendingAdd = new PendingAdd(match.Label, e.File.Name, data);
+                return;
+            }
+            await RefreshAsync(); // ajoutée ou modifiée depuis un autre onglet
+            if (saves.FirstOrDefault(s => s.Id == match.SaveId) is not { } save)
+                Show("Cette sauvegarde n'existe plus.", isError: true);
+            else if (match.Refusal is { } blocked)
+                ShowFor(save, blocked);
+            else
+                await RunUpdate(save, e.File.Name, data, acceptOlder: false, fromTop: true);
         });
 
     /// <summary>Monde Minecraft choisi par son dossier (seuls ses fichiers utiles, déjà vérifiés).</summary>
@@ -260,31 +354,42 @@ else
     private Task UpdateWorld(StoredSaveInfo save, WorldFolderPicker.WorldFolder world) =>
         RunBusy(async () =>
         {
-            confirmDeleteId = null;
-            await RunUpdate(save, world.FileName, world.Zip, acceptOlder: false);
+            CloseQuestions();
+            await RunUpdate(save, world.FileName, world.Zip, acceptOlder: false, fromTop: false);
         });
 
     private Task UpdateSave(StoredSaveInfo save, InputFileChangeEventArgs e) =>
         RunBusy(async () =>
         {
-            confirmDeleteId = null;
-            await RunUpdate(save, e.File.Name, await ReadFile(e), acceptOlder: false);
+            CloseQuestions();
+            await RunUpdate(save, e.File.Name, await ReadFile(e), acceptOlder: false, fromTop: false);
         });
 
     private Task ConfirmOlderUpdate() =>
-        pendingUpdate is { } p ? RunBusy(() => RunUpdate(p.Save, p.FileName, p.Data, acceptOlder: true)) : Task.CompletedTask;
+        pendingUpdate is { } p ? RunBusy(() => RunUpdate(p.Save, p.FileName, p.Data, acceptOlder: true, p.FromTop)) : Task.CompletedTask;
 
-    private async Task RunUpdate(StoredSaveInfo save, string fileName, byte[] data, bool acceptOlder)
+    private async Task RunUpdate(StoredSaveInfo save, string fileName, byte[] data, bool acceptOlder, bool fromTop)
     {
         var result = await StoredSaves.UpdateAsync(userId, save.Id, fileName, data, acceptOlder);
         if (result.Status == StoreStatus.OlderPlayTime)
         {
-            pendingUpdate = new PendingUpdate(save, fileName, data, result.Message);
+            pendingUpdate = new PendingUpdate(save, fileName, data, result.Message, fromTop);
             return;
         }
         pendingUpdate = null;
-        Show(result.Message, !result.Ok);
         if (result.Ok) await RefreshAsync();
+        if (fromTop)
+            ShowFor(saves.FirstOrDefault(s => s.Id == save.Id) ?? save, result); // relue : le nom du fichier a pu changer
+        else
+            Show(result.Message, !result.Ok);
+    }
+
+    /// <summary>Referme les questions en attente : une seule à la fois dans la page.</summary>
+    private void CloseQuestions()
+    {
+        confirmDeleteId = null;
+        pendingUpdate = null;
+        pendingAdd = null;
     }
 
     /// <summary>« Supprimer » rend d'abord le fichier à l'utilisateur, pour qu'il ne perde pas sa sauvegarde.</summary>
@@ -368,5 +473,15 @@ else
     {
         message = text;
         messageIsError = isError;
+        messageSave = null;
+        messageDownload = null;
+    }
+
+    /// <summary>Résultat de « Mettre à jour une sauvegarde » : avec le nom de la sauvegarde, et de quoi la télécharger s'il le faut d'abord.</summary>
+    private void ShowFor(StoredSaveInfo save, StoreResult result)
+    {
+        Show(result.Message, !result.Ok);
+        messageSave = save.LabelAndFile;
+        messageDownload = result.Status == StoreStatus.ModifiedOnServer ? save : null;
     }
 }

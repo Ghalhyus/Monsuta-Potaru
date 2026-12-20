@@ -80,7 +80,7 @@ public sealed class RefusedUploadPagesTests : PageTestContext
         var saves = Render<Saves>();
         saves.WaitForText("noire2.sav");
         var later = Black2(hours: 11);
-        await Send(saves, "noire2.sav", With(later, Caught(later), WithImpossibleMove(later), WithImpossibleMove(later)), input: 1);
+        await Send(saves, "noire2.sav", With(later, Caught(later), WithImpossibleMove(later), WithImpossibleMove(later)), input: 2); // celui de sa ligne
         saves.WaitForText("Sauvegarde mise à jour : 3 Pokémon.");
 
         await cut.Click("Rétablir le contrôle");
