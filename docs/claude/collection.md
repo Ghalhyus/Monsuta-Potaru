@@ -61,9 +61,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 
 ## « Transfert » : sauvegardes stockées seulement
 - Aucun envoi de fichier : la page ouvre une sauvegarde stockée (`BankService.OpenAsync`, qui revérifie le compte) choisie
-  dans `StoredSaveCombobox` (mots tapés cherchés chacun dans « Jeu — Dresseur · fichier », `CompareOptions.IgnoreCase |
-  IgnoreNonSpace` ; une option se choisit sur `mousedown` avec `preventDefault`, sinon la perte du focus fermerait la liste
-  avant le clic). Le choix va dans l'adresse (`?sauvegarde=<id>`, `NavigateTo(..., replace: true)`) ; une adresse
+  dans `TransferPlaceCombobox` (mots tapés cherchés chacun dans « Jeu — Dresseur · fichier » ou le nom du groupe,
+  `CompareOptions.IgnoreCase | IgnoreNonSpace` ; une option se choisit sur `mousedown` avec `preventDefault`, sinon la perte
+  du focus fermerait la liste avant le clic). Le choix va dans l'adresse (`NavigateTo(..., replace: true)`) ; une adresse
   trafiquée tombe sur « n'est plus dans Mes sauvegardes ».
 - `SaveSession` est par circuit : en revenant sur la page sans rien en attente, la sauvegarde est **relue** (elle a pu
   changer : échange, GTS, mise à jour, achat payé par elle — `OnPurchase` la relit aussi). Avec des modifications en
@@ -74,6 +74,31 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 - Tests bUnit : deux pages rendues dans le même test reçoivent toutes deux un `NavigateTo` (paramètre d'adresse) et
   partagent la `SaveSession` ; vérifier sur la page déjà affichée. Double clic sur « Valider » : un intercepteur d'EF
   (`GateBeforeSave`, `TestDatabase.FactoryWith`) bloque la première validation.
+
+## « Transfert » : deux colonnes, un groupe ou une sauvegarde chacune (2026-12-19)
+- Demande de l'utilisateur : le déplacement entre groupes quitte « Mes groupes » pour « Transfert ». Choix (formulaire) :
+  groupes **dans les deux sens**, deux sauvegardes **de gauche à droite avec « Inverser »**, déplacements entre groupes **en
+  attente puis « Valider »** (immédiats avant), « Mes groupes » garde la gestion avec un lien « Ranger ».
+- `TransferPlace` (`Services/TransferPlace.cs`) : ce que montre une colonne (rien, groupe, sauvegarde) et sa valeur
+  (`Key` / `Parse` : « stockage », « groupe-12 », « 34 »). `SaveSession.Places` garde les deux d'une visite à l'autre ; adresse
+  `?gauche=…&droite=…` (sans « droite » : « Stockage interne », ou le premier groupe créé si « Stockage interne » est à
+  gauche). Les anciennes `?sauvegarde=…&cible=…` sont encore lues, puis réécrites au premier choix.
+- Une seule sauvegarde est toujours la **sauvegarde ouverte** de la session, quel que soit son côté (`Bank.SaveSide`) ; deux :
+  celle de gauche est ouverte, celle de droite est la cible ; deux groupes : `SaveSession.Close`.
+  Tout changement passe par `Bank.Arrange` (refusé si une sauvegarde change avec des modifications en attente ; un groupe
+  change toujours). Sauvegarde choisie à gauche qui ne mène pas à celle de droite : elle s'ouvre, « Stockage interne » en face.
+- Liste d'une colonne (`Bank.Choices`) : groupes, puis sauvegardes (à droite d'une sauvegarde : seulement celles où ses
+  Pokémon peuvent aller ; aucune avec des modifications en attente). Choisir ce que montre l'autre colonne les **échange**.
+- « Inverser » (`SwapProblem` : grisé avec la raison en bulle) : pas avec des modifications en attente, ni entre deux
+  sauvegardes sans chemin de retour (Noire 2 → Y).
+- Déplacement entre groupes : `SaveSession.TryMove` → `Moves` (`PendingMove` : le Pokémon et son groupe d'arrivée au moment
+  du geste), écrits par `StorageGroupService.MoveAsync`. Un Pokémon qui part reste marqué dans son groupe
+  (`IsLeavingGroup`). Refusé à la validation : les déplacements restent en attente. Aucune sauvegarde en jeu : ni mise en
+  garde, ni copie de sécurité, ni téléchargement. Jamais mêlés à des dépôts ou des retraits (il faudrait changer de
+  sauvegarde, refusé tant que c'est en attente).
+- Droits : déplacer entre groupes suit « Transfert » (clé `depot-retrait`), plus « Mes groupes » ; « Ranger » disparaît si
+  « Transfert » est fermé.
+- Tests : `TransferPlacesPageTests`.
 
 ## « Transfert » : Pokémon incompatibles grisés
 - `Bank.razor` `Incompatibility(entry)` : `SaveSession.WithdrawalProblem` (espèce, conversion, `EvaluateCompatibility`,
@@ -93,21 +118,18 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   plus, ni vide, ni « Stockage interne », ni un nom déjà pris par le compte, casse ignorée ; index unique `OwnerId + Name`
   pour deux onglets à la fois ; 100 groupes au plus, `MaxGroups`), `DeleteAsync` (transaction : Pokémon rendus à « Stockage
   interne », living dex lié supprimé, puis le groupe ; les clés étrangères font de même : `SetNull` et `Cascade`),
-  `MoveAsync` (tout ou rien : refusé si un Pokémon n'est plus au stockage interne du compte ou si le groupe a disparu ;
-  `ExecuteUpdateAsync`, effet immédiat, aucune sauvegarde réécrite, taille de la collection inchangée).
+  `MoveAsync` (les déplacements en attente de « Transfert », plusieurs groupes d'arrivée à la fois, tout ou rien : refusé si
+  un Pokémon n'est plus au stockage interne du compte ou si un groupe a disparu ; `ExecuteUpdateAsync`, aucune sauvegarde
+  réécrite, taille de la collection inchangée).
 - Valeur d'un groupe dans une liste : `StorageGroupService.KeyOf` (« groupe-12 », « » pour « Stockage interne »), relue
   par `ParseKey` : distincte d'un numéro de sauvegarde dans les listes qui mêlent les deux (origine, destination GTS).
 - `CollectionFilter.Storage(groupId)` : un groupe seul (`BankOnly` + `StorageGroupId`) ; `CollectionFilter.Bank` est
   « Stockage interne » seul. `BankService.ListAsync(owner, search, groupId)`.
 - Page « Mes groupes » (`/groupes`, `Pages/StorageGroups.razor` : le nom `Groups` entrait en conflit avec le service
   injecté) : liste des groupes (création, « Renommer », « Supprimer » avec confirmation qui annonce le nombre de Pokémon et
-  le living dex), puis deux colonnes (`.storage-column[data-side]`), chacune avec son groupe, sa recherche, ses pages de 30
-  et sa sélection (une seule colonne à la fois ; Ctrl+clic, Maj+clic, « Sélection multiple ») ; « Déplacer (N) → » /
-  « ← Déplacer (N) » et glisser-déposer vers l'autre colonne (`bank-zone drop-active`, `drop-hint`). Même groupe des deux
-  côtés : déplacement grisé. Au départ : « Stockage interne » à gauche, le premier groupe à droite ; un groupe créé alors
-  que les deux colonnes montrent le même passe à droite.
-- « Transfert » : liste « Groupe » en tête de la colonne du stockage interne (`#bank-group`, seulement s'il y a
-  d'autres groupes) ; les retraits se font depuis le groupe affiché, les dépôts y vont : le groupe est noté sur chaque
+  le living dex), et « Ranger » (`transfert?gauche=groupe-12`), s'il y a au moins deux groupes. Le déplacement lui-même est
+  dans « Transfert » depuis le 2026-12-19 (« deux colonnes », plus haut).
+- « Transfert » : les retraits se font depuis le groupe affiché, les dépôts y vont : le groupe est noté sur chaque
   dépôt en attente (`PendingDeposit.GroupId`, `SaveSession.TryDeposit(box, slot, groupId, out error)`), revérifié à la
   validation (`BankService.EnsureGroupsExistAsync` : refus si supprimé ou d'un autre compte). Bulle d'un dépôt en
   attente : « va dans « X » » quand le joueur a plusieurs groupes.
@@ -119,12 +141,13 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `MigrationsTests.StorageGroups_LeavesEverythingInTheDefaultGroup`.
 
 ## « Transfert » : disposition
-- Sauvegarde et stockage interne (ou sauvegarde cible) **de même largeur** (demandé le 2026-12-17 : la sauvegarde
-  était plus large, `col-xl-5` contre `col-xl-4`) : les deux en `col-xl` se partagent à parts égales la place laissée par
-  les modifications en attente (`col-xl-3`) ; en dessous de 1200 px, `col-lg-6` chacune.
-- Trois colonnes : sauvegarde, stockage interne, modifications en attente (`PendingChanges` : déposés puis retirés, une
-  `PokemonSlot` par Pokémon dans `.pending-item`, bouton `.pending-undo` « × » qui annule ; « Valider » / « Tout annuler »
-  dessous). Un déposé se lit dans `PendingDeposit` (case d'origine dans le titre), un retiré dans sa case de la sauvegarde.
+- Les deux colonnes sont **de même largeur** (demandé le 2026-12-17 : la sauvegarde était plus large, `col-xl-5` contre
+  `col-xl-4`) : en `col-xl`, elles se partagent à parts égales la place laissée par les modifications en attente
+  (`col-xl-3`) ; en dessous de 1200 px, `col-lg-6` chacune.
+- Trois colonnes : gauche, droite (`section[data-side]`), modifications en attente (`PendingChanges` : déposés, retirés,
+  déplacés, transférés, une `PokemonSlot` par Pokémon dans `.pending-item`, bouton `.pending-undo` « × » qui annule ;
+  « Valider » / « Tout annuler » dessous). Un déposé se lit dans `PendingDeposit` (case d'origine dans le titre), un retiré dans
+  sa case de la sauvegarde, un déplacé dans `PendingMove`.
 - Plus de vue « Détails » : « Déposer (N) » / « Retirer (N) » sont dans la barre de chaque boîte (sélection sans les
   verrouillés, grisés, déjà retirés). La fiche (`PokemonCard`, seule avec « Fermer », fenêtre `.collection-dialog`)
   s'ouvre au double clic (`PokemonSlot.OnDoubleClick`) : un double clic envoie d'abord deux clics, donc il ne doit rien
@@ -216,17 +239,17 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   compte pas comme retirée d'Écarlate). Les 9 Pokémon des boîtes d'Argent y passent tous.
   Carte suivante (2026-12-11, « 1G ») : 1G → 2G d'abord (puis 1G → 3G, 4G… une génération cible à la fois, même cycle ;
   le sens inverse plus tard) ; sources Rouge, Bleu, Vert, Jaune ; cibles Or, Argent, Cristal, **comme le vrai Time
-  Capsule** (choix de l'utilisateur, formulaire) : conversion de PKHeX (`EntityConverter`, PK1 → PK2), **objet tenu tiré
-  du taux de capture** (Ronflex, taux 25 : Restes ; 255, 190, 120 : Baie ; 45 : Baie Amère ; 150 : Baie Mystère ; 170 :
-  Ruban à Pois ; 180 : Morceau Brique ; 200 : CT09 ; 235 : CT43), annoncé dans la confirmation (« Tiendra : … », nom
-  de la fiche du Pokémon : un objet propre à la 2G n'a pas de numéro national) ; toutes les attaques gardées
+  Capsule** (choix de l'utilisateur, formulaire) : conversion de PKHeX (`EntityConverter`, PK1 → PK2), **sans objet
+  tenu** (`HeldItemIn` (1, _) = 0) : le vrai jeu, et PKHeX, en tirent un du taux de capture (Ronflex : Restes) ; le site l'a
+  fait du 2026-12-11 au 2026-12-19, puis l'utilisateur a choisi de ne créer aucun objet, partout (Transfert, retrait, GTS,
+  échanges) ; toutes les attaques gardées
   (`KeepsAllMoves`) ; bonheur de base de l'espèce (70), pas de lieu de rencontre ; légal pour PKHeX (sonde : tous les
   Pokémon de rouge.sav et bleu.sav, sauf les deux Mew de l'utilisateur, déjà illégaux au départ). **Refusé entre une
   cartouche japonaise et une non japonaise** (grisé, `SaveSession.TimeCapsuleRegionRefusal`, d'après `TradeFamily`,
   dans `GenerationTransfer.Convert` : aussi au retrait du stockage interne), et **Or / Argent coréens** jamais cible
   (`CanTransfer` faux : la sauvegarde est encore dans la liste, PKHeX ne disant pas qu'elle est coréenne sans la lire,
   mais son ouverture est refusée). Confirmation **avec « sans retour »** (choix de l'utilisateur) tant que 2G → 1G
-  n'existe pas dans « Transfert ». Pas de vérification que le Time Capsule est débloqué dans la partie. 1G → 2G commité
+  n'existait pas dans « Transfert » (retiré le 2026-12-18 : le retour existe). Pas de vérification que le Time Capsule est débloqué dans la partie. 1G → 2G commité
   le 2026-12-11, puis 1G → 3G (même jour) : Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille (ni Colosseum, ni XD, ni
   Pokémon Box), **aucun vrai jeu** (avertissement, illégal pour PKHeX). Choix de l'utilisateur : le Time Capsule d'abord
   (`PK1.ConvertToPK2`), puis les règles 2G → 3G du site (`Gen2Transfer`, voir plus haut), **sans objet tenu** (celui du
@@ -255,7 +278,193 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   le 2026-12-11, puis 1G → 9G (même jour, « go », règles de 2G → 9G) : Écarlate, Violet (pas Légendes Z-A) ; type
   Téracristal donné par PKHeX (l'un des types de l'espèce : Fée pour Rondoudou), niveau d'obéissance = niveau de
   rencontre. La 1G a alors toutes ses cibles (sauf Z-A) ; le sens inverse viendra plus tard.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen1 → Gen2 (Time Capsule ; pas
+  Carte suivante (2026-12-18, « transfert descendant ») : **2G → 1G d'abord** (puis vers la 1G depuis la 3G, 4G… une
+  génération source à la fois, même cycle : validée et commitée par l'utilisateur entre deux) ; sources Or, Argent,
+  Cristal ; cibles Rouge, Bleu, Vert, Jaune, par le Time Capsule (`GenerationTransfer.ToGen1` : conversion de PKHeX
+  `PK2 → PK1`). Choix de l'utilisateur (formulaires) : **attaques de la 2G oubliées** (numéro > 165, « comme le transfert
+  montant » : `KeepsAllMoves` vrai aussi de la 2G vers la 1G, toutes les autres gardées même si l'espèce ne les apprend
+  pas en 1G ; s'il ne reste rien, dernières attaques apprises par niveau en 1G ; PKHeX les retire déjà en silence) ;
+  **objet tenu rendu au sac de la 2G** (`KeepsHeldItemOf` faux vers la 1G, `HeldItemIn` (2, 1) = 0) : **taux de capture
+  0**, il ne tiendra rien s'il revient en 2G (la conversion de PKHeX copie l'objet dans cet octet ; il n'y est plus).
+  Lettre refusée (`Gen2MailRefusal`) ; objet que le sac du site ne connaît pas (ADN Berzerk, Ruban à Pois… sans numéro
+  national) refusé, « retire-le d'abord dans le jeu » (`HoldsLostItem`, `LostItemRefusal(pk, to)`). **Même règle
+  partout** : retrait du stockage interne et GTS (objet tenu : « Objet tenu absent de ce jeu : X. », pas de sac où le
+  rendre), échanges (Time Capsule : voir `multijoueurs.md`). Japonais ↔ non japonais et Or / Argent coréens refusés
+  (`KoreanWithoutTimeCapsule` dans les deux sens, `TimeCapsuleRegionRefusal`) ; espèce de la 2G grisée (« Ce Pokémon
+  n'existe pas dans cette génération (espèce n°X). »). Légal pour PKHeX s'il l'était (sonde : les 3 Pokémon de la 1G
+  d'argent.sav ; le Gravalanch, déjà illégal au départ, le reste). Pas d'évolution par échange (Gravalanch reste
+  Gravalanch, comme les autres transferts).
+  **Souvenir de la 2G** (choix de l'utilisateur, 2026-12-18 : « une ligne en base qui garde les informations du
+  Pokémon ») : la 1G perd le bonheur, le Pokérus et les données de capture de Cristal (pour de bon dans le vrai jeu) ;
+  le site les garde (`Data/Gen2Memory`, table `Gen2Memories`, une ligne par empreinte pour tout le serveur, comme
+  `PokemonOrigins` : l'empreinte d'un Pokémon Game Boy est la même en 1G et en 2G et ne change ni à l'évolution ni avec
+  l'expérience). Écrite à chaque arrivée d'un Pokémon de la 2G en 1G (`Gen2Memories.RecordAsync` : `BankService.CommitAsync`,
+  `GtsService` à la récupération et à l'échange direct, `TradeService.WriteAsync`), remplacée à un nouvel envoi ;
+  rendue quand il quitte la 1G (vers la 2G, et vers la 3G et après, qui passent par l'étape 2G : `FromGen1` →
+  `Gen2Memories.Restore` avant `Gen2Transfer`), puis supprimée. Chargée par `BankService.OpenAsync`
+  (`SaveSession.Memories`, `OfOwnerAsync`), `Gen2Memories.OfAsync` pour un échange ou la GTS. Ni les attaques oubliées
+  (choix de l'utilisateur : jamais rendues), ni l'objet (au sac). Confirmation : « Gardés par le site, rendus s'il revient
+  en 2G : bonheur (200), Pokérus, données de capture. » de la 2G vers la 1G, « Retrouve ce qu'il avait en 2G : … » en
+  quittant la 1G (`PendingTransfer.Restored`) ; seulement ce qu'il a vraiment (`Gen2Memories.Describe`).
+  2G → 1G commité le 2026-12-18, puis **3G → 2G** (même jour ; puis 3G → 1G, même cycle) : sources Rubis, Saphir,
+  Émeraude, Rouge Feu, Vert Feuille (ni Colosseum, ni XD, ni Pokémon Box) ; cibles Or, Argent, Cristal ; **aucun vrai
+  jeu** (avertissement « les jeux Game Boy Advance n'échangent pas avec ceux de la Game Boy », illégal pour PKHeX ;
+  `Unofficial`). Conversion du site (`Services/Gen3Transfer.cs`, PKHeX ne sait pas). Choix de l'utilisateur
+  (formulaire) : **garder l'apparence** : DV = IV ÷ 2 (Attaque Spéciale pour le Spécial), puis les plus proches qui
+  gardent, dans l'ordre, chromatique (Défense, Vitesse, Spécial à 10), lettre de Zarbi, sexe (`Gen3Transfer.Dvs`,
+  pénalités 10 000 / 1 000 / 100 > écart de 60 au plus) ; un Pokémon monté de la 2G (IV = DV × 2 + 1) retrouve ses DV ;
+  pas de femelle chromatique d'une espèce à 87,5 % de mâles en 2G : elle devient mâle, annoncé (« Sera un mâle en 2G :
+  … ») ; **EV → expérience de stats EV²** (Spécial : le plus grand des EV d'Attaque et de Défense Spéciales) ; **mêmes
+  règles d'attaques et d'objet** : attaques de la 3G (> 251) oubliées, les autres gardées (`KeepsAllMoves`) ; objet
+  gardé s'il existe en 2G (`SaveBag.HeldItemToGen2` : Restes, Baie Oran → « Baie », une CT → celle de la 2G qui apprend
+  la même capacité), sinon rendu au sac de la 3G (Bandeau Choix), Lettre refusée (`MailRefusal`) ; au retrait du
+  stockage interne, un objet absent de la 2G fait refuser. Gardés : expérience, surnom et dresseur (sosies,
+  `Gen2Transfer.TargetText`, lettre accentuée sans accent), ID (sans l'ID secret), bonheur, Pokérus. Refusés : espèce de
+  la 3G, œuf, Zarbi « ! » et « ? » (`FormAbsentRefusal`), japonais ↔ non japonais et vers Or / Argent coréens
+  (`SaveSession.Gen3RegionRefusal` ; une sauvegarde coréenne n'est même pas proposée : `KoreanWithoutTimeCapsule`).
+  **Souvenir de la 3G** (choix de l'utilisateur : « tout rendu ») : le Pokémon de la 3G entier (80 octets, `Data/Gen3Memory`,
+  table `Gen3Memories`, une ligne par empreinte de la 2G pour tout le serveur, avec le nom reçu en 2G) ; écrit à chaque
+  arrivée en 2G (`Gen3Memories.RecordAsync`, mêmes appelants que `Gen2Memories`), rendu quand il quitte la 2G (ou la 1G :
+  même empreinte) vers la 3G et après (`GenerationTransfer.FromGen2` → `Gen3Memories.Restore`, puis les règles de la 3G :
+  Parc des Amis, Poké Transfer…), puis supprimé. Il garde de la 2G : espèce (évolution), expérience, attaques et PP Plus,
+  bonheur, Pokérus, objet, surnom s'il a été renommé (sinon celui de la 3G) ; l'entraînement de la 2G est perdu (EV du
+  souvenir). Confirmation : « Gardés par le site, rendus s'il revient en 3G : nature X, talent Y, IV, EV, Ball, rubans et
+  lieu de capture. » à l'aller, « Redevient le Pokémon qu'il était en 3G : nature X, talent Y. » au retour
+  (`PendingTransfer.Restored3`), sans l'avertissement d'illégalité si tous les Pokémon redeviennent eux-mêmes (sauf
+  vers Let's Go). **Jeu d'origine** : le Pokémon arrivé en 2G retient son jeu de la 3G sous son empreinte Game Boy
+  (`PokemonOrigins.RecordFromNewerAsync`), sinon la sauvegarde d'Argent prendrait sa place à son enregistrement.
+  **Nature affichée** (bug signalé le 2026-12-18 : en 2G, la fiche et les filtres donnaient la nature tirée de
+  l'expérience, `PokemonTraits.Nature`, celle d'un transfert sans souvenir) : pour un Pokémon de la 1G ou de la 2G qui a
+  un souvenir de la 3G, celle du souvenir, qu'il retrouvera. Fiche : `PokemonOriginService.Gen3NatureAsync` (avec le jeu
+  d'origine, par empreinte) ; filtres de « Ma collection » : colonne `Nature` posée par
+  `Gen3Memories.ApplyNaturesAsync` à chaque ligne ajoutée (`StoredSaveService.AddPokemonAsync`, dépôts, GTS), et au
+  démarrage pour les lignes plus anciennes (`Gen3Memories.FillNaturesAsync`). Test :
+  `PokemonOriginTests.Gen3PokemonInSilver_ShowsAndFiltersItsGen3Nature_WithoutAnyAbility`.
+  Plus de « sans retour » de la 2G vers la 3G. Piège : deux Pokémon de la 3G du même dresseur, de la même famille et
+  aux IV proches peuvent avoir la même empreinte en 2G (pris pour des copies).
+  3G → 2G commité le 2026-12-18, puis **3G → 1G** (même jour, « go » ; la 3G a alors ses cibles descendantes) : sources de
+  la 3G comme ci-dessus ; cibles Rouge, Bleu, Vert, Jaune. Choix de l'utilisateur : **les deux transferts enchaînés**
+  (`GenerationTransfer.Convert` : `Gen3Transfer.Convert` vers un PK2, qui accepte aussi une sauvegarde de 1G pour la
+  langue, puis `ToGen1`) : espèces de la 1G seulement, DV gardant chromatique et sexe (pour un passage en 2G ensuite),
+  EV², attaques absentes de la 1G oubliées (`KeepsAllMoves`), objet tenu **toujours rendu au sac de la 3G**
+  (`HeldItemIn` (_, 1) = 0 ; Lettre refusée ; au retrait du stockage interne : refusé), japonais ↔ japonais seulement,
+  avertissement d'arrivée illégale. Souvenir de la 3G (`Gen3Memories.RecordAsync` : PK3 arrivé en 1G ou en 2G) rendu en
+  revenant en 3G et après, depuis la 1G (`FromGen1` → `FromGen2`) ou depuis la 2G. **Escale en 2G** (choix de
+  l'utilisateur) : de la 1G vers la 2G (transfert, retrait, échanges, GTS : `TradeService.ConvertFor(…, gen3)`), il y
+  reprend le bonheur et le Pokérus de son souvenir (`Gen3Memories.RestoreInGen2`, puis le souvenir de la 2G s'il en a
+  un, plus récent) ; le souvenir reste jusqu'à la 3G. Confirmation : « Gardés par le site, rendus s'il revient en 3G :
+  … » (sans phrase de sexe : la 1G n'en a pas), « Retrouve ce qu'il avait en 3G : bonheur (180), Pokérus. » à l'escale
+  (`PendingTransfer.Restored3`, posé dès que la cible est plus récente que la sauvegarde Game Boy ouverte). Plus de
+  « sans retour » de la 1G vers la 3G.
+  Carte suivante (2026-12-19, « 4G descendante ») : 3G → 1G commité le 2026-12-18, puis **4G → 3G** (puis 4G → 2G, 1G, même
+  cycle) : sources Diamant, Perle, Platine, HeartGold, SoulSilver ; cibles Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille
+  (ni Colosseum, ni XD, ni Pokémon Box) ; **aucun vrai jeu** (avertissement, `Unofficial`). Conversion du site
+  (`Services/Gen4Transfer.cs` : PKHeX ne rend jamais la main vers la 3G). Les deux formats se ressemblent : PID, nature, sexe,
+  chromatique, IV, EV, ID secret, langue, concours, marquages, rubans de la 3G (ceux des concours y redeviennent des
+  compteurs), bonheur et Pokérus gardés. Choix de l'utilisateur (formulaire) : **Zarbi garde sa lettre** : la 4G la note à
+  part, la 3G la lit dans le PID ; il reçoit un autre PID de même nature et de même chromatique (`LetterPid`, hasard fixé par
+  le Pokémon), donc une autre empreinte. Changent aussi : talent ajouté en 4G (89 espèces) → le premier de l'espèce en 3G
+  (`AbilityBit` : le bit n'est mis que si la 3G a ce second talent) ; Ball après l'Honor Ball → Poké Ball (la 3G n'a que 4
+  bits : une Ball de HGSS y deviendrait une autre) ; forme de Deoxys (la 3G ne la note pas, le jeu la décide) ; Mew et
+  Deoxys marqués « rencontre fatidique » (sinon ils n'obéissent pas). Attaques > 354 oubliées ; objet tenu sous son numéro de
+  la 3G (`SaveBag.HeldItemToGen3`, 231 objets sur 396) sinon rendu au sac de la 4G ; Lettre refusée. Jeu noté : le sien s'il
+  est né en 3G, sinon celui d'arrivée, et le site retient le vrai (`PokemonOrigins.RecordFromNewerAsync`, étendu à toute
+  descente). Refusés : espèce de la 4G, œuf, Pichu Troizépi, Pokémon coréen (`SaveSession.Gen4KoreanRefusal`).
+  **Deux souvenirs** dans **une seule table pour la 4G et les suivantes** (`Data/TransferMemory`, table `TransferMemories`, clé
+  empreinte là où il est arrivé + génération retenue ; `Services/TransferMemories.cs`) : **4**, le Pokémon de la 4G descendu
+  en 3G, qu'il redevient vers la 4G et après (`RestoreGen4`, puis les règles de la 4G), avec ce qu'il a gagné en 3G (espèce,
+  expérience, EV, attaques même d'un donneur de capacités de la 3G (`KeepsAllMoves`, `converted.Gen4`), bonheur, Pokérus,
+  concours, rubans, surnom changé) ; **3**, le Pokémon de la 3G **retenu dès sa montée** en 4G ou plus loin, qui retrouve en
+  redescendant son lieu, son niveau et sa Ball de capture (de nouveau légal). `KeyFor` dit lequel sert. Ils **s'enchaînent**
+  avec ceux de la Game Boy : 4G → 3G → 2G puis 2G → 4G ou 5G rend le Pokémon de la 4G (l'empreinte cherchée est celle du
+  Pokémon de la 3G gardé dans `Gen3Memory`). Piège : `TransferMemories.RecordAsync` s'appelle **avant**
+  `Gen3Memories.RecordAsync`, dont il lit les souvenirs. Confirmation : « Aura le talent X en 3G. », « Sera dans une Poké
+  Ball en 3G. », « Gardés par le site, rendus s'il revient en 4G : … » (seulement ce qui le concerne), « Redevient le Pokémon
+  qu'il était en 4G : … », « Retrouve son lieu et son niveau de capture de la 3G. » (`PendingTransfer.Kept`), sans
+  l'avertissement d'illégalité quand tous ont un souvenir. `GenerationTransfer.Convert` reçoit tout le passé d'un Pokémon
+  dans un seul `PokemonPast` (ex-`GameBoyPast`).
+  4G → 3G commité le 2026-12-19, puis **4G → 2G** (même jour ; puis 4G → 1G, même cycle) : cibles Or, Argent, Cristal (jamais
+  les coréennes) ; aucun vrai jeu (avertissement). Choix de l'utilisateur : **les deux transferts enchaînés**
+  (`GenerationTransfer.FromGen4` : `Gen4Transfer.Convert`, puis `Gen3Transfer.Convert`) ; objet de la 4G cherché
+  directement en 2G (`SaveBag.HeldItemToGen2`, 158 objets sur 396, tous connus aussi de la 3G). Refusés en plus : Zarbi
+  « ! » et « ? », japonais ↔ non japonais, coréens (`Gen4KoreanToGameBoyRefusal`). **Souvenirs** : les deux lignes sont
+  écrites comme s'il s'était arrêté en 3G (`TransferMemories.DescendAsync` : `TransferMemories` sous l'empreinte du Pokémon de
+  la 3G par lequel il passe, `Gen4Transfer.Stage`, toujours le même, et `Gen3Memories` avec lui) : tous les chemins de retour
+  marchent sans code à eux. Né en 4G, ce Pokémon de passage n'a **pas de jeu d'origine** (`Version` à Any :
+  `Gen3Memories.NeverInGen3`) : remonté en 3G, il y prend le jeu d'arrivée, avec l'avertissement d'illégalité et « Aura en 3G
+  la nature X, talent Y ; le site garde le reste jusqu'à son retour en 4G. » au lieu de « Redevient… ».
+  **Talent affiché** (choix de l'utilisateur, 2026-12-19) : celui que le Pokémon a vraiment dans le jeu où il est : Roucool
+  de Perle montre Pieds Confus en 4G, Regard Vif en 3G. **En 2G et en 1G, aucun** (« ? » sur la fiche, absent du filtre
+  « Talent »), d'où que vienne le Pokémon, comme celui qui y est né : le talent de son jeu d'origine, montré d'abord, a été
+  retiré à sa demande (même jour ; `FillNaturesAsync` l'efface au démarrage des lignes déjà enregistrées). Le site le garde
+  quand même et la confirmation du transfert le nomme (« rendus s'il revient en 4G : … talent Pieds Confus »). La nature
+  reste la vraie.
+  4G → 2G commité le 2026-12-19, puis **4G → 1G** (même jour, « go » ; la 4G a alors toutes ses cibles plus anciennes) :
+  cibles Rouge, Bleu, Vert, Jaune ; mêmes règles que 3G → 1G, sans rien de nouveau à choisir : le 4G → 2G puis le Time
+  Capsule (`FromGen4` → `FromGen3` → `ToGen1`), attaques > 165 oubliées, objet toujours rendu au sac de la 4G. Les deux
+  souvenirs sont écrits et rendus comme depuis la 2G ; à une escale en 2G, bonheur et Pokérus reviennent tout de suite
+  (« Retrouve ce qu'il avait en 4G : … », ou « en 3G » s'il s'y est arrêté). Vérifié sur deux vrais Pokémon de `perle.sav` :
+  au retour, seules l'attaque oubliée et l'objet rendu au sac diffèrent.
+  Carte suivante (2026-12-19, « 5G descendante ») : 4G → 1G commité le 2026-12-19, puis **5G → 4G** (puis 5G → 3G, 2G, 1G, une
+  génération cible à la fois, même cycle) : sources Noire, Blanche, Noire 2, Blanche 2 ; cibles Diamant, Perle, Platine,
+  HeartGold, SoulSilver ; **aucun vrai jeu** (avertissement, `Unofficial`). Conversion du site (`Services/Gen5Transfer.cs`,
+  PKHeX ne sait pas). **Nature** : la 4G n'a aucune case pour elle (PID modulo 25 ; écrire `PK4.Nature` ne change aucun
+  octet), la 5G la note à part (octet 0x41) : 24 Pokémon nés en 5G sur 25 en changeraient. Choix de l'utilisateur : la
+  nature est gardée par **un autre PID** (`NaturePid` : même nature, sexe, chromatique, talent au bit 0, évolution de
+  Chenipotte ; hasard fixé par le Pokémon ; environ 450 essais), **sauf Spinda**, dont les taches viennent du PID : il garde
+  le sien et change de nature. PID gardé s'il donne déjà la nature (tout Pokémon venu de la 3G ou de la 4G). Piège : une
+  nature ou un sexe impossibles (données trafiquées) feraient tourner la recherche sans fin, ils en sont exclus (test
+  `ImpossibleNatureOrSex_AnswersWithoutHanging`). **Talent caché** → le premier de l'espèce ; **Rêve Ball** → Poké Ball ;
+  **formes de Platine** (Motisma, Giratina, Shaymin) → la normale dans Diamant / Perle (`IsPlatinumForm`), rendue au retour,
+  sauf Giratina, dont la forme suit l'Orbe Platiné (resté au sac) ; **Arceus** : sa forme suit sa Plaque et n'a pas le même
+  numéro en 4G (un type « ??? » de plus) et en 5G (`HeldForm`). Attaques > 467 oubliées, objet absent de la 4G (68 des 372 de
+  la 5G, 69 pour Perle) rendu au sac. Jeu noté : le sien s'il est né avant la 5G, sinon celui d'arrivée, et le site retient le
+  vrai. Lieu « Échange Link (PNJ) » (2001), ou « Parc des Amis » pour un Pokémon né en 3G (alors légal). Refusés : espèce de
+  la 5G, œuf ; les coréens passent (la 4G a des jeux coréens).
+  **Souvenirs** (`TransferMemories`, même table, sans migration) : **5**, le Pokémon de la 5G descendu, qu'il redevient vers la
+  5G et après (`RestoreGen5` : PID, nature, talent caché ou celui de son évolution, forme, Ball, lieu, marque de N) avec ce qu'il a
+  gagné depuis ; **4**, aussi, le Pokémon de la 4G **retenu dès sa montée** en 5G ou plus loin, qui retrouve en redescendant lieu,
+  date, niveau et Ball (de nouveau légal). Ils **s'enchaînent** (`ChainFor`, ex-`KeyFor` : une liste, lue par
+  `PokemonPast.KeptOf(génération)`) : 5G → 4G → 3G, 2G ou 1G, puis tout droit vers la 5G ou plus loin. Un Pokémon né en 5G et
+  remonté laisse aussi un souvenir 4 : pas pour son lieu (ignoré à la descente), pour son empreinte. En 2G et en 1G, la nature
+  affichée est la sienne, pas celle tirée de l'expérience (`Gen3Memories.NatureOf`) ; aucun talent.
+  **PID changé** : les **doublons** regardent aussi l'empreinte d'avant (`TransferMemories.CurrentOfAsync`, appelé par
+  `PokemonFingerprint.FindAsync`, à l'aller comme au retour, de proche en proche ; couvre du même coup un Zarbi vers la 3G et un
+  Pokémon de la 3G parti en 2G ou en 1G) ; le **suivi des rubans** prend la nouvelle empreinte (`RibbonService.FollowAsync`).
+  Confirmation : `ToGen4Notes`. Vérifié dans le navigateur (aller et retour) : un vrai Magnézone de `noire-2.sav` revient
+  identique octet pour octet. Tests : `Gen5ToGen4TransferTests`, `TransferPageTests.FromBlack2_IntoPearl_…`.
+  5G → 4G commité le 2026-12-19, puis **5G → 3G** (même jour, « Passe à la 3G » ; puis 5G → 2G, 1G, même cycle) : cibles Rubis,
+  Saphir, Émeraude, Rouge Feu, Vert Feuille ; aucun vrai jeu. Rien de nouveau à choisir : **les deux transferts enchaînés**
+  (`GenerationTransfer.FromGen5` : `Gen5Transfer.Stage`, puis `FromGen4`), mêmes règles à chaque étape (nature par un autre PID
+  sauf Spinda, Zarbi par un PID qui donne aussi sa lettre, talent de la 3G, Poké Ball) ; objet cherché directement en 3G
+  (`SaveBag.HeldItemToGen3`) ; attaques > 354 oubliées ; coréens refusés (`Gen4KoreanRefusal`).
+  **Souvenirs** écrits comme s'il s'était arrêté en 4G (`TransferMemories.DescendAsync` d'un PK5, qui appelle celui d'un PK4) :
+  5 sous l'empreinte du Pokémon de la 4G de passage, 4 sous celle du Pokémon de la 3G. Né en 5G, celui de la 4G n'a **pas de
+  jeu d'origine** (`Version` à Any : `TransferMemories.NeverInGen4`) : remonté en 4G, il prend le jeu d'arrivée, avec
+  l'avertissement et « Aura en 4G la nature X, talent Y ; le site garde le reste jusqu'à son retour en 5G. » En descendant, un
+  Pokémon peut rendre deux souvenirs (4 puis 3, `ChainFor`) ; la confirmation ne parle que de celui de la génération d'arrivée
+  (`SaveSession.KeptMemory`). Un Pokémon né en 3G monté en 5G, d'un coup ou par la 4G, retrouve son lieu de capture (légal) ;
+  né en 4G, il le retrouve à son retour en 4G. Vérifié dans le navigateur : un vrai Smogo de `noire-2.sav` revient identique
+  octet pour octet. Tests : `Gen5ToGen3TransferTests`, `TransferPageTests.FromBlack2_IntoFireRed_…`.
+  5G → 3G commité le 2026-12-19, puis **5G → 2G** (même jour, « Passe à la 2G » ; puis 5G → 1G, même cycle) : cibles Or, Argent,
+  Cristal (jamais les coréennes) ; aucun vrai jeu. Rien de nouveau à choisir : **les trois transferts enchaînés** (`FromGen5` →
+  `FromGen4` → `FromGen3`), objet cherché directement en 2G (`SaveBag.HeldItemToGen2`). Refusés : Zarbi « ! » et « ? », japonais ↔
+  non japonais, coréens (`Gen4KoreanToGameBoyRefusal`, qui nomme la 4G et la 5G). **Souvenirs** : les trois lignes écrites comme
+  s'il s'était arrêté à chaque étape (`Gen3Memories` et les générations 4 et 5 de `TransferMemories`) ; tous les retours marchent,
+  tout droit ou pas à pas. Chaque jeu de passage est alors nouveau pour lui ; les phrases « jusqu'à son retour en 5G » et
+  « Retrouve ce qu'il avait en 5G » (1G → 2G) nomment la bonne génération par `PendingTransfer.Home` (3, 4 ou 5, d'après ses
+  souvenirs). En 2G, nature affichée : celle de la 5G ; aucun talent. Vérifié dans le navigateur : le vrai Smogo de `noire-2.sav`
+  revient d'`argent.sav` identique octet pour octet. Tests : `Gen5ToGen2TransferTests`.
+  5G → 2G commité le 2026-12-19, puis **5G → 1G** (même jour, « Passe à la 1G » ; la 5G a alors toutes ses cibles plus anciennes) :
+  cibles Rouge, Bleu, Vert, Jaune ; mêmes règles que 4G → 1G, sans rien de nouveau à choisir : le 5G → 2G puis le Time Capsule,
+  attaques > 165 oubliées, objet toujours rendu au sac de la 5G. Souvenirs écrits et rendus comme depuis la 2G ; à une escale en
+  2G, bonheur et Pokérus reviennent tout de suite (« Retrouve ce qu'il avait en 5G : … »). Vérifié dans le navigateur : le vrai
+  Smogo de `noire-2.sav` revient de `rouge.sav` identique octet pour octet. Tests : `Gen5ToGen1TransferTests`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
+  (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
+  depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
+  vers Or / Argent coréens) ; Gen3 → Gen1 (`Gen3Transfer` puis `ToGen1`) ; Gen1 → Gen2 (Time Capsule ; pas
   vers Or / Argent coréens : `KoreanWithoutTimeCapsule`), Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (Time Capsule puis
   `Gen2Transfer`, sans objet) ; Gen2 → Gen3, Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (pas vers une
   sauvegarde de Colosseum, XD ou Pokémon Box : `Leads` exclut `IsGameCube` à l'arrivée) ; Gen3 → Gen4, Gen5, Gen6, Gen7, Gen7b, Gen8, Gen8a, Gen8b, Gen9 (sauf depuis une
@@ -280,7 +489,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   répondent `NoTransferRoute` ou réussissent) ; un tel Pokémon du stockage interne figeait le site dès l'ouverture d'une
   sauvegarde de 3G (`WithdrawalProblem` sur chaque Pokémon), et la GTS de même. Toute conversion passe donc par
   `GenerationTransfer.Convert` (retrait, page, `TradeService.ConvertFor`) : un Pokémon Game Boy vers PK3 n'est jamais
-  confié à PKHeX (PK1 → `NoTransferRoute`, PK2 coréen vers la 3G → `IncompatibleLanguageGB` →
+  confié à PKHeX, ni aucun autre Pokémon qui n'est pas de la 3G (2026-12-18 : PK4 à PK9 bloquent aussi ; seuls PK3, CK3
+  et XK3 lui sont confiés vers PK3) (PK1 → `NoTransferRoute`, PK2 coréen vers la 3G → `IncompatibleLanguageGB` →
   `SaveSession.KoreanRefusal`, œuf → `EggTransferRefusal`) ; PK2 → PK4, que PKHeX refuse (`NoTransferRoute`), passe aussi
   par `Gen2Transfer`, comme PK2 → PK5, PK6, PK7, PB7, PK8, PB8, PA8 et PK9 (PKHeX saurait faire PK2 → PK7, comme la Console virtuelle :
   pas utilisé, choix de l'utilisateur). **Vers la 4G et après** : le Pokémon est bâti en PK3 (PID, IV,
@@ -405,11 +615,10 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   Let's Go (`LearnableMoves`, l'analyse de légalité rejetant tout), sinon les dernières apprises par niveau
   (`SetLevelUpMoves` : PKHeX n'en laisse aucune). La confirmation l'annonce (`.transfer-illegal`, « Transfert impossible
   dans le vrai jeu »).
-- **Cible** : liste `#bank-target` en tête de la colonne du milieu, seulement si une sauvegarde stockée est d'un jeu où
-  vont les Pokémon de la sauvegarde ouverte (`GenerationTransfer.TargetVersions`, comparé à `StoredSaveInfo.GameName`).
-  Options « Épée — Ghal · epee.sav (7G → 8G) ». Option vide : le stockage interne.
-  Grisée avec des modifications en attente. Dans l'adresse : `?cible=<id>` (gardée à la réouverture de la page ; changer
-  de sauvegarde la retire, `SaveSession.Open` remet `Target` à null).
+- **Cible** : la sauvegarde de la colonne de droite (`#transfert-droite`) quand une autre est à gauche ; la liste ne propose
+  que celles d'un jeu où vont les Pokémon de la sauvegarde ouverte (`GenerationTransfer.TargetGameNames`, comparé à
+  `StoredSaveInfo.GameName` ; Bleu occidental et Vert japonais ont la même version dans PKHeX, « GN » : les deux noms
+  comptent, sinon Bleu n'est jamais proposé, bug corrigé le 2026-12-19), « epee.sav (7G → 8G) » sous leur nom. Bloquée avec des modifications en attente.
 - **Session** (`Services/SaveSessionTransfer.cs`, `SaveSession` est `partial`) : `OpenTarget` (refus en français si la
   paire n'est pas prise en charge, `GenerationTransfer.CanTransfer`), `TransferProblem` (grisage, rien d'écrit),
   `TryTransfer` (case choisie ou première libre de la cible), `UndoTransfer`, `CloseTarget` (refusé avec des transferts
@@ -436,7 +645,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (`GenerationTransfer.WithoutAbsentMoves`, appelé par `SaveSession.SameFormat`) : seules les attaques absentes du jeu
   partent, sur une copie ; les attaques présentes mais interdites restent. De même à l'**Échange interne**, aux échanges
   entre amis et à l'échange direct de la GTS (`TradeService.ConvertFor`, 2026-12-08). Le Time Capsule (2G → 1G, formats
-  différents) refuse toujours une attaque inconnue de la 1re génération, comme le vrai jeu.
+  différents) oublie les attaques de la 2G, partout (2026-12-18 ; avant : refus, comme le vrai jeu).
 - **Page** : la cible remplace le stockage interne par ses boîtes (`Shared/TransferTargetBoxes.razor`, grille
   `.transfer-target-grid` ; lâcher sur une case libre : à partir d'elle ; ailleurs dans la colonne : à partir de la boîte
   affichée). Dans la sauvegarde ouverte, « Déposer (N) » devient « ⇄ Transférer (N) » ; les Pokémon qui ne peuvent pas
@@ -447,7 +656,11 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   `CommitAsync` réécrit les deux sauvegardes dans la même transaction (`LoadForCommitAsync` : refus si l'une a changé),
   trace `PokemonMoved` sur les deux, copies `stockee-transfert-avant/apres`. Deux boutons « Télécharger « Jeu —
   Dresseur » » ensuite.
-- Tests : `GenerationTransferTests`, `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
+- Tests : `GenerationTransferTests`, `Gen2ToGen1TransferTests` (2G → 1G, souvenir de la 2G), `Gen3ToGen2TransferTests`
+  (3G → 2G, souvenir de la 3G), `Gen3ToGen1TransferTests` (3G → 1G, escale en 2G),
+  `Gen4ToGen3TransferTests` (4G → 3G, les deux souvenirs, chaîne avec la 2G, stockage interne et GTS),
+  `Gen4ToGen2TransferTests` (4G → 2G, retours vers la 3G, la 4G et la 5G, talent affiché), `Gen4ToGen1TransferTests`
+  (4G → 1G, mêmes retours, escale en 2G), `Gen5ToGen4TransferTests` (5G → 4G), `Gen5ToGen3TransferTests` (5G → 3G), `Gen5ToGen2TransferTests` (5G → 2G), `Gen5ToGen1TransferTests` (5G → 1G), `Gen6TransferTests`, `Gen5TransferTests`, `Gen4TransferTests`, `Gen3TransferTests`, `Gen2TransferTests`, `Gen1TransferTests` et `SameGenerationTransferTests` (service), `TransferPageTests` (page), sauvegardes Switch fabriquées et vraies sauvegardes 3DS et DS
   (`SwitchSaves`, voir `tests.md`). Les noms de boîtes d'une sauvegarde vide de PKHeX sont « Box 1 »...
 
 ## Envois refusés : hackroms et Pokémon modifiés (2026-12-18)
@@ -515,32 +728,34 @@ rejette.
 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
 
-1. L'utilisateur choisit une de ses **sauvegardes stockées** (jeu ou monde Minecraft) dans « Transfert »
-   (`/transfert?sauvegarde=<id>`), dans une liste où l'on écrit pour filtrer (`Shared/StoredSaveCombobox.razor`). Aucun
-   fichier ne s'envoie depuis cette page. `BankService.OpenAsync` revérifie que la sauvegarde est au joueur.
-2. Il dépose / retire des Pokémon (glisser-déposer, ou « Déposer (N) » / « Retirer (N) » dans la barre de chaque boîte),
-   dans le groupe du stockage interne affiché (« Groupes du stockage interne : règles en bref ») :
-   les changements restent **en attente** (en mémoire, `SaveSession`), montrés dans la colonne de droite (une case par
-   Pokémon, « × » l'annule) ; pas d'autre sauvegarde tant que c'est en attente. Un double clic sur une case (sauvegarde,
-   stockage interne, attente) ouvre la fiche du Pokémon dans une fenêtre, sans action.
+1. Chaque colonne de « Transfert » montre un **groupe du stockage interne** ou une **sauvegarde stockée** (jeu ou monde
+   Minecraft), choisi dans une liste où l'on écrit pour filtrer (`Shared/TransferPlaceCombobox.razor`) et noté dans l'adresse
+   (`/transfert?gauche=<place>&droite=<place>`). Aucun fichier ne s'envoie depuis cette page. `BankService.OpenAsync`
+   revérifie que la sauvegarde est au joueur. « Inverser » échange les colonnes.
+2. Il dépose, retire ou déplace des Pokémon d'une colonne à l'autre (glisser-déposer, ou « Déposer (N) », « Retirer (N) »,
+   « Déplacer (N) » dans la barre de chaque boîte) ; entre deux sauvegardes, de gauche à droite (« Transférer (N) ») :
+   les changements restent **en attente** (en mémoire, `SaveSession`), montrés dans la dernière colonne (une case par
+   Pokémon, « × » l'annule) ; pas d'autre sauvegarde tant que c'est en attente. Un double clic sur une case ouvre la fiche
+   du Pokémon dans une fenêtre, sans action.
 3. « Valider » (`BankService.CommitAsync`) : dans une transaction, le stockage interne est mis à jour et la sauvegarde
    stockée réécrite sur le serveur (règle anti-copie : « modifiée sur le serveur », `SaveModification.PokemonMoved`).
    Refusé si elle a changé depuis son ouverture (`SaveSession.StoredVersion`, jeton de concurrence). Copies *avant/après*
    (`stockee-depot-avant/apres`) hors de la transaction. Un second clic arrivé pendant la validation est ignoré par le
-   serveur. Tout se passe dans la collection : sa taille ne change pas.
+   serveur. Tout se passe dans la collection : sa taille ne change pas. Des déplacements entre groupes : seul
+   `StorageGroupService.MoveAsync` est appelé, aucune sauvegarde n'est réécrite.
 4. Le message propose « Télécharger » ; l'utilisateur **remplace** sa sauvegarde par ce fichier (ou la récupère avec la 3DS).
 
 Un retrait convertit le Pokémon au format du jeu si PKHeX le peut (PK4 → PK5) et refuse ce qui est incompatible (espèce,
-même si son numéro existe dans le jeu, forme, talent ou objets absents du jeu, génération antérieure ; une attaque absente du jeu est seulement oubliée), avec un
+même si son numéro existe dans le jeu, forme, talent ou objets absents du jeu, génération antérieure sans transfert prévu ; une attaque absente du jeu est seulement oubliée), avec un
 message en français (`SaveSession.Incompatibilities`, pièges : `docs/claude/pkhex.md`). La page grise d'avance les Pokémon du stockage interne
 incompatibles avec la sauvegarde chargée (`SaveSession.WithdrawalProblem`, les mêmes vérifications que `TryWithdraw`) :
 ni sélectionnables ni glissables, un clic donne la raison, « Tout sélectionner » et « Retirer (N) » les sautent.
 
-**Transfert entre générations** (ajouté le 2026-12-06) : la colonne du milieu peut avoir pour cible une autre
-sauvegarde stockée au lieu du stockage interne, d'un jeu plus récent pris en charge : depuis la **1re génération**
-(Rouge, Bleu, Vert, Jaune) vers la **2e** (Or, Argent, Cristal), comme le vrai Time Capsule (objet tenu tiré du taux de
-capture, annoncé ; toutes les attaques gardées ; refusé entre cartouches japonaises et non japonaises, jamais vers Or /
-Argent coréens ; « sans retour » pour l'instant), et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille)
+**Transfert entre générations** (ajouté le 2026-12-06) : la colonne de droite peut montrer une autre
+sauvegarde stockée au lieu d'un groupe, d'un jeu plus récent pris en charge : depuis la **1re génération**
+(Rouge, Bleu, Vert, Jaune) vers la **2e** (Or, Argent, Cristal), comme le vrai Time Capsule (sans l'objet
+qu'il tire du taux de capture ; toutes les attaques gardées ; refusé entre cartouches japonaises et non japonaises, jamais vers Or /
+Argent coréens ; pas de « sans retour » : le retour existe), et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille)
 la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), la **5e** (Noire, Blanche, Noire 2, Blanche 2), la **6e**
 (X, Y, Rubis Oméga, Saphir Alpha), la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go, attaques que l'espèce
 y apprend), la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus : règles de HOME, espèces
@@ -579,7 +794,31 @@ traceur HOME ; et Let's Go, que le vrai jeu n'accepte pas : le Pokémon y arrive
 les attaques que son espèce apprend dans Let's Go ; Pikachu Cosplay refusé), vers la **8e** et vers **Écarlate / Violet**
 (comme ci-dessous pour la 7e, par Pokémon Bank puis HOME), depuis la **7e génération**
 (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go Pikachu / Évoli) vers la **8e** (Épée / Bouclier, Diamant Étincelant /
-Perle Scintillante, Légendes Arceus) et vers **Écarlate / Violet**, et depuis la **8e** vers **Écarlate / Violet**. Un Pokémon y passe directement
+Perle Scintillante, Légendes Arceus) et vers **Écarlate / Violet**, et depuis la **8e** vers **Écarlate / Violet**. **Vers une génération plus
+ancienne** (2026-12-18) : depuis la **2e** (Or, Argent, Cristal) vers la **1re** (Rouge, Bleu, Vert, Jaune), par le
+Time Capsule (espèces de la 1G seulement, attaques de la 2G oubliées, objet tenu rendu au sac de la 2G et il ne tiendra
+rien au retour, Lettre refusée, mêmes refus de région que l'aller) ; bonheur, Pokérus et données de capture de Cristal,
+que la 1G n'a pas, sont gardés par le site et rendus quand le Pokémon quitte la 1G (« souvenir de la 2G », annoncé dans
+la confirmation) ; depuis la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille) vers la **2e** (Or, Argent,
+Cristal), qu'aucun vrai jeu ne fait (avertissement) : DV tirés des IV en gardant chromatique, lettre de Zarbi et sexe
+(une femelle chromatique d'une espèce à 87,5 % de mâles devient mâle, annoncé), EV changés en expérience de stats,
+attaques de la 3G oubliées, objet gardé s'il existe en 2G sinon rendu au sac, Lettre refusée ; le site garde le
+Pokémon de la 3G entier et le rend quand il quitte la 2G (« souvenir de la 3G » : même PID, nature, talent, IV, EV,
+Ball, rubans, avec ce qu'il a gagné en 2G) ; et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time
+Capsule (espèces de la 1G, objet toujours rendu au sac), le souvenir de la 3G rendu au retour en 3G, et son bonheur et
+son Pokérus dès une escale en 2G ; depuis la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver) vers la **3e**, qu'aucun
+vrai jeu ne fait (avertissement) : tout ce que la 3G connaît est gardé, Zarbi garde sa lettre, un talent ou une Ball de la 4G
+sont remplacés, attaques de la 4G oubliées, objet gardé s'il existe en 3G sinon rendu au sac ; le site garde le Pokémon de la
+4G et le rend quand il y remonte (« souvenir de la 4G »), et retient dès la montée le lieu de capture d'un Pokémon né en 3G ;
+et vers la **2e** (Or, Argent, Cristal), de même puis comme depuis la 3e (sa fiche n'y montre aucun talent) ;
+et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule (objet toujours rendu au sac) ; depuis la **5e**
+(Noire, Blanche, Noire 2, Blanche 2) vers la **4e**, qu'aucun vrai jeu ne fait (avertissement) : la nature est gardée grâce à un
+autre PID (sauf Spinda, qui garde ses taches et change de nature), talent caché, Rêve Ball et formes absentes de Diamant /
+Perle remplacés, attaques de la 5G oubliées, objet gardé s'il existe en 4G sinon rendu au sac ; le site garde le Pokémon de
+la 5G et le rend quand il y remonte, et retient dès la montée le lieu de capture d'un Pokémon né en 4G ; et vers la **3e** (Rubis,
+Saphir, Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e ; et vers la **2e** (Or, Argent, Cristal), de même ;
+et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule (objet toujours rendu au sac).
+Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
 Pokémon légal le reste (un Pokémon jugé illégal par PKHeX passe quand même). Seules ses attaques interdites dans le jeu
 cible partent (s'il n'en reste aucune, il prend ses attaques apprises par niveau). Son objet tenu le suit si le jeu
@@ -684,8 +923,8 @@ Ajouté le 2026-12-04. Le stockage interne se range en **groupes**, sans limite 
 `/groupes`, rubrique « Mes Pokémon »). « Stockage interne » est le groupe par défaut : il ne se renomme ni ne se supprime.
 Le joueur crée, renomme et supprime ses groupes (nom unique dans son compte, 40 caractères au plus) ; un groupe supprimé
 rend ses Pokémon à « Stockage interne » et emporte son living dex global. Il déplace ses Pokémon d'un groupe à l'autre
-dans deux colonnes côte à côte (glisser-déposer ou « Déplacer (N) ») : effet immédiat, aucune sauvegarde n'est réécrite.
-« Transfert » dépose dans le groupe affiché et retire depuis lui. « Ma collection », le choix d'un Pokémon de la
+dans « Transfert », un groupe dans chaque colonne (« Ranger » y mène) : en attente jusqu'à « Valider », aucune sauvegarde
+n'est réécrite. « Transfert » dépose dans le groupe affiché et retire depuis lui. « Ma collection », le choix d'un Pokémon de la
 GTS et des rubans, et le Parc filtrent par groupe ; la GTS récupère dans le groupe choisi. Un living dex global compte un
 seul groupe, et un groupe ne sert qu'à un living dex. Doublons et taille de la collection : tous les groupes comptent.
 Détails : « Groupes du stockage interne ».
@@ -754,7 +993,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 Un Pokémon déposé peut réapparaître dans une **vieille copie** de sa sauvegarde. Chaque Pokémon a une **empreinte**
 (`BankPokemon.Fingerprint`, `Services/PokemonFingerprint.cs`), sans l'espèce, qui ne change pas à l'évolution :
 
-- 3e génération et suivantes : PID + ID dresseur complet (ID + ID secret) ;
+- 3e génération et suivantes : PID + ID dresseur complet (ID + ID secret) ; un transfert descendant peut changer le PID
+  (5G → 4G, Zarbi vers la 3G) : le site cherche aussi l'empreinte d'avant, lue dans les souvenirs
+  (`TransferMemories.CurrentOfAsync`, 2026-12-19) ;
 - 1re et 2e génération (sans PID) : IV + ID dresseur + nom du dresseur + famille d'évolution (environ 1 risque sur 65 000
   de confondre deux Pokémon du même dresseur et de la même famille).
 
@@ -815,10 +1056,10 @@ choisie et le dossier ouvert (qui gardent leur contour), une case vide, verrouil
 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
 
-Chaque compte a une limite (stockage interne + sauvegardes stockées + Pokémon de la GTS, œufs compris) : 1 000 au départ. Toute opération qui
-la dépasserait est refusée **en entier** avec un message qui chiffre le manque : dépôt dans le stockage interne (dès le
-glisser-déposer, puis à la validation), ajout ou mise à jour d'une sauvegarde stockée. Ce qui réduit la collection n'est
-jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 ₽, payés par une sauvegarde choisie (journal de l'inventaire). Valeurs dans
+Chaque compte a une limite (stockage interne + sauvegardes stockées + Pokémon de la GTS, œufs compris) : 1 000 au départ. L'ajout ou la
+mise à jour d'une sauvegarde stockée qui la dépasserait est refusé **en entier**, avec un message qui chiffre le manque
+(`StoredSaveService`). Un dépôt dans « Transfert » n'est jamais refusé pour dépassement : le Pokémon change seulement de
+place. Ce qui réduit la collection n'est jamais bloqué. « Agrandir » achète des lots de 50 emplacements pour 10 000 ₽, payés par une sauvegarde choisie (journal de l'inventaire). Valeurs dans
 `Services/CollectionCapacity.cs`. La jauge (`CollectionGauge`) a la même couleur dans tous les thèmes : verte sous 80 %,
 jaune de 80 à 95 %, rouge au-delà.
 

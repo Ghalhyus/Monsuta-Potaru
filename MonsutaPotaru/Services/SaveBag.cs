@@ -482,22 +482,44 @@ public static class SaveBag
         return index is > 0 and <= byte.MaxValue && ItemConverter.GetItemFuture2((byte)index) is var item and not NoEquivalent ? item : 0;
     }
 
-    /// <summary>Numéro d'Or/Argent/Cristal d'un objet (0 s'il n'y existe pas).</summary>
-    private static ushort Gen2ToGame(SaveFile sav, int item)
+    /// <summary>Numéro d'Or/Argent/Cristal d'un objet (numéro national ; 0 s'il n'y existe pas).</summary>
+    private static ushort Gen2ToGame(int item)
     {
         if (item == LureBall)
             return LureBall2;
         if (item is <= 0 or > ushort.MaxValue)
             return 0;
         var index = ItemConverter.GetItemOld2((ushort)item);
-        return ToNational(sav, index) == item ? index : (ushort)0;
+        return Gen2ToNational(index) == item ? index : (ushort)0;
+    }
+
+    /// <summary>
+    /// Numéro d'Or / Argent / Cristal de l'objet tenu par un Pokémon de la 3e à la 5e génération (les CT01 à CT50 de la 3G et de la 4G
+    /// sont les mêmes, la 5G n'en tient pas) ; 0 : aucun, ou absent de la 2G. Une CT devient celle de la 2G qui apprend la même capacité, s'il y en a une ; la Baie Oran devient la « Baie ».
+    /// </summary>
+    public static int HeldItemToGen2(PKM pk)
+    {
+        var item = HeldItem(pk);
+        if (Gen3.Value.ByItem.TryGetValue(item, out var machine))
+            item = Gen2.Value.ByMove.TryGetValue(machine.Move, out var same) ? same.Item : 0;
+        return Gen2ToGame(item);
+    }
+
+    /// <summary>
+    /// Numéro dans un jeu de la 3e génération de l'objet tenu par un Pokémon de la 4e ou de la 5e (0 : aucun, ou absent de la 3G) ; ses
+    /// CT01 à CT50 apprennent les mêmes capacités.
+    /// </summary>
+    public static int HeldItemToGen3(PKM pk)
+    {
+        var item = ItemConverter.GetItemOld3((ushort)pk.HeldItem);
+        return ItemConverter.GetItemFuture3(item) == pk.HeldItem ? item : 0;
     }
 
     /// <summary>Numéro de l'objet dans le jeu de la sauvegarde (0 si l'objet n'y existe pas).</summary>
     private static ushort ToGame(SaveFile sav, int item) => sav.Generation switch
     {
         1 => (ushort)Gen1Back.GetValueOrDefault(item),
-        2 => Gen2ToGame(sav, item),
+        2 => Gen2ToGame(item),
         3 => ItemConverter.GetItemOld3((ushort)item),
         _ => (ushort)item,
     };

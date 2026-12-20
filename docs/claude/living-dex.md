@@ -139,12 +139,13 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Jeux et mo
   pas les cases Méga, Gigamax ni à objet rare, qui ont déjà la leur).
 - Jeu de capture : colonne `BankPokemon.OriginVersion` (migration `OriginVersion`, `PokemonOrigins.CaughtIn`), remplie à
   l'enregistrement et au démarrage (`BankService.FillOriginVersionsAsync`, repère : null ; 0 : inconnu). 1re et 2e
-  génération : 0, le Pokémon ne le dit pas ; pour un living dex de 1re génération, `PokemonOrigins.OfSaveAsync` (souvenir
-  du site par empreinte, voir `collection.md`).
+  génération : 0, le Pokémon ne le dit pas. L'origine retenue par le site (`PokemonOrigins.OfSaveAsync`, par
+  empreinte, voir `collection.md`) passe avant cette colonne, pour toutes les générations : un Pokémon descendu par
+  « Transfert » (5G → 4G à 1G…) note un jeu de sa nouvelle génération, ou rien.
 - **Épée / Bouclier** : HOME y note « Épée » ou « Bouclier » pour un Pokémon d'Écarlate / Violet (et des autres jeux Switch)
   et met le vrai jeu dans le lieu de rencontre (`LocationsHOME`, 59994 à 60000) ; `CaughtIn` le relit.
-- En pratique, seuls cas possibles : 2G → 1G (échanges, Time Capsule) et 9G → 8G (vrai HOME) ; les transferts du site ne
-  redescendent jamais.
+- Cas possibles : 2G → 1G (échanges, Time Capsule), les transferts descendants du site (de la 5G à la 1G) et 9G → 8G
+  (vrai HOME).
 - Limite : un Pokémon de 1G ou 2G passé d'une cartouche à l'autre **avant** son premier envoi a pour origine connue la
   sauvegarde où le site l'a vu d'abord.
 - Tests : `LivingDexOriginTests`.

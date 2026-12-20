@@ -119,10 +119,12 @@ public sealed class Gen3TransferTests
 
     [Theory]
     [MemberData(nameof(Sources), DisableDiscoveryEnumeration = true)] // SaveFile : pas sérialisable
-    public void TargetVersions_FromGen3_AreThirdToEighthGenerationGamesAndScarletViolet(SaveFile source)
+    public void TargetVersions_FromGen3_AreFirstToEighthGenerationGamesAndScarletViolet(SaveFile source)
     {
         GameVersion[] expected =
         [
+            GameVersion.RD, GameVersion.GN, GameVersion.BU, GameVersion.YW, GameVersion.RB, // 3G → 1G (2026-12-18)
+            GameVersion.GD, GameVersion.SI, GameVersion.C, GameVersion.GS, // 3G → 2G (2026-12-18)
             GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.RS, GameVersion.FRLG,
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS,
             GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2,
@@ -136,11 +138,11 @@ public sealed class Gen3TransferTests
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Perle")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("HeartGold")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Platine")));
-        Assert.False(GenerationTransfer.CanTransfer(Game("Perle"), source)); // pas encore de retour : « sans retour »
+        Assert.True(GenerationTransfer.CanTransfer(Game("Perle"), source)); // le retour existe (4G → 3G, 2026-12-19), pas encore depuis les suivantes
         Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Perle")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Noire")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Noire 2")));
-        Assert.False(GenerationTransfer.CanTransfer(Game("Noire"), source));
+        Assert.True(GenerationTransfer.CanTransfer(Game("Noire"), source)); // 5G → 3G existe (2026-12-19)
         Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Noire")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Y")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Rubis Oméga")));

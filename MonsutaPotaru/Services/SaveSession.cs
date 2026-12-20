@@ -14,6 +14,12 @@ public sealed record PendingDeposit(PKM? Pokemon, int Box, int Slot, CobblemonPo
 public sealed record PendingWithdrawal(int BankId, int Box, int Slot);
 
 /// <summary>
+/// Pokémon du stockage interne qui change de groupe, en attente de validation : <see cref="Entry"/> tel qu'il est dans son
+/// groupe de départ, <see cref="GroupId"/> le groupe d'arrivée (null : « Stockage interne »).
+/// </summary>
+public sealed record PendingMove(BankPokemon Entry, int? GroupId);
+
+/// <summary>
 /// Sauvegarde ouverte dans « Transfert » pendant la session de l'utilisateur (un circuit Blazor) : une sauvegarde
 /// stockée (<see cref="StoredSaveId"/>), de jeu (<see cref="Save"/>, PKHeX) ou monde Minecraft All the Mons
 /// (<see cref="Minecraft"/>, Cobblemon). Les dépôts/retraits restent « en attente » tant que l'utilisateur n'a pas validé
@@ -44,6 +50,18 @@ public sealed partial class SaveSession
     public List<PendingWithdrawal> Withdrawals { get; } = [];
 
     /// <summary>
+    /// Déplacements d'un groupe à l'autre (aucune sauvegarde ouverte : les deux colonnes montrent un groupe), écrits par
+    /// <see cref="StorageGroupService.MoveAsync"/> à la validation.
+    /// </summary>
+    public List<PendingMove> Moves { get; } = [];
+
+    /// <summary>
+    /// Ce que montrent les deux colonnes de « Transfert » (gauche, droite), gardé d'une visite de la page à l'autre. Au
+    /// départ : rien à gauche, « Stockage interne » à droite.
+    /// </summary>
+    public (TransferPlace Left, TransferPlace Right) Places { get; set; } = (TransferPlace.None, TransferPlace.DefaultGroup);
+
+    /// <summary>
     /// Jeu d'origine connu des Pokémon de la 1re et de la 2e génération du compte, par empreinte
     /// (<see cref="PokemonOrigins.OfOwnerAsync"/>, chargé par <see cref="BankService.OpenAsync"/>) : un transfert vers la 7e
     /// génération et suivantes l'écrit dans le Pokémon.
@@ -56,6 +74,41 @@ public sealed partial class SaveSession
     /// </summary>
     public (GameVersion Version, string Name)? GameBoyOrigin { get; private set; }
 
+    /// <summary>
+    /// Souvenirs de la 2e génération des Pokémon de la 1re génération du compte, par empreinte
+    /// (<see cref="Gen2Memories.OfOwnerAsync"/>, chargé par <see cref="BankService.OpenAsync"/>) : rendus quand ils quittent
+    /// la 1G.
+    /// </summary>
+    public IReadOnlyDictionary<string, Gen2Memory> Memories { get; set; } = new Dictionary<string, Gen2Memory>();
+
+    /// <summary>Souvenir de la 2G de ce Pokémon de la 1G (<see cref="Memories"/>), null sinon.</summary>
+    internal Gen2Memory? MemoryOf(PKM pk) =>
+        pk is PK1 && Memories.TryGetValue(PokemonFingerprint.Of(pk), out var memory) ? memory : null;
+
+    /// <summary>
+    /// Souvenirs de la 3e génération des Pokémon de la 1re et de la 2e génération du compte, par empreinte
+    /// (<see cref="Gen3Memories.OfOwnerAsync"/>, chargé par <see cref="BankService.OpenAsync"/>) : ils redeviennent le
+    /// Pokémon de la 3G qu'ils étaient en allant en 3G et après.
+    /// </summary>
+    public IReadOnlyDictionary<string, Gen3Memory> MemoriesOfGen3 { get; set; } = new Dictionary<string, Gen3Memory>();
+
+    /// <summary>Souvenir de la 3G de ce Pokémon de la 1G ou de la 2G (<see cref="MemoriesOfGen3"/>), null sinon.</summary>
+    internal Gen3Memory? Gen3MemoryOf(PKM pk) =>
+        pk is GBPKM && MemoriesOfGen3.TryGetValue(PokemonFingerprint.Of(pk), out var memory) ? memory : null;
+
+    /// <summary>
+    /// Souvenirs des Pokémon du compte passés entre la 3G, la 4G, la 5G et après, par empreinte et génération
+    /// (<see cref="TransferMemories.OfOwnerAsync"/>, chargé par <see cref="BankService.OpenAsync"/>).
+    /// </summary>
+    public IReadOnlyDictionary<(string Fingerprint, int Generation), TransferMemory> KeptMemories { get; set; } =
+        new Dictionary<(string, int), TransferMemory>();
+
+    /// <summary>Les souvenirs qui servent à ce Pokémon pour aller dans ce jeu (<see cref="TransferMemories.ChainFor"/>).</summary>
+    internal List<TransferMemory> KeptFor(PKM pk, SaveFile to) => TransferMemories.ChainFor(pk, Gen3MemoryOf(pk), to, KeptMemories);
+
+    /// <summary>Ce que le site sait du passé de ce Pokémon, pour aller dans ce jeu : jeu d'origine et souvenirs.</summary>
+    private PokemonPast PastOf(PKM pk, SaveFile to, GameVersion origin) => new(origin, MemoryOf(pk), Gen3MemoryOf(pk), KeptFor(pk, to));
+
     /// <summary>Jeu d'origine connu de ce Pokémon (<see cref="Origins"/>), Any sinon.</summary>
     private GameVersion OriginOf(PKM pk) =>
         pk is GBPKM && Origins.TryGetValue(PokemonFingerprint.Of(pk), out var origin) ? origin : GameVersion.Any;
@@ -67,7 +120,7 @@ public sealed partial class SaveSession
     public string GameName => Save is null ? "" : Names.GameName(Save, FileName);
 
     public bool IsLoaded => Save is not null || Minecraft is not null;
-    public bool HasChanges => Deposits.Count > 0 || Withdrawals.Count > 0 || Target?.Transfers.Count > 0;
+    public bool HasChanges => Deposits.Count > 0 || Withdrawals.Count > 0 || Moves.Count > 0 || Target?.Transfers.Count > 0;
 
     /// <summary>Refus d'un Pokémon des jeux dans un monde Minecraft.</summary>
     public const string GameToMinecraftRefusal = "Les Pokémon des jeux ne peuvent pas aller dans Minecraft.";
@@ -136,6 +189,7 @@ public sealed partial class SaveSession
         OriginalData = data;
         Deposits.Clear();
         Withdrawals.Clear();
+        Moves.Clear();
     }
 
     /// <summary>Annule toutes les opérations en attente en rechargeant la sauvegarde d'origine.</summary>
@@ -143,6 +197,7 @@ public sealed partial class SaveSession
     {
         if (OriginalData is not null)
             Load(OriginalData, FileName, out _);
+        Moves.Clear();
         Target?.Reset();
     }
 
@@ -156,6 +211,7 @@ public sealed partial class SaveSession
         StoredSaveId = null;
         Deposits.Clear();
         Withdrawals.Clear();
+        Moves.Clear();
     }
 
     // ---------- Boîtes (communes aux deux formats) ----------
@@ -197,6 +253,9 @@ public sealed partial class SaveSession
         : "Cet emplacement est verrouillé par le jeu (Boîte Combat...).";
 
     public bool IsPendingWithdrawal(int bankId) => Withdrawals.Any(w => w.BankId == bankId);
+
+    /// <summary>Ce Pokémon du stockage interne part déjà : retiré vers la sauvegarde, ou déplacé vers un autre groupe.</summary>
+    public bool IsLeavingGroup(int bankId) => IsPendingWithdrawal(bankId) || Moves.Any(m => m.Entry.Id == bankId);
 
     public bool IsPendingSlot(int box, int slot) => Withdrawals.Any(w => w.Box == box && w.Slot == slot);
 
@@ -360,22 +419,30 @@ public sealed partial class SaveSession
         return BankService.ToPkm(entry) is { } pk ? WithdrawalProblem(pk) : "Données illisibles.";
     }
 
-    private PKM? Prepare(PKM pk, out string error) => PrepareFor(Save!, pk, transfer: false, OriginOf(pk), out error);
+    private PKM? Prepare(PKM pk, out string error) => PrepareFor(Save!, pk, transfer: false, PastOf(pk, Save!, OriginOf(pk)), out error);
 
     /// <summary>
     /// Le Pokémon au format de <paramref name="sav"/> (converti au besoin), ou null avec la raison du refus : les règles d'un
     /// retrait du stockage interne (aussi celles de la boîte de réception de la GTS). <paramref name="origin"/> : le jeu
-    /// Game Boy d'où vient un Pokémon de la 1re ou de la 2e génération (<see cref="PokemonOrigins"/>).
+    /// Game Boy d'où vient un Pokémon de la 1re ou de la 2e génération (<see cref="PokemonOrigins"/>) ;
+    /// <paramref name="memory"/> : le souvenir de la 2G d'un Pokémon de la 1re (<see cref="Gen2Memories"/>) ;
+    /// <paramref name="gen3"/> : le souvenir de la 3G d'un Pokémon de la 1re ou de la 2e (<see cref="Gen3Memories"/>) ;
+    /// <paramref name="kept"/> : celui de la 3G, de la 4G ou de la 5G qui sert pour aller dans ce jeu (<see cref="TransferMemories"/>).
     /// </summary>
-    internal static PKM? PrepareFor(SaveFile sav, PKM pk, out string error, GameVersion origin = GameVersion.Any) =>
-        PrepareFor(sav, pk, transfer: false, origin, out error);
+    internal static PKM? PrepareFor(SaveFile sav, PKM pk, out string error, GameVersion origin = GameVersion.Any, Gen2Memory? memory = null,
+        Gen3Memory? gen3 = null, TransferMemory? kept = null) =>
+        PrepareFor(sav, pk, new(origin, memory, gen3, kept is null ? null : [kept]), out error);
+
+    /// <summary>De même, avec tout ce que le site sait du passé de ce Pokémon (<paramref name="past"/>).</summary>
+    internal static PKM? PrepareFor(SaveFile sav, PKM pk, PokemonPast past, out string error) =>
+        PrepareFor(sav, pk, transfer: false, past, out error);
 
     /// <summary>
     /// Comme <see cref="PrepareFor(SaveFile, PKM, out string)"/> ; avec <paramref name="transfer"/> (page « Transfert »,
     /// sauvegarde vers sauvegarde), un Pokémon déjà au format du jeu suit aussi les règles de HOME
     /// (<see cref="GenerationTransfer.Finish"/> : attaques interdites retirées, traceur), sans toucher à l'original.
     /// </summary>
-    private static PKM? PrepareFor(SaveFile sav, PKM pk, bool transfer, GameVersion origin, out string error)
+    private static PKM? PrepareFor(SaveFile sav, PKM pk, bool transfer, PokemonPast past, out string error)
     {
         error = "";
         if (pk.Species > sav.MaxSpeciesID)
@@ -385,7 +452,7 @@ public sealed partial class SaveSession
             return null;
         }
 
-        var converted = pk.GetType() == sav.PKMType ? SameFormat(sav, pk, transfer) : Convert(sav, pk, origin, out error);
+        var converted = pk.GetType() == sav.PKMType ? SameFormat(sav, pk, transfer) : Convert(sav, pk, past, out error);
         if (converted is null)
             return null;
 
@@ -419,10 +486,10 @@ public sealed partial class SaveSession
     /// jeu (la conversion le perdrait) ; une Lettre de la 2e ou de la 3e génération : <see cref="GenerationTransfer.LostItemRefusal"/>.
     /// De la 2e génération vers la 3e, la conversion est celle du site (<see cref="Gen2Transfer"/>).
     /// </summary>
-    private static PKM? Convert(SaveFile sav, PKM pk, GameVersion origin, out string error)
+    private static PKM? Convert(SaveFile sav, PKM pk, PokemonPast past, out string error)
     {
         error = "";
-        var converted = GenerationTransfer.Convert(pk, sav, out var result, origin);
+        var converted = GenerationTransfer.Convert(pk, sav, out var result, past);
         if (converted is null || !result.IsSuccess)
         {
             error = ConversionRefusal(pk, sav, result);
@@ -431,7 +498,7 @@ public sealed partial class SaveSession
         if (GenerationTransfer.IsSupportedTransfer(pk, sav) && !GenerationTransfer.Complete(pk, converted, sav))
         {
             error = GenerationTransfer.HoldsLostItem(pk, sav)
-                ? GenerationTransfer.LostItemRefusal(pk)
+                ? GenerationTransfer.LostItemRefusal(pk, sav)
                 : $"Objet tenu absent de ce jeu : {Names.ItemName(SaveBag.HeldItem(pk))}.";
             return null;
         }
@@ -449,6 +516,10 @@ public sealed partial class SaveSession
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pikachu, Form: not 0, Context: EntityContext.Gen6 } => CosplayPikachuRefusal,
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pichu, Form: not 0, Context: EntityContext.Gen4 } => SpikyPichuRefusal,
         EntityConverterResult.IncompatibleForm => FormAbsentRefusal,
+        EntityConverterResult.IncompatibleLanguageGB when pk is PK4 { Language: (int)LanguageID.Korean } or PK5 { Language: (int)LanguageID.Korean } =>
+            sav.Generation == 3 ? Gen4KoreanRefusal : Gen4KoreanToGameBoyRefusal,
+        EntityConverterResult.IncompatibleLanguageGB when pk is PK3 or PK4 or PK5 => Gen3RegionRefusal,
+        EntityConverterResult.IncompatibleLanguageGB when sav is SAV1 => TimeCapsuleRegionRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK2 { Korean: true } => KoreanRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK1 => TimeCapsuleRegionRefusal,
         EntityConverterResult.NoTransferRoute when pk.IsEgg => EggTransferRefusal,
@@ -459,11 +530,24 @@ public sealed partial class SaveSession
     public const string KoreanRefusal = "Un Pokémon d'Or ou d'Argent coréen ne peut pas aller en 3e génération : aucun jeu de la 3G n'est en coréen.";
 
     /// <summary>
-    /// Refus d'un Pokémon de la 1re génération vers la 2e entre une cartouche japonaise et une non japonaise, ou vers Or /
-    /// Argent coréens : le vrai Time Capsule ne le fait pas.
+    /// Refus d'un Pokémon entre la 1re génération et la 2e (dans un sens ou dans l'autre) entre une cartouche japonaise et
+    /// une non japonaise, ou avec Or / Argent coréens : le vrai Time Capsule ne le fait pas.
     /// </summary>
     public const string TimeCapsuleRegionRefusal =
         "Le Time Capsule n'échange pas entre une cartouche japonaise et une non japonaise, ni avec Or ou Argent coréen : ce Pokémon ne peut pas y aller.";
+
+    /// <summary>
+    /// Refus d'un Pokémon de la 3e à la 5e génération vers la 2e ou la 1re entre une cartouche japonaise et une non japonaise (comme
+    /// le Time Capsule), ou vers Or / Argent coréens, qu'aucun jeu de la 3G (jamais en coréen) ne rejoint.
+    /// </summary>
+    public const string Gen3RegionRefusal =
+        "Un Pokémon japonais ne va que dans un jeu japonais, et inversement ; aucun ne va dans Or ou Argent coréen.";
+
+    /// <summary>Refus d'un Pokémon coréen de la 4e génération ou de la 5e vers la 3e, qui n'a aucun jeu en coréen.</summary>
+    public const string Gen4KoreanRefusal = "Un Pokémon coréen ne peut pas aller en 3e génération : aucun jeu de la 3G n'est en coréen.";
+
+    /// <summary>Refus d'un Pokémon coréen de la 4e génération ou de la 5e vers la 2e (ses jeux coréens, Or et Argent, ne sont pas pris en charge à l'arrivée).</summary>
+    public const string Gen4KoreanToGameBoyRefusal = "Un Pokémon coréen de la 4G ou de la 5G ne peut pas aller dans un jeu Game Boy.";
 
     /// <summary>Refus d'une espèce que le jeu n'a pas (même si son numéro y existe).</summary>
     public const string SpeciesAbsentRefusal = "Cette espèce n'existe pas dans ce jeu.";
@@ -524,6 +608,19 @@ public sealed partial class SaveSession
         Clear(withdrawal.Box, withdrawal.Slot);
         Withdrawals.Remove(withdrawal);
     }
+
+    // ---------- Déplacements entre groupes ----------
+
+    /// <summary>Déplace un Pokémon du stockage interne vers ce groupe, en attente ; false s'il part déjà ou s'il y est déjà.</summary>
+    public bool TryMove(BankPokemon entry, int? groupId)
+    {
+        if (IsLeavingGroup(entry.Id) || entry.StorageGroupId == groupId)
+            return false;
+        Moves.Add(new PendingMove(entry, groupId));
+        return true;
+    }
+
+    public void UndoMove(PendingMove move) => Moves.Remove(move);
 
     // ---------- Validation ----------
 
@@ -592,4 +689,17 @@ public sealed partial class SaveSession
         }
         return (-1, -1);
     }
+}
+
+/// <summary>
+/// Ce que le site sait du passé d'un Pokémon, rendu au passage : son vrai jeu d'origine s'il vient de la 1re ou de la 2e
+/// génération (<see cref="PokemonOrigins"/> ; Any s'il est inconnu), son souvenir de la 2G (<see cref="Gen2Memories"/>), celui
+/// de la 3G (<see cref="Gen3Memories"/>), et <see cref="Kept"/>, ceux de la 3G, de la 4G et de la 5G qui servent pour aller
+/// dans le jeu d'arrivée (<see cref="TransferMemories.ChainFor"/>).
+/// </summary>
+public readonly record struct PokemonPast(GameVersion Origin = GameVersion.Any, Gen2Memory? Gen2 = null, Gen3Memory? Gen3 = null,
+    IReadOnlyList<TransferMemory>? Kept = null)
+{
+    /// <summary>Le souvenir de cette génération parmi ceux qui servent (<see cref="Kept"/>), null sinon.</summary>
+    public TransferMemory? KeptOf(int generation) => Kept?.FirstOrDefault(m => m.Generation == generation);
 }

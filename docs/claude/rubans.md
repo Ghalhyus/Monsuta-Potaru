@@ -56,6 +56,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Rubans com
   dernier état connu sert quand il est parti. Pas de lien vers `BankPokemon` (il disparaît à chaque mise à jour).
 - 1re / 2e génération : empreinte IV + dresseur + famille ; elle change au transfert par la Banque Pokémon (nouveau PID) :
   le suivi le perd (accepté).
+- Un transfert entre la 3e génération et les suivantes qui change le PID (5G → 4G et retour, Zarbi vers la 3G) : le suivi prend la
+  nouvelle empreinte (`RibbonService.FollowAsync`, dans la transaction du transfert, du retrait ou de la GTS ; choix de
+  l'utilisateur, 2026-12-19). Rien si la nouvelle empreinte est déjà suivie.
 - Pas de page publique chez les autres joueurs pour l'instant (pas de réglage de visibilité). Les **statistiques** (onglet
   « Défis », `statistiques.md`) montrent pourtant leurs totaux et moyennes à un visiteur (case « Statistiques »).
 - Ajout (2026-11-15, demandé « comme le parc ») : `CollectionPicker`, le choix du dépôt GTS (recherche, origine, tri,

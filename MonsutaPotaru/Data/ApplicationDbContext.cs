@@ -31,6 +31,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<SupervisionSnapshot> SupervisionSnapshots => Set<SupervisionSnapshot>(); // administration → « Supervision »
     public DbSet<SiteError> SiteErrors => Set<SiteError>(); // administration → « Supervision », onglet « Erreurs »
     public DbSet<PokemonOrigin> PokemonOrigins => Set<PokemonOrigin>(); // vrai jeu d'origine des Pokémon de la 1re et la 2e génération
+    public DbSet<Gen2Memory> Gen2Memories => Set<Gen2Memory>(); // ce qu'un Pokémon de la 2G parti en 1G retrouve à son retour
+    public DbSet<Gen3Memory> Gen3Memories => Set<Gen3Memory>(); // le Pokémon de la 3G parti en 2G, qu'il redevient au retour
+    public DbSet<TransferMemory> TransferMemories => Set<TransferMemory>(); // le Pokémon de la 4G parti en 3G, celui de la 3G monté en 4G et après
     public DbSet<InviteCode> InviteCodes => Set<InviteCode>(); // administration → « Général » : codes d'invitation à usage unique
     public DbSet<AdminAction> AdminActions => Set<AdminAction>(); // administration → « Journal » : suspensions, suppressions, rôles
     public DbSet<RefusedUpload> RefusedUploads => Set<RefusedUpload>(); // administration → « Envois refusés » (hackroms, Pokémon modifiés)
@@ -60,6 +63,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             e.HasOne(u => u.Owner).WithMany().HasForeignKey(u => u.OwnerId).OnDelete(DeleteBehavior.Cascade);
             e.Property(u => u.DeciderPseudo).HasMaxLength(64);
         });
+        builder.Entity<Gen2Memory>(e => e.HasKey(m => m.Fingerprint));
+        builder.Entity<Gen3Memory>(e => e.HasKey(m => m.Fingerprint));
+        builder.Entity<TransferMemory>(e => e.HasKey(m => new { m.Fingerprint, m.Generation }));
         builder.Entity<InviteCode>(e =>
         {
             e.HasIndex(c => c.Code).IsUnique();

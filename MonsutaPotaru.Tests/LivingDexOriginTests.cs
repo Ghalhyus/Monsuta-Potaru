@@ -169,6 +169,35 @@ public sealed class LivingDexOriginTests : PageTestContext
             page.FindAll(".livingdex-slot").Single(s => s.GetAttribute("title")!.Contains("Mew ")).GetAttribute("title")));
     }
 
+    [Theory]
+    [InlineData("rouge-feu.sav", "argent.sav", LivingDexGame.Silver, "3G")] // la 2G ne dit pas d'où vient un Pokémon
+    [InlineData("perle.sav", "rouge-feu.sav", LivingDexGame.FireRed, "4G")] // la 3G ne connaît pas Perle : il y note un jeu de la 3G
+    [InlineData("noire-2.sav", "perle.sav", LivingDexGame.Pearl, "5G")]
+    public async Task APokemonSentDownByTheSite_DoesNotCount(string source, string target, LivingDexGame game, string generation)
+    {
+        var from = await StoreReal("sacha", source);
+        var dex = await Create(game, target, Real(target));
+        var missing = (await Dexes.GetAsync("sacha", dex))!.Entries.Where(e => !e.Owned).Select(e => e.Species).ToHashSet();
+        var bank = Services.GetRequiredService<BankService>();
+        var session = new SaveSession();
+        Assert.Null(await bank.OpenAsync("sacha", from, session));
+        Assert.Null(await bank.OpenTargetAsync("sacha", Db.StoredSaveId("sacha", target), session));
+
+        // Le premier Pokémon qui peut descendre, capturé dans un jeu de sa génération et dont l'espèce manque à l'arrivée
+        var (box, slot, species) = (from b in Enumerable.Range(0, session.BoxCount)
+                                    from i in Enumerable.Range(0, session.SlotCount(b))
+                                    let pk = session.GetSlot(b, i)
+                                    where pk is not null && missing.Contains(pk.Species) && pk.Version.Generation == pk.Format
+                                        && session.TransferProblem(b, i) is null
+                                    select (b, i, pk.Species)).First();
+        Assert.True(session.TryTransfer(box, slot, -1, -1, out var error), error);
+        await bank.CommitAsync("sacha", session);
+
+        var entry = await Entry(dex, species);
+        Assert.False(entry.Owned);
+        Assert.Matches($"jeu plus récent \\(.+, {generation}\\), il ne compte pas$", entry.Note);
+    }
+
     [Fact]
     public async Task Creation_HelpOfTheChosenGame_GivesTheRule_ButNotForTheGlobal()
     {

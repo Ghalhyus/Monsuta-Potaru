@@ -30,8 +30,8 @@ public sealed class BankPageTests : PageTestContext
     /// <summary>Écrit <paramref name="text"/> dans la liste des sauvegardes, puis choisit la première qui correspond.</summary>
     private static async Task Choose(IRenderedComponent<Bank> cut, string text)
     {
-        await cut.Find("#bank-save").FocusInAsync(new());
-        await cut.Find("#bank-save").InputAsync(new() { Value = text });
+        await cut.Find("#transfert-gauche").FocusInAsync(new());
+        await cut.Find("#transfert-gauche").InputAsync(new() { Value = text });
         await cut.Find(".save-combobox-list [role=option]").MouseDownAsync(new());
     }
 
@@ -60,7 +60,7 @@ public sealed class BankPageTests : PageTestContext
     private static List<string> CardButtons(IRenderedComponent<Bank> cut) =>
         cut.Find(".collection-dialog").QuerySelectorAll("button:not([role=tab])").Select(b => b.TextContent.Trim()).ToList();
 
-    private const string NothingPending = "Les Pokémon que tu déposes, retires ou transfères apparaissent ici";
+    private const string NothingPending = "Les Pokémon que tu déposes, retires, déplaces ou transfères apparaissent ici";
 
     [Fact]
     public async Task WithoutStoredSave_PointsToMySaves_AndNoFileCanBeChosen()
@@ -69,7 +69,7 @@ public sealed class BankPageTests : PageTestContext
         cut.WaitForText("Tu n'as aucune sauvegarde stockée");
         Assert.Equal("Mes sauvegardes", cut.Find("a[href='sauvegardes']").TextContent);
         Assert.Empty(cut.FindAll("input[type=file]"));
-        Assert.Empty(cut.FindAll("#bank-save"));
+        Assert.Empty(cut.FindAll("#transfert-gauche"));
     }
 
     [Fact]
@@ -82,37 +82,37 @@ public sealed class BankPageTests : PageTestContext
         var cut = Render<Bank>();
         cut.WaitForText("Choisis une de tes sauvegardes stockées");
         Assert.Empty(cut.FindAll("input[type=file]"));
-        var field = cut.Find("#bank-save");
+        var field = cut.Find("#transfert-gauche");
 
         // Toutes à l'ouverture, puis seulement celles qui contiennent chaque mot (sans majuscules ni accents)
         await field.FocusInAsync(new());
         Assert.Equal(3, Options(cut).Count);
-        Assert.Equal("true", cut.Find("#bank-save").GetAttribute("aria-expanded"));
-        await cut.Find("#bank-save").InputAsync(new() { Value = "PIÉRRE" });
+        Assert.Equal("true", cut.Find("#transfert-gauche").GetAttribute("aria-expanded"));
+        await cut.Find("#transfert-gauche").InputAsync(new() { Value = "PIÉRRE" });
         Assert.Contains("Pierre", Assert.Single(Options(cut)).TextContent);
-        await cut.Find("#bank-save").InputAsync(new() { Value = "all mons" });
+        await cut.Find("#transfert-gauche").InputAsync(new() { Value = "all mons" });
         Assert.Contains("Kantalia.zip", Assert.Single(Options(cut)).TextContent);
-        await cut.Find("#bank-save").InputAsync(new() { Value = "zzz" });
-        Assert.Contains("Aucune sauvegarde ne correspond à « zzz ».", cut.Find(".save-combobox-list").TextContent);
-        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+        await cut.Find("#transfert-gauche").InputAsync(new() { Value = "zzz" });
+        Assert.Contains("Rien ne correspond à « zzz ».", cut.Find(".save-combobox-list").TextContent);
+        await cut.Find("#transfert-gauche").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
         Assert.Empty(cut.FindAll(".save-combobox-list"));
 
         // Au clavier : la flèche ouvre la liste, puis descend jusqu'à la deuxième, Entrée la choisit
-        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+        await cut.Find("#transfert-gauche").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
         Assert.Contains("active", Options(cut)[0].ClassName);
-        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
-        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
-        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
+        await cut.Find("#transfert-gauche").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+        await cut.Find("#transfert-gauche").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+        await cut.Find("#transfert-gauche").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
         Assert.Contains("active", Options(cut)[1].ClassName);
-        await cut.Find("#bank-save").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+        await cut.Find("#transfert-gauche").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
         cut.WaitForText("Sauvegarde ouverte : ");
         Assert.Matches(@"Sauvegarde ouverte : .+ — Pierre\.", cut.Find(".alert").TextContent);
-        Assert.EndsWith($"sauvegarde={pierre}", Services.GetRequiredService<NavigationManager>().Uri);
-        Assert.EndsWith(" — Pierre · Pierre.sav", cut.Find("#bank-save").GetAttribute("value"));
+        Assert.EndsWith($"gauche={pierre}", Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.EndsWith(" — Pierre · Pierre.sav", cut.Find("#transfert-gauche").GetAttribute("value"));
 
         // Rouverte, la liste met en avant la sauvegarde choisie ; un clic ailleurs la referme
-        await cut.Find("#bank-save").FocusInAsync(new());
-        Assert.Equal("true", Options(cut)[1].GetAttribute("aria-selected"));
+        await cut.Find("#transfert-gauche").FocusInAsync(new());
+        Assert.Contains("Pierre", Assert.Single(Options(cut), o => o.GetAttribute("aria-selected") == "true").TextContent);
         await cut.Find(".save-combobox").FocusOutAsync(new());
         Assert.Empty(cut.FindAll(".save-combobox-list"));
 
@@ -123,7 +123,7 @@ public sealed class BankPageTests : PageTestContext
         cut.WaitForAssertion(() => Assert.Matches(@"Sauvegarde ouverte : .+ — Ludo\.", cut.Find(".alert").TextContent));
         nav.NavigateTo($"transfert?sauvegarde={other}");
         cut.WaitForText(BankService.MissingSaveMessage);
-        Assert.EndsWith(" — Ludo · Ludo.sav", cut.Find("#bank-save").GetAttribute("value"));
+        Assert.EndsWith(" — Ludo · Ludo.sav", cut.Find("#transfert-gauche").GetAttribute("value"));
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public sealed class BankPageTests : PageTestContext
         Assert.Equal(2, PendingSlots(cut).Count);
         Assert.Equal("2", cut.Find(".col-xl-3 .block-count").TextContent);
         Assert.DoesNotContain("en attente)", cut.Find(".capacity").TextContent); // la collection garde sa taille
-        Assert.True(cut.Find("#bank-save").HasAttribute("disabled"));
+        Assert.True(cut.Find("#transfert-gauche").HasAttribute("disabled"));
         Assert.Contains("Valide ou annule les modifications en attente pour changer de sauvegarde.", cut.Text());
         var warning = cut.Find(".bank-commit-warning").TextContent; // mise en garde toujours affichée, pas dans un « ? »
         Assert.Empty(cut.FindAll(".bank-commit-warning details"));
@@ -183,7 +183,7 @@ public sealed class BankPageTests : PageTestContext
         Assert.Equal(2, (await Services.GetRequiredService<BankService>().ListAsync("sacha")).Count);
         var stored = Assert.Single(await StoredSaves.ListAsync("sacha"));
         Assert.Equal((0, true), (stored.PokemonCount, stored.MustDownloadBeforeUpdate));
-        Assert.False(cut.Find("#bank-save").HasAttribute("disabled"));
+        Assert.False(cut.Find("#transfert-gauche").HasAttribute("disabled"));
 
         // « Télécharger » : la sauvegarde modifiée, et la mise à jour n'est plus bloquée
         await cut.Click("Télécharger");
@@ -223,9 +223,9 @@ public sealed class BankPageTests : PageTestContext
         cut.WaitForText("Retirer (1)");
         await BankSlots(cut)[1].ClickAsync(new());
         cut.WaitForText("Retirer (0)");
-        await cut.Find(".bank-zone input").InputAsync(new() { Value = "zzz" });
-        cut.WaitForText("Le stockage interne est vide");
-        await cut.Find(".bank-zone input").InputAsync(new() { Value = "" });
+        await cut.Find(".bank-zone input[aria-label='Rechercher un Pokémon']").InputAsync(new() { Value = "zzz" });
+        cut.WaitForText("Aucun Pokémon ne correspond.");
+        await cut.Find(".bank-zone input[aria-label='Rechercher un Pokémon']").InputAsync(new() { Value = "" });
         cut.WaitForAssertion(() => Assert.Equal(2, BankSlots(cut).Count));
     }
 
@@ -243,7 +243,7 @@ public sealed class BankPageTests : PageTestContext
         Services.GetRequiredService<NavigationManager>().NavigateTo("transfert");
         var back = Render<Bank>();
         back.WaitForAssertion(() => Assert.Single(SaveSlots(back), s => s.GetAttribute("title") is { Length: > 0 }));
-        Assert.EndsWith($"sauvegarde={saveId}", Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.EndsWith($"gauche={saveId}", Services.GetRequiredService<NavigationManager>().Uri);
 
         // Supprimée entre-temps : refermée, avec la raison
         await StoredSaves.DeleteAsync("sacha", saveId);

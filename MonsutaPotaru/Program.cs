@@ -159,6 +159,7 @@ using (var scope = app.Services.CreateScope())
     await StoredSaveService.FillMoneyAsync(db); // argent et PCo des sauvegardes enregistrées avant ces colonnes
     await scope.ServiceProvider.GetRequiredService<NameModerationService>().ApplyAsync(); // noms insultants : Pokémon cachés, pseudos imposés
     await PokemonOrigins.FillAsync(db); // jeu d'origine des Pokémon des sauvegardes de 1re et 2e génération stockées avant cette mémoire
+    await Gen3Memories.FillNaturesAsync(db); // Pokémon de la Game Boy venus de la 3G, enregistrés avant : leur nature, et plus de talent
 }
 PokemonSprites.Load(app.Environment.WebRootPath); // images des Pokémon et de leurs formes
 ParkHabitats.Load(app.Environment.WebRootPath); // types de cases des cartes du parc

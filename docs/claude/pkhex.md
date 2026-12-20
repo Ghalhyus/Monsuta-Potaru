@@ -26,8 +26,16 @@ Pour les sacs, objets et CT : `inventaire.md`.
   marque absents à tort les motifs d'événement de Prismillon (18, 19) et l'Arceus « ??? » de la 4e. Une espèce absente
   de Let's Go ou de Légendes Arceus est déjà refusée à la conversion (`IncompatibleSpecies`) ; un retrait PK7 → PK8
   dont l'objet tenu est inconnu du jeu est refusé (`GenerationTransfer.Complete`). Garde-fou : `RealSavesTests.EveryPokemonOfTheGame_CanGoBackIntoIt`.
-- **Pokémon Game Boy vers la 3G : PKHeX ne rend jamais la main** (`EntityConverter.ConvertToType` d'un PK1 ou d'un PK2
-  vers PK3, vérifié le 2026-12-10 sur 26.10.18 ; vers CK3, XK3, PK4, BK4, PK5, PK6 : `NoTransferRoute` tout de suite ;
+- **Tout Pokémon d'une autre génération vers la 3G : PKHeX ne rend jamais la main** (`EntityConverter.ConvertToType`
+  vers PK3 depuis PK1 et PK2, vérifié le 2026-12-10 sur 26.10.18, et depuis PK4, PK5, PK6, PK7, PB7, PK8, PA8, PB8 et
+  PK9, vérifié le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture d'une
+  sauvegarde d'Émeraude ; seuls CK3 et XK3 y vont ; test `Gen2TransferTests.NewerPokemon_TowardGen3_AreRefusedWithoutHanging`).
+  PK4 → PK3 est fait par le site (`Gen4Transfer`, 2026-12-19), comme PK5 → PK4 (`Gen5Transfer`) et PK5 → PK3 (les deux à la suite).
+  `PK4.Nature` se lit dans le PID : l'écrire ne change rien, sans erreur. `PK4.Ball` ne garde une Ball d'HeartGold / SoulSilver que
+  si `Version` (posée avant) est l'un des deux.
+  Un PK3 a ses pièges : `Language` se pose **avant** les noms (il décide de leur alphabet), `IsNicknamed` se lit sur le nom,
+  `Form` ne s'écrit pas (Zarbi : lettre du PID ; Deoxys : toujours 0), `Ball` n'a que 4 bits (24 devient 8).
+  D'un PK1 ou d'un PK2 : vers CK3, XK3, PK4, BK4, PK5, PK6 : `NoTransferRoute` tout de suite ;
   vers PK7 et après : réussi, comme la Console virtuelle). Ne jamais l'appeler directement : passer par
   `GenerationTransfer.Convert`, qui fait PK2 → PK3 à PK9, PB7, PB8 et PA8 lui-même (`Gen2Transfer`, règles du site) et
   refuse le reste. PK7 → PK8 garde les attaques retirées d'Épée (Poursuite, Retour : `MoveInfo.IsDummiedMove`), PK7 →

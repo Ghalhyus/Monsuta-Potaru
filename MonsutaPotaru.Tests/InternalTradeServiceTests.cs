@@ -242,6 +242,49 @@ public sealed class InternalTradeServiceTests : IDisposable
         Assert.Equal(224, (await Read(silver)).GetPartySlotAtIndex(1).Species);
     }
 
+    /// <summary>Ronflex d'Argent, de « LUDO », bonheur 200, Charge et Malédiction (2G), tenant <paramref name="item"/>.</summary>
+    private static PK2 SilverSnorlax(ushort trainerId, int item) =>
+        new() { Species = 143, CurrentLevel = 30, Move1 = 33, Move2 = 174, OriginalTrainerName = "LUDO", TID16 = trainerId, HeldItem = item, CurrentFriendship = 200 };
+
+    [Fact]
+    public async Task RealSaves_TimeCapsule_ToRed_ForgetsGen2Moves_RefusesAHeldItem_AndTheMemoryComesBack()
+    {
+        // Mêmes règles que « Transfert » (choix de l'utilisateur, 2026-12-18) : un Pokémon qui tient un objet est grisé (un
+        // échange ne peut pas le rendre au sac), Malédiction est oubliée, et le bonheur de la 2G revient au retour.
+        Assert.True(SaveUtil.TryGetSaveFile(File.ReadAllBytes(Path.Combine(RealSaves, "argent.sav")), out var silverSave, "argent.sav"));
+        var empty = (from b in Enumerable.Range(0, silverSave!.BoxCount)
+                     from s in Enumerable.Range(0, silverSave.BoxSlotCount)
+                     where silverSave.GetBoxSlotAtIndex(b, s).Species == 0
+                     select (b, s)).Take(2).ToList();
+        silverSave.SetBoxSlotAtIndex(SilverSnorlax(1, ItemConverter.GetItemOld2(234)), empty[0].b, empty[0].s); // Restes
+        silverSave.SetBoxSlotAtIndex(SilverSnorlax(2, 0), empty[1].b, empty[1].s);
+        var silver = await Store("sacha", "argent.sav", silverSave.Write().ToArray());
+        var red = await StoreReal("rouge.sav");
+
+        var fromSilver = await _trades.CandidatesAsync("sacha", silver, "sacha", red);
+        var holding = Assert.Single(fromSilver, c => c.Species == 143 && c.Problem is not null);
+        Assert.Equal("Retire d'abord son objet (Restes) : la 1re génération n'en tient pas.", holding.Problem);
+        var snorlax = Assert.Single(fromSilver, c => c.Species == 143 && c.Problem is null);
+
+        var sent = (await _trades.CandidatesAsync("sacha", red, "sacha", silver))[0];
+        var outcome = await _trades.ExecuteInternalAsync("sacha", red, sent, silver, snorlax);
+        Assert.True(outcome.Ok, outcome.FirstMessage);
+        var arrived = Assert.IsType<PK1>((await Read(red)).GetAllPKM().Single(p => p.Species == 143 && p.TID16 == 2));
+        Assert.Equal([33], arrived.Moves.Where(m => m != 0));
+        await using (var db = _db.NewContext())
+            Assert.Equal(200, (await db.Gen2Memories.SingleAsync(m => m.Fingerprint == PokemonFingerprint.Of(arrived))).Friendship);
+
+        // Retour en 2G par un autre échange : le bonheur revient, le souvenir disparaît.
+        var back = Assert.Single(await _trades.CandidatesAsync("sacha", red, "sacha", silver), c => c.Species == 143);
+        var given = (await _trades.InternalReceivableAsync("sacha", red, back, silver)).First(c => c.Problem is null);
+        outcome = await _trades.ExecuteInternalAsync("sacha", red, back, silver, given);
+        Assert.True(outcome.Ok, outcome.FirstMessage);
+        var home = Assert.IsType<PK2>((await Read(silver)).GetAllPKM().Single(p => p.Species == 143 && p.TID16 == 2));
+        Assert.Equal(200, home.CurrentFriendship);
+        await using (var db = _db.NewContext()) // le Pokémon d'Argent parti en échange vers Rouge laisse le sien
+            Assert.DoesNotContain(await db.Gen2Memories.ToListAsync(), m => m.Fingerprint == PokemonFingerprint.Of(home));
+    }
+
     /// <summary>Vraies sauvegardes : Rouge ↔ Bleu, Rouge ↔ Argent (Time Capsule), Rouge Feu ↔ Vert Feuille, Noir ↔ Noire 2.</summary>
     [Fact]
     public async Task RealSaves_TimeCapsule_OnlyFirstGenerationPokemonGoBack()
@@ -279,6 +322,7 @@ public sealed class InternalTradeServiceTests : IDisposable
         var silverAfter = await Read(silver);
         var arrived = received.Slot.InParty ? silverAfter.GetPartySlotAtIndex(received.Slot.Slot) : silverAfter.GetBoxSlotAtIndex(received.Slot.Box, received.Slot.Slot);
         Assert.IsType<PK2>(arrived);
+        Assert.Equal(0, arrived.HeldItem); // aucun objet tiré du taux de capture (choix de l'utilisateur, 2026-12-19)
         Assert.StartsWith(PokemonFingerprint.Of(arrived) + ":", sent.Fingerprint); // même Pokémon (identité sans l'espèce)
     }
 }

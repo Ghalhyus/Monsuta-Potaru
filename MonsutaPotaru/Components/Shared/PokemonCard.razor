@@ -84,16 +84,23 @@
     /// <summary>
     /// Vrai jeu d'origine retenu par le site (<see cref="PokemonOrigins"/>) pour l'empreinte <c>Fingerprint</c> : « Rouge »
     /// pour un Pokémon de Rouge arrivé dans Émeraude, qui y note Émeraude ; <c>Game</c> null si le site n'en retient pas.
+    /// <c>Nature</c> : celle qu'un Pokémon de la Game Boy descendu d'un jeu plus récent y retrouvera, null sinon.
     /// </summary>
-    private (string? Fingerprint, string? Game) remembered;
+    private (string? Fingerprint, string? Game, string? Nature) remembered;
+
+    /// <summary>Ce que le site retient de ce Pokémon (et pas d'un autre affiché avant lui).</summary>
+    private bool Remembered => remembered.Fingerprint == Pokemon.Fingerprint;
 
     /// <summary>Le jeu d'origine retenu par le site s'il y en a un pour ce Pokémon, sinon celui qu'il note lui-même.</summary>
-    private string OriginGame => (remembered.Fingerprint == Pokemon.Fingerprint ? remembered.Game : null) ?? Pokemon.OriginGame;
+    private string OriginGame => (Remembered ? remembered.Game : null) ?? Pokemon.OriginGame;
+
+    /// <summary>La nature que le Pokémon retrouvera s'il descend d'un jeu plus récent, sinon la sienne (en 1G et 2G : celle de son transfert).</summary>
+    private string Nature => (Remembered ? remembered.Nature : null) ?? Pokemon.Nature;
 
     protected override async Task OnParametersSetAsync()
     {
         if (Pokemon.Fingerprint is { } fingerprint && fingerprint != remembered.Fingerprint)
-            remembered = (fingerprint, await Origins.GameNameAsync(fingerprint));
+            remembered = (fingerprint, await Origins.GameNameAsync(fingerprint), await Origins.Gen3NatureAsync(fingerprint));
     }
 
     /// <summary>Texte de l'image : l'espèce, ou « Œuf ».</summary>
@@ -174,7 +181,7 @@
     private RenderFragment Traits => __builder =>
     {
         @Fact("Nature", NatureValue)
-        @Fact("Talent", Text(Pokemon.Ability))
+        @Fact("Talent", Text(Pokemon.Ability)) @* « ? » en 1G et en 2G, d'où que vienne le Pokémon *@
         @Fact("Objet", HeldItemValue)
     };
 
@@ -192,7 +199,7 @@
     /// <summary>La nature, et dessous les statistiques qu'elle monte et baisse (rien avant la 3e génération).</summary>
     private RenderFragment NatureValue => __builder =>
     {
-        <text>@Pokemon.Nature</text>
+        <text>@Nature</text>
         IReadOnlyList<StatLine> lines = Pokemon.Stats is { Legacy: false } stats ? stats.Lines : [];
         var up = lines.FirstOrDefault(l => l.Nature > 0);
         var down = lines.FirstOrDefault(l => l.Nature < 0);

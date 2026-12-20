@@ -150,18 +150,25 @@ public sealed class StorageGroupServiceTests : IDisposable
         var b = await Deposit("sacha", 4, 1);
         var hers = await Deposit("ondine", 7, 0);
 
-        Assert.Equal(new StorageGroupResult(true, "2 Pokémon déplacés dans « Chromatiques ».", shiny), await _groups.MoveAsync("sacha", [a, b], shiny));
+        Assert.Equal(new StorageGroupResult(true, "2 Pokémon déplacés dans « Chromatiques »."), await _groups.MoveAsync("sacha", [a, b], shiny));
         Assert.Equal((shiny, shiny), (GroupOf(a), GroupOf(b)));
 
         // Un Pokémon d'un autre compte, ou le groupe d'un autre compte : rien ne bouge.
         Assert.False((await _groups.MoveAsync("sacha", [a, hers], null)).Ok);
         Assert.Equal((shiny, (int?)null), (GroupOf(a), GroupOf(hers)));
-        Assert.Equal(StorageGroupService.MissingGroupMessage, (await _groups.MoveAsync("sacha", [a], ondines)).Message);
+        Assert.Equal(StorageGroupService.MissingTargetMessage, (await _groups.MoveAsync("sacha", [a], ondines)).Message);
         Assert.Equal(shiny, GroupOf(a));
 
         Assert.Equal("1 Pokémon déplacé dans « Stockage interne ».", (await _groups.MoveAsync("sacha", [a], null)).Message);
         Assert.Null(GroupOf(a));
         Assert.Equal("Choisis d'abord les Pokémon à déplacer.", (await _groups.MoveAsync("sacha", [], null)).Message);
+
+        // Plusieurs groupes d'arrivée d'un coup ; si l'un d'eux n'existe pas, les autres déplacements n'ont pas lieu non plus.
+        static PendingMove Move(int id, int? group) => new(new BankPokemon { Id = id }, group);
+        Assert.Equal(StorageGroupService.MissingTargetMessage, (await _groups.MoveAsync("sacha", [Move(a, shiny), Move(b, ondines)])).Message);
+        Assert.Equal((null, shiny), (GroupOf(a), GroupOf(b)));
+        Assert.Equal("2 Pokémon déplacés.", (await _groups.MoveAsync("sacha", [Move(a, shiny), Move(b, null)])).Message);
+        Assert.Equal((shiny, null), (GroupOf(a), GroupOf(b)));
     }
 
     [Fact]
@@ -172,7 +179,7 @@ public sealed class StorageGroupServiceTests : IDisposable
         await using var db = _db.NewContext();
         var inSave = await db.BankPokemon.Where(p => p.OwnerId == "sacha" && p.StoredSaveId != null).Select(p => p.Id).FirstAsync();
 
-        Assert.Equal("Ce Pokémon n'est plus dans ton stockage interne (retiré depuis un autre onglet ?) : recharge la page.",
+        Assert.Equal(StorageGroupService.MissingPokemonMessage,
             (await _groups.MoveAsync("sacha", [inSave], shiny)).Message);
         Assert.Null(GroupOf(inSave));
     }

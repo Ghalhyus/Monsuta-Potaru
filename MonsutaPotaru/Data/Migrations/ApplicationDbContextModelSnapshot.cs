@@ -639,6 +639,49 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("Friendships");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.Gen2Memory", b =>
+                {
+                    b.Property<string>("Fingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CaughtData")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Friendship")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Pokerus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Fingerprint");
+
+                    b.ToTable("Gen2Memories");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.Gen3Memory", b =>
+                {
+                    b.Property<string>("Fingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("Nickname")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Fingerprint");
+
+                    b.ToTable("Gen3Memories");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.GtsPokemon", b =>
                 {
                     b.Property<int>("Id")
@@ -1451,6 +1494,30 @@ namespace MonsutaPotaru.Migrations
                     b.HasIndex("SecondId");
 
                     b.ToTable("TradeRecords");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.TransferMemory", b =>
+                {
+                    b.Property<string>("Fingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Generation")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("Nickname")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Fingerprint", "Generation");
+
+                    b.ToTable("TransferMemories");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.WalletOperation", b =>

@@ -13,6 +13,9 @@ public sealed record StorageGroupInfo(int? Id, string Name, int Count, IReadOnly
 {
     public bool IsDefault => Id is null;
 
+    /// <summary>« 1 Pokémon », « 12 Pokémon ».</summary>
+    public string CountLabel => $"{Count} Pokémon";
+
     /// <summary>
     /// Valeur d'une option de liste (« groupe-12 » ; « » pour « Stockage interne ») ; relue par
     /// <see cref="StorageGroupService.ParseKey"/>.
@@ -24,8 +27,8 @@ public sealed record StorageGroupInfo(int? Id, string Name, int Count, IReadOnly
 public sealed record StorageGroupResult(bool Ok, string Message, int? Id = null);
 
 /// <summary>
-/// Groupes du stockage interne (page « Mes groupes ») : le joueur en crée, les renomme, les supprime et y déplace ses
-/// Pokémon, sans limite de taille (la taille de la collection, elle, compte tous les groupes). « Stockage interne »,
+/// Groupes du stockage interne (page « Mes groupes ») : le joueur en crée, les renomme et les supprime ; il y déplace ses
+/// Pokémon dans « Transfert », sans limite de taille (la taille de la collection, elle, compte tous les groupes). « Stockage interne »,
 /// le groupe par défaut, n'a pas de ligne en base (<see cref="BankPokemon.StorageGroupId"/> null) : il ne se renomme ni
 /// ne se supprime. Un groupe supprimé rend ses Pokémon à « Stockage interne » et emporte son living dex global.
 /// </summary>
@@ -42,6 +45,13 @@ public sealed class StorageGroupService(
     public const int MaxGroups = 100;
 
     public const string MissingGroupMessage = "Ce groupe n'existe plus : recharge la page.";
+
+    /// <summary>Refus des déplacements en attente : un groupe d'arrivée a disparu.</summary>
+    public const string MissingTargetMessage = "Un des groupes où vont tes Pokémon a été supprimé. Annule ces déplacements et recommence.";
+
+    /// <summary>Refus des déplacements en attente : un des Pokémon est parti entre-temps.</summary>
+    public const string MissingPokemonMessage =
+        "Un des Pokémon déplacés n'est plus dans ton stockage interne (retiré depuis un autre onglet ?). Annule et recommence.";
 
     private static readonly StringComparer NameOrder = StringComparer.Create(CultureInfo.GetCultureInfo("fr-FR"), CompareOptions.IgnoreCase);
 
@@ -173,30 +183,31 @@ public sealed class StorageGroupService(
     }
 
     /// <summary>
-    /// Déplace ces Pokémon du stockage interne dans un groupe (null : « Stockage interne »). Refusé en entier si l'un
-    /// d'eux n'est plus au stockage interne du compte (retiré ou déposé sur la GTS depuis un autre onglet) ou si le groupe
-    /// n'existe plus. Ni la collection, ni les sauvegardes ne changent : effet immédiat.
+    /// Valide les déplacements en attente de « Transfert », d'un groupe à l'autre (null : « Stockage interne »). Tout ou rien :
+    /// refusé si un Pokémon n'est plus au stockage interne du compte (retiré ou déposé sur la GTS depuis un autre onglet) ou si
+    /// un groupe d'arrivée n'existe plus. Ni la collection, ni les sauvegardes ne changent.
     /// </summary>
-    public async Task<StorageGroupResult> MoveAsync(string ownerId, IReadOnlyCollection<int> pokemonIds, int? targetGroupId)
+    public async Task<StorageGroupResult> MoveAsync(string ownerId, IReadOnlyCollection<PendingMove> moves)
     {
-        var ids = pokemonIds.Distinct().ToList();
-        if (ids.Count == 0)
+        if (moves.Count == 0)
             return new(false, "Choisis d'abord les Pokémon à déplacer.");
         await using var db = await dbFactory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
-        var target = await NameAsync(db, ownerId, targetGroupId);
-        if (target is null)
-            return new(false, MissingGroupMessage);
-        var found = await db.BankPokemon.CountAsync(p => p.OwnerId == ownerId && p.StoredSaveId == null && ids.Contains(p.Id));
-        if (found < ids.Count)
-            return new(false, ids.Count == 1
-                ? "Ce Pokémon n'est plus dans ton stockage interne (retiré depuis un autre onglet ?) : recharge la page."
-                : "Un de ces Pokémon n'est plus dans ton stockage interne (retiré depuis un autre onglet ?) : recharge la page.");
-
-        await db.BankPokemon.Where(p => p.OwnerId == ownerId && p.StoredSaveId == null && ids.Contains(p.Id))
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.StorageGroupId, targetGroupId));
+        var names = new List<string>();
+        foreach (var group in moves.GroupBy(m => m.GroupId))
+        {
+            if (await NameAsync(db, ownerId, group.Key) is not { } name)
+                return new(false, MissingTargetMessage);
+            names.Add(name);
+            var ids = group.Select(m => m.Entry.Id).Distinct().ToList();
+            var moved = await db.BankPokemon.Where(p => p.OwnerId == ownerId && p.StoredSaveId == null && ids.Contains(p.Id))
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.StorageGroupId, group.Key));
+            if (moved < ids.Count)
+                return new(false, MissingPokemonMessage); // transaction abandonnée : rien n'a bougé
+        }
         await tx.CommitAsync();
-        return new(true, ids.Count == 1 ? $"1 Pokémon déplacé dans « {target} »." : $"{ids.Count} Pokémon déplacés dans « {target} ».", targetGroupId);
+        var count = moves.Count == 1 ? "1 Pokémon déplacé" : $"{moves.Count} Pokémon déplacés";
+        return new(true, names.Count == 1 ? $"{count} dans « {names[0]} »." : $"{count}.");
     }
 
     /// <summary>Pourquoi ce nom ne convient pas (vide, trop long, celui du groupe par défaut, déjà pris), ou null.</summary>

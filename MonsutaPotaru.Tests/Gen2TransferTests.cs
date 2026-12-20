@@ -128,6 +128,29 @@ public sealed class Gen2TransferTests
     }
 
     [Fact]
+    public async Task NewerPokemon_TowardGen3_AreRefusedWithoutHanging()
+    {
+        // PKHeX (26.10.18) ne rend jamais la main non plus pour un Pokémon de la 4e à la 9e génération vers le format de la
+        // 3e (ceux de la 4e et de la 5e sont convertis par le site seul, sans lui : Gen4ToGen3TransferTests, Gen5ToGen3TransferTests ; bug signalé le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture
+        // d'une sauvegarde d'Émeraude) : refus sans passer par PKHeX, aucun transfert vers une génération plus ancienne
+        // n'existant depuis ces formats.
+        var target = FireRed();
+        PKM[] pokemon = [new PK6(), new PK7(), new PB7(), new PK8(), new PA8(), new PB8(), new PK9()];
+        foreach (var pk in pokemon)
+        {
+            pk.Species = Pikachu;
+            pk.CurrentLevel = 30;
+            pk.Move1 = ThunderShock;
+            var withdrawal = Task.Run(() => (SaveSession.PrepareFor(target, pk, out var error), error));
+            var trade = Task.Run(() => TradeService.ConvertFor(pk, target));
+            var all = Task.WhenAll(withdrawal, trade);
+            Assert.Same(all, await Task.WhenAny(all, Task.Delay(TimeSpan.FromSeconds(10))));
+            Assert.Equal($"Conversion {pk.Extension.ToUpperInvariant()} → PK3 impossible (NoTransferRoute).", (await withdrawal).error);
+            Assert.Null(await trade);
+        }
+    }
+
+    [Fact]
     public void Gen1Pokemon_TowardPokemonBox_IsRefused()
     {
         // Pokémon Box n'est pas une cible (choix de l'utilisateur) : refus clair, sans passer par PKHeX.
@@ -145,10 +168,11 @@ public sealed class Gen2TransferTests
 
     [Theory]
     [MemberData(nameof(Sources), DisableDiscoveryEnumeration = true)] // SaveFile : pas sérialisable
-    public void TargetVersions_FromGen2_AreThirdToNinthGenerationGames(SaveFile source)
+    public void TargetVersions_FromGen2_AreFirstAndThirdToNinthGenerationGames(SaveFile source)
     {
         GameVersion[] expected =
         [
+            GameVersion.RD, GameVersion.GN, GameVersion.BU, GameVersion.YW, GameVersion.RB, // Time Capsule (2026-12-18)
             GameVersion.GD, GameVersion.SI, GameVersion.C, GameVersion.GS,
             GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.RS, GameVersion.FRLG,
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS,
@@ -174,7 +198,8 @@ public sealed class Gen2TransferTests
         {
             Assert.True(GenerationTransfer.CanTransfer(source, target));
             Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
-            Assert.False(GenerationTransfer.CanTransfer(target, source)); // pas encore de retour : « sans retour »
+            // Le retour existe depuis la 3G (2026-12-18) la 4G et la 5G (2026-12-19), pas encore depuis les suivantes : « sans retour ».
+            Assert.Equal(target.Generation is 3 or 4 or 5, GenerationTransfer.CanTransfer(target, source));
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV9ZA())); // Légendes Z-A, exclu comme depuis les autres générations
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // choix de l'utilisateur : ni Pokémon Box,

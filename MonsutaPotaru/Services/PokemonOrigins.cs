@@ -42,7 +42,7 @@ public static class PokemonOrigins
     /// ici), sinon le dernier jeu du format (<see cref="GenerationTransfer.LearnVersion"/> : Émeraude, SoulSilver). Les
     /// attaques apprises restent cherchées dans ce dernier, sans changement.
     /// </summary>
-    private static GameVersion ArrivalGame(SaveFile to) =>
+    internal static GameVersion ArrivalGame(SaveFile to) =>
         SaveVersion.Exact(to, "") is var exact && exact.IsValidSavedVersion() ? exact : GenerationTransfer.LearnVersion(to);
 
     /// <summary>
@@ -117,6 +117,28 @@ public static class PokemonOrigins
     }
 
     /// <summary>
+    /// Retient le jeu d'un Pokémon descendu dans une génération plus ancienne (3G → 2G, 2026-12-18 : un Pokémon de Rouge Feu
+    /// dans Argent ; 4G → 3G, 2026-12-19 : un Pokémon de Perle, qui note Rubis), sous l'empreinte qu'il y a, s'il n'en a pas
+    /// déjà un (celui-là, déjà recopié par <see cref="RecordArrivalsAsync"/>) : en 1G et en 2G, la sauvegarde d'arrivée
+    /// prendrait sinon sa place à son enregistrement. Dans la transaction de l'appelant.
+    /// </summary>
+    public static async Task RecordFromNewerAsync(ApplicationDbContext db, IEnumerable<(PKM Source, PKM Arrived)> moves, DateTime now)
+    {
+        foreach (var (source, arrived) in moves)
+        {
+            if (source is GBPKM || arrived.Format >= source.Format)
+                continue;
+            var fingerprint = PokemonFingerprint.Of(arrived);
+            var version = source.Version;
+            var name = Names.GameName(version);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO PokemonOrigins (Fingerprint, Version, GameName, RecordedAt) VALUES ({fingerprint}, {(int)version}, {name}, {now})
+                ON CONFLICT (Fingerprint) DO NOTHING
+                """);
+        }
+    }
+
+    /// <summary>
     /// Origines connues des Pokémon de la 1re et de la 2e génération de ce compte (stockage interne et sauvegardes
     /// stockées) : pour les transferts de « Transfert » vers la 7e génération et suivantes.
     /// </summary>
@@ -124,7 +146,7 @@ public static class PokemonOrigins
     {
         var rows = await (
                 from p in db.BankPokemon.AsNoTracking()
-                where p.OwnerId == ownerId && p.Fingerprint!.StartsWith(GameBoyPrefix)
+                where p.OwnerId == ownerId && p.Fingerprint!.StartsWith(PokemonFingerprint.GameBoyPrefix)
                 join o in db.PokemonOrigins.AsNoTracking() on p.Fingerprint equals o.Fingerprint
                 select new { o.Fingerprint, o.Version })
             .Distinct()
@@ -144,7 +166,10 @@ public static class PokemonOrigins
         return pk is PK8 && LocationsHOME.IsLocationSWSH(pk.MetLocation) ? LocationsHOME.GetVersionSWSHOriginal(pk.MetLocation) : pk.Version;
     }
 
-    /// <summary>Origines connues des Pokémon d'une sauvegarde stockée de la 1re ou de la 2e génération, par empreinte.</summary>
+    /// <summary>
+    /// Origines connues des Pokémon d'une sauvegarde stockée, par empreinte : ceux de la 1re et de la 2e génération, et ceux
+    /// que le site a fait descendre (<see cref="RecordFromNewerAsync"/>).
+    /// </summary>
     public static Task<Dictionary<string, GameVersion>> OfSaveAsync(ApplicationDbContext db, int saveId) =>
         db.PokemonOrigins.AsNoTracking()
             .Where(o => db.BankPokemon.Any(p => p.StoredSaveId == saveId && p.Fingerprint == o.Fingerprint))
@@ -158,9 +183,6 @@ public static class PokemonOrigins
             .Select(o => (int?)o.Version).FirstOrDefaultAsync();
         return version is { } known ? (GameVersion)known : GameVersion.Any;
     }
-
-    /// <summary>Début de l'empreinte d'un Pokémon de la 1re ou de la 2e génération (<see cref="PokemonFingerprint.Of"/>).</summary>
-    private const string GameBoyPrefix = "g12:";
 
     /// <summary>
     /// Retient le jeu des Pokémon des sauvegardes de la 1re et de la 2e génération stockées avant cette mémoire ; appelé au
@@ -182,10 +204,27 @@ public static class PokemonOrigins
 /// <summary>Le vrai jeu d'origine d'un Pokémon, retenu par le site, pour sa fiche (<see cref="PokemonOrigins"/>).</summary>
 public sealed class PokemonOriginService(IDbContextFactory<ApplicationDbContext> dbFactory)
 {
+    /// <summary>Noms français des natures.</summary>
+    private static readonly PokemonInfo Names = new();
+
     /// <summary>Nom du jeu d'origine retenu pour cette empreinte, ou null si le site ne le connaît pas.</summary>
     public async Task<string?> GameNameAsync(string fingerprint)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         return await db.PokemonOrigins.AsNoTracking().Where(o => o.Fingerprint == fingerprint).Select(o => o.GameName).FirstOrDefaultAsync();
+    }
+
+    /// <summary>
+    /// Nature (nom français) à montrer pour un Pokémon de la 1G ou de la 2G descendu d'une génération plus récente, d'après son
+    /// souvenir de la 3G (<see cref="Gen3Memories.NatureOf"/>) ; null s'il n'en a pas. La fiche la montre à la place de celle
+    /// tirée de l'expérience (bug signalé le 2026-12-18) ; son talent ne s'y voit pas (2026-12-19).
+    /// </summary>
+    public async Task<string?> Gen3NatureAsync(string fingerprint)
+    {
+        if (!fingerprint.StartsWith(PokemonFingerprint.GameBoyPrefix, StringComparison.Ordinal))
+            return null;
+        await using var db = await dbFactory.CreateDbContextAsync();
+        return await db.Gen3Memories.AsNoTracking().FirstOrDefaultAsync(m => m.Fingerprint == fingerprint) is { } memory
+            ? Names.NatureName(Gen3Memories.NatureOf(memory)) : null;
     }
 }

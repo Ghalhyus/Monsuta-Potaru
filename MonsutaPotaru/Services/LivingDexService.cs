@@ -1925,9 +1925,9 @@ public sealed class LivingDexService(
         LivingDexGameInfo game, bool forVisitor)
     {
         var shiny = game.Shiny;
-        // Un Pokémon de 1re génération ne dit pas s'il vient de la 2e (Time Capsule) : l'origine retenue par le site. Au-delà,
-        // un Pokémon des jeux Game Boy n'est jamais trop récent.
-        var origins = game.Generation == 1 ? await PokemonOrigins.OfSaveAsync(db, saveId) : [];
+        // Un Pokémon descendu d'une génération plus récente (Time Capsule, « Transfert » de la 5G à la 1G) ne dit pas d'où il
+        // vient, ou note un jeu de sa nouvelle génération : l'origine retenue par le site passe avant ses octets.
+        var origins = await PokemonOrigins.OfSaveAsync(db, saveId);
         var rows = await db.BankPokemon.AsNoTracking()
             .Where(p => p.StoredSaveId == saveId && !p.IsEgg && (!shiny || p.IsShiny) && (!forVisitor || !p.NameHidden))
             .OrderBy(p => p.Position)

@@ -186,7 +186,7 @@ public sealed class StoredSaveService(
         save.DownloadedSinceModification = modification is not null; // c'est la version rendue par le serveur
         ClearIfMoreAdvanced(db, modification, identity.PlayTimeSeconds, save);
         db.StoredSaves.Add(save);
-        AddPokemon(db, save, pokemon, ownerId, now);
+        await AddPokemonAsync(db, save, pokemon, ownerId, now);
         await PokemonOrigins.RecordSaveAsync(db, sav, fileName, pokemon.Select(p => p.Pokemon), now);
 
         try
@@ -264,7 +264,7 @@ public sealed class StoredSaveService(
         if (acceptedByAdmin)
             save.ScreeningExempt = true;
         ClearIfMoreAdvanced(db, modification, identity.PlayTimeSeconds, save);
-        AddPokemon(db, save, pokemon, ownerId, now);
+        await AddPokemonAsync(db, save, pokemon, ownerId, now);
         await PokemonOrigins.RecordSaveAsync(db, sav, fileName, pokemon.Select(p => p.Pokemon), now);
         try
         {
@@ -682,18 +682,24 @@ public sealed class StoredSaveService(
         save.Version++;
     }
 
-    private void AddPokemon(ApplicationDbContext db, StoredSave save, IEnumerable<(PKM Pokemon, string Location)> pokemon, string ownerId, DateTime now)
+    /// <summary>
+    /// Les Pokémon de la sauvegarde entrent dans la collection, avec la nature et le talent de leur souvenir de la 3G s'ils
+    /// en ont un (<see cref="Gen3Memories.ApplyNaturesAsync"/>).
+    /// </summary>
+    private async Task AddPokemonAsync(ApplicationDbContext db, StoredSave save, IEnumerable<(PKM Pokemon, string Location)> pokemon, string ownerId, DateTime now)
     {
-        int position = 0;
+        List<BankPokemon> entries = [];
         foreach (var (pk, location) in pokemon)
         {
             var entry = BankService.CreateEntry(info, pk, ownerId, now);
             entry.StoredSave = save;
             entry.Location = location;
-            entry.Position = position++;
-            db.BankPokemon.Add(entry);
+            entry.Position = entries.Count;
+            entries.Add(entry);
         }
-        save.PokemonCount = position;
+        await Gen3Memories.ApplyNaturesAsync(db, entries);
+        db.BankPokemon.AddRange(entries);
+        save.PokemonCount = entries.Count;
     }
 
     /// <summary>
@@ -713,7 +719,7 @@ public sealed class StoredSaveService(
         save.Version++;
         var pokemon = ReadAllPokemon(sav).ToList();
         await RecordSitePokemonAsync(db, pokemon.Select(p => PokemonFingerprint.Of(p.Pokemon)).Except(before), now);
-        AddPokemon(db, save, pokemon, save.OwnerId, now);
+        await AddPokemonAsync(db, save, pokemon, save.OwnerId, now);
         await PokemonOrigins.RecordSaveAsync(db, sav, save.FileName, pokemon.Select(p => p.Pokemon), now);
         await MarkModifiedAsync(db, save, sav.Money, SaveModification.Hash(data), describe, now);
     }

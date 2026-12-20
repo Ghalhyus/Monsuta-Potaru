@@ -77,10 +77,13 @@ public sealed class Gen4TransferTests
     [InlineData("HeartGold")]
     [InlineData("SoulSilver")]
     [InlineData("Platine")]
-    public void TargetVersions_FromGen4_AreFourthToEighthGenerationGamesAndScarletViolet(string game)
+    public void TargetVersions_FromGen4_AreFirstToEighthGenerationGamesAndScarletViolet(string game)
     {
         GameVersion[] expected =
         [
+            GameVersion.RD, GameVersion.GN, GameVersion.BU, GameVersion.YW, GameVersion.RB, // 4G → 1G (2026-12-19)
+            GameVersion.GD, GameVersion.SI, GameVersion.C, GameVersion.GS, // 4G → 2G (2026-12-19)
+            GameVersion.R, GameVersion.S, GameVersion.E, GameVersion.FR, GameVersion.LG, GameVersion.RS, GameVersion.FRLG, // 4G → 3G (2026-12-19)
             GameVersion.D, GameVersion.P, GameVersion.Pt, GameVersion.HG, GameVersion.SS, GameVersion.DP, GameVersion.HGSS,
             GameVersion.B, GameVersion.W, GameVersion.B2, GameVersion.W2,
             GameVersion.X, GameVersion.Y, GameVersion.OR, GameVersion.AS,
@@ -90,7 +93,7 @@ public sealed class Gen4TransferTests
 
         Assert.Equal(expected.Order(), GenerationTransfer.TargetVersions(Game(game)).Order());
         Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Black()));
-        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Black(), Game(game))); // pas encore de retour : « sans retour »
+        Assert.True(GenerationTransfer.CanTransfer(SwitchSaves.Black(), Game(game))); // 5G → 4G existe (2026-12-19)
         Assert.False(GenerationTransfer.ArrivesIllegal(Game(game), SwitchSaves.Black2()));
         Assert.True(GenerationTransfer.CanTransfer(Game(game), SwitchSaves.Y()));
         Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Y(), Game(game)));

@@ -345,6 +345,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             db.GtsPokemon.Remove(row);
             var entry = BankService.CreateEntry(info, pk, userId, now);
             entry.StorageGroupId = groupId;
+            await Gen3Memories.ApplyNaturesAsync(db, [entry]); // nature qu'un Pokémon venu de la 3G retrouvera
             db.BankPokemon.Add(entry);
             if (!await TrySaveAsync(db))
                 return new(false, "Ce Pokémon n'est plus dans ta boîte de réception.");
@@ -355,8 +356,11 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == userId);
         if (save is null || !StoredSaveService.TryRead(save.Data, save.FileName, out var sav))
             return new(false, "Cette sauvegarde n'existe plus.");
-        // Vrai jeu d'un Pokémon de la 1re ou de la 2e génération, noté dès la 7e (PokemonOrigins).
-        if (SaveSession.PrepareFor(sav, pk.Clone(), out var error, await PokemonOrigins.OfAsync(db, pk)) is not { } converted)
+        // Vrai jeu d'un Pokémon de la 1re ou de la 2e génération, noté dès la 7e (PokemonOrigins), et souvenir de la 2G
+        // d'un Pokémon de la 1re, rendu en la quittant (Gen2Memories).
+        var gen3 = await Gen3Memories.OfAsync(db, pk);
+        var past = new PokemonPast(await PokemonOrigins.OfAsync(db, pk), await Gen2Memories.OfAsync(db, pk), gen3, await TransferMemories.OfAsync(db, pk, gen3, sav));
+        if (SaveSession.PrepareFor(sav, pk.Clone(), past, out var error) is not { } converted)
             return new(false, $"{name} ne peut pas aller dans « {Label(save)} » : {error}");
         if (FreeBoxSlot(sav) is not { } slot)
             return new(false, $"Les boîtes de « {Label(save)} » sont pleines.");
@@ -368,6 +372,11 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         {
             await storedSaves.ApplyServerVersionAsync(db, save, sav, data, m => m.GtsChanged = true, now);
             await PokemonOrigins.RecordArrivalsAsync(db, [(PokemonFingerprint.Of(pk), converted)], now);
+            await PokemonOrigins.RecordFromNewerAsync(db, [(pk, converted)], now);
+            await Gen2Memories.RecordAsync(db, [(pk, converted)], now);
+            await TransferMemories.RecordAsync(db, [(pk, converted)], now); // avant Gen3Memories, dont il lit les souvenirs
+            await Gen3Memories.RecordAsync(db, [(pk, converted)], now);
+            await RibbonService.FollowAsync(db, userId, [(pk, converted)]);
             db.GtsPokemon.Remove(row);
             if (!await TrySaveAsync(db))
                 return new(false, "Cette sauvegarde ou ce Pokémon vient de changer ailleurs (autre onglet ?) : recommence.");
@@ -852,7 +861,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             return (null, giveProblem);
 
         // Stockage interne : le Pokémon reçu y reste à son format.
-        var received = stored is null ? offered.Clone() : TradeService.ConvertFor(offered, stored.Sav)!;
+        var received = stored is null ? offered.Clone() : TradeService.ConvertFor(offered, stored.Sav, await Gen2Memories.OfAsync(db, offered), await Gen3Memories.OfAsync(db, offered))!;
         var given = pk.Clone();
         var receivedName = FullName(received);
         var givenName = FullName(given);
@@ -915,7 +924,10 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             if (taken == 0)
                 return new(false, Gone);
             if (p.Save is { } stored)
+            {
                 await storedSaves.ApplyServerVersionAsync(db, stored, p.Sav!, data!, m => m.PokemonTraded = true, now);
+                await Gen2Memories.RecordAsync(db, [(ToPkm(p.Offer)!, p.Received)], now); // souvenir de la 2G (Time Capsule)
+            }
             else
             {
                 if (await db.BankPokemon.Where(b => b.Id == bankId && b.OwnerId == userId && b.StoredSaveId == null).ExecuteDeleteAsync() == 0)
@@ -923,6 +935,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
                 // Le Pokémon reçu prend la place du donné : dans son groupe du stockage interne.
                 var received = BankService.CreateEntry(info, p.Received, userId, now);
                 received.StorageGroupId = p.Entry.StorageGroupId;
+                await Gen3Memories.ApplyNaturesAsync(db, [received]);
                 db.BankPokemon.Add(received);
             }
 

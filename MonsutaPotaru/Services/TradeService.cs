@@ -260,17 +260,34 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         var candidates = new List<TradeCandidate>();
         foreach (var (slot, pk) in Pokemon(from))
         {
-            if (ConvertFor(pk, to) is null)
-                continue;
             var view = info.Describe(pk);
             if (betweenPlayers && view.NameProblem is not null)
+                continue;
+            // Vers la 1G, un Pokémon qui tient un objet est montré grisé : il passerait sans son objet.
+            var itemProblem = HeldItemProblem(pk, to, view.HeldItem);
+            if (ConvertFor(itemProblem is null ? pk : WithoutHeldItem(pk), to) is null)
                 continue;
             var location = slot.InParty ? $"Équipe {slot.Slot + 1}" : $"Boîte {slot.Box + 1}, case {slot.Slot + 1}";
             candidates.Add(new TradeCandidate(slot, FingerprintOf(pk), pk.Species, view.Nickname,
                 pk.IsEgg ? "" : view.SpeciesName, pk.IsEgg ? 0 : pk.CurrentLevel, pk.IsEgg, pk.IsShiny && !pk.IsEgg,
-                PokemonSprites.Url(pk), location, PokemonFilterTraits.Of(pk, view), problem(slot, pk)));
+                PokemonSprites.Url(pk), location, PokemonFilterTraits.Of(pk, view), itemProblem ?? problem(slot, pk)));
         }
         return candidates;
+    }
+
+    /// <summary>
+    /// Pourquoi un Pokémon de la 2G ne peut pas aller en 1G par le Time Capsule : il tient un objet (<paramref name="itemName"/>),
+    /// que la 1G ne connaît pas et qu'un échange ne peut pas rendre au sac (choix de l'utilisateur, 2026-12-18) ; null sinon.
+    /// </summary>
+    internal static string? HeldItemProblem(PKM pk, SaveFile to, string itemName) =>
+        pk is PK2 { HeldItem: not 0 } && to is SAV1 ? $"Retire d'abord son objet ({itemName}) : la 1re génération n'en tient pas." : null;
+
+    /// <summary>Une copie du Pokémon, sans objet tenu.</summary>
+    private static PKM WithoutHeldItem(PKM pk)
+    {
+        var copy = pk.Clone();
+        copy.HeldItem = 0;
+        return copy;
     }
 
     /// <summary>
@@ -311,14 +328,18 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     /// Le Pokémon au format de l'autre sauvegarde, s'il peut y aller ; null sinon. Time Capsule : vers la 1re génération,
     /// seulement les espèces et les attaques qu'elle connaît, et pas d'œuf. Entre jeux du même format, une attaque que
     /// l'autre jeu n'a pas est oubliée (choix de l'utilisateur, 2026-12-08 : Lame Pangéenne d'un Groudon de Rubis Oméga vers Y).
+    /// Time Capsule de la 2G vers la 1G, mêmes règles que « Transfert » (choix de l'utilisateur, 2026-12-18) : attaques de la
+    /// 2G oubliées, un Pokémon qui tient un objet refusé (un échange ne peut pas le rendre au sac : <see cref="HeldItemProblem"/>).
+    /// <paramref name="memory"/> : le souvenir de la 2G d'un Pokémon de la 1G (<see cref="Gen2Memories"/>), rendu à l'arrivée en 2G ;
+    /// <paramref name="gen3"/> : son souvenir de la 3G (<see cref="Gen3Memories"/>), dont il reprend en 2G le bonheur et le Pokérus.
     /// </summary>
-    internal static PKM? ConvertFor(PKM pk, SaveFile to)
+    internal static PKM? ConvertFor(PKM pk, SaveFile to, Gen2Memory? memory = null, Gen3Memory? gen3 = null)
     {
         if (pk.IsEgg && to.Generation == 1)
             return null;
         var converted = pk.GetType() == to.PKMType
             ? GenerationTransfer.WithoutAbsentMoves(pk.Clone(), to)
-            : GenerationTransfer.Convert(pk, to, out _);
+            : GenerationTransfer.Convert(pk, to, out _, new PokemonPast(Gen2: memory, Gen3: gen3));
         // Comme Pokémon Bank ou HOME (traceur, objet tenu remis) ; refusé si l'objet tenu n'existe pas dans l'autre jeu.
         if (converted is not null && GenerationTransfer.IsSupportedTransfer(pk, to) && !GenerationTransfer.Complete(pk, converted, to))
             return null;
@@ -439,8 +460,9 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         if (!LeavesAPokemon(savA, first.Gives.Slot, pkB.IsEgg) || !LeavesAPokemon(savB, second.Gives.Slot, pkA.IsEgg))
             return (null, TradeOutcome.Failed("Une équipe garderait seulement des œufs : choisis un autre Pokémon."));
 
-        var toB = ConvertFor(pkA, savB);
-        var toA = ConvertFor(pkB, savA);
+        // Souvenir de la 2G d'un Pokémon de la 1G, rendu s'il part en 2G (Time Capsule).
+        var toB = ConvertFor(pkA, savB, await Gen2Memories.OfAsync(db, pkA), await Gen3Memories.OfAsync(db, pkA));
+        var toA = ConvertFor(pkB, savA, await Gen2Memories.OfAsync(db, pkB), await Gen3Memories.OfAsync(db, pkB));
         if (toA is null || toB is null)
             return (null, TradeOutcome.Failed("Un des deux Pokémon ne peut plus aller dans l'autre jeu : choisis-en un autre."));
         var receivedByA = ReceivedName(toA); // avant l'évolution : « tu as reçu Kadabra, qui a évolué en Alakazam »
@@ -473,6 +495,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         {
             await storedSaves.ApplyServerVersionAsync(db, p.SaveA, p.SavA, dataA, m => m.PokemonTraded = true, now);
             await storedSaves.ApplyServerVersionAsync(db, p.SaveB, p.SavB, dataB, m => m.PokemonTraded = true, now);
+            await Gen2Memories.RecordAsync(db, [(p.PkA, p.ToB), (p.PkB, p.ToA)], now); // souvenir de la 2G (Time Capsule)
             if (record is not null)
             {
                 record.At = now;

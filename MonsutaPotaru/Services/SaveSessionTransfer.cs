@@ -1,4 +1,5 @@
 using PKHeX.Core;
+using MonsutaPotaru.Data;
 
 namespace MonsutaPotaru.Services;
 
@@ -6,9 +7,15 @@ namespace MonsutaPotaru.Services;
 /// Pokémon transféré de la sauvegarde ouverte vers la sauvegarde cible, en attente de validation : <see cref="Original"/>
 /// tel qu'il était dans sa case (<see cref="FromBox"/>, <see cref="FromSlot"/>), déjà converti dans la case cible
 /// (<see cref="Box"/>, <see cref="Slot"/>). <see cref="ReturnedItem"/> : objet tenu inconnu du jeu cible, rendu au sac de la
-/// sauvegarde ouverte (0 : aucun).
+/// sauvegarde ouverte (0 : aucun). <see cref="Restored"/> : le souvenir de la 2G qu'un Pokémon de la 1G retrouve en la
+/// quittant (<see cref="Gen2Memories"/> ; null : aucun). <see cref="Restored3"/> : le souvenir de la 3G qu'un Pokémon de la 1G
+/// ou de la 2G retrouve en allant en 3G et après (<see cref="Gen3Memories"/> ; null : aucun). <see cref="Kept"/> : celui de la
+/// 4G ou de la 5G qu'il redevient en y remontant, ou de la 3G ou de la 4G dont il reprend le lieu de capture en y redescendant
+/// (<see cref="TransferMemories"/> ; null : aucun). <see cref="Home"/> : pour un Pokémon de la Game Boy venu d'un jeu plus
+/// récent, la génération du jeu où il était avant d'y descendre (3, 4 ou 5 ; 0 : né sur Game Boy).
 /// </summary>
-public sealed record PendingTransfer(PKM Original, int FromBox, int FromSlot, int Box, int Slot, int ReturnedItem);
+public sealed record PendingTransfer(PKM Original, int FromBox, int FromSlot, int Box, int Slot, int ReturnedItem, Gen2Memory? Restored = null,
+    Gen3Memory? Restored3 = null, TransferMemory? Kept = null, int Home = 0);
 
 /// <summary>
 /// Sauvegarde stockée choisie comme cible d'un transfert entre générations dans « Transfert » (à la place du stockage
@@ -101,7 +108,7 @@ public sealed class TransferTarget
 }
 
 /// <summary>
-/// Transfert entre générations dans « Transfert » : la colonne du milieu peut être une autre sauvegarde stockée
+/// Transfert entre générations dans « Transfert » : la colonne de droite peut être une autre sauvegarde stockée
 /// (<see cref="Target"/>) au lieu du stockage interne ; un Pokémon y passe directement, converti comme par Pokémon HOME
 /// (<see cref="GenerationTransfer"/>). Son objet tenu le suit si le jeu cible le connaît, sinon il retourne dans le sac de la
 /// sauvegarde ouverte. Les deux sauvegardes sont réécrites ensemble à la validation (<see cref="BankService.CommitAsync"/>).
@@ -196,9 +203,34 @@ public sealed partial class SaveSession
         }
 
         target.Put(converted, targetBox, targetSlot);
-        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned));
+        var restored = target.Save.Generation > 1 ? MemoryOf(pk) : null;
+        // En montant depuis la 1G ou la 2G : vers la 3G et après, il redevient le Pokémon de la 3G ; en 2G, il y reprend son bonheur.
+        var restored3 = target.Save.Generation > Save.Generation ? Gen3MemoryOf(pk) : null;
+        target.Transfers.Add(new PendingTransfer(pk.Clone(), box, slot, targetBox, targetSlot, returned, restored, restored3, KeptMemory(pk, target.Save), Home(restored3)));
         Clear(box, slot);
         return true;
+    }
+
+    /// <summary>
+    /// Le souvenir qui compte à l'arrivée (<see cref="PendingTransfer.Kept"/>) : en montant, celui du Pokémon qu'il redevient ;
+    /// en descendant, celui de la génération d'arrivée, dont il reprend le lieu de capture (pas celui d'une étape d'avant).
+    /// </summary>
+    private TransferMemory? KeptMemory(PKM pk, SaveFile to) =>
+        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format || m.Generation <= Math.Max((int)to.Generation, 3));
+
+    /// <summary>
+    /// Génération du jeu d'où est descendu un Pokémon de la Game Boy, d'après son souvenir de la 3G (<paramref name="gen3"/>) :
+    /// la 3G, sauf s'il n'a fait qu'y passer (<see cref="Gen3Memories.NeverInGen3"/>) : la 4G, ou la 5G s'il n'a fait que
+    /// passer par la 4G aussi ; 0 sans souvenir.
+    /// </summary>
+    private int Home(Gen3Memory? gen3)
+    {
+        if (gen3 is null)
+            return 0;
+        if (!Gen3Memories.NeverInGen3(gen3))
+            return 3;
+        var key = (PokemonFingerprint.Of(new PK3(gen3.Data.ToArray())), 4);
+        return KeptMemories.TryGetValue(key, out var gen4) && TransferMemories.NeverInGen4(gen4) ? 5 : 4;
     }
 
     /// <summary>Remet un Pokémon transféré dans sa case (ou la première libre), et son objet sur lui. False s'il n'y a plus de place.</summary>
@@ -242,7 +274,7 @@ public sealed partial class SaveSession
             returnedItem = SaveBag.HeldItem(pk);
             moving.HeldItem = 0;
         }
-        if (PrepareFor(Target.Save, moving, transfer: true, TransferOrigin(pk), out error) is not { } converted)
+        if (PrepareFor(Target.Save, moving, transfer: true, PastOf(pk, Target.Save, TransferOrigin(pk)), out error) is not { } converted)
             return null;
         if (returnedItem != 0 && BagProblem(returnedItem) is { } full)
         {
