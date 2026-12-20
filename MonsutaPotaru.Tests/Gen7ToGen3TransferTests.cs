@@ -62,7 +62,6 @@ public sealed class Gen7ToGen3TransferTests
                 Assert.True(GenerationTransfer.CanTransfer(target, source)); // le retour existe
             }
             Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni XD, ni Colosseum
-            Assert.False(GenerationTransfer.CanTransfer(source, SwitchSaves.Old("argent.sav"))); // la 2G : à son tour
         }
     }
 

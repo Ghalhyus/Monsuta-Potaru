@@ -96,8 +96,8 @@
     /// <summary>Pourquoi aucun vrai jeu ne fait ce transfert (voir <see cref="GenerationTransfer.ArrivesIllegal"/>).</summary>
     private string IllegalReason() => Target.Save switch
     {
-        { Generation: <= 2 } => $"les jeux {SourceConsole()} n'échangent pas avec ceux de la Game Boy",
         { Generation: <= 6 } when Source is SAV7b => $"{SourceGameName} n'envoie ses Pokémon que vers Pokémon HOME, pas vers la {TargetConsole()}",
+        { Generation: <= 2 } => $"les jeux {SourceConsole()} n'échangent pas avec ceux de la Game Boy",
         { Generation: 3 } when Source.Generation == 4 => "les jeux Nintendo DS reçoivent les Pokémon de la Game Boy Advance, mais n'y en renvoient pas",
         { Generation: 3 } when Source.Generation >= 5 => $"les jeux Nintendo {(Source.Generation == 5 ? "DS" : "3DS")} ne renvoient pas de Pokémon vers la Game Boy Advance",
         { Generation: 4 } when Source.Generation == 5 => "les jeux de la 5e génération reçoivent les Pokémon de la 4e, mais n'y en renvoient pas",
@@ -110,7 +110,7 @@
         _ => $"les jeux Game Boy n'échangent pas avec ceux de la {TargetConsole()}",
     };
 
-    /// <summary>La console des jeux de départ d'un transfert vers la 2G ou la 1G (3e à 6e génération).</summary>
+    /// <summary>La console des jeux de départ d'un transfert vers la 2G ou la 1G (3e à 7e génération, sans Let's Go).</summary>
     private string SourceConsole() => Source.Generation switch
     {
         3 => "Game Boy Advance",
@@ -118,9 +118,10 @@
         _ => "Nintendo 3DS",
     };
 
-    /// <summary>La console des jeux d'arrivée d'un transfert depuis la 1G, la 2G ou Let's Go (3e à 6e génération).</summary>
+    /// <summary>La console des jeux d'arrivée d'un transfert depuis la 1G, la 2G ou Let's Go (1re à 6e génération).</summary>
     private string TargetConsole() => Target.Save.Generation switch
     {
+        <= 2 => "Game Boy",
         3 => "Game Boy Advance",
         4 or 5 => "Nintendo DS",
         _ => "Nintendo 3DS",
@@ -176,8 +177,8 @@
     /// <summary>De la 2G vers la 1G : le site garde ce que la 1G perd (<see cref="Gen2Memories"/>).</summary>
     private bool ToGen1 => Source.Generation == 2 && Target.Save.Generation == 1;
 
-    /// <summary>De la 3G à la 6G vers la 2G ou la 1G : le site garde ce que la Game Boy perd (<see cref="Gen3Memories"/>).</summary>
-    private bool ToGameBoy => Source.Generation is >= 3 and <= 6 && Target.Save.Generation <= 2;
+    /// <summary>De la 3G à la 7G vers la 2G ou la 1G : le site garde ce que la Game Boy perd (<see cref="Gen3Memories"/>).</summary>
+    private bool ToGameBoy => Source.Generation is >= 3 and <= 7 && Target.Save.Generation <= 2;
 
     /// <summary>
     /// Ce que le Pokémon reçoit à l'arrivée (<paramref name="notes"/>, une ligne chacune) ; sans rien à dire, « Arrive tel
@@ -230,7 +231,7 @@
     /// </summary>
     private string? Climbed(PendingTransfer transfer, PKM? arrived) => transfer switch
     {
-        { Restored3: { } gen3 } when Target.Save.Generation == 2 => $"Retrouve ce qu'il avait en {transfer.Home}G : {Gen3Memories.DescribeInGen2(gen3)}.",
+        { Restored3: { } gen3 } when Target.Save.Generation == 2 => $"Retrouve ce qu'il avait {HomeName(transfer.Home)} : {Gen3Memories.DescribeInGen2(gen3)}.",
         _ when arrived is null => null,
         { Kept: { } memory } when Target.Save.Generation == memory.Generation && TransferMemories.NeverIn(memory) =>
             $"Aura en {memory.Generation}G la {NatureAndAbility(arrived)} ; le site garde le reste jusqu'à son retour {HomeName(transfer.Home)}.",
@@ -384,13 +385,8 @@
             kept.Add("vrais IV et entraînement ultime");
             yield return $"Aura de vrais IV à 31 en {arrived.Format}G pour ses stats d'entraînement ultime ({stats}).";
         }
-        if (original is PB7 letsGo && letsGo.AwakeningSum() > 0)
-        {
-            kept.Add("bonbons");
-            yield return arrived.EVTotal == 0
-                ? $"Arrivera avec 0 EV : la {arrived.Format}G ne connaît pas ses bonbons."
-                : "Retrouvera ses EV de la 6G : elle ne connaît pas ses bonbons.";
-        }
+        foreach (var change in Candies(original, arrived, kept))
+            yield return change;
         if (arrived is not PK6 && original is PK7)
             kept.Add($"rubans et souvenirs que la {arrived.Format}G ne connaît pas");
         else if (original is PK7 { RibbonChampionAlola: true } or PK7 { RibbonBattleRoyale: true } or PK7 { RibbonBattleTreeGreat: true } or PK7 { RibbonBattleTreeMaster: true })
@@ -399,11 +395,41 @@
             yield return $"Gardés par le site, rendus s'il revient {(original is PB7 ? "dans Let's Go" : "en 7G")} : {string.Join(", ", kept)}.";
     }
 
-    /// <summary>« Attaque, Vitesse » : les stats de l'entraînement ultime ; vide sans entraînement.</summary>
-    private static string TrainedStats(IHyperTrain trained) => string.Join(", ", new[]
+    /// <summary>Les bonbons de Let's Go, qu'aucune autre génération ne connaît, ajoutés à ce que le site garde (<paramref name="kept"/>).</summary>
+    private static IEnumerable<string> Candies(PKM original, PKM arrived, List<string> kept)
     {
-        (trained.HT_HP, "PV"), (trained.HT_ATK, "Attaque"), (trained.HT_DEF, "Défense"),
-        (trained.HT_SPA, "Attaque Spéciale"), (trained.HT_SPD, "Défense Spéciale"), (trained.HT_SPE, "Vitesse"),
+        if (original is not PB7 letsGo || letsGo.AwakeningSum() == 0)
+            yield break;
+        kept.Add("bonbons");
+        yield return arrived.EVTotal == 0
+            ? $"Arrivera avec 0 EV : la {arrived.Format}G ne connaît pas ses bonbons."
+            : "Retrouvera ses EV de la 6G : elle ne connaît pas ses bonbons.";
+    }
+
+    /// <summary>
+    /// De la 7G vers la 2G ou la 1G : l'entraînement ultime et les bonbons, ajoutés à ce que le site garde (<paramref name="kept"/>).
+    /// Les PV et la Défense Spéciale n'y ont pas de DV à eux : rien à en dire.
+    /// </summary>
+    private static IEnumerable<string> TrainingInGameBoy(PKM original, PKM arrived, List<string> kept)
+    {
+        if (original is IHyperTrain { HyperTrainFlags: not 0 } trained)
+        {
+            kept.Add("entraînement ultime");
+            if (TrainedStats(trained, gameBoy: true) is { Length: > 0 } stats)
+                yield return $"Son entraînement ultime ({stats}) comptera comme de vrais IV à 31 en {arrived.Format}G.";
+        }
+        foreach (var change in Candies(original, arrived, kept))
+            yield return change;
+    }
+
+    /// <summary>
+    /// « Attaque, Vitesse » : les stats de l'entraînement ultime ; vide sans entraînement. Sur Game Boy (<paramref name="gameBoy"/>),
+    /// seulement celles dont les DV sont tirés : le Spécial vient de l'Attaque Spéciale.
+    /// </summary>
+    private static string TrainedStats(IHyperTrain trained, bool gameBoy = false) => string.Join(", ", new[]
+    {
+        (trained.HT_HP && !gameBoy, "PV"), (trained.HT_ATK, "Attaque"), (trained.HT_DEF, "Défense"),
+        (trained.HT_SPA, "Attaque Spéciale"), (trained.HT_SPD && !gameBoy, "Défense Spéciale"), (trained.HT_SPE, "Vitesse"),
     }.Where(s => s.Item1).Select(s => s.Item2));
 
     /// <summary>Un Pikachu Cosplay qui descend dans une génération plus ancienne.</summary>
@@ -435,15 +461,15 @@
     }
 
     /// <summary>
-    /// De la 3G à la 6G vers la 2G ou la 1G : les noms coupés et le costume d'un Pokémon de la 6G, ce que le site garde, et ce que la 2G change de son apparence (sexe ou lettre de
+    /// De la 3G à la 7G vers la 2G ou la 1G : les noms coupés d'un Pokémon de la 6G ou de la 7G, le costume, l'entraînement de la 7G, ce que le site garde, et ce que la 2G change de son apparence (sexe ou lettre de
     /// Zarbi, que les DV ne permettent pas de garder avec le chromatique ; la 1G n'a ni l'un ni l'autre).
     /// </summary>
     private IEnumerable<string> ToGameBoyNotes(PKM original, PKM? arrived)
     {
         List<string> kept = [NatureAndAbility(original)];
-        if (original is PK6 gen6 && arrived is not null)
+        if (original.Format >= 6 && arrived is not null)
         {
-            foreach (var change in CutNames(gen6, arrived, kept))
+            foreach (var change in CutNames(original, arrived, kept).Concat(TrainingInGameBoy(original, arrived, kept)))
                 yield return change;
         }
         if (Gen6Transfer.IsCosplayPikachu(original))
@@ -451,7 +477,7 @@
             kept.Add("costume");
             yield return CosplayLeaves;
         }
-        yield return $"Gardés par le site, rendus s'il revient en {GenerationTransfer.GenerationLabel(Source)} : {string.Join(", ", kept)}, IV, EV, Ball, rubans et lieu de capture.";
+        yield return $"Gardés par le site, rendus s'il revient {HomeName(TransferMemories.GenerationOf(original))} : {string.Join(", ", kept)}, IV, EV, Ball, rubans et lieu de capture.";
         if (arrived is not PK2)
             yield break;
         if (arrived.Gender != original.Gender)
