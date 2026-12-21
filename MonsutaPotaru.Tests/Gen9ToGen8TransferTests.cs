@@ -96,7 +96,7 @@ public sealed class Gen9ToGen8TransferTests
             Assert.True(GenerationTransfer.CanTransfer(target, source));
             Assert.False(GenerationTransfer.ArrivesIllegal(source, target)); // le vrai HOME le fait
         }
-        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Scarlet(), SwitchSaves.Black2())); // pas encore plus bas que la 6G
+        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Scarlet(), SwitchSaves.Old("perle.sav"))); // pas encore plus bas que la 5G
     }
 
     // ---------- Conversion ----------

@@ -1396,6 +1396,43 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains("Redevient le Pokémon qu'il était en 9G : nature Modeste, talent Corps Maudit.", dialog);
     }
 
+    [Fact]
+    public async Task FromScarlet_IntoBlack_AnnouncesEveryStep_ThenIntoY_AnnouncesTheRest()
+    {
+        // Écarlate (9G) → Noire (5G), par les règles de la 7G, de la 6G puis de la 5G ; puis Y (6G), où il n'a jamais été, et Écarlate.
+        var scarlet = SwitchSaves.Scarlet("Menzi", 781);
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(94), 0, 0); // Ectoplasma
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(647, 0x22345679, 1), 0, 1); // Keldeo Décidé, ajouté par Noire 2
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(656, 0x32345679), 0, 2); // Grenousse
+        foreach (var (file, save) in new[] { ("ecarlate.sav", scarlet), ("noir.sav", SwitchSaves.Black()), ("y.sav", SwitchSaves.Y()) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "ecarlate.sav", "noir.sav", " · noir.sav (9G → 5G)", 0, 1);
+        Assert.Contains("ne peut pas aller dans l'autre sauvegarde", SaveSlots(cut)[2].GetAttribute("title"));
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo Switch ne renvoient pas de Pokémon vers la Nintendo DS.", dialog);
+        Assert.Contains("Aura pour de bon la nature Timide de sa menthe, que la 5G ne connaît pas.", dialog);
+        Assert.Contains("Aura le talent Lévitation en 5G.", dialog);
+        Assert.Contains("S'appellera « Abcdefghij » en 5G : un surnom y a 10 lettres au plus.", dialog);
+        Assert.Contains("Son dresseur s'appellera « Ghalhyu » en 5G : un nom y a 7 lettres au plus.", dialog);
+        Assert.Contains("Aura de vrais IV à 31 en 5G pour ses stats d'entraînement ultime (Attaque).", dialog);
+        Assert.Contains("rendus s'il revient en 9G : lieu et date de capture, type Téracristal Spectre, nature Modeste et sa menthe, talent Corps Maudit, ", dialog);
+        Assert.Contains("surnom entier, nom entier du dresseur, vrais IV et entraînement ultime, rubans et marques que la 5G ne connaît pas.", dialog);
+        Assert.Contains("Prendra sa forme normale : Noire n'a pas l'autre.", dialog);
+        Assert.Contains(", forme,", dialog); // Keldeo : le site la lui rend, aucun objet ne la donne
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "noir.sav", "y.sav", null, SlotOf("noir.sav", 94)); // où il n'a jamais été
+        Assert.Contains("Aura en 6G la nature Timide, talent Lévitation ; le site garde le reste jusqu'à son retour en 9G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "y.sav", "ecarlate.sav", null, SlotOf("y.sav", 94));
+        Assert.Contains("Redevient le Pokémon qu'il était en 9G : nature Modeste, talent Corps Maudit.", dialog);
+    }
+
     [Theory]
     [InlineData("epee.sav", "Retrouve ce qu'il avait en 8G : facteur Gigamax, niveau Dynamax.", "rendus s'il revient dans Épée")]
     [InlineData("legendes.sav", "Gardés par le site, rendus s'il revient dans Épée / Bouclier : facteur Gigamax, niveau Dynamax.", "Retrouve ce qu'il avait en 8G")]

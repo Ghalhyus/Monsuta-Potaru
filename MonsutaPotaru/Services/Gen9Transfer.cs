@@ -76,10 +76,14 @@ public static class Gen9Transfer
     /// </summary>
     internal static byte HeldForm(PKM pk, byte format)
     {
-        if ((Species)pk.Species is not (Species.Arceus or Species.Giratina or Species.Dialga or Species.Palkia))
+        if (!TakesItsFormFromItem(pk))
             return pk.Form;
         return FormItem.TryGetForm(pk.Species, pk.HeldItem, format, out var form) ? form : (byte)0;
     }
+
+    /// <summary>En 9G, c'est l'objet qu'il tient qui donne sa forme à ce Pokémon : rendu au sac, il la lui redonnera.</summary>
+    public static bool TakesItsFormFromItem(PKM pk) =>
+        (Species)pk.Species is Species.Arceus or Species.Giratina or Species.Dialga or Species.Palkia;
 
     /// <summary>Un talent que l'espèce n'a pas dans ce jeu, ou sous cette forme, devient celui du même emplacement.</summary>
     internal static void KeepAbilitySlot(PKM arrived)
