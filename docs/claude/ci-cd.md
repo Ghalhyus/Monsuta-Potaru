@@ -179,6 +179,7 @@ compilation). Les migrations de la base s'appliquent au démarrage.
 | `deploy/securiser-serveur.sh` | Sur le VPS (lancé par `installer-serveur.sh`, relançable) : fail2ban pour SSH (5 échecs en 10 min : banni 1 h, plus à chaque récidive, une semaine au plus), SSH réservé à l'utilisateur courant (3 essais, 1 min pour s'identifier, sans X11), clé de GitHub bridée (`restrict`) ; adresse bannie par erreur : manuel d'installation, « En cas de problème » |
 | `deploy/sauvegarder.sh` | Sauvegarde du volume de données (lancée chaque nuit par cron, gardée 14 jours) |
 | `deploy/couper-site.sh` | Sur le VPS, en cas de fuite de données : coupe le site et range les traces dans `~/incidents` (`--adresses`, `--rouvrir` ; voir `securite.md`) |
+| `deploy/changer-domaine.sh` | Sur le VPS : change l'adresse du site (`DOMAIN` du `.env`), avec retour à l'ancienne si le HTTPS échoue (voir « Nom de domaine ») |
 | `deploy/renommer-serveur.cmd` (`.ps1`, `.sh`) | Une seule fois : passage du serveur de « PokeBank » à « Monsuta Potaru » (voir « Migrations » du manuel d'installation) |
 | `.github/workflows/ci.yml` | GitHub Actions, CI : tests à chaque push, et analyse SonarCloud (voir plus bas) |
 | `.github/workflows/cd.yml` | GitHub Actions, CD : déploiement par un bouton, après lecture du résultat de la CI (voir plus bas) |
@@ -201,3 +202,18 @@ compilation). Les migrations de la base s'appliquent au démarrage.
   site dans ce qu'ils affichent.
 - Réglages : variables d'environnement (`Bank__InviteCode`, `Bank__AdminPseudo`, `ConnectionStrings__DefaultConnection`,
   `Bank__BackupPath`, `Bank__KeysPath`), jamais de secret dans `appsettings.json`.
+
+## Nom de domaine
+
+- L'adresse n'est écrite nulle part dans le code : `DOMAIN` du `.env` (Caddy, certificats) et `NavigationManager.BaseUri`
+  (liens des mails, « Nouveau mot de passe »). Ne jamais l'écrire en dur. Plusieurs noms : séparés par « , ».
+- **Bascule de ghalhyus.fr vers monsuta-potaru.fr** : préparée le 2026-12-21, **pas encore faite** (l'utilisateur la
+  lancera). DNS déjà en place chez OVH (A de `@` et `www` vers le VPS). Reste, sur le VPS, après une mise en ligne :
+  `bash ~/monsuta-potaru/deploy/changer-domaine.sh monsuta-potaru.fr www.monsuta-potaru.fr`. Une fois faite : corriger
+  cette ligne.
+- `changer-domaine.sh` refuse un nom qui ne pointe pas vers le serveur (un certificat demandé trop tôt échoue, et Let's
+  Encrypt limite les échecs) ou un site coupé ; il attend 3 minutes le HTTPS de chaque nom, sinon remet l'ancienne adresse.
+- **Pas de redirection** depuis l'ancienne adresse (choix de l'utilisateur) : favoris et liens des mails déjà envoyés
+  cassés ; chacun se reconnecte (cookies liés au nom). GitHub et SSH passent par l'IP : rien à changer.
+- 3DS : PokeBank Sync ne suit pas les redirections et garde l'adresse dans `sdmc:/3ds/PokeBankSync/config.ini` (`site=`) ;
+  la changer suffit, le jeton reste valable.

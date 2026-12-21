@@ -300,6 +300,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `outils/parc_carte.py` | Moteur commun des générateurs (forêt, plage, volcan, désert, océan, grotte, montagne, donjon) : jeux de tuiles, calques, formes, bordures automatiques, objets, poches enfermées, écriture des `.tmx` (couleur de fond, calque « Lumières ») et aperçus |
 | `outils/rendu-cobblemon.py` | Rendu des modèles 3D du modpack All the Mons (Piglich, Creepyon, Stari Patrickyu, coupes de Couafarel et motifs de Prismillon de Cobblemon) en PNG pour le living dex All the Mons, depuis une instance installée (Python seul) |
 | `outils/carte-parc.py` | Prépare une carte de Tiled pour le parc : vérifications, types de cases (`habitats`), carte dans `wwwroot/parc/`, planches dans `images/parc/tuiles/` (Python seul ; un `.tmx` est exporté par Tiled en ligne de commande) |
+| `deploy/changer-domaine.sh` | Change l'adresse du site, avec retour en arrière (`docs/claude/ci-cd.md`, « Nom de domaine ») |
 | `deploy/couper-site.sh` | Fuite de données : coupe le site, garde les traces, sort les adresses des joueurs, rouvre (`docs/claude/securite.md`) |
 | `deploy/fond-parc.cmd` (`fond-parc.ps1`) | Envoie les planches du parc dans les images du serveur, par SSH |
 | `deploy/sons-serveur.cmd` (`sons-serveur.ps1`) | Envoie les musiques (`images/sons/*.mp3` : animation d'échange ; libres seulement) dans les images du serveur, par SSH |

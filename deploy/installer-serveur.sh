@@ -28,7 +28,7 @@ sudo usermod -aG docker "$USER" # docker sans sudo, à partir de la prochaine co
 
 echo "== 5/7 Réglages (.env)"
 if [[ ! -f .env ]]; then
-    read -rp "Nom de domaine (ex. monsuta-potaru.mondomaine.fr ; vide = test en HTTP sur l'adresse IP) : " domain
+    read -rp "Nom de domaine (ex. monsuta-potaru.fr ; vide = test en HTTP sur l'adresse IP) : " domain
     read -rp "Pseudo de ton compte, qui sera administrateur (à l'inscription) : " admin
     # Compte Gmail du site (mails « Mot de passe oublié », confirmation des adresses) : vide = aucun mail ne part.
     read -rp "Adresse Gmail du site (vide = pas de mails) : " gmail
