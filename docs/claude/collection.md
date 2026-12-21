@@ -736,7 +736,14 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   rendu dans Épée. `EnterSwitchGameAsync` écrit tous les passages entre jeux de la 8G et de la 9G. Vérifié dans le navigateur : 39 vrais
   Pokémon d'`ultra-soleil.sav` reviennent d'Écarlate identiques, aux attaques oubliées et aux PP près ; les 5 d'`exemple-ecarlate.sav` qui y
   vont, de même, aussi par Épée, et légaux. Tests : `Gen9ToGen7TransferTests`, `TransferPageTests.FromScarlet_IntoUltraSun_…`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen9 → Gen8, Gen8a et Gen8b (`Gen9Transfer`), Gen7 et Gen7b (`Gen8Transfer`) ; Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  9G → 7G commité le 2026-12-21, puis **9G → 6G** (même jour, « go 6g » ; puis 9G → 5G, 4G, 3G, 2G, 1G, même cycle) : mêmes sources,
+  cibles X, Y, Rubis Oméga, Saphir Alpha ; aucun vrai jeu. Rien de nouveau à choisir : **les deux transferts enchaînés**
+  (`GenerationTransfer.DownFromGen8`, qui prend aussi un PK9 : `Gen8Transfer.Stage`, puis `DownFromGen7`), refus des deux (Paldea et Hisui,
+  puis Alola, casquettes et Pokémon chinois). **Souvenirs** 9 et 7 écrits comme s'il s'était arrêté en 7G ; de Y droit vers Épée, il
+  arrive comme par HOME. Confirmation : `FromGen8Notes`. Vérifié dans le navigateur : 34 vrais Pokémon de `y.sav` reviennent d'Écarlate
+  identiques, aux attaques oubliées, aux PP et au plaisir de la Poké Récré près ; les 5 d'`exemple-ecarlate.sav` qui y vont reviennent de
+  Y par Ultra-Soleil, légaux. Tests : `Gen9ToGen6TransferTests`, `TransferPageTests.FromScarlet_IntoY_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen9 → Gen8, Gen8a et Gen8b (`Gen9Transfer`), Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`) ; Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -1145,7 +1152,8 @@ Bouclier, CT tenue rendue au sac ; le site garde le Pokémon de la 9G (type Tér
 remonte, et retient dès la montée celui de la 8G. **Entre jeux de la 8G et de la 9G**, le site garde un souvenir par jeu de la 8G : un
 Pokémon retrouve toujours son niveau Dynamax et son facteur Gigamax en revenant dans Épée / Bouclier, son statut de Baron et ses niveaux
 d'effort dans Légendes Arceus, quels que soient les jeux traversés ; et vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go),
-qu'aucun vrai jeu ne fait (avertissement), aux règles de la 8e vers la 7e, droit en 7G, même pour une espèce qu'aucun jeu de la 8G n'a.
+qu'aucun vrai jeu ne fait (avertissement), aux règles de la 8e vers la 7e, droit en 7G, même pour une espèce qu'aucun jeu de la 8G n'a ; et vers la **6e** (X, Y, Rubis Oméga,
+Saphir Alpha), de même puis comme depuis la 7e.
 Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement

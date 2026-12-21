@@ -1365,6 +1365,37 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Empty(cut.FindAll(".transfer-illegal"));
     }
 
+    [Fact]
+    public async Task FromScarlet_IntoY_AnnouncesBothSteps_ThenIntoUltraSun_AnnouncesTheRest()
+    {
+        // Écarlate (9G) → Y (6G), par les règles de la 7G puis de la 6G ; puis Ultra-Soleil, où il n'a jamais été, et Écarlate.
+        var scarlet = SwitchSaves.Scarlet("Menzi", 781);
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(94), 0, 0); // Ectoplasma
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(26, 0x32345679, 1), 0, 1); // Raichu d'Alola
+        foreach (var (file, save) in new[] { ("ecarlate.sav", scarlet), ("y.sav", SwitchSaves.Y()), ("ultra-soleil.sav", SwitchSaves.UltraSun()) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "ecarlate.sav", "y.sav", " · y.sav (9G → 6G)", 0);
+        Assert.Contains("ne peut pas aller dans l'autre sauvegarde", SaveSlots(cut)[1].GetAttribute("title"));
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : Pokémon Bank et Pokémon HOME mènent de la 6e génération à la 9e, mais pas dans l'autre sens.", dialog);
+        Assert.Contains("Aura pour de bon la nature Timide de sa menthe, que la 6G ne connaît pas.", dialog);
+        Assert.Contains("Aura le talent Lévitation en 6G.", dialog);
+        Assert.Contains("Aura de vrais IV à 31 en 6G pour ses stats d'entraînement ultime (Attaque).", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 9G : lieu et date de capture, type Téracristal Spectre, nature Modeste et sa menthe, talent Corps Maudit, vrais IV et entraînement ultime, rubans et marques que la 6G ne connaît pas.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "y.sav", "ultra-soleil.sav", null, SlotOf("y.sav", 94)); // où il n'a jamais été
+        Assert.Contains("Aura en 7G la nature Timide, talent Corps Maudit ; le site garde le reste jusqu'à son retour en 9G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "ultra-soleil.sav", "ecarlate.sav", null, SlotOf("ultra-soleil.sav", 94));
+        Assert.Contains("Redevient le Pokémon qu'il était en 9G : nature Modeste, talent Corps Maudit.", dialog);
+    }
+
     [Theory]
     [InlineData("epee.sav", "Retrouve ce qu'il avait en 8G : facteur Gigamax, niveau Dynamax.", "rendus s'il revient dans Épée")]
     [InlineData("legendes.sav", "Gardés par le site, rendus s'il revient dans Épée / Bouclier : facteur Gigamax, niveau Dynamax.", "Retrouve ce qu'il avait en 8G")]
