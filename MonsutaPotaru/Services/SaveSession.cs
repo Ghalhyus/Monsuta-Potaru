@@ -346,7 +346,9 @@ public sealed partial class SaveSession
         if (!FindTarget(ref box, ref slot, out error))
             return false;
 
+        var friendship = PokemonHappiness.Of(pk, PastOf(pk, Save!, OriginOf(pk))); // avant de le ranger : du même format, c'est lui qui l'est
         Save!.SetBoxSlotAtIndex(converted, box, slot);
+        PokemonHappiness.Restore(Save, box, slot, friendship);
         Withdrawals.Add(new PendingWithdrawal(bankId, box, slot, PpUpsReturn.Give(Save, pk, converted)));
         return true;
     }
@@ -540,9 +542,9 @@ public sealed partial class SaveSession
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pichu, Form: not 0, Context: EntityContext.Gen4 } => SpikyPichuRefusal,
         EntityConverterResult.IncompatibleForm => FormAbsentRefusal,
         EntityConverterResult.IncompatibleLanguageGB when Gen7Transfer.IsChinese(pk) => ChineseRefusal,
-        EntityConverterResult.IncompatibleLanguageGB when pk is { Format: >= 4 and <= 8, Language: (int)LanguageID.Korean } =>
+        EntityConverterResult.IncompatibleLanguageGB when pk is { Format: >= 4 and <= 9, Language: (int)LanguageID.Korean } =>
             sav.Generation == 3 ? Gen4KoreanRefusal : Gen4KoreanToGameBoyRefusal,
-        EntityConverterResult.IncompatibleLanguageGB when pk.Format is >= 3 and <= 8 => Gen3RegionRefusal,
+        EntityConverterResult.IncompatibleLanguageGB when pk.Format is >= 3 and <= 9 => Gen3RegionRefusal,
         EntityConverterResult.IncompatibleLanguageGB when sav is SAV1 => TimeCapsuleRegionRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK2 { Korean: true } => KoreanRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK1 => TimeCapsuleRegionRefusal,
@@ -571,7 +573,7 @@ public sealed partial class SaveSession
     public const string Gen4KoreanRefusal = "Un Pokémon coréen ne peut pas aller en 3e génération : aucun jeu de la 3G n'est en coréen.";
 
     /// <summary>Refus d'un Pokémon coréen de la 4e à la 8e génération vers la 2e (ses jeux coréens, Or et Argent, ne sont pas pris en charge à l'arrivée).</summary>
-    public const string Gen4KoreanToGameBoyRefusal = "Un Pokémon coréen de la 4G à la 8G ne peut pas aller dans un jeu Game Boy.";
+    public const string Gen4KoreanToGameBoyRefusal = "Un Pokémon coréen de la 4G à la 9G ne peut pas aller dans un jeu Game Boy.";
 
     /// <summary>Refus d'un Pokémon chinois de la 7e génération vers une plus ancienne : aucun jeu n'y est en chinois (choix de l'utilisateur, 2026-12-20).</summary>
     public const string ChineseRefusal = "Un Pokémon chinois ne peut pas descendre sous la 7e génération : aucun jeu plus ancien n'est en chinois.";
@@ -599,7 +601,7 @@ public sealed partial class SaveSession
     /// </summary>
     private static List<string> Incompatibilities(SaveFile sav, PKM pk)
     {
-        if (!sav.Personal.IsPresentInGame(pk.Species, 0))
+        if (!HasSpecies(sav, pk.Species))
             return [SpeciesAbsentRefusal];
 
         var problems = new List<string>();
@@ -618,6 +620,13 @@ public sealed partial class SaveSession
             problems.Add("Ce Pokémon ne peut pas aller dans ce jeu.");
         return problems;
     }
+
+    /// <summary>
+    /// Le jeu a l'espèce, sous une forme au moins : Légendes Arceus n'a pas la forme normale de Caninos, de Zorua ou de Bargantua,
+    /// seulement celle de Hisui (refusés à tort jusqu'au 2026-12-21).
+    /// </summary>
+    internal static bool HasSpecies(SaveFile sav, ushort species) =>
+        Enumerable.Range(0, sav.Generation < 8 ? 1 : sav.Personal[species].FormCount).Any(form => sav.Personal.IsPresentInGame(species, (byte)form));
 
     /// <summary>
     /// La forme existe pour l'espèce (les formes seulement cosmétiques de Zarbi... sont hors de la table des espèces) ; dès
@@ -732,6 +741,9 @@ public readonly record struct PokemonPast(GameVersion Origin = GameVersion.Any, 
     /// <summary>Le souvenir de cette génération parmi ceux qui servent (<see cref="Kept"/>), null sinon.</summary>
     public TransferMemory? KeptOf(int generation) => Kept?.FirstOrDefault(m => m.Generation == generation);
 
-    /// <summary>Le souvenir de la 8G, d'Épée / Bouclier, de Légendes Arceus ou de Diamant Étincelant / Perle Scintillante ; null sans lui.</summary>
-    public TransferMemory? KeptOfGen8 => Kept?.FirstOrDefault(m => TransferMemories.FormatOf(m) == 8);
+    /// <summary>
+    /// Ce qu'il était en quittant la 8G ou la 9G pour une plus ancienne : le souvenir du dernier de ces jeux (celui du jeu d'arrivée, s'il
+    /// est autre, vient après) ; null sans lui.
+    /// </summary>
+    public TransferMemory? LastOnSwitch => Kept?.FirstOrDefault(m => TransferMemories.FormatOf(m) >= 8);
 }

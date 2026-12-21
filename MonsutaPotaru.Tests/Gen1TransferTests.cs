@@ -114,8 +114,7 @@ public sealed class Gen1TransferTests
         {
             Assert.True(GenerationTransfer.CanTransfer(source, target));
             Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
-            // Le retour existe depuis la 3G (2026-12-18), la 4G et la 5G (2026-12-19), la 6G et la 7G (2026-12-20), la 8G (2026-12-21), pas encore depuis la 9G : « sans retour ».
-            Assert.Equal(target.Generation is >= 3 and <= 8, GenerationTransfer.CanTransfer(target, source));
+            Assert.True(GenerationTransfer.CanTransfer(target, source)); // le retour existe partout, depuis la 9G aussi (2026-12-21)
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // ni Pokémon Box,
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3XD())); // ni Colosseum, ni XD

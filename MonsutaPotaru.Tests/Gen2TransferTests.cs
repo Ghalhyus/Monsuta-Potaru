@@ -128,12 +128,11 @@ public sealed class Gen2TransferTests
     }
 
     [Fact]
-    public async Task NewerPokemon_TowardGen3_NeverHang_AndGen9IsRefused()
+    public async Task NewerPokemon_TowardGen3_NeverHang()
     {
         // PKHeX (26.10.18) ne rend jamais la main non plus pour un Pokémon de la 4e à la 9e génération vers le format de la
-        // 3e (ceux de la 4e à la 8e sont convertis par le site seul, sans lui : Gen4ToGen3TransferTests à Gen8ToGen3TransferTests ; bug signalé le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture
-        // d'une sauvegarde d'Émeraude) : la 9e est refusée sans passer par PKHeX,
-        // aucun transfert vers une génération plus ancienne n'existant depuis elle.
+        // 3e (ils sont convertis par le site seul, sans lui : Gen4ToGen3TransferTests à Gen9ToGen3TransferTests ; bug signalé le 2026-12-18 : un Insolourdo de la 7G du stockage interne figeait « Transfert » dès l'ouverture
+        // d'une sauvegarde d'Émeraude).
         var target = FireRed();
         PKM[] pokemon = [new PK8(), new PA8(), new PB8(), new PK9()];
         foreach (var pk in pokemon)
@@ -146,12 +145,6 @@ public sealed class Gen2TransferTests
             var all = Task.WhenAll(withdrawal, trade);
             Assert.Same(all, await Task.WhenAny(all, Task.Delay(TimeSpan.FromSeconds(10))));
             var (arrived, refusal) = await withdrawal;
-            if (pk is PK9)
-            {
-                Assert.Equal("Conversion PK9 → PK3 impossible (NoTransferRoute).", refusal);
-                Assert.Null(await trade);
-                continue;
-            }
             Assert.Equal(("", Pikachu), (refusal, Assert.IsType<PK3>(arrived).Species));
             Assert.IsType<PK3>(await trade);
         }
@@ -205,8 +198,7 @@ public sealed class Gen2TransferTests
         {
             Assert.True(GenerationTransfer.CanTransfer(source, target));
             Assert.True(GenerationTransfer.ArrivesIllegal(source, target)); // aucun vrai jeu ne le fait
-            // Le retour existe depuis la 3G (2026-12-18), la 4G et la 5G (2026-12-19), la 6G et la 7G (2026-12-20), la 8G (2026-12-21), pas encore depuis la 9G : « sans retour ».
-            Assert.Equal(target.Generation is >= 3 and <= 8, GenerationTransfer.CanTransfer(target, source));
+            Assert.True(GenerationTransfer.CanTransfer(target, source)); // le retour existe partout, depuis la 9G aussi (2026-12-21)
         }
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV9ZA())); // Légendes Z-A, exclu comme depuis les autres générations
         Assert.False(GenerationTransfer.CanTransfer(source, new SAV3RSBox())); // choix de l'utilisateur : ni Pokémon Box,

@@ -558,19 +558,31 @@ public static class SaveBag
     }
 
     /// <summary>
-    /// Numéro d'Or / Argent / Cristal de l'objet tenu par un Pokémon de la 3e à la 8e génération (les CT01 à CT50 de la 3G et de la 4G
-    /// sont les mêmes, la 5G et les suivantes n'en tiennent pas) ; 0 : aucun, ou absent de la 2G. Une CT devient celle de la 2G qui apprend la même capacité, s'il y en a une ; la Baie Oran devient la « Baie ».
+    /// Numéro d'Or / Argent / Cristal de l'objet tenu par un Pokémon de la 3e à la 9e génération ; 0 : aucun, ou absent de la 2G. Une CT devient celle de la 2G qui apprend la même capacité, s'il y en a une ; la Baie Oran devient la « Baie ».
     /// </summary>
     public static int HeldItemToGen2(PKM pk)
     {
         var item = HeldItem(pk);
-        if (Gen3.Value.ByItem.TryGetValue(item, out var machine))
+        if (MachinesOf(pk.Context).ByItem.TryGetValue(item, out var machine))
             item = Gen2.Value.ByMove.TryGetValue(machine.Move, out var same) ? same.Item : 0;
         return Gen2ToGame(item);
     }
 
     /// <summary>
-    /// Numéro dans un jeu de la 3e génération de l'objet tenu par un Pokémon de la 4e à la 8e (0 : aucun, ou absent de la 3G) ; ses
+    /// Le Pokémon tient une CT dont le même numéro apprend une autre capacité dans ce jeu (la CT01 : Mitra-Poing en 4G, Bélier dans
+    /// Écarlate) : elle retourne au sac plutôt que de changer (choix de l'utilisateur, 2026-12-21). Seuls la 3G, la 4G, Diamant
+    /// Étincelant / Perle Scintillante et Écarlate / Violet laissent tenir une CT. Avec la 2G, elle devient celle qui apprend la même
+    /// capacité (<see cref="HeldItemFromGen2"/>, <see cref="HeldItemToGen2"/>).
+    /// </summary>
+    public static bool HoldsMachineOfAnotherMove(PKM pk, SaveFile to)
+    {
+        if (pk.Context == to.Context || pk.Format < 3 || to.Generation < 3 || !MachinesOf(pk.Context).ByItem.TryGetValue(HeldItem(pk), out var held))
+            return false;
+        return MachinesOf(to).ByItem.TryGetValue(held.Item, out var there) && there.Move != held.Move;
+    }
+
+    /// <summary>
+    /// Numéro dans un jeu de la 3e génération de l'objet tenu par un Pokémon de la 4e à la 9e (0 : aucun, ou absent de la 3G) ; ses
     /// CT01 à CT50 apprennent les mêmes capacités.
     /// </summary>
     public static int HeldItemToGen3(PKM pk)
@@ -694,14 +706,17 @@ public static class SaveBag
     private static readonly Lazy<Machines> SV = new(() => new(ScarletViolet()));
 
     /// <summary>CT et DT du jeu de la sauvegarde.</summary>
-    private static Machines MachinesOf(SaveFile sav) => sav.Context switch
+    private static Machines MachinesOf(SaveFile sav) => sav is SAV6AO or SAV6AODemo ? ORAS.Value : MachinesOf(sav.Context);
+
+    /// <summary>De même d'après le format seul (6G : celles de X / Y).</summary>
+    private static Machines MachinesOf(EntityContext context) => context switch
     {
         EntityContext.Gen1 => Gen1.Value,
         EntityContext.Gen2 => Gen2.Value,
         EntityContext.Gen3 => Gen3.Value,
         EntityContext.Gen4 => Gen4.Value,
         EntityContext.Gen5 => Gen5.Value,
-        EntityContext.Gen6 => sav is SAV6AO or SAV6AODemo ? ORAS.Value : XY.Value,
+        EntityContext.Gen6 => XY.Value,
         EntityContext.Gen7 => SM.Value,
         EntityContext.Gen7b => LGPE.Value,
         EntityContext.Gen8 => SWSH.Value,

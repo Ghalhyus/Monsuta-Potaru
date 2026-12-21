@@ -10,8 +10,8 @@ namespace MonsutaPotaru.Tests;
 /// « Transfert » seulement (attaques interdites retirées, traceur HOME en 8G et 9G, objet inconnu rendu au sac) ; le retrait
 /// du stockage interne garde le Pokémon tel quel ;</item>
 /// <item>la 8e génération entre elle (Épée, Diamant Étincelant, Légendes Arceus) : comme HOME, dans tous les sens ;</item>
-/// <item>Soleil / Lune / Ultra → Let's Go : comme depuis la 6e (illégal à l'arrivée). Let's Go → 7G : PKHeX ne sait pas
-/// (« NoTransferRoute »), refusé.</item>
+/// <item>Soleil / Lune / Ultra → Let's Go : comme depuis la 6e (illégal à l'arrivée). Let's Go → 7G, que PKHeX ne sait pas faire :
+/// par le site (<see cref="LetsGoToGen7TransferTests"/>).</item>
 /// </list>
 /// Vraies sauvegardes de l'utilisateur (<see cref="SwitchSaves.Old"/>, <see cref="SwitchSaves.Black"/>…) et sauvegardes
 /// Switch fabriquées (autre dresseur pour la cible : <c>tid: 1</c>).
@@ -84,20 +84,6 @@ public sealed class SameGenerationTransferTests
         var session = new SaveSession();
         Assert.True(session.TryLoad(SwitchSaves.File(source), "source", out var error), error);
         Assert.True(session.OpenTarget(99, 1, SwitchSaves.File(target), "cible", out error), error);
-    }
-
-    [Theory]
-    [InlineData("Let's Go", "Ultra-Soleil", "Le transfert de Let's Go, Pikachu vers Ultra-Soleil n'est pas encore possible.")]
-    [InlineData("Écarlate", "Diamant Étincelant", "Le transfert d'Écarlate vers Diamant Étincelant n'est pas encore possible.")]
-    [InlineData("Écarlate", "perle.sav", "Le transfert d'Écarlate vers Perle n'est pas encore possible.")] // reconnue d'après ses Pokémon
-    public void OlderGenerationOrLetsGoInto7G_Refused(string from, string to, string message)
-    {
-        var session = new SaveSession();
-        Assert.True(session.TryLoad(SwitchSaves.File(Game(from)), "source", out var error), error);
-
-        Assert.False(session.OpenTarget(99, 1, SwitchSaves.File(Game(to)), "cible", out error));
-        Assert.Equal(message, error);
-        Assert.Null(session.Target);
     }
 
     // ---------- Même format : règles de HOME sur la page « Transfert » ----------

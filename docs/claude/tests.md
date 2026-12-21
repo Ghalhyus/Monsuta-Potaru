@@ -41,7 +41,8 @@ vide les équipes de combat (sinon la 1re case de la boîte 1 est protégée), e
 de `SCBlock` par réflexion (`// NOSONAR`). Diamant Étincelant / Perle Scintillante : `new SAV8BS()` est reconnu tel quel.
 `SwitchSaves.Legal` donne un Pokémon légal d'une vraie rencontre du jeu ; `Illegalities` ce que PKHeX lui reproche. Les
 boîtes d'une sauvegarde vide s'appellent « Box 1 »... Sauvegardes d'exemple (Épée, Diamant Étincelant, Légendes Arceus
-avec 6 Pokémon, le 1er tenant une Super Repousse, le 2e des Restes ; Écarlate vide) :
+avec 6 Pokémon, le 1er tenant une Super Repousse, le 2e des Restes ; Écarlate avec 8 Pokémon légaux, un par cas de la 9G → 8G :
+`Gen9ToGen8TransferTests.ScarletSample`) :
 `MONSUTA_POTARU_SWITCH_OUT=dossier dotnet test --filter WriteSwitchSamples` écrit `exemple-epee.sav`,
 `exemple-diamant-etincelant.sav`, `exemple-legendes-arceus.sav`, `exemple-ecarlate.sav` (ignorés par Git), et pour la
 7e génération `exemple-ultra-soleil.sav` (la vraie Ultra-Soleil, dresseur Cayt, 6 Pokémon légaux en tête de la boîte 1,

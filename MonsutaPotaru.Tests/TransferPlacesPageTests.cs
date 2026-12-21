@@ -339,33 +339,6 @@ public sealed class TransferPlacesPageTests : PageTestContext
         Assert.Equal("false", refused[0].GetAttribute("draggable"));
     }
 
-    [Fact]
-    public async Task TwoSaves_OnlyOneWay_StartsFromTheOneThatCanSend()
-    {
-        // Épée → Écarlate existe, Écarlate → Épée non : Écarlate à gauche, les Pokémon partent quand même d'Épée.
-        var scarletSave = SwitchSaves.Scarlet();
-        scarletSave.SetBoxSlotAtIndex(SwitchSaves.Legal(scarletSave, 25), 0, 0);
-        Assert.True((await StoredSaves.AddAsync("sacha", "ecarlate.sav", SwitchSaves.File(scarletSave))).Ok);
-        Assert.True((await StoredSaves.AddAsync("sacha", "epee.sav", SwitchSaves.File(SwitchSaves.Sword("Nabil", 778)))).Ok);
-        int sword = Db.StoredSaveId("sacha", "epee.sav"), scarlet = Db.StoredSaveId("sacha", "ecarlate.sav");
-        Navigation.NavigateTo($"transfert?gauche={scarlet}");
-        var cut = Render<Bank>();
-        cut.WaitForText("Sauvegarde ouverte : Écarlate");
-        Assert.Contains("epee.sav (8G → 9G)", await OptionText(cut, 1, $"{sword}")); // proposée : ses Pokémon peuvent venir
-
-        await Choose(cut, 1, $"{sword}");
-        cut.WaitForText("Autre sauvegarde : Écarlate");
-        Assert.Equal((sword, scarlet), (Session.StoredSaveId, Session.Target?.StoredSaveId));
-        Assert.True(ArrivesIn(cut, 0));
-        Assert.False(SwapButton(cut).HasAttribute("disabled")); // « Inverser » ne change que les colonnes
-
-        Assert.Contains("locked", Slots(cut, 0)[0].ClassList); // aucun ne peut aller dans Épée
-        await Slots(cut, 0)[0].ClickAsync(new());
-        cut.WaitForText("Les Pokémon de « Écarlate — ");
-        Assert.Contains("ne peuvent pas aller dans « Épée — ", cut.Find(".alert-danger").TextContent);
-        Assert.Equal((sword, scarlet), (Session.StoredSaveId, Session.Target?.StoredSaveId));
-    }
-
     // ---------- Adresses ----------
 
     [Fact]

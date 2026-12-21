@@ -144,8 +144,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Jeux et mo
   « Transfert » (5G → 4G à 1G…) note un jeu de sa nouvelle génération, ou rien.
 - **Épée / Bouclier** : HOME y note « Épée » ou « Bouclier » pour un Pokémon d'Écarlate / Violet (et des autres jeux Switch)
   et met le vrai jeu dans le lieu de rencontre (`LocationsHOME`, 59994 à 60000) ; `CaughtIn` le relit.
-- Cas possibles : 2G → 1G (échanges, Time Capsule), les transferts descendants du site (de la 6G à la 1G) et 9G → 8G
-  (vrai HOME).
+- Cas possibles : 2G → 1G (échanges, Time Capsule), les transferts descendants du site (de la 8G à la 1G, de la 9G à la 1G, et 9G → 8G, comme HOME)
+  et le vrai HOME.
 - Limite : un Pokémon de 1G ou 2G passé d'une cartouche à l'autre **avant** son premier envoi a pour origine connue la
   sauvegarde où le site l'a vu d'abord.
 - Tests : `LivingDexOriginTests`.

@@ -59,7 +59,8 @@ public sealed class Gen8ToGen7TransferTests
     internal static PB8 Diamond(ushort species = Pikachu, uint pid = 0x423456F9, byte form = 0) =>
         Fill(new PB8 { Version = GameVersion.BD, Ball = (byte)Ball.Quick }, species, pid, form);
 
-    private static T Fill<T>(T pk, ushort species, uint pid, byte form) where T : PKM
+    /// <summary>Ce que tous ont en commun ; <paramref name="newMove"/> : sa seconde attaque, propre à sa génération.</summary>
+    internal static T Fill<T>(T pk, ushort species, uint pid, byte form, ushort newMove = SnipeShot) where T : PKM
     {
         pk.Species = species;
         pk.Form = form;
@@ -78,7 +79,7 @@ public sealed class Gen8ToGen7TransferTests
         ((IHomeTrack)pk).Tracker = 0xABCDEF;
         ((IAppliedMarkings7)pk).SetMarking(0, MarkingColor.Blue);
         (pk.IsNicknamed, pk.Nickname) = (true, "Abcdefghijkl");
-        (pk.Move1, pk.Move2, pk.Move1_PPUps, pk.Move2_PPUps) = (Tackle, SnipeShot, 2, 1);
+        (pk.Move1, pk.Move2, pk.Move1_PPUps, pk.Move2_PPUps) = (Tackle, newMove, 2, 1);
         pk.CurrentLevel = 30;
         pk.Gender = pk.PersonalInfo.IsDualGender ? (byte)0 : pk.PersonalInfo.FixedGender();
         pk.RefreshAbility(0);
@@ -444,7 +445,7 @@ public sealed class Gen8ToGen7TransferTests
         var (inSword, transfer) = await Travel(db, back, "legendes.sav", "ultra-soleil.sav", "epee.sav");
         Assert.Equal(TransferMemories.LegendsArceus, transfer.Kept?.Generation);
         Assert.Equal((Nature.Modest, Nature.Timid, 0xABCDEFul), (inSword.Nature, inSword.StatAlignment, ((IHomeTrack)inSword).Tracker));
-        Assert.DoesNotContain(TransferMemories.LegendsArceus, await Kept(db));
+        Assert.Contains(TransferMemories.LegendsArceus, await Kept(db)); // l'attend dans Légendes Arceus : un souvenir par jeu de la 8G (2026-12-21)
     }
 
     [Fact]
@@ -456,7 +457,7 @@ public sealed class Gen8ToGen7TransferTests
         Assert.Equal(TransferMemories.BrilliantDiamond, transfer.Kept?.Generation);
         Assert.IsType<PK9>(inScarlet);
         Assert.Equal((Nature.Modest, Nature.Timid, GameVersion.BD, (byte)Ball.Quick), (inScarlet.Nature, inScarlet.StatAlignment, inScarlet.Version, inScarlet.Ball));
-        Assert.DoesNotContain(TransferMemories.BrilliantDiamond, await Kept(db));
+        Assert.Contains(TransferMemories.BrilliantDiamond, await Kept(db)); // retenu dès la montée, pour le retour en 8G (2026-12-21)
     }
 
     [Theory]

@@ -73,7 +73,7 @@ Pour les sacs, objets et CT : `inventaire.md`.
 - **Analyse de légalité et jeu d'arrivée** : `LegalityAnalysis` juge le Pokémon seul. Lame Pangéenne (619) est valide sur
   un Groudon de Rubis Oméga, même rangé dans Y (dont la dernière attaque est 617). Vérifier aussi `move <= sav.MaxMoveID`.
 - **Même génération** (vérifié le 2026-12-08, PKHeX 26.10.18) : **PB7 → PK7 n'existe pas** (`NoTransferRoute` : Let's Go
-  ne va que vers HOME), PK7 → PB7 oui. Entre PK8, PB8 et PA8, la conversion marche dans tous les sens et le Pokémon arrive
+  ne va que vers HOME ; fait par le site depuis le 2026-12-21, comme depuis la 8G : `Gen8Transfer`), PK7 → PB7 oui. Entre PK8, PB8 et PA8, la conversion marche dans tous les sens et le Pokémon arrive
   légal avec le traceur, **sauf** PB8 / PA8 → PK8 rangé chez **le même dresseur** (même nom, TID et SID) :
   `TransferHandlerFlagRequired` (PKHeX ne note un dresseur actuel qu'en cas d'échange). Dans les tests, prendre une cible
   à un autre dresseur (`SwitchSaves.Sword(tid: 1)`) ; un vrai cas passerait illégal (règle : les illégaux passent).
@@ -94,6 +94,11 @@ Pour les sacs, objets et CT : `inventaire.md`.
   légale (vraies `y.sav` et `rubis-omega.sav`) ; les Pokémon de Rubis Oméga, illégaux en 6G par la région de la
   console, deviennent légaux en 8G (pas de contrôle de région). Les illégaux vus en essai étaient tous d'espèces absentes
   du jeu (`TransferBad`, `EncConditionBadSpecies`), grisées par `SaveSession.Incompatibilities`.
+- **9G → 8G** (2026-12-21, PKHeX 26.12.2) : PK9 → PK8, PB8 et PA8 marchent et le Pokémon arrive légal avec le traceur (toutes les espèces
+  communes essayées), sans objet tenu ni type Téracristal changé. PKHeX **convertit aussi une espèce ou une forme absente** du jeu
+  (`Success`), et un œuf perd son état d'œuf : `Gen9Transfer.Refusal` vérifie avant. `Personal.IsPresentInGame(espèce, 0)` ne dit pas
+  si une espèce est dans Légendes Arceus (16 n'y ont que leur forme de Hisui) : `SaveSession.HasSpecies`. Un PK9 avec traceur doit avoir
+  `HeightScalar` = `Scale` ; Dialga, Palkia et Giratina Originels sans leur objet y sont illégaux (`FormItemInvalid`).
 - Une espèce absente du jeu cible fait répondre `IncompatibleSpecies` à `EntityConverter` : `SaveSession.Convert` le
   traduit en « Cette espèce n'existe pas dans ce jeu. ». Une espèce au-delà de `MaxSpeciesID` d'un jeu de 8e génération
   ou plus (Brindibou vers Diamant Étincelant, 493 espèces) a le même refus, et non « n'existe pas dans cette génération ».
