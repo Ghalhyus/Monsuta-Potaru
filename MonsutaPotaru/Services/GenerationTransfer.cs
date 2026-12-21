@@ -52,7 +52,7 @@ namespace MonsutaPotaru.Services;
 /// Étincelant / Perle Scintillante, Légendes Arceus) et vers Écarlate / Violet, et, par le site seul, vers la 6e
 /// (<see cref="Gen7Transfer"/>), la 5e, la 4e, la 3e, la 2e et la 1re (de même puis comme depuis la 6e) ; la 8e vers Écarlate / Violet, et, par le site
 /// seul, vers la 7e, Let's Go compris (<see cref="Gen8Transfer"/>), la 6e, la 5e, la 4e, la 3e, la 2e et la 1re (de même puis comme depuis la 7e) ; Écarlate /
-    /// Violet vers la 8e, comme HOME (<see cref="Gen9Transfer"/>), et, par le site seul, vers la 7e, Let's Go compris (<see cref="Gen8Transfer"/>), la 6e et la 5e (de même puis comme depuis la 7e). Les autres
+    /// Violet vers la 8e, comme HOME (<see cref="Gen9Transfer"/>), et, par le site seul, vers la 7e, Let's Go compris (<see cref="Gen8Transfer"/>), la 6e, la 5e et la 4e (de même puis comme depuis la 7e). Les autres
 /// conversions restent celles de PKHeX seul, jusqu'à leur tour.
 /// </para>
 /// <para>
@@ -88,7 +88,7 @@ public static class GenerationTransfer
         [EntityContext.Gen8] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8a] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8b] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen9],
-        [EntityContext.Gen9] = [EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
+        [EntityContext.Gen9] = [EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
     };
 
     /// <summary>
@@ -108,7 +108,7 @@ public static class GenerationTransfer
             (EntityContext.Gen8, EntityContext.Gen3), (EntityContext.Gen8a, EntityContext.Gen3), (EntityContext.Gen8b, EntityContext.Gen3),
             (EntityContext.Gen8, EntityContext.Gen2), (EntityContext.Gen8a, EntityContext.Gen2), (EntityContext.Gen8b, EntityContext.Gen2),
             (EntityContext.Gen8, EntityContext.Gen1), (EntityContext.Gen8a, EntityContext.Gen1), (EntityContext.Gen8b, EntityContext.Gen1),
-            (EntityContext.Gen9, EntityContext.Gen7), (EntityContext.Gen9, EntityContext.Gen7b), (EntityContext.Gen9, EntityContext.Gen6), (EntityContext.Gen9, EntityContext.Gen5)];
+            (EntityContext.Gen9, EntityContext.Gen7), (EntityContext.Gen9, EntityContext.Gen7b), (EntityContext.Gen9, EntityContext.Gen6), (EntityContext.Gen9, EntityContext.Gen5), (EntityContext.Gen9, EntityContext.Gen4)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -701,8 +701,8 @@ public static class GenerationTransfer
     /// <summary>
     /// L'objet tenu par <paramref name="pk"/> peut rester sur lui dans le jeu <paramref name="to"/> (aucun objet compris, et
     /// un objet sans équivalent, refusé à part : <see cref="HoldsLostItem"/>) ; sinon il retourne au sac de la sauvegarde de
-    /// départ (un Abricot de la 2G, absent de la 3G ; tout objet vers la 1G, qui n'en tient pas ; une CT entre Écarlate / Violet et
-    /// Diamant Étincelant), sauf un cristal Z, qui disparaît.
+    /// départ (un Abricot de la 2G, absent de la 3G ; tout objet vers la 1G, qui n'en tient pas ; une CT qui y
+    /// apprend une autre capacité), sauf un cristal Z, qui disparaît.
     /// </summary>
     public static bool KeepsHeldItemOf(PKM pk, SaveFile to)
     {

@@ -488,8 +488,8 @@ public sealed class GenerationTransferTests : IDisposable
 
         var scarlet = new SaveSession();
         Assert.True(scarlet.TryLoad(SwitchSaves.File(SwitchSaves.Scarlet()), "ecarlate", out error), error);
-        Assert.False(scarlet.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Old("perle.sav")), "perle.sav", out error));
-        Assert.Equal("Le transfert d'Écarlate vers Perle n'est pas encore possible.", error);
+        Assert.False(scarlet.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Old("argent.sav")), "argent.sav", out error));
+        Assert.Equal("Le transfert d'Écarlate vers Argent n'est pas encore possible.", error);
 
         // 7G : pas de Let's Go vers Soleil / Lune / Ultra (PKHeX ne sait pas : « NoTransferRoute »).
         var letsGo = new SaveSession();

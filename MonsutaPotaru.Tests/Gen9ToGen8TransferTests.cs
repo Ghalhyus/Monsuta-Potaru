@@ -96,7 +96,7 @@ public sealed class Gen9ToGen8TransferTests
             Assert.True(GenerationTransfer.CanTransfer(target, source));
             Assert.False(GenerationTransfer.ArrivesIllegal(source, target)); // le vrai HOME le fait
         }
-        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Scarlet(), SwitchSaves.Old("perle.sav"))); // pas encore plus bas que la 5G
+        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Scarlet(), SwitchSaves.Old("rouge-feu.sav"))); // pas encore plus bas que la 4G
     }
 
     // ---------- Conversion ----------
@@ -254,6 +254,32 @@ public sealed class Gen9ToGen8TransferTests
         var session = OpenPair(Gen8("Diamant Étincelant"), SwitchSaves.Scarlet(), Holding(Gen8ToGen7TransferTests.Diamond(), Tm001));
         Assert.True(session.TryTransfer(0, 0, -1, 0, out var error), error);
         Assert.Equal((Tm001, 0), (session.Target!.Transfers[0].ReturnedItem, session.Target.GetSlot(0, 0)!.HeldItem));
+    }
+
+    [Theory]
+    [InlineData("perle.sav", "ecarlate.sav", Tm001, true)] // Mitra-Poing en 4G, Bélier en 9G
+    [InlineData("ecarlate.sav", "perle.sav", Tm001, true)]
+    [InlineData("rouge-feu.sav", "ecarlate.sav", 289, true)] // la CT01 de la 3G, sous son numéro
+    [InlineData("perle.sav", "diamant.sav", 337, true)] // CT10 : Puissance Cachée, Rengorgement
+    [InlineData("perle.sav", "diamant.sav", Tm001, false)] // CT01 : Mitra-Poing dans les deux
+    [InlineData("rouge-feu.sav", "diamant.sav", 298, true)] // la CT10 de la 3G
+    [InlineData("rouge-feu.sav", "diamant.sav", 289, false)]
+    [InlineData("rouge-feu.sav", "perle.sav", 289, false)]
+    public void HeldMachine_NeverChangesItsMove(string from, string to, int item, bool returned)
+    {
+        SaveFile Save(string file) => file switch { "ecarlate.sav" => SwitchSaves.Scarlet(), "diamant.sav" => Gen8("Diamant Étincelant"), _ => SwitchSaves.Old(file) };
+        var source = Save(from);
+        var pk = source is SAV9SV ? Pokemon() : source.BoxData.First(p => p.Species is not 0 && !p.IsEgg).Clone();
+        pk.Species = Pikachu; // présent partout
+        pk.RefreshAbility(0);
+        source.SetBoxSlotAtIndex(Holding(pk, item), 0, 0);
+        var session = new SaveSession();
+        Assert.True(session.Open(1, 1, SwitchSaves.File(source), from, out var error), error);
+        Assert.True(session.OpenTarget(2, 1, SwitchSaves.File(Save(to)), to, out error), error);
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out error), error);
+        var transfer = Assert.Single(session.Target!.Transfers);
+        var national = SaveBag.HeldItem(transfer.Original);
+        Assert.Equal(returned ? (national, 0) : (0, national), (transfer.ReturnedItem, session.Target.GetSlot(transfer.Box, transfer.Slot)!.HeldItem));
     }
 
     // ---------- Sauvegarde d'exemple et vraies sauvegardes ----------

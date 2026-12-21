@@ -89,7 +89,7 @@ public sealed class SameGenerationTransferTests
     [Theory]
     [InlineData("Let's Go", "Ultra-Soleil", "Le transfert de Let's Go, Pikachu vers Ultra-Soleil n'est pas encore possible.")]
     [InlineData("Écarlate", "rouge-feu.sav", "Le transfert d'Écarlate vers Rouge Feu n'est pas encore possible.")]
-    [InlineData("Écarlate", "perle.sav", "Le transfert d'Écarlate vers Perle n'est pas encore possible.")] // reconnue d'après ses Pokémon
+    [InlineData("Écarlate", "argent.sav", "Le transfert d'Écarlate vers Or n'est pas encore possible.")] // sans son nom de fichier, d'après ses exclusivités
     public void OlderGenerationOrLetsGoInto7G_Refused(string from, string to, string message)
     {
         var session = new SaveSession();

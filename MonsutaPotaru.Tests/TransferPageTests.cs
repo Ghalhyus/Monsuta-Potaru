@@ -1433,6 +1433,41 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains("Redevient le Pokémon qu'il était en 9G : nature Modeste, talent Corps Maudit.", dialog);
     }
 
+    [Fact]
+    public async Task FromScarlet_IntoPearl_AnnouncesEveryStep_ThenIntoBlack2_AnnouncesTheRest()
+    {
+        // Écarlate (9G) → Perle (4G), par toutes les étapes ; puis Noire 2 (5G), où il n'a jamais été, et Écarlate.
+        var scarlet = SwitchSaves.Scarlet("Menzi", 781);
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(94), 0, 0); // Ectoplasma
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(479, 0x22345679, 2), 0, 1); // Motisma Lavage
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(495, 0x32345679), 0, 2); // Vipélierre
+        foreach (var (file, save) in new[] { ("ecarlate.sav", scarlet), ("perle.sav", SwitchSaves.Old("perle.sav")), ("noire-2.sav", SwitchSaves.Black2()) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "ecarlate.sav", "perle.sav", " · perle.sav (9G → 4G)", 0, 1);
+        Assert.Contains("ne peut pas aller dans l'autre sauvegarde", SaveSlots(cut)[2].GetAttribute("title"));
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo Switch ne renvoient pas de Pokémon vers la Nintendo DS.", dialog);
+        Assert.Contains("Aura pour de bon la nature Timide de sa menthe, que la 4G ne connaît pas.", dialog);
+        Assert.Contains("Sera dans une Poké Ball : Perle n'a pas la sienne.", dialog); // la Rêve Ball
+        Assert.Contains("S'appellera « Abcdefghij » en 4G", dialog);
+        Assert.Contains("Aura de vrais IV à 31 en 4G pour ses stats d'entraînement ultime (Attaque).", dialog);
+        Assert.Contains("Prendra sa forme normale : Perle n'a pas l'autre.", dialog);
+        Assert.Contains("rendus s'il revient en 9G : lieu et date de capture, type Téracristal Spectre, ", dialog);
+        Assert.Contains("rubans et marques que la 4G ne connaît pas.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "perle.sav", "noire-2.sav", null, SlotOf("perle.sav", 94)); // où il n'a jamais été
+        Assert.Contains("Aura en 5G la nature Timide, talent Lévitation ; le site garde le reste jusqu'à son retour en 9G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "noire-2.sav", "ecarlate.sav", null, SlotOf("noire-2.sav", 94));
+        Assert.Contains("Redevient le Pokémon qu'il était en 9G : nature Modeste, talent Corps Maudit.", dialog);
+    }
+
     [Theory]
     [InlineData("epee.sav", "Retrouve ce qu'il avait en 8G : facteur Gigamax, niveau Dynamax.", "rendus s'il revient dans Épée")]
     [InlineData("legendes.sav", "Gardés par le site, rendus s'il revient dans Épée / Bouclier : facteur Gigamax, niveau Dynamax.", "Retrouve ce qu'il avait en 8G")]

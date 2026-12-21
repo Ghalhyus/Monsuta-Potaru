@@ -751,6 +751,15 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   28 vrais Pokémon de `noire-2.sav` reviennent d'Écarlate identiques, aux attaques oubliées et aux PP près ; les 5
   d'`exemple-ecarlate.sav` qui y vont reviennent de Noire 2 par Y, légaux. Tests : `Gen9ToGen5TransferTests`,
   `TransferPageTests.FromScarlet_IntoBlack_…`.
+  9G → 5G commité le 2026-12-21, puis **9G → 4G** (même jour, « go 4g » ; puis 9G → 3G, 2G, 1G, même cycle) : mêmes sources,
+  cibles Diamant, Perle, Platine, HeartGold, SoulSilver ; aucun vrai jeu. Rien de nouveau à choisir : **les quatre transferts enchaînés**
+  (`DownFromGen8` → `DownFromGen7` → `FromGen6` → `FromGen5`), refus des quatre. **Souvenirs** 9, 7, 6 et 5. Vérifié dans le navigateur :
+  12 vrais Pokémon de `perle.sav` reviennent d'Écarlate identiques, aux attaques oubliées et aux PP près ; les 5 d'`exemple-ecarlate.sav`
+  qui y vont reviennent de Perle par Noire 2, légaux. Tests : `Gen9ToGen4TransferTests`, `TransferPageTests.FromScarlet_IntoPearl_…`.
+  **CT tenue, règle générale** : elle retourne au sac dès que le même numéro apprend une autre capacité dans le jeu d'arrivée
+  (`SaveBag.HoldsMachineOfAnotherMove`, qui compare les capacités) : entre Écarlate / Violet et la 3G, la 4G ou Diamant Étincelant (91 des
+  92 premières diffèrent ; un Pokémon de la 3G ou de la 4G y arrivait avec une autre CT), et 9 CT entre la 4G et Diamant Étincelant (CT10,
+  21, 27, 43, 49, 62, 63, 78, 83 ; les cinq premières depuis la 3G aussi). Tests : `Gen9ToGen8TransferTests.HeldMachine_NeverChangesItsMove`.
   **Région de la console** (bug corrigé le 2026-12-21, vu dans le navigateur) : un Pokémon né en 5G ou avant, passé par Let's Go, la 8G ou la
   9G, redescendu puis monté en 6G, y arrivait sans région, donc illégal (`GeoHardwareInvalid`) : `FromGen5` ne la posait qu'aux Pokémon
   arrivés en 6G pour la première fois (`NeverIn`). `Gen7Transfer.SetConsole` la pose maintenant toujours, si elle manque. Tests :
@@ -764,7 +773,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   3G, que les étapes (`Gen8Transfer.Stage`, `Gen7Transfer.Stage`) écrivent à jour. Un œuf garde ses pas avant l'éclosion (même octet).
   Reste légal pour PKHeX. Vérifié dans le navigateur : les 54 Pokémon de `noire-2.sav` ont le leur dans Y, dont 28 passés par Écarlate.
   Tests : `PokemonHappinessTests`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen9 → Gen8, Gen8a et Gen8b (`Gen9Transfer`), Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`) ; Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen9 → Gen8, Gen8a et Gen8b (`Gen9Transfer`), Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`) ; Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -1174,7 +1183,8 @@ remonte, et retient dès la montée celui de la 8G. **Entre jeux de la 8G et de 
 Pokémon retrouve toujours son niveau Dynamax et son facteur Gigamax en revenant dans Épée / Bouclier, son statut de Baron et ses niveaux
 d'effort dans Légendes Arceus, quels que soient les jeux traversés ; et vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go),
 qu'aucun vrai jeu ne fait (avertissement), aux règles de la 8e vers la 7e, droit en 7G, même pour une espèce qu'aucun jeu de la 8G n'a ; et vers la **6e** (X, Y, Rubis Oméga,
-Saphir Alpha), de même puis comme depuis la 7e ; et vers la **5e** (Noire, Blanche, Noire 2, Blanche 2), de même puis comme depuis la 6e.
+Saphir Alpha), de même puis comme depuis la 7e ; et vers la **5e** (Noire, Blanche, Noire 2, Blanche 2), de même puis comme depuis la 6e ; et vers la **4e** (Diamant, Perle,
+Platine, HeartGold, SoulSilver), de même puis comme depuis la 5e.
 Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement

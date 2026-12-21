@@ -570,15 +570,17 @@ public static class SaveBag
     }
 
     /// <summary>
-    /// Le Pokémon tient une CT d'Écarlate / Violet et part vers Diamant Étincelant / Perle Scintillante, ou l'inverse : les seuls jeux
-    /// depuis la 5G qui laissent tenir une CT, dont les mêmes numéros n'apprennent pas les mêmes capacités. Elle retourne au sac.
+    /// Le Pokémon tient une CT dont le même numéro apprend une autre capacité dans ce jeu (la CT01 : Mitra-Poing en 4G, Bélier dans
+    /// Écarlate) : elle retourne au sac plutôt que de changer (choix de l'utilisateur, 2026-12-21). Seuls la 3G, la 4G, Diamant
+    /// Étincelant / Perle Scintillante et Écarlate / Violet laissent tenir une CT. Avec la 2G, elle devient celle qui apprend la même
+    /// capacité (<see cref="HeldItemFromGen2"/>, <see cref="HeldItemToGen2"/>).
     /// </summary>
-    public static bool HoldsMachineOfAnotherMove(PKM pk, SaveFile to) => pk switch
+    public static bool HoldsMachineOfAnotherMove(PKM pk, SaveFile to)
     {
-        PK9 => to is SAV8BS && SV.Value.ByItem.ContainsKey(pk.HeldItem),
-        PB8 => to is SAV9SV && BDSP.Value.ByItem.ContainsKey(pk.HeldItem),
-        _ => false,
-    };
+        if (pk.Context == to.Context || pk.Format < 3 || to.Generation < 3 || !MachinesOf(pk.Context).ByItem.TryGetValue(HeldItem(pk), out var held))
+            return false;
+        return MachinesOf(to).ByItem.TryGetValue(held.Item, out var there) && there.Move != held.Move;
+    }
 
     /// <summary>
     /// Numéro dans un jeu de la 3e génération de l'objet tenu par un Pokémon de la 4e à la 8e (0 : aucun, ou absent de la 3G) ; ses
@@ -705,14 +707,17 @@ public static class SaveBag
     private static readonly Lazy<Machines> SV = new(() => new(ScarletViolet()));
 
     /// <summary>CT et DT du jeu de la sauvegarde.</summary>
-    private static Machines MachinesOf(SaveFile sav) => sav.Context switch
+    private static Machines MachinesOf(SaveFile sav) => sav is SAV6AO or SAV6AODemo ? ORAS.Value : MachinesOf(sav.Context);
+
+    /// <summary>De même d'après le format seul (6G : celles de X / Y).</summary>
+    private static Machines MachinesOf(EntityContext context) => context switch
     {
         EntityContext.Gen1 => Gen1.Value,
         EntityContext.Gen2 => Gen2.Value,
         EntityContext.Gen3 => Gen3.Value,
         EntityContext.Gen4 => Gen4.Value,
         EntityContext.Gen5 => Gen5.Value,
-        EntityContext.Gen6 => sav is SAV6AO or SAV6AODemo ? ORAS.Value : XY.Value,
+        EntityContext.Gen6 => XY.Value,
         EntityContext.Gen7 => SM.Value,
         EntityContext.Gen7b => LGPE.Value,
         EntityContext.Gen8 => SWSH.Value,
