@@ -92,6 +92,8 @@ public static class TransferMemories
     {
         if (to.Generation < pk.Format)
             return HasOlderMemories(pk) ? DescendingChain(pk, to, memories) : [];
+        if (pk is PB7 && to is SAV7) // celui de la 7G qu'il était, sinon celui de la 6G, qu'il redevient comme par Pokémon Bank
+            return [.. new[] { 7, 6 }.Select(g => memories.GetValueOrDefault((PokemonFingerprint.Of(pk), g))).OfType<TransferMemory>().Take(1)];
         if (LeftItsCostume(pk) && HasCostumes(to))
             return memories.TryGetValue((PokemonFingerprint.Of(pk), 6), out var costume) ? [costume] : [];
         return ClimbingChain(pk, gen3, to, memories);
@@ -294,14 +296,25 @@ public static class TransferMemories
     public static PK7 RestoreGen7(PK6 current, TransferMemory memory) =>
         RestoreGen7(current, memory, Gen6Transfer.IsCosplayPikachu(current) ? (byte)0 : Gen5Transfer.HeldForm(current, 7));
 
-    /// <summary>De même pour un Pokémon qui redescend de la 8G ; <paramref name="form"/> : sa forme en 7G.</summary>
+    /// <summary>
+    /// De même pour un Pokémon qui redescend de la 8G, ou qui revient de Let's Go (sans EV ni concours : il garde les siens) ;
+    /// <paramref name="form"/> : sa forme en 7G.
+    /// </summary>
     public static PK7 RestoreGen7(PKM current, TransferMemory memory, byte form)
     {
         var pk = new PK7(memory.Data.ToArray());
+        var before = pk.Clone();
         var evolved = Evolve(pk, current);
         pk.Form = form;
-        ((IContestStatsReadOnly)current).CopyContestStatsTo(pk);
+        if (current is not PB7)
+            ((IContestStatsReadOnly)current).CopyContestStatsTo(pk);
         RegainWithFriendships(pk, current, evolved, memory);
+        if (current is PB7)
+        {
+            Gen4Transfer.CopyEvs(before, pk);
+            pk.ResetPartyStats();
+            pk.RefreshChecksum();
+        }
         return pk;
     }
 
@@ -563,6 +576,7 @@ public static class TransferMemories
                 (PK6 pk6, { Format: <= 5 }) => DescendAsync(db, pk6, arrived, now),
                 (PK7 or PB7, { Format: <= 6 }) => DescendFromGen7Async(db, source, arrived, now),
                 (PK7 pk7, PB7 letsGo) => EnterLetsGoAsync(db, pk7, letsGo, now),
+                (PB7 letsGo, PK7 pk7) => EnterSunAsync(db, letsGo, pk7, now),
                 (PK8 or PB8 or PA8 or PK9, { Format: <= 7 }) => DescendFromGen8Async(db, source, arrived, now),
                 (PK8 or PB8 or PA8 or PK9, PK8 or PB8 or PA8 or PK9) when source.GetType() != arrived.GetType() => EnterSwitchGameAsync(db, source, arrived, now),
                 (PK6, PK6) when Gen6Transfer.IsCosplayPikachu(arrived) => DeleteAsync(db, PokemonFingerprint.Of(source), 6), // il a remis son costume
@@ -604,11 +618,22 @@ public static class TransferMemories
 
     /// <summary>
     /// D'Ultra-Soleil vers Let's Go : il est redevenu celui de Let's Go, s'il en venait (souvenir supprimé), et laisse celui de la
-    /// 7G, qu'il retrouvera en y revenant par la 6G (aucun chemin direct).
+    /// 7G, qu'il retrouvera en y revenant.
     /// </summary>
     private static async Task EnterLetsGoAsync(ApplicationDbContext db, PK7 source, PB7 arrived, DateTime now)
     {
         await DeleteAsync(db, PokemonFingerprint.Of(source), LetsGo);
+        await WriteAsync(db, source, arrived, now);
+    }
+
+    /// <summary>
+    /// De Let's Go vers Soleil à Ultra-Lune : il est redevenu celui de la 7G, s'il en venait (souvenir supprimé ; celui de la 6G,
+    /// qu'il a pu redevenir comme par Pokémon Bank, reste : il le retrouvera en 6G), et laisse celui de Let's Go (bonbons, taille,
+    /// poids), qu'il retrouvera en y revenant. Le PID ne change pas.
+    /// </summary>
+    private static async Task EnterSunAsync(ApplicationDbContext db, PB7 source, PK7 arrived, DateTime now)
+    {
+        await DeleteAsync(db, PokemonFingerprint.Of(source), 7);
         await WriteAsync(db, source, arrived, now);
     }
 

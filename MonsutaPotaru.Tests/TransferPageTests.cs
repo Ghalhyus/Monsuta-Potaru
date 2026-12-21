@@ -2086,7 +2086,7 @@ public sealed partial class TransferPageTests : PageTestContext
     }
 
     [Fact]
-    public async Task FromUltraSun_IntoLetsGo_SameGeneration_NoReturnToUltraSun_WarnsOfIllegalArrival()
+    public async Task FromUltraSun_IntoLetsGo_SameGeneration_WarnsOfIllegalArrival_AndCanComeBack()
     {
         var us = SwitchSaves.UltraSun();
         us.SetBoxSlotAtIndex(SwitchSaves.Legal(us, 25), 0, 0);
@@ -2106,7 +2106,7 @@ public sealed partial class TransferPageTests : PageTestContext
 
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
-        Assert.Contains("Pas de retour direct : pour revenir dans Ultra-Soleil, il devra passer par un jeu de 6G.", dialog);
+        Assert.DoesNotContain("retour", dialog); // Let's Go mène à Ultra-Soleil depuis le 2026-12-21
         Assert.Contains("Transfert impossible dans le vrai jeu : Let's Go, Pikachu ne reçoit que des Pokémon de Pokémon GO.", dialog);
     }
 }

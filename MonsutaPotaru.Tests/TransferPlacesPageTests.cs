@@ -339,33 +339,6 @@ public sealed class TransferPlacesPageTests : PageTestContext
         Assert.Equal("false", refused[0].GetAttribute("draggable"));
     }
 
-    [Fact]
-    public async Task TwoSaves_OnlyOneWay_StartsFromTheOneThatCanSend()
-    {
-        // Ultra-Soleil → Let's Go existe, Let's Go → Ultra-Soleil non : Let's Go à gauche, les Pokémon partent quand même d'Ultra-Soleil.
-        var letsGoSave = SwitchSaves.LetsGo();
-        letsGoSave.SetBoxSlotAtIndex(SwitchSaves.Legal(letsGoSave, 25), 0, 0);
-        Assert.True((await StoredSaves.AddAsync("sacha", "lets-go.sav", SwitchSaves.File(letsGoSave))).Ok);
-        var ultraSun = await StoreReal("sacha", "ultra-soleil.sav");
-        var letsGo = Db.StoredSaveId("sacha", "lets-go.sav");
-        Navigation.NavigateTo($"transfert?gauche={letsGo}");
-        var cut = Render<Bank>();
-        cut.WaitForText("Sauvegarde ouverte : Let's Go");
-        Assert.Contains("ultra-soleil.sav (7G → 7G)", await OptionText(cut, 1, $"{ultraSun}")); // proposée : ses Pokémon peuvent venir
-
-        await Choose(cut, 1, $"{ultraSun}");
-        cut.WaitForText("Autre sauvegarde : Let's Go");
-        Assert.Equal((ultraSun, letsGo), (Session.StoredSaveId, Session.Target?.StoredSaveId));
-        Assert.True(ArrivesIn(cut, 0));
-        Assert.False(SwapButton(cut).HasAttribute("disabled")); // « Inverser » ne change que les colonnes
-
-        Assert.Contains("locked", Slots(cut, 0)[0].ClassList); // aucun ne peut aller dans Ultra-Soleil
-        await Slots(cut, 0)[0].ClickAsync(new());
-        cut.WaitForText("Les Pokémon de « Let's Go, Pikachu — ");
-        Assert.Contains("ne peuvent pas aller dans « Ultra-Soleil — ", cut.Find(".alert-danger").TextContent);
-        Assert.Equal((ultraSun, letsGo), (Session.StoredSaveId, Session.Target?.StoredSaveId));
-    }
-
     // ---------- Adresses ----------
 
     [Fact]

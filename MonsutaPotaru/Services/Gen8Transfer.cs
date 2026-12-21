@@ -7,7 +7,8 @@ namespace MonsutaPotaru.Services;
 /// Conversion d'un Pokémon de la 8e génération (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus) au
 /// format de la 7e (Soleil à Ultra-Lune, et Let's Go), qu'aucun vrai jeu ne fait et que PKHeX ne sait pas faire : règles
 /// choisies par l'utilisateur (2026-12-21, fiche <c>docs/claude/collection.md</c>, « 8G → 7G »). De même d'Écarlate / Violet, droit
-/// en 7G, sans passer par un jeu de la 8G, qui n'a pas toutes ses espèces (« 9G → 7G ») :
+/// en 7G, sans passer par un jeu de la 8G, qui n'a pas toutes ses espèces (« 9G → 7G »), et de Let's Go vers Soleil à Ultra-Lune
+/// (2026-12-21 ; ses bonbons, sa taille et son poids restent dans son souvenir de Let's Go) :
 /// <list type="bullet">
 /// <item>gardés : PID, constante de chiffrement, sexe, chromatique, IV, entraînement ultime, EV (0 dans Let's Go, qui n'en a
 /// pas), expérience, noms, dresseur et ID secret, langue, bonheur, Pokérus, concours, marquages, et les rubans de la 7G ;</item>
@@ -74,6 +75,8 @@ public static class Gen8Transfer
         KeepWhatGen8Changed(pk, arrived);
         if (!KeepsItsOrigin(pk, letsGo: arrived is PB7))
             Arrive(pk, arrived, arrival);
+        else if (arrived.Version == GameVersion.Any) // étape d'un Pokémon descendu plus bas sans s'arrêter en 7G : il y arrive pour la première fois
+            arrived.Version = arrival;
         arrived.HealPP();
         arrived.ResetPartyStats();
         arrived.RefreshChecksum();
@@ -116,9 +119,12 @@ public static class Gen8Transfer
             return TransferMemories.RestoreGen7(pk, kept, FormIn(pk));
         var arrived = new PK7();
         CopyCommon(pk, arrived);
-        Gen4Transfer.CopyEvs(pk, arrived);
-        ((IContestStatsReadOnly)pk).CopyContestStatsTo(arrived);
-        CopyMemories((ITrainerMemories)pk, arrived);
+        Gen4Transfer.CopyEvs(pk, arrived); // 0 depuis Let's Go, qui n'a ni EV, ni concours, ni souvenirs
+        if (pk is not PB7)
+        {
+            ((IContestStatsReadOnly)pk).CopyContestStatsTo(arrived);
+            CopyMemories((ITrainerMemories)pk, arrived);
+        }
         return arrived;
     }
 

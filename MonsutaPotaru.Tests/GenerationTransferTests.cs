@@ -477,28 +477,6 @@ public sealed class GenerationTransferTests : IDisposable
     }
 
     [Fact]
-    public void OpenTarget_RefusesUnsupportedPairs()
-    {
-        var session = new SaveSession();
-        Assert.True(session.TryLoad(SwitchSaves.File(SwitchSaves.Scarlet()), "ecarlate", out var error), error);
-
-        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Old("rouge.sav")), "rouge.sav", out error));
-        Assert.Equal("Le transfert d'Écarlate vers Rouge n'est pas encore possible.", error);
-        Assert.Null(session.Target);
-
-        var scarlet = new SaveSession();
-        Assert.True(scarlet.TryLoad(SwitchSaves.File(SwitchSaves.Scarlet()), "ecarlate", out error), error);
-        Assert.False(scarlet.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Old("bleu.sav")), "bleu.sav", out error));
-        Assert.Equal("Le transfert d'Écarlate vers Bleu n'est pas encore possible.", error);
-
-        // 7G : pas de Let's Go vers Soleil / Lune / Ultra (PKHeX ne sait pas : « NoTransferRoute »).
-        var letsGo = new SaveSession();
-        Assert.True(letsGo.TryLoad(SwitchSaves.File(SwitchSaves.LetsGo()), "lgpe", out error), error);
-        Assert.False(letsGo.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.UltraSun()), "us", out error));
-        Assert.Equal("Le transfert de Let's Go, Pikachu vers Ultra-Soleil n'est pas encore possible.", error);
-    }
-
-    [Fact]
     public void Reset_PutsBothSavesBack_AndCloseTargetWaitsForPendingTransfers()
     {
         var bd = SwitchSaves.BrilliantDiamond();

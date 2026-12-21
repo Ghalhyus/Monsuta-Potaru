@@ -18,21 +18,15 @@
    vers la 6G, la 5G et la 4G, de même (souvenir de la 7G ou de Let's Go), avec les IV à 31 de l'entraînement ultime, la Ball et le talent que la 6G
    n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). De la 8G vers la 7G,
    la 6G et avant, jusqu'à la 1G, de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas, et les EV que Let's Go n'a pas. De la 9G vers la 8G,
-   que HOME fait en vrai (pas d'avertissement), ce que le site garde (souvenir de la 9G : type Téracristal, talent, Ball), et ce qu'il retrouve de la 8G, ou ce qui l'y attend ; de même d'un jeu de la 8G à un autre. De la 9G vers la 7G et avant, jusqu'à la 2G, comme depuis la 8G.
+   que HOME fait en vrai (pas d'avertissement), ce que le site garde (souvenir de la 9G : type Téracristal, talent, Ball), et ce qu'il retrouve de la 8G, ou ce qui l'y attend ; de même d'un jeu de la 8G à un autre. De la 9G vers la 7G et avant, jusqu'à la 1G, comme depuis la 8G.
+   De Let's Go vers Soleil à Ultra-Lune (aucun vrai jeu), le Pokémon de la 7G ou de la 6G qu'il redevient, et ce que le site garde (bonbons, taille, poids).
    Les boutons viennent de la page. *@
 
 <div class="card">
     <div class="card-body">
         <h2 class="h5">Transférer @Count(Target.Transfers.Count) vers @Target.GameName ?</h2>
 
-        @if (Target.Save is SAV7b && Source is SAV7)
-        {
-            <p class="mb-2">
-                <strong>Pas de retour direct :</strong> pour revenir dans @SourceGameName, @(Target.Transfers.Count == 1 ? "il devra" : "ils devront")
-                passer par un jeu de 6G.
-            </p>
-        }
-        else if (!GenerationTransfer.CanTransfer(Target.Save, Source))
+        @if (!GenerationTransfer.CanTransfer(Target.Save, Source))
         {
             <p class="mb-2">
                 <strong>Sans retour pour l'instant :</strong> @(Target.Transfers.Count == 1 ? "il ne pourra plus revenir" : "ils ne pourront plus revenir")
@@ -99,7 +93,7 @@
     /// <summary>Pourquoi aucun vrai jeu ne fait ce transfert (voir <see cref="GenerationTransfer.ArrivesIllegal"/>).</summary>
     private string IllegalReason() => Target.Save switch
     {
-        { Generation: <= 6 } when Source is SAV7b => $"{SourceGameName} n'envoie ses Pokémon que vers Pokémon HOME, pas vers la {TargetConsole()}",
+        { Generation: <= 7 } when Source is SAV7b => $"{SourceGameName} n'envoie ses Pokémon que vers Pokémon HOME, pas vers la {TargetConsole()}",
         { Generation: <= 2 } => $"les jeux {SourceConsole()} n'échangent pas avec ceux de la Game Boy",
         { Generation: 3 } when Source.Generation == 4 => "les jeux Nintendo DS reçoivent les Pokémon de la Game Boy Advance, mais n'y en renvoient pas",
         { Generation: 3 } when Source.Generation >= 5 => $"les jeux {SourceConsole()} ne renvoient pas de Pokémon vers la Game Boy Advance",
@@ -229,6 +223,7 @@
         (PK5 fromGen5, PK4 inGen4) => ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null),
         (PK6 fromGen6, PK3 or PK4 or PK5) => FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation),
         (PK7 or PB7, PK3 or PK4 or PK5 or PK6) => FromGen7Notes(transfer.Original, arrived, transfer.Kept?.Generation),
+        (PB7 letsGo, PK7) => LetsGoToSunNotes(letsGo, arrived, transfer.Kept is not null),
         (PK8 or PB8 or PA8 or PK9, PK3 or PK4 or PK5 or PK6 or PK7 or PB7) => FromGen8Notes(transfer.Original, arrived, transfer.Kept?.Generation),
         (PK9 fromGen9, PK8 or PB8 or PA8) => FromGen9Notes(fromGen9, arrived, transfer.Kept),
         (PK8 or PB8 or PA8, PK8 or PB8 or PA8) when transfer.Original.GetType() != arrived.GetType() => BetweenGen8Notes(transfer.Original, arrived, transfer.Kept),
@@ -275,6 +270,7 @@
         _ when arrived is null => null,
         { Kept: { } memory } when Target.Save.Generation == memory.Generation && TransferMemories.NeverIn(memory) =>
             $"Aura en {memory.Generation}G la {NatureAndAbility(arrived)} ; le site garde le reste jusqu'à son retour {HomeName(transfer.Home)}.",
+        { Kept: { } restored } when Source is SAV7b && Target.Save is SAV7 => $"Redevient le Pokémon qu'il était en {restored.Generation}G : {NatureAndAbility(arrived)}.",
         { Kept.Generation: TransferMemories.LetsGo } when arrived is PK7 =>
             "Retrouve ses vrais IV et son entraînement ultime ; le site garde ses bonbons jusqu'à son retour dans Let's Go.",
         { Kept.Generation: TransferMemories.LetsGo } => $"Redevient le Pokémon qu'il était dans Let's Go : {NatureAndAbility(arrived)}.",
@@ -600,6 +596,30 @@
             yield return "statut de Baron";
         if (pk is IGanbaru effort && effort.GV_HP + effort.GV_ATK + effort.GV_DEF + effort.GV_SPA + effort.GV_SPD + effort.GV_SPE > 0)
             yield return "niveaux d'effort";
+    }
+
+    /// <summary>
+    /// De Let's Go vers Soleil à Ultra-Lune : le talent que la 7G change, ses EV (aucun, sauf s'il redevient le Pokémon de la 7G ou de la
+    /// 6G qu'il était : <paramref name="restored"/>) et ce que le site garde jusqu'à son retour dans Let's Go.
+    /// </summary>
+    private IEnumerable<string> LetsGoToSunNotes(PB7 original, PKM arrived, bool restored)
+    {
+        List<string> kept = [];
+        if (!restored)
+        {
+            foreach (var change in AbilityAndBall(original, arrived, kept))
+                yield return change;
+            if (!Gen8Transfer.KeepsItsOrigin(original, letsGo: false))
+                kept.Add("lieu et date de capture");
+        }
+        if (original.AwakeningSum() > 0)
+        {
+            kept.Add("bonbons");
+            if (!restored)
+                yield return "Arrivera avec 0 EV : la 7G ne connaît pas ses bonbons.";
+        }
+        kept.Add("taille et poids");
+        yield return $"Gardés par le site, rendus s'il revient dans Let's Go : {string.Join(", ", kept)}.";
     }
 
     /// <summary>Les bonbons de Let's Go, qu'aucune autre génération ne connaît, ajoutés à ce que le site garde (<paramref name="kept"/>).</summary>
