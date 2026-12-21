@@ -599,7 +599,7 @@ public sealed partial class SaveSession
     /// </summary>
     private static List<string> Incompatibilities(SaveFile sav, PKM pk)
     {
-        if (!sav.Personal.IsPresentInGame(pk.Species, 0))
+        if (!HasSpecies(sav, pk.Species))
             return [SpeciesAbsentRefusal];
 
         var problems = new List<string>();
@@ -618,6 +618,13 @@ public sealed partial class SaveSession
             problems.Add("Ce Pokémon ne peut pas aller dans ce jeu.");
         return problems;
     }
+
+    /// <summary>
+    /// Le jeu a l'espèce, sous une forme au moins : Légendes Arceus n'a pas la forme normale de Caninos, de Zorua ou de Bargantua,
+    /// seulement celle de Hisui (refusés à tort jusqu'au 2026-12-21).
+    /// </summary>
+    internal static bool HasSpecies(SaveFile sav, ushort species) =>
+        Enumerable.Range(0, sav.Generation < 8 ? 1 : sav.Personal[species].FormCount).Any(form => sav.Personal.IsPresentInGame(species, (byte)form));
 
     /// <summary>
     /// La forme existe pour l'espèce (les formes seulement cosmétiques de Zarbi... sont hors de la table des espèces) ; dès
@@ -732,6 +739,6 @@ public readonly record struct PokemonPast(GameVersion Origin = GameVersion.Any, 
     /// <summary>Le souvenir de cette génération parmi ceux qui servent (<see cref="Kept"/>), null sinon.</summary>
     public TransferMemory? KeptOf(int generation) => Kept?.FirstOrDefault(m => m.Generation == generation);
 
-    /// <summary>Le souvenir de la 8G, d'Épée / Bouclier, de Légendes Arceus ou de Diamant Étincelant / Perle Scintillante ; null sans lui.</summary>
+    /// <summary>Ce qu'il était en 8G quand il l'a quittée, d'Épée / Bouclier, de Légendes Arceus ou de Diamant Étincelant / Perle Scintillante (le souvenir du jeu d'arrivée, s'il est autre, vient après) ; null sans lui.</summary>
     public TransferMemory? KeptOfGen8 => Kept?.FirstOrDefault(m => TransferMemories.FormatOf(m) == 8);
 }

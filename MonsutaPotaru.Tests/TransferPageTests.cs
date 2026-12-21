@@ -87,12 +87,11 @@ public sealed partial class TransferPageTests : PageTestContext
         await ChooseTarget(cut, targetId);
         cut.WaitForText("Autre sauvegarde : Écarlate — Ghal.");
 
-        // Ouverte depuis Écarlate : aucune cible (rien de plus récent pris en charge), mais Diamant Étincelant, dont les Pokémon
-        // peuvent venir (le sens se choisit en glissant).
+        // Ouverte depuis Écarlate : Diamant Étincelant, où ses Pokémon redescendent depuis le 2026-12-21.
         await ChooseTarget(cut, null);
         await Choose(cut, "ecarlate");
         cut.WaitForText("Sauvegarde ouverte : Écarlate");
-        Assert.Equal(["Stockage interne", "Diamant Étincelant — Ghal · de.sav (8G → 9G)"], await TargetOptions(cut));
+        Assert.Equal(["Stockage interne", "Diamant Étincelant — Ghal · de.sav (9G → 8G)"], await TargetOptions(cut));
         Assert.Contains("Stockage interne", cut.Find(".bank-zone").TextContent);
     }
 
@@ -232,7 +231,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Écarlate ?", dialog);
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 8G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // la 9G redescend en 8G depuis le 2026-12-21
         Assert.Contains("Objet rendu à ton sac : Super Repousse", dialog);
         await cut.ClickOn(".transfer-confirm .btn-secondary"); // « Annuler »
         Assert.Empty(cut.FindAll(".transfer-confirm"));
@@ -1300,6 +1299,72 @@ public sealed partial class TransferPageTests : PageTestContext
         dialog = await Send(cut, "ultra-soleil.sav", "epee.sav", null, SlotOf("ultra-soleil.sav", 109));
         Assert.Contains("Redevient le Pokémon qu'il était en 8G : nature Modeste, talent Gaz Inhibiteur.", dialog);
         Assert.Empty(cut.FindAll(".transfer-illegal")); // le vrai sens de Pokémon HOME
+    }
+
+    [Fact]
+    public async Task FromScarlet_IntoSword_LikeHome_AnnouncesWhatTheSiteKeeps_ThenBack()
+    {
+        // Écarlate (9G) → Épée (8G), que HOME fait en vrai (choix de l'utilisateur, 2026-12-21) : un Gallame au talent de la 9G dans une
+        // Ball de Hisui, un Dialga Originel, un Axoloto de Paldea grisé ; puis le retour.
+        var scarlet = SwitchSaves.Scarlet("Menzi", 781);
+        var gallade = Gen9ToGen8TransferTests.Pokemon(475);
+        (gallade.Ability, gallade.AbilityNumber, gallade.Ball, gallade.HeldItem) = (292, 2, (byte)Ball.LAUltra, 328); // Incisif, CT001
+        scarlet.SetBoxSlotAtIndex(gallade, 0, 0);
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(483, 0x22345679, 1), 0, 1);
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(194, 0x32345679, 1), 0, 2);
+        foreach (var (file, save) in new[] { ("ecarlate.sav", scarlet), ("epee.sav", SwitchSaves.Sword("Nabil", 778)) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "ecarlate.sav", "epee.sav", " · epee.sav (9G → 8G)", 0, 1);
+
+        Assert.Contains("ne peut pas aller dans l'autre sauvegarde", SaveSlots(cut)[2].GetAttribute("title"));
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal")); // Pokémon HOME le fait
+        Assert.Contains("Attaques oubliées : Téra Explosion", dialog);
+        Assert.Contains("Objet rendu à ton sac : CT01", dialog);
+        Assert.Contains("Aura le talent Impassible en 8G.", dialog);
+        Assert.Contains("Sera dans une Poké Ball : Épée n'a pas la sienne.", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 9G : type Téracristal Spectre, talent Incisif, Ball, lieu de capture.", dialog);
+        Assert.Contains("Prendra sa forme normale : Épée n'a pas l'autre.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "epee.sav", "ecarlate.sav", null, SlotOf("epee.sav", 475));
+        Assert.Contains("Redevient le Pokémon qu'il était en 9G : nature Modeste, talent Incisif.", dialog);
+    }
+
+    [Theory]
+    [InlineData("epee.sav", "Retrouve ce qu'il avait en 8G : facteur Gigamax, niveau Dynamax.", "rendus s'il revient dans Épée")]
+    [InlineData("legendes.sav", "Gardés par le site, rendus s'il revient dans Épée / Bouclier : facteur Gigamax, niveau Dynamax.", "Retrouve ce qu'il avait en 8G")]
+    public async Task FromSword_ThroughScarlet_AnnouncesGigantamaxFoundAgain_OrWaitingInSword(string target, string said, string notSaid)
+    {
+        var sword = SwitchSaves.Sword("Nabil", 778);
+        sword.SetBoxSlotAtIndex(Gen8ToGen7TransferTests.Pokemon(), 0, 0);
+        foreach (var (file, save) in new[] { ("epee.sav", sword), ("ecarlate.sav", SwitchSaves.Scarlet("Menzi", 781)), ("legendes.sav", SwitchSaves.Arceus("Rei", 779)) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+        await Send(cut, "epee.sav", "ecarlate.sav", null, 0);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        var dialog = await Send(cut, "ecarlate.sav", target, null, SlotOf("ecarlate.sav", 25));
+
+        Assert.Contains(said, dialog);
+        Assert.DoesNotContain(notSaid, dialog);
+    }
+
+    [Fact]
+    public async Task FromLegendsArceus_IntoSword_AnnouncesTheNormalFormOfAnOriginDragon()
+    {
+        var legends = SwitchSaves.Arceus("Rei", 779);
+        legends.SetBoxSlotAtIndex(Gen8ToGen7TransferTests.Legends(483, 0x22345679, 1), 0, 0); // Dialga
+        foreach (var (file, save) in new[] { ("legendes.sav", legends), ("epee.sav", SwitchSaves.Sword("Nabil", 778)) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var dialog = await Send(Render<Bank>(), "legendes.sav", "epee.sav", null, 0);
+        Assert.Contains("Prendra sa forme normale : Épée n'a pas l'autre.", dialog);
+        Assert.Contains("Sera dans une Poké Ball : Épée n'a pas la sienne.", dialog); // sa Super Ball de Hisui
+        Assert.Contains("Gardés par le site, rendus s'il revient dans Légendes Arceus : statut de Baron, niveaux d'effort", dialog);
     }
 
     [Fact]

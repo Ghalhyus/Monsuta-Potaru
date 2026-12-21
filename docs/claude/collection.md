@@ -638,8 +638,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   emplacement. Né en 8G ou dans Pokémon GO (et né dans Let's Go, vers Soleil à Ultra-Lune) : jeu d'arrivée, lieu 30001 ; né avant : les
   siens, légal. **Let's Go** : 0 EV, taille et poids gardés.
   **Souvenirs** (sans migration) : **8** (Épée / Bouclier), **81** (Légendes Arceus) et **82** (Diamant Étincelant / Perle
-  Scintillante), le Pokémon de la 8G descendu, un seul à la fois (`Gen8Keys`, `FormatOf` donne la vraie génération) ; dans un autre jeu
-  de la 8G ou en 9G, il redevient celui du souvenir, puis PKHeX le convertit (`RestoreGen8`, `UpFromGen7`), aussi droit depuis la 6G et
+  Scintillante), le Pokémon de la 8G descendu (`Gen8Keys`, `FormatOf` donne la vraie génération ; un par jeu depuis la 9G → 8G, voir plus
+  bas) ; dans un autre jeu de la 8G ou en 9G, il redevient celui du souvenir, puis PKHeX le convertit (`RestoreGen8`, `UpFromGen7`), aussi droit depuis la 6G et
   avant. **7** et **70** aussi, le Pokémon de la 7G ou de Let's Go **retenu dès sa montée** en 8G (région de la console, affection,
   bonbons) : il le redevient en redescendant, avec la nature, l'entraînement ultime, le talent et les marquages de la 8G
   (`KeepWhatGen8Changed`). Venu de Let's Go, le Pokémon de la 8G garde ses EV et ses concours. Les formes changées sans objet dans
@@ -696,7 +696,36 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   souvenirs que vers la 2G ; à une escale en 2G, « Retrouve ce qu'il avait en 8G ». Vérifié dans le navigateur : 8 vrais Pokémon
   d'`epee.sav` reviennent de `rouge.sav` identiques (dont 3 par Argent), au traceur HOME et aux attaques oubliées près, et légaux ;
   Légendes Arceus et Diamant Étincelant par les tests seulement. Tests : `Gen8ToGen1TransferTests`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  Consigne suivante (2026-12-21, « 9G descendante ») : 8G → 1G commité, puis **9G → 8G** (puis 9G → 7G, 6G… 1G, une génération cible à
+  la fois, même cycle : essai de l'utilisateur, son commit, la suivante) : sources Écarlate, Violet (**pas Légendes Z-A**, à part) ;
+  cibles Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus. **HOME le fait en vrai** : pas d'avertissement, le
+  Pokémon arrive légal. Conversion de PKHeX, avec les règles du site (`Services/Gen9Transfer.cs`) : œufs, espèces et formes absentes
+  grisés (Paldea ; Hisui hors de Légendes Arceus) ; menthe gardée ; talent absent (Incisif de Gallame) : celui du même emplacement ;
+  Ball de Hisui : Poké Ball dans Épée / Bouclier seulement (choix : comme PKHeX) ; **Dialga et Palkia Originels** normaux hors de
+  Légendes Arceus, **aussi depuis Légendes Arceus** vers les autres jeux (`UpFromGen8`, refusés avant). Forme liée à un objet
+  (`HeldForm`) : celle de l'objet encore tenu à l'arrivée. **CT tenue** : rendue au sac entre Écarlate / Violet et Diamant Étincelant,
+  dans les deux sens (`SaveBag.HoldsMachineOfAnotherMove` : mêmes numéros, autres capacités).
+  **Souvenirs** (sans migration) : **9**, le Pokémon de la 9G descendu (`RestoreGen9` : type Téracristal, talent, Ball, lieu de
+  capture) ; menthe, entraînement ultime, marquages et emplacement du talent changés en 8G restent (`KeepWhatChanged`). **8, 81 ou 82**
+  aussi, le Pokémon de la 8G **retenu dès sa montée** (Gigamax, niveau Dynamax, Baron, niveaux d'effort). Il ne sert que dans **son**
+  jeu ; dans un autre de la 8G, on part du Pokémon de la 9G (parti du souvenir d'Épée, il arrivait dans Légendes Arceus avec la Poké
+  Ball d'Épée : vu dans le navigateur).
+  **Un souvenir par jeu de la 8G** (demande de l'utilisateur, même jour : « un Pokémon doit récupérer son niveau de Dynamax en revenant
+  dans Épée et Bouclier » ; avant, un seul à la fois, et un Pokémon de raid revenait à 0, illégal pour PKHeX). Chaque jeu quitté laisse le
+  sien (8, 81, 82), **aussi d'un jeu de la 8G à un autre** (`EnterGen8GameAsync`), supprimé seulement au retour dans ce jeu : niveau
+  Dynamax et facteur Gigamax dans Épée / Bouclier, Baron, niveaux d'effort et Ball de Hisui dans Légendes Arceus, quels que soient les
+  jeux traversés. En remontant de la 7G, le plus récent (`RecordedAt`) dit ce qu'il était en 8G, puis celui du jeu d'arrivée s'ajoute
+  (`LatestSteps`, `UpFromGen8`). Confirmation : « Gardés par le site, rendus s'il revient dans Épée / Bouclier : … »
+  (`BetweenGen8Notes`, `WaitingInGen8`).
+  Piège : HOME met la taille cachée (`HeightScalar`) à celle que le jeu montre (`Scale`) ; sans cela, un Pokémon d'Écarlate qui en
+  revient est illégal (`StatIncorrectScaleValue`).
+  Bug corrigé au passage : **seize espèces dont Légendes Arceus n'a que la forme de Hisui** (Caninos, Voltorbe, Typhlosion, Zorua,
+  Bargantua blanc…) étaient refusées partout, retrait et GTS compris : `SaveSession.HasSpecies` regarde toutes les formes.
+  Vérifié dans le navigateur : 28 vrais Pokémon d'`epee.sav` passent par Écarlate (dont 7 aussi par Légendes Arceus) et reviennent
+  identiques, aux attaques oubliées près, et 28 par Légendes Arceus seule (6 avec un niveau Dynamax, rendu) ; les 8 d'`exemple-ecarlate.sav` de même par Épée et Légendes
+  Arceus. Pas de vraie sauvegarde d'Écarlate ni de Violet. Tests : `Gen9ToGen8TransferTests`, `TransferPageTests.FromScarlet_IntoSword_…`,
+  `FromSword_ThroughScarlet_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen9 → Gen8, Gen8a et Gen8b (`Gen9Transfer`) ; Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -1097,7 +1126,14 @@ puis par le Time Capsule ; depuis la **8e** (Épée, Bouclier, Diamant Étincela
 (Dialga et Palkia Originels y sont normaux), une menthe devient la vraie nature, talent absent remplacé par celui du même emplacement,
 Ball de Hisui remplacée par celle du même nom ou une Poké Ball, 0 EV dans Let's Go ; le site garde le Pokémon de la 8G (Gigamax, niveau
 Dynamax, rubans et marques, statut de Baron, niveaux d'effort) et le rend quand il y remonte, et retient dès la montée celui de la 7G ou de
-Let's Go (bonbons) ; et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha), de même puis comme depuis la 7e ; et vers la **5e** (Noire, Blanche, Noire 2, Blanche 2), de même puis comme depuis la 6e ; et vers la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), de même puis comme depuis la 5e ; et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e (Pokémon coréens refusés) ; et vers la **2e** (Or, Argent, Cristal), de même puis comme depuis la 3e ; et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule. Un **cristal Z** tenu disparaît en
+Let's Go (bonbons) ; et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha), de même puis comme depuis la 7e ; et vers la **5e** (Noire, Blanche, Noire 2, Blanche 2), de même puis comme depuis la 6e ; et vers la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), de même puis comme depuis la 5e ; et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e (Pokémon coréens refusés) ; et vers la **2e** (Or, Argent, Cristal), de même puis comme depuis la 3e ; et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même puis par le Time Capsule ; depuis
+**Écarlate / Violet** vers la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus), **comme par Pokémon
+HOME** (pas d'avertissement) : formes de Paldea et de Hisui grisées si le jeu ne les a pas, Dialga et Palkia Originels normaux hors de
+Légendes Arceus, menthe gardée, talent absent remplacé par celui du même emplacement, Ball de Hisui changée en Poké Ball dans Épée /
+Bouclier, CT tenue rendue au sac ; le site garde le Pokémon de la 9G (type Téracristal, talent, Ball, lieu de capture) et le rend quand il y
+remonte, et retient dès la montée celui de la 8G. **Entre jeux de la 8G et de la 9G**, le site garde un souvenir par jeu de la 8G : un
+Pokémon retrouve toujours son niveau Dynamax et son facteur Gigamax en revenant dans Épée / Bouclier, son statut de Baron et ses niveaux
+d'effort dans Légendes Arceus, quels que soient les jeux traversés. Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un

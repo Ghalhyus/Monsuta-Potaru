@@ -10,7 +10,7 @@ namespace MonsutaPotaru.Services;
 /// sauvegarde ouverte (0 : aucun). <see cref="Restored"/> : le souvenir de la 2G qu'un Pokémon de la 1G retrouve en la
 /// quittant (<see cref="Gen2Memories"/> ; null : aucun). <see cref="Restored3"/> : le souvenir de la 3G qu'un Pokémon de la 1G
 /// ou de la 2G retrouve en allant en 3G et après (<see cref="Gen3Memories"/> ; null : aucun). <see cref="Kept"/> : celui de la
-/// 4G à la 8G qu'il redevient en y remontant, ou de la 3G à la 7G dont il reprend ce qu'il y avait en y redescendant
+/// 4G à la 9G qu'il redevient en y remontant, ou de la 3G à la 8G dont il reprend ce qu'il y avait en y redescendant
 /// (<see cref="TransferMemories"/> ; null : aucun). <see cref="Home"/> : pour un Pokémon qui remonte, la
 /// génération du jeu où il était avant de descendre, s'il vient de la Game Boy ou s'il n'a fait que passer par la génération
 /// d'arrivée (3 à 8, ou les numéros à part de Let's Go et de la 8G : <see cref="TransferMemories.GenerationOf"/> ; 0 sinon). <see cref="PpUps"/> : les PP Plus des attaques oubliées, rendus à la sauvegarde ouverte (null :
@@ -242,10 +242,10 @@ public sealed partial class SaveSession
     /// <summary>
     /// Le souvenir qui compte à l'arrivée (<see cref="PendingTransfer.Kept"/>) : en montant, celui du Pokémon qu'il redevient ;
     /// en descendant, celui de la génération d'arrivée, dont il reprend le lieu de capture (pas celui d'une étape d'avant, ni d'une
-    /// génération plus ancienne que lui : il n'y a pas été capturé).
+    /// génération plus ancienne que lui : il n'y a pas été capturé) ; de la 9G vers la 8G, celui qu'il y redevient.
     /// </summary>
     private TransferMemory? KeptMemory(PKM pk, SaveFile to) =>
-        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format
+        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format || pk is PK9
             || (TransferMemories.FormatOf(m) == Math.Max((int)to.Generation, 3) && TransferMemories.FormatOf(m) >= pk.Generation));
 
     /// <summary>

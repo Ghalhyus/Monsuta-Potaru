@@ -94,6 +94,11 @@ Pour les sacs, objets et CT : `inventaire.md`.
   légale (vraies `y.sav` et `rubis-omega.sav`) ; les Pokémon de Rubis Oméga, illégaux en 6G par la région de la
   console, deviennent légaux en 8G (pas de contrôle de région). Les illégaux vus en essai étaient tous d'espèces absentes
   du jeu (`TransferBad`, `EncConditionBadSpecies`), grisées par `SaveSession.Incompatibilities`.
+- **9G → 8G** (2026-12-21, PKHeX 26.12.2) : PK9 → PK8, PB8 et PA8 marchent et le Pokémon arrive légal avec le traceur (toutes les espèces
+  communes essayées), sans objet tenu ni type Téracristal changé. PKHeX **convertit aussi une espèce ou une forme absente** du jeu
+  (`Success`), et un œuf perd son état d'œuf : `Gen9Transfer.Refusal` vérifie avant. `Personal.IsPresentInGame(espèce, 0)` ne dit pas
+  si une espèce est dans Légendes Arceus (16 n'y ont que leur forme de Hisui) : `SaveSession.HasSpecies`. Un PK9 avec traceur doit avoir
+  `HeightScalar` = `Scale` ; Dialga, Palkia et Giratina Originels sans leur objet y sont illégaux (`FormItemInvalid`).
 - Une espèce absente du jeu cible fait répondre `IncompatibleSpecies` à `EntityConverter` : `SaveSession.Convert` le
   traduit en « Cette espèce n'existe pas dans ce jeu. ». Une espèce au-delà de `MaxSpeciesID` d'un jeu de 8e génération
   ou plus (Brindibou vers Diamant Étincelant, 493 espèces) a le même refus, et non « n'existe pas dans cette génération ».

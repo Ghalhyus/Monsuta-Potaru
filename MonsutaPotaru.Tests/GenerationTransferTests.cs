@@ -44,7 +44,8 @@ public sealed class GenerationTransferTests : IDisposable
     /// <summary>
     /// Écrit les sauvegardes Switch d'exemple dans le dossier donné, pour essayer « Transfert » sans vraie partie :
     /// <c>MONSUTA_POTARU_SWITCH_OUT=dossier dotnet test</c>. Épée, Diamant Étincelant et Légendes Arceus ont chacune des
-    /// Pokémon légaux (le premier tient une Super Repousse, absente d'Écarlate, le deuxième des Restes) ; Écarlate est vide.
+    /// Pokémon légaux (le premier tient une Super Repousse, absente d'Écarlate, le deuxième des Restes) ; ceux d'Écarlate
+    /// couvrent les cas de la 9G → 8G (<see cref="Gen9ToGen8TransferTests.ScarletSample"/>).
     /// Pour la 7e génération : Ultra-Soleil (la vraie sauvegarde, des Pokémon légaux en tête de la boîte 1, le premier tient
     /// une Flûte Noire, absente de la 8e génération), Let's Go Pikachu (pas d'objet tenu dans ce jeu) et Soleil (fabriquée,
     /// l'île de Mele-Mele commencée : <see cref="MeleMeleStarted"/>, pour essayer les cartes d'Alola de la complétion).
@@ -76,7 +77,7 @@ public sealed class GenerationTransferTests : IDisposable
             }
             File.WriteAllBytes(Path.Combine(folder, file), SwitchSaves.File(save));
         }
-        File.WriteAllBytes(Path.Combine(folder, "exemple-ecarlate.sav"), SwitchSaves.File(SwitchSaves.Scarlet()));
+        File.WriteAllBytes(Path.Combine(folder, "exemple-ecarlate.sav"), SwitchSaves.File(Gen9ToGen8TransferTests.ScarletSample()));
         Assert.All(samples.Select(s => s.File).Append("exemple-ecarlate.sav"), f => Assert.True(File.Exists(Path.Combine(folder, f))));
     }
 
@@ -487,8 +488,8 @@ public sealed class GenerationTransferTests : IDisposable
 
         var scarlet = new SaveSession();
         Assert.True(scarlet.TryLoad(SwitchSaves.File(SwitchSaves.Scarlet()), "ecarlate", out error), error);
-        Assert.False(scarlet.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.BrilliantDiamond(tid: 1)), "de", out error));
-        Assert.Equal("Le transfert d'Écarlate vers Diamant Étincelant n'est pas encore possible.", error);
+        Assert.False(scarlet.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.LetsGo()), "lgpe", out error));
+        Assert.Equal("Le transfert d'Écarlate vers Let's Go, Pikachu n'est pas encore possible.", error);
 
         // 7G : pas de Let's Go vers Soleil / Lune / Ultra (PKHeX ne sait pas : « NoTransferRoute »).
         var letsGo = new SaveSession();

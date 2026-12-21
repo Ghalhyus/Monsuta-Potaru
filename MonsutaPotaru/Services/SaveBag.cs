@@ -570,6 +570,17 @@ public static class SaveBag
     }
 
     /// <summary>
+    /// Le Pokémon tient une CT d'Écarlate / Violet et part vers Diamant Étincelant / Perle Scintillante, ou l'inverse : les seuls jeux
+    /// depuis la 5G qui laissent tenir une CT, dont les mêmes numéros n'apprennent pas les mêmes capacités. Elle retourne au sac.
+    /// </summary>
+    public static bool HoldsMachineOfAnotherMove(PKM pk, SaveFile to) => pk switch
+    {
+        PK9 => to is SAV8BS && SV.Value.ByItem.ContainsKey(pk.HeldItem),
+        PB8 => to is SAV9SV && BDSP.Value.ByItem.ContainsKey(pk.HeldItem),
+        _ => false,
+    };
+
+    /// <summary>
     /// Numéro dans un jeu de la 3e génération de l'objet tenu par un Pokémon de la 4e à la 8e (0 : aucun, ou absent de la 3G) ; ses
     /// CT01 à CT50 apprennent les mêmes capacités.
     /// </summary>

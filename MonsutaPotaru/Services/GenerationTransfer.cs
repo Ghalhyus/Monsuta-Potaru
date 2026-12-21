@@ -51,7 +51,8 @@ namespace MonsutaPotaru.Services;
 /// la 7e (Soleil, Lune, Ultra-Soleil, Ultra-Lune ; Let's Go Pikachu / Évoli) vers la 8e (Épée / Bouclier, Diamant
 /// Étincelant / Perle Scintillante, Légendes Arceus) et vers Écarlate / Violet, et, par le site seul, vers la 6e
 /// (<see cref="Gen7Transfer"/>), la 5e, la 4e, la 3e, la 2e et la 1re (de même puis comme depuis la 6e) ; la 8e vers Écarlate / Violet, et, par le site
-/// seul, vers la 7e, Let's Go compris (<see cref="Gen8Transfer"/>), la 6e, la 5e, la 4e, la 3e, la 2e et la 1re (de même puis comme depuis la 7e). Les autres
+/// seul, vers la 7e, Let's Go compris (<see cref="Gen8Transfer"/>), la 6e, la 5e, la 4e, la 3e, la 2e et la 1re (de même puis comme depuis la 7e) ; Écarlate /
+    /// Violet vers la 8e, comme HOME (<see cref="Gen9Transfer"/>). Les autres
 /// conversions restent celles de PKHeX seul, jusqu'à leur tour.
 /// </para>
 /// <para>
@@ -87,6 +88,7 @@ public static class GenerationTransfer
         [EntityContext.Gen8] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8a] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8b] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen9],
+        [EntityContext.Gen9] = [EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
     };
 
     /// <summary>
@@ -271,6 +273,8 @@ public static class GenerationTransfer
         PK7 or PB7 when to.Generation < 7 && Leads(pk.Context, to) => DownFromGen7(pk, to, out result, past),
         PK7 or PB7 => UpFromGen7(pk, to, out result, past),
         PK8 or PB8 or PA8 when to.Generation < 8 && Leads(pk.Context, to) => DownFromGen8(pk, to, out result, past),
+        PK8 or PB8 or PA8 => UpFromGen8(pk, to, out result, past),
+        PK9 pk9 when Leads(pk.Context, to) => Gen9Transfer.Convert(pk9, to, past, out result),
         _ => ByPkhex(pk, to, out result),
     };
 
@@ -357,10 +361,35 @@ public static class GenerationTransfer
     private static PKM? UpFromGen7(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
     {
         if (to.Generation >= 8 && past.KeptOfGen8 is { } gen8)
-            return InFormatOf(TransferMemories.RestoreGen8(pk, gen8, to), to, out result);
+            return UpFromGen8(TransferMemories.RestoreGen8(pk, gen8, to), to, out result, past);
         if (pk is PK7 && to is SAV7b && past.KeptOf(TransferMemories.LetsGo) is { } letsGo)
             return InFormatOf(TransferMemories.RestoreLetsGo(pk, letsGo, to), to, out result);
         return InFormatOf(pk, to, out result);
+    }
+
+    /// <summary>
+    /// Un Pokémon de la 8e génération vers un autre jeu de la 8G ou la 9e : celle de PKHeX (HOME), sauf s'il a déjà été dans
+    /// ce jeu : il redevient le Pokémon qu'il y était, avec ce qu'il a gagné depuis (niveau Dynamax rendu dans Épée / Bouclier). Dialga et Palkia Originels de
+    /// Légendes Arceus, qui n'y tiennent pas leur cristal, prennent leur forme normale dans les autres jeux (choix de l'utilisateur,
+    /// 2026-12-21).
+    /// </summary>
+    private static PKM? UpFromGen8(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
+    {
+        if (to is SAV9SV && past.KeptOf(9) is { } gen9)
+        {
+            result = EntityConverterResult.Success;
+            return TransferMemories.RestoreGen9(pk, gen9);
+        }
+        if (pk.GetType() != to.PKMType && past.KeptOf(TransferMemories.Gen8KeyOf(to)) is { } own)
+        {
+            result = EntityConverterResult.Success;
+            return TransferMemories.RestoreGen8(pk, own, to);
+        }
+        if (!Gen8Transfer.IsOriginDragon(pk) || to is not (SAV8SWSH or SAV8BS or SAV9SV))
+            return InFormatOf(pk, to, out result);
+        var normal = pk.Clone();
+        normal.Form = 0;
+        return InFormatOf(normal, to, out result);
     }
 
     /// <summary>
@@ -667,12 +696,15 @@ public static class GenerationTransfer
     /// <summary>
     /// L'objet tenu par <paramref name="pk"/> peut rester sur lui dans le jeu <paramref name="to"/> (aucun objet compris, et
     /// un objet sans équivalent, refusé à part : <see cref="HoldsLostItem"/>) ; sinon il retourne au sac de la sauvegarde de
-    /// départ (un Abricot de la 2G, absent de la 3G ; tout objet vers la 1G, qui n'en tient pas), sauf un cristal Z, qui disparaît.
+    /// départ (un Abricot de la 2G, absent de la 3G ; tout objet vers la 1G, qui n'en tient pas ; une CT entre Écarlate / Violet et
+    /// Diamant Étincelant), sauf un cristal Z, qui disparaît.
     /// </summary>
     public static bool KeepsHeldItemOf(PKM pk, SaveFile to)
     {
         if (to.Generation == 1)
             return pk.HeldItem == 0 || HoldsLostItem(pk, to) || LosesZCrystal(pk, to);
+        if (SaveBag.HoldsMachineOfAnotherMove(pk, to))
+            return false;
         return HeldItemIn(pk, to) is var item and not 0 ? KeepsHeldItem(to, item) : SaveBag.HeldItem(pk) == 0 || LosesZCrystal(pk, to);
     }
 

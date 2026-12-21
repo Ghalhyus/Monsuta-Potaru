@@ -457,7 +457,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         var source = await ReadSourceAsync(db, userId, bankId);
         if (source is null)
             return null;
-        var present = source.Sav is { } sav ? (Func<ushort, bool>)(s => sav.Personal.IsPresentInGame(s, 0)) : _ => true;
+        var present = source.Sav is { } sav ? (Func<ushort, bool>)(s => SaveSession.HasSpecies(sav, s)) : _ => true;
         var species = SpeciesUpTo(source.Sav?.MaxSpeciesID ?? source.Pokemon.MaxSpeciesID, present);
         return new(View(source.Pokemon, source.Entry.IsLegal), source.Origin, source.Save is not null, source.Problem, Games(source.Family), species);
     }
@@ -606,7 +606,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         if (wanted.Species is not { } species || species == 0)
             return "Choisis le Pokémon que tu demandes en échange.";
         var max = source.Sav?.MaxSpeciesID ?? source.Pokemon.MaxSpeciesID;
-        if (species > max || (source.Sav is { } sav && !sav.Personal.IsPresentInGame(species, 0)))
+        if (species > max || (source.Sav is { } sav && !SaveSession.HasSpecies(sav, species)))
             return $"{NameOf(species)} n'existe pas dans le jeu de ce Pokémon : choisis-en un autre.";
         var personal = PersonalOf(species);
         return wanted.Gender switch
