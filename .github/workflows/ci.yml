@@ -4,7 +4,8 @@
 # Revue de la qualité du code par SonarCloud (organisation ghalhyus, projet de clé ghalhyus_monsuta-potaru), avec la couverture des
 # tests : pour information, elle ne fait jamais échouer la CI (seuls les tests décident, donc le déploiement).
 # Dépôt public : les journaux des Actions sont visibles de tous, n'y afficher ni secret ni donnée du site.
-# Secrets du dépôt : VPS_HOST (adresse IP), VPS_USER (debian), VPS_SSH_KEY (clé privée réservée à GitHub),
+# Secrets du dépôt : VPS_HOST (adresse IP), VPS_USER (debian), VPS_IMAGES_SSH_KEY (clé qui ne sait que lire les images,
+# deploy\cle-ci.cmd ; jamais celle du déploiement : ce workflow tourne sur toutes les branches, sans approbation),
 # VPS_KNOWN_HOSTS (empreinte du serveur, ssh-keyscan), SONAR_TOKEN (jeton SonarCloud).
 name: CI
 
@@ -30,20 +31,21 @@ jobs:
 
       - name: Accès SSH au VPS
         env:
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_IMAGES_SSH_KEY: ${{ secrets.VPS_IMAGES_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
-          if [ -z "$VPS_SSH_KEY" ] || [ -z "$VPS_KNOWN_HOSTS" ] || [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ]; then
-            echo "::error::Secrets VPS_HOST, VPS_USER, VPS_SSH_KEY ou VPS_KNOWN_HOSTS manquants : voir le manuel d'installation."
+          if [ -z "$VPS_IMAGES_SSH_KEY" ] || [ -z "$VPS_KNOWN_HOSTS" ] || [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ]; then
+            echo "::error::Secrets VPS_HOST, VPS_USER, VPS_IMAGES_SSH_KEY ou VPS_KNOWN_HOSTS manquants : voir le manuel d'installation."
             exit 1
           fi
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_IMAGES_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       # Images des Pokémon, objets et sprites Donjon Mystère : exigées par les tests d'images (comme outils\recuperer-images.cmd).
+      # Le serveur impose cette commande tar à la clé de la CI : toute autre serait ignorée (deploy/cle-ci.ps1).
       - name: Images (depuis le VPS)
         env:
           CIBLE: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}

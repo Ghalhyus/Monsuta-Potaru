@@ -302,6 +302,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `outils/carte-parc.py` | Prépare une carte de Tiled pour le parc : vérifications, types de cases (`habitats`), carte dans `wwwroot/parc/`, planches dans `images/parc/tuiles/` (Python seul ; un `.tmx` est exporté par Tiled en ligne de commande) |
 | `deploy/changer-domaine.sh` | Change l'adresse du site, avec retour en arrière (`docs/claude/ci-cd.md`, « Nom de domaine ») |
 | `deploy/couper-site.sh` | Fuite de données : coupe le site, garde les traces, sort les adresses des joueurs, rouvre (`docs/claude/securite.md`) |
+| `deploy/cle-ci.cmd` (`cle-ci.ps1`) | Crée la clé SSH de la CI, qui ne peut que lire les images du serveur (`docs/claude/ci-cd.md`) |
 | `deploy/fond-parc.cmd` (`fond-parc.ps1`) | Envoie les planches du parc dans les images du serveur, par SSH |
 | `deploy/sons-serveur.cmd` (`sons-serveur.ps1`) | Envoie les musiques (`images/sons/*.mp3` : animation d'échange ; libres seulement) dans les images du serveur, par SSH |
 | `MonsutaPotaru.Tests/AllTheMonsLivingDexTests.cs` | Living dex All the Mons : cases de chaque mode (Méga de Légendes Z-A, formes et espèces du modpack, ce que Cobblemon n'a pas), images versionnées, formes de Cobblemon lues comme celles de PKHeX, création sur un monde seulement, comptage de l'équipe et du PC |

@@ -4,8 +4,9 @@
 # sauvegarde des données, envoi du code (même archive que deploy\publier.ps1), images manquantes (outils/images.py,
 # comme deploy\images-serveur.cmd), reconstruction Docker, et vérification que le site répond.
 # Dépôt public : les journaux des Actions sont visibles de tous, n'y afficher ni secret ni donnée du site.
-# Secrets du dépôt : VPS_HOST (adresse IP), VPS_USER (debian), VPS_SSH_KEY (clé privée réservée à GitHub),
-# VPS_KNOWN_HOSTS (empreinte du serveur, ssh-keyscan).
+# Secrets du dépôt : VPS_HOST (adresse IP), VPS_USER (debian), VPS_KNOWN_HOSTS (empreinte du serveur, ssh-keyscan).
+# Secret de l'environnement « production » : VPS_SSH_KEY (clé privée du déploiement), lisible seulement depuis main et
+# après approbation. Ne pas la remettre dans les secrets du dépôt : tout workflow, sur toute branche, la lirait.
 name: CD
 
 on:

@@ -177,6 +177,7 @@ compilation). Les migrations de la base s'appliquent au démarrage.
 | `deploy/publier.cmd` (`publier.ps1`) | Depuis Windows : envoie le code sur le VPS et le met à jour |
 | `deploy/installer-serveur.sh` | Sur le VPS, une seule fois : pare-feu, sécurisation de SSH, Docker, `.env`, sauvegarde nocturne, démarrage |
 | `deploy/securiser-serveur.sh` | Sur le VPS (lancé par `installer-serveur.sh`, relançable) : fail2ban pour SSH (5 échecs en 10 min : banni 1 h, plus à chaque récidive, une semaine au plus), SSH réservé à l'utilisateur courant (3 essais, 1 min pour s'identifier, sans X11), clé de GitHub bridée (`restrict`) ; adresse bannie par erreur : manuel d'installation, « En cas de problème » |
+| `deploy/cle-ci.cmd` (`cle-ci.ps1`) | Depuis Windows : crée la clé SSH de la CI, bridée à la lecture des images, et la donne par le presse-papiers |
 | `deploy/sauvegarder.sh` | Sauvegarde du volume de données (lancée chaque nuit par cron, gardée 14 jours) |
 | `deploy/couper-site.sh` | Sur le VPS, en cas de fuite de données : coupe le site et range les traces dans `~/incidents` (`--adresses`, `--rouvrir` ; voir `securite.md`) |
 | `deploy/changer-domaine.sh` | Sur le VPS : change l'adresse du site (`DOMAIN` du `.env`), avec retour à l'ancienne si le HTTPS échoue (voir « Nom de domaine ») |
@@ -200,6 +201,18 @@ compilation). Les migrations de la base s'appliquent au démarrage.
 - **CD** (`cd.yml`) : ne relance pas les tests, lit le résultat de la CI du commit ; vérifie à la fin que
   `_framework/blazor.web.js` répond. Le dépôt et ses journaux d'Actions sont publics : jamais de secret ni de journal du
   site dans ce qu'ils affichent.
+- **Réglages de GitHub** (faits le 2026-12-21, hors du dépôt : rien ne les refait) : ruleset « Protection de main » (ni
+  suppression ni push forcé ; push direct permis, pas de pull request exigée) ; environnement `production` : `main`
+  seulement et approbation du propriétaire (« Run workflow », puis « Review deployments » ; « Prevent self-review »
+  décoché, il est seul) ; alertes Dependabot sans pull requests automatiques ; détection des secrets et push protection.
+  Lecture sans jeton : API `/rules/branches/main` et `/environments`.
+- **Deux clés SSH** (2026-12-21) : `ci.yml` tourne sur toutes les branches sans approbation, il ne doit pas avoir la clé du
+  déploiement.
+  - CI : secret du dépôt `VPS_IMAGES_SSH_KEY`, clé `github-ci-images` créée par `deploy/cle-ci.cmd` (`restrict` et
+    `command=` : le serveur renvoie toujours l'archive des images, quoi qu'on demande). Relancer le script la remplace.
+  - CD : `VPS_SSH_KEY`, secret de l'**environnement `production`** seulement, jamais du dépôt.
+  - `VPS_HOST`, `VPS_USER`, `VPS_KNOWN_HOSTS` restent dans le dépôt (les deux s'en servent).
+  - Une étape de la CI qui voudrait autre chose du serveur que les images échouera : c'est voulu.
 - Réglages : variables d'environnement (`Bank__InviteCode`, `Bank__AdminPseudo`, `ConnectionStrings__DefaultConnection`,
   `Bank__BackupPath`, `Bank__KeysPath`), jamais de secret dans `appsettings.json`.
 
