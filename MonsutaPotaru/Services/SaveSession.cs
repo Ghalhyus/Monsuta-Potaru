@@ -346,7 +346,9 @@ public sealed partial class SaveSession
         if (!FindTarget(ref box, ref slot, out error))
             return false;
 
+        var friendship = PokemonHappiness.Of(pk, PastOf(pk, Save!, OriginOf(pk))); // avant de le ranger : du même format, c'est lui qui l'est
         Save!.SetBoxSlotAtIndex(converted, box, slot);
+        PokemonHappiness.Restore(Save, box, slot, friendship);
         Withdrawals.Add(new PendingWithdrawal(bankId, box, slot, PpUpsReturn.Give(Save, pk, converted)));
         return true;
     }

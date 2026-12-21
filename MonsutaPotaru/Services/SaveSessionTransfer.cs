@@ -230,6 +230,7 @@ public sealed partial class SaveSession
         var ppUps = PpUpsReturn.Give(Save, pk, converted);
 
         target.Put(converted, targetBox, targetSlot);
+        PokemonHappiness.Restore(target.Save, targetBox, targetSlot, PokemonHappiness.Of(pk, PastOf(pk, target.Save, TransferOrigin(pk))));
         var restored = target.Save.Generation > 1 ? MemoryOf(pk) : null;
         // En montant depuis la 1G ou la 2G : vers la 3G et après, il redevient le Pokémon de la 3G ; en 2G, il y reprend son bonheur.
         var restored3 = target.Save.Generation > Save.Generation ? Gen3MemoryOf(pk) : null;

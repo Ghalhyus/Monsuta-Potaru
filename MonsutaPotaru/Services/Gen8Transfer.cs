@@ -63,6 +63,7 @@ public static class Gen8Transfer
         var stage = IntoSun(pk, past);
         Complete(pk, stage, GameVersion.Any);
         stage.HeldItem = pk.HeldItem <= LastGen7Item ? pk.HeldItem : 0;
+        stage.CurrentFriendship = pk.CurrentFriendship; // même si le souvenir de la 7G en a un plus ancien
         stage.RefreshChecksum();
         return stage;
     }

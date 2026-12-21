@@ -495,6 +495,11 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     {
         Set(p.SavA, first.Gives.Slot, p.ToA);
         Set(p.SavB, second.Gives.Slot, p.ToB);
+        if (first.UserId == second.UserId) // Échange interne : le Pokémon ne change pas de joueur, il garde son bonheur
+        {
+            PokemonHappiness.Restore(p.SavA, first.Gives.Slot, PokemonHappiness.Of(p.PkB));
+            PokemonHappiness.Restore(p.SavB, second.Gives.Slot, PokemonHappiness.Of(p.PkA));
+        }
         var dataA = p.SavA.Write().ToArray();
         var dataB = p.SavB.Write().ToArray();
 

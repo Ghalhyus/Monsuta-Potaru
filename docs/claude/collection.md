@@ -747,11 +747,19 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   cibles Noire, Blanche, Noire 2, Blanche 2 ; aucun vrai jeu. Rien de nouveau à choisir : **les trois transferts enchaînés**
   (`DownFromGen8` → `DownFromGen7` → `FromGen6`), refus des trois. **Souvenirs** 9, 7 et 6 ; le PID peut changer en 5G (sexe, talent,
   chromatique). Une forme ajoutée par Noire 2 (Keldeo Décidé), normale dans Noire, revient en 9G : la confirmation ne la tait que si
-  un objet tenu la donne (`Gen9Transfer.TakesItsFormFromItem`). Bonheur d'un Pokémon de la 5G qui monte chez un autre dresseur : celui du
-  dresseur actuel au retour (50 par la 8G ou la 9G, 70 par la 6G ou la 7G), comme par les paires d'avant. Vérifié dans le navigateur :
-  28 vrais Pokémon de `noire-2.sav` reviennent d'Écarlate identiques, aux attaques oubliées, aux PP et au bonheur près ; les 5
+  un objet tenu la donne (`Gen9Transfer.TakesItsFormFromItem`). Vérifié dans le navigateur :
+  28 vrais Pokémon de `noire-2.sav` reviennent d'Écarlate identiques, aux attaques oubliées et aux PP près ; les 5
   d'`exemple-ecarlate.sav` qui y vont reviennent de Noire 2 par Y, légaux. Tests : `Gen9ToGen5TransferTests`,
   `TransferPageTests.FromScarlet_IntoBlack_…`.
+  **Bonheur** (demande de l'utilisateur, 2026-12-21 : « Tous les pokémon gardent le bonheur en transitant entre les jeux »), pour **toutes**
+  les paires, dans les deux sens, et entre jeux du même format : le Pokémon arrive avec son bonheur, et revient avec **le dernier** (monté
+  ou baissé ailleurs), au lieu de la valeur de base que donnent les vrais jeux, et PKHeX, chez un nouveau dresseur (avant : un Pokémon de
+  la 2G à la 5G revenait à 50 ou 70). `Services/PokemonHappiness.cs` le remet juste après que le jeu a rangé le Pokémon
+  (`SetBoxSlotAtIndex` note le dresseur actuel et remet son bonheur à la base) : « Transfert », retrait du stockage interne, **Échange
+  interne**. **Pas entre deux joueurs** (échanges, GTS : choix de l'utilisateur). La 1G n'en a pas : celui du souvenir de la 2G ou de la
+  3G, que les étapes (`Gen8Transfer.Stage`, `Gen7Transfer.Stage`) écrivent à jour. Un œuf garde ses pas avant l'éclosion (même octet).
+  Reste légal pour PKHeX. Vérifié dans le navigateur : les 54 Pokémon de `noire-2.sav` ont le leur dans Y, dont 28 passés par Écarlate.
+  Tests : `PokemonHappinessTests`.
 - **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen9 → Gen8, Gen8a et Gen8b (`Gen9Transfer`), Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`) ; Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas

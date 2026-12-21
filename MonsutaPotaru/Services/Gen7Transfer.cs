@@ -61,6 +61,7 @@ public static class Gen7Transfer
     {
         var stage = Convert(pk, GameVersion.Any, past, costumes: false);
         stage.HeldItem = pk.HeldItem <= LastGen6Item ? pk.HeldItem : 0;
+        stage.CurrentFriendship = pk.CurrentFriendship; // même si le souvenir de la 6G en a un plus ancien
         stage.RefreshChecksum();
         return stage;
     }
