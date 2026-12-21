@@ -2,7 +2,10 @@ bin/
 obj/
 .vs/
 *.user
+# Bases SQLite : aucune dans le dépôt, qui est public, même de test ou de secours (comptes, mots de passe hachés).
 MonsutaPotaru/Data/app.db*
+*.db
+*.db-*
 MonsutaPotaru/Data/backups/
 
 # Réglages locaux de Claude Code ignorés ; ses skills du projet versionnés

@@ -5,6 +5,8 @@
 .git/
 .env
 MonsutaPotaru/Data/app.db*
+**/*.db
+**/*.db-*
 MonsutaPotaru/Data/backups/
 MonsutaPotaru/Data/keys/
 MonsutaPotaru/wwwroot/images/
