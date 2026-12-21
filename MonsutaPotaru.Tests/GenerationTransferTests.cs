@@ -479,10 +479,10 @@ public sealed class GenerationTransferTests : IDisposable
     public void OpenTarget_RefusesUnsupportedPairs()
     {
         var session = new SaveSession();
-        Assert.True(session.TryLoad(SwitchSaves.File(SwitchSaves.BrilliantDiamond()), "de", out var error), error);
+        Assert.True(session.TryLoad(SwitchSaves.File(SwitchSaves.Scarlet()), "ecarlate", out var error), error);
 
-        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.UltraSun()), "us", out error));
-        Assert.Equal("Le transfert de Diamant Étincelant vers Ultra-Soleil n'est pas encore possible.", error);
+        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Old("rouge.sav")), "rouge.sav", out error));
+        Assert.Equal("Le transfert d'Écarlate vers Rouge n'est pas encore possible.", error);
         Assert.Null(session.Target);
 
         var scarlet = new SaveSession();

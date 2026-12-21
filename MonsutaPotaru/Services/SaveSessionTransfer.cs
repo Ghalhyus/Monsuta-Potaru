@@ -10,10 +10,10 @@ namespace MonsutaPotaru.Services;
 /// sauvegarde ouverte (0 : aucun). <see cref="Restored"/> : le souvenir de la 2G qu'un Pokémon de la 1G retrouve en la
 /// quittant (<see cref="Gen2Memories"/> ; null : aucun). <see cref="Restored3"/> : le souvenir de la 3G qu'un Pokémon de la 1G
 /// ou de la 2G retrouve en allant en 3G et après (<see cref="Gen3Memories"/> ; null : aucun). <see cref="Kept"/> : celui de la
-/// 4G à la 6G qu'il redevient en y remontant, ou de la 3G à la 5G dont il reprend ce qu'il y avait en y redescendant
+/// 4G à la 8G qu'il redevient en y remontant, ou de la 3G à la 7G dont il reprend ce qu'il y avait en y redescendant
 /// (<see cref="TransferMemories"/> ; null : aucun). <see cref="Home"/> : pour un Pokémon qui remonte, la
 /// génération du jeu où il était avant de descendre, s'il vient de la Game Boy ou s'il n'a fait que passer par la génération
-/// d'arrivée (3 à 6 ; 0 sinon). <see cref="PpUps"/> : les PP Plus des attaques oubliées, rendus à la sauvegarde ouverte (null :
+/// d'arrivée (3 à 8, ou les numéros à part de Let's Go et de la 8G : <see cref="TransferMemories.GenerationOf"/> ; 0 sinon). <see cref="PpUps"/> : les PP Plus des attaques oubliées, rendus à la sauvegarde ouverte (null :
 /// aucun).
 /// </summary>
 public sealed record PendingTransfer(PKM Original, int FromBox, int FromSlot, int Box, int Slot, int ReturnedItem, Gen2Memory? Restored = null,
@@ -245,7 +245,8 @@ public sealed partial class SaveSession
     /// génération plus ancienne que lui : il n'y a pas été capturé).
     /// </summary>
     private TransferMemory? KeptMemory(PKM pk, SaveFile to) =>
-        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format || (m.Generation == Math.Max((int)to.Generation, 3) && m.Generation >= pk.Generation));
+        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format
+            || (TransferMemories.FormatOf(m) == Math.Max((int)to.Generation, 3) && TransferMemories.FormatOf(m) >= pk.Generation));
 
     /// <summary>
     /// Génération du jeu d'où est descendu ce Pokémon (<see cref="PendingTransfer.Home"/>) : celle du souvenir

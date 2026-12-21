@@ -147,6 +147,7 @@ public sealed partial class PokemonInfo(NameFilter? names = null)
     /// <summary>Noms français des types, natures et talents (filtres de « Ma collection »), par index PKHeX.</summary>
     public string TypeName(byte type) => Get(_strings.types, type);
     public string NatureName(byte nature) => Get(_strings.natures, nature);
+    public string BallName(byte ball) => Get(_strings.balllist, ball, $"Ball n°{ball}");
     public string AbilityName(int ability) => Get(_strings.abilitylist, ability, $"Talent n°{ability}");
 
     /// <summary>
