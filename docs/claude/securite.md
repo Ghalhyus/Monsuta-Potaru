@@ -89,6 +89,13 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   JavaScript) : les services revérifient le compte, l'amitié (`TradeService.SavePairsAsync`) et la visibilité
   (`ParkService.GetMemberAsync`, `PlayerService.FindAsync`).
 
+## Accès de secours au serveur (2026-12-21)
+
+- SSH n'accepte que les clés (`securiser-serveur.sh`). Quatre lignes dans `authorized_keys` : clé habituelle de l'utilisateur,
+  `cle-de-secours` (essayée le 2026-12-21, gardée hors du PC : **ne pas la retirer**), clé du déploiement, clé de la CI.
+- Dernier recours : mode rescue d'OVH (coupe le site, pas encore essayé). Console KVM : QWERTY, sans copier-coller,
+  jugée inutilisable par l'utilisateur ; ne pas la reproposer. Procédures : manuel d'installation.
+
 ## Fuite de données (2026-12-21)
 
 - Procédure et registre des incidents : Google Doc privé, à part du registre des traitements (choix de l'utilisateur ; ne
