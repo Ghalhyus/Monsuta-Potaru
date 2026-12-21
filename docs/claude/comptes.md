@@ -324,6 +324,11 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   2026-12-20) : **toute donnée ajoutée au compte, nouveau cookie, durée ou prestataire changé la met à jour dans la même
   tâche** (comme l'export). À venir : la copie des sauvegardes chez un autre fournisseur. Changement important : augmenter
   aussi `SiteRules.Version`, seul moyen de prévenir tout le monde (la page promet de prévenir).
+- **Registre des traitements** (RGPD, article 30 ; créé le 2026-12-21) : Google Doc privé, hors du dépôt public (ne pas en
+  écrire le lien ici ; le demander à l'utilisateur). Sept traitements (comptes, sauvegardes, multijoueurs, modération,
+  mails, journaux, supervision) avec raison légale, données, destinataires et durées, puis sécurité, droits et points à
+  améliorer. **Tout changement de « Confidentialité » le met à jour dans la même tâche**, comme une nouvelle mesure de
+  sécurité (date « Mis à jour le » comprise).
 - **Mentions légales** : `Pages/LegalNotice.razor` (`/mentions-legales`, même présentation, cinq sections). Éditeur nommé
   par `SiteInfo.Publisher` (« Ghalhyus », choix de l'utilisateur), particulier non professionnel : la loi (LCEN, art. 1-1 II)
   lui permet de ne pas donner son identité si l'hébergeur la connaît, à condition d'afficher le nom et l'adresse de
@@ -421,6 +426,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   nouvelle version (`SiteRules.Version`) ferme le site au compte jusqu'à son accord (`/Account/Reglement`), sauf le menu
   « Informations », l'export et la suppression de ses données. Détail : « Règlement et bêta ».
 - **Confidentialité** (2026-12-20) : page `/confidentialite` ouverte à tous ; à tenir à jour avec ce que le site garde.
+- **Registre des traitements** (2026-12-21) : Google Doc privé, à tenir à jour en même temps que « Confidentialité ».
 - **Mentions légales** (2026-12-20) : page `/mentions-legales` ouverte à tous ; éditeur (pseudo), hébergeur, signalement.
 - **Crédits** (2026-12-15) : page `/credits` ouverte à tous, dans le menu « Informations » (`SiteMenus.Information`, jamais
   fermé par « Gestion des droits ») ; avertissement de site de fans, puis les ressources que le joueur voit, chacune avec

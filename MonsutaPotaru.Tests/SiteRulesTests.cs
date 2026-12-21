@@ -75,6 +75,8 @@ public sealed class SiteRulesTests : PageTestContext
         AssertReadable(cut);
         Assert.Matches(@"^Mise à jour le \d{1,2} \p{L}+ 20\d\d\.$", cut.Find(".privacy-date").TextContent);
         Assert.Equal("Le responsable est Ghalhyus, un particulier, éditeur du site.", cut.Find(".privacy-publisher").TextContent);
+        Assert.Equal("Une sauvegarde refusée à l'envoi : jusqu'à la décision d'un administrateur, ou la suppression de ton compte.",
+            cut.Find(".privacy-refused").TextContent);
         Assert.Equal(2, cut.FindAll("a[href='mailto:site@exemple.fr']").Count); // responsable, droits
         var text = cut.Text();
         Assert.Contains($"les {BankService.KeptBackups} dernières de chacune", text);

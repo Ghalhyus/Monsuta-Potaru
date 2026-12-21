@@ -110,6 +110,7 @@
         <ul>
             <li>Ton compte et son contenu : jusqu'à ce que tu le supprimes.</li>
             <li>Les copies de sécurité de tes sauvegardes : les @BankService.KeptBackups dernières de chacune, effacées avec ton compte.</li>
+            <li class="privacy-refused">Une sauvegarde refusée à l'envoi : jusqu'à la décision d'un administrateur, ou la suppression de ton compte.</li>
             <li>Les copies de tout le site, faites chaque nuit : environ 15 jours.</li>
             <li>Le journal du serveur, avec les adresses IP : 30 Mo au plus, les lignes les plus anciennes s'effacent.</li>
             <li>Les erreurs du site : les 200 dernières.</li>
@@ -170,7 +171,7 @@
 
 @code {
     /// <summary>Jour de la dernière mise à jour du texte.</summary>
-    private static readonly DateOnly UpdatedOn = new(2026, 12, 20);
+    private static readonly DateOnly UpdatedOn = new(2026, 12, 21);
 
     private MenuRights rights = MenuRights.AllOpen;
 

@@ -88,6 +88,8 @@ Une fiche fausse ou incomplète : la corriger dans la même tâche. Un nouveau s
   `docs/claude/organisation.md`) et **le manuel du développeur** (règles en bref et « Où est le code » du chapitre du
   sujet, en phrases courtes ; même méthode économe que le guide). Un changement de l'installation, du déploiement ou des
   scripts de `deploy/` met à jour **le manuel d'installation** (même méthode).
+- **Donnée personnelle, durée ou prestataire changé** : mettre à jour la page « Confidentialité » et le registre des
+  traitements (Google Doc privé, lien jamais écrit dans le dépôt) : `docs/claude/comptes.md`.
 - **Toute ressource venant d'un autre projet** (bibliothèque, paquet, images, données, table reprise d'un site) : citée
   dans la section « Crédits » du README, avec son usage et sa licence, dès qu'elle entre dans le projet. Une ligne
   courte par ressource, dans le tableau de son groupe (pas de noms de fichiers ni de liste détaillée).
