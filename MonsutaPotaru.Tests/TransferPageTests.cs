@@ -1270,6 +1270,75 @@ public sealed partial class TransferPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task FromSword_IntoUltraSun_AnnouncesWhatChangesAndWhatIsKept_ThenBack()
+    {
+        // Épée (8G) → Ultra-Soleil (7G), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-21) : un Smogo à la menthe et au
+        // talent de la 8G, un Ponyta de Galar grisé ; puis le retour.
+        var sword = SwitchSaves.Sword("Nabil", 778);
+        var koffing = Gen8ToGen7TransferTests.Pokemon(109);
+        (koffing.Ability, koffing.AbilityNumber, koffing.HeldItem) = (256, 2, 1120); // Gaz Inhibiteur, Grosses Bottes
+        sword.SetBoxSlotAtIndex(koffing, 0, 0);
+        sword.SetBoxSlotAtIndex(Gen8ToGen7TransferTests.Pokemon(77, 0x22345679, form: 1), 0, 1);
+        foreach (var (file, save) in new[] { ("epee.sav", sword), ("ultra-soleil.sav", SwitchSaves.UltraSun()) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "epee.sav", "ultra-soleil.sav", " · ultra-soleil.sav (8G → 7G)", 0);
+
+        Assert.Contains("Ponyta N.30 — ne peut pas aller dans l'autre sauvegarde", SaveSlots(cut)[1].GetAttribute("title"));
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : Pokémon HOME mène de la 7e génération à la 8e, mais pas dans l'autre sens.", dialog);
+        Assert.Contains("Attaques oubliées : ", dialog);
+        Assert.Contains("Objet rendu à ton sac : Grosses Bottes", dialog);
+        Assert.Contains("Aura pour de bon la nature Timide de sa menthe, que la 7G ne connaît pas.", dialog);
+        Assert.Contains("Aura le talent Lévitation en 7G.", dialog);
+        Assert.DoesNotContain("Sera dans une", dialog); // la Rêve Ball existe en 7G
+        Assert.Contains("Gardés par le site, rendus s'il revient en 8G : lieu et date de capture, nature Modeste et sa menthe, talent Gaz Inhibiteur, facteur Gigamax, niveau Dynamax, rubans et marques de la 8G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "ultra-soleil.sav", "epee.sav", null, SlotOf("ultra-soleil.sav", 109));
+        Assert.Contains("Redevient le Pokémon qu'il était en 8G : nature Modeste, talent Gaz Inhibiteur.", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal")); // le vrai sens de Pokémon HOME
+    }
+
+    [Fact]
+    public async Task FromLegendsArceus_IntoLetsGo_AnnouncesBallAndEvs_AndLetsGoPokemonFindsItsCandies()
+    {
+        var legends = SwitchSaves.Arceus("Rei", 779);
+        legends.SetBoxSlotAtIndex(Gen8ToGen7TransferTests.Legends(ball: Ball.LAJet), 0, 0);
+        legends.SetBoxSlotAtIndex(Gen8ToGen7TransferTests.Legends(483, 0x22345679, 1), 0, 1); // Dialga Originel
+        var letsGo = SwitchSaves.LetsGo("Lili", 777);
+        letsGo.SetBoxSlotAtIndex(Gen7ToGen6TransferTests.LetsGoPokemon(133), 0, 0);
+        foreach (var (file, save) in new[] { ("legendes.sav", legends), ("lets-go.sav", letsGo), ("ultra-soleil.sav", SwitchSaves.UltraSun()), ("epee.sav", SwitchSaves.Sword("Nabil", 778)) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "legendes.sav", "lets-go.sav", " · lets-go.sav (8G → 7G)", 0);
+        Assert.Contains("ne reçoit que des Pokémon de Pokémon GO.", dialog);
+        Assert.Contains("Sera dans une Poké Ball : Let's Go, Pikachu n'a pas la sienne.", dialog);
+        Assert.Contains("Arrivera avec 0 EV : Let's Go, Pikachu n'en a pas.", dialog);
+        Assert.Contains("nature Modeste et sa menthe, Ball, EV, statut de Baron, niveaux d'effort.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "legendes.sav", "ultra-soleil.sav", null, 1);
+        Assert.Contains("Prendra sa forme normale : Ultra-Soleil n'a pas l'autre.", dialog);
+        Assert.DoesNotContain("Sera dans une", dialog); // la Super Ball de Hisui devient une Super Ball
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        // L'Évoli de Let's Go monte dans Épée, puis revient : ses bonbons l'attendaient.
+        dialog = await Send(cut, "lets-go.sav", "epee.sav", null, SlotOf("lets-go.sav", 133));
+        Assert.DoesNotContain("Sans retour", dialog); // la 8G redescend dans Let's Go depuis le 2026-12-21
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+        dialog = await Send(cut, "epee.sav", "lets-go.sav", null, SlotOf("epee.sav", 133));
+        Assert.Contains("Redevient le Pokémon qu'il était dans Let's Go : nature Modeste, talent ", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal"));
+    }
+
+    [Fact]
     public async Task FromY_IntoPearl_AnnouncesBothSteps_ThenIntoBlack2_AnnouncesTheRest()
     {
         // Y (6G) → Perle (4G), par les règles de la 5G puis de la 4G ; puis Noire 2 (5G), où il n'a jamais été, et Y.

@@ -16,7 +16,9 @@
    Diamant / Perle n'ont pas, et vers la 3G, la 2G ou la 1G, les étapes à la suite. De la 6G vers une plus ancienne, de même (souvenir de la 6G), avec
    les noms trop longs, les taches de Spinda, le talent et les formes que la 5G n'a pas, et le costume d'un Pikachu Cosplay. De la 7G
    vers la 6G, la 5G et la 4G, de même (souvenir de la 7G ou de Let's Go), avec les IV à 31 de l'entraînement ultime, la Ball et le talent que la 6G
-   n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). Les boutons viennent de la page. *@
+   n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). De la 8G vers la 7G,
+   de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas, et les EV que Let's Go n'a pas.
+   Les boutons viennent de la page. *@
 
 <div class="card">
     <div class="card-body">
@@ -80,13 +82,13 @@
 
     /// <summary>
     /// Aucun vrai jeu ne fait ce transfert (<see cref="GenerationTransfer.ArrivesIllegal"/>) ; sauf si tous les Pokémon
-    /// redeviennent celui de la 3G à la 7G qu'ils étaient (<see cref="PendingTransfer.Restored3"/>,
+    /// redeviennent celui de la 3G à la 8G qu'ils étaient (<see cref="PendingTransfer.Restored3"/>,
     /// <see cref="PendingTransfer.Kept"/>) ; dans Let's Go, seulement ceux qui en viennent.
     /// </summary>
     private bool ArrivesIllegal => GenerationTransfer.ArrivesIllegal(Source, Target.Save)
         && (Target.Save.Generation <= 2 || !Target.Transfers.TrueForAll(Target.Save is SAV7b ? IsFromLetsGo : IsItselfAgain));
 
-    /// <summary>Le Pokémon vient de Let's Go, par la 6G : le site a gardé ce qu'il y était.</summary>
+    /// <summary>Le Pokémon vient de Let's Go, par la 6G ou la 8G : le site a gardé ce qu'il y était.</summary>
     private static bool IsFromLetsGo(PendingTransfer transfer) => transfer.Kept?.Generation == TransferMemories.LetsGo;
 
     /// <summary>Le Pokémon redevient celui d'un jeu où il a été (pas descendu de la 4G en 2G, qui arrive en 3G pour la première fois, ni de la 5G en 3G, qui arrive en 4G).</summary>
@@ -105,6 +107,7 @@
         { Generation: 5 } when Source.Generation == 6 => "le Poké Transporter mène de la 5e génération à la 6e, mais pas dans l'autre sens",
         { Generation: 6 } when Source.Generation == 7 => "Pokémon Bank mène de la 6e génération à la 7e, mais pas dans l'autre sens",
         { Context: EntityContext.Gen7b } => $"{Target.GameName} ne reçoit que des Pokémon de Pokémon GO",
+        { Generation: 7 } when Source.Generation == 8 => "Pokémon HOME mène de la 7e génération à la 8e, mais pas dans l'autre sens",
         { Generation: 7 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, avec d'autres règles",
         { Generation: 8 or 9 } => "seule la Console virtuelle de la 3DS y mène, par Poké Transporter, Pokémon Bank et HOME, avec d'autres règles",
         _ => $"les jeux Game Boy n'échangent pas avec ceux de la {TargetConsole()}",
@@ -208,22 +211,24 @@
             notes.Add($"Retrouve ce qu'il avait en 2G : {Gen2Memories.Describe(restored)}.");
         if (ToGen1 && transfer.Original is PK2 leaving)
             notes.Add($"Gardés par le site, rendus s'il revient en 2G : {Gen2Memories.Describe(Gen2Memories.Of(leaving))}.");
-        if (ToGameBoy)
-            notes.AddRange(ToGameBoyNotes(transfer.Original, arrived));
-        if (transfer.Original is PK4 or PK5 && arrived is PK3 inGba)
-            notes.AddRange(ToGbaNotes(transfer.Original, inGba, transfer.Kept is not null));
-        if (transfer.Original is PK5 fromGen5 && arrived is PK4 inGen4)
-            notes.AddRange(ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null));
-        if (transfer.Original is PK6 fromGen6 && arrived is PK3 or PK4 or PK5)
-            notes.AddRange(FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation));
-        if (transfer.Original is PK7 or PB7 && arrived is PK3 or PK4 or PK5 or PK6)
-            notes.AddRange(FromGen7Notes(transfer.Original, arrived, transfer.Kept?.Generation));
+        notes.AddRange(ToGameBoy ? ToGameBoyNotes(transfer.Original, arrived) : Descended(transfer, arrived));
         if (arrived is { Format: >= 6 } && Gen6Transfer.IsCosplayPikachu(transfer.Original) && !Gen6Transfer.IsCosplayPikachu(arrived))
             notes.Add("Sera un Pikachu normal, que PKHeX jugera illégal ; le site garde son costume jusqu'à son retour dans Rubis Oméga / Saphir Alpha.");
         if (transfer.Kept is { Generation: 6 } && arrived is { Species: (ushort)Species.Pikachu })
             notes.AddRange(CostumeNotes(transfer.Kept, arrived));
         return notes;
     }
+
+    /// <summary>Ce qui change pour un Pokémon qui descend en 3G ou plus haut (vers la Game Boy : <see cref="ToGameBoyNotes"/>) ; vide s'il ne descend pas.</summary>
+    private IEnumerable<string> Descended(PendingTransfer transfer, PKM? arrived) => (transfer.Original, arrived) switch
+    {
+        (PK4 or PK5, PK3 inGba) => ToGbaNotes(transfer.Original, inGba, transfer.Kept is not null),
+        (PK5 fromGen5, PK4 inGen4) => ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null),
+        (PK6 fromGen6, PK3 or PK4 or PK5) => FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation),
+        (PK7 or PB7, PK3 or PK4 or PK5 or PK6) => FromGen7Notes(transfer.Original, arrived, transfer.Kept?.Generation),
+        (PK8 or PB8 or PA8, PK7 or PB7) => FromGen8Notes(transfer.Original, arrived),
+        _ => [],
+    };
 
     /// <summary>
     /// Ce que reçoit un Pokémon qui monte : celui de la 5G, de la 4G ou de la 3G qu'il redevient, ce qu'il reprend de la 3G à une
@@ -238,8 +243,8 @@
         { Kept.Generation: TransferMemories.LetsGo } when arrived is PK7 =>
             "Retrouve ses vrais IV et son entraînement ultime ; le site garde ses bonbons jusqu'à son retour dans Let's Go.",
         { Kept.Generation: TransferMemories.LetsGo } => $"Redevient le Pokémon qu'il était dans Let's Go : {NatureAndAbility(arrived)}.",
-        { Kept.Generation: >= 4 and var kept } when Target.Save.Generation > Source.Generation =>
-            $"Redevient le Pokémon qu'il était en {kept}G : {NatureAndAbility(arrived)}.",
+        { Kept: { Generation: >= 4 } kept } when Target.Save.Generation > Source.Generation =>
+            $"Redevient le Pokémon qu'il était en {TransferMemories.FormatOf(kept)}G : {NatureAndAbility(arrived)}.",
         { Restored3: { } gen3 } when Gen3Memories.NeverInGen3(gen3) =>
             $"Aura en 3G la {NatureAndAbility(arrived)} ; le site garde le reste jusqu'à son retour {HomeName(transfer.Home)}.",
         { Restored3: not null } => $"Redevient le Pokémon qu'il était en 3G : {NatureAndAbility(arrived)}.",
@@ -393,6 +398,65 @@
             kept.Add("rubans de la 7G");
         if (kept.Count > 0)
             yield return $"Gardés par le site, rendus s'il revient {(original is PB7 ? "dans Let's Go" : "en 7G")} : {string.Join(", ", kept)}.";
+    }
+
+    /// <summary>
+    /// De la 8G vers la 7G ou Let's Go : ce que le jeu change (menthe, talent, Ball, forme de Dialga et de Palkia, EV dans Let's Go) et
+    /// ce que le site garde. Un Pokémon monté de Let's Go le redevient (<see cref="Climbed"/>).
+    /// </summary>
+    private IEnumerable<string> FromGen8Notes(PKM original, PKM arrived)
+    {
+        List<string> kept = Gen8Transfer.KeepsItsOrigin(original, Target.Save) ? [] : ["lieu et date de capture"];
+        foreach (var change in Gen8Changes(original, arrived, kept))
+            yield return change;
+        kept.AddRange(OnlyInGen8(original));
+        if (kept.Count > 0)
+            yield return $"Gardés par le site, rendus s'il revient en 8G : {string.Join(", ", kept)}.";
+    }
+
+    /// <summary>Ce que la 7G change à un Pokémon de la 8G (une phrase chacun), ajouté à ce que le site garde (<paramref name="kept"/>).</summary>
+    private IEnumerable<string> Gen8Changes(PKM original, PKM arrived, List<string> kept)
+    {
+        if (arrived.Nature != original.Nature)
+        {
+            kept.Add($"nature {Info.NatureName((byte)original.Nature)} et sa menthe");
+            yield return $"Aura pour de bon la nature {Info.NatureName((byte)arrived.Nature)} de sa menthe, que la 7G ne connaît pas.";
+        }
+        if (arrived.Ability != original.Ability)
+        {
+            kept.Add($"talent {Info.AbilityName(original.Ability)}");
+            yield return $"Aura le talent {Info.AbilityName(arrived.Ability)} en 7G.";
+        }
+        if (Info.BallName(arrived.Ball) != Info.BallName(original.Ball)) // la Super Ball de Hisui a le nom de la Super Ball
+        {
+            kept.Add("Ball");
+            yield return $"Sera dans une {Info.BallName(arrived.Ball)} : {Target.GameName} n'a pas la sienne.";
+        }
+        if (arrived.Form != original.Form)
+        {
+            kept.Add("forme");
+            yield return $"Prendra sa forme normale : {Target.GameName} n'a pas l'autre.";
+        }
+        if (arrived is PB7 && original.EVTotal > 0)
+        {
+            kept.Add("EV");
+            yield return $"Arrivera avec 0 EV : {Target.GameName} n'en a pas.";
+        }
+    }
+
+    /// <summary>Ce que seule la 8G connaît, et que ce Pokémon a.</summary>
+    private static IEnumerable<string> OnlyInGen8(PKM pk)
+    {
+        if (pk is IGigantamaxReadOnly { CanGigantamax: true })
+            yield return "facteur Gigamax";
+        if (pk is IDynamaxLevelReadOnly { DynamaxLevel: > 0 })
+            yield return "niveau Dynamax";
+        if (pk is IAlphaReadOnly { IsAlpha: true })
+            yield return "statut de Baron";
+        if (pk is IGanbaru effort && effort.GV_HP + effort.GV_ATK + effort.GV_DEF + effort.GV_SPA + effort.GV_SPD + effort.GV_SPE > 0)
+            yield return "niveaux d'effort";
+        if (TransferMemories.HasGen8Ribbons(pk))
+            yield return "rubans et marques de la 8G";
     }
 
     /// <summary>Les bonbons de Let's Go, qu'aucune autre génération ne connaît, ajoutés à ce que le site garde (<paramref name="kept"/>).</summary>

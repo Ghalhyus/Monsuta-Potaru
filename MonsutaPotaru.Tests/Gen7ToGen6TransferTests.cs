@@ -459,7 +459,7 @@ public sealed class Gen7ToGen6TransferTests
         using var db = await Stored(("ultra-soleil.sav", original));
         var (inSword, _) = await Travel(db, original, "ultra-soleil.sav", "y.sav", "epee.sav");
         Assert.Equal((GameVersion.US, (byte)Ball.Beast, 4), (inSword.Version, inSword.Ball, inSword.IV_ATK));
-        Assert.DoesNotContain(7, await Gen4ToGen3TransferTests.Generations(db));
+        Assert.Contains(7, await Gen4ToGen3TransferTests.Generations(db)); // retenu en montant, pour son retour en 7G (2026-12-21)
     }
 
     [Fact]
@@ -505,7 +505,7 @@ public sealed class Gen7ToGen6TransferTests
         using var db = await Stored(("lets-go.sav", original));
         var (inSword, _) = await Travel(db, original, "lets-go.sav", "y.sav", "epee.sav");
         Assert.Equal((GameVersion.GP, 3, 4), (inSword.Version, inSword.MetLocation, inSword.IV_ATK));
-        Assert.DoesNotContain(TransferMemories.LetsGo, await Gen4ToGen3TransferTests.Generations(db));
+        Assert.Contains(TransferMemories.LetsGo, await Gen4ToGen3TransferTests.Generations(db)); // ses bonbons l'attendent (2026-12-21)
     }
 
     [Theory]

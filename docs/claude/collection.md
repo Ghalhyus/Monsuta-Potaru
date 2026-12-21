@@ -626,7 +626,29 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   7G » ou « dans Let's Go ». Vérifié dans le navigateur : 12 vrais Pokémon de `ultra-soleil.sav` et un Ectoplasma fabriqué reviennent de
   `rouge.sav` identiques, aux PP et aux attaques oubliées près ; un Bulbizarre de Let's Go (fabriqué) fait Rouge, Argent, Let's Go et
   retrouve ses bonbons ; un Taupiqueur de Rouge fait Ultra-Soleil et revient identique. Tests : `Gen7ToGen1TransferTests`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  Consigne suivante (2026-12-21, « 8G descendante ») : 7G → 1G commité, puis **8G → 7G** (puis 8G → 6G, 5G, 4G, 3G, 2G, 1G, une
+  génération cible à la fois, même cycle : essai de l'utilisateur, son commit, la suivante) : sources Épée, Bouclier, Diamant
+  Étincelant, Perle Scintillante, Légendes Arceus ; cibles Soleil, Lune, Ultra-Soleil, Ultra-Lune **et Let's Go** (seule cible de
+  Meltan et de Melmetal) ; **aucun vrai jeu** (avertissement, `Unofficial`). Conversion du site (`Services/Gen8Transfer.cs`, PKHeX ne
+  sait pas : `NoTransferRoute`) : les trois formats (PK8, PB8, PA8) n'ont pas les octets du PK7, champs copiés un à un ; PID et empreinte
+  ne changent pas. Choix de l'utilisateur (formulaire) : **menthe → vraie nature** (`StatAlignment` pour PKHeX, l'ancien
+  `StatNature`) ; **formes de Galar et de Hisui grisées** (et Pikachu casquette Monde), sauf **Dialga et Palkia Originels**, normaux en
+  7G ; **Balls de Hisui → celle du même nom** (Poké, Super, Hyper, Masse), les autres (et l'Étrange Ball) → Poké Ball ; Let's Go n'a que la
+  Poké, la Super, l'Hyper, la Master et l'Honor Ball. Talent absent (Gaz Inhibiteur et Puanteur de Smogo et Smogogo) : celui du même
+  emplacement. Né en 8G ou dans Pokémon GO (et né dans Let's Go, vers Soleil à Ultra-Lune) : jeu d'arrivée, lieu 30001 ; né avant : les
+  siens, légal. **Let's Go** : 0 EV, taille et poids gardés.
+  **Souvenirs** (sans migration) : **8** (Épée / Bouclier), **81** (Légendes Arceus) et **82** (Diamant Étincelant / Perle
+  Scintillante), le Pokémon de la 8G descendu, un seul à la fois (`Gen8Keys`, `FormatOf` donne la vraie génération) ; dans un autre jeu
+  de la 8G ou en 9G, il redevient celui du souvenir, puis PKHeX le convertit (`RestoreGen8`, `UpFromGen7`), aussi droit depuis la 6G et
+  avant. **7** et **70** aussi, le Pokémon de la 7G ou de Let's Go **retenu dès sa montée** en 8G (région de la console, affection,
+  bonbons) : il le redevient en redescendant, avec la nature, l'entraînement ultime, le talent et les marquages de la 8G
+  (`KeepWhatGen8Changed`). Venu de Let's Go, le Pokémon de la 8G garde ses EV et ses concours. Les formes changées sans objet dans
+  Légendes Arceus (Dialga, Palkia, Giratina, Arceus) ne reviennent que là (`ChangesFormWithoutItem`). Confirmation : `FromGen8Notes`.
+  Vérifié dans le navigateur : 25 vrais Pokémon d'`epee.sav` reviennent d'Ultra-Soleil (dont 5 par Y, droit en 8G) identiques, au
+  traceur HOME près, et légaux ; 6 de Légendes Arceus (fabriqués) de même ; 5 de Let's Go font Épée et reviennent identiques. Pas de
+  vraie sauvegarde de Diamant Étincelant ni de Légendes Arceus. Tests : `Gen8ToGen7TransferTests`,
+  `TransferPageTests.FromSword_IntoUltraSun_…`, `FromLegendsArceus_IntoLetsGo_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -1022,7 +1044,12 @@ site garde le Pokémon de la 7G et le rend quand il y remonte (bonbons au retour
 Noire 2, Blanche 2), de même puis comme depuis la 6e ; et vers la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), de même
 puis comme depuis la 5e ; et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e
 (Pokémon coréens refusés) ; et vers la **2e** (Or, Argent, Cristal), de même puis comme depuis la 3e ; et vers la **1re** (Rouge, Bleu, Vert, Jaune), de même
-puis par le Time Capsule. Un **cristal Z** tenu disparaît en
+puis par le Time Capsule ; depuis la **8e** (Épée, Bouclier, Diamant Étincelant, Perle Scintillante, Légendes Arceus) vers la **7e**
+(Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go), qu'aucun vrai jeu ne fait (avertissement) : formes de Galar et de Hisui grisées
+(Dialga et Palkia Originels y sont normaux), une menthe devient la vraie nature, talent absent remplacé par celui du même emplacement,
+Ball de Hisui remplacée par celle du même nom ou une Poké Ball, 0 EV dans Let's Go ; le site garde le Pokémon de la 8G (Gigamax, niveau
+Dynamax, rubans et marques, statut de Baron, niveaux d'effort) et le rend quand il y remonte, et retient dès la montée celui de la 7G ou de
+Let's Go (bonbons). Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un

@@ -461,8 +461,9 @@ public sealed partial class SaveSession
         error = "";
         if (pk.Species > sav.MaxSpeciesID)
         {
-            // Dès la 8e génération, un jeu n'a qu'une partie du Pokédex : Brindibou (7G) manque à Diamant Étincelant (8G).
-            error = sav.Generation >= 8 ? SpeciesAbsentRefusal : $"Ce Pokémon n'existe pas dans cette génération (espèce n°{pk.Species}).";
+            // Dès la 7e génération, un jeu n'a pas toujours tout le Pokédex : Meltan (Let's Go) manque à Ultra-Soleil, Brindibou
+            // (7G) à Diamant Étincelant (8G).
+            error = sav.Generation >= 8 || (sav.Generation == 7 && pk.Species <= LastGen7Species) ? SpeciesAbsentRefusal : $"Ce Pokémon n'existe pas dans cette génération (espèce n°{pk.Species}).";
             return null;
         }
 
@@ -574,6 +575,9 @@ public sealed partial class SaveSession
 
     /// <summary>Refus d'un Pokémon chinois de la 7e génération vers une plus ancienne : aucun jeu n'y est en chinois (choix de l'utilisateur, 2026-12-20).</summary>
     public const string ChineseRefusal = "Un Pokémon chinois ne peut pas descendre sous la 7e génération : aucun jeu plus ancien n'est en chinois.";
+
+    /// <summary>Melmetal : la dernière espèce de la 7e génération, dans Let's Go seulement.</summary>
+    private const ushort LastGen7Species = (ushort)Species.Melmetal;
 
     /// <summary>Refus d'une espèce que le jeu n'a pas (même si son numéro y existe).</summary>
     public const string SpeciesAbsentRefusal = "Cette espèce n'existe pas dans ce jeu.";
@@ -719,7 +723,7 @@ public sealed partial class SaveSession
 /// <summary>
 /// Ce que le site sait du passé d'un Pokémon, rendu au passage : son vrai jeu d'origine s'il vient de la 1re ou de la 2e
 /// génération (<see cref="PokemonOrigins"/> ; Any s'il est inconnu), son souvenir de la 2G (<see cref="Gen2Memories"/>), celui
-/// de la 3G (<see cref="Gen3Memories"/>), et <see cref="Kept"/>, ceux de la 3G à la 7G qui servent pour aller
+/// de la 3G (<see cref="Gen3Memories"/>), et <see cref="Kept"/>, ceux de la 3G à la 8G qui servent pour aller
 /// dans le jeu d'arrivée (<see cref="TransferMemories.ChainFor"/>).
 /// </summary>
 public readonly record struct PokemonPast(GameVersion Origin = GameVersion.Any, Gen2Memory? Gen2 = null, Gen3Memory? Gen3 = null,
@@ -727,4 +731,7 @@ public readonly record struct PokemonPast(GameVersion Origin = GameVersion.Any, 
 {
     /// <summary>Le souvenir de cette génération parmi ceux qui servent (<see cref="Kept"/>), null sinon.</summary>
     public TransferMemory? KeptOf(int generation) => Kept?.FirstOrDefault(m => m.Generation == generation);
+
+    /// <summary>Le souvenir de la 8G, d'Épée / Bouclier, de Légendes Arceus ou de Diamant Étincelant / Perle Scintillante ; null sans lui.</summary>
+    public TransferMemory? KeptOfGen8 => Kept?.FirstOrDefault(m => TransferMemories.FormatOf(m) == 8);
 }
