@@ -573,7 +573,7 @@ public sealed partial class SaveSession
     public const string Gen4KoreanRefusal = "Un Pokémon coréen ne peut pas aller en 3e génération : aucun jeu de la 3G n'est en coréen.";
 
     /// <summary>Refus d'un Pokémon coréen de la 4e à la 8e génération vers la 2e (ses jeux coréens, Or et Argent, ne sont pas pris en charge à l'arrivée).</summary>
-    public const string Gen4KoreanToGameBoyRefusal = "Un Pokémon coréen de la 4G à la 8G ne peut pas aller dans un jeu Game Boy.";
+    public const string Gen4KoreanToGameBoyRefusal = "Un Pokémon coréen de la 4G à la 9G ne peut pas aller dans un jeu Game Boy.";
 
     /// <summary>Refus d'un Pokémon chinois de la 7e génération vers une plus ancienne : aucun jeu n'y est en chinois (choix de l'utilisateur, 2026-12-20).</summary>
     public const string ChineseRefusal = "Un Pokémon chinois ne peut pas descendre sous la 7e génération : aucun jeu plus ancien n'est en chinois.";

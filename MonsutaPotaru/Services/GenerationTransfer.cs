@@ -52,7 +52,7 @@ namespace MonsutaPotaru.Services;
 /// Étincelant / Perle Scintillante, Légendes Arceus) et vers Écarlate / Violet, et, par le site seul, vers la 6e
 /// (<see cref="Gen7Transfer"/>), la 5e, la 4e, la 3e, la 2e et la 1re (de même puis comme depuis la 6e) ; la 8e vers Écarlate / Violet, et, par le site
 /// seul, vers la 7e, Let's Go compris (<see cref="Gen8Transfer"/>), la 6e, la 5e, la 4e, la 3e, la 2e et la 1re (de même puis comme depuis la 7e) ; Écarlate /
-    /// Violet vers la 8e, comme HOME (<see cref="Gen9Transfer"/>), et, par le site seul, vers la 7e, Let's Go compris (<see cref="Gen8Transfer"/>), la 6e, la 5e, la 4e et la 3e (de même puis comme depuis la 7e). Les autres
+    /// Violet vers la 8e, comme HOME (<see cref="Gen9Transfer"/>), et, par le site seul, vers la 7e, Let's Go compris (<see cref="Gen8Transfer"/>), la 6e, la 5e, la 4e, la 3e et la 2e (de même puis comme depuis la 7e). Les autres
 /// conversions restent celles de PKHeX seul, jusqu'à leur tour.
 /// </para>
 /// <para>
@@ -88,7 +88,7 @@ public static class GenerationTransfer
         [EntityContext.Gen8] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8a] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8b] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen9],
-        [EntityContext.Gen9] = [EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
+        [EntityContext.Gen9] = [EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
     };
 
     /// <summary>
@@ -108,7 +108,7 @@ public static class GenerationTransfer
             (EntityContext.Gen8, EntityContext.Gen3), (EntityContext.Gen8a, EntityContext.Gen3), (EntityContext.Gen8b, EntityContext.Gen3),
             (EntityContext.Gen8, EntityContext.Gen2), (EntityContext.Gen8a, EntityContext.Gen2), (EntityContext.Gen8b, EntityContext.Gen2),
             (EntityContext.Gen8, EntityContext.Gen1), (EntityContext.Gen8a, EntityContext.Gen1), (EntityContext.Gen8b, EntityContext.Gen1),
-            (EntityContext.Gen9, EntityContext.Gen7), (EntityContext.Gen9, EntityContext.Gen7b), (EntityContext.Gen9, EntityContext.Gen6), (EntityContext.Gen9, EntityContext.Gen5), (EntityContext.Gen9, EntityContext.Gen4), (EntityContext.Gen9, EntityContext.Gen3)];
+            (EntityContext.Gen9, EntityContext.Gen7), (EntityContext.Gen9, EntityContext.Gen7b), (EntityContext.Gen9, EntityContext.Gen6), (EntityContext.Gen9, EntityContext.Gen5), (EntityContext.Gen9, EntityContext.Gen4), (EntityContext.Gen9, EntityContext.Gen3), (EntityContext.Gen9, EntityContext.Gen2)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -682,7 +682,7 @@ public static class GenerationTransfer
         var (from, into) when from == into => pk.HeldItem,
         (1, _) => 0,
         (_, 1) => 0,
-        (>= 3 and <= 8, 2) => SaveBag.HeldItemToGen2(pk),
+        (>= 3 and <= 9, 2) => SaveBag.HeldItemToGen2(pk),
         (>= 4 and <= 9, 3) => SaveBag.HeldItemToGen3(pk),
         (2, _) => SaveBag.HeldItemFromGen2(pk, to),
         _ => SaveBag.HeldItem(pk),

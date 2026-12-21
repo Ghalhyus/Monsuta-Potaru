@@ -558,13 +558,12 @@ public static class SaveBag
     }
 
     /// <summary>
-    /// Numéro d'Or / Argent / Cristal de l'objet tenu par un Pokémon de la 3e à la 8e génération (les CT01 à CT50 de la 3G et de la 4G
-    /// sont les mêmes, la 5G et les suivantes n'en tiennent pas) ; 0 : aucun, ou absent de la 2G. Une CT devient celle de la 2G qui apprend la même capacité, s'il y en a une ; la Baie Oran devient la « Baie ».
+    /// Numéro d'Or / Argent / Cristal de l'objet tenu par un Pokémon de la 3e à la 9e génération ; 0 : aucun, ou absent de la 2G. Une CT devient celle de la 2G qui apprend la même capacité, s'il y en a une ; la Baie Oran devient la « Baie ».
     /// </summary>
     public static int HeldItemToGen2(PKM pk)
     {
         var item = HeldItem(pk);
-        if (Gen3.Value.ByItem.TryGetValue(item, out var machine))
+        if (MachinesOf(pk.Context).ByItem.TryGetValue(item, out var machine))
             item = Gen2.Value.ByMove.TryGetValue(machine.Move, out var same) ? same.Item : 0;
         return Gen2ToGame(item);
     }

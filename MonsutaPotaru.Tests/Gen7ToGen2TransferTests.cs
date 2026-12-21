@@ -138,7 +138,7 @@ public sealed class Gen7ToGen2TransferTests : PageTestContext
             pk.Language = (int)LanguageID.ChineseS;
             Assert.Equal(SaveSession.ChineseRefusal, Refusal(pk));
             pk.Language = (int)LanguageID.Korean;
-            Assert.Equal("Un Pokémon coréen de la 4G à la 8G ne peut pas aller dans un jeu Game Boy.", Refusal(pk));
+            Assert.Equal("Un Pokémon coréen de la 4G à la 9G ne peut pas aller dans un jeu Game Boy.", Refusal(pk));
             pk.Language = (int)LanguageID.Japanese;
             Assert.Equal(SaveSession.Gen3RegionRefusal, Refusal(pk));
         }

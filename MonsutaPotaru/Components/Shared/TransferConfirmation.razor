@@ -18,7 +18,7 @@
    vers la 6G, la 5G et la 4G, de même (souvenir de la 7G ou de Let's Go), avec les IV à 31 de l'entraînement ultime, la Ball et le talent que la 6G
    n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). De la 8G vers la 7G,
    la 6G et avant, jusqu'à la 1G, de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas, et les EV que Let's Go n'a pas. De la 9G vers la 8G,
-   que HOME fait en vrai (pas d'avertissement), ce que le site garde (souvenir de la 9G : type Téracristal, talent, Ball), et ce qu'il retrouve de la 8G, ou ce qui l'y attend ; de même d'un jeu de la 8G à un autre. De la 9G vers la 7G et avant, jusqu'à la 3G, comme depuis la 8G.
+   que HOME fait en vrai (pas d'avertissement), ce que le site garde (souvenir de la 9G : type Téracristal, talent, Ball), et ce qu'il retrouve de la 8G, ou ce qui l'y attend ; de même d'un jeu de la 8G à un autre. De la 9G vers la 7G et avant, jusqu'à la 2G, comme depuis la 8G.
    Les boutons viennent de la page. *@
 
 <div class="card">
@@ -183,8 +183,8 @@
     /// <summary>De la 2G vers la 1G : le site garde ce que la 1G perd (<see cref="Gen2Memories"/>).</summary>
     private bool ToGen1 => Source.Generation == 2 && Target.Save.Generation == 1;
 
-    /// <summary>De la 3G à la 8G vers la 2G ou la 1G : le site garde ce que la Game Boy perd (<see cref="Gen3Memories"/>).</summary>
-    private bool ToGameBoy => Source.Generation is >= 3 and <= 8 && Target.Save.Generation <= 2;
+    /// <summary>De la 3G à la 9G vers la 2G ou la 1G : le site garde ce que la Game Boy perd (<see cref="Gen3Memories"/>).</summary>
+    private bool ToGameBoy => Source.Generation is >= 3 and <= 9 && Target.Save.Generation <= 2;
 
     /// <summary>
     /// Ce que le Pokémon reçoit à l'arrivée (<paramref name="notes"/>, une ligne chacune) ; sans rien à dire, « Arrive tel
@@ -668,7 +668,7 @@
     }
 
     /// <summary>
-    /// De la 3G à la 8G vers la 2G ou la 1G : les noms coupés d'un Pokémon de la 6G et après, le costume, l'entraînement de la 7G et de la 8G, la menthe et ce que seule la 8G connaît, ce que le site garde, et ce que la 2G change de son apparence (sexe ou lettre de
+    /// De la 3G à la 9G vers la 2G ou la 1G : les noms coupés d'un Pokémon de la 6G et après, le costume, l'entraînement de la 7G et de la 8G, la menthe, le type Téracristal et ce que seule la 8G connaît, ce que le site garde, et ce que la 2G change de son apparence (sexe ou lettre de
     /// Zarbi, que les DV ne permettent pas de garder avec le chromatique ; la 1G n'a ni l'un ni l'autre).
     /// </summary>
     private IEnumerable<string> ToGameBoyNotes(PKM original, PKM? arrived)
@@ -684,7 +684,9 @@
             kept.Add("costume");
             yield return CosplayLeaves;
         }
-        if (original.Format == 8 && original.StatAlignment != original.Nature)
+        if (original is PK9 fromGen9)
+            kept.Add(TeraType(fromGen9));
+        if (original.Format >= 8 && original.StatAlignment != original.Nature)
             kept.Add($"menthe (nature {Info.NatureName((byte)original.StatAlignment)})");
         kept.AddRange(OnlyInGen8(original));
         yield return $"Gardés par le site, rendus s'il revient {HomeName(TransferMemories.GenerationOf(original))} : {string.Join(", ", kept)}, IV, EV, Ball, rubans et lieu de capture.";
