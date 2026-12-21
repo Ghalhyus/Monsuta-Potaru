@@ -156,7 +156,7 @@ public sealed class Gen3TransferTests
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Épée")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Diamant Étincelant")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Légendes Arceus")));
-        Assert.False(GenerationTransfer.CanTransfer(Game("Épée"), source));
+        Assert.True(GenerationTransfer.CanTransfer(Game("Épée"), source)); // 8G → 3G existe (2026-12-21)
         Assert.False(GenerationTransfer.ArrivesIllegal(source, Game("Épée")));
         Assert.True(GenerationTransfer.CanTransfer(source, Game("Écarlate")));
         Assert.False(GenerationTransfer.CanTransfer(Game("Écarlate"), source));

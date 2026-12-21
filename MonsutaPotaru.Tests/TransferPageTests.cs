@@ -567,7 +567,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains($"Transférer 1 Pokémon vers {game} ?", dialog);
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 3G", dialog);
+        Assert.Equal(route == "3G → 9G", dialog.Contains("il ne pourra plus revenir dans un jeu de 3G", StringComparison.Ordinal)); // la 8G redescend en 3G (2026-12-21)
         Assert.Empty(cut.FindAll(".transfer-illegal"));
 
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
@@ -1400,6 +1400,40 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.DoesNotContain("de sa menthe, que", dialog); // la nature vient des taches, pas de la menthe
         Assert.Contains("nature Modeste, ", dialog); // gardée par le site, sans menthe
         Assert.Contains("nature Modeste et sa menthe, ", dialog);
+    }
+
+    [Fact]
+    public async Task FromSwordAndDiamond_IntoFireRed_AnnounceEveryStep_ThenIntoPearl_AnnouncesTheRest()
+    {
+        // 8G → Rouge Feu (3G) : Ectoplasma d'Épée, Deoxys Défense et un Zarbi de Diamant Étincelant ; puis Perle (4G), où Ectoplasma n'a
+        // jamais été.
+        var sword = SwitchSaves.Sword("Nabil", 778);
+        sword.SetBoxSlotAtIndex(Gen8ToGen7TransferTests.Pokemon(94), 0, 0);
+        var diamond = SwitchSaves.BrilliantDiamond("Lucas", 780);
+        diamond.SetBoxSlotAtIndex(Gen8ToGen7TransferTests.Diamond(386, 0x22345679, form: 2), 0, 0);
+        diamond.SetBoxSlotAtIndex(Gen8ToGen7TransferTests.Diamond(201, 0x32345679, form: 5), 0, 1);
+        foreach (var (file, save) in new[] { ("epee.sav", sword), ("diamant.sav", diamond), ("rouge-feu.sav", SwitchSaves.Old("rouge-feu.sav")), ("perle.sav", SwitchSaves.Old("perle.sav")) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "diamant.sav", "rouge-feu.sav", " · rouge-feu.sav (8G → 3G)", 0, 1);
+        Assert.Contains("Prendra la forme que Rouge Feu donne à Deoxys.", dialog);
+        Assert.DoesNotContain("Prendra sa forme normale", dialog); // Zarbi garde sa lettre
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "epee.sav", "rouge-feu.sav", " · rouge-feu.sav (8G → 3G)", 0);
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo Switch ne renvoient pas de Pokémon vers la Game Boy Advance.", dialog);
+        Assert.Contains("Aura pour de bon la nature Timide de sa menthe, que la 3G ne connaît pas.", dialog);
+        Assert.Contains("Aura le talent Lévitation en 3G.", dialog);
+        Assert.Contains("Aura de vrais IV à 31 en 3G pour ses stats d'entraînement ultime (Attaque).", dialog);
+        Assert.Contains("facteur Gigamax, niveau Dynamax, rubans et marques que la 3G ne connaît pas.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "rouge-feu.sav", "perle.sav", null, SlotOf("rouge-feu.sav", 94)); // où il n'a jamais été
+        Assert.Contains("Aura en 4G la nature Timide, talent Lévitation ; le site garde le reste jusqu'à son retour en 8G.", dialog);
     }
 
     [Fact]

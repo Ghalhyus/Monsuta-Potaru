@@ -17,7 +17,7 @@
    les noms trop longs, les taches de Spinda, le talent et les formes que la 5G n'a pas, et le costume d'un Pikachu Cosplay. De la 7G
    vers la 6G, la 5G et la 4G, de même (souvenir de la 7G ou de Let's Go), avec les IV à 31 de l'entraînement ultime, la Ball et le talent que la 6G
    n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). De la 8G vers la 7G,
-   la 6G, la 5G et la 4G, de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas, et les EV que Let's Go n'a pas.
+   la 6G, la 5G, la 4G et la 3G, de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas, et les EV que Let's Go n'a pas.
    Les boutons viennent de la page. *@
 
 <div class="card">
@@ -101,7 +101,7 @@
         { Generation: <= 6 } when Source is SAV7b => $"{SourceGameName} n'envoie ses Pokémon que vers Pokémon HOME, pas vers la {TargetConsole()}",
         { Generation: <= 2 } => $"les jeux {SourceConsole()} n'échangent pas avec ceux de la Game Boy",
         { Generation: 3 } when Source.Generation == 4 => "les jeux Nintendo DS reçoivent les Pokémon de la Game Boy Advance, mais n'y en renvoient pas",
-        { Generation: 3 } when Source.Generation >= 5 => $"les jeux Nintendo {(Source.Generation == 5 ? "DS" : "3DS")} ne renvoient pas de Pokémon vers la Game Boy Advance",
+        { Generation: 3 } when Source.Generation >= 5 => $"les jeux {SourceConsole()} ne renvoient pas de Pokémon vers la Game Boy Advance",
         { Generation: 4 } when Source.Generation == 5 => "les jeux de la 5e génération reçoivent les Pokémon de la 4e, mais n'y en renvoient pas",
         { Generation: 4 or 5 } when Source.Generation > Target.Save.Generation + 1 => $"les jeux {SourceConsole()} ne renvoient pas de Pokémon vers la Nintendo DS",
         { Generation: 5 } when Source.Generation == 6 => "le Poké Transporter mène de la 5e génération à la 6e, mais pas dans l'autre sens",
@@ -228,7 +228,7 @@
         (PK5 fromGen5, PK4 inGen4) => ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null),
         (PK6 fromGen6, PK3 or PK4 or PK5) => FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation),
         (PK7 or PB7, PK3 or PK4 or PK5 or PK6) => FromGen7Notes(transfer.Original, arrived, transfer.Kept?.Generation),
-        (PK8 or PB8 or PA8, PK4 or PK5 or PK6 or PK7 or PB7) => FromGen8Notes(transfer.Original, arrived, transfer.Kept?.Generation),
+        (PK8 or PB8 or PA8, PK3 or PK4 or PK5 or PK6 or PK7 or PB7) => FromGen8Notes(transfer.Original, arrived, transfer.Kept?.Generation),
         _ => [],
     };
 
@@ -425,8 +425,8 @@
     }
 
     /// <summary>
-    /// De la 8G vers la 7G, Let's Go, la 6G, la 5G ou la 4G : ce que le jeu change (menthe, talent, Ball, forme de Dialga et de Palkia, EV dans
-    /// Let's Go, IV de l'entraînement ultime dès la 6G, noms coupés et taches de Spinda dès la 5G, nature de Spinda en 4G) et
+    /// De la 8G vers la 7G, Let's Go ou une plus ancienne, jusqu'à la 3G : ce que le jeu change (menthe, talent, Ball, forme de Dialga et de Palkia, EV dans
+    /// Let's Go, IV de l'entraînement ultime dès la 6G, noms coupés et taches de Spinda dès la 5G, nature de Spinda dès la 4G, forme de Deoxys en 3G) et
     /// ce que le site garde. Un Pokémon monté de Let's Go le redevient (<see cref="Climbed"/>) ; monté de la 4G ou de la 3G
     /// (<paramref name="restored"/> : la génération de son souvenir), il y retrouve son lieu de capture.
     /// </summary>
@@ -466,16 +466,26 @@
             kept.Add("Ball");
             yield return $"Sera dans une {Info.BallName(arrived.Ball)} : {Target.GameName} n'a pas la sienne.";
         }
-        if (arrived.Form == 0 && original.Form != 0) // pas un Pikachu qui remet son costume (CostumeNotes)
-        {
-            kept.Add("forme");
-            yield return $"Prendra sa forme normale : {Target.GameName} n'a pas l'autre.";
-        }
+        if (FormOfGen8(original, arrived, kept) is { } form)
+            yield return form;
         if (arrived is PB7 && original.EVTotal > 0)
         {
             kept.Add("EV");
             yield return $"Arrivera avec 0 EV : {Target.GameName} n'en a pas.";
         }
+    }
+
+    /// <summary>
+    /// La forme à l'arrivée d'un Pokémon de la 8G : la normale si le jeu n'a pas la sienne, et en 3G, pour Deoxys, celle que donne le
+    /// jeu ; null si elle ne change pas (ou si un Pikachu remet son costume : <see cref="CostumeNotes"/>).
+    /// </summary>
+    private string? FormOfGen8(PKM original, PKM arrived, List<string> kept)
+    {
+        var givenByTheGame = arrived is PK3 && original.Species == (ushort)Species.Deoxys;
+        if (!givenByTheGame && (original.Form == 0 || arrived.Form != 0))
+            return null;
+        kept.Add("forme");
+        return givenByTheGame ? $"Prendra la forme que {Target.GameName} donne à Deoxys." : $"Prendra sa forme normale : {Target.GameName} n'a pas l'autre.";
     }
 
     /// <summary>
