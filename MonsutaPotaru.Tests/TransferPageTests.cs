@@ -1334,6 +1334,37 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains("Redevient le Pokémon qu'il était en 9G : nature Modeste, talent Incisif.", dialog);
     }
 
+    [Fact]
+    public async Task FromScarlet_IntoUltraSun_AnnouncesWhatChanges_ThenIntoSword_AnnouncesTheRest()
+    {
+        // Écarlate (9G) → Ultra-Soleil (7G), qu'aucun vrai jeu ne fait ; puis Épée (8G), où il n'a jamais été.
+        var scarlet = SwitchSaves.Scarlet("Menzi", 781);
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(475), 0, 0);
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(194, 0x32345679, 1), 0, 1); // Axoloto de Paldea
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(483, 0x22345679, 1), 0, 2); // Dialga Originel
+        foreach (var (file, save) in new[] { ("ecarlate.sav", scarlet), ("ultra-soleil.sav", SwitchSaves.UltraSun()), ("epee.sav", SwitchSaves.Sword("Nabil", 778)) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "ecarlate.sav", "ultra-soleil.sav", " · ultra-soleil.sav (9G → 7G)", 0, 2);
+
+        Assert.Contains("ne peut pas aller dans l'autre sauvegarde", SaveSlots(cut)[1].GetAttribute("title"));
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : Pokémon HOME mène de la 7e génération à la 9e, mais pas dans l'autre sens.", dialog);
+        Assert.Contains("Attaques oubliées : Téra Explosion", dialog);
+        Assert.Contains("Aura pour de bon la nature Timide de sa menthe, que la 7G ne connaît pas.", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 9G : lieu et date de capture, type Téracristal Spectre, nature Modeste et sa menthe, rubans et marques de la 9G.", dialog);
+        Assert.Contains("Prendra sa forme normale : Ultra-Soleil n'a pas l'autre.", dialog);
+        Assert.DoesNotContain(", forme", dialog); // son cristal, rendu au sac, la lui redonnera
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "ultra-soleil.sav", "epee.sav", null, SlotOf("ultra-soleil.sav", 475));
+        Assert.Contains("Aura en 8G la nature Modeste, talent ", dialog);
+        Assert.Contains("le site garde le reste jusqu'à son retour en 9G.", dialog);
+        Assert.Empty(cut.FindAll(".transfer-illegal"));
+    }
+
     [Theory]
     [InlineData("epee.sav", "Retrouve ce qu'il avait en 8G : facteur Gigamax, niveau Dynamax.", "rendus s'il revient dans Épée")]
     [InlineData("legendes.sav", "Gardés par le site, rendus s'il revient dans Épée / Bouclier : facteur Gigamax, niveau Dynamax.", "Retrouve ce qu'il avait en 8G")]

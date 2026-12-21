@@ -712,7 +712,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   Ball d'Épée : vu dans le navigateur).
   **Un souvenir par jeu de la 8G** (demande de l'utilisateur, même jour : « un Pokémon doit récupérer son niveau de Dynamax en revenant
   dans Épée et Bouclier » ; avant, un seul à la fois, et un Pokémon de raid revenait à 0, illégal pour PKHeX). Chaque jeu quitté laisse le
-  sien (8, 81, 82), **aussi d'un jeu de la 8G à un autre** (`EnterGen8GameAsync`), supprimé seulement au retour dans ce jeu : niveau
+  sien (8, 81, 82), **aussi d'un jeu de la 8G à un autre** (`EnterSwitchGameAsync`), supprimé seulement au retour dans ce jeu : niveau
   Dynamax et facteur Gigamax dans Épée / Bouclier, Baron, niveaux d'effort et Ball de Hisui dans Légendes Arceus, quels que soient les
   jeux traversés. En remontant de la 7G, le plus récent (`RecordedAt`) dit ce qu'il était en 8G, puis celui du jeu d'arrivée s'ajoute
   (`LatestSteps`, `UpFromGen8`). Confirmation : « Gardés par le site, rendus s'il revient dans Épée / Bouclier : … »
@@ -725,7 +725,18 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   identiques, aux attaques oubliées près, et 28 par Légendes Arceus seule (6 avec un niveau Dynamax, rendu) ; les 8 d'`exemple-ecarlate.sav` de même par Épée et Légendes
   Arceus. Pas de vraie sauvegarde d'Écarlate ni de Violet. Tests : `Gen9ToGen8TransferTests`, `TransferPageTests.FromScarlet_IntoSword_…`,
   `FromSword_ThroughScarlet_…`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen9 → Gen8, Gen8a et Gen8b (`Gen9Transfer`) ; Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  9G → 8G commité le 2026-12-21, puis **9G → 7G** (même jour, « C'est commité » ; puis 9G → 6G, 5G, 4G, 3G, 2G, 1G, même cycle) : mêmes
+  sources, cibles Soleil, Lune, Ultra-Soleil, Ultra-Lune **et Let's Go** ; **aucun vrai jeu** (avertissement, `Unofficial`). Rien de
+  nouveau à choisir : les règles de la 8G → 7G (`Gen8Transfer.Convert`, qui prend aussi un PK9), **droit en 7G**, sans étape en 8G :
+  aucun de ses jeux n'a toutes les espèces d'Écarlate (Plumeline). Paldea et Hisui grisées, menthe → vraie nature, Balls de Hisui → celle
+  du même nom, CT tenue rendue au sac, 0 EV dans Let's Go, où la taille est celle que montre la 9G (`Scale`).
+  **Souvenirs** : **9** descendu, ceux de la 8G (8, 81, 82) attendent, 7 et 70 servent. En remontant, le plus récent de la 8G **et** de la
+  9G (`SwitchKeys`, `PokemonPast.LastOnSwitch`) dit ce qu'il était ; vers la 8G, un Pokémon parti de la 9G redevient d'abord celui de la
+  9G, puis descend comme par HOME (`UpFromGen7` → `Gen9Transfer`) : lieu et jeu d'origine de la 9G, pas d'Ultra-Soleil, et niveau Dynamax
+  rendu dans Épée. `EnterSwitchGameAsync` écrit tous les passages entre jeux de la 8G et de la 9G. Vérifié dans le navigateur : 39 vrais
+  Pokémon d'`ultra-soleil.sav` reviennent d'Écarlate identiques, aux attaques oubliées et aux PP près ; les 5 d'`exemple-ecarlate.sav` qui y
+  vont, de même, aussi par Épée, et légaux. Tests : `Gen9ToGen7TransferTests`, `TransferPageTests.FromScarlet_IntoUltraSun_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen9 → Gen8, Gen8a et Gen8b (`Gen9Transfer`), Gen7 et Gen7b (`Gen8Transfer`) ; Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -1133,7 +1144,9 @@ Légendes Arceus, menthe gardée, talent absent remplacé par celui du même emp
 Bouclier, CT tenue rendue au sac ; le site garde le Pokémon de la 9G (type Téracristal, talent, Ball, lieu de capture) et le rend quand il y
 remonte, et retient dès la montée celui de la 8G. **Entre jeux de la 8G et de la 9G**, le site garde un souvenir par jeu de la 8G : un
 Pokémon retrouve toujours son niveau Dynamax et son facteur Gigamax en revenant dans Épée / Bouclier, son statut de Baron et ses niveaux
-d'effort dans Légendes Arceus, quels que soient les jeux traversés. Un **cristal Z** tenu disparaît en
+d'effort dans Légendes Arceus, quels que soient les jeux traversés ; et vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go),
+qu'aucun vrai jeu ne fait (avertissement), aux règles de la 8e vers la 7e, droit en 7G, même pour une espèce qu'aucun jeu de la 8G n'a.
+Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un

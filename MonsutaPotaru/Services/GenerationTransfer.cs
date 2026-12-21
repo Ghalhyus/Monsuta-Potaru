@@ -52,7 +52,7 @@ namespace MonsutaPotaru.Services;
 /// Étincelant / Perle Scintillante, Légendes Arceus) et vers Écarlate / Violet, et, par le site seul, vers la 6e
 /// (<see cref="Gen7Transfer"/>), la 5e, la 4e, la 3e, la 2e et la 1re (de même puis comme depuis la 6e) ; la 8e vers Écarlate / Violet, et, par le site
 /// seul, vers la 7e, Let's Go compris (<see cref="Gen8Transfer"/>), la 6e, la 5e, la 4e, la 3e, la 2e et la 1re (de même puis comme depuis la 7e) ; Écarlate /
-    /// Violet vers la 8e, comme HOME (<see cref="Gen9Transfer"/>). Les autres
+    /// Violet vers la 8e, comme HOME (<see cref="Gen9Transfer"/>), et, par le site seul, vers la 7e, Let's Go compris (<see cref="Gen8Transfer"/>). Les autres
 /// conversions restent celles de PKHeX seul, jusqu'à leur tour.
 /// </para>
 /// <para>
@@ -88,7 +88,7 @@ public static class GenerationTransfer
         [EntityContext.Gen8] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8a, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8a] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8b, EntityContext.Gen9],
         [EntityContext.Gen8b] = [EntityContext.Gen1, EntityContext.Gen2, EntityContext.Gen3, EntityContext.Gen4, EntityContext.Gen5, EntityContext.Gen6, EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen9],
-        [EntityContext.Gen9] = [EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
+        [EntityContext.Gen9] = [EntityContext.Gen7, EntityContext.Gen7b, EntityContext.Gen8, EntityContext.Gen8a, EntityContext.Gen8b],
     };
 
     /// <summary>
@@ -107,7 +107,8 @@ public static class GenerationTransfer
             (EntityContext.Gen8, EntityContext.Gen4), (EntityContext.Gen8a, EntityContext.Gen4), (EntityContext.Gen8b, EntityContext.Gen4),
             (EntityContext.Gen8, EntityContext.Gen3), (EntityContext.Gen8a, EntityContext.Gen3), (EntityContext.Gen8b, EntityContext.Gen3),
             (EntityContext.Gen8, EntityContext.Gen2), (EntityContext.Gen8a, EntityContext.Gen2), (EntityContext.Gen8b, EntityContext.Gen2),
-            (EntityContext.Gen8, EntityContext.Gen1), (EntityContext.Gen8a, EntityContext.Gen1), (EntityContext.Gen8b, EntityContext.Gen1)];
+            (EntityContext.Gen8, EntityContext.Gen1), (EntityContext.Gen8a, EntityContext.Gen1), (EntityContext.Gen8b, EntityContext.Gen1),
+            (EntityContext.Gen9, EntityContext.Gen7), (EntityContext.Gen9, EntityContext.Gen7b)];
 
     /// <summary>
     /// Versions des jeux principaux de chaque format, pour reconnaître les sauvegardes stockées par leur nom de jeu ; une
@@ -274,7 +275,8 @@ public static class GenerationTransfer
         PK7 or PB7 => UpFromGen7(pk, to, out result, past),
         PK8 or PB8 or PA8 when to.Generation < 8 && Leads(pk.Context, to) => DownFromGen8(pk, to, out result, past),
         PK8 or PB8 or PA8 => UpFromGen8(pk, to, out result, past),
-        PK9 pk9 when Leads(pk.Context, to) => Gen9Transfer.Convert(pk9, to, past, out result),
+        PK9 pk9 when to.Generation == 8 && Leads(pk.Context, to) => Gen9Transfer.Convert(pk9, to, past, out result),
+        PK9 when Leads(pk.Context, to) => Gen8Transfer.Convert(pk, to, past, out result), // vers la 7G : les règles de la 8G
         _ => ByPkhex(pk, to, out result),
     };
 
@@ -354,14 +356,20 @@ public static class GenerationTransfer
     }
 
     /// <summary>
-    /// Un Pokémon de la 7e génération, Let's Go compris, vers la 8e et après : celle de PKHeX (HOME), sauf s'il vient de la 8G
-    /// (<see cref="PokemonPast.KeptOfGen8"/>) : il redevient le Pokémon qu'il y était, avec ce qu'il a gagné depuis, converti pour ce
-    /// jeu s'il vient d'un autre de la 8G. De Soleil à Ultra-Lune vers Let's Go, de même s'il en vient.
+    /// Un Pokémon de la 7e génération, Let's Go compris, vers la 8e et après : celle de PKHeX (HOME), sauf s'il vient de la 8G ou
+    /// de la 9G (<see cref="PokemonPast.LastOnSwitch"/>) : il redevient le Pokémon qu'il y était, avec ce qu'il a gagné depuis, converti
+    /// pour ce jeu s'il vient d'un autre. De Soleil à Ultra-Lune vers Let's Go, de même s'il en vient.
     /// </summary>
     private static PKM? UpFromGen7(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
     {
-        if (to.Generation >= 8 && past.KeptOfGen8 is { } gen8)
-            return UpFromGen8(TransferMemories.RestoreGen8(pk, gen8, to), to, out result, past);
+        if (to.Generation >= 8 && past.LastOnSwitch is { } last)
+        {
+            var restored = last.Generation == 9 ? TransferMemories.RestoreGen9(pk, last) : TransferMemories.RestoreGen8(pk, last, to);
+            restored.HeldItem = pk.HeldItem; // il donne sa forme à Arceus et à Giratina
+            return restored is PK9 fromGen9 && to.Generation == 8
+                ? Gen9Transfer.Convert(fromGen9, to, past, out result)
+                : UpFromGen8(restored, to, out result, past);
+        }
         if (pk is PK7 && to is SAV7b && past.KeptOf(TransferMemories.LetsGo) is { } letsGo)
             return InFormatOf(TransferMemories.RestoreLetsGo(pk, letsGo, to), to, out result);
         return InFormatOf(pk, to, out result);
@@ -375,7 +383,7 @@ public static class GenerationTransfer
     /// </summary>
     private static PKM? UpFromGen8(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
     {
-        if (to is SAV9SV && past.KeptOf(9) is { } gen9)
+        if (pk.Format == 8 && to is SAV9SV && past.KeptOf(9) is { } gen9)
         {
             result = EntityConverterResult.Success;
             return TransferMemories.RestoreGen9(pk, gen9);

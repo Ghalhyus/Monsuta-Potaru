@@ -96,7 +96,7 @@ public sealed class Gen9ToGen8TransferTests
             Assert.True(GenerationTransfer.CanTransfer(target, source));
             Assert.False(GenerationTransfer.ArrivesIllegal(source, target)); // le vrai HOME le fait
         }
-        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Scarlet(), SwitchSaves.UltraSun())); // pas encore plus bas
+        Assert.False(GenerationTransfer.CanTransfer(SwitchSaves.Scarlet(), SwitchSaves.Y())); // pas encore plus bas que la 7G
     }
 
     // ---------- Conversion ----------
@@ -301,7 +301,7 @@ public sealed class Gen9ToGen8TransferTests
     }
 
     /// <summary>Tout ce que le Pokémon est, sans ce qu'un voyage change toujours : traceur HOME, dernier dresseur, attaques, PP et objet.</summary>
-    private static List<string> Identity(PKM pk)
+    internal static List<string> Identity(PKM pk)
     {
         string[] moving = ["Tracker", "HandlingTrainer", "CurrentHandler", "CurrentFriendship", "Move", "HeldItem", "SpriteItem", "Checksum", "FileName", "IsUntraded", "Data", "Stat_", "PartyStats", "HeightScalar"];
         return [.. pk.GetType().GetProperties().Where(p => p.CanRead && p.GetIndexParameters().Length == 0 && (p.PropertyType.IsPrimitive || p.PropertyType.IsEnum || p.PropertyType == typeof(string)))

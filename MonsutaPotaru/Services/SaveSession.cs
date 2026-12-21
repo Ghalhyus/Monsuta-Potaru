@@ -739,6 +739,9 @@ public readonly record struct PokemonPast(GameVersion Origin = GameVersion.Any, 
     /// <summary>Le souvenir de cette génération parmi ceux qui servent (<see cref="Kept"/>), null sinon.</summary>
     public TransferMemory? KeptOf(int generation) => Kept?.FirstOrDefault(m => m.Generation == generation);
 
-    /// <summary>Ce qu'il était en 8G quand il l'a quittée, d'Épée / Bouclier, de Légendes Arceus ou de Diamant Étincelant / Perle Scintillante (le souvenir du jeu d'arrivée, s'il est autre, vient après) ; null sans lui.</summary>
-    public TransferMemory? KeptOfGen8 => Kept?.FirstOrDefault(m => TransferMemories.FormatOf(m) == 8);
+    /// <summary>
+    /// Ce qu'il était en quittant la 8G ou la 9G pour une plus ancienne : le souvenir du dernier de ces jeux (celui du jeu d'arrivée, s'il
+    /// est autre, vient après) ; null sans lui.
+    /// </summary>
+    public TransferMemory? LastOnSwitch => Kept?.FirstOrDefault(m => TransferMemories.FormatOf(m) >= 8);
 }

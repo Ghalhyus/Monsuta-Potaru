@@ -6,22 +6,23 @@ namespace MonsutaPotaru.Services;
 /// <summary>
 /// Conversion d'un Pokémon de la 8e génération (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus) au
 /// format de la 7e (Soleil à Ultra-Lune, et Let's Go), qu'aucun vrai jeu ne fait et que PKHeX ne sait pas faire : règles
-/// choisies par l'utilisateur (2026-12-21, fiche <c>docs/claude/collection.md</c>, « 8G → 7G ») :
+/// choisies par l'utilisateur (2026-12-21, fiche <c>docs/claude/collection.md</c>, « 8G → 7G »). De même d'Écarlate / Violet, droit
+/// en 7G, sans passer par un jeu de la 8G, qui n'a pas toutes ses espèces (« 9G → 7G ») :
 /// <list type="bullet">
 /// <item>gardés : PID, constante de chiffrement, sexe, chromatique, IV, entraînement ultime, EV (0 dans Let's Go, qui n'en a
 /// pas), expérience, noms, dresseur et ID secret, langue, bonheur, Pokérus, concours, marquages, et les rubans de la 7G ;</item>
-/// <item>refusés : un œuf, une espèce ou une forme que le jeu n'a pas (Galar, Hisui, casquette Monde) ; Dialga et Palkia
+/// <item>refusés : un œuf, une espèce ou une forme que le jeu n'a pas (Galar, Hisui, Paldea, casquette Monde) ; Dialga et Palkia
 /// Originels, qui peuvent changer de forme, y prennent la normale ;</item>
 /// <item>menthe, que la 7G ne connaît pas : sa nature devient la vraie ;</item>
 /// <item>talent que l'espèce n'a pas en 7G : celui du même emplacement ; Ball de Hisui : celle du même nom (Poké, Super, Hyper,
 /// Masse), sinon une Poké Ball ;</item>
-/// <item>né en 8G (ou dans Pokémon GO) : jeu d'arrivée, lieu « Échange Link (PNJ) » au niveau actuel ; né avant : son jeu et son
+/// <item>né en 8G ou en 9G (ou dans Pokémon GO) : jeu d'arrivée, lieu « Échange Link (PNJ) » au niveau actuel ; né avant : son jeu et son
 /// lieu, que la 8G garde ;</item>
 /// <item>monté de la 7G : ce qu'il y était, que le site a retenu (<see cref="TransferMemories"/> : région de la console,
 /// bonbons de Let's Go…), avec ce qu'il a gagné en 8G ;</item>
 /// <item>attaques et objet tenu posés ensuite par <see cref="GenerationTransfer.Complete"/>.</item>
 /// </list>
-/// Le Pokémon de la 8G est retenu par le site et rendu au retour (<see cref="TransferMemories.RestoreGen8"/>). Vers la 6G et avant, il
+/// Le Pokémon de la 8G ou de la 9G est retenu par le site et rendu au retour (<see cref="TransferMemories.RestoreGen8"/>, <see cref="TransferMemories.RestoreGen9"/>). Vers la 6G et avant, il
 /// passe par la 7G (<see cref="Stage"/>), puis suit les règles de <see cref="Gen7Transfer"/>.
 /// </summary>
 public static class Gen8Transfer
@@ -147,7 +148,7 @@ public static class Gen8Transfer
         var arrived = new PB7();
         CopyCommon(pk, arrived);
         var size = (IScaledSizeReadOnly)pk;
-        (arrived.HeightScalar, arrived.WeightScalar) = (size.HeightScalar, size.WeightScalar);
+        (arrived.HeightScalar, arrived.WeightScalar) = (pk is PK9 { Scale: var shown } ? shown : size.HeightScalar, size.WeightScalar); // en 9G, la taille montrée est à part
         arrived.ResetCalculatedValues();
         return arrived;
     }

@@ -245,7 +245,7 @@ public sealed partial class SaveSession
     /// génération plus ancienne que lui : il n'y a pas été capturé) ; de la 9G vers la 8G, celui qu'il y redevient.
     /// </summary>
     private TransferMemory? KeptMemory(PKM pk, SaveFile to) =>
-        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format || pk is PK9
+        KeptFor(pk, to).LastOrDefault(m => to.Generation >= pk.Format || (pk is PK9 && to.Generation == 8)
             || (TransferMemories.FormatOf(m) == Math.Max((int)to.Generation, 3) && TransferMemories.FormatOf(m) >= pk.Generation));
 
     /// <summary>
