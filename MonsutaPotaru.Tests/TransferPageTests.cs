@@ -520,7 +520,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains("Transférer 1 Pokémon vers Diamant Étincelant ?", dialog);
-        Assert.Contains("il ne pourra plus revenir dans un jeu de 4G", dialog);
+        Assert.DoesNotContain("Sans retour", dialog); // la 8G redescend en 4G depuis le 2026-12-21
         Assert.Empty(cut.FindAll(".transfer-illegal"));
 
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
@@ -1361,6 +1361,45 @@ public sealed partial class TransferPageTests : PageTestContext
 
         dialog = await Send(cut, "y.sav", "epee.sav", null, SlotOf("y.sav", 94));
         Assert.Contains("Redevient le Pokémon qu'il était en 8G : nature Modeste, talent Corps Maudit.", dialog);
+    }
+
+    [Fact]
+    public async Task FromSwordAndDiamond_IntoPearl_AnnounceEveryStep_ThenIntoBlack2_AnnouncesTheRest()
+    {
+        // 8G → Perle (4G) : Ectoplasma d'Épée, et deux Spinda de Diamant Étincelant (avec et sans menthe), qui changent de nature pour
+        // garder leurs taches ; puis Noire 2 (5G), où Ectoplasma n'a jamais été.
+        var sword = SwitchSaves.Sword("Nabil", 778);
+        sword.SetBoxSlotAtIndex(Gen8ToGen7TransferTests.Pokemon(94), 0, 0);
+        var diamond = SwitchSaves.BrilliantDiamond("Lucas", 780);
+        var plain = Gen8ToGen7TransferTests.Diamond(327, 0x22345679);
+        plain.StatAlignment = plain.Nature;
+        diamond.SetBoxSlotAtIndex(plain, 0, 0);
+        diamond.SetBoxSlotAtIndex(Gen8ToGen7TransferTests.Diamond(327, 0x32345679), 0, 1);
+        foreach (var (file, save) in new[] { ("epee.sav", sword), ("diamant.sav", diamond), ("perle.sav", SwitchSaves.Old("perle.sav")), ("noire-2.sav", SwitchSaves.Black2()) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "epee.sav", "perle.sav", " · perle.sav (8G → 4G)", 0);
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo Switch ne renvoient pas de Pokémon vers la Nintendo DS.", dialog);
+        Assert.Contains("Aura pour de bon la nature Timide de sa menthe, que la 4G ne connaît pas.", dialog);
+        Assert.Contains("Sera dans une Poké Ball : Perle n'a pas la sienne.", dialog); // la Rêve Ball
+        Assert.Contains("S'appellera « Abcdefghij » en 4G", dialog);
+        Assert.Contains("Aura de vrais IV à 31 en 4G pour ses stats d'entraînement ultime (Attaque).", dialog);
+        Assert.Contains("rubans et marques que la 4G ne connaît pas.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "perle.sav", "noire-2.sav", null, SlotOf("perle.sav", 94)); // où il n'a jamais été
+        Assert.Contains("Aura en 5G la nature Timide, talent Lévitation ; le site garde le reste jusqu'à son retour en 8G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "diamant.sav", "perle.sav", " · perle.sav (8G → 4G)", 0, 1);
+        Assert.Equal(2, dialog.Split("Garde ses taches, mais aura la nature ").Length - 1);
+        Assert.DoesNotContain("de sa menthe, que", dialog); // la nature vient des taches, pas de la menthe
+        Assert.Contains("nature Modeste, ", dialog); // gardée par le site, sans menthe
+        Assert.Contains("nature Modeste et sa menthe, ", dialog);
     }
 
     [Fact]

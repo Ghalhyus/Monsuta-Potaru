@@ -17,7 +17,7 @@
    les noms trop longs, les taches de Spinda, le talent et les formes que la 5G n'a pas, et le costume d'un Pikachu Cosplay. De la 7G
    vers la 6G, la 5G et la 4G, de même (souvenir de la 7G ou de Let's Go), avec les IV à 31 de l'entraînement ultime, la Ball et le talent que la 6G
    n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). De la 8G vers la 7G,
-   la 6G et la 5G, de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas, et les EV que Let's Go n'a pas.
+   la 6G, la 5G et la 4G, de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas, et les EV que Let's Go n'a pas.
    Les boutons viennent de la page. *@
 
 <div class="card">
@@ -228,7 +228,7 @@
         (PK5 fromGen5, PK4 inGen4) => ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null),
         (PK6 fromGen6, PK3 or PK4 or PK5) => FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation),
         (PK7 or PB7, PK3 or PK4 or PK5 or PK6) => FromGen7Notes(transfer.Original, arrived, transfer.Kept?.Generation),
-        (PK8 or PB8 or PA8, PK5 or PK6 or PK7 or PB7) => FromGen8Notes(transfer.Original, arrived),
+        (PK8 or PB8 or PA8, PK4 or PK5 or PK6 or PK7 or PB7) => FromGen8Notes(transfer.Original, arrived, transfer.Kept?.Generation),
         _ => [],
     };
 
@@ -425,12 +425,15 @@
     }
 
     /// <summary>
-    /// De la 8G vers la 7G, Let's Go, la 6G ou la 5G : ce que le jeu change (menthe, talent, Ball, forme de Dialga et de Palkia, EV dans
-    /// Let's Go, IV de l'entraînement ultime dès la 6G, noms coupés et taches de Spinda en 5G) et
-    /// ce que le site garde. Un Pokémon monté de Let's Go le redevient (<see cref="Climbed"/>).
+    /// De la 8G vers la 7G, Let's Go, la 6G, la 5G ou la 4G : ce que le jeu change (menthe, talent, Ball, forme de Dialga et de Palkia, EV dans
+    /// Let's Go, IV de l'entraînement ultime dès la 6G, noms coupés et taches de Spinda dès la 5G, nature de Spinda en 4G) et
+    /// ce que le site garde. Un Pokémon monté de Let's Go le redevient (<see cref="Climbed"/>) ; monté de la 4G ou de la 3G
+    /// (<paramref name="restored"/> : la génération de son souvenir), il y retrouve son lieu de capture.
     /// </summary>
-    private IEnumerable<string> FromGen8Notes(PKM original, PKM arrived)
+    private IEnumerable<string> FromGen8Notes(PKM original, PKM arrived, int? restored)
     {
+        if (restored <= 4)
+            yield return $"Retrouve son lieu et son niveau de capture de la {restored}G.";
         var inGen7 = arrived.Format == 7;
         var keepsItsPlace = inGen7 ? Gen8Transfer.KeepsItsOrigin(original, letsGo: arrived is PB7) : KeepsItsPlace(original, arrived);
         List<string> kept = keepsItsPlace ? [] : ["lieu et date de capture"];
@@ -451,11 +454,8 @@
     /// <summary>Ce que la 7G ou une plus ancienne change à un Pokémon de la 8G (une phrase chacun), ajouté à ce que le site garde (<paramref name="kept"/>).</summary>
     private IEnumerable<string> Gen8Changes(PKM original, PKM arrived, List<string> kept)
     {
-        if (arrived.Nature != original.Nature)
-        {
-            kept.Add($"nature {Info.NatureName((byte)original.Nature)} et sa menthe");
-            yield return $"Aura pour de bon la nature {Info.NatureName((byte)arrived.Nature)} de sa menthe, que la {arrived.Format}G ne connaît pas.";
-        }
+        if (NatureOrMint(original, arrived, kept) is { } nature)
+            yield return nature;
         if (arrived.Ability != original.Ability)
         {
             kept.Add($"talent {Info.AbilityName(original.Ability)}");
@@ -476,6 +476,21 @@
             kept.Add("EV");
             yield return $"Arrivera avec 0 EV : {Target.GameName} n'en a pas.";
         }
+    }
+
+    /// <summary>
+    /// La nature à l'arrivée d'un Pokémon de la 8G : celle de sa menthe, ou, pour Spinda en 4G et avant, celle que donne le PID de ses
+    /// taches, menthe ou pas ; null si elle ne change pas. L'ancienne s'ajoute à ce que le site garde (<paramref name="kept"/>).
+    /// </summary>
+    private string? NatureOrMint(PKM original, PKM arrived, List<string> kept)
+    {
+        var minted = original.StatAlignment != original.Nature;
+        if (arrived.Nature == original.Nature && !minted)
+            return null;
+        kept.Add($"nature {Info.NatureName((byte)original.Nature)}{(minted ? " et sa menthe" : "")}");
+        return minted && arrived.Nature == original.StatAlignment
+            ? $"Aura pour de bon la nature {Info.NatureName((byte)arrived.Nature)} de sa menthe, que la {arrived.Format}G ne connaît pas."
+            : $"Garde ses taches, mais aura la nature {Info.NatureName((byte)arrived.Nature)} en {arrived.Format}G.";
     }
 
     /// <summary>Ce que seule la 8G connaît, et que ce Pokémon a (ses rubans à part).</summary>

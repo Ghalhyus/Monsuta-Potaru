@@ -384,7 +384,7 @@ public sealed class Gen8ToGen7TransferTests
                  {
                      ("epee.sav", SwitchSaves.Sword("Nabil", 778)), ("legendes.sav", SwitchSaves.Arceus("Rei", 779)), ("diamant.sav", SwitchSaves.BrilliantDiamond("Lucas", 780)),
                      ("ecarlate.sav", SwitchSaves.Scarlet("Menzi", 781)), ("ultra-soleil.sav", UltraSun()), ("lets-go.sav", SwitchSaves.LetsGo("Lili", 777)),
-                     ("y.sav", SwitchSaves.Y()), ("rubis-omega.sav", SwitchSaves.OmegaRuby()), ("noire-2.sav", SwitchSaves.Black2()),
+                     ("y.sav", SwitchSaves.Y()), ("rubis-omega.sav", SwitchSaves.OmegaRuby()), ("noire-2.sav", SwitchSaves.Black2()), ("perle.sav", SwitchSaves.Old("perle.sav")),
                  })
         {
             foreach (var (_, pokemon) in added.Where(a => a.File == file))
