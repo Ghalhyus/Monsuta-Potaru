@@ -683,7 +683,14 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   celui de la 3G s'il va en 2G ou en 1G. Vérifié dans le navigateur : 12 vrais Pokémon d'`epee.sav` reviennent de `rouge-feu.sav`
   identiques (dont 4 par Perle), au traceur HOME et aux attaques oubliées près, et légaux ; 2 de Légendes Arceus (fabriqués) de même.
   Tests : `Gen8ToGen3TransferTests`, `TransferPageTests.FromSwordAndDiamond_IntoFireRed_…`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`) et Gen3 (puis `Gen4Transfer`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  8G → 3G commité le 2026-12-21, puis **8G → 2G** (même jour, « fais la 2G » ; puis 8G → 1G, même cycle) : mêmes sources, cibles Or,
+  Argent, Cristal ; aucun vrai jeu. Rien de nouveau à choisir : **les six transferts enchaînés** (`DownFromGen8` → … → `FromGen3`), refus
+  des six : jamais vers Or / Argent coréens, ni entre une cartouche japonaise et une non japonaise ; objet traduit en numéro de la 2G
+  (`HeldItemToGen2`). **Souvenirs** 8 (81 ou 82), 7, 6, 5 et 4, et celui de la 3G ; la fiche du Pokémon montre la nature de sa menthe,
+  devenue la vraie dès la 7G. Confirmation : `ToGameBoyNotes`, avec la menthe et ce que seule la 8G connaît (`OnlyInGen8`). Vérifié dans
+  le navigateur : 9 vrais Pokémon d'`epee.sav` reviennent d'`argent.sav` identiques (dont 3 par Perle), au traceur HOME et aux attaques
+  oubliées près, et légaux ; 2 de Légendes Arceus (fabriqués) de même. Tests : `Gen8ToGen2TransferTests`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`) et Gen2 (puis `Gen3Transfer`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -1084,7 +1091,7 @@ puis par le Time Capsule ; depuis la **8e** (Épée, Bouclier, Diamant Étincela
 (Dialga et Palkia Originels y sont normaux), une menthe devient la vraie nature, talent absent remplacé par celui du même emplacement,
 Ball de Hisui remplacée par celle du même nom ou une Poké Ball, 0 EV dans Let's Go ; le site garde le Pokémon de la 8G (Gigamax, niveau
 Dynamax, rubans et marques, statut de Baron, niveaux d'effort) et le rend quand il y remonte, et retient dès la montée celui de la 7G ou de
-Let's Go (bonbons) ; et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha), de même puis comme depuis la 7e ; et vers la **5e** (Noire, Blanche, Noire 2, Blanche 2), de même puis comme depuis la 6e ; et vers la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), de même puis comme depuis la 5e ; et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e (Pokémon coréens refusés). Un **cristal Z** tenu disparaît en
+Let's Go (bonbons) ; et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha), de même puis comme depuis la 7e ; et vers la **5e** (Noire, Blanche, Noire 2, Blanche 2), de même puis comme depuis la 6e ; et vers la **4e** (Diamant, Perle, Platine, HeartGold, SoulSilver), de même puis comme depuis la 5e ; et vers la **3e** (Rubis, Saphir, Émeraude, Rouge Feu, Vert Feuille), de même puis comme depuis la 4e (Pokémon coréens refusés) ; et vers la **2e** (Or, Argent, Cristal), de même puis comme depuis la 3e. Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un
