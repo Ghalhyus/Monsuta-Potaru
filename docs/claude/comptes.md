@@ -530,7 +530,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 Rôles Identity **exclusifs** (`Data/SiteSetting.cs`, `SiteRoles`, créés avec la base, identifiants fixes) : **Standard**
 pour tous, **Administrateur** en plus pour ceux qui gèrent le site. Rubrique « Administration » du menu (administrateurs
 seulement ; les autres lisent « Accès refusé ») : « Gestion des droits » (dernier point) et « Général », page
-`/administration` (`Components/Pages/Admin.razor`) en six onglets : « Général » (tout
+`/administration` (`Components/Pages/Admin.razor`) en sept onglets : « Général » (tout
 ce qui suit, sauf les quatre derniers points et le journal), « Échecs » (`?onglet=echecs`), « Brouillons d'échecs »
 (`?onglet=brouillons-echecs`), « Sauvegardes » (`?onglet=sauvegardes`), « Envois refusés » (`?onglet=envois-refuses`), « Noms interdits » (`?onglet=noms-interdits` : `noms-interdits.md`)
 et « Journal » (`?onglet=journal`) :
