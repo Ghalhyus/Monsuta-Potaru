@@ -414,10 +414,8 @@ public static class GenerationTransfer
             if (to is not SAV6)
                 return UpFromGen6(restored, to, out result, past);
             if (TransferMemories.NeverIn(kept)) // descendu de la 7G sans s'arrêter en 6G : il y arrive pour la première fois
-            {
                 restored.Version = PokemonOrigins.ArrivalGame(to);
-                Gen7Transfer.SetConsole(restored, to);
-            }
+            Gen7Transfer.SetConsole(restored, to); // aussi né en 5G ou avant, revenu de Let's Go ou de la Switch, qui n'ont pas de région
             return InFormatOf(restored, to, out result);
         }
         var gen4 = Gen5Transfer.BornBefore(pk) ? past.KeptOf(4) : null; // né en 5G ou après : pas de vrai lieu de capture en 4G

@@ -193,6 +193,30 @@ public sealed class Gen9ToGen5TransferTests
         Assert.Equal(5, originals.Count);
     }
 
+    /// <summary>
+    /// Un vrai Pokémon de la 4G ou de la 5G, monté sur Switch, revenu, puis monté sur 3DS, y a la région de la console : sans elle, PKHeX
+    /// le juge illégal (bug vu dans le navigateur, 2026-12-21 ; droit de la 5G à la 6G, il l'a toujours eue).
+    /// </summary>
+    [Theory]
+    [InlineData("noire-2.sav", "ecarlate.sav", "y.sav")]
+    [InlineData("noire-2.sav", "epee.sav", "y.sav")]
+    [InlineData("noire-2.sav", "epee.sav", "ultra-soleil.sav")]
+    [InlineData("noire-2.sav", "lets-go.sav", "y.sav")]
+    [InlineData("perle.sav", "epee.sav", "y.sav")]
+    [InlineData("perle.sav", "epee.sav", "ultra-soleil.sav")]
+    public async Task BackFromTheSwitch_ThenOnThe3ds_HasTheRegionOfItsConsole(string home, string via, string to)
+    {
+        using var db = await Stored();
+        var table = via switch { "lets-go.sav" => (IPersonalTable)PersonalTable.GG, "epee.sav" => PersonalTable.SWSH, _ => PersonalTable.SV };
+        var original = SwitchSaves.Old(home).BoxData.First(p => p.Species != 0 && !p.IsEgg && table.IsPresentInGame(p.Species, p.Form));
+        var (arrived, _) = await Travel(db, original, home, via, home, to);
+        var console = (IRegionOrigin)SwitchSaves.Old(to);
+        var region = (IRegionOrigin)arrived;
+        Assert.Equal((console.ConsoleRegion, console.Country, console.Region), (region.ConsoleRegion, region.Country, region.Region));
+        if (to == "y.sav") // la console de cette Ultra-Soleil (Amériques, pays France) est jugée illégale pour tous ses Pokémon
+            Assert.DoesNotContain(SwitchSaves.Illegalities(arrived), i => i.StartsWith("Geography", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task FormerPid_IsFoundAgain_SoAnOldCopyIsRecognized()
     {

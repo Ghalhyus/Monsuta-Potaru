@@ -751,6 +751,10 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   28 vrais Pokémon de `noire-2.sav` reviennent d'Écarlate identiques, aux attaques oubliées et aux PP près ; les 5
   d'`exemple-ecarlate.sav` qui y vont reviennent de Noire 2 par Y, légaux. Tests : `Gen9ToGen5TransferTests`,
   `TransferPageTests.FromScarlet_IntoBlack_…`.
+  **Région de la console** (bug corrigé le 2026-12-21, vu dans le navigateur) : un Pokémon né en 5G ou avant, passé par Let's Go, la 8G ou la
+  9G, redescendu puis monté en 6G, y arrivait sans région, donc illégal (`GeoHardwareInvalid`) : `FromGen5` ne la posait qu'aux Pokémon
+  arrivés en 6G pour la première fois (`NeverIn`). `Gen7Transfer.SetConsole` la pose maintenant toujours, si elle manque. Tests :
+  `Gen9ToGen5TransferTests.BackFromTheSwitch_…`.
   **Bonheur** (demande de l'utilisateur, 2026-12-21 : « Tous les pokémon gardent le bonheur en transitant entre les jeux »), pour **toutes**
   les paires, dans les deux sens, et entre jeux du même format : le Pokémon arrive avec son bonheur, et revient avec **le dernier** (monté
   ou baissé ailleurs), au lieu de la valeur de base que donnent les vrais jeux, et PKHeX, chez un nouveau dresseur (avant : un Pokémon de
