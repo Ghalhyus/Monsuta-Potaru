@@ -27,10 +27,11 @@ Write-Host "== Mise à jour sur le serveur"
 # Dossier des images créé avant Docker : sinon Docker le crée au nom de root et le script des images ne peut plus y écrire.
 # Dossiers de code vidés avant d'extraire : tar écrit par-dessus sans retirer les fichiers supprimés du dépôt, que Docker
 # compilerait encore (comme cd.yml). Les données sont dans le volume Docker, les images à part, le .env à la racine.
+# Images de base (.NET, Node.js) retéléchargées si elles ont changé (--pull) : correctifs de sécurité (comme cd.yml).
 # Site coupé après une fuite de données (couper-site.sh) : rien n'est changé (comme cd.yml).
 $commande = "if [ -f $Dossier/.site-coupe ]; then echo 'Site coupé par couper-site.sh, rien de changé. Pour mettre en ligne quand même : retirer $Dossier/.site-coupe sur le VPS.'; exit 1; fi; " +
     "mkdir -p $Dossier ~/monsuta-potaru-images && (cd $Dossier && rm -rf MonsutaPotaru deploy outils showdown) && tar -xzf monsuta-potaru.tgz -C $Dossier && cd $Dossier && " +
-    "if [ -f .env ]; then docker compose up -d --build && " +
+    "if [ -f .env ]; then docker compose build --pull && docker compose up -d && " +
     "{ docker compose exec -T caddy cat /etc/caddy/Caddyfile | cmp -s - Caddyfile || docker compose restart caddy; } && " +
     "docker image prune -f > /dev/null && docker builder prune -f --filter until=72h > /dev/null && echo 'Monsuta Potaru est à jour.'; " +
     "else echo 'Première installation : connecte-toi au VPS et lance  bash ~/$Dossier/deploy/installer-serveur.sh'; fi"

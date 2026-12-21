@@ -22,9 +22,14 @@
 - Liste à la demande : `dotnet package list --project MonsutaPotaru.sln --vulnerable --include-transitive` (et
   `--deprecated`). Le 2026-11-26 : aucun paquet vulnérable ; `xunit` 2.9.3 marqué « Legacy » (remplaçant : `xunit.v3`).
 - Showdown : `npm audit --omit=dev` dans `showdown/` (0 vulnérabilité le 2026-11-26).
-- StrykerJS (`outils/stryker-js`, outil local, jamais sur le serveur) : `npm audit` le 2026-11-28, 6 « moderate »
-  (déni de service de `minimatch`, `glob`, `qs`, par `@stryker-mutator/core` 10.1.1), sans correction hors d'une
-  nouvelle version de Stryker. Sans portée ici : l'outil ne lit que les fichiers du dépôt. Revoir à la mise à jour.
+- StrykerJS (`outils/stryker-js`, outil local, jamais sur le serveur) : 0 vulnérabilité le 2026-12-21. Stryker 10.2.0
+  demande encore des versions vulnérables de `minimatch`, `glob` et `qs` : `overrides` de `package.json` les force. À
+  retirer quand Stryker les aura mises à jour ; essai après un changement : `outils\stryker-js.cmd --mutate <fichier>:1-60`.
+- **Alertes Dependabot** (2026-12-21) : ne voient que les fichiers du dépôt, pas les dépendances transitives de NuGet.
+  Garder aussi NuGet Audit : il a trouvé seul `Microsoft.Extensions.Validation` 10.0.13, amené par bunit 2.15.2 (version
+  fixée dans le `.csproj` des tests, à retirer quand bunit en demandera une plus récente).
+- **Failles d'ASP.NET Core** (CVE-2026-136568 et CVE-2026-136581, déni de service, corrigées en 10.0.16) : paquets NuGet
+  **et** moteur de l'image Docker (`docker compose build --pull`, voir `ci-cd.md`).
 - Images Docker (`sdk:10.0`, `aspnet:10.0`, `node:22-bookworm-slim`) : pas encore analysées (Trivy, par exemple).
 
 ## Scan dynamique (ZAP) et en-têtes

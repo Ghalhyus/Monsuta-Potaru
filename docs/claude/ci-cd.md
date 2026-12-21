@@ -39,6 +39,9 @@
   qui peut avoir des heures de retard (2 décembre 2026 : « Aucune CI » alors que la CI avait réussi dix minutes avant).
   Un commit plus vieux que 100 exécutions donne « Aucune CI » : « Forcer », ou relancer la CI dessus.
   Dépôt renommé `Ghalhyus/Monsuta-Potaru` : l'ancienne adresse de l'API répond 301 (`curl -L`).
+- **Images de base retéléchargées** à chaque déploiement (`docker compose build --pull`, `cd.yml` et `publier.ps1`, 2026-12-21) :
+  les failles d'ASP.NET Core se corrigent dans le moteur de l'image `aspnet:10.0`, pas seulement dans les paquets NuGet.
+  `caddy:2` n'est pas concernée (`docker compose pull caddy` à la main).
 - Image construite **sur le VPS** à chaque déploiement : `cd.yml` et `publier.ps1` vident ensuite les images inutiles
   et le cache de construction de plus de 3 jours (`docker builder prune -f --filter until=72h`). Sans ce nettoyage, le
   cache montait à 20 Go (`docker system df`, ligne « Build Cache »).
