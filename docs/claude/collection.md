@@ -660,7 +660,15 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   IV à 31 (`RealIvs`). Vérifié dans le navigateur : 24 vrais Pokémon d'`epee.sav` reviennent de `y.sav` identiques (dont 6 par
   Ultra-Soleil), au traceur HOME près, et légaux ; 5 de Légendes Arceus (fabriqués) de même. Tests : `Gen8ToGen6TransferTests`,
   `TransferPageTests.FromSword_IntoY_…`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`) et Gen6 (puis `Gen7Transfer`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  8G → 6G commité le 2026-12-21, puis **8G → 5G** (même jour, « fais la 5G » ; puis 8G → 4G, 3G, 2G, 1G, même cycle) : mêmes sources,
+  cibles Noire, Blanche, Noire 2, Blanche 2 ; aucun vrai jeu. Rien de nouveau à choisir : **les trois transferts enchaînés**
+  (`DownFromGen8` → `DownFromGen7` → `FromGen6`), refus des trois. **Souvenirs** 8 (81 ou 82), 7 et 6 écrits comme s'il s'était arrêté à
+  chaque étape ; le PID peut changer en arrivant en 5G (sexe, talent, chromatique), le 6 est donc sous l'empreinte de la 5G. Remonté en 6G ou
+  en 7G, il y arrive pour la première fois. Confirmation : `FromGen8Notes`, avec les noms coupés, le PID et les taches de Spinda
+  (`BeforeGen7Changes` ; `PidAndNames`, `SpindaSpots` et `KeepsItsPlace` servent aussi depuis la 6G et la 7G). Vérifié dans le navigateur :
+  23 vrais Pokémon d'`epee.sav` reviennent de `noire-2.sav` identiques (dont 6 par Y), au traceur HOME et aux attaques oubliées près, et
+  légaux ; 5 de Légendes Arceus (fabriqués) de même. Tests : `Gen8ToGen5TransferTests`, `TransferPageTests.FromSword_IntoBlack2_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`) et Gen5 (puis `Gen6Transfer`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -1061,7 +1069,7 @@ puis par le Time Capsule ; depuis la **8e** (Épée, Bouclier, Diamant Étincela
 (Dialga et Palkia Originels y sont normaux), une menthe devient la vraie nature, talent absent remplacé par celui du même emplacement,
 Ball de Hisui remplacée par celle du même nom ou une Poké Ball, 0 EV dans Let's Go ; le site garde le Pokémon de la 8G (Gigamax, niveau
 Dynamax, rubans et marques, statut de Baron, niveaux d'effort) et le rend quand il y remonte, et retient dès la montée celui de la 7G ou de
-Let's Go (bonbons) ; et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha), de même puis comme depuis la 7e. Un **cristal Z** tenu disparaît en
+Let's Go (bonbons) ; et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha), de même puis comme depuis la 7e ; et vers la **5e** (Noire, Blanche, Noire 2, Blanche 2), de même puis comme depuis la 6e. Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un

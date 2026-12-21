@@ -21,7 +21,7 @@ namespace MonsutaPotaru.Services;
 /// bonbons de Let's Go…), avec ce qu'il a gagné en 8G ;</item>
 /// <item>attaques et objet tenu posés ensuite par <see cref="GenerationTransfer.Complete"/>.</item>
 /// </list>
-/// Le Pokémon de la 8G est retenu par le site et rendu au retour (<see cref="TransferMemories.RestoreGen8"/>). Vers la 6G, il
+/// Le Pokémon de la 8G est retenu par le site et rendu au retour (<see cref="TransferMemories.RestoreGen8"/>). Vers la 6G et avant, il
 /// passe par la 7G (<see cref="Stage"/>), puis suit les règles de <see cref="Gen7Transfer"/>.
 /// </summary>
 public static class Gen8Transfer

@@ -342,28 +342,28 @@ public sealed class TransferPlacesPageTests : PageTestContext
     [Fact]
     public async Task TwoSaves_OnlyOneWay_StartsFromTheOneThatCanSend()
     {
-        // Noire 2 → Épée existe, Épée → Noire 2 non : Épée à gauche, les Pokémon partent quand même de Noire 2.
-        var swordSave = SwitchSaves.Sword();
-        swordSave.SetBoxSlotAtIndex(SwitchSaves.Legal(swordSave, 25), 0, 0);
-        Assert.True((await StoredSaves.AddAsync("sacha", "epee.sav", SwitchSaves.File(swordSave))).Ok);
-        Assert.True((await StoredSaves.AddAsync("sacha", "n2.sav", SwitchSaves.Black2().Write().ToArray())).Ok);
-        int black2 = Db.StoredSaveId("sacha", "n2.sav"), sword = Db.StoredSaveId("sacha", "epee.sav");
-        Navigation.NavigateTo($"transfert?gauche={sword}");
+        // Épée → Écarlate existe, Écarlate → Épée non : Écarlate à gauche, les Pokémon partent quand même d'Épée.
+        var scarletSave = SwitchSaves.Scarlet();
+        scarletSave.SetBoxSlotAtIndex(SwitchSaves.Legal(scarletSave, 25), 0, 0);
+        Assert.True((await StoredSaves.AddAsync("sacha", "ecarlate.sav", SwitchSaves.File(scarletSave))).Ok);
+        Assert.True((await StoredSaves.AddAsync("sacha", "epee.sav", SwitchSaves.File(SwitchSaves.Sword("Nabil", 778)))).Ok);
+        int sword = Db.StoredSaveId("sacha", "epee.sav"), scarlet = Db.StoredSaveId("sacha", "ecarlate.sav");
+        Navigation.NavigateTo($"transfert?gauche={scarlet}");
         var cut = Render<Bank>();
-        cut.WaitForText("Sauvegarde ouverte : Épée");
-        Assert.Contains("n2.sav (5G → 8G)", await OptionText(cut, 1, $"{black2}")); // proposée : ses Pokémon peuvent venir
+        cut.WaitForText("Sauvegarde ouverte : Écarlate");
+        Assert.Contains("epee.sav (8G → 9G)", await OptionText(cut, 1, $"{sword}")); // proposée : ses Pokémon peuvent venir
 
-        await Choose(cut, 1, $"{black2}");
-        cut.WaitForText("Autre sauvegarde : Épée");
-        Assert.Equal((black2, sword), (Session.StoredSaveId, Session.Target?.StoredSaveId));
+        await Choose(cut, 1, $"{sword}");
+        cut.WaitForText("Autre sauvegarde : Écarlate");
+        Assert.Equal((sword, scarlet), (Session.StoredSaveId, Session.Target?.StoredSaveId));
         Assert.True(ArrivesIn(cut, 0));
         Assert.False(SwapButton(cut).HasAttribute("disabled")); // « Inverser » ne change que les colonnes
 
-        Assert.Contains("locked", Slots(cut, 0)[0].ClassList); // aucun ne peut aller dans Noire 2
+        Assert.Contains("locked", Slots(cut, 0)[0].ClassList); // aucun ne peut aller dans Épée
         await Slots(cut, 0)[0].ClickAsync(new());
-        cut.WaitForText("Les Pokémon de « Épée — ");
-        Assert.Contains("ne peuvent pas aller dans « Noire 2 — ", cut.Find(".alert-danger").TextContent);
-        Assert.Equal((black2, sword), (Session.StoredSaveId, Session.Target?.StoredSaveId));
+        cut.WaitForText("Les Pokémon de « Écarlate — ");
+        Assert.Contains("ne peuvent pas aller dans « Épée — ", cut.Find(".alert-danger").TextContent);
+        Assert.Equal((sword, scarlet), (Session.StoredSaveId, Session.Target?.StoredSaveId));
     }
 
     // ---------- Adresses ----------

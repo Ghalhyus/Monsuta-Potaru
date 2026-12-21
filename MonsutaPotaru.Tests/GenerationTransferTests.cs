@@ -481,8 +481,8 @@ public sealed class GenerationTransferTests : IDisposable
         var session = new SaveSession();
         Assert.True(session.TryLoad(SwitchSaves.File(SwitchSaves.BrilliantDiamond()), "de", out var error), error);
 
-        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Black2()), "noire-2", out error));
-        Assert.Equal("Le transfert de Diamant Étincelant vers Noire 2 n'est pas encore possible.", error);
+        Assert.False(session.OpenTarget(2, 1, SwitchSaves.File(SwitchSaves.Old("rouge.sav")), "rouge.sav", out error));
+        Assert.Equal("Le transfert de Diamant Étincelant vers Rouge n'est pas encore possible.", error);
         Assert.Null(session.Target);
 
         var scarlet = new SaveSession();

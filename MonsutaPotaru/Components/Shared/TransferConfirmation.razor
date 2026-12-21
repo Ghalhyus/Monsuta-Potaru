@@ -16,8 +16,8 @@
    Diamant / Perle n'ont pas, et vers la 3G, la 2G ou la 1G, les étapes à la suite. De la 6G vers une plus ancienne, de même (souvenir de la 6G), avec
    les noms trop longs, les taches de Spinda, le talent et les formes que la 5G n'a pas, et le costume d'un Pikachu Cosplay. De la 7G
    vers la 6G, la 5G et la 4G, de même (souvenir de la 7G ou de Let's Go), avec les IV à 31 de l'entraînement ultime, la Ball et le talent que la 6G
-   n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). De la 8G vers la 7G
-   et la 6G, de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas, et les EV que Let's Go n'a pas.
+   n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). De la 8G vers la 7G,
+   la 6G et la 5G, de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas, et les EV que Let's Go n'a pas.
    Les boutons viennent de la page. *@
 
 <div class="card">
@@ -103,7 +103,7 @@
         { Generation: 3 } when Source.Generation == 4 => "les jeux Nintendo DS reçoivent les Pokémon de la Game Boy Advance, mais n'y en renvoient pas",
         { Generation: 3 } when Source.Generation >= 5 => $"les jeux Nintendo {(Source.Generation == 5 ? "DS" : "3DS")} ne renvoient pas de Pokémon vers la Game Boy Advance",
         { Generation: 4 } when Source.Generation == 5 => "les jeux de la 5e génération reçoivent les Pokémon de la 4e, mais n'y en renvoient pas",
-        { Generation: 4 or 5 } when Source.Generation > Target.Save.Generation + 1 => "les jeux Nintendo 3DS ne renvoient pas de Pokémon vers la Nintendo DS",
+        { Generation: 4 or 5 } when Source.Generation > Target.Save.Generation + 1 => $"les jeux {SourceConsole()} ne renvoient pas de Pokémon vers la Nintendo DS",
         { Generation: 5 } when Source.Generation == 6 => "le Poké Transporter mène de la 5e génération à la 6e, mais pas dans l'autre sens",
         { Generation: 6 } when Source.Generation == 8 => "Pokémon Bank et Pokémon HOME mènent de la 6e génération à la 8e, mais pas dans l'autre sens",
         { Generation: 6 } when Source.Generation == 7 => "Pokémon Bank mène de la 6e génération à la 7e, mais pas dans l'autre sens",
@@ -114,11 +114,12 @@
         _ => $"les jeux Game Boy n'échangent pas avec ceux de la {TargetConsole()}",
     };
 
-    /// <summary>La console des jeux de départ d'un transfert vers la 2G ou la 1G (3e à 7e génération, sans Let's Go).</summary>
+    /// <summary>La console des jeux de départ d'un transfert vers une génération plus ancienne (3e à 8e, sans Let's Go).</summary>
     private string SourceConsole() => Source.Generation switch
     {
         3 => "Game Boy Advance",
         4 or 5 => "Nintendo DS",
+        8 => "Nintendo Switch",
         _ => "Nintendo 3DS",
     };
 
@@ -227,7 +228,7 @@
         (PK5 fromGen5, PK4 inGen4) => ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null),
         (PK6 fromGen6, PK3 or PK4 or PK5) => FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation),
         (PK7 or PB7, PK3 or PK4 or PK5 or PK6) => FromGen7Notes(transfer.Original, arrived, transfer.Kept?.Generation),
-        (PK8 or PB8 or PA8, PK6 or PK7 or PB7) => FromGen8Notes(transfer.Original, arrived),
+        (PK8 or PB8 or PA8, PK5 or PK6 or PK7 or PB7) => FromGen8Notes(transfer.Original, arrived),
         _ => [],
     };
 
@@ -348,14 +349,8 @@
     /// </summary>
     private IEnumerable<string> BeforeGen6Changes(PKM original, PKM arrived, List<string> kept)
     {
-        if (arrived.PID != original.PID)
-            kept.Add("PID"); // un autre PID pour garder son sexe, son chromatique, son talent, ou (en 4G et en 3G) sa nature
-        foreach (var change in CutNames(original, arrived, kept))
+        foreach (var change in PidAndNames(original, arrived, kept).Concat(NatureAbilityAndBall(original, arrived, kept)).Concat(SpindaSpots(original, arrived)))
             yield return change;
-        foreach (var change in NatureAbilityAndBall(original, arrived, kept))
-            yield return change;
-        if (original.Species == (ushort)Species.Spinda && arrived.PID != original.EncryptionConstant)
-            yield return original.IsShiny ? $"Restera chromatique, mais avec d'autres taches en {arrived.Format}G." : $"Une de ses taches se décalera un peu en {arrived.Format}G, pour garder son sexe.";
         if (Gen6Transfer.IsCosplayPikachu(original))
         {
             kept.Add("costume");
@@ -373,6 +368,28 @@
         }
     }
 
+    /// <summary>Avant la 6G : un autre PID s'il le faut, et les noms trop longs coupés ; ajoutés à ce que le site garde (<paramref name="kept"/>).</summary>
+    private static IEnumerable<string> PidAndNames(PKM original, PKM arrived, List<string> kept)
+    {
+        if (arrived.PID != original.PID)
+            kept.Add("PID"); // un autre PID pour garder son sexe, son chromatique, son talent, ou (en 4G et en 3G) sa nature
+        return CutNames(original, arrived, kept);
+    }
+
+    /// <summary>Les taches de Spinda avant la 6G, tirées de son PID : elles ne vont pas toujours avec son sexe ou son chromatique.</summary>
+    private static IEnumerable<string> SpindaSpots(PKM original, PKM arrived)
+    {
+        if (original.Species != (ushort)Species.Spinda || arrived.PID == original.EncryptionConstant)
+            yield break;
+        yield return original.IsShiny
+            ? $"Restera chromatique, mais avec d'autres taches en {arrived.Format}G."
+            : $"Une de ses taches se décalera un peu en {arrived.Format}G, pour garder son sexe.";
+    }
+
+    /// <summary>Un Pokémon de la 7G ou de la 8G garde son lieu de capture en 6G s'il est né avant la 7G, en 5G s'il est né avant la 6G.</summary>
+    private static bool KeepsItsPlace(PKM original, PKM arrived) =>
+        Gen7Transfer.BornBefore(original) && (arrived is PK6 || (arrived is PK5 && !original.Gen6));
+
     /// <summary>
     /// De la 7G (Let's Go compris) vers la 6G, la 5G, la 4G ou la 3G : ce que le jeu change (talent, Ball, IV de l'entraînement ultime, bonbons ; en
     /// 5G, de même que depuis la 6G) et ce que le site garde. Un Pokémon né avant la 6G (en 6G, avant la 7G) garde son lieu de
@@ -382,8 +399,7 @@
     {
         if (restored <= 4)
             yield return $"Retrouve son lieu et son niveau de capture de la {restored}G.";
-        var keepsItsPlace = Gen7Transfer.BornBefore(original) && (arrived is PK6 || (arrived is PK5 && !original.Gen6));
-        List<string> kept = keepsItsPlace ? [] : ["lieu et date de capture"];
+        List<string> kept = KeepsItsPlace(original, arrived) ? [] : ["lieu et date de capture"];
         foreach (var change in arrived is PK6 ? NatureAbilityAndBall(original, arrived, kept) : BeforeGen6Changes(original, arrived, kept))
             yield return change;
         foreach (var change in RealIvs(original, arrived, kept).Concat(Candies(original, arrived, kept)))
@@ -409,24 +425,30 @@
     }
 
     /// <summary>
-    /// De la 8G vers la 7G, Let's Go ou la 6G : ce que le jeu change (menthe, talent, Ball, forme de Dialga et de Palkia, EV dans Let's
-    /// Go, IV de l'entraînement ultime en 6G) et
+    /// De la 8G vers la 7G, Let's Go, la 6G ou la 5G : ce que le jeu change (menthe, talent, Ball, forme de Dialga et de Palkia, EV dans
+    /// Let's Go, IV de l'entraînement ultime dès la 6G, noms coupés et taches de Spinda en 5G) et
     /// ce que le site garde. Un Pokémon monté de Let's Go le redevient (<see cref="Climbed"/>).
     /// </summary>
     private IEnumerable<string> FromGen8Notes(PKM original, PKM arrived)
     {
-        var keepsItsPlace = arrived is PK6 ? Gen7Transfer.BornBefore(original) : Gen8Transfer.KeepsItsOrigin(original, letsGo: arrived is PB7);
+        var inGen7 = arrived.Format == 7;
+        var keepsItsPlace = inGen7 ? Gen8Transfer.KeepsItsOrigin(original, letsGo: arrived is PB7) : KeepsItsPlace(original, arrived);
         List<string> kept = keepsItsPlace ? [] : ["lieu et date de capture"];
-        foreach (var change in Gen8Changes(original, arrived, kept).Concat(arrived is PK6 ? RealIvs(original, arrived, kept) : []))
+        foreach (var change in Gen8Changes(original, arrived, kept).Concat(inGen7 ? [] : BeforeGen7Changes(original, arrived, kept)))
             yield return change;
         kept.AddRange(OnlyInGen8(original));
         if (TransferMemories.LosesRibbons(original, arrived))
-            kept.Add(arrived is PK6 ? "rubans et marques que la 6G ne connaît pas" : "rubans et marques de la 8G");
+            kept.Add(inGen7 ? "rubans et marques de la 8G" : $"rubans et marques que la {arrived.Format}G ne connaît pas");
         if (kept.Count > 0)
             yield return $"Gardés par le site, rendus s'il revient en 8G : {string.Join(", ", kept)}.";
     }
 
-    /// <summary>Ce que la 7G ou la 6G change à un Pokémon de la 8G (une phrase chacun), ajouté à ce que le site garde (<paramref name="kept"/>).</summary>
+    /// <summary>Ce qui s'y ajoute avant la 7G : l'entraînement ultime, et avant la 6G, les noms, le PID et les taches de Spinda.</summary>
+    private static IEnumerable<string> BeforeGen7Changes(PKM original, PKM arrived, List<string> kept) => arrived is PK6
+        ? RealIvs(original, arrived, kept)
+        : PidAndNames(original, arrived, kept).Concat(SpindaSpots(original, arrived)).Concat(RealIvs(original, arrived, kept));
+
+    /// <summary>Ce que la 7G ou une plus ancienne change à un Pokémon de la 8G (une phrase chacun), ajouté à ce que le site garde (<paramref name="kept"/>).</summary>
     private IEnumerable<string> Gen8Changes(PKM original, PKM arrived, List<string> kept)
     {
         if (arrived.Nature != original.Nature)
