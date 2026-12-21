@@ -49,7 +49,7 @@ connecteur dans la session, demander à l'utilisateur de le brancher.
 | Minecraft (All the Mons, Cobblemon) : format NBT, zip ou dossier du monde (envoi filtré), mondes stockés, mondes séparés, fermé par défaut (« Gestion des droits ») | `docs/claude/minecraft.md` |
 | CI/CD : workflows, SonarCloud, déploiement | `docs/claude/ci-cd.md` |
 | Qualité des tests : score CRAP, test de mutation (Stryker), file d'attente des fichiers à passer | `docs/qualite-tests.md` (le suivi) ; outils et pièges : `docs/claude/ci-cd.md`, « Qualité des tests » ; déroulé d'une séance : skill `qualite-tests` (`.claude/skills/`) |
-| Sécurité : règles CA de sécurité, NuGet Audit, `npm audit`, ZAP, audit du code par un plugin ; en-têtes et CSP du site | `docs/claude/securite.md` |
+| Sécurité : règles CA de sécurité, NuGet Audit, `npm audit`, ZAP, audit du code par un plugin ; en-têtes et CSP du site ; fuite de données (coupure du site, traces) | `docs/claude/securite.md` |
 | Tests : trois sortes (services, pages, site entier), tests Node du parc, sauvegardes d'exemple et leurs variables, vraies sauvegardes | `docs/claude/tests.md` |
 | Organisation du code : rôle de chaque fichier (un par ligne) | `docs/claude/organisation.md` |
 

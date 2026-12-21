@@ -95,6 +95,13 @@ jobs:
             exit 1
           fi
 
+          # Site coupé exprès (couper-site.sh) : une mise en ligne le rouvrirait et effacerait le journal du conteneur.
+          # Message sans la raison : les journaux des Actions sont publics.
+          if [ -f "$DOSSIER/.site-coupe" ]; then
+            echo "::error title=Déploiement::Site coupé par deploy/couper-site.sh : rien n'a été changé. Pour mettre en ligne quand même : retirer $DOSSIER/.site-coupe sur le VPS."
+            exit 1
+          fi
+
           echo "== Sauvegarde des données"
           # Absent seulement au premier déploiement après deploy\renommer-serveur.cmd (dossier qui n'a que le .env) :
           # ce script vient de faire la sauvegarde.

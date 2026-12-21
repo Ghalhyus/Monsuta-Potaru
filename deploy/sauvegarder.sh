@@ -6,6 +6,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [[ -f .site-coupe ]]; then # couper-site.sh : la copie relancerait le site, et la purge effacerait des traces
+    echo "$(date '+%F %T') site coupé (couper-site.sh) : pas de sauvegarde"
+    exit 0
+fi
+
 DEST="${1:-$HOME/sauvegardes}"
 KEEP_DAYS=14
 mkdir -p "$DEST"
