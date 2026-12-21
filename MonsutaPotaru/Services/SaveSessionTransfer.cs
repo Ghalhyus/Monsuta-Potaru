@@ -13,7 +13,7 @@ namespace MonsutaPotaru.Services;
 /// 4G à la 8G qu'il redevient en y remontant, ou de la 3G à la 7G dont il reprend ce qu'il y avait en y redescendant
 /// (<see cref="TransferMemories"/> ; null : aucun). <see cref="Home"/> : pour un Pokémon qui remonte, la
 /// génération du jeu où il était avant de descendre, s'il vient de la Game Boy ou s'il n'a fait que passer par la génération
-/// d'arrivée (3 à 6 ; 0 sinon). <see cref="PpUps"/> : les PP Plus des attaques oubliées, rendus à la sauvegarde ouverte (null :
+/// d'arrivée (3 à 8, ou les numéros à part de Let's Go et de la 8G : <see cref="TransferMemories.GenerationOf"/> ; 0 sinon). <see cref="PpUps"/> : les PP Plus des attaques oubliées, rendus à la sauvegarde ouverte (null :
 /// aucun).
 /// </summary>
 public sealed record PendingTransfer(PKM Original, int FromBox, int FromSlot, int Box, int Slot, int ReturnedItem, Gen2Memory? Restored = null,
