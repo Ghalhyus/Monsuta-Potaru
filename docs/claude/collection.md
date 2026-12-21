@@ -756,6 +756,13 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   (`DownFromGen8` → `DownFromGen7` → `FromGen6` → `FromGen5`), refus des quatre. **Souvenirs** 9, 7, 6 et 5. Vérifié dans le navigateur :
   12 vrais Pokémon de `perle.sav` reviennent d'Écarlate identiques, aux attaques oubliées et aux PP près ; les 5 d'`exemple-ecarlate.sav`
   qui y vont reviennent de Perle par Noire 2, légaux. Tests : `Gen9ToGen4TransferTests`, `TransferPageTests.FromScarlet_IntoPearl_…`.
+  9G → 4G commité le 2026-12-21, puis **9G → 3G** (même jour, « go 3g » ; puis 9G → 2G, 1G, même cycle) : mêmes sources, cibles Rubis,
+  Saphir, Émeraude, Rouge Feu, Vert Feuille ; aucun vrai jeu. Rien de nouveau à choisir : **les cinq transferts enchaînés**
+  (`DownFromGen8` → … → `FromGen4`), refus des cinq, Pokémon coréens compris (`Gen4KoreanRefusal`) ; objet traduit en numéro de la 3G
+  (`HeldItemToGen3`), Deoxys prend la forme du jeu. **Souvenirs** 9, 7, 6, 5 et 4, puis celui de la 3G s'il va en 2G ou en 1G. Vérifié dans
+  le navigateur : 13 vrais Pokémon de `vert-feuille.sav` reviennent d'Écarlate identiques, aux attaques oubliées et aux PP près ; les 3
+  d'`exemple-ecarlate.sav` qui y vont (Gallame et Dialga sont de la 4G) reviennent de Vert Feuille par Perle, légaux. Tests :
+  `Gen9ToGen3TransferTests`, `TransferPageTests.FromScarlet_IntoFireRed_…`.
   **CT tenue, règle générale** : elle retourne au sac dès que le même numéro apprend une autre capacité dans le jeu d'arrivée
   (`SaveBag.HoldsMachineOfAnotherMove`, qui compare les capacités) : entre Écarlate / Violet et la 3G, la 4G ou Diamant Étincelant (91 des
   92 premières diffèrent ; un Pokémon de la 3G ou de la 4G y arrivait avec une autre CT), et 9 CT entre la 4G et Diamant Étincelant (CT10,
@@ -773,7 +780,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   3G, que les étapes (`Gen8Transfer.Stage`, `Gen7Transfer.Stage`) écrivent à jour. Un œuf garde ses pas avant l'éclosion (même octet).
   Reste légal pour PKHeX. Vérifié dans le navigateur : les 54 Pokémon de `noire-2.sav` ont le leur dans Y, dont 28 passés par Écarlate.
   Tests : `PokemonHappinessTests`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen9 → Gen8, Gen8a et Gen8b (`Gen9Transfer`), Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`) ; Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen9 → Gen8, Gen8a et Gen8b (`Gen9Transfer`), Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`) ; Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`), Gen6 (puis `Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -1184,7 +1191,8 @@ Pokémon retrouve toujours son niveau Dynamax et son facteur Gigamax en revenant
 d'effort dans Légendes Arceus, quels que soient les jeux traversés ; et vers la **7e** (Soleil, Lune, Ultra-Soleil, Ultra-Lune, Let's Go),
 qu'aucun vrai jeu ne fait (avertissement), aux règles de la 8e vers la 7e, droit en 7G, même pour une espèce qu'aucun jeu de la 8G n'a ; et vers la **6e** (X, Y, Rubis Oméga,
 Saphir Alpha), de même puis comme depuis la 7e ; et vers la **5e** (Noire, Blanche, Noire 2, Blanche 2), de même puis comme depuis la 6e ; et vers la **4e** (Diamant, Perle,
-Platine, HeartGold, SoulSilver), de même puis comme depuis la 5e.
+Platine, HeartGold, SoulSilver), de même puis comme depuis la 5e ; et vers la **3e** (Rubis, Saphir, Émeraude, Rouge
+Feu, Vert Feuille), de même puis comme depuis la 4e (Pokémon coréens refusés).
 Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement

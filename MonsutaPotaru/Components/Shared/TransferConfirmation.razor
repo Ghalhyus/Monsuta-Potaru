@@ -18,7 +18,7 @@
    vers la 6G, la 5G et la 4G, de même (souvenir de la 7G ou de Let's Go), avec les IV à 31 de l'entraînement ultime, la Ball et le talent que la 6G
    n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). De la 8G vers la 7G,
    la 6G et avant, jusqu'à la 1G, de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas, et les EV que Let's Go n'a pas. De la 9G vers la 8G,
-   que HOME fait en vrai (pas d'avertissement), ce que le site garde (souvenir de la 9G : type Téracristal, talent, Ball), et ce qu'il retrouve de la 8G, ou ce qui l'y attend ; de même d'un jeu de la 8G à un autre. De la 9G vers la 7G et avant, jusqu'à la 4G, comme depuis la 8G.
+   que HOME fait en vrai (pas d'avertissement), ce que le site garde (souvenir de la 9G : type Téracristal, talent, Ball), et ce qu'il retrouve de la 8G, ou ce qui l'y attend ; de même d'un jeu de la 8G à un autre. De la 9G vers la 7G et avant, jusqu'à la 3G, comme depuis la 8G.
    Les boutons viennent de la page. *@
 
 <div class="card">
@@ -229,7 +229,7 @@
         (PK5 fromGen5, PK4 inGen4) => ToGen4Notes(fromGen5, inGen4, transfer.Kept is not null),
         (PK6 fromGen6, PK3 or PK4 or PK5) => FromGen6Notes(fromGen6, arrived, transfer.Kept?.Generation),
         (PK7 or PB7, PK3 or PK4 or PK5 or PK6) => FromGen7Notes(transfer.Original, arrived, transfer.Kept?.Generation),
-        (PK9, PK4 or PK5 or PK6 or PK7 or PB7) or (PK8 or PB8 or PA8, PK3 or PK4 or PK5 or PK6 or PK7 or PB7) => FromGen8Notes(transfer.Original, arrived, transfer.Kept?.Generation),
+        (PK8 or PB8 or PA8 or PK9, PK3 or PK4 or PK5 or PK6 or PK7 or PB7) => FromGen8Notes(transfer.Original, arrived, transfer.Kept?.Generation),
         (PK9 fromGen9, PK8 or PB8 or PA8) => FromGen9Notes(fromGen9, arrived, transfer.Kept),
         (PK8 or PB8 or PA8, PK8 or PB8 or PA8) when transfer.Original.GetType() != arrived.GetType() => BetweenGen8Notes(transfer.Original, arrived, transfer.Kept),
         (PA8, PK9) when Gen8Transfer.IsOriginDragon(transfer.Original) && arrived.Form == 0 => [NormalForm],
@@ -460,7 +460,7 @@
     }
 
     /// <summary>
-    /// De la 8G (de même de la 9G, jusqu'à la 4G) vers la 7G, Let's Go ou une plus ancienne, jusqu'à la 3G : ce que le jeu change (menthe, talent, Ball, forme de Dialga et de Palkia, EV dans
+    /// De la 8G ou de la 9G vers la 7G, Let's Go ou une plus ancienne, jusqu'à la 3G : ce que le jeu change (menthe, talent, Ball, forme de Dialga et de Palkia, EV dans
     /// Let's Go, IV de l'entraînement ultime dès la 6G, noms coupés et taches de Spinda dès la 5G, nature de Spinda dès la 4G, forme de Deoxys en 3G) et
     /// ce que le site garde. Un Pokémon monté de Let's Go le redevient (<see cref="Climbed"/>) ; monté de la 4G ou de la 3G
     /// (<paramref name="restored"/> : la génération de son souvenir), il y retrouve son lieu de capture.

@@ -566,7 +566,7 @@ public sealed partial class TransferPageTests : PageTestContext
         await cut.Click("Valider");
         var dialog = Spaces().Replace(cut.Find(".transfer-confirm").TextContent, " ");
         Assert.Contains($"Transférer 1 Pokémon vers {game} ?", dialog);
-        Assert.Equal(route == "3G → 9G", dialog.Contains("il ne pourra plus revenir dans un jeu de 3G", StringComparison.Ordinal)); // la 8G redescend en 3G (2026-12-21)
+        Assert.DoesNotContain("Sans retour", dialog); // la 8G et la 9G redescendent en 3G (2026-12-21)
         Assert.Empty(cut.FindAll(".transfer-illegal"));
 
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
@@ -1465,6 +1465,40 @@ public sealed partial class TransferPageTests : PageTestContext
         cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
 
         dialog = await Send(cut, "noire-2.sav", "ecarlate.sav", null, SlotOf("noire-2.sav", 94));
+        Assert.Contains("Redevient le Pokémon qu'il était en 9G : nature Modeste, talent Corps Maudit.", dialog);
+    }
+
+    [Fact]
+    public async Task FromScarlet_IntoFireRed_AnnouncesEveryStep_ThenIntoPearl_AnnouncesTheRest()
+    {
+        // Écarlate (9G) → Rouge Feu (3G), par toutes les étapes ; puis Perle (4G), où il n'a jamais été, et Écarlate.
+        var scarlet = SwitchSaves.Scarlet("Menzi", 781);
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(94), 0, 0); // Ectoplasma
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(386, 0x22345679, 2), 0, 1); // Deoxys Défense
+        scarlet.SetBoxSlotAtIndex(Gen9ToGen8TransferTests.Pokemon(387, 0x32345679), 0, 2); // Tortipouss
+        foreach (var (file, save) in new[] { ("ecarlate.sav", scarlet), ("rouge-feu.sav", SwitchSaves.Old("rouge-feu.sav")), ("perle.sav", SwitchSaves.Old("perle.sav")) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "ecarlate.sav", "rouge-feu.sav", " · rouge-feu.sav (9G → 3G)", 0, 1);
+        Assert.Contains("ne peut pas aller dans l'autre sauvegarde", SaveSlots(cut)[2].GetAttribute("title"));
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : les jeux Nintendo Switch ne renvoient pas de Pokémon vers la Game Boy Advance.", dialog);
+        Assert.Contains("Aura pour de bon la nature Timide de sa menthe, que la 3G ne connaît pas.", dialog);
+        Assert.Contains("Aura le talent Lévitation en 3G.", dialog);
+        Assert.Contains("Aura de vrais IV à 31 en 3G pour ses stats d'entraînement ultime (Attaque).", dialog);
+        Assert.Contains("Prendra la forme que Rouge Feu donne à Deoxys.", dialog);
+        Assert.Contains("rendus s'il revient en 9G : lieu et date de capture, type Téracristal Spectre, ", dialog);
+        Assert.Contains("rubans et marques que la 3G ne connaît pas.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "rouge-feu.sav", "perle.sav", null, SlotOf("rouge-feu.sav", 94)); // où il n'a jamais été
+        Assert.Contains("Aura en 4G la nature Timide, talent Lévitation ; le site garde le reste jusqu'à son retour en 9G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "perle.sav", "ecarlate.sav", null, SlotOf("perle.sav", 94));
         Assert.Contains("Redevient le Pokémon qu'il était en 9G : nature Modeste, talent Corps Maudit.", dialog);
     }
 

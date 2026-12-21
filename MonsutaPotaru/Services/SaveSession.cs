@@ -542,9 +542,9 @@ public sealed partial class SaveSession
         EntityConverterResult.IncompatibleForm when pk is { Species: (ushort)Species.Pichu, Form: not 0, Context: EntityContext.Gen4 } => SpikyPichuRefusal,
         EntityConverterResult.IncompatibleForm => FormAbsentRefusal,
         EntityConverterResult.IncompatibleLanguageGB when Gen7Transfer.IsChinese(pk) => ChineseRefusal,
-        EntityConverterResult.IncompatibleLanguageGB when pk is { Format: >= 4 and <= 8, Language: (int)LanguageID.Korean } =>
+        EntityConverterResult.IncompatibleLanguageGB when pk is { Format: >= 4 and <= 9, Language: (int)LanguageID.Korean } =>
             sav.Generation == 3 ? Gen4KoreanRefusal : Gen4KoreanToGameBoyRefusal,
-        EntityConverterResult.IncompatibleLanguageGB when pk.Format is >= 3 and <= 8 => Gen3RegionRefusal,
+        EntityConverterResult.IncompatibleLanguageGB when pk.Format is >= 3 and <= 9 => Gen3RegionRefusal,
         EntityConverterResult.IncompatibleLanguageGB when sav is SAV1 => TimeCapsuleRegionRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK2 { Korean: true } => KoreanRefusal,
         EntityConverterResult.IncompatibleLanguageGB when pk is PK1 => TimeCapsuleRegionRefusal,
