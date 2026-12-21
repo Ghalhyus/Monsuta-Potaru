@@ -648,7 +648,19 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   traceur HOME près, et légaux ; 6 de Légendes Arceus (fabriqués) de même ; 5 de Let's Go font Épée et reviennent identiques. Pas de
   vraie sauvegarde de Diamant Étincelant ni de Légendes Arceus. Tests : `Gen8ToGen7TransferTests`,
   `TransferPageTests.FromSword_IntoUltraSun_…`, `FromLegendsArceus_IntoLetsGo_…`.
-- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
+  8G → 7G commité le 2026-12-21, puis **8G → 6G** (même jour, « passe à la 6G » ; puis 8G → 5G, 4G, 3G, 2G, 1G, même cycle) : mêmes
+  sources, cibles X, Y, Rubis Oméga, Saphir Alpha ; aucun vrai jeu. Rien de nouveau à choisir : **les deux transferts enchaînés**
+  (`GenerationTransfer.DownFromGen8` : `Gen8Transfer.Stage`, puis `DownFromGen7`), refus des deux (Galar et Hisui, puis Alola,
+  casquettes et Pokémon chinois). Le Pokémon de la 7G de passage garde son objet, sauf un objet de la 8G ; né en 8G, il n'a **pas de jeu
+  d'origine** (`Version` à Any). **Souvenirs** écrits comme s'il s'était arrêté en 7G (`DescendFromGen8Async`, qui appelle celui de la
+  7G) : 8 (81 ou 82) et 7 sous la même empreinte, le PID ne changeant pas. Remonté en 7G, il y arrive pour la première fois (« Aura en
+  7G la… ; le site garde le reste jusqu'à son retour en 8G ») ; une étape n'est pas retenue à la montée (`ClimbFromGen7Async`).
+  Un Pokémon de la 6G monté **droit** en 8G retrouve en redescendant (6G ou 7G) sa région de console, son affection et ses souvenirs, que
+  la 8G oublie : `KeptInGen7` part de son souvenir de la 6G, converti comme par Pokémon Bank. Confirmation : `FromGen8Notes`, avec les
+  IV à 31 (`RealIvs`). Vérifié dans le navigateur : 24 vrais Pokémon d'`epee.sav` reviennent de `y.sav` identiques (dont 6 par
+  Ultra-Soleil), au traceur HOME près, et légaux ; 5 de Légendes Arceus (fabriqués) de même. Tests : `Gen8ToGen6TransferTests`,
+  `TransferPageTests.FromSword_IntoY_…`.
+- **Paires prises en charge** (`GenerationTransfer.Routes`, par contexte de PKHeX) : Gen8, Gen8a et Gen8b → Gen7 et Gen7b (`Gen8Transfer`) et Gen6 (puis `Gen7Transfer`) ; Gen7 et Gen7b → Gen6 (`Gen7Transfer`), Gen5 (puis `Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen6 → Gen5 (`Gen6Transfer`), Gen4 (puis `Gen5Transfer`), Gen3 (puis `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen5 → Gen4 (`Gen5Transfer`), Gen3 (puis
   `Gen4Transfer`), Gen2 (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen4 → Gen3 (`Gen4Transfer`), Gen2
   (puis `Gen3Transfer`) et Gen1 (puis `ToGen1`) ; Gen2 → Gen1 (Time Capsule, pas
   depuis Or / Argent coréens ; `GenerationTransfer.ToGen1`) ; Gen3 → Gen2 (conversion du site, `Gen3Transfer`, jamais
@@ -1049,7 +1061,7 @@ puis par le Time Capsule ; depuis la **8e** (Épée, Bouclier, Diamant Étincela
 (Dialga et Palkia Originels y sont normaux), une menthe devient la vraie nature, talent absent remplacé par celui du même emplacement,
 Ball de Hisui remplacée par celle du même nom ou une Poké Ball, 0 EV dans Let's Go ; le site garde le Pokémon de la 8G (Gigamax, niveau
 Dynamax, rubans et marques, statut de Baron, niveaux d'effort) et le rend quand il y remonte, et retient dès la montée celui de la 7G ou de
-Let's Go (bonbons). Un **cristal Z** tenu disparaît en
+Let's Go (bonbons) ; et vers la **6e** (X, Y, Rubis Oméga, Saphir Alpha), de même puis comme depuis la 7e. Un **cristal Z** tenu disparaît en
 quittant la 7G (une copie : l'original reste dans le sac).
 Un Pokémon y passe directement
 (glisser-déposer ou « Transférer (N) »), converti **comme par Pokémon HOME** : traceur HOME et dresseur actuel, un

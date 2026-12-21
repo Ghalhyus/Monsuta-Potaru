@@ -1303,6 +1303,35 @@ public sealed partial class TransferPageTests : PageTestContext
     }
 
     [Fact]
+    public async Task FromSword_IntoY_AnnouncesBothSteps_ThenIntoUltraSun_AnnouncesTheRest()
+    {
+        // Épée (8G) → Y (6G), par les règles de la 7G puis de la 6G ; puis Ultra-Soleil, où il n'a jamais été, et Épée.
+        var sword = SwitchSaves.Sword("Nabil", 778);
+        sword.SetBoxSlotAtIndex(Gen8ToGen7TransferTests.Pokemon(94), 0, 0);
+        foreach (var (file, save) in new[] { ("epee.sav", sword), ("y.sav", SwitchSaves.Y()), ("ultra-soleil.sav", SwitchSaves.UltraSun()) })
+            Assert.True((await StoredSaves.AddAsync("sacha", file, SwitchSaves.File(save))).Ok);
+        var cut = Render<Bank>();
+
+        var dialog = await Send(cut, "epee.sav", "y.sav", " · y.sav (8G → 6G)", 0);
+        Assert.DoesNotContain("Sans retour", dialog);
+        Assert.Contains("Transfert impossible dans le vrai jeu : Pokémon Bank et Pokémon HOME mènent de la 6e génération à la 8e, mais pas dans l'autre sens.", dialog);
+        Assert.Contains("Aura pour de bon la nature Timide de sa menthe, que la 6G ne connaît pas.", dialog);
+        Assert.Contains("Aura le talent Lévitation en 6G.", dialog);
+        Assert.Contains("Aura de vrais IV à 31 en 6G pour ses stats d'entraînement ultime (Attaque).", dialog);
+        Assert.Contains("Gardés par le site, rendus s'il revient en 8G : lieu et date de capture, nature Modeste et sa menthe, talent Corps Maudit, vrais IV et entraînement ultime, facteur Gigamax, niveau Dynamax, rubans et marques que la 6G ne connaît pas.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "y.sav", "ultra-soleil.sav", null, SlotOf("y.sav", 94)); // où il n'a jamais été
+        Assert.Contains("Aura en 7G la nature Timide, talent Corps Maudit ; le site garde le reste jusqu'à son retour en 8G.", dialog);
+        await cut.ClickOn(".transfer-confirm .btn-primary");
+        cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
+
+        dialog = await Send(cut, "ultra-soleil.sav", "epee.sav", null, SlotOf("ultra-soleil.sav", 94));
+        Assert.Contains("Redevient le Pokémon qu'il était en 8G : nature Modeste, talent Corps Maudit.", dialog);
+    }
+
+    [Fact]
     public async Task FromLegendsArceus_IntoLetsGo_AnnouncesBallAndEvs_AndLetsGoPokemonFindsItsCandies()
     {
         var legends = SwitchSaves.Arceus("Rei", 779);

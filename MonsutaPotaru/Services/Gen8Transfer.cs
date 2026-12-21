@@ -21,12 +21,16 @@ namespace MonsutaPotaru.Services;
 /// bonbons de Let's Go…), avec ce qu'il a gagné en 8G ;</item>
 /// <item>attaques et objet tenu posés ensuite par <see cref="GenerationTransfer.Complete"/>.</item>
 /// </list>
-/// Le Pokémon de la 8G est retenu par le site et rendu au retour (<see cref="TransferMemories.RestoreGen8"/>).
+/// Le Pokémon de la 8G est retenu par le site et rendu au retour (<see cref="TransferMemories.RestoreGen8"/>). Vers la 6G, il
+/// passe par la 7G (<see cref="Stage"/>), puis suit les règles de <see cref="Gen7Transfer"/>.
 /// </summary>
 public static class Gen8Transfer
 {
     /// <summary>Lieu de rencontre « Échange Link (PNJ) » de la 7e génération.</summary>
     private const ushort InGameTrade = 30001;
+
+    /// <summary>Dernier objet de la 7G ; ceux d'après sont de la 8G.</summary>
+    private const int LastGen7Item = 959;
 
     /// <summary>Dernier souvenir (« se souvient de… ») que la 7G connaît ; la 8G en ajoute.</summary>
     private const byte LastGen7Memory = 69;
@@ -38,27 +42,51 @@ public static class Gen8Transfer
     /// </summary>
     public static PKM? Convert(PKM pk, SaveFile to, PokemonPast past, out EntityConverterResult result)
     {
-        result = Refusal(pk, to);
+        result = Refusal(pk, to.Personal);
         if (result != EntityConverterResult.Success)
             return null;
-        PKM arrived = to is SAV7b ? IntoLetsGo(pk, past.KeptOf(TransferMemories.LetsGo), to) : IntoSun(pk, past.KeptOf(7));
-        KeepWhatGen8Changed(pk, arrived);
-        if (!KeepsItsOrigin(pk, to))
-            Arrive(pk, arrived, PokemonOrigins.ArrivalGame(to));
+        PKM arrived = to is SAV7b ? IntoLetsGo(pk, past.KeptOf(TransferMemories.LetsGo), to) : IntoSun(pk, past);
+        Complete(pk, arrived, PokemonOrigins.ArrivalGame(to));
         Gen7Transfer.SetConsole(arrived, to);
-        arrived.HealPP();
-        arrived.ResetPartyStats();
-        arrived.RefreshChecksum();
         return arrived;
     }
 
-    private static EntityConverterResult Refusal(PKM pk, SaveFile to)
+    /// <summary>
+    /// Le Pokémon de la 7G par lequel passe un Pokémon de la 8G (que <see cref="Refusal(PKM)"/> laisse passer) qui descend plus bas,
+    /// toujours le même pour un Pokémon (<see cref="TransferMemories"/> le retient). Né en 8G, il n'a pas de jeu d'origine (Any) :
+    /// il n'est arrivé dans aucun jeu de la 7G (<see cref="TransferMemories.NeverIn"/>). Il garde son objet, qui donne sa forme à
+    /// Arceus et à Giratina, sauf un objet de la 8G.
+    /// </summary>
+    public static PK7 Stage(PKM pk, PokemonPast past)
+    {
+        var stage = IntoSun(pk, past);
+        Complete(pk, stage, GameVersion.Any);
+        stage.HeldItem = pk.HeldItem <= LastGen7Item ? pk.HeldItem : 0;
+        stage.RefreshChecksum();
+        return stage;
+    }
+
+    /// <summary>Ce que l'arrivée change pour tous, et la capture d'un Pokémon né en 8G (<paramref name="arrival"/> : son jeu d'arrivée).</summary>
+    private static void Complete(PKM pk, PKM arrived, GameVersion arrival)
+    {
+        KeepWhatGen8Changed(pk, arrived);
+        if (!KeepsItsOrigin(pk, letsGo: arrived is PB7))
+            Arrive(pk, arrived, arrival);
+        arrived.HealPP();
+        arrived.ResetPartyStats();
+        arrived.RefreshChecksum();
+    }
+
+    /// <summary>Pourquoi ce Pokémon ne peut pas descendre sous la 8G par Soleil à Ultra-Lune ; Success s'il le peut.</summary>
+    public static EntityConverterResult Refusal(PKM pk) => Refusal(pk, PersonalTable.USUM);
+
+    private static EntityConverterResult Refusal(PKM pk, IPersonalTable game)
     {
         if (pk.IsEgg)
             return EntityConverterResult.NoTransferRoute;
-        if (!to.Personal.IsPresentInGame(pk.Species, 0))
+        if (!game.IsPresentInGame(pk.Species, 0))
             return EntityConverterResult.IncompatibleSpecies;
-        return to.Personal.IsPresentInGame(pk.Species, FormIn(pk)) || FormInfo.IsValidOutOfBoundsForm(pk.Species, pk.Form, 7)
+        return game.IsPresentInGame(pk.Species, FormIn(pk)) || FormInfo.IsValidOutOfBoundsForm(pk.Species, pk.Form, 7)
             ? EntityConverterResult.Success
             : EntityConverterResult.IncompatibleForm;
     }
@@ -73,16 +101,16 @@ public static class Gen8Transfer
     /// Né avant la 8G, dans un jeu que la 7G sait noter ; Soleil à Ultra-Lune ne connaissent pas ceux de Let's Go. Pokémon GO n'a
     /// pas de génération pour PKHeX : non.
     /// </summary>
-    public static bool KeepsItsOrigin(PKM pk, SaveFile to) =>
-        pk.Generation is >= 1 and <= 7 && (to is SAV7b || pk.Version is not (GameVersion.GP or GameVersion.GE));
+    public static bool KeepsItsOrigin(PKM pk, bool letsGo) =>
+        pk.Generation is >= 1 and <= 7 && (letsGo || pk.Version is not (GameVersion.GP or GameVersion.GE));
 
     /// <summary>
-    /// Vers Soleil à Ultra-Lune : le Pokémon de la 7G qu'il était (<paramref name="kept"/>), avec ce qu'il a gagné, sinon un
+    /// Vers Soleil à Ultra-Lune : le Pokémon de la 7G qu'il était (<see cref="KeptInGen7"/>), avec ce qu'il a gagné, sinon un
     /// nouveau, avec tout ce que les deux formats ont en commun.
     /// </summary>
-    private static PK7 IntoSun(PKM pk, TransferMemory? kept)
+    private static PK7 IntoSun(PKM pk, PokemonPast past)
     {
-        if (kept is not null)
+        if (KeptInGen7(past) is { } kept)
             return TransferMemories.RestoreGen7(pk, kept, FormIn(pk));
         var arrived = new PK7();
         CopyCommon(pk, arrived);
@@ -90,6 +118,22 @@ public static class Gen8Transfer
         ((IContestStatsReadOnly)pk).CopyContestStatsTo(arrived);
         CopyMemories((ITrainerMemories)pk, arrived);
         return arrived;
+    }
+
+    /// <summary>
+    /// Le Pokémon de la 7G qu'il était ; monté droit de la 6G à la 8G, celui de la 6G comme Pokémon Bank l'y aurait mené : la 7G note
+    /// comme elle la région de la console, l'affection et les souvenirs des dresseurs, que la 8G oublie. Null sans souvenir.
+    /// </summary>
+    private static TransferMemory? KeptInGen7(PokemonPast past)
+    {
+        if (past.KeptOf(7) is { } gen7)
+            return gen7;
+        if (past.KeptOf(6) is not { } gen6)
+            return null;
+        var normal = Gen6Transfer.WithoutCostume((PK6)TransferMemories.Read(gen6));
+        return EntityConverter.ConvertToType(normal, typeof(PK7), out _) is PK7 climbed
+            ? new TransferMemory { Generation = 7, Data = BankService.StoredData(climbed), Nickname = gen6.Nickname }
+            : null;
     }
 
     /// <summary>

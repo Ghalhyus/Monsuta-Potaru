@@ -56,7 +56,7 @@ public sealed class Gen8ToGen7TransferTests
     }, species, pid, form);
 
     /// <summary>Pokémon de Diamant Étincelant.</summary>
-    private static PB8 Diamond(ushort species = Pikachu, uint pid = 0x423456F9, byte form = 0) =>
+    internal static PB8 Diamond(ushort species = Pikachu, uint pid = 0x423456F9, byte form = 0) =>
         Fill(new PB8 { Version = GameVersion.BD, Ball = (byte)Ball.Quick }, species, pid, form);
 
     private static T Fill<T>(T pk, ushort species, uint pid, byte form) where T : PKM
@@ -88,7 +88,7 @@ public sealed class Gen8ToGen7TransferTests
         return pk;
     }
 
-    private static TransferMemory MemoryOf(PKM source, PKM arrived) => new()
+    internal static TransferMemory MemoryOf(PKM source, PKM arrived) => new()
     {
         Fingerprint = PokemonFingerprint.Of(arrived), Generation = TransferMemories.GenerationOf(source), Data = BankService.StoredData(source), Nickname = arrived.Nickname,
     };
@@ -106,9 +106,9 @@ public sealed class Gen8ToGen7TransferTests
         return error;
     }
 
-    private static int[] Ivs(PKM pk) => [pk.IV_HP, pk.IV_ATK, pk.IV_DEF, pk.IV_SPA, pk.IV_SPD, pk.IV_SPE];
+    internal static int[] Ivs(PKM pk) => [pk.IV_HP, pk.IV_ATK, pk.IV_DEF, pk.IV_SPA, pk.IV_SPD, pk.IV_SPE];
 
-    private static int[] Evs(PKM pk) => [pk.EV_HP, pk.EV_ATK, pk.EV_DEF, pk.EV_SPA, pk.EV_SPD, pk.EV_SPE];
+    internal static int[] Evs(PKM pk) => [pk.EV_HP, pk.EV_ATK, pk.EV_DEF, pk.EV_SPA, pk.EV_SPD, pk.EV_SPE];
 
     // ---------- Paires ----------
 
@@ -171,17 +171,18 @@ public sealed class Gen8ToGen7TransferTests
             moved++;
         }
         Assert.Equal((expected, 135 - expected), (moved, refused));
+    }
 
-        static byte[] WithoutMoves(PKM pk)
-        {
-            var copy = pk.Clone();
-            copy.HeldItem = 0;
-            copy.SetMoves([]);
-            (copy.Move1_PPUps, copy.Move2_PPUps, copy.Move3_PPUps, copy.Move4_PPUps) = (0, 0, 0, 0);
-            copy.HealPP();
-            copy.RefreshChecksum();
-            return BankService.StoredData(copy);
-        }
+    /// <summary>Ses octets sans attaques ni objet, que le transfert pose à part.</summary>
+    internal static byte[] WithoutMoves(PKM pk)
+    {
+        var copy = pk.Clone();
+        copy.HeldItem = 0;
+        copy.SetMoves([]);
+        (copy.Move1_PPUps, copy.Move2_PPUps, copy.Move3_PPUps, copy.Move4_PPUps) = (0, 0, 0, 0);
+        copy.HealPP();
+        copy.RefreshChecksum();
+        return BankService.StoredData(copy);
     }
 
     [Fact]
@@ -376,14 +377,14 @@ public sealed class Gen8ToGen7TransferTests
     // ---------- Souvenirs ----------
 
     /// <summary>Les sauvegardes d'un joueur, avec ces Pokémon dans la première case.</summary>
-    private static async Task<TestDatabase> Stored(params (string File, PKM Pokemon)[] added)
+    internal static async Task<TestDatabase> Stored(params (string File, PKM Pokemon)[] added)
     {
         var db = new TestDatabase("sacha");
         foreach (var (file, save) in new[]
                  {
                      ("epee.sav", SwitchSaves.Sword("Nabil", 778)), ("legendes.sav", SwitchSaves.Arceus("Rei", 779)), ("diamant.sav", SwitchSaves.BrilliantDiamond("Lucas", 780)),
                      ("ecarlate.sav", SwitchSaves.Scarlet("Menzi", 781)), ("ultra-soleil.sav", UltraSun()), ("lets-go.sav", SwitchSaves.LetsGo("Lili", 777)),
-                     ("y.sav", SwitchSaves.Y()), ("noire-2.sav", SwitchSaves.Black2()),
+                     ("y.sav", SwitchSaves.Y()), ("rubis-omega.sav", SwitchSaves.OmegaRuby()), ("noire-2.sav", SwitchSaves.Black2()),
                  })
         {
             foreach (var (_, pokemon) in added.Where(a => a.File == file))
@@ -394,10 +395,10 @@ public sealed class Gen8ToGen7TransferTests
         return db;
     }
 
-    private static Task<(PKM Arrived, PendingTransfer Transfer)> Travel(TestDatabase db, PKM pk, params string[] path) =>
+    internal static Task<(PKM Arrived, PendingTransfer Transfer)> Travel(TestDatabase db, PKM pk, params string[] path) =>
         Gen7ToGen6TransferTests.Travel(db, pk, path);
 
-    private static async Task<List<int>> Kept(TestDatabase db) => [.. (await Gen4ToGen3TransferTests.Generations(db)).Order()];
+    internal static async Task<List<int>> Kept(TestDatabase db) => [.. (await Gen4ToGen3TransferTests.Generations(db)).Order()];
 
     [Theory]
     [InlineData("ultra-soleil.sav")]
@@ -497,13 +498,18 @@ public sealed class Gen8ToGen7TransferTests
         Assert.DoesNotContain(TransferMemories.LetsGo, await Kept(db));
     }
 
-    [Fact]
-    public async Task PokemonOfY_ThroughSwordAndUltraSun_ComesHomeToY()
+    [Theory]
+    [InlineData("epee.sav", "ultra-soleil.sav")]
+    [InlineData("epee.sav")]
+    public async Task PokemonOfY_ThroughGen8_ComesHomeToY_WithItsConsoleAndItsAffection(params string[] path)
     {
         var original = Gen6ToGen5TransferTests.Pokemon(Pikachu);
+        (original.ConsoleRegion, original.Country, original.OriginalTrainerAffection) = (1, 49, 77); // pas la console de Y
         using var db = await Stored(("y.sav", original));
-        var (back, _) = await Travel(db, original, "y.sav", "epee.sav", "ultra-soleil.sav", "y.sav");
+        var (back, _) = await Travel(db, original, ["y.sav", .. path, "y.sav"]);
         Assert.Equal((GameVersion.Y, (ushort)10, (byte)5, original.Ball, original.PID), (back.Version, back.MetLocation, back.MetLevel, back.Ball, back.PID));
+        var pk = Assert.IsType<PK6>(back);
+        Assert.Equal(((byte)1, (byte)49, (byte)77), (pk.ConsoleRegion, pk.Country, pk.OriginalTrainerAffection)); // la 8G les oublie
     }
 
     [Fact]
