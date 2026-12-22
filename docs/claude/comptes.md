@@ -350,8 +350,25 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   Un changement d'hébergeur se reporte ici et dans « Confidentialité ».
 - Combats et 3DS : cités seulement si « Gestion des droits » les ouvre aux joueurs (fermés en production pour l'instant, dit
   par l'utilisateur le 2026-12-20) ; les ouvrir les fait paraître sans toucher au texte, mais `UpdatedOn` reste à changer.
-- Durées écrites : `sauvegarder.sh` garde 14 jours révolus, donc environ 15 ; journal de Caddy limité en taille (30 Mo),
-  pas en durée ; Gmail garde une copie des mails envoyés (dossier « Messages envoyés »), à vider à la main.
+- Durées écrites : `sauvegarder.sh` garde 14 jours révolus, donc environ 15 ; journal des visites de Caddy, 6 mois au plus
+  (`ci-cd.md`, « Journal des visites ») ; Gmail garde une copie des mails envoyés (dossier « Messages envoyés »), à vider à la main.
+- **DSA et données de connexion** (analyse du 2026-12-22, une déduction et pas un avis juridique) :
+  - Le DSA vise les services « normalement fournis contre rémunération » (considérant 5 ; CJUE, McFadden, C-484/14, points 37
+    à 43). Site gratuit, sans pub, don ni vente : très probablement hors du champ.
+  - La LCEN (art. 6) définit l'hébergeur en renvoyant au DSA (lu dans un extrait de recherche seulement, Légifrance bloque la
+    lecture automatique) : l'obligation de garder les données de connexion ne s'applique très probablement pas non plus.
+  - Donc ni adresses IP ni comptes supprimés gardés plus longtemps « au cas où » (RGPD).
+  - Bonnes pratiques du DSA suivies quand même : contact des autorités, contenu d'un signalement, réponse avec
+    la décision et la façon de la contester (mentions légales), filtre automatique annoncé (règlement), contestation sur les pages de sanction
+    (`.sanction-contest`). Pas de bouton « Signaler » : à revoir à l'ouverture à tous.
+  - Signalement volontairement court (choix de l'utilisateur) : les joueurs ne publient que des textes courts (pseudo, surnoms,
+    noms de dresseur et de groupe, message d'un échange public). Pas de phrase de bonne foi, d'accusé de réception ni de
+    mention des contenus pédocriminels ; à revoir si les joueurs peuvent un jour envoyer des images.
+  - **Ne jamais écrire sur le site** qu'il est « conforme au DSA » ou « non concerné ».
+  - **À revoir** dès qu'il y a de la pub, des dons, une vente, ou une inscription ouverte à tous.
+- **Consignes pour l'éditeur** : une menace grave pour la vie ou la sécurité d'une personne se signale **tout de suite à la
+  police** (17 ou 112). Un signalement reçu par mail : réponse avec la décision et la façon de la
+  contester (les mentions légales le promettent). Une contestation est relue par une personne, jamais par le filtre seul.
 - **Accord** : colonnes `RulesVersion` et `RulesAcceptedAt` d'`AspNetUsers` (migration `RulesAcceptance` ; null : compte
   d'avant). Cases `RulesConsent` (règlement, âge), classe de base du formulaire d'inscription et modèle de
   `/Account/Reglement` (`AcceptRules.razor`) : revérifiées par le serveur à l'envoi (rendu statique).
@@ -366,7 +383,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   règlement (bêta, invitation, âge) et le code d'invitation, toujours obligatoire.
 - **Contact** : `SiteInfo.Contact` = `Mail:Address` (jamais dans le code, dépôt public), affiché par `Shared/SiteContact.razor`
   (« écris à … ») ; vide : « l'administrateur du site ».
-- Tests : `SiteRulesTests`, `RulesSiteTests` (formulaire d'accord, son propre site : les 10 connexions par minute et par IP
+- Tests : `SanctionPagesTests` (pages « Compte suspendu » et « Choisis ton pseudo »), `SiteRulesTests`, `RulesSiteTests` (formulaire d'accord, son propre site : les 10 connexions par minute et par IP
   de `SiteTests` étaient dépassées), `SiteTests.Register_Refused_WithoutBothBoxes`, `ProductionSiteTests.OpenedSite_CanBeIndexed`.
 
 ## Tests
@@ -578,7 +595,7 @@ et « Journal » (`?onglet=journal`) :
     recherche, pages, demandes d'amis) ; chez ses amis : nom sans lien et badge « suspendu », absent des listes
     d'échanges, de combats et de mini-jeux. Tout revient à la fin (rien à relancer : les requêtes comparent à l'heure).
   - **Imposer un pseudo** : `UserName` remplacé par « @<id> » (compte sans pseudo : caché partout, comme à
-    l'inscription), le joueur doit en choisir un autre (`/Account/Pseudo`, avec le motif) dès sa page suivante ; l'ancien
+    l'inscription), le joueur doit en choisir un autre (`/Account/Pseudo`, avec l'auteur, le motif et comment contester) dès sa page suivante ; l'ancien
     est refusé. L'administration montre « Pseudo à changer (ancien : X) » (ancien pseudo lu au journal).
   - **Supprimer** : pseudo retapé (sans casse ; « SUPPRIMER » pour un compte sans pseudo) + motif ; même effacement que
     par le joueur (`AccountService.DeleteAccountAsync(byAdmin: true)`), puis cookie refusé à la requête suivante

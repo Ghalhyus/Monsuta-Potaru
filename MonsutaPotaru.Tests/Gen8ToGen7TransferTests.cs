@@ -7,7 +7,7 @@ namespace MonsutaPotaru.Tests;
 /// <summary>
 /// Transferts de la 8e génération (Épée / Bouclier, Diamant Étincelant / Perle Scintillante, Légendes Arceus) vers la 7e (Soleil
 /// à Ultra-Lune, et Let's Go), qu'aucun vrai jeu ne fait (choix de l'utilisateur, 2026-12-21) : conversion du site
-/// (<see cref="Gen8Transfer"/>), menthe, Balls de Hisui, formes de Galar et de Hisui refusées, 0 EV dans Let's Go ; le Pokémon
+/// (<see cref="Gen8Transfer"/>), menthe, Balls de Hisui, formes de Galar et de Hisui refusées, EV gardés dans Let's Go ; le Pokémon
 /// de la 8G rendu au retour, et celui de la 7G retenu dès sa montée (<see cref="TransferMemories"/>). Vraies sauvegardes de
 /// l'utilisateur : <c>epee.sav</c>, <c>ultra-soleil.sav</c>, <c>y.sav</c>, <c>noire-2.sav</c> ; les autres fabriquées.
 /// </summary>
@@ -161,7 +161,7 @@ public sealed class Gen8ToGen7TransferTests
             Assert.Equal((pk.Species, pk.Form, pk.PID, pk.EncryptionConstant, pk.ID32, pk.EXP, pk.Nature, pk.Gender, pk.IsShiny, pk.Nickname, pk.OriginalTrainerName),
                 (arrived.Species, arrived.Form, arrived.PID, arrived.EncryptionConstant, arrived.ID32, arrived.EXP, arrived.Nature, arrived.Gender, arrived.IsShiny, arrived.Nickname, arrived.OriginalTrainerName));
             Assert.Equal(Ivs(pk), Ivs(arrived));
-            Assert.Equal(target is SAV7b ? new int[6] : Evs(pk), Evs(arrived));
+            Assert.Equal(Evs(pk), Evs(arrived)); // dans Let's Go aussi (2026-12-22)
             Assert.Equal((pk.Ability, pk.AbilityNumber), (arrived.Ability, arrived.AbilityNumber));
             Assert.True(arrived.ChecksumValid);
 
@@ -313,12 +313,12 @@ public sealed class Gen8ToGen7TransferTests
     }
 
     [Fact]
-    public void LetsGo_HasNoEvs_ButKeepsItsSize_AndEvsComeBack()
+    public void LetsGo_KeepsItsEvs_AndItsSize()
     {
         var pk = Pokemon();
         (pk.HeightScalar, pk.WeightScalar) = (200, 90);
         var arrived = Arrive<PB7>(pk, SwitchSaves.LetsGo());
-        Assert.Equal(new int[6], Evs(arrived));
+        Assert.Equal([0, 100, 0, 0, 60, 0], Evs(arrived));
         Assert.Equal(((byte)200, (byte)90, GameVersion.GP, (ushort)30001, (byte)30, true), (arrived.HeightScalar, arrived.WeightScalar, arrived.Version, arrived.MetLocation, arrived.MetLevel, arrived.HT_ATK));
         Assert.True(arrived.Stat_CP > 0);
 

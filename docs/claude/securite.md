@@ -134,13 +134,15 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 - Procédure et registre des incidents : Google Doc privé, à part du registre des traitements (choix de l'utilisateur ; ne
   pas en écrire le lien ici, le dépôt est public). Repérer, couper, fermer la porte, évaluer, prévenir (CNIL sous 72 h,
   joueurs si le risque est élevé, par Gmail à la main), rouvrir, noter l'incident.
-- `deploy/couper-site.sh`, sur le VPS : arrête Caddy et le site, puis range dans `~/incidents/<date>` les journaux, une
+- `deploy/couper-site.sh`, sur le VPS : arrête Caddy et le site, puis range dans `~/incidents/<date>` les journaux (dont celui
+  des visites, 6 mois au plus : `journal-visites.tgz`, copie du volume `caddy-journal` ; `ci-cd.md`, « Journal des visites »), une
   copie du volume, les clés SSH, les tâches cron, les copies de nuit (liens, pour échapper à la purge) et leurs
   empreintes. Une trace qui manque est signalée sans arrêter le reste. `--adresses` : adresses des joueurs, lues dans la
   dernière copie. `--rouvrir` : même version qu'avant.
 - **Tant que `.site-coupe` existe** (racine du dossier du site), `sauvegarder.sh`, `cd.yml` et `publier.ps1` ne font rien :
   ils relanceraient le site, et une mise en ligne remplace le conteneur, donc efface son journal. Tout nouveau script qui
-  démarre le site doit le vérifier aussi. Une correction part après `rm ~/monsuta-potaru/.site-coupe`.
+  démarre le site doit le vérifier aussi. Le journal des visites n'est purgé que par Caddy : arrêté, il n'efface rien ; ne pas
+  ajouter de purge par cron sans vérifier `.site-coupe`. Une correction part après `rm ~/monsuta-potaru/.site-coupe`.
 - Le message du déploiement refusé ne dit pas pourquoi le site est coupé : les journaux des Actions sont publics.
-- Essayé le 2026-12-21 avec un faux `docker` seulement (pas de Docker sur le poste) : à essayer une fois sur le VPS.
+- Essayé le 2026-12-21, et le 2026-12-22 pour le journal des visites, avec un faux `docker` seulement (pas de Docker sur le poste) : à essayer une fois sur le VPS.
 - Un changement du script, du volume ou des clés de connexion (`Data/keys`) se reporte dans la procédure.

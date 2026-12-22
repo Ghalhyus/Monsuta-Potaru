@@ -17,7 +17,7 @@ namespace MonsutaPotaru.Services;
 /// d'après Cristal, sinon garçon), bonheur, Pokérus, attaques et PP Plus (CS comprises), chromatique, sexe et lettre de
 /// Zarbi ;</item>
 /// <item>IV tirés des DV : DV × 2 + 1 (15 → 31), le Spécial pour l'Attaque Spéciale et la Défense Spéciale ;</item>
-/// <item>EV à 0 (comme Poké Transporter) ; nature = expérience modulo 25 (règle de Poké Transporter) ; talent entre les
+/// <item>EV tirés de l'expérience de stats (<see cref="GameBoyTraining"/>, choix de l'utilisateur, 2026-12-22) ; nature = expérience modulo 25 (règle de Poké Transporter) ; talent entre les
 /// deux de l'espèce dans le jeu d'arrivée, tiré des DV et de l'ID du dresseur (toujours le même pour un Pokémon :
 /// <see cref="FindPid"/>) ;</item>
 /// <item>jeu d'origine : celui d'arrivée de la 3e à la 6e génération (aucune ne connaît les jeux Game Boy) ; dès la 7e (sauf
@@ -54,6 +54,7 @@ public static class Gen2Transfer
             PID = FindPid(pk),
         };
         pk3.SetIVs([Iv(pk.IV_HP), Iv(pk.IV_ATK), Iv(pk.IV_DEF), Iv(pk.IV_SPE), Iv(pk.IV_SPA), Iv(pk.IV_SPD)]);
+        GameBoyTraining.Set(pk3, GameBoyTraining.Evs(pk));
         Arrive(pk, pk3, to, origin);
         result = EntityConverterResult.Success;
         if (to.Generation == 3)

@@ -68,6 +68,18 @@ public sealed class SiteRulesTests : PageTestContext
     }
 
     [Fact]
+    public void RulesPage_SaysAFilterDecidesAlone_AndHowToAskAPerson()
+    {
+        Db.Config["Mail:Address"] = "site@exemple.fr";
+        var cut = RenderAnonymous<Rules>();
+        Assert.Equal(2, cut.FindAll(".rules-filter li").Count); // Pokémon caché, pseudo à changer
+        Assert.Equal("Le filtre peut se tromper : écris à site@exemple.fr pour qu'une personne revoie sa décision.",
+            PageTestExtensions.Normalize(cut.Find(".rules-filter-contest").TextContent));
+        Assert.Equal("mailto:site@exemple.fr", cut.Find(".rules-filter-contest a").GetAttribute("href"));
+        Assert.Equal(1, SiteRules.Version); // le texte décrit ce qui existait déjà : rien à accepter de nouveau
+    }
+
+    [Fact]
     public void PrivacyPage_SaysWhoHowLongAndWhichRights()
     {
         Db.Config["Mail:Address"] = "site@exemple.fr";
@@ -77,6 +89,7 @@ public sealed class SiteRulesTests : PageTestContext
         Assert.Equal("Le responsable est Ghalhyus, un particulier, éditeur du site.", cut.Find(".privacy-publisher").TextContent);
         Assert.Equal("Une sauvegarde refusée à l'envoi : jusqu'à la décision d'un administrateur, ou la suppression de ton compte.",
             cut.Find(".privacy-refused").TextContent);
+        Assert.Equal("Le journal du serveur, avec les adresses IP : 6 mois au plus.", cut.Find(".privacy-journal").TextContent);
         Assert.Equal(2, cut.FindAll("a[href='mailto:site@exemple.fr']").Count); // responsable, droits
         var text = cut.Text();
         Assert.Contains("les 10 dernières de chacune, 250 Mo au plus par compte.", text);
@@ -101,6 +114,21 @@ public sealed class SiteRulesTests : PageTestContext
         Assert.Equal(2, cut.FindAll("a[href='mailto:site@exemple.fr']").Count); // éditeur, signalement
         Assert.Equal(["credits", "reglement", "confidentialite"],
             cut.FindAll(".legal-text a").Select(a => a.GetAttribute("href")!).Where(h => !h.Contains(':')));
+    }
+
+    [Fact]
+    public void LegalNoticePage_SaysHowToReport_AndWhatTheAnswerHolds()
+    {
+        var cut = RenderAnonymous<LegalNotice>();
+        Assert.Equal("Les autorités peuvent aussi écrire à cette adresse, en français.", cut.Find(".legal-authorities").TextContent);
+        Assert.Equal(
+        [
+            "ce que tu as vu, et à quel endroit du site ;",
+            "pourquoi il faut le retirer ;",
+            "ton nom.",
+        ], cut.FindAll(".legal-report li").Select(l => l.TextContent));
+        Assert.Equal("Tu recevras une réponse avec la décision, et la façon de la contester.", cut.Find(".legal-report-answer").TextContent);
+        Assert.DoesNotContain("DSA", cut.Text()); // ni « conforme », ni « non concerné » : choix de l'utilisateur
     }
 
     [Fact]

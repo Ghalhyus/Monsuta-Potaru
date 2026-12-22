@@ -5,7 +5,7 @@
 @* Fenêtre de confirmation d'un transfert entre générations (page « Transfert », « Valider ») : ce qui change pour chaque
    Pokémon (attaques oubliées, objet rendu au sac), l'avertissement sans retour (absent quand le chemin inverse existe :
    même génération), et l'arrivée illégale d'un transfert qu'aucun vrai jeu ne fait (3G à 7G → Let's Go, 1G et 2G → 3G
-   à 9G). Depuis la 1G ou la 2G vers la 3G et après, chaque Pokémon reçoit une nature et un talent, et perd son entraînement : annoncé.
+   à 9G). Depuis la 1G ou la 2G vers la 3G et après, chaque Pokémon reçoit une nature et un talent, son entraînement devient des EV, et le site garde ce qu'il était : annoncé.
    De la 2G vers la 1G, le souvenir de la 2G
    gardé par le site (bonheur, Pokérus, données de capture : Gen2Memories), et en quittant la 1G, celui qu'il retrouve :
    annoncés. De la 3G vers la 2G (aucun vrai jeu), ce que le site garde (souvenir de la 3G : Gen3Memories) et un sexe ou une
@@ -17,7 +17,7 @@
    les noms trop longs, les taches de Spinda, le talent et les formes que la 5G n'a pas, et le costume d'un Pikachu Cosplay. De la 7G
    vers la 6G, la 5G et la 4G, de même (souvenir de la 7G ou de Let's Go), avec les IV à 31 de l'entraînement ultime, la Ball et le talent que la 6G
    n'a pas, et les bonbons de Let's Go. Un cristal Z tenu disparaît (vers la 8G et la 9G aussi). De la 8G vers la 7G,
-   la 6G et avant, jusqu'à la 1G, de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas, et les EV que Let's Go n'a pas. De la 9G vers la 8G,
+   la 6G et avant, jusqu'à la 1G, de même (souvenir de la 8G), avec la nature d'une menthe, la Ball, la forme et le talent que la 7G n'a pas. De la 9G vers la 8G,
    que HOME fait en vrai (pas d'avertissement), ce que le site garde (souvenir de la 9G : type Téracristal, talent, Ball), et ce qu'il retrouve de la 8G, ou ce qui l'y attend ; de même d'un jeu de la 8G à un autre. De la 9G vers la 7G et avant, jusqu'à la 1G, comme depuis la 8G.
    De Let's Go vers Soleil à Ultra-Lune (aucun vrai jeu), le Pokémon de la 7G ou de la 6G qu'il redevient, et ce que le site garde (bonbons, taille, poids).
    Les boutons viennent de la page. *@
@@ -140,7 +140,7 @@
         var arrived = Target.GetSlot(transfer.Box, transfer.Slot);
         var forgotten = ForgottenMoves(transfer.Original, arrived);
         <li class="mb-2">
-            <strong>@Info.Describe(transfer.Original).SpeciesName</strong>
+            <strong>@NameOf(transfer.Original)</strong>
             <span class="small text-muted">(@Target.BoxName(transfer.Box), case @(transfer.Slot + 1))</span>
             @if (forgotten.Count > 0)
             {
@@ -161,6 +161,9 @@
             @Arrival(Notes(transfer, arrived), forgotten.Count == 0 && !LeavesItsItem(transfer))
         </li>
     };
+
+    /// <summary>Le nom de l'espèce, sauf celle d'un œuf, qu'on ne dévoile pas.</summary>
+    private string NameOf(PKM pk) => pk.IsEgg ? PokemonLabel.EggName : Info.Describe(pk).SpeciesName;
 
     /// <summary>L'objet tenu ne le suit pas : rendu au sac, ou cristal Z disparu.</summary>
     private bool LeavesItsItem(PendingTransfer transfer) =>
@@ -204,16 +207,62 @@
         List<string> notes = [];
         if (Climbed(transfer, arrived) is { } climbed)
             notes.Add(climbed);
+        if (FromGameBoy && arrived is not null && transfer.Original is GBPKM gameBoy)
+            notes.AddRange(GameBoyNotes(gameBoy, arrived, transfer));
         if (transfer.Restored is { } restored)
             notes.Add($"Retrouve ce qu'il avait en 2G : {Gen2Memories.Describe(restored)}.");
         if (ToGen1 && transfer.Original is PK2 leaving)
             notes.Add($"Gardés par le site, rendus s'il revient en 2G : {Gen2Memories.Describe(Gen2Memories.Of(leaving))}.");
         notes.AddRange(ToGameBoy ? ToGameBoyNotes(transfer.Original, arrived) : Descended(transfer, arrived));
+        if (arrived is not null)
+            notes.AddRange(BallAndForm(transfer.Original, arrived));
         if (arrived is { Format: >= 6 } && Gen6Transfer.IsCosplayPikachu(transfer.Original) && !Gen6Transfer.IsCosplayPikachu(arrived))
             notes.Add("Sera un Pikachu normal, que PKHeX jugera illégal ; le site garde son costume jusqu'à son retour dans Rubis Oméga / Saphir Alpha.");
         if (transfer.Kept is { Generation: 6 } && arrived is { Species: (ushort)Species.Pikachu })
             notes.AddRange(CostumeNotes(transfer.Kept, arrived));
         return notes;
+    }
+
+    /// <summary>
+    /// Un Pokémon qui quitte la Game Boy : son entraînement converti en EV (celui qui redevient le Pokémon de la 3G qu'il était y ajoute
+    /// seulement ce qu'il a gagné), et ce que le site garde jusqu'à son retour (<see cref="TransferMemories.GameBoy"/>).
+    /// </summary>
+    private static IEnumerable<string> GameBoyNotes(GBPKM original, PKM arrived, PendingTransfer transfer)
+    {
+        List<string> kept = [];
+        if (transfer.Restored3 is null && arrived.EVTotal > 0)
+        {
+            kept.Add("entraînement d'origine");
+            yield return $"Son entraînement devient {arrived.EVTotal} EV.";
+        }
+        if (original is PK2 { CaughtData: not 0 } || transfer.Restored is { CaughtData: not 0 })
+            kept.Add("données de capture");
+        if (kept.Count > 0)
+            yield return $"Gardés par le site, rendus s'il revient sur Game Boy : {string.Join(", ", kept)}.";
+    }
+
+    /// <summary>
+    /// Un Pokémon qui quitte Let's Go retrouve sa vraie Ball, remplacée là-bas par une Poké Ball (<see cref="PokemonPast.Ball"/>).
+    /// </summary>
+    private static bool FindsItsBall(PKM original, PKM arrived) =>
+        original is PB7 && original.Ball is (byte)Ball.None or (byte)Ball.Poke && arrived.Ball != (byte)Ball.Poke;
+
+    /// <summary>
+    /// La Ball que Let's Go n'a pas, depuis la 3G à la 7G (depuis la 8G et la 9G : <see cref="AbilityAndBall"/>), et la forme de Platine ou de
+    /// Noire 2 / Blanche 2 qu'un jeu de la même génération n'a pas, ou que le site rend.
+    /// </summary>
+    private IEnumerable<string> BallAndForm(PKM original, PKM arrived)
+    {
+        if (arrived is PB7 && original is PK3 or PK4 or PK5 or PK6 or PK7 && arrived.Ball != original.Ball)
+            yield return $"Sera dans une {Info.BallName(arrived.Ball)} : {Target.GameName} n'a pas la sienne, que le site garde.";
+        if (FindsItsBall(original, arrived))
+            yield return $"Retrouve sa {Info.BallName(arrived.Ball)}.";
+        if (original is not (PK4 or PK5))
+            yield break;
+        if (original.Form == 0 && TransferMemories.IsFormToKeep(arrived))
+            yield return "Reprend la forme que le site gardait.";
+        else if (original.Format == arrived.Format && original.Form != 0 && arrived.Form == 0)
+            yield return TransferMemories.IsFormToKeep(original) ? $"Prendra sa forme normale : {Target.GameName} n'a pas l'autre, que le site garde." : NormalForm;
     }
 
     /// <summary>Ce qui change pour un Pokémon qui descend en 3G ou plus haut (vers la Game Boy : <see cref="ToGameBoyNotes"/>) ; vide s'il ne descend pas.</summary>
@@ -281,7 +330,7 @@
         { Restored3: { } gen3 } when Gen3Memories.NeverInGen3(gen3) =>
             $"Aura en 3G la {NatureAndAbility(arrived)} ; le site garde le reste jusqu'à son retour {HomeName(transfer.Home)}.",
         { Restored3: not null } => $"Redevient le Pokémon qu'il était en 3G : {NatureAndAbility(arrived)}.",
-        _ when FromGameBoy => $"Nature {Info.NatureName((byte)arrived.Nature)}, talent {Info.AbilityName(arrived.Ability)} ; entraînement remis à zéro.",
+        _ when FromGameBoy => $"Nature {Info.NatureName((byte)arrived.Nature)}, talent {Info.AbilityName(arrived.Ability)}.",
         _ => null,
     };
 
@@ -330,7 +379,7 @@
             kept.Add($"talent {Info.AbilityName(original.Ability)}");
             yield return $"Aura le talent {Info.AbilityName(arrived.Ability)} en {arrived.Format}G.";
         }
-        if (arrived.Ball != original.Ball)
+        if (arrived.Ball != original.Ball && !FindsItsBall(original, arrived))
         {
             kept.Add("Ball");
             yield return $"Sera dans une Poké Ball en {arrived.Format}G.";
@@ -456,8 +505,7 @@
     }
 
     /// <summary>
-    /// De la 8G ou de la 9G vers la 7G, Let's Go ou une plus ancienne, jusqu'à la 3G : ce que le jeu change (menthe, talent, Ball, forme de Dialga et de Palkia, EV dans
-    /// Let's Go, IV de l'entraînement ultime dès la 6G, noms coupés et taches de Spinda dès la 5G, nature de Spinda dès la 4G, forme de Deoxys en 3G) et
+    /// De la 8G ou de la 9G vers la 7G, Let's Go ou une plus ancienne, jusqu'à la 3G : ce que le jeu change (menthe, talent, Ball, forme de Dialga et de Palkia, IV de l'entraînement ultime dès la 6G, noms coupés et taches de Spinda dès la 5G, nature de Spinda dès la 4G, forme de Deoxys en 3G) et
     /// ce que le site garde. Un Pokémon monté de Let's Go le redevient (<see cref="Climbed"/>) ; monté de la 4G ou de la 3G
     /// (<paramref name="restored"/> : la génération de son souvenir), il y retrouve son lieu de capture.
     /// </summary>
@@ -496,11 +544,6 @@
             yield return change;
         if (FormOfGen8(original, arrived, kept) is { } form)
             yield return form;
-        if (arrived is PB7 && original.EVTotal > 0)
-        {
-            kept.Add("EV");
-            yield return $"Arrivera avec 0 EV : {Target.GameName} n'en a pas.";
-        }
     }
 
     /// <summary>
@@ -549,7 +592,7 @@
             kept.Add($"talent {Info.AbilityName(original.Ability)}");
             yield return $"Aura le talent {Info.AbilityName(arrived.Ability)} en {arrived.Format}G.";
         }
-        if (Info.BallName(arrived.Ball) != Info.BallName(original.Ball)) // la Super Ball de Hisui a le nom de la Super Ball
+        if (Info.BallName(arrived.Ball) != Info.BallName(original.Ball) && !FindsItsBall(original, arrived)) // la Super Ball de Hisui a le nom de la Super Ball
         {
             kept.Add("Ball");
             yield return $"Sera dans une {Info.BallName(arrived.Ball)} : {Target.GameName} n'a pas la sienne.";
@@ -599,8 +642,8 @@
     }
 
     /// <summary>
-    /// De Let's Go vers Soleil à Ultra-Lune : le talent que la 7G change, ses EV (aucun, sauf s'il redevient le Pokémon de la 7G ou de la
-    /// 6G qu'il était : <paramref name="restored"/>) et ce que le site garde jusqu'à son retour dans Let's Go.
+    /// De Let's Go vers Soleil à Ultra-Lune : le talent que la 7G change (sauf s'il redevient le Pokémon de la 7G ou de la 6G qu'il était :
+    /// <paramref name="restored"/>), ses bonbons et ce que le site garde jusqu'à son retour dans Let's Go.
     /// </summary>
     private IEnumerable<string> LetsGoToSunNotes(PB7 original, PKM arrived, bool restored)
     {
@@ -612,12 +655,8 @@
             if (!Gen8Transfer.KeepsItsOrigin(original, letsGo: false))
                 kept.Add("lieu et date de capture");
         }
-        if (original.AwakeningSum() > 0)
-        {
-            kept.Add("bonbons");
-            if (!restored)
-                yield return "Arrivera avec 0 EV : la 7G ne connaît pas ses bonbons.";
-        }
+        foreach (var change in Candies(original, arrived, kept))
+            yield return change;
         kept.Add("taille et poids");
         yield return $"Gardés par le site, rendus s'il revient dans Let's Go : {string.Join(", ", kept)}.";
     }
@@ -630,7 +669,7 @@
         kept.Add("bonbons");
         yield return arrived.EVTotal == 0
             ? $"Arrivera avec 0 EV : la {arrived.Format}G ne connaît pas ses bonbons."
-            : "Retrouvera ses EV de la 6G : elle ne connaît pas ses bonbons.";
+            : $"Garde ses EV, mais la {arrived.Format}G ne connaît pas ses bonbons.";
     }
 
     /// <summary>
@@ -693,6 +732,8 @@
     /// </summary>
     private IEnumerable<string> ToGameBoyNotes(PKM original, PKM? arrived)
     {
+        if (arrived is PK2 { CaughtData: not 0 })
+            yield return "Retrouve ses données de capture de Cristal.";
         List<string> kept = [NatureAndAbility(original)];
         if (original.Format >= 6 && arrived is not null)
         {

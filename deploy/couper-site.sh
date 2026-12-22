@@ -5,15 +5,22 @@
 #   bash ~/monsuta-potaru/deploy/couper-site.sh --adresses  adresses mail des joueurs, pour les prévenir
 #   bash ~/monsuta-potaru/deploy/couper-site.sh --rouvrir   rouvre le site, sans changer de version
 # Tant que le fichier .site-coupe existe, la copie de nuit (sauvegarder.sh) et les mises en ligne (cd.yml, publier.ps1)
-# ne font rien : elles relanceraient le site, et une mise en ligne efface le journal de l'ancien conteneur.
+# ne font rien : elles relanceraient le site, et une mise en ligne efface le journal de l'ancien conteneur. Le journal des
+# visites (6 mois) n'est purgé que par Caddy lui-même : arrêté, il n'efface plus rien.
 set -uo pipefail # pas de -e : une trace qui manque ne doit pas empêcher les autres
 umask 077
 cd "$(dirname "$0")/.." || exit 1
 
 MARQUE=.site-coupe
 VOLUME=monsuta-potaru_monsuta-potaru-data
+VOLUME_JOURNAL=monsuta-potaru_caddy-journal
 INCIDENTS="$HOME/incidents"
 manques=0
+
+# Copie un volume entier dans une archive des traces.
+archiver() {
+    docker run --rm -v "$1":/data:ro -v "$dossier":/backup alpine tar czf "/backup/$2" -C /data .
+}
 
 # Garde la sortie d'une commande dans un fichier de traces ; un échec est signalé, sans arrêter le script.
 garder() {
@@ -51,13 +58,14 @@ couper() {
     fi
 
     echo "== 3/4 Traces, dans $dossier"
+    garder journal-visites.log archiver "$VOLUME_JOURNAL" journal-visites.tgz
     garder journal-caddy.txt docker compose logs --no-color --timestamps caddy
     garder journal-site.txt docker compose logs --no-color --timestamps monsuta-potaru
     garder journal-ssh.txt sudo journalctl -u ssh --no-pager -o short-iso
     garder connexions-serveur.txt last -F
     garder cles-ssh.txt cat "$HOME/.ssh/authorized_keys"
     garder taches-cron.txt crontab -l
-    garder donnees.log docker run --rm -v "$VOLUME":/data:ro -v "$dossier":/backup alpine tar czf /backup/donnees.tgz -C /data .
+    garder donnees.log archiver "$VOLUME" donnees.tgz
     # Liens et non copies (même disque, pas de place en plus) : la purge des 14 jours n'efface plus ces archives.
     if compgen -G "$HOME/sauvegardes/*.tgz" > /dev/null; then
         mkdir -p "$dossier/copies-de-nuit"

@@ -12,8 +12,8 @@
 @inject IdentityUserAccessor UserAccessor
 @inject IdentityRedirectManager RedirectManager
 
-@* Comptes créés avant le pseudo, ou à qui un administrateur en a imposé un autre (ModerationService) : le reste du site
-   attend qu'il soit choisi (PseudoGuard). *@
+@* Comptes créés avant le pseudo, ou à qui un administrateur (ModerationService) ou le filtre des noms interdits
+   (NameModerationService) en a imposé un autre : le reste du site attend qu'il soit choisi (PseudoGuard). *@
 
 <PageTitle>Choisis ton pseudo</PageTitle>
 
@@ -29,11 +29,16 @@
 <div class="row">
     <div class="col-lg-6">
         <Block>
-            @if (imposedReason is not null)
+            @if (imposed is not null)
             {
                 <div id="pseudo-impose" class="alert alert-warning" role="alert">
-                    <p class="mb-1">Un administrateur t'a demandé de choisir un autre pseudo.</p>
-                    <p class="mb-0">Motif : @imposedReason</p>
+                    <p class="mb-1">
+                        @(imposed.BySite
+                            ? "Le site t'a demandé de choisir un autre pseudo (filtre automatique)."
+                            : "Un administrateur t'a demandé de choisir un autre pseudo.")
+                    </p>
+                    <p class="mb-1">Motif : @imposed.Reason</p>
+                    <p class="sanction-contest mb-0">Si tu n'es pas d'accord, écris à <SiteContact /> : une personne reverra la décision.</p>
                 </div>
             }
             <StatusMessage Message="@message" />
@@ -59,7 +64,7 @@
 
 @code {
     private string? message;
-    private string? imposedReason; // motif d'un pseudo imposé par un administrateur
+    private ImposedPseudo? imposed; // par un administrateur ou par le site
     private ApplicationUser? user;
 
     [CascadingParameter]
@@ -79,7 +84,7 @@
             RedirectManager.RedirectTo("");
             return;
         }
-        imposedReason = await Moderation.PseudoChangeReasonAsync(user.Id);
+        imposed = await Moderation.ImposedPseudoAsync(user.Id);
     }
 
     private async Task OnValidSubmitAsync()

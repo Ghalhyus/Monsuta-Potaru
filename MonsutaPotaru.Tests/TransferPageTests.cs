@@ -618,7 +618,6 @@ public sealed partial class TransferPageTests : PageTestContext
         Assert.Contains($"Transfert impossible dans le vrai jeu : {reason}.", dialog);
         var nature = new PokemonInfo().NatureName((byte)(moving.EXP % 25));
         Assert.Contains($"Nature {nature}, talent ", dialog);
-        Assert.Contains("entraînement remis à zéro.", dialog);
         Assert.DoesNotContain("Arrive tel quel.", dialog);
 
         await cut.ClickOn(".transfer-confirm .btn-primary"); // « Transférer »
@@ -1684,8 +1683,8 @@ public sealed partial class TransferPageTests : PageTestContext
         var dialog = await Send(cut, "legendes.sav", "lets-go.sav", " · lets-go.sav (8G → 7G)", 0);
         Assert.Contains("ne reçoit que des Pokémon de Pokémon GO.", dialog);
         Assert.Contains("Sera dans une Poké Ball : Let's Go, Pikachu n'a pas la sienne.", dialog);
-        Assert.Contains("Arrivera avec 0 EV : Let's Go, Pikachu n'en a pas.", dialog);
-        Assert.Contains("nature Modeste et sa menthe, Ball, EV, statut de Baron, niveaux d'effort.", dialog);
+        Assert.DoesNotContain("0 EV", dialog);
+        Assert.Contains("nature Modeste et sa menthe, Ball, statut de Baron, niveaux d'effort.", dialog);
         await cut.ClickOn(".transfer-confirm .btn-primary");
         cut.WaitForText("Sauvegardes mises à jour sur le serveur.");
 

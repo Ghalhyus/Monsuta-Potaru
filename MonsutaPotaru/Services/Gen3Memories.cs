@@ -30,10 +30,11 @@ public static class Gen3Memories
 
     /// <summary>
     /// Le Pokémon de la 3G que redevient ce Pokémon de la 2G (<paramref name="current"/>) : celui du souvenir, avec ce qu'il a
-    /// gagné en 2G (espèce s'il a évolué, expérience, attaques et PP Plus, bonheur, Pokérus, et son surnom s'il a été
-    /// renommé). L'objet tenu est posé ensuite (<see cref="GenerationTransfer.Complete"/>).
+    /// gagné en 2G (espèce s'il a évolué, expérience, entraînement, attaques et PP Plus, bonheur, Pokérus, et son surnom s'il a été
+    /// renommé). L'objet tenu est posé ensuite (<see cref="GenerationTransfer.Complete"/>). <paramref name="gameBoy"/> : le Pokémon de la
+    /// Game Boy qu'il était redevenu en y descendant, s'il en venait.
     /// </summary>
-    public static PK3 Restore(PK2 current, Gen3Memory memory)
+    public static PK3 Restore(PK2 current, Gen3Memory memory, TransferMemory? gameBoy = null)
     {
         var pk = new PK3(memory.Data.ToArray())
         {
@@ -61,6 +62,7 @@ public static class Gen3Memories
         pk.Move3_PPUps = current.Move3_PPUps;
         pk.Move4_PPUps = current.Move4_PPUps;
         pk.HealPP();
+        GameBoyTraining.Gain(pk, current, gameBoy is null ? null : TransferMemories.ReadGameBoy(gameBoy));
         pk.ResetPartyStats();
         pk.RefreshChecksum();
         return pk;

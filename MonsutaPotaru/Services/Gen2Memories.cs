@@ -57,13 +57,7 @@ public static class Gen2Memories
         {
             if (source is PK2 pk2 && arrived is PK1)
             {
-                var m = Of(pk2);
-                await db.Database.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO Gen2Memories (OwnerId, Fingerprint, Friendship, Pokerus, CaughtData, RecordedAt)
-                    VALUES ({ownerId}, {m.Fingerprint}, {m.Friendship}, {m.Pokerus}, {m.CaughtData}, {now})
-                    ON CONFLICT (OwnerId, Fingerprint) DO UPDATE SET Friendship = excluded.Friendship, Pokerus = excluded.Pokerus,
-                        CaughtData = excluded.CaughtData, RecordedAt = excluded.RecordedAt
-                    """);
+                await WriteAsync(db, ownerId, pk2, arrived, now);
             }
             else if (source is PK1 && arrived is not PK1)
             {
@@ -71,6 +65,18 @@ public static class Gen2Memories
                 await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM Gen2Memories WHERE OwnerId = {ownerId} AND Fingerprint = {fingerprint}");
             }
         }
+    }
+
+    /// <summary>Écrit le souvenir de ce Pokémon de la 2G arrivé en 1G (<paramref name="arrived"/> ; remplace l'ancien).</summary>
+    internal static async Task WriteAsync(ApplicationDbContext db, string ownerId, PK2 source, PKM arrived, DateTime now)
+    {
+        var (m, fingerprint) = (Of(source), PokemonFingerprint.Of(arrived));
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO Gen2Memories (OwnerId, Fingerprint, Friendship, Pokerus, CaughtData, RecordedAt)
+            VALUES ({ownerId}, {fingerprint}, {m.Friendship}, {m.Pokerus}, {m.CaughtData}, {now})
+            ON CONFLICT (OwnerId, Fingerprint) DO UPDATE SET Friendship = excluded.Friendship, Pokerus = excluded.Pokerus,
+                CaughtData = excluded.CaughtData, RecordedAt = excluded.RecordedAt
+            """);
     }
 
     /// <summary>

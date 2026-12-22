@@ -157,7 +157,7 @@ public sealed class ModerationTests : PageTestContext
         Assert.False(AccountService.HasPseudo(User("ondine").UserName));
         Assert.True(Restrictions.MustChangePseudo("ondine"));
         Assert.Empty(await Services.GetRequiredService<PlayerService>().SearchAsync(null, "ondine"));
-        Assert.Equal("Pseudo grossier.", await Moderation.PseudoChangeReasonAsync("ondine"));
+        Assert.Equal(new ImposedPseudo("ondine", "Pseudo grossier.", BySite: false), await Moderation.ImposedPseudoAsync("ondine"));
         var listed = (await Services.GetRequiredService<AdminService>().ListAccountsAsync("sacha")).Single(a => a.Id == "ondine");
         Assert.Equal((null, "ondine", "ondine"), (listed.Pseudo, listed.FormerPseudo, listed.Name));
         Assert.Equal(new AdminResult(false, "Ce compte n'a pas de pseudo : il doit déjà en choisir un."),
@@ -171,7 +171,7 @@ public sealed class ModerationTests : PageTestContext
         var chosen = await accounts.ChoosePseudoAsync(user, "Azuria");
         Assert.True(chosen.Ok, chosen.Message);
         Assert.False(Restrictions.MustChangePseudo("ondine"));
-        Assert.Null(await Moderation.PseudoChangeReasonAsync("ondine"));
+        Assert.Null(await Moderation.ImposedPseudoAsync("ondine"));
         Assert.Equal("Azuria", User("ondine").UserName);
     }
 

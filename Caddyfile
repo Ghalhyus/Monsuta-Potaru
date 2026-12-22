@@ -2,13 +2,29 @@
 # puis transmet chaque requête à l'application (service « monsuta-potaru » de docker-compose.yml, port 8080).
 # Le nom de domaine vient du fichier .env (DOMAIN=...) : rien à modifier ici.
 # Fichier monté seul dans le conteneur : un déploiement qui le change redémarre Caddy (cd.yml, publier.ps1).
-{$DOMAIN} {
-	# Journal des accès (IP, URL, User-Agent, taille...) vers « docker compose logs caddy » ; taille limitée dans
-	# docker-compose.yml. Caddy y masque les cookies et l'en-tête Authorization.
-	log {
-		output stdout
+{
+	# Journal des visites (IP, URL, User-Agent, taille...), dans le volume « caddy-journal » : 6 mois au plus, durée
+	# annoncée par la page « Confidentialité ». Caddy y masque les cookies et l'en-tête Authorization.
+	# « http » : les accès, mais aussi les erreurs (502...), qui portent la même adresse IP. Tout le reste (certificats,
+	# démarrage), sans visiteur, va dans « docker compose logs caddy ».
+	log journal {
+		output file /var/log/caddy/acces.log {
+			# Un fichier par jour, même sans visite : roll_keep_for n'efface que les fichiers déjà fermés. 175 jours et
+			# non 180 : un fichier est daté de sa fermeture, ses premières lignes sont plus vieilles.
+			roll_at 00:00
+			roll_keep_for 175d
+			# Taille maximale de sécurité : 300 fichiers de 20 Mo, compressés une fois fermés.
+			roll_size 20MiB
+			roll_keep 300
+		}
 		format json
+		include http
 	}
+}
+
+{$DOMAIN} {
+	# Note chaque visite, dans le journal réglé ci-dessus
+	log
 
 	# Compresse les réponses (HTML, JSON, CSS, JS) pour réduire le trafic sortant
 	encode zstd gzip

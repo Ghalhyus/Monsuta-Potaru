@@ -240,7 +240,7 @@ public sealed class Gen1TransferTests
     [InlineData("bleu.sav", "ultra-soleil.sav", 30001)]
     public void RealSave_EveryPokemon_IntoNewerGame_AsByTheTimeCapsuleThenFromGen2(string file, string targetFile, int location)
     {
-        // Tous les Pokémon des boîtes passent : identité gardée, IV = DV × 2 + 1, EV à 0, nature d'après l'expérience,
+        // Tous les Pokémon des boîtes passent : identité gardée, IV = DV × 2 + 1, EV tirés de l'entraînement, nature d'après l'expérience,
         // sexe et chromatique d'après les DV (comme en 2G), toutes les attaques, aucun objet. Le Canarticho « DUX » de Bleu
         // (échange in-game, dresseur « * » : le symbole « TRAINER ») arrive avec le dresseur « TRAINER ».
         var target = SwitchSaves.Old(targetFile);
@@ -273,7 +273,10 @@ public sealed class Gen1TransferTests
                 (to.Species, to.EXP, to.Nickname, to.OriginalTrainerName, to.TID16));
             Assert.Equal([from.IV_HP * 2 + 1, from.IV_ATK * 2 + 1, from.IV_DEF * 2 + 1, from.IV_SPE * 2 + 1, from.IV_SPA * 2 + 1, from.IV_SPA * 2 + 1],
                 [to.IV_HP, to.IV_ATK, to.IV_DEF, to.IV_SPE, to.IV_SPA, to.IV_SPD]);
-            Assert.Equal(0, to.EV_HP + to.EV_ATK + to.EV_DEF + to.EV_SPE + to.EV_SPA + to.EV_SPD);
+            // Un EV par racine carrée de l'expérience de stats (2026-12-22), 510 au plus en tout.
+            var roots = new[] { from.EV_HP, from.EV_ATK, from.EV_DEF, from.EV_SPE, from.EV_SPC, from.EV_SPC }.Select(e => (int)Math.Sqrt(e)).ToList();
+            Assert.Equal(roots.Select(r => roots.Sum() > 510 ? r * 510 / roots.Sum() : r),
+                [to.EV_HP, to.EV_ATK, to.EV_DEF, to.EV_SPE, to.EV_SPA, to.EV_SPD]);
             Assert.Equal((int)(from.EXP % 25), (int)to.Nature);
             Assert.Equal((timeCapsule.Gender, timeCapsule.IsShiny), (to.Gender, to.IsShiny));
             Assert.Equal(from.Moves, to.Moves);

@@ -13,6 +13,11 @@ public sealed record AdminJournalEntry(DateTime At, string Actor, string? Target
 /// <summary>Compte visé par une ligne du journal : son identifiant (aucun une fois supprimé) et son pseudo à ce moment.</summary>
 public sealed record AdminTarget(string? Id, string? Pseudo);
 
+/// <summary>Pseudo imposé à un compte, lu au journal.</summary>
+/// <param name="FormerPseudo">Pseudo retiré.</param>
+/// <param name="BySite">Imposé par le filtre des noms interdits (<see cref="ModerationService.SiteActor"/>), pas par un administrateur.</param>
+public sealed record ImposedPseudo(string? FormerPseudo, string? Reason, bool BySite);
+
 /// <summary>Lien « Nouveau mot de passe » créé par un administrateur (<see cref="ModerationService.PasswordLinkAsync"/>).</summary>
 public sealed record PasswordLinkResult(bool Ok, string Message, string? Link = null);
 
@@ -171,17 +176,15 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
     }
 
     /// <summary>
-    /// Motif du pseudo imposé au compte (le dernier), affiché sur la page où il en choisit un autre ; null si aucun pseudo
-    /// ne lui est imposé.
+    /// Pseudo imposé au compte (le dernier) : motif et auteur, affichés sur la page où il en choisit un autre ; null si
+    /// aucun pseudo ne lui est imposé.
     /// </summary>
-    public async Task<string?> PseudoChangeReasonAsync(string userId)
+    public async Task<ImposedPseudo?> ImposedPseudoAsync(string userId)
     {
         if (!restrictions.MustChangePseudo(userId))
             return null;
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await db.AdminActions.AsNoTracking()
-            .Where(a => a.TargetId == userId && a.Kind == AdminActionKind.PseudoChangeRequired)
-            .OrderByDescending(a => a.At).ThenByDescending(a => a.Id).Select(a => a.Reason).FirstOrDefaultAsync();
+        return await ImposedPseudoAsync(db, userId);
     }
 
     /// <summary>
@@ -383,13 +386,15 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
             return null;
         if (AccountService.HasPseudo(userName))
             return new(userName, userName);
-        return new(null, await FormerPseudoAsync(db, targetId));
+        return new(null, (await ImposedPseudoAsync(db, targetId))?.FormerPseudo);
     }
 
-    /// <summary>Pseudo d'un compte à qui un autre a été imposé (dernière ligne du journal), ou null.</summary>
-    internal static Task<string?> FormerPseudoAsync(ApplicationDbContext db, string userId) =>
+    /// <summary>Dernier pseudo imposé au compte, lu au journal, ou null.</summary>
+    internal static Task<ImposedPseudo?> ImposedPseudoAsync(ApplicationDbContext db, string userId) =>
         db.AdminActions.Where(a => a.TargetId == userId && a.Kind == AdminActionKind.PseudoChangeRequired)
-            .OrderByDescending(a => a.At).ThenByDescending(a => a.Id).Select(a => a.TargetPseudo).FirstOrDefaultAsync();
+            .OrderByDescending(a => a.At).ThenByDescending(a => a.Id)
+            .Select(a => new ImposedPseudo(a.TargetPseudo, a.Reason, a.ActorId == null && a.ActorPseudo == SiteActor))
+            .FirstOrDefaultAsync();
 
     private static async Task RenewSecurityStampAsync(ApplicationDbContext db, string userId)
     {

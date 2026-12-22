@@ -130,7 +130,7 @@ public sealed partial class SaveSession
     /// <summary>Sauvegarde cible d'un transfert entre générations ; null quand la cible est le stockage interne.</summary>
     public TransferTarget? Target { get; private set; }
 
-    /// <summary>Refus d'un œuf : HOME ne prend pas les œufs.</summary>
+    /// <summary>Refus d'un œuf vers un autre format : HOME ne prend pas les œufs. Entre jeux du même, il passe (choix de l'utilisateur, 2026-12-22).</summary>
     public const string EggTransferRefusal = "Un œuf ne peut pas changer de génération : fais-le éclore d'abord.";
 
     /// <summary>Refus d'un Œuf raté de la 3e génération (données abîmées) : le vrai Parc des Amis ne le prend pas.</summary>
@@ -316,7 +316,7 @@ public sealed partial class SaveSession
         error = pk switch
         {
             PK3 { FlagIsBadEgg: true } => BadEggTransferRefusal,
-            { IsEgg: true } => EggTransferRefusal,
+            { IsEgg: true } when pk.GetType() != Target!.Save.PKMType => EggTransferRefusal,
             _ => "",
         };
         if (error.Length > 0)

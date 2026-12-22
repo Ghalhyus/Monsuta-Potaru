@@ -47,7 +47,7 @@ public static class Gen8Transfer
         result = Refusal(pk, to.Personal);
         if (result != EntityConverterResult.Success)
             return null;
-        PKM arrived = to is SAV7b ? IntoLetsGo(pk, past.KeptOf(TransferMemories.LetsGo), to) : IntoSun(pk, past);
+        PKM arrived = to is SAV7b ? IntoLetsGo(pk, past.KeptOf(TransferMemories.LetsGo)) : IntoSun(pk, past);
         Complete(pk, arrived, PokemonOrigins.ArrivalGame(to));
         Gen7Transfer.SetConsole(arrived, to);
         return arrived;
@@ -119,8 +119,8 @@ public static class Gen8Transfer
             return TransferMemories.RestoreGen7(pk, kept, FormIn(pk));
         var arrived = new PK7();
         CopyCommon(pk, arrived);
-        Gen4Transfer.CopyEvs(pk, arrived); // 0 depuis Let's Go, qui n'a ni EV, ni concours, ni souvenirs
-        if (pk is not PB7)
+        Gen4Transfer.CopyEvs(pk, arrived);
+        if (pk is not PB7) // Let's Go n'a ni concours, ni souvenirs
         {
             ((IContestStatsReadOnly)pk).CopyContestStatsTo(arrived);
             CopyMemories((ITrainerMemories)pk, arrived);
@@ -146,14 +146,15 @@ public static class Gen8Transfer
 
     /// <summary>
     /// Vers Let's Go : celui qu'il y était (<paramref name="kept"/>), bonbons compris, avec ce qu'il a gagné, sinon un nouveau,
-    /// sans EV (le jeu n'en a pas), avec sa taille et son poids.
+    /// avec ses EV (le jeu les compte sans les montrer ; choix de l'utilisateur, 2026-12-22), sa taille et son poids.
     /// </summary>
-    private static PB7 IntoLetsGo(PKM pk, TransferMemory? kept, SaveFile to)
+    private static PB7 IntoLetsGo(PKM pk, TransferMemory? kept)
     {
         if (kept is not null)
-            return TransferMemories.RestoreLetsGo(pk, kept, to);
+            return TransferMemories.RestoreLetsGo(pk, kept);
         var arrived = new PB7();
         CopyCommon(pk, arrived);
+        Gen4Transfer.CopyEvs(pk, arrived);
         var size = (IScaledSizeReadOnly)pk;
         (arrived.HeightScalar, arrived.WeightScalar) = (pk is PK9 { Scale: var shown } ? shown : size.HeightScalar, size.WeightScalar); // en 9G, la taille montrée est à part
         arrived.ResetCalculatedValues();
@@ -194,7 +195,7 @@ public static class Gen8Transfer
     /// La Ball en 7G : la même, ou celle du même nom pour une Ball de Hisui ; une Poké Ball pour une autre (Plume Ball, Étrange
     /// Ball…), et pour celles que Let's Go n'a pas (il a la Poké Ball, la Super, l'Hyper, la Master et l'Honor Ball).
     /// </summary>
-    private static byte BallIn(PKM pk, PKM arrived)
+    internal static byte BallIn(PKM pk, PKM arrived)
     {
         var ball = (Ball)pk.Ball switch
         {

@@ -7,7 +7,7 @@ namespace MonsutaPotaru.Tests;
 
 /// <summary>
 /// Transferts de Let's Go vers Soleil, Lune, Ultra-Soleil et Ultra-Lune, qu'aucun vrai jeu ne fait et que PKHeX ne sait pas faire
-/// (2026-12-21) : comme depuis la 8G (<see cref="Gen8Transfer"/>), sans EV, formes d'Alola gardées, attaques de partenaire oubliées ;
+/// (2026-12-21) : comme depuis la 8G (<see cref="Gen8Transfer"/>), EV gardés, formes d'Alola gardées, attaques de partenaire oubliées ;
 /// bonbons, taille et poids gardés par le site et rendus dans Let's Go ; un Pokémon de la 7G ou de la 6G redevient celui qu'il
 /// était ; confirmation. Vraies Ultra-Soleil et Y ; Let's Go et Épée fabriquées.
 /// </summary>
@@ -117,7 +117,7 @@ public sealed class LetsGoToGen7TransferTests : PageTestContext
         Assert.Equal((original.PID, Nature.Modest, KeenEye, (byte)Ball.Beast, 10, GameVersion.US, "Abcdefghijkl", true, 40, (byte)2),
             (pk.PID, pk.Nature, pk.Ability, pk.Ball, (int)pk.MetLocation, pk.Version, pk.Nickname, pk.RibbonChampionAlola, (int)pk.ContestCool, pk.ConsoleRegion));
         Assert.Equal(Ivs(original), Ivs(pk));
-        Assert.Equal(Evs(original), Evs(pk)); // Let's Go n'a pas d'EV : ceux de la 7G
+        Assert.Equal(Evs(original), Evs(pk)); // gardés dans Let's Go
         Assert.Equal((original.HyperTrainFlags, original.MarkingValue), (pk.HyperTrainFlags, pk.MarkingValue));
         Assert.DoesNotContain(7, await Gen4ToGen3TransferTests.Generations(db));
         Assert.Contains(TransferMemories.LetsGo, await Gen4ToGen3TransferTests.Generations(db)); // ses bonbons l'attendent

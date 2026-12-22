@@ -229,10 +229,10 @@ public sealed class Gen5ToGen3TransferTests
         Assert.Equal((original.MetLocation, original.MetDate, true), (back.MetLocation, back.MetDate, back.NSparkle));
     }
 
-    private static async Task<List<TransferMemory>> Chain(TestDatabase db, PKM pk)
+    private static async Task<IReadOnlyList<TransferMemory>> Chain(TestDatabase db, PKM pk)
     {
         await using var context = db.NewContext();
-        return await TransferMemories.OfAsync(context, "sacha", pk, null, SwitchSaves.Black2());
+        return (await TransferMemories.PastOfAsync(context, "sacha", pk, SwitchSaves.Black2())).Kept!;
     }
 
     [Theory]
@@ -253,7 +253,7 @@ public sealed class Gen5ToGen3TransferTests
 
         var (inPearl, _) = await Send(db, from, "perle.sav", current);
         Assert.Equal((GameVersion.P, 2001, Nature.Modest, KeenEye), (inPearl.Version, inPearl.MetLocation, inPearl.Nature, inPearl.Ability));
-        Assert.Equal([5], await Generations(db)); // le souvenir de la 5G attend
+        Assert.Equal(byGen2 ? [2, 5] : [5], await Generations(db)); // le souvenir de la 5G attend
 
         var (back, _) = await Send(db, "perle.sav", "noire-2.sav", inPearl);
         Assert.Equal((original.PID, BigPecks, original.MetLocation, GameVersion.B2), (back.PID, back.Ability, back.MetLocation, back.Version));

@@ -70,10 +70,10 @@ public sealed class Gen9ToGen7TransferTests
     }
 
     [Fact]
-    public void IntoLetsGo_HasNoEvs_AndKeepsTheSizeTheGameShows()
+    public void IntoLetsGo_KeepsItsEvs_AndTheSizeTheGameShows()
     {
         var pk = Arrive<PB7>(Pokemon(), Gen7("Let's Go"));
-        Assert.Equal((0, (byte)200, (byte)Ball.Poke, Nature.Timid), (pk.EVTotal, pk.HeightScalar, pk.Ball, pk.Nature));
+        Assert.Equal((160, (byte)200, (byte)Ball.Poke, Nature.Timid), (pk.EVTotal, pk.HeightScalar, pk.Ball, pk.Nature));
         Assert.Equal("Cette espèce n'existe pas dans ce jeu.", Refusal(Pokemon(Gallade), Gen7("Let's Go")));
     }
 

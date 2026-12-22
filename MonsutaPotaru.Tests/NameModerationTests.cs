@@ -255,7 +255,7 @@ public sealed class NameModerationTests : PageTestContext
         Assert.All(Rows<BankPokemon>(), p => Assert.True(p.NameHidden));
         Assert.True(Get<AccountRestrictions>().MustChangePseudo("ondine"));
         Assert.Equal("@ondine", Rows<ApplicationUser>().Single(u => u.Id == "ondine").UserName);
-        Assert.Equal(NameModerationService.PseudoReason, await Get<ModerationService>().PseudoChangeReasonAsync("ondine"));
+        Assert.Equal(new ImposedPseudo("Patate 1", NameModerationService.PseudoReason, BySite: true), await Get<ModerationService>().ImposedPseudoAsync("ondine"));
         var returned = Assert.Single(Rows<GtsPokemon>());
         Assert.Equal((GtsStatus.Cancelled, (int?)null), (returned.Status, returned.StoredSaveId));
         Assert.Equal("Son nom ou celui de son dresseur n'est pas permis en multijoueurs : ton offre est retirée, Kadabra te revient.", returned.Note);
@@ -268,6 +268,11 @@ public sealed class NameModerationTests : PageTestContext
         Assert.Equal(NameRuleKind.Allowed, Assert.Single(Rows<NameRule>()).Kind);
         Assert.All(Rows<BankPokemon>(), p => Assert.False(p.NameHidden));
         Assert.True(Get<AccountRestrictions>().MustChangePseudo("ondine"));
+
+        // L'ancien pseudo reste refusé, au nom du site : aucun administrateur ne l'a demandé.
+        var ondine = Rows<ApplicationUser>().Single(u => u.Id == "ondine");
+        Assert.Equal("Choisis un pseudo différent de celui que le site t'a demandé de changer.",
+            (await Get<AccountService>().ChoosePseudoAsync(ondine, "Patate 1")).Message);
     }
 
     [Fact]

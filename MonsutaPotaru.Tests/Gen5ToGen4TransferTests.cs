@@ -411,13 +411,14 @@ public sealed class Gen5ToGen4TransferTests
         var pk = Assert.IsType<PK5>(back);
         Assert.Equal(5, transfer.Kept?.Generation);
         Assert.Equal((original.PID, Nature.Modest, BigPecks, original.Ball, original.MetLocation, GameVersion.B2), (pk.PID, pk.Nature, pk.Ability, pk.Ball, pk.MetLocation, pk.Version));
-        Assert.Equal([4], await Gen4ToGen3TransferTests.Generations(db)); // l'empreinte qu'il avait en 4G, pour les doublons
+        List<int> gameBoy = path[^1] is "argent.sav" or "rouge.sav" ? [2] : []; // celui qu'il était sur Game Boy (2026-12-22)
+        Assert.Equal([.. gameBoy, 4], await Gen4ToGen3TransferTests.Generations(db)); // l'empreinte qu'il avait en 4G, pour les doublons
 
         // Redescendu : né en 5G, il n'a pas de vrai lieu de capture en 4G.
         var (again, second) = await Send(db, "noire-2.sav", "perle.sav", back);
         Assert.Null(second.Kept);
         Assert.Equal((2001, Nature.Modest), (again.MetLocation, again.Nature));
-        Assert.Equal([5], await Gen4ToGen3TransferTests.Generations(db));
+        Assert.Equal([.. gameBoy, 5], await Gen4ToGen3TransferTests.Generations(db));
     }
 
     [Fact]

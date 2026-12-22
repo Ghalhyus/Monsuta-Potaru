@@ -167,7 +167,7 @@ public sealed class Gen4ToGen2TransferTests : PageTestContext
 
         var (back, _) = await Send(db, "argent.sav", last, PokemonFingerprint.Of(inSilver));
         Assert.Equal((format, GameVersion.P, original.PID, 5), (back.Format, back.Version, back.PID, back.Form));
-        Assert.Equal(format == 5 ? [4] : [], await Generations(db)); // en 5G, il laisse son lieu de capture de la 4G (2026-12-19)
+        Assert.Equal(format == 5 ? [2, 4] : [2], await Generations(db)); // celui de la Game Boy (2026-12-22) ; en 5G, il laisse son lieu de capture de la 4G (2026-12-19)
         Assert.Equal(0, await Gen3Count(db));
     }
 
@@ -180,11 +180,11 @@ public sealed class Gen4ToGen2TransferTests : PageTestContext
 
         var (inFireRed, _) = await Send(db, "argent.sav", "rouge-feu.sav", PokemonFingerprint.Of(inSilver));
         Assert.Equal((original.PID, Keen, GameVersion.FR, 254), (inFireRed.PID, inFireRed.Ability, inFireRed.Version, inFireRed.MetLocation));
-        Assert.Equal([4], await Generations(db)); // le souvenir de la 4G attend
+        Assert.Equal([2, 4], await Generations(db)); // le souvenir de la 4G attend
 
         var (back, _) = await Send(db, "rouge-feu.sav", "perle.sav", PokemonFingerprint.Of(inFireRed));
         Assert.Equal((TangledFeet, original.MetLocation, original.Ball), (back.Ability, back.MetLocation, back.Ball));
-        Assert.Empty(await Generations(db));
+        Assert.Equal([2], await Generations(db)); // celui qu'il était sur Game Boy (2026-12-22)
     }
 
     [Fact]

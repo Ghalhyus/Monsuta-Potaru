@@ -110,7 +110,8 @@ public sealed partial class SaveSession
     internal List<TransferMemory> KeptFor(PKM pk, SaveFile to) => TransferMemories.ChainFor(pk, Gen3MemoryOf(pk), to, KeptMemories);
 
     /// <summary>Ce que le site sait du passé de ce Pokémon, pour aller dans ce jeu : jeu d'origine et souvenirs.</summary>
-    private PokemonPast PastOf(PKM pk, SaveFile to, GameVersion origin) => new(origin, MemoryOf(pk), Gen3MemoryOf(pk), KeptFor(pk, to));
+    private PokemonPast PastOf(PKM pk, SaveFile to, GameVersion origin) =>
+        TransferMemories.PastFor(pk, to, new PokemonPast(origin, MemoryOf(pk), Gen3MemoryOf(pk)), KeptMemories);
 
     /// <summary>Jeu d'origine connu de ce Pokémon (<see cref="Origins"/>), Any sinon.</summary>
     private GameVersion OriginOf(PKM pk) =>
@@ -548,12 +549,13 @@ public sealed partial class SaveSession
     /// Un Pokémon déjà au format de <paramref name="sav"/> : tel quel, moins les attaques que le jeu n'a pas (une copie :
     /// Lame Pangéenne d'un Groudon de Rubis Oméga vers Y) ; au transfert de la page « Transfert », une copie suit les
     /// règles de HOME (choix de l'utilisateur, 2026-12-08 : Noire → Noire 2, Épée → Bouclier…). Dans les deux cas, un Pikachu
-    /// Cosplay quitte son costume pour X / Y et le remet dans Rubis Oméga / Saphir Alpha (<see cref="TransferMemories.Dress"/>).
+    /// Cosplay quitte son costume pour X / Y et le remet dans Rubis Oméga / Saphir Alpha, comme les formes que Diamant / Perle et Noire /
+    /// Blanche n'ont pas (<see cref="TransferMemories.Dress"/>). Un œuf, que HOME ne prend pas, y va comme par un échange, sans traceur.
     /// </summary>
     private static PKM SameFormat(SaveFile sav, PKM pk, bool transfer, PokemonPast past)
     {
         var dressed = TransferMemories.Dress(pk, sav, past);
-        if (!transfer)
+        if (!transfer || pk.IsEgg)
         {
             if (GenerationTransfer.LosesZCrystal(dressed, sav)) // d'Ultra-Soleil vers Soleil
             {
@@ -802,10 +804,12 @@ public sealed partial class SaveSession
 /// Ce que le site sait du passé d'un Pokémon, rendu au passage : son vrai jeu d'origine s'il vient de la 1re ou de la 2e
 /// génération (<see cref="PokemonOrigins"/> ; Any s'il est inconnu), son souvenir de la 2G (<see cref="Gen2Memories"/>), celui
 /// de la 3G (<see cref="Gen3Memories"/>), et <see cref="Kept"/>, ceux de la 3G à la 8G qui servent pour aller
-/// dans le jeu d'arrivée (<see cref="TransferMemories.ChainFor"/>).
+/// dans le jeu d'arrivée (<see cref="TransferMemories.ChainFor"/>). À part, hors de cette chaîne (<see cref="TransferMemories.PastFor"/>) :
+/// <see cref="GameBoy"/>, le Pokémon de la 2G qu'il était avant de monter (<see cref="TransferMemories.GameBoy"/>) ; <see cref="Form"/>, la
+/// forme qu'il a laissée dans un jeu qui ne l'a pas ; <see cref="Ball"/>, sa vraie Ball, que Let's Go n'a pas.
 /// </summary>
 public readonly record struct PokemonPast(GameVersion Origin = GameVersion.Any, Gen2Memory? Gen2 = null, Gen3Memory? Gen3 = null,
-    IReadOnlyList<TransferMemory>? Kept = null)
+    IReadOnlyList<TransferMemory>? Kept = null, TransferMemory? GameBoy = null, byte? Form = null, byte? Ball = null)
 {
     /// <summary>Le souvenir de cette génération parmi ceux qui servent (<see cref="Kept"/>), null sinon.</summary>
     public TransferMemory? KeptOf(int generation) => Kept?.FirstOrDefault(m => m.Generation == generation);

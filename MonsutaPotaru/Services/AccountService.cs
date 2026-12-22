@@ -277,8 +277,9 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         if (restrictions.MustChangePseudo(user.Id))
         {
             await using var db = await dbFactory.CreateDbContextAsync();
-            if (LookalikeNames.AreAlike(await ModerationService.FormerPseudoAsync(db, user.Id), pseudo))
-                return new(false, "Choisis un pseudo différent de celui que l'administrateur t'a demandé de changer.");
+            var imposed = await ModerationService.ImposedPseudoAsync(db, user.Id);
+            if (LookalikeNames.AreAlike(imposed?.FormerPseudo, pseudo))
+                return new(false, $"Choisis un pseudo différent de celui que {(imposed!.BySite ? "le site" : "l'administrateur")} t'a demandé de changer.");
         }
         // Vérifié avant : un refus d'Identity laisserait le nouveau nom sur l'objet du compte.
         if (await userManager.FindByNameAsync(pseudo) is not null)

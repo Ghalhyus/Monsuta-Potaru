@@ -17,7 +17,7 @@ namespace MonsutaPotaru.Services;
 /// Ultra-Chimères : une Poké Ball ;</item>
 /// <item>né en 7G (ou sur la Console virtuelle) : jeu d'arrivée, lieu « Échange Link (PNJ) » au niveau actuel ; né avant : son
 /// jeu et son lieu, que la 7G garde, et ce que sa montée lui avait fait perdre (<see cref="RestoreGen6"/>) ;</item>
-/// <item>Let's Go : 0 EV (ses bonbons restent dans son souvenir), sauf s'il venait de la 6G (<see cref="TransferMemories"/>) ;</item>
+/// <item>Let's Go : ses EV, 0 s'il y est né (ses bonbons restent dans son souvenir : <see cref="TransferMemories"/>) ;</item>
 /// <item>attaques et objet tenu posés ensuite par <see cref="GenerationTransfer.Complete"/>.</item>
 /// </list>
 /// Le Pokémon de la 7G est retenu par le site et rendu au retour (<see cref="TransferMemories"/>). Vers la 5G et avant, il passe
@@ -157,7 +157,7 @@ public static class Gen7Transfer
             EggMetDate = pk.EggMetDate,
             IV_HP = pk.IV_HP, IV_ATK = pk.IV_ATK, IV_DEF = pk.IV_DEF, IV_SPE = pk.IV_SPE, IV_SPA = pk.IV_SPA, IV_SPD = pk.IV_SPD,
         };
-        Gen4Transfer.CopyEvs(pk, arrived); // 0 pour un Pokémon de Let's Go, qui a des bonbons
+        Gen4Transfer.CopyEvs(pk, arrived);
         arrived.HandlingTrainerName = Gen2Transfer.TargetText(arrived, pk.HandlingTrainerName);
         return arrived;
     }

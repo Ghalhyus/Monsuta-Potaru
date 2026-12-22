@@ -381,7 +381,7 @@ public sealed class Gen4ToGen3TransferTests
 
         Assert.Equal(4, transfer.Kept?.Generation);
         Assert.Equal((format, GameVersion.P, original.PID, 5), (back.Format, back.Version, back.PID, back.Form));
-        Assert.Equal(format == 5 ? [4] : [], await Generations(db)); // en 5G, il laisse son lieu de capture de la 4G (2026-12-19)
+        Assert.Equal(format == 5 ? [2, 4] : [2], await Generations(db)); // celui de la Game Boy (2026-12-22) ; en 5G, il laisse son lieu de capture de la 4G (2026-12-19)
     }
 
     [Fact]

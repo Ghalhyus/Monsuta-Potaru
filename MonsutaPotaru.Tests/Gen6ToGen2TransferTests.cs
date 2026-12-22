@@ -197,8 +197,7 @@ public sealed class Gen6ToGen2TransferTests : PageTestContext
         var (arrived, _) = await Send(db, "y.sav", "argent.sav", original);
         var inSilver = Assert.IsType<PK2>(arrived);
         await using var context = db.NewContext();
-        var gen3 = await Gen3Memories.OfAsync(context, "sacha", inSilver);
-        var past = new PokemonPast(Gen3: gen3, Kept: await TransferMemories.OfAsync(context, "sacha", inSilver, gen3, SwitchSaves.Y()));
+        var past = await TransferMemories.PastOfAsync(context, "sacha", inSilver, SwitchSaves.Y());
         inSilver.EXP += 5_000;
         inSilver.Species = 17;
         inSilver.Nickname = "ZZZ";
