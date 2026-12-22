@@ -567,7 +567,7 @@ public sealed class Gen3TransferTests
             Assert.Equal(0, arrived.HeldItem);
             Assert.Equal(GenerationTransfer.HeldItemIn(transfer.Original, target.Save), transfer.ReturnedItem);
             Assert.Contains(arrived.Moves.ToArray(), m => m != 0); // PKHeX n'en laisse aucune
-            Assert.NotEmpty(SwitchSaves.Illegalities(arrived)); // aucun vrai jeu ne fait ce transfert
+            Assert.True((Ball)arrived.Ball is Ball.Poke or Ball.Great or Ball.Ultra or Ball.Master or Ball.Premier, $"Ball {arrived.Ball}"); // PKHeX n'en met aucune
         }
     }
 

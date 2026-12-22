@@ -257,8 +257,6 @@ public sealed class Gen6ToGen5TransferTests
 
     [Theory]
     [InlineData(Tornadus, 1)]
-    [InlineData(Kyurem, 1)]
-    [InlineData(Kyurem, 2)]
     [InlineData(Keldeo, 1)]
     public void Black2Form_IsNormalInBlack_KeptInBlack2_AndComesBack(ushort species, byte form)
     {
@@ -271,6 +269,20 @@ public sealed class Gen6ToGen5TransferTests
         Assert.Equal(0, inBlack.Form);
         Assert.Equal(PersonalTable.B2W2[species, 0].Ability1, inBlack.Ability);
         Assert.Equal((form, pk.Ability), Back(inBlack, pk, inBlack) is var back ? (back.Form, back.Ability) : default);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void FusedKyurem_IsRefusedInBlack_KeptInBlack2(byte form)
+    {
+        var pk = Pokemon(Kyurem, slot: 0);
+        pk.Form = form;
+        pk.RefreshAbility(0);
+
+        Assert.Equal((form, pk.Ability), Arrive(pk) is var arrived ? (arrived.Form, arrived.Ability) : default);
+        Assert.Null(SaveSession.PrepareFor(Black(), pk, out var error)); // choix de l'utilisateur, 2026-12-22
+        Assert.Equal("Cette forme n'existe pas dans ce jeu.", error);
     }
 
     [Fact]

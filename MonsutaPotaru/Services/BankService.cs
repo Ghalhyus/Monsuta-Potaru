@@ -606,8 +606,8 @@ public sealed class BankService(
         // descendu dans une génération plus ancienne.
         var moves = arrivals.Where(a => a.Source is not null).Select(a => (a.Source!, a.Arrived)).ToList();
         await PokemonOrigins.RecordFromNewerAsync(db, moves, now);
+        await TransferMemories.RecordAsync(db, moves, now); // avant les deux autres, dont il lit les souvenirs
         await Gen2Memories.RecordAsync(db, moves, now);
-        await TransferMemories.RecordAsync(db, moves, now); // avant Gen3Memories, dont il lit les souvenirs
         await Gen3Memories.RecordAsync(db, moves, now);
         await RibbonService.FollowAsync(db, ownerId, moves);
     }

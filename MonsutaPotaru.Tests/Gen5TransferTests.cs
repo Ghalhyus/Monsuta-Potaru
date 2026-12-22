@@ -243,7 +243,7 @@ public sealed class Gen5TransferTests
             Assert.Equal(0, arrived.HeldItem);
             Assert.Equal(transfer.Original.HeldItem, transfer.ReturnedItem);
             Assert.NotEmpty(Moves(arrived)); // PKHeX n'en laisse aucune
-            Assert.NotEmpty(SwitchSaves.Illegalities(arrived)); // Ball : aucun vrai jeu ne fait ce transfert
+            Assert.False(new LegalityAnalysis(arrived).Valid); // aucun vrai jeu ne fait ce transfert
         }
     }
 

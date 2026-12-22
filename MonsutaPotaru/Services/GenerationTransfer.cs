@@ -260,9 +260,13 @@ public static class GenerationTransfer
     /// Conversion au format de <paramref name="to"/> : celle de PKHeX (<see cref="ByPkhex"/>), sauf pour un Pokémon de la 1re
     /// génération (<see cref="FromGen1"/>), de la 2e (<see cref="FromGen2"/> ; vers la 1re : <see cref="ToGen1"/>), de la 3e
     /// (<see cref="FromGen3"/>), de la 4e (<see cref="FromGen4"/>), de la 5e (<see cref="FromGen5"/>) et de la 6e vers une plus ancienne (<see cref="FromGen6"/>). <paramref name="past"/> : ce que le site
-    /// sait de son passé (jeu Game Boy d'origine, souvenirs), rendu au passage.
+    /// sait de son passé (jeu Game Boy d'origine, souvenirs), rendu au passage ; ce que son jeu ne pouvait pas lui laisser (Ball, forme),
+    /// avant tout (<see cref="TransferMemories.WithWhatWaits"/>).
     /// </summary>
-    public static PKM? Convert(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past = default) => pk switch
+    public static PKM? Convert(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past = default) =>
+        ConvertWhole(TransferMemories.WithWhatWaits(pk, to.Generation, past), to, out result, past);
+
+    private static PKM? ConvertWhole(PKM pk, SaveFile to, out EntityConverterResult result, PokemonPast past) => pk switch
     {
         PK1 pk1 when Leads(pk.Context, to) => FromGen1(pk1, to, out result, past),
         PK2 pk2 when to is SAV1 => ToGen1(pk2, to, out result),
@@ -284,12 +288,17 @@ public static class GenerationTransfer
     /// <summary>
     /// Conversion de PKHeX seul. Il (26.10.18) ne rend jamais la main vers le format de la 3G pour un Pokémon d'une autre
     /// génération (de la 1re comme de la 4e à la 9e : un Insolourdo de la 7G figeait « Transfert » à l'ouverture d'Émeraude,
-    /// 2026-12-18) : refusé sans l'appeler.
+    /// 2026-12-18) : refusé sans l'appeler. Vers Let's Go, il ne donne aucune Ball : la même, si le jeu l'a, sinon une Poké Ball.
     /// </summary>
     private static PKM? ByPkhex(PKM pk, SaveFile to, out EntityConverterResult result)
     {
         if (to.PKMType != typeof(PK3) || pk.Format == 3)
-            return EntityConverter.ConvertToType(pk, to.PKMType, out result);
+        {
+            var arrived = EntityConverter.ConvertToType(pk, to.PKMType, out result);
+            if (arrived is PB7)
+                arrived.Ball = Gen8Transfer.BallIn(pk, arrived);
+            return arrived;
+        }
         result = EntityConverterResult.NoTransferRoute;
         return null;
     }
@@ -344,7 +353,7 @@ public static class GenerationTransfer
         }
         var letsGo = past.KeptOf(TransferMemories.LetsGo);
         if (letsGo is not null && (to is SAV7b || to.Generation > 7))
-            return UpFromGen7(TransferMemories.RestoreLetsGo(pk, letsGo, to), to, out result, past);
+            return UpFromGen7(TransferMemories.RestoreLetsGo(pk, letsGo), to, out result, past);
         var arrived = ByPkhex(Gen6Transfer.WithoutCostume(pk), to, out result);
         if (letsGo is not null && arrived is PK7 pk7)
         {
@@ -372,7 +381,7 @@ public static class GenerationTransfer
                 : UpFromGen8(restored, to, out result, past);
         }
         if (pk is PK7 && to is SAV7b && past.KeptOf(TransferMemories.LetsGo) is { } letsGo)
-            return InFormatOf(TransferMemories.RestoreLetsGo(pk, letsGo, to), to, out result);
+            return InFormatOf(TransferMemories.RestoreLetsGo(pk, letsGo), to, out result);
         return InFormatOf(pk, to, out result);
     }
 
@@ -437,7 +446,7 @@ public static class GenerationTransfer
         if (to.Generation < 4)
         {
             var gen3 = Gen4Transfer.Convert(pk, to, past.KeptOf(3), out result);
-            return gen3 is null || to.Generation == 3 ? gen3 : FromGen3(gen3, to, out result, default);
+            return gen3 is null || to.Generation == 3 ? gen3 : FromGen3(gen3, to, out result, past);
         }
         if (past.KeptOf(5) is not { } kept)
             return ByPkhex(pk, to, out result);
@@ -464,7 +473,7 @@ public static class GenerationTransfer
     {
         if (to.Generation < 3)
         {
-            var gameBoy = Gen3Transfer.Convert(pk, to, out result);
+            var gameBoy = Gen3Transfer.Convert(pk, to, past.GameBoy, out result);
             return gameBoy is not null && to is SAV1 ? ToGen1(gameBoy, to, out result) : gameBoy;
         }
         if (past.KeptOf(4) is not { } kept)
@@ -484,13 +493,7 @@ public static class GenerationTransfer
     private static PKM? FromGen1(PK1 pk, SaveFile to, out EntityConverterResult result, PokemonPast past)
     {
         if (to.Generation > 2)
-        {
-            var timeCapsule = pk.ConvertToPK2();
-            timeCapsule.HeldItem = 0;
-            Gen3Memories.RestoreInGen2(timeCapsule, past.Gen3); // venu de la 3G : son bonheur et son Pokérus de la 3G
-            Gen2Memories.Restore(timeCapsule, past.Gen2); // puis ceux de la 2G, plus récents
-            return FromGen2(timeCapsule, to, out result, past);
-        }
+            return FromGen2(TransferMemories.InGen2(pk, past.Gen2, past.Gen3), to, out result, past);
         if (!TradeFamily.Of(pk).CanTradeWith(TradeFamily.Of(to)))
         {
             result = EntityConverterResult.IncompatibleLanguageGB;
@@ -524,7 +527,7 @@ public static class GenerationTransfer
             return null;
         if (past.Gen3 is null)
             return Gen2Transfer.Convert(pk, to, out result, past.Origin);
-        var restored = Gen3Memories.Restore(pk, past.Gen3);
+        var restored = Gen3Memories.Restore(pk, past.Gen3, past.GameBoy);
         if (Gen3Memories.NeverInGen3(past.Gen3)) // descendu de la 4G sans s'arrêter en 3G : il y arrive pour la première fois
             restored.Version = to.Generation == 3 ? PokemonOrigins.ArrivalGame(to) : GameVersion.E;
         return to.Generation == 3 ? restored : FromGen3(restored, to, out result, past);

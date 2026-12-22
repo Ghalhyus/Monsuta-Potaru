@@ -58,7 +58,7 @@ public static class Gen5Transfer
 
     private static PK4 Convert(PK5 pk, GameVersion arrival, byte form, TransferMemory? kept)
     {
-        var ability = Ability(pk);
+        var ability = Ability(pk, form);
         var arrived = new PK4
         {
             Species = pk.Species,
@@ -114,10 +114,10 @@ public static class Gen5Transfer
         arrived.ShinyLeaf = gen4.ShinyLeaf;
     }
 
-    /// <summary>Le talent en 4G : le même, sauf un talent caché, que la 4G n'a pas : le premier de l'espèce.</summary>
-    private static int Ability(PK5 pk)
+    /// <summary>Le talent en 4G, sous cette forme : le même, sauf un talent caché, que la 4G n'a pas : le premier de l'espèce.</summary>
+    private static int Ability(PK5 pk, byte form)
     {
-        var gen4 = PersonalTable.HGSS[pk.Species, pk.Form];
+        var gen4 = PersonalTable.HGSS[pk.Species, form];
         return pk.Ability == gen4.Ability1 || pk.Ability == gen4.Ability2 ? pk.Ability : gen4.Ability1;
     }
 

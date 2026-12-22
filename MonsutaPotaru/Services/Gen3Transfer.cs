@@ -1,4 +1,5 @@
 using PKHeX.Core;
+using MonsutaPotaru.Data;
 
 namespace MonsutaPotaru.Services;
 
@@ -13,7 +14,9 @@ namespace MonsutaPotaru.Services;
 /// chromatique, puis lettre de Zarbi, puis sexe, qui dépendent tous des DV en 2G (<see cref="Dvs"/>) ; un Pokémon venu de
 /// la 2G (IV = DV × 2 + 1) retrouve exactement ses DV ;</item>
 /// <item>expérience de stats = EV² (255 → 65 025 : les stats restent presque les mêmes), le Spécial d'après le plus grand
-/// des EV d'Attaque Spéciale et de Défense Spéciale ;</item>
+/// des EV d'Attaque Spéciale et de Défense Spéciale (<see cref="GameBoyTraining"/>) ;</item>
+/// <item>un Pokémon monté de la Game Boy (<see cref="TransferMemories.GameBoy"/>) redevient celui qu'il y était : expérience de stats,
+/// données de capture de Cristal, noms, avec ce qu'il a gagné ou perdu depuis (choix de l'utilisateur, 2026-12-22) ;</item>
 /// <item>attaques et objet tenu posés ensuite par <see cref="GenerationTransfer.Complete"/> (attaques de la 3G oubliées,
 /// objet traduit ou rendu au sac de la 3G).</item>
 /// </list>
@@ -31,8 +34,9 @@ public static class Gen3Transfer
     /// Le Pokémon au format de la 2G (aussi l'étape vers la 1G : <paramref name="to"/> de la 1G), ou null (<paramref name="result"/>) : œuf (NoTransferRoute), lettre de Zarbi absente de
     /// la 2G (IncompatibleForm), cartouche japonaise vers un jeu non japonais ou l'inverse, ou jeu coréen, qu'aucun Pokémon
     /// de la 3G ne peut rejoindre (IncompatibleLanguageGB). L'espèce est vérifiée avant (<see cref="SaveSession"/>).
+    /// <paramref name="gameBoy"/> : le Pokémon qu'il était sur Game Boy avant de monter (null : il n'en vient pas).
     /// </summary>
-    public static PK2? Convert(PK3 pk, SaveFile to, out EntityConverterResult result)
+    public static PK2? Convert(PK3 pk, SaveFile to, TransferMemory? gameBoy, out EntityConverterResult result)
     {
         var japanese = pk.Language == (int)LanguageID.Japanese;
         result = pk switch
@@ -45,25 +49,21 @@ public static class Gen3Transfer
         if (result != EntityConverterResult.Success)
             return null;
 
+        var before = gameBoy is null ? null : TransferMemories.ReadGameBoy(gameBoy);
         var pk2 = new PK2(japanese)
         {
             Species = pk.Species,
             TID16 = pk.TID16,
             EXP = pk.EXP,
             DV16 = Dvs(pk),
-            EV_HP = StatExp(pk.EV_HP),
-            EV_ATK = StatExp(pk.EV_ATK),
-            EV_DEF = StatExp(pk.EV_DEF),
-            EV_SPE = StatExp(pk.EV_SPE),
-            EV_SPC = StatExp(Math.Max(pk.EV_SPA, pk.EV_SPD)),
             CurrentFriendship = pk.OriginalTrainerFriendship,
             PokerusStrain = pk.PokerusStrain,
             PokerusDays = pk.PokerusDays,
+            CaughtData = before?.CaughtData ?? 0,
         };
-        pk2.OriginalTrainerName = Gen2Transfer.TargetText(pk2, pk.OriginalTrainerName);
-        pk2.Nickname = pk.IsNicknamed
-            ? Gen2Transfer.TargetText(pk2, pk.Nickname)
-            : SpeciesName.GetSpeciesNameGeneration(pk.Species, NameLanguage(pk, to), 2);
+        GameBoyTraining.Return(pk2, pk, before);
+        pk2.OriginalTrainerName = before?.OriginalTrainerName ?? Gen2Transfer.TargetText(pk2, pk.OriginalTrainerName);
+        pk2.Nickname = Nickname(pk, pk2, to, gameBoy, before);
         // Une attaque absente de la 2G laisse sa place vide : son numéro, gardé sur un octet, en désignerait une autre
         // (Surchauffe, 315, devenait Blizzard, 59)
         ushort Known(ushort move) => move <= pk2.MaxMoveID ? move : (ushort)0;
@@ -90,8 +90,17 @@ public static class Gen3Transfer
     /// <summary>Sauvegarde d'une cartouche japonaise de la 1G ou de la 2G.</summary>
     private static bool IsJapanese(SaveFile sav) => sav is SAV1 { Japanese: true } or SAV2 { Japanese: true };
 
-    /// <summary>Expérience de stats de la 2G pour un EV de la 3G : son carré, la 2G comptant la racine carrée.</summary>
-    private static int StatExp(int ev) => ev * ev;
+    /// <summary>
+    /// Son nom : celui qu'il avait sur Game Boy (<paramref name="before"/>) s'il n'a pas changé depuis, aux caractères près que la 3G
+    /// n'a pas (« Nezuko V× »), sinon son surnom, ou le nom de l'espèce.
+    /// </summary>
+    private static string Nickname(PK3 pk, PK2 arrived, SaveFile to, TransferMemory? gameBoy, PK2? before)
+    {
+        if (pk.IsNicknamed)
+            return before is not null && pk.Nickname == Gen2Transfer.TargetText(pk, gameBoy!.Nickname) ? before.Nickname : Gen2Transfer.TargetText(arrived, pk.Nickname);
+        var hadNone = before?.Species == pk.Species && !SpeciesName.IsNicknamedAnyLanguage(before.Species, before.Nickname, EntityContext.Gen2);
+        return hadNone ? before!.Nickname : SpeciesName.GetSpeciesNameGeneration(pk.Species, NameLanguage(pk, to), 2);
+    }
 
     /// <summary>
     /// Les DV (Attaque, Défense, Vitesse, Spécial ; les PV en découlent) les plus proches de IV ÷ 2 qui gardent, dans

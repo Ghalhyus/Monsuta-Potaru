@@ -128,14 +128,21 @@ public static class Gen6Transfer
     }
 
     /// <summary>
-    /// La forme dans ce jeu : la même, sauf celle d'un Pikachu Cosplay et celle que Noire / Blanche n'ont pas (la normale), et
+    /// La forme dans ce jeu : la même, sauf celle d'un Pikachu Cosplay et celle que Noire / Blanche n'ont pas (la normale ; Kyurem
+    /// fusionné la garde, et le jeu le refuse), et
     /// celles qui suivent l'objet tenu (<see cref="Gen5Transfer.HeldForm"/> : Arceus Fée, sans sa Plaque Pixie, est normal).
     /// </summary>
     private static byte FormIn(PK6 pk, SaveFile to)
     {
         var form = IsCosplayPikachu(pk) ? (byte)0 : Gen5Transfer.HeldForm(pk, 5);
-        return IsBlack2Form(pk.Species, form) && !to.Personal.IsPresentInGame(pk.Species, form) ? (byte)0 : form;
+        return IsBlack2Form(pk.Species, form) && !IsFusedKyurem(pk.Species, form) && !to.Personal.IsPresentInGame(pk.Species, form) ? (byte)0 : form;
     }
+
+    /// <summary>
+    /// Kyurem Blanc ou Noir : refusé dans Noire / Blanche, qui n'ont pas ces formes, au lieu d'y devenir normal (choix de l'utilisateur,
+    /// 2026-12-22 : le dragon absorbé reste dans la sauvegarde de départ).
+    /// </summary>
+    public static bool IsFusedKyurem(ushort species, byte form) => species == (ushort)Species.Kyurem && form != 0;
 
     /// <summary>Forme ajoutée par Noire 2 / Blanche 2 : Boréas, Fulguris et Démétéros Totémiques, Kyurem Blanc et Noir, Keldeo Décidé.</summary>
     public static bool IsBlack2Form(ushort species, byte form) => form != 0

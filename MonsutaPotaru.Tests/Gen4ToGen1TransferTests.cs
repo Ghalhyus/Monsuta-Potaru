@@ -132,7 +132,7 @@ public sealed class Gen4ToGen1TransferTests : PageTestContext
         var (back, _) = await Send(db, "rouge.sav", last, PokemonFingerprint.Of(inRed));
 
         Assert.Equal((format, GameVersion.P, original.PID, TangledFeet), (back.Format, back.Version, back.PID, back.Ability));
-        Assert.Equal(format == 5 ? [4] : [], await Generations(db)); // en 5G, il laisse son lieu de capture de la 4G (2026-12-19)
+        Assert.Equal(format == 5 ? [2, 4] : [2], await Generations(db)); // celui de la Game Boy (2026-12-22) ; en 5G, il laisse son lieu de capture de la 4G (2026-12-19)
         Assert.Equal(0, await Gen3Count(db));
         if (back is PK4) // Poké Fret, vers la 5G, remet le bonheur à la valeur de base
             Assert.Equal((180, 1, 2), (back.OriginalTrainerFriendship, back.PokerusStrain, back.PokerusDays));
@@ -162,7 +162,7 @@ public sealed class Gen4ToGen1TransferTests : PageTestContext
 
         var (back, _) = await Send(db, "rouge-feu.sav", "perle.sav", PokemonFingerprint.Of(inFireRed));
         Assert.Equal((TangledFeet, original.MetLocation, original.Ball), (back.Ability, back.MetLocation, back.Ball));
-        Assert.Empty(await Generations(db));
+        Assert.Equal([2], await Generations(db)); // celui qu'il était sur Game Boy (2026-12-22)
     }
 
     /// <summary>Nature et talent de ce Pokémon dans les filtres de « Ma collection ».</summary>

@@ -12,7 +12,7 @@ namespace MonsutaPotaru.Tests;
 /// l'utilisateur) (choix de l'utilisateur, 2026-12-10) : conversion du
 /// site (<see cref="Gen2Transfer"/>), avertissement « Transfert impossible dans le vrai jeu ». Gardés : espèce,
 /// expérience, surnom, dresseur (ID secret 0), bonheur, Pokérus, attaques, chromatique, sexe, lettre de Zarbi ; IV = DV × 2
-/// + 1 ; EV à 0 ; nature = expérience modulo 25 ; talent au hasard, fixé par les DV et le dresseur ; objet traduit, sinon rendu au sac (Lettre et objets
+/// + 1 ; EV tirés de l'entraînement ; nature = expérience modulo 25 ; talent au hasard, fixé par les DV et le dresseur ; objet traduit, sinon rendu au sac (Lettre et objets
 /// sans équivalent refusés) ; œufs refusés, Pokémon coréens refusés en 3G. Vraie sauvegarde de l'utilisateur :
 /// <c>argent.sav</c> en départ (avec des Pokémon fabriqués) ; <c>rouge-feu.sav</c>, <c>vert-feuille.sav</c>,
 /// <c>rubis.sav</c>, <c>perle.sav</c>, <c>heartgold.sav</c>, <c>soulsilver.sav</c>, <c>noir.sav</c>, <c>noire-2.sav</c>,
@@ -216,7 +216,7 @@ public sealed class Gen2TransferTests
     // ---------- Règles de la conversion ----------
 
     [Fact]
-    public void Transfer_KeepsIdentity_IvsFromDvs_EvsReset_NatureFromExperience()
+    public void Transfer_KeepsIdentity_IvsFromDvs_EvsFromTraining_NatureFromExperience()
     {
         // Pikachu chromatique et femelle en 2G (DV : Attaque 7, Défense, Vitesse et Spécial 10 ; PV 8).
         var pk = Pokemon();
@@ -237,7 +237,8 @@ public sealed class Gen2TransferTests
         Assert.Equal(200, arrived.OriginalTrainerFriendship);
         Assert.Equal((1, 2), (arrived.PokerusStrain, arrived.PokerusDays));
         Assert.Equal([17, 15, 21, 21, 21, 21], [arrived.IV_HP, arrived.IV_ATK, arrived.IV_DEF, arrived.IV_SPE, arrived.IV_SPA, arrived.IV_SPD]);
-        Assert.Equal(0, arrived.EV_HP + arrived.EV_ATK + arrived.EV_DEF + arrived.EV_SPE + arrived.EV_SPA + arrived.EV_SPD);
+        // Racines de 30 000, 65 535 et 12 000 (173, 255, 109 deux fois), ramenées de 646 à 510 au plus.
+        Assert.Equal([136, 201, 0, 0, 86, 86], [arrived.EV_HP, arrived.EV_ATK, arrived.EV_DEF, arrived.EV_SPE, arrived.EV_SPA, arrived.EV_SPD]);
         Assert.Equal((int)(pk.EXP % 25), (int)arrived.Nature);
         Assert.True(arrived.IsShiny);
         Assert.Equal(1, arrived.Gender);
@@ -347,7 +348,7 @@ public sealed class Gen2TransferTests
         Assert.Equal(200, arrived.OriginalTrainerFriendship); // le Parc des Amis, Poké Fret et Poké Transporter l'auraient remis à 70
         Assert.Equal((1, 2), (arrived.PokerusStrain, arrived.PokerusDays));
         Assert.Equal([17, 15, 21, 21, 21, 21], [arrived.IV_HP, arrived.IV_ATK, arrived.IV_DEF, arrived.IV_SPE, arrived.IV_SPA, arrived.IV_SPD]);
-        Assert.Equal(0, arrived.EV_ATK);
+        Assert.Equal(arrived.Format >= 6 ? 252 : 255, arrived.EV_ATK); // 65 535 d'expérience de stats
         Assert.Equal((int)(pk.EXP % 25), (int)arrived.Nature);
         Assert.True(arrived.IsShiny);
         Assert.Equal(1, arrived.Gender);

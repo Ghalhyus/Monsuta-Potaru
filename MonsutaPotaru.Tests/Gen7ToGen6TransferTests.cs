@@ -380,7 +380,7 @@ public sealed class Gen7ToGen6TransferTests
         var back = Arrive<PB7>(arrived, SwitchSaves.LetsGo(), MemoryOf(pk, arrived));
         Assert.Equal((120, 40, 200, true, GameVersion.GP, 3, 40), (back.AV_ATK, back.AV_HP, back.HeightScalar, back.HT_DEF, back.Version, back.MetLocation, back.CurrentLevel));
         Assert.Equal([20, 4, 9, 25, 3, 17], Ivs(back));
-        Assert.Equal([0, 0, 0, 0, 0, 0], Evs(back)); // Let's Go n'en a pas
+        Assert.Equal([0, 100, 0, 0, 0, 0], Evs(back)); // gagnés dans Y (2026-12-22)
     }
 
     [Fact]
