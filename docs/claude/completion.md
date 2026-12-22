@@ -1758,11 +1758,13 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   sauvegarde pour une seule (index unique) ; la même sauvegarde peut avoir aussi son living dex ; supprimer la sauvegarde
   supprime sa complétion (cascade). Rouge / Bleu, Or / Argent, Rubis / Saphir, Rouge Feu / Vert Feuille et Diamant /
   Perle : la sauvegarde est proposée pour les deux jeux.
-- **Lue dans la sauvegarde liée** à chaque affichage (drapeaux d'événements, objets ramassés, objets cachés, échanges,
+- **Lue dans la sauvegarde liée** à chaque affichage de sa page (drapeaux d'événements, objets ramassés, objets cachés, échanges,
   badges, Pokédex « capturé » du jeu, Panthéon, amitié de Pikachu) : à jour à chaque mise à jour de la sauvegarde. Rien
   à cocher à la main. Exception : un monde Minecraft, plus lourd, n'est lu qu'une fois par version (`WorldStepsCache`, en
   mémoire, 32 mondes) ; pour qui n'a pas All the Mons, il n'est pas lu du tout (`allTheMons` de `ListAsync` et
-  `GetAsync`).
+  `GetAsync`). La liste des
+  complétions, les statistiques et les sauvegardes proposées à la création ne lisent aussi chaque fichier qu'une fois par
+  version (`SaveSummaryCache` ; progression gardée par complétion : la même sauvegarde peut passer de Rouge à Bleu).
 - **Sections** au même poids (pourcentage global = moyenne des sections, fractions exactes, arrondi vers le bas : 100 %
   seulement quand tout est fait) : Histoire (badges, étapes clés, Ligue ; Jaune : amitié de Pikachu au maximum ; 2e
   génération : les 16 badges, Red ; 7e génération : les épreuves par leur cristal Z, les Poké Montures), Pokédex (les

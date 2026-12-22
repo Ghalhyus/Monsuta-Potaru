@@ -271,6 +271,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Services/PokemonOrigins.cs` | Vrai jeu d'origine des Pokémon de 1G et 2G : retenu par empreinte (sauvegardes enregistrées, arrivées dans un autre format), écrit dans le Pokémon dès la 7G, lu par la fiche (`PokemonOriginService`) |
 | `MonsutaPotaru/Services/InventoryService.cs` | Inventaire : Pokédollars et PCo des sauvegardes stockées (totaux, détail), paiement d'un achat par une sauvegarde (`PayAsync`), crédit du mode debug, objets des sauvegardes, transfert direct entre deux sauvegardes, achat d'emplacements, journal |
 | `MonsutaPotaru/Services/SaveMoney.cs` | Argent et PCo d'une sauvegarde (bloc de chaque jeu) recopiés dans les colonnes de `StoredSave` |
+| `MonsutaPotaru/Services/SaveSummaryCache.cs` | Résumés des sauvegardes stockées (empreinte, famille d'échange, console, jeux possibles), leurs sacs, la progression des complétions et les réponses de la GTS, en mémoire, pour les pages qui montrent toutes celles d'un compte |
+| `MonsutaPotaru/Services/SaveVersionCache.cs` | Cache par version d'une sauvegarde stockée : un fichier lu une fois par version, un seul à la fois (`SaveSummaryCache`, `WorldStepsCache`) |
 | `MonsutaPotaru/Services/SaveBag.cs` | Objets du sac et du PC d'une sauvegarde (objets, Pokéballs, médicaments, baies, CT/DT par capacité ; jamais les objets rares, Lettres ni CS) : lecture, retrait, dépôt (PKHeX, pour le transfert entre sauvegardes), conversion des numéros d'objets des jeux de 1re à 3e génération |
 | `MonsutaPotaru/Services/CollectionCapacity.cs` | Taille maximale de la collection : règles, occupation, messages |
 | `MonsutaPotaru/Components/Pages/Inventory.razor` | Page « Banque d'objets » (`/inventaire`, rubrique « Inventaire » ; « Inventaire » sur la page d'un autre joueur) (totaux des Pokédollars et des PCo avec leur détail par sauvegarde, objets en onglets avec recherche, tri par onglet, liste/grille (colonnes de la grille au curseur) et choix de la source — toutes les sauvegardes ou une seule —, journal et détail d'un objet en panneau latéral, crédit du mode debug) |
@@ -318,6 +320,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru.Tests/PlayerBlockTests.cs` | Joueurs bloqués : profils, amitié, GTS, échanges et parties coupés dans les deux sens, déblocage, pages |
 | `MonsutaPotaru.Tests/ParkSaveUpdateTests.cs` | Le parc garde ses Pokémon quand leur sauvegarde est mise à jour ou échangée |
 | `MonsutaPotaru.Tests/RefusedUploadPagesTests.cs` | Envois refusés dans les pages : message de « Mes sauvegardes », onglet « Envois refusés » (accepter, rejeter, rétablir), mise à jour d'une sauvegarde acceptée |
+| `MonsutaPotaru.Tests/SaveSummaryCacheTests.cs` | Pages qui montrent toutes les sauvegardes : chaque fichier lu une fois par version, un seul à la fois, relu après une écriture |
 | `MonsutaPotaru.Tests/IdentityRedirectManagerTests.cs` | Redirection après la connexion (`ReturnUrl`) : adresses du site suivies, toutes les autres ramenées à l'accueil |
 | `MonsutaPotaru.Tests/NameFilterTests.cs` | Noms insultants : contournements, noms innocents, espèces, vraies sauvegardes |
 | `MonsutaPotaru.Tests/NameModerationTests.cs` | Noms insultants sur le site : visiteurs, multijoueurs, règles, démarrage, onglet d'administration |

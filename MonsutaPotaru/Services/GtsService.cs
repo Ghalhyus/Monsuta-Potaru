@@ -106,7 +106,7 @@ public sealed class GtsEvents
 /// stockage interne ou dans la sauvegarde de son choix.
 /// </summary>
 public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> dbFactory, StoredSaveService storedSaves, PokemonInfo info,
-    GtsEvents events, ILogger<GtsService> logger)
+    SaveSummaryCache summaries, GtsEvents events, ILogger<GtsService> logger)
 {
     /// <summary>Offres en ligne en même temps, par compte.</summary>
     public const int MaxOffers = 5;
@@ -314,15 +314,38 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             .OrderByDescending(g => g.ArrivedAt).ThenByDescending(g => g.Id).ToListAsync();
         if (rows.Count == 0)
             return [];
-        var saves = await ReadSavesAsync(db, userId);
-        return [.. rows.Select(g =>
+        var pokemon = rows.ToDictionary(g => g.Id, ToPkm);
+        var saves = new List<(GtsDestination Save, SaveArrivals Arrivals)>();
+        foreach (var s in await SaveLinesAsync(db, db.StoredSaves.Where(s => s.OwnerId == userId)))
         {
-            var pk = ToPkm(g);
-            var destinations = pk is null ? [] : saves.Where(s => FreeBoxSlot(s.Sav) is not null && SaveSession.PrepareFor(s.Sav, pk.Clone(), out _) is not null)
-                .Select(s => new GtsDestination(s.Save.Id, Label(s.Save))).ToList();
-            return new GtsInboxItem(g.Id, View(g), g.Status, g.Note ?? "", g.ArrivedAt ?? g.CreatedAt, destinations);
-        })];
+            if (await summaries.ArrivalsAsync(db, s.Id, s.Version, pokemon.Keys, (sav, known) => ReadArrivals(sav, pokemon, known)) is { } arrivals)
+                saves.Add((new(s.Id, s.Label), arrivals));
+        }
+        return [.. rows.Select(g => new GtsInboxItem(g.Id, View(g), g.Status, g.Note ?? "", g.ArrivedAt ?? g.CreatedAt,
+            saves.Where(s => s.Arrivals.Accepts(g.Id)).Select(s => s.Save).ToList()))];
     }
+
+    /// <summary>
+    /// Ceux de ces Pokémon reçus qui peuvent aller dans la sauvegarde (une case libre, conversion possible) ; seuls ceux absents
+    /// de <paramref name="known"/> sont convertis.
+    /// </summary>
+    private static SaveArrivals ReadArrivals(SaveFile sav, Dictionary<int, PKM?> pokemon, SaveArrivals? known)
+    {
+        if (FreeBoxSlot(sav) is null)
+            return SaveArrivals.None;
+        return new(true, pokemon.ToDictionary(p => p.Key, p => known is not null && known.Fits.TryGetValue(p.Key, out var fits)
+            ? fits
+            : p.Value is { } pk && SaveSession.PrepareFor(sav, pk.Clone(), out _) is not null));
+    }
+
+    /// <summary>Une sauvegarde stockée sans son fichier : de quoi la nommer et retrouver ce qu'on en sait déjà.</summary>
+    private sealed record SaveLine(int Id, int Version, string Label);
+
+    /// <summary>Ces sauvegardes, sans les mondes Minecraft, dans l'ordre de « Mes sauvegardes ».</summary>
+    private static async Task<List<SaveLine>> SaveLinesAsync(ApplicationDbContext db, IQueryable<StoredSave> saves) =>
+        [.. (await saves.AsNoTracking().Where(s => s.Generation > 0).OrderBy(s => s.UploadedAt)
+            .Select(s => new { s.Id, s.Version, s.GameName, s.TrainerName }).ToListAsync())
+            .Select(s => new SaveLine(s.Id, s.Version, Label(s.GameName, s.TrainerName)))];
 
     /// <summary>
     /// Récupère un Pokémon de la boîte de réception : dans un groupe du stockage interne (<paramref name="saveId"/> null ;
@@ -696,7 +719,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     /// Offres (parmi <paramref name="offers"/>, chargées avec leurs demandes) pour lesquelles le joueur a un Pokémon qui
     /// répond à l'une des demandes, d'un jeu compatible.
     /// </summary>
-    private static async Task<HashSet<int>> OwnedAsync(ApplicationDbContext db, string userId, List<GtsPokemon> offers)
+    private async Task<HashSet<int>> OwnedAsync(ApplicationDbContext db, string userId, List<GtsPokemon> offers)
     {
         if (offers.Count == 0)
             return [];
@@ -704,7 +727,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         var rows = await OwnedRowsAsync(db, userId, species);
         if (rows.Count == 0)
             return [];
-        var families = await SaveFamiliesAsync(db, userId);
+        var families = await summaries.FamiliesAsync(db, db.StoredSaves.Where(s => s.OwnerId == userId));
         var result = new HashSet<int>();
         foreach (var offer in offers)
         {
@@ -740,23 +763,7 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         return new TradeFamily((EntityContext)r.Context, GameBoyRegion.International);
     }
 
-    private static async Task<Dictionary<int, TradeFamily>> SaveFamiliesAsync(ApplicationDbContext db, string userId) =>
-        (await ReadSavesAsync(db, userId)).ToDictionary(s => s.Save.Id, s => TradeFamily.Of(s.Sav));
-
     private sealed record ReadSave(StoredSave Save, SaveFile Sav);
-
-    /// <summary>Les sauvegardes stockées du joueur, lues (ordre de « Mes sauvegardes »).</summary>
-    private static async Task<List<ReadSave>> ReadSavesAsync(ApplicationDbContext db, string userId)
-    {
-        var saves = await db.StoredSaves.AsNoTracking().Where(s => s.OwnerId == userId).OrderBy(s => s.UploadedAt).ToListAsync();
-        var read = new List<ReadSave>();
-        foreach (var save in saves)
-        {
-            if (StoredSaveService.TryRead(save.Data, save.FileName, out var sav))
-                read.Add(new(save, sav));
-        }
-        return read;
-    }
 
     // ---------- Échange ----------
 
@@ -776,21 +783,48 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
         var rows = (await OwnedRowsAsync(db, userId, species)).Where(r => Fits(r, wishes)).Select(r => r.Id).ToList();
         var entries = await db.BankPokemon.AsNoTracking().Where(p => rows.Contains(p.Id))
             .OrderBy(p => p.StoredSaveId == null).ThenBy(p => p.StoredSaveId).ThenBy(p => p.Position).ThenBy(p => p.Id).ToListAsync();
-        var saves = (await ReadSavesAsync(db, userId)).ToDictionary(s => s.Save.Id);
         var family = FamilyOf(offer);
+        var gifts = await GiftsAsync(db, offer.Id, entries, new(offered, family));
         var candidates = new List<GtsCandidate>();
         foreach (var entry in entries)
         {
             if (BankService.ToPkm(entry) is not { } pk)
                 continue;
-            var stored = entry.StoredSaveId is { } id && saves.TryGetValue(id, out var s) ? s : null;
-            if (entry.StoredSaveId is not null && stored is null)
-                continue;
-            var origin = stored is null ? InternalStorage : $"{Label(stored.Save)} · {entry.Location}";
-            candidates.Add(new(entry.Id, View(pk, entry.IsLegal), origin, GiveProblem(entry, pk, stored, family, offered),
+            var (origin, problem) = (InternalStorage, entry.StoredSaveId is null ? GiveProblem(entry, pk, null, family, offered) : null);
+            if (entry.StoredSaveId is { } saveId)
+            {
+                if (!gifts.TryGetValue(saveId, out var save) || !save.Problems.TryGetValue(entry.Id, out var refusal))
+                    continue; // sauvegarde illisible, supprimée ou remplacée entre-temps
+                (origin, problem) = ($"{save.Label} · {entry.Location}", NameProblem(entry) ?? refusal);
+            }
+            candidates.Add(new(entry.Id, View(pk, entry.IsLegal), origin, problem,
                 PokemonFilterTraits.Of(entry), new(entry.DepositedAt, entry.Position, entry.Id), entry.StoredSaveId, entry.StorageGroupId));
         }
         return candidates;
+    }
+
+    /// <summary>Le Pokémon d'une offre et les jeux avec lesquels il s'échange.</summary>
+    private sealed record Offered(PKM Pokemon, TradeFamily Family);
+
+    /// <summary>
+    /// Pour les Pokémon de la collection qui viennent d'une sauvegarde (parmi <paramref name="entries"/>), par sauvegarde : son
+    /// nom, et pourquoi chacun ne peut pas être donné pour l'offre (null : il le peut). Chaque sauvegarde n'est lue qu'une fois
+    /// par version et par offre (<see cref="SaveSummaryCache"/>), celles sans aucun de ces Pokémon jamais.
+    /// </summary>
+    private async Task<Dictionary<int, (string Label, IReadOnlyDictionary<int, string?> Problems)>> GiftsAsync(ApplicationDbContext db, int offerId,
+        List<BankPokemon> entries, Offered offered)
+    {
+        var bySave = entries.Where(e => e.StoredSaveId is not null).ToLookup(e => e.StoredSaveId!.Value);
+        var saveIds = bySave.Select(g => g.Key).ToList();
+        var gifts = new Dictionary<int, (string, IReadOnlyDictionary<int, string?>)>();
+        foreach (var s in await SaveLinesAsync(db, db.StoredSaves.Where(s => saveIds.Contains(s.Id))))
+        {
+            var given = bySave[s.Id].ToList();
+            if (await summaries.GiftsAsync(db, s.Id, s.Version, offerId, [.. given.Select(e => e.Id)],
+                    sav => given.ToDictionary(e => e.Id, e => SaveGiveProblem(e, sav, s.Label, offered))) is { } problems)
+                gifts[s.Id] = (s.Label, problems);
+        }
+        return gifts;
     }
 
     /// <summary>Pourquoi ce Pokémon ne peut pas être donné pour l'offre (jeu, place, réception) ; null s'il le peut.</summary>
@@ -800,17 +834,22 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
             return refused;
         if (stored is null)
             return TradeFamily.Of(pk).CanTradeWith(family) ? null : $"Ce Pokémon ne peut pas échanger avec les jeux de l'offre ({Games(family)}).";
-        var sav = stored.Sav;
-        if (!TradeFamily.Of(sav).CanTradeWith(family))
-            return $"« {Label(stored.Save)} » ne peut pas échanger avec les jeux de l'offre ({Games(family)}).";
+        return SaveGiveProblem(entry, stored.Sav, Label(stored.Save), new(offered, family));
+    }
+
+    /// <summary>De même pour un Pokémon de la sauvegarde <paramref name="sav"/>, sans regarder son nom.</summary>
+    private static string? SaveGiveProblem(BankPokemon entry, SaveFile sav, string label, Offered offered)
+    {
+        if (!TradeFamily.Of(sav).CanTradeWith(offered.Family))
+            return $"« {label} » ne peut pas échanger avec les jeux de l'offre ({Games(offered.Family)}).";
         if (SlotAt(sav, entry.Position) is not { } slot || TradeService.Get(sav, slot) is not { Species: > 0 } inSave
             || PokemonFingerprint.Of(inSave) != entry.Fingerprint)
             return "Ce Pokémon a changé de place dans sa sauvegarde : recharge la page.";
         if (!slot.InParty && sav.IsBoxSlotOverwriteProtected(slot.Box, slot.Slot))
             return "Cette case est verrouillée par le jeu : ce Pokémon ne peut pas en sortir.";
-        if (TradeService.ConvertFor(offered, sav) is not { } received)
-            return $"« {Label(stored.Save)} » ne peut pas recevoir le Pokémon de l'offre (espèce, attaque ou objet inconnus de ce jeu).";
-        return PpUpsReturn.Problem(sav, Label(stored.Save), offered, received);
+        if (TradeService.ConvertFor(offered.Pokemon, sav) is not { } received)
+            return $"« {label} » ne peut pas recevoir le Pokémon de l'offre (espèce, attaque ou objet inconnus de ce jeu).";
+        return PpUpsReturn.Problem(sav, label, offered.Pokemon, received);
     }
 
     private static Task<GtsPokemon?> OnlineOfferAsync(ApplicationDbContext db, string userId, int offerId)
@@ -999,7 +1038,9 @@ public sealed partial class GtsService(IDbContextFactory<ApplicationDbContext> d
     /// <summary>Les PP Plus rendus à cette sauvegarde, en une phrase suivie d'une espace ; vide s'il n'y en a pas.</summary>
     private static string Sentence(PpUpsReturn? ppUps, StoredSave save) => ppUps is null ? "" : $"{ppUps.Describe(Label(save))} ";
 
-    private static string Label(StoredSave save) => $"{save.GameName} — {save.TrainerName}";
+    private static string Label(StoredSave save) => Label(save.GameName, save.TrainerName);
+
+    private static string Label(string gameName, string trainerName) => $"{gameName} — {trainerName}";
 
     private static PKM? ToPkm(GtsPokemon g) => EntityFormat.GetFromBytes(g.Data.ToArray(), (EntityContext)g.Context);
 

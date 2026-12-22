@@ -19,7 +19,8 @@ Les routes de l'API et le format des réponses sont en fin de fiche (« Synchron
   fois ; jeton absent ou inconnu : 20 par minute et par adresse IP. Jamais d'après le texte de l'en-tête : « Bearer  jeton »
   (deux espaces) est le même jeton. Le filtre reconnaît la console une fois ; les appels la lisent par `CallerOf`. Un nouvel
   appel ajouté au groupe est limité d'office. Dernière connexion écrite une fois par minute au plus.
-- `ListForDeviceAsync` lit les fichiers un par un (50 sauvegardes de plusieurs Mo ne tiennent pas en mémoire).
+- `ListForDeviceAsync` ne lit un fichier qu'une fois par version, un seul à la fois (`SaveSummaryCache` : `securite.md`,
+  « Fichiers des sauvegardes »).
 - Changer de mot de passe ou d'adresse délie toutes les consoles du compte (`docs/claude/comptes.md`).
 - Tests : `SyncServiceTests` (`RecordingLogger` de `TestDatabase.cs` pour lire les journaux).
 
@@ -44,7 +45,7 @@ Les routes de l'API et le format des réponses sont en fin de fiche (« Synchron
   - `Version - 1` au renommage : le jeton de concurrence n'a qu'à changer ;
   - `||` du filtre de l'emplacement (l. 251) : SQLite renvoie d'abord la ligne de l'empreinte, et le propriétaire est
     déjà vérifié plus haut ;
-  - sauvegarde stockée illisible dans `ListForDeviceAsync` (toutes le sont), journalisation.
+  - journalisation.
 
 ## Synchronisation depuis une 3DS : règles en bref
 

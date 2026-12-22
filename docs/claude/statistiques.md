@@ -93,7 +93,8 @@ Détails : `docs/claude/statistiques.md`.
   pour tous les comptes à son arrivée : migration `StatisticsVisibility`). Onglets à gauche, en ligne au-dessus sur un
   écran étroit : **Générale**, **Défis**, **Multijoueurs**, **Mini-jeux** (`?onglet=defis`, `?onglet=multijoueurs`,
   `?onglet=mini-jeux`). Chaque onglet est
-  calculé à son ouverture, sans cache (`Services/StatisticsService.cs`).
+  calculé à son ouverture, sans cache (`Services/StatisticsService.cs`), sauf la progression des complétions, gardée par
+  version de leur sauvegarde (`SaveSummaryCache`).
 - **Pokédollars possédés** : l'argent des sauvegardes stockées (colonne `Money`). **Pokédollars dépensés** : montants
   négatifs du journal (emplacements, agrandissements, parcs). **Pokédollars cumulés** : les deux additionnés (les entrées
   d'argent du journal, crédits du mode debug ou anciens retraits, ne comptent pas).

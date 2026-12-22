@@ -60,6 +60,7 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<StorageGroupService>();
         Services.AddScoped<StoredSaveService>();
         Services.AddScoped<RefusedUploadService>();
+        Services.AddSingleton<SaveSummaryCache>();
         Services.AddScoped<InventoryService>();
         Services.AddScoped<ParkService>();
         Services.AddSingleton(TestDatabase.Cries);

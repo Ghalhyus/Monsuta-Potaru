@@ -33,20 +33,24 @@ public sealed class CompletionService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
     ILogger<CompletionService> logger,
     NameFilter? nameFilter = null,
-    WorldStepsCache? worldSteps = null)
+    WorldStepsCache? worldSteps = null,
+    SaveSummaryCache? saveSummaries = null)
 {
+    /// <summary>Sauvegardes déjà lues ; sans l'instance du site (tests), les siennes.</summary>
+    private readonly SaveSummaryCache summaries = saveSummaries ?? new SaveSummaryCache();
+
     /// <summary>Noms insultants ; sans l'instance du site (tests), la seule liste écrite dans le code.</summary>
     private readonly NameFilter names = nameFilter ?? new NameFilter();
 
     /// <summary>Étapes des mondes déjà lus ; sans l'instance du site (tests), les siennes.</summary>
     private readonly WorldStepsCache worlds = worldSteps ?? new WorldStepsCache();
 
-    /// <summary>Une complétion et sa sauvegarde ; <see cref="Data"/> null pour un monde Minecraft (lu à part, s'il le faut).</summary>
-    private sealed record CompletionRow(int Id, LivingDexGame Game, int SaveId, int SaveVersion, string TrainerName, string FileName, byte[]? Data);
+    /// <summary>Une complétion et sa sauvegarde, sans le fichier (lu à part, s'il le faut).</summary>
+    private sealed record CompletionRow(int Id, LivingDexGame Game, int SaveId, int SaveVersion, string TrainerName, string FileName);
 
     private static IQueryable<CompletionRow> Rows(IQueryable<Completion> completions) =>
         completions.AsNoTracking().Select(c => new CompletionRow(c.Id, c.Game, c.StoredSaveId, c.StoredSave!.Version,
-            c.StoredSave.TrainerName, c.StoredSave.FileName, c.Game == LivingDexGame.AllTheMons ? null : c.StoredSave.Data));
+            c.StoredSave.TrainerName, c.StoredSave.FileName));
 
     /// <summary>Complétions du compte, dans l'ordre des jeux.</summary>
     /// <param name="forVisitor">Vues par un autre joueur : sans celles d'une sauvegarde au dresseur insultant.</param>
@@ -55,14 +59,25 @@ public sealed class CompletionService(
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var rows = await Rows(db.Completions.Where(c => c.OwnerId == ownerId && (allTheMons || c.Game != LivingDexGame.AllTheMons))).ToListAsync();
-        var summaries = new List<CompletionSummary>();
+        var list = new List<CompletionSummary>();
         foreach (var c in rows.Where(c => !forVisitor || !names.IsBlocked(c.TrainerName)).OrderBy(c => c.Game))
         {
-            var (steps, _) = await StepsAsync(db, c);
-            summaries.Add(new(c.Id, LivingDexGames.Get(c.Game), SaveLabel(c.TrainerName, c.FileName), c.TrainerName,
-                CompletionProgress.Of(steps, CompletionSections.For(c.Game))));
+            if (await ProgressAsync(db, c) is { } progress) // null : supprimée entre les deux lectures
+                list.Add(new(c.Id, LivingDexGames.Get(c.Game), SaveLabel(c.TrainerName, c.FileName), c.TrainerName, progress));
         }
-        return summaries;
+        return list;
+    }
+
+    /// <summary>
+    /// Progression d'une complétion de la liste ou des statistiques, qui les montrent toutes : une sauvegarde n'est lue qu'une
+    /// fois par version (<see cref="SaveSummaryCache"/>).
+    /// </summary>
+    private async Task<CompletionProgress?> ProgressAsync(ApplicationDbContext db, CompletionRow row)
+    {
+        if (!AllTheMonsLivingDex.Is(row.Game))
+            return await summaries.ProgressAsync(db, row.Id, row.Game, row.SaveId, row.SaveVersion);
+        var (steps, _) = await StepsAsync(db, row);
+        return CompletionProgress.Of(steps, CompletionSections.For(row.Game));
     }
 
     /// <summary>
@@ -97,8 +112,11 @@ public sealed class CompletionService(
     /// </summary>
     private async Task<WorldSteps> StepsAsync(ApplicationDbContext db, CompletionRow row)
     {
-        if (row.Data is { } data)
-            return new(StoredSaveService.TryRead(data, row.FileName, out var sav) ? CompletionGames.Steps(sav, row.Game) ?? [] : []);
+        if (!AllTheMonsLivingDex.Is(row.Game))
+        {
+            var data = await db.StoredSaves.Where(s => s.Id == row.SaveId).Select(s => s.Data).FirstOrDefaultAsync();
+            return new(data is not null && StoredSaveService.TryRead(data, row.FileName, out var sav) ? CompletionGames.Steps(sav, row.Game) ?? [] : []);
+        }
         return await worlds.GetAsync(row.SaveId, row.SaveVersion, async () =>
             await db.StoredSaves.AsNoTracking().Where(s => s.Id == row.SaveId).Select(s => new StoredWorldFile(s.Version, s.Data)).FirstOrDefaultAsync());
     }
@@ -131,7 +149,7 @@ public sealed class CompletionService(
         var saves = await db.StoredSaves.AsNoTracking()
             .Where(s => s.OwnerId == ownerId && s.Generation <= 9 && !linked.Contains(s.Id))
             .OrderBy(s => s.UploadedAt)
-            .Select(s => new { s.Id, s.GameName, s.TrainerName, s.FileName, s.Data, s.IdentityKey })
+            .Select(s => new { s.Id, s.GameName, s.TrainerName, s.FileName, s.Version, s.IdentityKey })
             .ToListAsync();
         var candidates = new List<CompletionCandidate>();
         foreach (var s in saves)
@@ -142,11 +160,11 @@ public sealed class CompletionService(
                     candidates.Add(new(s.Id, $"{s.GameName} — {SaveLabel(s.TrainerName, s.FileName)}", [LivingDexGame.AllTheMons]));
                 continue;
             }
-            if (!StoredSaveService.TryRead(s.Data, s.FileName, out var sav))
-                continue;
-            var games = CompletionGames.For(sav).Except(taken).ToList();
+            if (await summaries.SummaryAsync(db, s.Id, s.Version) is not { } summary)
+                continue; // supprimée entre les deux lectures
+            var games = summary.CompletionGames.Except(taken).ToList();
             if (games.Count > 0)
-                candidates.Add(new(s.Id, $"{s.GameName} — {SaveLabel(s.TrainerName, s.FileName)}", games, LivingDexGames.Exact(sav, s.FileName)));
+                candidates.Add(new(s.Id, $"{s.GameName} — {SaveLabel(s.TrainerName, s.FileName)}", games, summary.ExactGame));
         }
         return candidates;
     }

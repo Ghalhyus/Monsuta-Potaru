@@ -132,6 +132,16 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
         return (response, await response.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public void SaveSummaries_AreSharedByTheWholeSite()
+    {
+        using var page = site.Services.CreateScope();
+        using var other = site.Services.CreateScope();
+
+        // Un cache par page ne servirait à rien : chaque affichage relirait tous les fichiers du compte.
+        Assert.Same(page.ServiceProvider.GetRequiredService<SaveSummaryCache>(), other.ServiceProvider.GetRequiredService<SaveSummaryCache>());
+    }
+
     /// <summary>Nouveau code d'invitation libre (un par inscription : il ne sert qu'une fois), tel qu'un administrateur le crée.</summary>
     private async Task<string> NewInviteCodeAsync()
     {

@@ -74,7 +74,8 @@ public sealed class TestDatabase : IDisposable
     /// <summary>La même base ; note le texte des lectures (SELECT) envoyées, pour vérifier ce qu'un service lit ou ne lit pas.</summary>
     public IDbContextFactory<ApplicationDbContext> Recording(List<string> reads) => FactoryWith(new ReadRecorder(reads));
 
-    private sealed class ReadRecorder(List<string> reads) : DbCommandInterceptor
+    /// <summary>Note le texte des lectures (SELECT) envoyées (voir <see cref="Recording"/>).</summary>
+    public sealed class ReadRecorder(List<string> reads) : DbCommandInterceptor
     {
         public override ValueTask<InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(System.Data.Common.DbCommand command,
             CommandEventData eventData, InterceptionResult<System.Data.Common.DbDataReader> result, CancellationToken cancellationToken = default)
@@ -127,7 +128,7 @@ public sealed class TestDatabase : IDisposable
     /// milieu d'une opération (voir <c>InventoryServiceTests</c>).
     /// </summary>
     public InventoryService Inventory(params IInterceptor[] interceptors) =>
-        new(FactoryWith(interceptors), StoredSaves(), new PokemonInfo(), NullLogger<InventoryService>.Instance);
+        new(FactoryWith(interceptors), StoredSaves(), new PokemonInfo(), new SaveSummaryCache(), NullLogger<InventoryService>.Instance);
 
     /// <summary>La même base, avec ces intercepteurs d'EF (sans : <see cref="Factory"/>).</summary>
     public IDbContextFactory<ApplicationDbContext> FactoryWith(params IInterceptor[] interceptors) =>
@@ -176,7 +177,7 @@ public sealed class TestDatabase : IDisposable
         Inventory().PayAsync(owner, saveId, amount, WalletOperationKind.BuyPark, _ => Task.FromResult(new Purchase(null, "Test")));
 
     public SyncService Sync(ILogger<SyncService>? logger = null, IDbContextFactory<ApplicationDbContext>? factory = null) =>
-        new(factory ?? Factory, StoredSaves(), logger ?? NullLogger<SyncService>.Instance);
+        new(factory ?? Factory, StoredSaves(), new SaveSummaryCache(), logger ?? NullLogger<SyncService>.Instance);
 
     public AdminService Admin() => new(Factory, NullLogger<AdminService>.Instance);
 
@@ -196,11 +197,10 @@ public sealed class TestDatabase : IDisposable
 
     /// <summary>Service des échanges ; avec des <paramref name="interceptors"/> d'EF, comme <see cref="Inventory"/>.</summary>
     public TradeService Trades(params IInterceptor[] interceptors) =>
-        new(interceptors.Length == 0 ? Factory : new DbFactory(new DbContextOptionsBuilder<ApplicationDbContext>(Options).AddInterceptors(interceptors).Options),
-            StoredSaves(), new PokemonInfo(), NullLogger<TradeService>.Instance);
+        new(FactoryWith(interceptors), StoredSaves(), new PokemonInfo(), new SaveSummaryCache(), NullLogger<TradeService>.Instance);
 
-    public GtsService Gts(GtsEvents? events = null) =>
-        new(Factory, StoredSaves(), new PokemonInfo(), events ?? new GtsEvents(), NullLogger<GtsService>.Instance);
+    public GtsService Gts(GtsEvents? events = null, IDbContextFactory<ApplicationDbContext>? factory = null) =>
+        new(factory ?? Factory, StoredSaves(), new PokemonInfo(), new SaveSummaryCache(), events ?? new GtsEvents(), NullLogger<GtsService>.Instance);
 
     public void Dispose()
     {

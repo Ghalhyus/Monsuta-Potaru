@@ -62,7 +62,7 @@ public sealed record CompletionStats(LivingDexAverage General, IReadOnlyList<(Co
 
 /// <summary>
 /// Statistiques d'un joueur (page « Statistiques », la sienne ou celle d'un autre joueur selon sa visibilité) : chaque
-/// onglet calcule les siennes quand on l'ouvre, sans cache. « Défis » : living dex, rubans des Pokémon suivis
+/// onglet calcule les siennes quand on l'ouvre, sans cache (sauf la progression des complétions : <see cref="SaveSummaryCache"/>). « Défis » : living dex, rubans des Pokémon suivis
 /// (<see cref="RibbonService.ListAsync"/>), complétions (<see cref="CompletionService.ListAsync"/>). Échanges et combats : <see cref="TradeService.StatsAsync"/>,
 /// <see cref="BattleService.StatsAsync"/>.
 /// </summary>

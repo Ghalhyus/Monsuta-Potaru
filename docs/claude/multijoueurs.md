@@ -377,6 +377,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 `/echanges`, `Pages/Trades.razor` ; mécanique `Services/TradeService.cs`, déroulé en direct `Services/TradeHub.cs`
 (singleton : un redémarrage annule les échanges en cours et ferme les échanges publics).
 
+- Familles des sauvegardes listées, et de celles de la recherche de la GTS : `SaveSummaryCache.FamiliesAsync`, chaque fichier
+  lu une fois par version (`securite.md`, « Fichiers des sauvegardes »).
 - Entre deux sauvegardes stockées **qui échangent sur console** (`TradeFamily`, même règle pour l'échange interne) : même
   contexte de jeu de PKHeX (Noire ↔ Noire 2, Platine ↔ HeartGold ; pas Let's Go ↔ Soleil, ni Épée ↔ Diamant Étincelant),
   plus le Time Capsule (Rouge / Bleu / Jaune ↔ Or / Argent / Cristal : espèces et attaques de la 1re génération, sans
@@ -438,6 +440,12 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 
 `/gts`, `Pages/Gts.razor` ; mécanique `Services/GtsService.cs` (table `GtsPokemon`). Détails : `docs/claude/multijoueurs.md`.
 
+- **Sauvegardes lues une fois** (`SaveSummaryCache` : `securite.md`, « Fichiers des sauvegardes ») : les sauvegardes
+  proposées à chaque Pokémon de la boîte de réception (`InboxAsync`, `ArrivalsAsync` : réponses gardées par version et par
+  Pokémon reçu ; un nouveau venu ne fait calculer que les siennes) et les Pokémon à donner (`CandidatesAsync`, `GiftsAsync` :
+  par version et par offre ; une sauvegarde sans aucun Pokémon demandé n'est jamais lue). Ces réponses servent à l'affichage :
+  `RetrieveAsync`, `PreviewAsync` et `AcceptAsync` repartent toujours du fichier. Le nom insultant se vérifie hors du cache
+  (la liste de mots change sans que le fichier change).
 - **Deux onglets** (choix de l'utilisateur, 2026-12-20) : « Mes offres », ouvert d'abord (la boîte de réception, puis ses
   offres et « Déposer un Pokémon » ; pastille rouge : Pokémon à récupérer, visible aussi depuis l'autre onglet) et
   « Rechercher une offre » (celles des autres). Pas d'onglets pendant les étapes d'un dépôt ou d'un échange ; on revient à

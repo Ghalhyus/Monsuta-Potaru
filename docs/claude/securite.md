@@ -71,7 +71,8 @@
   avec F43 (copies de sécurité d'un compte) et F16 (analyse faite avant les refus rapides, envois sans limite :
   `collection.md`), F10 (limite de l'API 3DS contournée) et F15 (consoles reliées sans limite : `synchronisation-3ds.md`),
   F8, F11, F17 et F18 (fichiers d'un monde Minecraft qui épuisent la mémoire ou le processeur : `minecraft.md`, « Plafonds de
-  lecture »). Les autres restent à traiter : les lire dans le rapport, sans les décrire ici (dépôt public).
+  lecture »), F9, F14, F21, F22 et F39 (pages qui relisaient toutes les sauvegardes du compte : « Fichiers des sauvegardes » dans
+  les règles en bref). Les autres restent à traiter : les lire dans le rapport, sans les décrire ici (dépôt public).
 - Piège des tests : les échecs de connexion s'écrivent en SQL, l'utilisateur chargé par `UserManager` dans le même
   contexte reste ancien ; un test les relit avec un nouveau contexte (`AccountServiceTests`).
 
@@ -98,6 +99,18 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 - **Limites par compte** (`AccountLimiter`, `StoredSaveService`, `BankService`, `SyncService`) : toute action d'un joueur qui
   écrit un fichier, garde une ligne ou fait calculer longtemps a un plafond, compté par compte reconnu et jamais d'après une
   valeur qu'il choisit (partie, jeton tel que reçu, nouvelle console).
+- **Fichiers des sauvegardes** : une page qui montre **toutes** les sauvegardes d'un compte ne lit jamais leurs fichiers
+  elle-même (50 fichiers, jusqu'à 8 Mo chacun). Elle passe par `SaveSummaryCache` (singleton) : `SummaryAsync` (empreinte,
+  famille d'échange, console, jeux du living dex et de la complétion), `FamiliesAsync`, `BagAsync` (sac et PC), `ProgressAsync`
+  (progression d'une complétion), `ArrivalsAsync` et `GiftsAsync` (GTS : `multijoueurs.md`). Un fichier est lu une fois par
+  `StoredSave.Version` pour chacune de ces questions, un seul à la fois sur tout le site ; nombre de réponses gardées
+  plafonné (`Max…` ; quelques dizaines de Mo au plus). Utilisé par les échanges, la GTS, les living dex à créer, les
+  complétions (liste, création, statistiques), l'inventaire et la liste de la 3DS. Pas de colonnes en base, exprès : elles deviendraient fausses dès que le code lit
+  les fichiers autrement (nouvelle catégorie d'objets, nouveau living dex, PKHeX mis à jour) ; la mémoire repart de zéro à
+  chaque démarrage. Donc **toute écriture de `Data` ou de `FileName` augmente `Version`**, dans un test aussi (sinon
+  l'ancien résumé reste). Piège : `ToDictionaryAsync(s => s.Id, s => s.Version)` charge les lignes entières, fichiers
+  compris ; toujours `Select` d'abord. Tests : `SaveSummaryCacheTests` (compte les lectures de fichiers avec
+  `TestDatabase.ReadRecorder`).
 - **Fichiers envoyés** : 8 Mo au plus depuis le navigateur (« Mes sauvegardes » : `StoredSaveService.ReadUploadAsync`), 4 Mo depuis la 3DS (`SyncEndpoints.MaxSaveBytes`).
 - **Ce que le navigateur envoie peut être trafiqué** (valeurs d'événements, arguments des méthodes appelées par
   JavaScript) : les services revérifient le compte, l'amitié (`TradeService.SavePairsAsync`) et la visibilité

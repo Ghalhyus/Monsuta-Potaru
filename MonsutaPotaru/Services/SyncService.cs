@@ -57,6 +57,7 @@ public sealed record SyncCompareResult(SyncCompareVerdict Verdict, string Messag
 public sealed class SyncService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
     StoredSaveService storedSaves,
+    SaveSummaryCache summaries,
     ILogger<SyncService> logger)
 {
     /// <summary>Durée de validité d'un code de liaison.</summary>
@@ -298,17 +299,16 @@ public sealed class SyncService(
         var keys = (await db.SyncSaveLocations.AsNoTracking().Where(l => l.DeviceId == caller.DeviceId)
                 .Select(l => new { l.StoredSaveId, l.Key }).ToListAsync())
             .ToLookup(l => l.StoredSaveId, l => l.Key);
+        var versions = (await db.StoredSaves.Where(s => s.OwnerId == caller.OwnerId).Select(s => new { s.Id, s.Version }).ToListAsync())
+            .ToDictionary(s => s.Id, s => s.Version);
 
         var entries = new List<SyncSaveEntry>(infos.Count);
         foreach (var info in infos.Where(i => !i.IsMinecraft)) // un monde n'a rien à faire sur une console
         {
-            // Un fichier à la fois en mémoire : un compte peut en avoir cinquante, de plusieurs Mo.
-            var data = await db.StoredSaves.Where(s => s.Id == info.Id && s.OwnerId == caller.OwnerId).Select(s => s.Data).FirstOrDefaultAsync();
-            if (data is null)
+            if (!versions.TryGetValue(info.Id, out var version) || await summaries.SummaryAsync(db, info.Id, version) is not { } summary)
                 continue; // supprimée entre les deux lectures
-            var (console, family) = StoredSaveService.TryRead(data, info.FileName, out var sav) ? DescribeForConsole(sav) : ("autre", "");
             entries.Add(new SyncSaveEntry(info.Id, info.GameName, info.TrainerName, info.TrainerId, info.FileName,
-                SaveModification.Hash(data), info.PlayTimeSeconds, info.ModifiedOnServer, console, family,
+                summary.Hash, info.PlayTimeSeconds, info.ModifiedOnServer, summary.Console.Name, summary.Console.Family,
                 keys[info.Id].OrderBy(k => k, StringComparer.Ordinal).ToList()));
         }
         return entries;

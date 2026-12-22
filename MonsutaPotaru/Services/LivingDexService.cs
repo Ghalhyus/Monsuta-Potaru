@@ -1368,8 +1368,12 @@ public static class LivingDexGames
 public sealed class LivingDexService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
     ILogger<LivingDexService> logger,
-    NameFilter? nameFilter = null)
+    NameFilter? nameFilter = null,
+    SaveSummaryCache? saveSummaries = null)
 {
+    /// <summary>Sauvegardes déjà lues ; sans l'instance du site (tests), les siennes.</summary>
+    private readonly SaveSummaryCache summaries = saveSummaries ?? new SaveSummaryCache();
+
     /// <summary>Noms insultants ; sans l'instance du site (tests), la seule liste écrite dans le code.</summary>
     private readonly NameFilter names = nameFilter ?? new NameFilter();
 
@@ -1538,7 +1542,7 @@ public sealed class LivingDexService(
         var saves = await db.StoredSaves.AsNoTracking()
             .Where(s => s.OwnerId == ownerId && s.Generation <= 9 && !linked.Contains(s.Id))
             .OrderBy(s => s.UploadedAt)
-            .Select(s => new { s.Id, s.GameName, s.TrainerName, s.FileName, s.Data, s.Generation })
+            .Select(s => new { s.Id, s.GameName, s.TrainerName, s.FileName, s.Version, s.Generation })
             .ToListAsync();
         var candidates = new List<LivingDexCandidate>();
         foreach (var s in saves)
@@ -1549,11 +1553,11 @@ public sealed class LivingDexService(
                     candidates.Add(new(s.Id, $"{s.GameName} — {SaveLabel(s.TrainerName, s.FileName)}", [LivingDexGame.AllTheMons]));
                 continue;
             }
-            if (!StoredSaveService.TryRead(s.Data, s.FileName, out var sav))
-                continue;
-            var games = LivingDexGames.For(sav).Where(g => !shiny || LivingDexGames.HasShiny(LivingDexGames.Get(g))).Except(taken).ToList();
+            if (await summaries.SummaryAsync(db, s.Id, s.Version) is not { } summary)
+                continue; // supprimée entre les deux lectures
+            var games = summary.LivingDexGames.Where(g => !shiny || LivingDexGames.HasShiny(LivingDexGames.Get(g))).Except(taken).ToList();
             if (games.Count > 0)
-                candidates.Add(new(s.Id, $"{s.GameName} — {SaveLabel(s.TrainerName, s.FileName)}", games, LivingDexGames.Exact(sav, s.FileName)));
+                candidates.Add(new(s.Id, $"{s.GameName} — {SaveLabel(s.TrainerName, s.FileName)}", games, summary.ExactGame));
         }
         return candidates;
     }

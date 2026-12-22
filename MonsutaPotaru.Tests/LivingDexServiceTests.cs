@@ -724,7 +724,8 @@ public sealed partial class LivingDexServiceTests : IDisposable
 
         // Sauvegarde devenue illisible : plus proposée, sans bloquer la liste
         using (var db = _db.NewContext())
-            await db.StoredSaves.Where(s => s.Id == red).ExecuteUpdateAsync(s => s.SetProperty(x => x.Data, new byte[16]));
+            await db.StoredSaves.Where(s => s.Id == red)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Data, new byte[16]).SetProperty(x => x.Version, x => x.Version + 1));
         Assert.Empty(await _dex.ListCandidatesAsync("sacha"));
     }
 

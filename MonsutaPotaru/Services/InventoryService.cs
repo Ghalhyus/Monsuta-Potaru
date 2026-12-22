@@ -125,6 +125,7 @@ public sealed class InventoryService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
     StoredSaveService storedSaves,
     PokemonInfo info,
+    SaveSummaryCache summaries,
     ILogger<InventoryService> logger)
 {
     private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
@@ -284,7 +285,7 @@ public sealed class InventoryService(
 
     /// <summary>
     /// Sauvegardes stockées de l'utilisateur, avec les objets, Pokéballs, médicaments, baies, CT et DT de leur sac et de leur PC
-    /// (lus dans le fichier).
+    /// (lus dans le fichier, une fois par version : <see cref="SaveSummaryCache"/>).
     /// </summary>
     /// <param name="forVisitor">Vues par un autre joueur : sans celles d'un dresseur au nom insultant.</param>
     public async Task<List<ItemSource>> ListItemSourcesAsync(string ownerId, bool forVisitor = false)
@@ -293,20 +294,18 @@ public sealed class InventoryService(
         var saves = await db.StoredSaves.AsNoTracking()
             .Where(s => s.OwnerId == ownerId && !s.IdentityKey.StartsWith(CobblemonSave.IdentityPrefix)) // pas les mondes Minecraft
             .OrderBy(s => s.UploadedAt)
-            .Select(s => new { s.Id, s.GameName, s.TrainerName, s.TrainerId, s.FileName, s.Data })
+            .Select(s => new { s.Id, s.GameName, s.TrainerName, s.TrainerId, s.FileName, s.Version })
             .ToListAsync();
-        return saves.Where(s => !forVisitor || !info.Names.IsBlocked(s.TrainerName)).Select(s =>
+        var sources = new List<ItemSource>();
+        foreach (var s in saves.Where(s => !forVisitor || !info.Names.IsBlocked(s.TrainerName)))
         {
-            var label = $"{s.GameName} — {s.TrainerName}";
-            if (!StoredSaveService.TryRead(s.Data, s.FileName, out var sav))
-                return new ItemSource(s.Id, label, s.TrainerId, s.FileName, s.GameName, "Sauvegarde illisible.", [], [], new Dictionary<int, int>(),
-                    new Dictionary<int, string>(), new HashSet<int>());
-            var hasPc = SaveBag.HasPc(sav);
-            return new ItemSource(s.Id, label, s.TrainerId, s.FileName, s.GameName, SaveBag.Unsupported(sav),
-                Stacks(SaveBag.ReadItems(sav)), Stacks(SaveBag.ReadItems(sav, BagPlace.Bag)), SaveBag.Capacity(sav),
-                SaveBag.MachineLabels(sav), SaveBag.LockedMachines(sav),
-                hasPc ? Stacks(SaveBag.ReadItems(sav, BagPlace.Pc)) : null, hasPc ? SaveBag.Capacity(sav, BagPlace.Pc) : null);
-        }).ToList();
+            if (await summaries.BagAsync(db, s.Id, s.Version) is not { } bag)
+                continue; // supprimée entre les deux lectures
+            sources.Add(new ItemSource(s.Id, $"{s.GameName} — {s.TrainerName}", s.TrainerId, s.FileName, s.GameName, bag.Unsupported,
+                Stacks(bag.Items), Stacks(bag.BagItems), bag.Capacity, bag.MachineLabels, bag.LockedMachines,
+                bag.PcItems is { } pc ? Stacks(pc) : null, bag.PcCapacity));
+        }
+        return sources;
     }
 
     /// <summary>Dépose ou retire les objets à chaque endroit du sac. Refus du sac (message), ou null.</summary>

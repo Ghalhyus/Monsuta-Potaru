@@ -96,6 +96,7 @@ builder.Services.AddScoped<StorageGroupService>(); // « Mes groupes » : groupe
 builder.Services.AddScoped<StoredSaveService>();
 builder.Services.AddHostedService<BackupCleanup>(); // copies de sécurité des sauvegardes supprimées : effacées après 30 jours
 builder.Services.AddScoped<RefusedUploadService>(); // administration → « Envois refusés »
+builder.Services.AddSingleton<SaveSummaryCache>(); // résumés des sauvegardes stockées : un fichier lu une fois par version, un seul à la fois
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<ParkService>();
 // Cris des Pokémon (images/cris, hors Git) : parc et combats

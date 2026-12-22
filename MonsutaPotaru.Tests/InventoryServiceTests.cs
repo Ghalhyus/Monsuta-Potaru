@@ -1115,7 +1115,9 @@ public sealed class InventoryServiceTests : IDisposable
 
         await using (var db = _db.NewContext())
         {
-            (await db.StoredSaves.SingleAsync(s => s.Id == second)).Data = new byte[100]; // fichier abîmé sur le disque du serveur
+            var broken = await db.StoredSaves.SingleAsync(s => s.Id == second);
+            broken.Data = new byte[100]; // fichier abîmé sur le disque du serveur
+            broken.Version++; // comme toute écriture : les fichiers déjà lus ne le sont qu'une fois par version
             await db.SaveChangesAsync();
         }
 

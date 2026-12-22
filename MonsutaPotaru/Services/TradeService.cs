@@ -107,7 +107,7 @@ public sealed record TradePreview(string? Problem, bool Retry, string? FirstEvol
 /// ensemble et marquées « modifiées sur le serveur » (à télécharger, comme après un retrait).
 /// </summary>
 public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFactory, StoredSaveService storedSaves, PokemonInfo info,
-    ILogger<TradeService> logger)
+    SaveSummaryCache summaries, ILogger<TradeService> logger)
 {
     /// <summary>
     /// Paires de sauvegardes (la mienne, celle de l'ami) qui peuvent échanger, les plus récentes d'abord. Vide si
@@ -176,14 +176,7 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
     {
         var ids = saveIds.ToList();
         await using var db = await dbFactory.CreateDbContextAsync();
-        var files = await db.StoredSaves.AsNoTracking().Where(s => ids.Contains(s.Id)).Select(s => new { s.Id, s.Data, s.FileName }).ToListAsync();
-        var families = new Dictionary<int, TradeFamily>();
-        foreach (var f in files)
-        {
-            if (StoredSaveService.TryRead(f.Data, f.FileName, out var sav))
-                families[f.Id] = TradeFamily.Of(sav);
-        }
-        return families;
+        return await summaries.FamiliesAsync(db, db.StoredSaves.Where(s => ids.Contains(s.Id)));
     }
 
     /// <summary>Deux sauvegardes lues, avec leur ligne en base.</summary>

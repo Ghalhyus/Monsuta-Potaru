@@ -146,6 +146,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 `Pages/Inventory.razor`, `Services/InventoryService.cs`, règles des sacs dans `Services/SaveBag.cs` ; détails :
 `docs/claude/inventaire.md`.
 
+- **Sacs affichés** (`ListItemSourcesAsync`) : lus une fois par version du fichier (`SaveSummaryCache.BagAsync` :
+  `securite.md`, « Fichiers des sauvegardes »). Une nouvelle valeur tirée du sac s'ajoute à `SaveBagContent`. Une écriture
+  (paiement, transfert) repart toujours du fichier.
 - **Le site ne garde ni argent ni objet** (refonte du 2026-12-03 : plus de porte-monnaie, de retrait ni de dépôt ; tables
   `Wallets` et `OwnedItems` supprimées par la migration `PayWithSaves`). Tout reste dans les sauvegardes stockées.
 - Page en **lecture seule** : deux cases, **Pokédollars** et **PCo** (Points Combat), totaux de toutes les sauvegardes

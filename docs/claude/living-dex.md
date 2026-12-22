@@ -128,7 +128,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Jeux et mo
 - Vue générale : `?filtre=chromatiques|normaux` (`LivingDexKind`, `LivingDexGames.Matches`) ; en National / Complet, une
   carte chromatique compte dans son seul mode (« Régional seul », `ShownMode`) ; en Ultime, seul le global chromatique.
   Tri par génération : le chromatique suit le normal du même jeu dans les deux sens. Création : boutons Normal /
-  Chromatique en tête (`ListCandidatesAsync(…, shiny)`, `TakenGamesAsync(…, shiny)`).
+  Chromatique en tête (`ListCandidatesAsync(…, shiny)`, `TakenGamesAsync(…, shiny)`) : passer de l'un à l'autre ne relit
+  aucun fichier (`SaveSummaryCache` : `securite.md`, « Fichiers des sauvegardes »).
 - Tests : `ShinyLivingDexTests` ; une deuxième copie d'une vraie sauvegarde est refusée (même identité, ou mêmes Pokémon :
   anti-copie) : fabriquer une autre partie (`SaveSessionTests.CreatePlatinumSave`) ou insérer la ligne en base.
 
