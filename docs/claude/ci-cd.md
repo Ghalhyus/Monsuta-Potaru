@@ -237,10 +237,11 @@ compilation). Les migrations de la base s'appliquent au démarrage.
 
 - L'adresse n'est écrite nulle part dans le code : `DOMAIN` du `.env` (Caddy, certificats, et `Bank__Domain` du site :
   liens des mails, premier nom). **`DOMAIN` vide : aucun mail avec un lien ne part**. Ne jamais l'écrire en dur. Plusieurs noms : séparés par « , ».
-- **Bascule de ghalhyus.fr vers monsuta-potaru.fr** : préparée le 2026-12-21, **pas encore faite** (l'utilisateur la
-  lancera). DNS déjà en place chez OVH (A de `@` et `www` vers le VPS). Reste, sur le VPS, après une mise en ligne :
-  `bash ~/monsuta-potaru/deploy/changer-domaine.sh monsuta-potaru.fr www.monsuta-potaru.fr`. Une fois faite : corriger
-  cette ligne.
+- **Adresse du site : `monsuta-potaru.fr`** (et `www`), depuis la bascule du 2026-12-22 ; avant, `ghalhyus.fr`. DNS chez OVH
+  (A de `@` et `www` vers le VPS). Pour en changer, sur le VPS : `bash ~/monsuta-potaru/deploy/changer-domaine.sh <noms>`.
+- **Un autre site utilise les certificats de ce Caddy** : le jeu « Le Lutin et le Paresseux » (autre dépôt, port 9000 du même
+  VPS) partage le volume `monsuta-potaru_caddy-data`. Le 2026-12-22, il est encore sur `ghalhyus.fr:9000`, dont le certificat
+  expire le 2027-03-12 : son renouvellement n'est plus garanti depuis la bascule. Ne pas supprimer ce volume.
 - `changer-domaine.sh` refuse un nom qui ne pointe pas vers le serveur (un certificat demandé trop tôt échoue, et Let's
   Encrypt limite les échecs) ou un site coupé ; il attend 3 minutes le HTTPS de chaque nom, sinon remet l'ancienne adresse.
 - **Pas de redirection** depuis l'ancienne adresse (choix de l'utilisateur) : favoris et liens des mails déjà envoyés
