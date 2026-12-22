@@ -9,8 +9,11 @@ namespace MonsutaPotaru.Services;
 public sealed record RefusedUploadRequest(string OwnerId, int? StoredSaveId, SaveIdentity Identity, string GameName, string FileName,
     bool AcceptOlder);
 
-/// <summary>Ligne enregistrée, et fichiers des envois en attente qu'elle remplace (à supprimer).</summary>
-public sealed record KeptUpload(RefusedUpload Row, IReadOnlyList<string> Replaced);
+/// <summary>
+/// Ligne enregistrée (null : trop d'envois attendent déjà, celui-ci n'est pas gardé), et fichiers des envois en attente qu'elle
+/// remplace (à supprimer).
+/// </summary>
+public sealed record KeptUpload(RefusedUpload? Row, IReadOnlyList<string> Replaced);
 
 /// <summary>Envoi refusé vu par l'administration.</summary>
 /// <param name="IsUpdate">Mise à jour d'une sauvegarde stockée (sinon : nouvel envoi).</param>
@@ -43,6 +46,12 @@ public sealed class RefusedUploadService(
     /// <summary>Envois déjà acceptés ou rejetés montrés sous la liste (les plus récents).</summary>
     public const int ShownDecided = 20;
 
+    /// <summary>
+    /// Envois en attente gardés par compte, au plus : c'est le joueur qui choisit la partie de chaque fichier, il pourrait
+    /// sinon en faire garder sans fin (disque, liste de l'administration).
+    /// </summary>
+    public const int MaxPendingPerAccount = 5;
+
     public const string AlreadyDecidedMessage = "Cet envoi a déjà été traité.";
 
     private static readonly JsonSerializerOptions Json = new();
@@ -57,13 +66,17 @@ public sealed class RefusedUploadService(
 
     /// <summary>
     /// Enregistre l'envoi refusé, dans la transaction de l'appelant s'il en a une : un seul envoi en attente par joueur et par
-    /// partie, le précédent est remplacé (son fichier est à supprimer : <see cref="KeptUpload.Replaced"/>).
+    /// partie, le précédent est remplacé (son fichier est à supprimer : <see cref="KeptUpload.Replaced"/>) ; au plus
+    /// <see cref="MaxPendingPerAccount"/> par joueur, le suivant n'est pas gardé.
     /// </summary>
     internal static async Task<KeptUpload> KeepAsync(ApplicationDbContext db, RefusedUploadRequest request, ScreeningReport report)
     {
         var previous = await db.RefusedUploads
             .Where(u => u.OwnerId == request.OwnerId && u.IdentityKey == request.Identity.Key && u.Status == RefusedUploadStatus.Pending)
             .ToListAsync();
+        if (previous.Count == 0
+            && await db.RefusedUploads.CountAsync(u => u.OwnerId == request.OwnerId && u.Status == RefusedUploadStatus.Pending) >= MaxPendingPerAccount)
+            return new(null, []);
         db.RefusedUploads.RemoveRange(previous);
         var row = new RefusedUpload
         {
@@ -88,18 +101,21 @@ public sealed class RefusedUploadService(
 
     /// <summary>
     /// Écrit le fichier gardé à part (après la transaction : aucune écriture de fichier pendant que la base est verrouillée),
-    /// supprime ceux des envois remplacés, et renvoie le refus à montrer au joueur.
+    /// supprime ceux des envois remplacés, et renvoie le refus à montrer au joueur. Rien n'est écrit pour un envoi qui n'est
+    /// pas gardé (<see cref="MaxPendingPerAccount"/>).
     /// </summary>
     internal static async Task<StoreResult> WriteFileAsync(IConfiguration config, IWebHostEnvironment env, KeptUpload kept, byte[] data,
         ScreeningReport report, ILogger logger)
     {
-        var dir = FolderOf(config, env, kept.Row.OwnerId);
-        await File.WriteAllBytesAsync(Path.Combine(dir, kept.Row.DiskName), data);
+        if (kept.Row is not { } row)
+            return new(StoreStatus.Suspicious, SaveScreening.NotKeptMessage(report.Issues, report.Caught));
+        var dir = FolderOf(config, env, row.OwnerId);
+        await File.WriteAllBytesAsync(Path.Combine(dir, row.DiskName), data);
         foreach (var replaced in kept.Replaced)
             File.Delete(Path.Combine(dir, replaced));
         if (logger.IsEnabled(LogLevel.Warning))
             logger.LogWarning("Utilisateur {User} : sauvegarde {File} refusée par le contrôle ({Count} indices), gardée pour l'administration.",
-                kept.Row.OwnerId, kept.Row.FileName, report.Issues.Count);
+                row.OwnerId, row.FileName, report.Issues.Count);
         return new(StoreStatus.Suspicious, SaveScreening.PlayerMessage(report.Issues, report.Caught));
     }
 

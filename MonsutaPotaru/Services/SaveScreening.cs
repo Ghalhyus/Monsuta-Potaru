@@ -155,8 +155,15 @@ public static class SaveScreening
     /// Lucario, Ultralaser ; …). L'administration va l'examiner. »
     /// </summary>
     public static string PlayerMessage(IReadOnlyList<ScreeningIssue> issues, int caught) =>
-        $"Ta sauvegarde a été refusée : {Describe(issues, caught, ListedPerReason)}. L'administration va l'examiner : si c'est une erreur, " +
-        "elle l'acceptera et ta sauvegarde entrera dans ton compte.";
+        $"{RefusalOf(issues, caught)} L'administration va l'examiner : si c'est une erreur, elle l'acceptera et ta sauvegarde entrera dans ton compte.";
+
+    /// <summary>Le même refus quand trop d'envois du joueur attendent déjà (<see cref="RefusedUploadService.MaxPendingPerAccount"/>).</summary>
+    public static string NotKeptMessage(IReadOnlyList<ScreeningIssue> issues, int caught) =>
+        $"{RefusalOf(issues, caught)} Tu as déjà {RefusedUploadService.MaxPendingPerAccount} envois refusés à examiner : celui-ci n'est pas gardé. " +
+        "Attends la décision de l'administration, puis renvoie-le.";
+
+    private static string RefusalOf(IReadOnlyList<ScreeningIssue> issues, int caught) =>
+        $"Ta sauvegarde a été refusée : {Describe(issues, caught, ListedPerReason)}.";
 
     /// <summary>Les motifs, un par catégorie, séparés par « ; » ; au plus <paramref name="listed"/> Pokémon cités chacun.</summary>
     public static string Describe(IReadOnlyList<ScreeningIssue> issues, int caught, int listed) =>

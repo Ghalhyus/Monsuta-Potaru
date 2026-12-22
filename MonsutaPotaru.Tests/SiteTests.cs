@@ -925,17 +925,48 @@ public sealed class SiteTests(SiteFactory site) : IClassFixture<SiteFactory>
     }
 
     [Fact]
-    public async Task SyncApi_LimitsCallsPerConsole()
+    public async Task SyncApi_LimitsCallsPerAccount_WhateverTheTokenLooksLike()
     {
         var console = site.CreateClient();
         var link = await console.PostAsJsonAsync("/api/sync/liaison", new { code = await PairingCodeAsync("Pierre", "pierre@exemple.fr"), nom = "3DS" });
         console.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await link.Content.ReadFromJsonAsync<SyncEndpointsLink>())!.jeton);
 
-        for (int i = 0; i < MonsutaPotaru.Api.SyncEndpoints.ApiCallsPerMinute; i++)
+        for (int i = 0; i < AccountLimiter.ConsoleCallsPerMinute; i++)
             Assert.Equal(HttpStatusCode.OK, (await console.GetAsync("/api/sync/compte")).StatusCode);
         var refused = await console.GetAsync("/api/sync/sauvegardes");
         Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
-        Assert.Contains("Trop de demandes de cette console", await refused.Content.ReadAsStringAsync());
+        Assert.Contains("Trop de demandes de tes consoles", await refused.Content.ReadAsStringAsync());
+
+        // Le même jeton écrit autrement, ou une autre console du compte : le même budget.
+        var token = console.DefaultRequestHeaders.Authorization!.Parameter;
+        string second;
+        using (var scope = site.Services.CreateScope())
+        {
+            var sync = scope.ServiceProvider.GetRequiredService<SyncService>();
+            second = (await sync.LinkAsync((await sync.CreatePairingCodeAsync(UserId("Pierre"))).Code, "2DS")).Token!;
+        }
+        foreach (var header in new[] { $"Bearer  {token}", $"Bearer \t{token}", $"bearer {token}", $"Bearer {second}" })
+        {
+            var client = site.CreateClient();
+            Assert.True(client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", header));
+            Assert.Equal(HttpStatusCode.TooManyRequests, (await client.GetAsync("/api/sync/compte")).StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task SyncApi_LimitsUnknownTokens_PerAddress()
+    {
+        await using var own = new SiteFactory(); // un site à part : les autres tests partagent la même adresse
+        var statuses = new List<HttpStatusCode>();
+        for (int i = 0; i < 21; i++)
+        {
+            var client = own.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", $"au-hasard-{i}"); // un jeton différent à chaque fois
+            statuses.Add((await client.GetAsync("/api/sync/compte")).StatusCode);
+        }
+
+        Assert.All(statuses.Take(20), s => Assert.Equal(HttpStatusCode.Unauthorized, s));
+        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[20]);
     }
 
     [Fact]

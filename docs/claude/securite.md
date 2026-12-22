@@ -47,8 +47,8 @@
   dans `CLAUDE-SECURITY-<date>/` à la racine (ignoré par Git grâce à son `.gitignore`). Coûteux (75 chercheurs, des heures
   avec les reprises) : un scan arrêté reprend par `/claude-security continue the scan`, dans la même session, sans
   changer de commit.
-- **Corrigées** (14 moyennes, une par test qui les reproduit) : fichiers NBT piégés (`minecraft.md`), 100 sauvegardes par
-  compte et 20 copies de sécurité par sauvegarde (`collection.md`, « Sauvegardes stockées »), 60 appels par minute et par jeton sur
+- **Corrigées** (14 moyennes, une par test qui les reproduit) : fichiers NBT piégés (`minecraft.md`), nombre de sauvegardes par
+  compte et nombre de copies de sécurité limité par sauvegarde (`collection.md`, « Sauvegardes stockées »), appels par minute limités sur
   l'API 3DS, copies écrites hors des transactions et second clic ignoré (`Bank.razor`, `Saves.razor`), blocage de
   connexion en SQL (`AccountService.CheckPasswordAsync`), combats : annulation pendant le lancement du simulateur,
   100 combats au plus, égalité au tour 300 (`combats.md`), colonnes bornées par le serveur (`Collection.razor`,
@@ -67,7 +67,10 @@
   `collection.md`), F6 (menu fermé ouvert par une adresse codée) et F23 (`ReturnUrl=https://site///hôte` : `comptes.md`),
   F19 (boîte qui n'existe pas) et F25 (œuf trouvé par son espèce : `collection.md`), F27 (fiche d'un Pokémon caché, au
   parc : `parc.md`), F2 (monde Minecraft au second PC caché : `minecraft.md`) et F12, avec F50, F51 et F56 (action envoyée
-  pendant la validation de « Transfert », Pokémon en double : `collection.md`). Les autres restent à traiter : les lire dans le rapport, sans les décrire ici (dépôt public).
+  pendant la validation de « Transfert », Pokémon en double : `collection.md`), F1 (envois refusés gardés sans limite), F3
+  avec F43 (copies de sécurité d'un compte) et F16 (analyse faite avant les refus rapides, envois sans limite :
+  `collection.md`), F10 (limite de l'API 3DS contournée) et F15 (consoles reliées sans limite : `synchronisation-3ds.md`).
+  Les autres restent à traiter : les lire dans le rapport, sans les décrire ici (dépôt public).
 - Piège des tests : les échecs de connexion s'écrivent en SQL, l'utilisateur chargé par `UserManager` dans le même
   contexte reste ancien ; un test les relit avec un nouveau contexte (`AccountServiceTests`).
 
@@ -91,6 +94,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   écouteur d'`app.js` s'en charge. Pas d'`<ImportMap />` (script écrit dans la page) : `parc.js` est chargé par son
   chemin, et charge Phaser par le sien (`wwwroot/lib/phaser`, servi par le site). Test
   `SecurityHeadersTests.Pages_HaveNoInlineScript`.
+- **Limites par compte** (`AccountLimiter`, `StoredSaveService`, `BankService`, `SyncService`) : toute action d'un joueur qui
+  écrit un fichier, garde une ligne ou fait calculer longtemps a un plafond, compté par compte reconnu et jamais d'après une
+  valeur qu'il choisit (partie, jeton tel que reçu, nouvelle console).
 - **Fichiers envoyés** : 8 Mo au plus depuis le navigateur (« Mes sauvegardes » : `StoredSaveService.ReadUploadAsync`), 4 Mo depuis la 3DS (`SyncEndpoints.MaxSaveBytes`).
 - **Ce que le navigateur envoie peut être trafiqué** (valeurs d'événements, arguments des méthodes appelées par
   JavaScript) : les services revérifient le compte, l'amitié (`TradeService.SavePairsAsync`) et la visibilité

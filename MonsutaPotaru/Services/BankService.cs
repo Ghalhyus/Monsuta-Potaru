@@ -696,24 +696,41 @@ public sealed class BankService(
 
     private static string BackupPathOf(IConfiguration config, IWebHostEnvironment env, string ownerId)
     {
-        var root = Path.Combine(env.ContentRootPath, config["Bank:BackupPath"] ?? "Data/backups"); // Combine ignore ContentRootPath si le chemin configuré est absolu
-        return Path.Combine(root, ownerId);
+        return Path.Combine(BackupRoot(config, env), ownerId);
     }
 
+    /// <summary>Dossier des copies de sécurité de tous les comptes (un sous-dossier par compte).</summary>
+    internal static string BackupRoot(IConfiguration config, IWebHostEnvironment env) =>
+        Path.Combine(env.ContentRootPath, config["Bank:BackupPath"] ?? "Data/backups"); // Combine ignore ContentRootPath si le chemin configuré est absolu
+
     /// <summary>Copies de sécurité gardées par sauvegarde (les plus anciennes sont supprimées).</summary>
-    public const int KeptBackups = 20;
+    public const int KeptBackups = 10;
+
+    /// <summary>
+    /// Place des copies de sécurité d'un compte, toutes sauvegardes réunies (les plus anciennes sont supprimées) : ajouter puis
+    /// supprimer sans cesse des sauvegardes laisserait sinon une copie de chacune.
+    /// </summary>
+    public const int MaxBackupMegabytes = 250;
 
     /// <summary>
     /// Écrit une copie de sécurité nommée « &lt;groupe&gt;_&lt;nom&gt; », puis ne garde que les <see cref="KeptBackups"/> plus
-    /// récentes du groupe : un joueur qui envoie sans cesse ne remplit pas le disque.
+    /// récentes du groupe, et <see cref="MaxBackupMegabytes"/> Mo pour tout le dossier (sans ses sous-dossiers : les envois
+    /// refusés ont leur propre limite) : un joueur qui envoie sans cesse ne remplit pas le disque.
     /// </summary>
     internal static async Task WriteBackupAsync(string dir, string group, string name, byte[] data)
     {
         await File.WriteAllBytesAsync(Path.Combine(dir, $"{group}_{name}"), data);
-        var older = new DirectoryInfo(dir).GetFiles($"{group}_*")
-            .OrderByDescending(f => f.LastWriteTimeUtc).ThenByDescending(f => f.Name, StringComparer.Ordinal)
-            .Skip(KeptBackups);
-        foreach (var file in older)
-            file.Delete();
+        var files = new DirectoryInfo(dir).GetFiles()
+            .OrderByDescending(f => f.LastWriteTimeUtc).ThenByDescending(f => f.Name, StringComparer.Ordinal).ToList();
+        var ofGroup = 0;
+        var size = 0L;
+        foreach (var file in files)
+        {
+            if ((file.Name.StartsWith($"{group}_", StringComparison.Ordinal) && ++ofGroup > KeptBackups)
+                || size + file.Length > MaxBackupMegabytes * 1024L * 1024)
+                file.Delete();
+            else
+                size += file.Length;
+        }
     }
 }

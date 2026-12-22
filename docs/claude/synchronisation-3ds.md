@@ -13,12 +13,20 @@ Les routes de l'API et le format des réponses sont en fin de fiche (« Synchron
 - `CleanFileName` borne aussi le nom à 150 octets UTF-8 (`MaxFileNameBytes`) : 100 « € » faisaient échouer la copie de
   sécurité (limite de 255 octets de Linux). `StoredSaveService.AddAsync` / `UpdateAsync` nettoient de même le nom donné
   par le navigateur.
+- **3 consoles par compte** (`SyncService.MaxDevicesPerAccount`, 2026-12-22), comptées dans la transaction de la liaison ; le
+  code refusé pour cela reste valable. Bouton « Relier une 3DS » caché au maximum. Un compte qui en avait plus les garde.
+- **Appels** (`AccountLimiter`, `SyncEndpoints.LimitCallsAsync`) : 60 par minute et par **compte** reconnu, 2 traités à la
+  fois ; jeton absent ou inconnu : 20 par minute et par adresse IP. Jamais d'après le texte de l'en-tête : « Bearer  jeton »
+  (deux espaces) est le même jeton. Le filtre reconnaît la console une fois ; les appels la lisent par `CallerOf`. Un nouvel
+  appel ajouté au groupe est limité d'office. Dernière connexion écrite une fois par minute au plus.
+- `ListForDeviceAsync` lit les fichiers un par un (50 sauvegardes de plusieurs Mo ne tiennent pas en mémoire).
 - Changer de mot de passe ou d'adresse délie toutes les consoles du compte (`docs/claude/comptes.md`).
 - Tests : `SyncServiceTests` (`RecordingLogger` de `TestDatabase.cs` pour lire les journaux).
 
 ## Tests
 
-`SyncServiceTests` (service), `SiteTests.SyncApi_…` (API par `SiteFactory`), `AccountPagesTests.Sync3ds_…` (page).
+`SyncServiceTests` (service), `SiteTests.SyncApi_…` (API par `SiteFactory`), `AccountPagesTests.Sync3ds_…` et
+`Sync3dsPageTests` (page).
 
 - **Pièges de l'aide `Save`** : les Pokémon des boîtes ont un PID tiré du nom du dresseur (`CreatePk5(espèce, niveau,
   ot, index)`). Avec le même PID dans deux parties du même compte, la seconde est refusée par l'anti-copie (« déjà
@@ -62,9 +70,9 @@ API (JSON, messages en français prêts à afficher ; `MonsutaPotaru/Api/SyncEnd
 
 | Requête | Réponse |
 |---|---|
-| `POST /api/sync/liaison` `{"code", "nom"}` | `{"jeton", "compte", "message"}` ; 400 si le code est faux ou expiré, 429 au-delà de 10 essais par minute depuis la même adresse IP (celle transmise par Caddy) |
-| `GET /api/sync/compte` | 429 sur toutes les requêtes ci-dessous au-delà de 60 par minute pour un même jeton (`SyncEndpoints.ApiCallsPerMinute`). `{"compte", "console"}` : vérifie le jeton (`compte` : le pseudo, ou l'adresse d'un compte qui ne l'a pas encore choisi) |
-| `POST /api/sync/sauvegardes?fichier=nom.sav&cle=...`, corps = fichier brut (4 Mo au plus) | `{"statut", "raison", "message"}` ; `statut` : `ajoutee`, `mise-a-jour`, `inchangee` ou `refusee` (`raison` : `StoreStatus` ; `Suspicious` : hackrom ou Pokémon modifiés, envoi gardé pour l'administration, voir `collection.md`) |
+| `POST /api/sync/liaison` `{"code", "nom"}` | `{"jeton", "compte", "message"}` ; 400 si le code est faux ou expiré, ou si le compte a déjà 3 consoles, 429 au-delà de 10 essais par minute depuis la même adresse IP (celle transmise par Caddy) |
+| `GET /api/sync/compte` | 429 sur toutes les requêtes ci-dessous au-delà de 60 par minute pour un même compte, ou de 20 par adresse IP avec un jeton inconnu (`AccountLimiter`). `{"compte", "console"}` : vérifie le jeton (`compte` : le pseudo, ou l'adresse d'un compte qui ne l'a pas encore choisi) |
+| `POST /api/sync/sauvegardes?fichier=nom.sav&cle=...`, corps = fichier brut (4 Mo au plus) | `{"statut", "raison", "message"}` ; `statut` : `ajoutee`, `mise-a-jour`, `inchangee` ou `refusee` (`raison` : `StoreStatus` ; `Suspicious` : hackrom ou Pokémon modifiés, envoi gardé pour l'administration, voir `collection.md` ; `TooManyUploads` : trop d'envois du compte) |
 | `GET /api/sync/sauvegardes` | `{"sauvegardes": [{"id", "jeu", "dresseur", "idDresseur", "fichier", "empreinte", "tempsDeJeu", "modifieeSurSite", "console", "famille", "cles"}]}` ; `console` : `3ds`, `ds`, `gba`, `gb` ou `autre` ; `famille` en DS : `DP`, `Pt`, `HGSS`, `B`, `W`, `BW`, `B2`, `W2`, `B2W2` ; en Game Boy : `RB` (Rouge, Bleu, Vert), `YW` (Jaune), `GS` (Or, Argent), `C` (Cristal), suivis de `-JP` ou `-KO` (versions japonaise et coréenne, de disposition différente) (`SyncService.DescribeForConsole`) |
 | `POST /api/sync/sauvegardes/{id}/comparer`, corps = sauvegarde de la console | `{"verdict", "raison", "modifieeSurSite", "message"}` ; `verdict` : `recuperable`, `a-jour` ou `refusee` ; `raison` d'un refus : `autre-partie` (la console cherche alors une autre place), `plus-avancee`, `illisible`, `absente` |
 | `GET /api/sync/sauvegardes/{id}?cle=...` | Fichier brut de la version du site (404 si elle n'existe plus) |

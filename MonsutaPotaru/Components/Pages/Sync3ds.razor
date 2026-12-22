@@ -23,7 +23,7 @@
         <p>La 3DS te dit alors pourquoi.</p>
     </Help>
     <Actions>
-        @if (pairing is null)
+        @if (pairing is null && !TooManyDevices)
         {
             <button class="btn btn-primary" @onclick="StartPairing" disabled="@busy">Relier une 3DS</button>
         }
@@ -46,6 +46,11 @@
         <div class="small">Valable jusqu'à @shownCode.ExpiresAt.ToLocalTime().ToString("HH:mm"), une seule fois. Cette page se met à jour dès que la 3DS est reliée.</div>
         <button class="btn btn-sm btn-outline-secondary mt-2" @onclick="CancelPairing" disabled="@busy">Annuler</button>
     </div>
+}
+
+@if (TooManyDevices && pairing is null)
+{
+    <p class="text-muted">Tu as relié @SyncService.MaxDevicesPerAccount consoles, le maximum : retires-en une pour en relier une autre.</p>
 }
 
 @if (devices.Count == 0)
@@ -96,6 +101,8 @@ else
     private SyncPairingInfo? pairing; // code de liaison affiché, en attente de la 3DS
     private CancellationTokenSource? pairingWatch; // relecture de la liste tant que le code est affiché
     private int? confirmUnlinkId;
+
+    private bool TooManyDevices => devices.Count >= SyncService.MaxDevicesPerAccount;
 
     protected override async Task OnInitializedAsync()
     {

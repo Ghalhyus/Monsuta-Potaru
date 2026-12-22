@@ -79,7 +79,8 @@ public sealed class SiteRulesTests : PageTestContext
             cut.Find(".privacy-refused").TextContent);
         Assert.Equal(2, cut.FindAll("a[href='mailto:site@exemple.fr']").Count); // responsable, droits
         var text = cut.Text();
-        Assert.Contains($"les {BankService.KeptBackups} dernières de chacune", text);
+        Assert.Contains("les 10 dernières de chacune, 250 Mo au plus par compte.", text);
+        Assert.Contains("Celles d'une sauvegarde que tu supprimes : 30 jours.", text);
         Assert.Contains("OVHcloud", text);
         Assert.Contains("contrat", text); // les deux bases légales, que le RGPD oblige à nommer
         Assert.Contains("intérêt légitime", text);

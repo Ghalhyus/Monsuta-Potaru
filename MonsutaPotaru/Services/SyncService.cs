@@ -83,6 +83,18 @@ public sealed class SyncService(
     /// </summary>
     public const int MaxLocationsPerDevice = 300;
 
+    /// <summary>
+    /// Consoles reliées au plus par compte : chacune a ses emplacements notés et son jeton. Un compte qui en a déjà plus les
+    /// garde.
+    /// </summary>
+    public const int MaxDevicesPerAccount = 3;
+
+    public static readonly string TooManyDevicesMessage =
+        $"Ton compte a déjà {MaxDevicesPerAccount} consoles reliées, le maximum : retires-en une dans « Synchronisation 3DS » sur le site.";
+
+    /// <summary>Précision de la dernière connexion d'une console : une écriture en base par minute au plus, pas à chaque appel.</summary>
+    private static readonly TimeSpan LastUsePrecision = TimeSpan.FromMinutes(1);
+
     public const string UnknownTokenMessage =
         "Cette 3DS n'est plus reliée à ton compte : relie-la de nouveau depuis « Synchronisation 3DS » (menu « Sauvegardes ») sur le site.";
 
@@ -151,6 +163,9 @@ public sealed class SyncService(
             await tx.CommitAsync();
             return new(false, "Ce code a expiré : demandes-en un nouveau dans « Synchronisation 3DS » sur le site.");
         }
+        // Compté dans la transaction (une seule écriture à la fois) ; rien n'est enregistré, le code servira une fois la place libérée.
+        if (await db.SyncDevices.CountAsync(d => d.OwnerId == pairing.OwnerId) >= MaxDevicesPerAccount)
+            return new(false, TooManyDevicesMessage);
 
         var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var device = new SyncDevice
@@ -181,7 +196,8 @@ public sealed class SyncService(
         if (device is null)
             return null;
         var now = DateTime.UtcNow;
-        await db.SyncDevices.Where(d => d.Id == device.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.LastUsedAt, now));
+        if (device.LastUsedAt is not { } last || now - last >= LastUsePrecision)
+            await db.SyncDevices.Where(d => d.Id == device.Id).ExecuteUpdateAsync(s => s.SetProperty(d => d.LastUsedAt, now));
         return new SyncCaller(device.Id, device.OwnerId, device.Name);
     }
 
@@ -279,19 +295,17 @@ public sealed class SyncService(
     {
         var infos = await storedSaves.ListAsync(caller.OwnerId);
         await using var db = await dbFactory.CreateDbContextAsync();
-        // Pas les mondes Minecraft : ils n'ont rien à faire sur une console (absents de « files », sautés plus bas).
-        var files = await db.StoredSaves.AsNoTracking()
-            .Where(s => s.OwnerId == caller.OwnerId && !s.IdentityKey.StartsWith(CobblemonSave.IdentityPrefix))
-            .Select(s => new { s.Id, s.Data }).ToDictionaryAsync(s => s.Id, s => s.Data);
         var keys = (await db.SyncSaveLocations.AsNoTracking().Where(l => l.DeviceId == caller.DeviceId)
                 .Select(l => new { l.StoredSaveId, l.Key }).ToListAsync())
             .ToLookup(l => l.StoredSaveId, l => l.Key);
 
         var entries = new List<SyncSaveEntry>(infos.Count);
-        foreach (var info in infos)
+        foreach (var info in infos.Where(i => !i.IsMinecraft)) // un monde n'a rien à faire sur une console
         {
-            if (!files.TryGetValue(info.Id, out var data))
-                continue; // supprimée entre les deux lectures, ou monde Minecraft
+            // Un fichier à la fois en mémoire : un compte peut en avoir cinquante, de plusieurs Mo.
+            var data = await db.StoredSaves.Where(s => s.Id == info.Id && s.OwnerId == caller.OwnerId).Select(s => s.Data).FirstOrDefaultAsync();
+            if (data is null)
+                continue; // supprimée entre les deux lectures
             var (console, family) = StoredSaveService.TryRead(data, info.FileName, out var sav) ? DescribeForConsole(sav) : ("autre", "");
             entries.Add(new SyncSaveEntry(info.Id, info.GameName, info.TrainerName, info.TrainerId, info.FileName,
                 SaveModification.Hash(data), info.PlayTimeSeconds, info.ModifiedOnServer, console, family,

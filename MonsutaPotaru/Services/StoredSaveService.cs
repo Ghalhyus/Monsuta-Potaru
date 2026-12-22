@@ -31,9 +31,9 @@ public sealed record StoredSaveInfo(
 
 /// <summary>
 /// Issue d'un envoi. <see cref="Suspicious"/> : hackrom ou Pokémon modifiés (<see cref="SaveScreening"/>), l'envoi est gardé
-/// de côté pour l'administration (<see cref="RefusedUploadService"/>).
+/// de côté pour l'administration (<see cref="RefusedUploadService"/>). <see cref="TooManyUploads"/> : voir <see cref="AccountLimiter"/>.
 /// </summary>
-public enum StoreStatus { Ok, Invalid, AlreadyStored, NotFound, WrongTrainer, OlderPlayTime, ModifiedOnServer, Conflict, CollectionFull, Duplicate, SaveLimit, Suspicious }
+public enum StoreStatus { Ok, Invalid, AlreadyStored, NotFound, WrongTrainer, OlderPlayTime, ModifiedOnServer, Conflict, CollectionFull, Duplicate, SaveLimit, Suspicious, TooManyUploads }
 
 /// <param name="OldPlayTime">Pour <see cref="StoreStatus.OlderPlayTime"/> : temps de jeu de la version stockée (secondes).</param>
 /// <param name="NewPlayTime">Pour <see cref="StoreStatus.OlderPlayTime"/> : temps de jeu du fichier envoyé (secondes).</param>
@@ -67,6 +67,7 @@ public sealed class StoredSaveService(
     PokemonInfo info,
     IConfiguration config,
     IWebHostEnvironment env,
+    AccountLimiter limiter,
     ILogger<StoredSaveService> logger)
 {
     /// <summary>
@@ -93,7 +94,7 @@ public sealed class StoredSaveService(
     /// Sauvegardes et mondes stockés par compte, au plus : la taille de la collection ne compte que les Pokémon, une partie
     /// vide passerait toujours (chacune garde son fichier en base, jusqu'à 8 Mo).
     /// </summary>
-    public const int MaxSavesPerAccount = 100;
+    public const int MaxSavesPerAccount = 50;
 
     public static readonly string SaveLimitMessage =
         $"Tu as déjà {MaxSavesPerAccount} sauvegardes stockées, le maximum : supprimes-en une avant d'en ajouter une autre.";
@@ -138,8 +139,21 @@ public sealed class StoredSaveService(
             ? $"Cette sauvegarde est déjà stockée dans ta collection (« {holder.FileName} »). {ownAdvice}"
             : OtherAccountMessage; // jamais le nom ni l'adresse de l'autre compte
 
+    /// <summary>Ajout d'une sauvegarde envoyée par le joueur (site ou console).</summary>
     public Task<StoreResult> AddAsync(string ownerId, string fileName, byte[] data) =>
-        AddAsync(ownerId, fileName, data, acceptedByAdmin: false);
+        InTurnAsync(ownerId, () => AddAsync(ownerId, fileName, data, acceptedByAdmin: false));
+
+    /// <summary>
+    /// Envoi d'un joueur : compté (<see cref="AccountLimiter.SaveUploadsPerHour"/>), et un seul à la fois par compte. Lire et
+    /// analyser un fichier occupe un processeur (quelques dixièmes de seconde pour un millier de Pokémon).
+    /// </summary>
+    private async Task<StoreResult> InTurnAsync(string ownerId, Func<Task<StoreResult>> upload)
+    {
+        if (!limiter.TrySaveUpload(ownerId))
+            return new(StoreStatus.TooManyUploads, AccountLimiter.TooManySaveUploadsMessage);
+        using var turn = await limiter.SaveUploadTurnAsync(ownerId);
+        return turn.IsAcquired ? await upload() : new(StoreStatus.TooManyUploads, AccountLimiter.SaveUploadsInProgressMessage);
+    }
 
     /// <summary>
     /// Ajout d'une sauvegarde ; <paramref name="acceptedByAdmin"/> : envoi refusé par le contrôle puis accepté par
@@ -156,29 +170,24 @@ public sealed class StoredSaveService(
             return Invalid();
         var identity = SaveIdentity.Of(sav);
         var pokemon = ReadAllPokemon(sav).ToList();
-        // Analysé avant la transaction (un millier de Pokémon : quelques dixièmes de seconde), le refus ne vient qu'après les autres.
-        var screening = acceptedByAdmin || !ScreeningOn ? ScreeningReport.Clean : await ScreenAsync(sav, pokemon, previousSaveId: null);
+        // Analysé avant la transaction (un millier de Pokémon : quelques dixièmes de seconde), et seulement si rien d'autre ne refuse
+        // l'envoi. Les autres refus sont revus dans la transaction : la base a pu changer pendant l'analyse.
+        var screening = ScreeningReport.Clean;
+        if (!acceptedByAdmin && ScreeningOn)
+        {
+            await using (var before = await dbFactory.CreateDbContextAsync())
+            {
+                if (await AddRefusalAsync(before, ownerId, identity, pokemon, data) is { } early)
+                    return early;
+            }
+            screening = await ScreenAsync(sav, pokemon, previousSaveId: null);
+        }
 
         await using var db = await dbFactory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
-
-        var holder = await db.StoredSaves.Where(s => s.IdentityKey == identity.Key)
-            .Select(s => new SaveHolder(s.OwnerId, s.FileName)).FirstOrDefaultAsync();
-        if (holder is not null)
-            return new(StoreStatus.AlreadyStored, AlreadyStoredMessage(holder, ownerId, "Utilise « Mettre à jour » pour la remplacer."));
-        if (await SaveLimitRefusalAsync(db, ownerId) is { } limit)
-            return limit;
-
-        // Partie déjà modifiée par le serveur, puis supprimée : on ne peut la renvoyer que dans la version rendue ou plus avancée.
+        if (await AddRefusalAsync(db, ownerId, identity, pokemon, data) is { } refusal)
+            return refusal;
         var modification = await db.SaveModifications.FindAsync(identity.Key);
-        if (CheckServerModification(modification, identity.PlayTimeSeconds, m => IsServerVersion(m, data, current: null)) is { } refused)
-            return refused;
-
-        if (await DuplicateRefusalAsync(db, ownerId, pokemon, exceptSaveId: null) is { } duplicate)
-            return duplicate;
-        var usage = await CollectionCapacity.GetUsageAsync(db, ownerId);
-        if (CollectionCapacity.Exceeds(usage, usage.Used + pokemon.Count))
-            return new(StoreStatus.CollectionFull, CollectionCapacity.SaveFullMessage(usage, pokemon.Count));
         if (screening.Refused)
         {
             var kept = await RefusedUploadService.KeepAsync(db, new(ownerId, null, identity, info.GameName(sav, fileName), fileName, false), screening);
@@ -208,6 +217,42 @@ public sealed class StoredSaveService(
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Utilisateur {User} : sauvegarde stockée {File} ({Count} Pokémon).", ownerId, fileName, save.PokemonCount);
         return new(StoreStatus.Ok, $"Sauvegarde « {fileName} » stockée : {save.PokemonCount} Pokémon ajoutés à ta collection.");
+    }
+
+    /// <summary>
+    /// Refus d'une nouvelle sauvegarde, sauf celui du contrôle (<see cref="SaveScreening"/>) : partie déjà stockée, trop de
+    /// sauvegardes, version modifiée par le serveur, Pokémon en double, collection pleine. Null si aucun.
+    /// </summary>
+    private async Task<StoreResult?> AddRefusalAsync(ApplicationDbContext db, string ownerId, SaveIdentity identity,
+        List<(PKM Pokemon, string Location)> pokemon, byte[] data)
+    {
+        var holder = await db.StoredSaves.Where(s => s.IdentityKey == identity.Key)
+            .Select(s => new SaveHolder(s.OwnerId, s.FileName)).FirstOrDefaultAsync();
+        if (holder is not null)
+            return new(StoreStatus.AlreadyStored, AlreadyStoredMessage(holder, ownerId, "Utilise « Mettre à jour » pour la remplacer."));
+        if (await SaveLimitRefusalAsync(db, ownerId) is { } limit)
+            return limit;
+
+        // Partie déjà modifiée par le serveur, puis supprimée : on ne peut la renvoyer que dans la version rendue ou plus avancée.
+        var modification = await db.SaveModifications.FindAsync(identity.Key);
+        if (CheckServerModification(modification, identity.PlayTimeSeconds, m => IsServerVersion(m, data, current: null)) is { } refused)
+            return refused;
+
+        return await DuplicateRefusalAsync(db, ownerId, pokemon, exceptSaveId: null)
+            ?? await CapacityRefusalAsync(db, ownerId, pokemon.Count, previousCount: 0);
+    }
+
+    /// <summary>
+    /// Refus d'une sauvegarde ou d'un monde de <paramref name="count"/> Pokémon qui ne tient pas dans la collection ;
+    /// <paramref name="previousCount"/> : ceux de la version stockée qu'il remplace (seule la différence compte, une version avec
+    /// moins de Pokémon passe toujours). Null si aucun.
+    /// </summary>
+    private static async Task<StoreResult?> CapacityRefusalAsync(ApplicationDbContext db, string ownerId, int count, int previousCount)
+    {
+        var usage = await CollectionCapacity.GetUsageAsync(db, ownerId);
+        return CollectionCapacity.Exceeds(usage, usage.Used - previousCount + count)
+            ? new(StoreStatus.CollectionFull, CollectionCapacity.SaveFullMessage(usage, count, previousCount))
+            : null;
     }
 
     /// <summary>
@@ -257,7 +302,7 @@ public sealed class StoredSaveService(
     /// plus avancé que la version modifiée, sans exception (voir <see cref="CheckServerModification"/>).
     /// </summary>
     public Task<StoreResult> UpdateAsync(string ownerId, int saveId, string fileName, byte[] data, bool acceptOlder = false) =>
-        UpdateAsync(ownerId, saveId, fileName, data, acceptOlder, acceptedByAdmin: false);
+        InTurnAsync(ownerId, () => UpdateAsync(ownerId, saveId, fileName, data, acceptOlder, acceptedByAdmin: false));
 
     /// <summary>
     /// Mise à jour ; contrôlée (<see cref="SaveScreening"/>) sauf pour une sauvegarde dispensée (<see cref="StoredSave.ScreeningExempt"/>)
@@ -277,17 +322,15 @@ public sealed class StoredSaveService(
         var save = await db.StoredSaves.FirstOrDefaultAsync(s => s.Id == saveId && s.OwnerId == ownerId);
         if (save is null)
             return new(StoreStatus.NotFound, SaveGoneMessage);
-        if (IsWorld(save))
-            return new(StoreStatus.WrongTrainer, "Ce fichier n'est pas ce monde Minecraft : choisis le dossier du monde.");
-        if (identity.Key != save.IdentityKey)
-            return new(StoreStatus.WrongTrainer,
-                $"Ce fichier n'est pas la même partie : dresseur {identity.TrainerName} ({identity.TrainerId}) au lieu de {save.TrainerName} ({save.TrainerId}).");
+        if (OtherGameRefusal(save, identity) is { } otherGame)
+            return otherGame;
         // Sans les Pokémon de sa version précédente, qu'elle remplace.
         var pokemon = ReadAllPokemon(sav).ToList();
-        if (await DuplicateRefusalAsync(db, ownerId, pokemon, exceptSaveId: save.Id) is { } duplicate)
-            return duplicate;
         var modification = await db.SaveModifications.FindAsync(save.IdentityKey);
-        if (VersionRefusal(modification, save, identity, data, acceptOlder) is { } refusal)
+        var refusal = await DuplicateRefusalAsync(db, ownerId, pokemon, exceptSaveId: save.Id)
+            ?? VersionRefusal(modification, save, identity, data, acceptOlder)
+            ?? await CapacityRefusalAsync(db, ownerId, pokemon.Count, save.PokemonCount);
+        if (refusal is not null)
             return refusal;
         if (!acceptedByAdmin && !save.ScreeningExempt && ScreeningOn && await ScreenAsync(sav, pokemon, save.Id) is { Refused: true } screening)
         {
@@ -299,10 +342,9 @@ public sealed class StoredSaveService(
         await WriteBackupAsync(ownerId, save, "remplacee");
         await using var tx = await db.Database.BeginTransactionAsync();
 
-        // Seule la différence avec la version stockée compte ; une version avec moins de Pokémon passe toujours.
-        var usage = await CollectionCapacity.GetUsageAsync(db, ownerId);
-        if (CollectionCapacity.Exceeds(usage, usage.Used - save.PokemonCount + pokemon.Count))
-            return new(StoreStatus.CollectionFull, CollectionCapacity.SaveFullMessage(usage, pokemon.Count, save.PokemonCount));
+        // Revue dans la transaction : un autre onglet a pu remplir la collection entre-temps.
+        if (await CapacityRefusalAsync(db, ownerId, pokemon.Count, save.PokemonCount) is { } full)
+            return full;
 
         var parkStays = await ParkStays.OfSaveAsync(db, save.Id);
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
@@ -326,6 +368,17 @@ public sealed class StoredSaveService(
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Utilisateur {User} : sauvegarde {Id} mise à jour ({Count} Pokémon).", ownerId, save.Id, save.PokemonCount);
         return new(StoreStatus.Ok, $"Sauvegarde mise à jour : {save.PokemonCount} Pokémon.");
+    }
+
+    /// <summary>Refus d'un fichier qui n'est pas la partie de cette sauvegarde (ou qui remplacerait un monde Minecraft). Null si c'est elle.</summary>
+    private static StoreResult? OtherGameRefusal(StoredSave save, SaveIdentity identity)
+    {
+        if (IsWorld(save))
+            return new(StoreStatus.WrongTrainer, "Ce fichier n'est pas ce monde Minecraft : choisis le dossier du monde.");
+        return identity.Key == save.IdentityKey
+            ? null
+            : new(StoreStatus.WrongTrainer,
+                $"Ce fichier n'est pas la même partie : dresseur {identity.TrainerName} ({identity.TrainerId}) au lieu de {save.TrainerName} ({save.TrainerId}).");
     }
 
     /// <summary>
@@ -562,7 +615,7 @@ public sealed class StoredSaveService(
         if (logger.IsEnabled(LogLevel.Warning))
             logger.LogWarning("Administrateur {Admin} : sauvegarde {Id} libérée (retirée du compte {Owner}).", callerId, save.Id, save.OwnerId);
         var who = AccountService.HasPseudo(owner) ? $"du compte {owner}" : "de son compte";
-        return new(true, $"Sauvegarde « {save.FileName} » retirée {who} ({save.PokemonCount} Pokémon), une copie de sécurité est gardée : " +
+        return new(true, $"Sauvegarde « {save.FileName} » retirée {who} ({save.PokemonCount} Pokémon), une copie de sécurité est gardée {DeletedBackupsKeptDays} jours : " +
             "cette partie peut maintenant être stockée par un autre compte.");
     }
 
@@ -900,9 +953,8 @@ public sealed class StoredSaveService(
         var modification = await db.SaveModifications.FindAsync(key);
         if (CheckServerModification(modification, playTime, m => m.DataHash == WorldHash(world)) is { } refused)
             return refused;
-        var usage = await CollectionCapacity.GetUsageAsync(db, ownerId);
-        if (CollectionCapacity.Exceeds(usage, usage.Used + pokemon.Count))
-            return new(StoreStatus.CollectionFull, CollectionCapacity.SaveFullMessage(usage, pokemon.Count));
+        if (await CapacityRefusalAsync(db, ownerId, pokemon.Count, previousCount: 0) is { } full)
+            return full;
 
         var now = DateTime.UtcNow;
         var save = new StoredSave { OwnerId = ownerId, IdentityKey = key, UploadedAt = now };
@@ -954,9 +1006,8 @@ public sealed class StoredSaveService(
 
         await WriteBackupAsync(ownerId, save, "remplacee"); // avant la transaction, comme pour un jeu
         await using var tx = await db.Database.BeginTransactionAsync();
-        var usage = await CollectionCapacity.GetUsageAsync(db, ownerId);
-        if (CollectionCapacity.Exceeds(usage, usage.Used - save.PokemonCount + pokemon.Count))
-            return new(StoreStatus.CollectionFull, CollectionCapacity.SaveFullMessage(usage, pokemon.Count, save.PokemonCount));
+        if (await CapacityRefusalAsync(db, ownerId, pokemon.Count, save.PokemonCount) is { } full)
+            return full;
 
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
         var now = DateTime.UtcNow;
@@ -1047,5 +1098,62 @@ public sealed class StoredSaveService(
         var name = Path.GetFileNameWithoutExtension(save.FileName);
         var ext = Path.GetExtension(save.FileName);
         await BankService.WriteBackupAsync(dir, $"s{save.Id}", $"{stamp}_{name}_stockee-{suffix}{ext}", save.Data);
+    }
+
+    /// <summary>Jours où les copies de sécurité d'une sauvegarde supprimée sont gardées (de quoi réparer une erreur).</summary>
+    public const int DeletedBackupsKeptDays = 30;
+
+    /// <summary>
+    /// Efface les copies de sécurité (fichiers « s&lt;id&gt;_… ») des sauvegardes supprimées depuis plus de
+    /// <see cref="DeletedBackupsKeptDays"/> jours, toutes ensemble : la suppression a écrit la plus récente. Rend le nombre de
+    /// fichiers effacés. Appelée une fois par jour (<see cref="BackupCleanup"/>).
+    /// </summary>
+    public async Task<int> ForgetDeletedBackupsAsync()
+    {
+        var root = new DirectoryInfo(BankService.BackupRoot(config, env));
+        if (!root.Exists)
+            return 0;
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var stored = (await db.StoredSaves.Select(s => s.Id).ToListAsync()).ToHashSet();
+        var limit = DateTime.UtcNow.AddDays(-DeletedBackupsKeptDays);
+        var forgotten = root.EnumerateDirectories()
+            .SelectMany(dir => dir.EnumerateFiles("s*_*").GroupBy(f => BackupOwner(f.Name)))
+            .Where(copies => copies.Key is { } id && !stored.Contains(id) && copies.Max(f => f.LastWriteTimeUtc) < limit)
+            .SelectMany(copies => copies).ToList();
+        foreach (var file in forgotten)
+            file.Delete();
+        return forgotten.Count;
+    }
+
+    /// <summary>Sauvegarde d'une copie de sécurité, d'après son nom (« s12_… » : 12) ; null si ce n'en est pas une.</summary>
+    internal static int? BackupOwner(string fileName) =>
+        fileName.StartsWith('s') && int.TryParse(fileName[1..].Split('_')[0], System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : null;
+}
+
+/// <summary>
+/// Une fois par jour (et au démarrage) : efface les copies de sécurité des sauvegardes supprimées depuis plus de
+/// <see cref="StoredSaveService.DeletedBackupsKeptDays"/> jours (<see cref="StoredSaveService.ForgetDeletedBackupsAsync"/>).
+/// </summary>
+public sealed class BackupCleanup(IServiceScopeFactory scopes, ILogger<BackupCleanup> logger) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromDays(1));
+        do
+        {
+            try
+            {
+                await using var scope = scopes.CreateAsyncScope();
+                var forgotten = await scope.ServiceProvider.GetRequiredService<StoredSaveService>().ForgetDeletedBackupsAsync();
+                if (forgotten > 0 && logger.IsEnabled(LogLevel.Information))
+                    logger.LogInformation("Copies de sécurité : {Count} fichier(s) de sauvegardes supprimées effacé(s).", forgotten);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                logger.LogError(e, "Copies de sécurité : échec de l'effacement de celles des sauvegardes supprimées.");
+            }
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 }

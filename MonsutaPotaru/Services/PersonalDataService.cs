@@ -101,7 +101,8 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
                       + "Les dates sont à l'heure de Paris.",
         ["Copies de sécurité"] = "Le serveur garde aussi jusqu'à " + BankService.KeptBackups + " anciennes versions de chaque sauvegarde "
                                  + "(avant et après chaque changement fait par le site). Elles ne sont pas dans cet export ; leur nombre est indiqué "
-                                 + "pour chaque sauvegarde. Elles sont effacées avec ton compte.",
+                                 + "pour chaque sauvegarde. Celles d'une sauvegarde supprimée sont effacées au bout de "
+                                 + StoredSaveService.DeletedBackupsKeptDays + " jours, et toutes avec ton compte.",
     };
 
     private sealed record AccountData(
@@ -281,12 +282,11 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
     /// <summary>Copies de sécurité par sauvegarde (fichiers « s&lt;id&gt;_… » du dossier du compte, voir BankService.WriteBackupAsync).</summary>
     private Dictionary<int, int> BackupCounts(string userId)
     {
-        var dir = Path.Combine(env.ContentRootPath, config["Bank:BackupPath"] ?? "Data/backups", userId);
+        var dir = Path.Combine(BankService.BackupRoot(config, env), userId);
         if (!Directory.Exists(dir))
             return [];
         return Directory.EnumerateFiles(dir, "s*_*")
-            .Select(f => Path.GetFileName(f)[1..].Split('_')[0])
-            .Select(id => int.TryParse(id, CultureInfo.InvariantCulture, out var n) ? n : 0)
+            .Select(f => StoredSaveService.BackupOwner(Path.GetFileName(f)) ?? 0)
             .GroupBy(n => n).ToDictionary(g => g.Key, g => g.Count());
     }
 

@@ -71,6 +71,22 @@ public sealed class TestDatabase : IDisposable
     /// <summary>Rallume le contrôle des envois (<see cref="SaveScreening"/>), coupé par défaut dans les tests.</summary>
     public void ScreenUploads() => Config[StoredSaveService.ScreenUploadsSetting] = "true";
 
+    /// <summary>La même base ; note le texte des lectures (SELECT) envoyées, pour vérifier ce qu'un service lit ou ne lit pas.</summary>
+    public IDbContextFactory<ApplicationDbContext> Recording(List<string> reads) => FactoryWith(new ReadRecorder(reads));
+
+    private sealed class ReadRecorder(List<string> reads) : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(System.Data.Common.DbCommand command,
+            CommandEventData eventData, InterceptionResult<System.Data.Common.DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            reads.Add(command.CommandText);
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    /// <summary>Limites d'envois des services de cette base (les compteurs partent de zéro à chaque test).</summary>
+    public AccountLimiter Limiter { get; } = new();
+
     public BankService Bank() =>
         new(Factory, new PokemonInfo(), NullLogger<BankService>.Instance, StoredSaves());
 
@@ -103,8 +119,8 @@ public sealed class TestDatabase : IDisposable
 
     public StorageGroupService Groups() => new(Factory, NullLogger<StorageGroupService>.Instance);
 
-    public StoredSaveService StoredSaves(ILogger<StoredSaveService>? logger = null) =>
-        new(Factory, new PokemonInfo(), Config, new FakeEnvironment(), logger ?? NullLogger<StoredSaveService>.Instance);
+    public StoredSaveService StoredSaves(ILogger<StoredSaveService>? logger = null, IDbContextFactory<ApplicationDbContext>? factory = null) =>
+        new(factory ?? Factory, new PokemonInfo(), Config, new FakeEnvironment(), Limiter, logger ?? NullLogger<StoredSaveService>.Instance);
 
     /// <summary>
     /// Service de l'inventaire ; avec des <paramref name="interceptors"/> d'EF, pour provoquer ce que ferait un autre onglet au
@@ -159,8 +175,8 @@ public sealed class TestDatabase : IDisposable
     public Task<Payment> PayAsync(string owner, int saveId, long amount) =>
         Inventory().PayAsync(owner, saveId, amount, WalletOperationKind.BuyPark, _ => Task.FromResult(new Purchase(null, "Test")));
 
-    public SyncService Sync(ILogger<SyncService>? logger = null) =>
-        new(Factory, StoredSaves(), logger ?? NullLogger<SyncService>.Instance);
+    public SyncService Sync(ILogger<SyncService>? logger = null, IDbContextFactory<ApplicationDbContext>? factory = null) =>
+        new(factory ?? Factory, StoredSaves(), logger ?? NullLogger<SyncService>.Instance);
 
     public AdminService Admin() => new(Factory, NullLogger<AdminService>.Instance);
 
@@ -189,6 +205,7 @@ public sealed class TestDatabase : IDisposable
     public void Dispose()
     {
         _connection.Dispose();
+        Limiter.Dispose();
         if (Directory.Exists(BackupRoot))
             Directory.Delete(BackupRoot, recursive: true);
     }

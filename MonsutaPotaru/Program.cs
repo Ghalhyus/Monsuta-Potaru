@@ -77,7 +77,7 @@ builder.Services.AddScoped<InviteService>(); // codes d'invitation à usage uniq
 builder.Services.AddSingleton<MenuRightsService>(); // droits des menus (« Gestion des droits »), gardés en mémoire
 builder.Services.AddSingleton<DebugMode>(); // comptes en mode debug, en mémoire (jusqu'à la déconnexion)
 builder.Services.AddScoped<DebugService>();
-builder.Services.AddSingleton<AccountLimiter>(); // envois des formulaires de connexion et d'inscription par adresse IP
+builder.Services.AddSingleton<AccountLimiter>(); // envois limités par adresse IP ou par compte (formulaires, sauvegardes, consoles 3DS)
 
 // Clés qui chiffrent les cookies (connexion, formulaires) : gardées avec les données (volume Docker),
 // sinon chaque mise à jour du conteneur en crée de nouvelles et déconnecte tout le monde.
@@ -94,6 +94,7 @@ builder.Services.AddSingleton<PokemonInfo>();
 builder.Services.AddScoped<BankService>();
 builder.Services.AddScoped<StorageGroupService>(); // « Mes groupes » : groupes du stockage interne
 builder.Services.AddScoped<StoredSaveService>();
+builder.Services.AddHostedService<BackupCleanup>(); // copies de sécurité des sauvegardes supprimées : effacées après 30 jours
 builder.Services.AddScoped<RefusedUploadService>(); // administration → « Envois refusés »
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<ParkService>();

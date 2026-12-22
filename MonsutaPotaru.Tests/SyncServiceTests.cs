@@ -615,6 +615,67 @@ public sealed class SyncServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Link_ThreeConsolesAtMost_PerAccount()
+    {
+        for (int i = 1; i <= 3; i++)
+            await Linked(name: $"3DS {i}");
+        await Linked("ondine");
+
+        var code = await _sync.CreatePairingCodeAsync("sacha");
+        var refused = await _sync.LinkAsync(code.Code, "3DS 4");
+
+        Assert.False(refused.Ok);
+        Assert.Null(refused.Token);
+        Assert.Equal("Ton compte a déjà 3 consoles reliées, le maximum : retires-en une dans « Synchronisation 3DS » sur le site.", refused.Message);
+        var devices = await _sync.ListDevicesAsync("sacha");
+        Assert.Equal(["3DS 1", "3DS 2", "3DS 3"], devices.Select(d => d.Name));
+
+        // Une console retirée libère la place : le même code sert encore.
+        Assert.True(await _sync.UnlinkAsync("sacha", devices[0].Id));
+        Assert.True((await _sync.LinkAsync(code.Code, "3DS 4")).Ok);
+    }
+
+    [Fact]
+    public async Task ListForDevice_ReadsTheFilesOneAtATime()
+    {
+        for (int i = 1; i <= 3; i++)
+            Assert.True((await _saves.AddAsync("sacha", $"partie-{i}.sav", Save(ot: $"Ludo{i}"))).Ok);
+        var console = await Linked();
+        List<string> reads = [];
+
+        var list = await _db.Sync(factory: _db.Recording(reads)).ListForDeviceAsync(console);
+
+        Assert.Equal(["partie-1.sav", "partie-2.sav", "partie-3.sav"], list.Select(s => s.FileName));
+        // Le contenu de 50 sauvegardes de 8 Mo ne tient pas en mémoire : chaque lecture n'en rapporte qu'une.
+        var files = reads.Where(r => r.Contains("\"Data\"")).ToList();
+        Assert.Equal(3, files.Count);
+        Assert.All(files, r => Assert.Contains("\"Id\" = ", r));
+    }
+
+    [Fact]
+    public async Task LastUse_IsWritten_AtMostOnceAMinute()
+    {
+        var code = await _sync.CreatePairingCodeAsync("sacha");
+        var token = (await _sync.LinkAsync(code.Code, "3DS")).Token;
+        async Task<DateTime?> LastUse() => Assert.Single(await _sync.ListDevicesAsync("sacha")).LastUsedAt;
+        async Task Set(DateTime at)
+        {
+            await using var db = _db.NewContext();
+            await db.SyncDevices.ExecuteUpdateAsync(d => d.SetProperty(x => x.LastUsedAt, at));
+        }
+
+        // Chaque appel de la console passe par là : une écriture en base à chaque fois ferait attendre tout le site.
+        var recent = DateTime.UtcNow.AddSeconds(-30);
+        await Set(recent);
+        Assert.NotNull(await _sync.AuthenticateAsync(token));
+        Assert.Equal(recent, await LastUse());
+
+        await Set(DateTime.UtcNow.AddMinutes(-2));
+        Assert.NotNull(await _sync.AuthenticateAsync(token));
+        Assert.True(await LastUse() > DateTime.UtcNow.AddMinutes(-1));
+    }
+
+    [Fact]
     public async Task ListForDevice_LeavesOutMinecraftWorlds()
     {
         _db.OpenAllTheMons(); // fermé par défaut (« Gestion des droits ») : le monde serait refusé

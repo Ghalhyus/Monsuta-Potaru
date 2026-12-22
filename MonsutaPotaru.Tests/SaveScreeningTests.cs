@@ -296,6 +296,87 @@ public sealed class SaveScreeningTests : IDisposable
         Assert.True(File.Exists(KeptFile(second)));
     }
 
+    /// <summary>Partie de Noire 2 du dresseur n° <paramref name="number"/>, avec un Pokémon modifié.</summary>
+    private static byte[] ForgedGame(int number)
+    {
+        var sav = Black2();
+        sav.TID16 = (ushort)number;
+        return With(sav, WithImpossibleMove(sav));
+    }
+
+    [Fact]
+    public async Task RefusedUploads_FiveWaitAtMost_PerAccount()
+    {
+        for (int i = 1; i <= 5; i++)
+            await _saves.AddAsync("sacha", $"partie-{i}.sav", ForgedGame(i));
+
+        var sixth = await _saves.AddAsync("sacha", "partie-6.sav", ForgedGame(6));
+
+        Assert.Equal(StoreStatus.Suspicious, sixth.Status);
+        Assert.StartsWith("Ta sauvegarde a été refusée : 1 Pokémon a des capacités impossibles (Boîte 1, case 1 : Ratentif, Frappe Psy).", sixth.Message);
+        Assert.EndsWith("Tu as déjà 5 envois refusés à examiner : celui-ci n'est pas gardé. Attends la décision de l'administration, puis renvoie-le.", sixth.Message);
+        var waiting = await RefusedAsync();
+        Assert.Equal(["partie-1.sav", "partie-2.sav", "partie-3.sav", "partie-4.sav", "partie-5.sav"], waiting.Select(u => u.FileName));
+        Assert.Equal(5, Directory.GetFiles(Path.GetDirectoryName(KeptFile(waiting[0]))!).Length);
+
+        // Une partie déjà en attente remplace toujours son envoi précédent, et un autre compte n'est pas concerné.
+        await _saves.AddAsync("sacha", "partie-1-bis.sav", ForgedGame(1));
+        await _saves.AddAsync("ondine", "ondine.sav", ForgedGame(7));
+        Assert.Equal(["partie-2.sav", "partie-3.sav", "partie-4.sav", "partie-5.sav", "partie-1-bis.sav", "ondine.sav"],
+            (await RefusedAsync()).Select(u => u.FileName));
+
+        // Une décision de l'administration libère une place.
+        Assert.True((await _db.RefusedUploads().RejectAsync("ondine", (await RefusedAsync())[0].Id)).Ok);
+        await _saves.AddAsync("sacha", "partie-6.sav", ForgedGame(6));
+        Assert.Contains("partie-6.sav", (await RefusedAsync()).Select(u => u.FileName));
+    }
+
+    /// <summary>L'analyse (un millier de Pokémon) lit d'abord les Pokémon connus du site : elle a eu lieu si cette table est lue.</summary>
+    private static bool Analyzed(List<string> reads) => reads.Any(r => r.Contains("FROM \"SitePokemon\""));
+
+    [Theory]
+    [InlineData("other-account")]
+    [InlineData("save-limit")]
+    [InlineData("collection-full")]
+    [InlineData("update-collection-full")]
+    [InlineData("none")]
+    public async Task CostlyAnalysis_OnlyWhenNothingElseRefusesTheUpload(string refusal)
+    {
+        var sav = Black2();
+        var data = With(sav, Caught(sav), Caught(sav, 1));
+        var id = 0;
+        if (refusal == "other-account")
+            Assert.True((await _saves.AddAsync("ondine", "b2.sav", data)).Ok);
+        if (refusal == "update-collection-full")
+        {
+            Assert.True((await _saves.AddAsync("sacha", "b2.sav", With(Black2(hours: 9), Caught(sav)))).Ok);
+            id = Assert.Single(await _saves.ListAsync("sacha")).Id;
+        }
+        await using (var db = _db.NewContext())
+        {
+            if (refusal == "save-limit")
+                db.StoredSaves.AddRange(Enumerable.Range(0, 50).Select(i =>
+                    new StoredSave { OwnerId = "sacha", IdentityKey = $"test:{i}", FileName = $"vide{i}.sav", GameName = "Noir 2" }));
+            if (refusal is "collection-full" or "update-collection-full")
+                (await db.Users.SingleAsync(u => u.Id == "sacha")).CollectionLimit = 1;
+            await db.SaveChangesAsync();
+        }
+        List<string> reads = [];
+        var saves = _db.StoredSaves(factory: _db.Recording(reads));
+
+        var result = id == 0 ? await saves.AddAsync("sacha", "b2.sav", data) : await saves.UpdateAsync("sacha", id, "b2.sav", data);
+
+        Assert.Equal(refusal switch
+        {
+            "other-account" => StoreStatus.AlreadyStored,
+            "save-limit" => StoreStatus.SaveLimit,
+            "none" => StoreStatus.Ok,
+            _ => StoreStatus.CollectionFull,
+        }, result.Status);
+        Assert.Equal(refusal == "none", Analyzed(reads));
+        Assert.False(Directory.Exists(Path.Combine(_db.BackupRoot, "sacha"))); // aucune copie de sécurité écrite pour rien
+    }
+
     [Fact]
     public async Task OtherRefusals_ComeFirst_NothingKeptAside()
     {

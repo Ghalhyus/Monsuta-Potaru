@@ -337,11 +337,11 @@ Avant :
 ### Mes sauvegardes
 
 « Ajouter une sauvegarde », quatrième paragraphe : « 100 sauvegardes et mondes Minecraft en tout » devenu « 100
-sauvegardes en tout ».
+sauvegardes en tout » (50 depuis le 2026-12-22 : remettre ce texte avec 50).
 
 Avant :
 
-> Tu peux stocker au plus 100 sauvegardes et mondes Minecraft en tout. Au-delà, l'ajout est refusé : supprimes-en une
+> Tu peux stocker au plus 50 sauvegardes et mondes Minecraft en tout. Au-delà, l'ajout est refusé : supprimes-en une
 > d'abord.
 
 « Mettre à jour », paragraphe retiré le 2026-12-20, entre « Si le site a modifié cette sauvegarde et que tu ne l'as pas

@@ -1079,7 +1079,12 @@ rejette.
   du fichier, sauvegarde mise à jour ou null, `AcceptOlder`, indices en JSON, état `Pending` / `Accepted` / `Rejected`,
   date et pseudo de qui a décidé ; migration `EnvoisRefuses`) et fichier dans `<copies de sécurité>/<joueur>/envois-refuses/`
   (écrit après la transaction ; effacé avec le compte). **Un seul envoi en attente par joueur et par partie** : un nouveau
-  refus remplace le précédent (ligne et fichier supprimés).
+  refus remplace le précédent (ligne et fichier supprimés). **Cinq en attente par joueur** (`MaxPendingPerAccount`, 2026-12-22) :
+  le suivant est refusé sans être gardé (`KeptUpload.Row` null, `SaveScreening.NotKeptMessage`), le joueur le renvoie après
+  une décision.
+- **L'analyse vient en dernier** : coûteuse (elle occupe un processeur à chaque envoi), elle n'a lieu que si rien d'autre ne
+  refuse l'envoi (`AddRefusalAsync`, `CapacityRefusalAsync`, revus ensuite dans la transaction). Un nouveau refus s'ajoute
+  là, pas après l'analyse. Test : `SaveScreeningTests.CostlyAnalysis_…`.
 - **Administration**, onglet « Envois refusés » (`Shared/AdminRefusedUploads.razor`, `?onglet=envois-refuses`) : envois en
   attente (les plus anciens d'abord ; indices dépliables par motif), « Accepter » / « Rejeter » sous chaque envoi, avec
   confirmation ; 20 derniers envois traités ; « Sauvegardes dispensées du contrôle » avec « Rétablir le contrôle »
@@ -1378,12 +1383,20 @@ les déplace, en réécrivant la sauvegarde sur le serveur.
 - **Suppression** : « télécharger et supprimer » ou « supprimer sans télécharger », ce second choix refusé par le serveur
   (`StoredSaveService.DeleteWithoutDownloadAsync`) tant qu'une version modifiée sur le serveur n'a pas été téléchargée.
   Une copie est gardée dans `Data/backups/` à chaque fois (non mentionnée au joueur).
-- **Copies de sécurité** : 20 au plus par sauvegarde (`BankService.KeptBackups`), les plus anciennes supprimées à chaque
-  nouvelle. Nom préfixé par la sauvegarde : `s<id>_` (sauvegarde stockée, « Transfert » compris) ; les anciennes
+- **Copies de sécurité** (choix de l'utilisateur, 2026-12-22, à réduire après la bêta) : 10 au plus par sauvegarde
+  (`BankService.KeptBackups`) et 250 Mo par compte (`MaxBackupMegabytes`, sans les envois refusés), les plus anciennes
+  supprimées à chaque nouvelle. Celles d'une sauvegarde supprimée : effacées toutes ensemble 30 jours après la suppression
+  (`StoredSaveService.ForgetDeletedBackupsAsync`, appelée chaque jour et au démarrage par `BackupCleanup` ; l'âge est celui
+  de la plus récente, « supprimee »). Changer un de ces nombres : page « Confidentialité » (elle les lit) et registre des
+  traitements. Nom préfixé par la sauvegarde : `s<id>_` (sauvegarde stockée, « Transfert » compris) ; les anciennes
   `t<empreinte de la partie>_` (fichiers envoyés dans « Transfert » avant qu'il ne prenne que des sauvegardes
-  stockées) et les copies d'avant ce préfixe ne sont jamais purgées. Tout le dossier du joueur est effacé avec son compte
+  stockées) et les copies d'avant ce préfixe ne partent qu'au-delà des 250 Mo du compte. Tout le dossier du joueur est effacé avec son compte
   (`docs/claude/comptes.md`, « Suppression du compte »).
-- **Nombre** : 100 sauvegardes et mondes stockés par compte au plus (`StoredSaveService.MaxSavesPerAccount`) ; la taille
+- **Rythme des envois** (`AccountLimiter`, site et 3DS réunis, compté dans `StoredSaveService.InTurnAsync`) : 120 ajouts et
+  mises à jour par compte et par heure, un seul traité à la fois par compte, 4 en attente ; au-delà,
+  `StoreStatus.TooManyUploads`. Pas pour un envoi accepté par l'administration. Tests : `StoredSaveServiceTests.Uploads_…`.
+- **Nombre** : 50 sauvegardes et mondes stockés par compte au plus (`StoredSaveService.MaxSavesPerAccount`, 100 avant le
+  2026-12-22 : un compte qui en a plus les garde et les met à jour, sans pouvoir en ajouter) ; la taille
   de la collection ne compte que les Pokémon, une partie vide passerait sinon toujours.
 - **Nom de fichier** : il accompagne « Jeu — Dresseur » partout (en dessous, ou « Noire — Ghal · noir.sav » sur une
   ligne). Le journal garde le nom du moment de l'opération (`WalletOperation.SaveLabelOf` ; migration `JournalFileNames`).
@@ -1514,6 +1527,6 @@ s'appelle « Œuf ». La recherche et les filtres ne le trouvent pas par son esp
 - Pokémon connus (version stockée qu'on met à jour, table `SitePokemon` des Pokémon écrits par le site) : seuls les
   numéros hors limites sont contrôlés.
 - Message au joueur avec les motifs et les Pokémon (5 par motif) ; envoi gardé (ligne `RefusedUploads`, fichier dans
-  `envois-refuses/` de ses copies de sécurité), un seul en attente par joueur et par partie.
+  `envois-refuses/` de ses copies de sécurité), un seul en attente par joueur et par partie, cinq en tout par joueur.
 - Administration → « Envois refusés » : Accepter (chemin normal sans contrôle, sauvegarde dispensée ensuite :
   `ScreeningExempt`), Rejeter (fichier supprimé), Rétablir le contrôle ; confirmés, notés au journal.

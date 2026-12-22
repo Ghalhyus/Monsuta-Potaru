@@ -33,13 +33,8 @@ public static class SyncEndpoints
     /// <summary>Essais de code permis par adresse IP et par minute.</summary>
     public const int PairingAttemptsPerMinute = 10;
 
-    /// <summary>
-    /// Limite des autres appels, par jeton de console (par adresse IP sans jeton) : chaque envoi peut écrire une copie de
-    /// sécurité et chaque liste relit toutes les sauvegardes du compte. Une console en use quelques-uns par minute.
-    /// </summary>
-    public const string ApiRateLimit = "api-3ds";
-
-    public const int ApiCallsPerMinute = 60;
+    /// <summary>Au-delà de <see cref="AccountLimiter.ConsoleCallsPerMinute"/> appels des consoles d'un compte.</summary>
+    public const string TooManyCallsMessage = "Trop de demandes de tes consoles : attends une minute et réessaie.";
 
     /// <summary>Plus grosse sauvegarde acceptée (celles des jeux lus par une 3DS font au plus 1 Mo).</summary>
     public const int MaxSaveBytes = 4 * 1024 * 1024;
@@ -98,41 +93,61 @@ public static class SyncEndpoints
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                 }));
-            options.AddPolicy(ApiRateLimit, http => RateLimitPartition.GetFixedWindowLimiter(
-                BearerToken(http.Request) is { } token ? $"jeton:{token}" : $"ip:{http.Connection.RemoteIpAddress}",
-                _ => new FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = ApiCallsPerMinute,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0,
-                }));
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = (context, token) => new ValueTask(context.HttpContext.Response.WriteAsJsonAsync(
-                new ErrorResponse(context.HttpContext.Request.Path.StartsWithSegments("/api/sync/liaison")
-                    ? "Trop d'essais de code : attends une minute et réessaie."
-                    : "Trop de demandes de cette console : attends une minute et réessaie."), token));
+                new ErrorResponse("Trop d'essais de code : attends une minute et réessaie."), token));
         });
 
     public static IEndpointRouteBuilder MapSyncEndpoints(this IEndpointRouteBuilder app)
     {
         var api = app.MapGroup("/api/sync");
+        api.AddEndpointFilter(LimitCallsAsync); // d'abord : reconnaît la console pour la suite
         api.AddEndpointFilter(RefuseWhenClosedAsync);
 
         api.MapPost("/liaison", LinkAsync).RequireRateLimiting(PairingRateLimit);
-        api.MapGet("/compte", AccountAsync).RequireRateLimiting(ApiRateLimit);
-        api.MapPost("/sauvegardes", UploadAsync).RequireRateLimiting(ApiRateLimit);
-        api.MapGet("/sauvegardes", ListAsync).RequireRateLimiting(ApiRateLimit);
-        api.MapPost("/sauvegardes/{id:int}/comparer", CompareAsync).RequireRateLimiting(ApiRateLimit);
-        api.MapGet("/sauvegardes/{id:int}", DownloadAsync).RequireRateLimiting(ApiRateLimit);
+        api.MapGet("/compte", AccountAsync);
+        api.MapPost("/sauvegardes", UploadAsync);
+        api.MapGet("/sauvegardes", ListAsync);
+        api.MapPost("/sauvegardes/{id:int}/comparer", CompareAsync);
+        api.MapGet("/sauvegardes/{id:int}", DownloadAsync);
         return app;
     }
+
+    /// <summary>
+    /// Reconnaît la console (<see cref="CallerOf"/>), une fois par appel, et limite les appels de son compte, toutes consoles
+    /// réunies (<see cref="AccountLimiter"/>) : chaque envoi peut écrire une copie de sécurité et chaque liste relit toutes les
+    /// sauvegardes. Compté par compte reconnu, jamais d'après le texte reçu : le même jeton s'écrit de plusieurs façons
+    /// (espaces). Jeton absent ou inconnu : par adresse IP. La liaison a sa propre limite (<see cref="PairingRateLimit"/>).
+    /// </summary>
+    private static async ValueTask<object?> LimitCallsAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    {
+        var http = context.HttpContext;
+        if (http.Request.Path.StartsWithSegments("/api/sync/liaison"))
+            return await next(context);
+        var limiter = http.RequestServices.GetRequiredService<AccountLimiter>();
+        if (await http.RequestServices.GetRequiredService<SyncService>().AuthenticateAsync(BearerToken(http.Request)) is not { } caller)
+            return limiter.TryUnknownConsole(http.Connection.RemoteIpAddress?.ToString()) ? Unauthorized() : TooManyCalls();
+        if (!limiter.TryConsoleCall(caller.OwnerId))
+            return TooManyCalls();
+        using var turn = await limiter.ConsoleTurnAsync(caller.OwnerId, http.RequestAborted);
+        if (!turn.IsAcquired)
+            return TooManyCalls();
+        http.Items[typeof(SyncCaller)] = caller;
+        return await next(context);
+    }
+
+    /// <summary>Console de l'appel, reconnue par <see cref="LimitCallsAsync"/>.</summary>
+    private static SyncCaller CallerOf(HttpContext http) => (SyncCaller)http.Items[typeof(SyncCaller)]!;
+
+    private static IResult TooManyCalls() =>
+        Results.Json(new ErrorResponse(TooManyCallsMessage), statusCode: StatusCodes.Status429TooManyRequests);
 
     public const string ClosedMessage = "La synchronisation 3DS est fermée pour l'instant : demande à l'administrateur du site.";
 
     /// <summary>
     /// « Synchronisation 3DS » fermée aux joueurs (« Gestion des droits », <see cref="SiteMenus.SyncKey"/>) : la console
     /// d'un joueur est refusée (403, message affiché par la console), celle d'un administrateur passe. La liaison passe
-    /// toujours : son code ne s'obtient que sur la page, fermée elle aussi. Jeton absent ou inconnu : l'appel répond 401.
+    /// toujours : son code ne s'obtient que sur la page, fermée elle aussi.
     /// La console d'un compte suspendu (<see cref="ModerationService"/>) est toujours refusée (403), administrateur compris.
     /// </summary>
     private static async ValueTask<object?> RefuseWhenClosedAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
@@ -141,9 +156,7 @@ public static class SyncEndpoints
         var services = http.RequestServices;
         if (http.Request.Path.StartsWithSegments("/api/sync/liaison"))
             return await next(context);
-        var caller = await services.GetRequiredService<SyncService>().AuthenticateAsync(BearerToken(http.Request));
-        if (caller is null) // l'appel répond lui-même 401
-            return await next(context);
+        var caller = CallerOf(http);
         if (services.GetRequiredService<AccountRestrictions>().SuspensionOf(caller.OwnerId) is not null)
             return Results.Json(new ErrorResponse(SuspendedMessage), statusCode: StatusCodes.Status403Forbidden);
         var rights = await services.GetRequiredService<MenuRightsService>().CurrentAsync();
@@ -164,10 +177,9 @@ public static class SyncEndpoints
     }
 
     /// <summary>Compte et nom de la console reliée.</summary>
-    private static async Task<IResult> AccountAsync(HttpRequest http, SyncService sync)
+    private static async Task<IResult> AccountAsync(HttpContext http, SyncService sync)
     {
-        if (await sync.AuthenticateAsync(BearerToken(http)) is not { } caller)
-            return Unauthorized();
+        var caller = CallerOf(http);
         return Results.Ok(new AccountResponse(await sync.AccountNameAsync(caller.OwnerId), caller.DeviceName));
     }
 
@@ -175,8 +187,7 @@ public static class SyncEndpoints
     private static async Task<IResult> UploadAsync(HttpRequest http, [FromQuery(Name = "fichier")] string? fileName,
         [FromQuery(Name = "cle")] string? key, SyncService sync, ILogger<SyncService> logger)
     {
-        if (await sync.AuthenticateAsync(BearerToken(http)) is not { } caller)
-            return Unauthorized();
+        var caller = CallerOf(http.HttpContext);
         if (await ReadBodyAsync(http) is not { } data)
             return TooBig();
         if (data.Length == 0)
@@ -195,11 +206,9 @@ public static class SyncEndpoints
     }
 
     /// <summary>Sauvegardes du compte que la console peut récupérer.</summary>
-    private static async Task<IResult> ListAsync(HttpRequest http, SyncService sync)
+    private static async Task<IResult> ListAsync(HttpContext http, SyncService sync)
     {
-        if (await sync.AuthenticateAsync(BearerToken(http)) is not { } caller)
-            return Unauthorized();
-        var saves = await sync.ListForDeviceAsync(caller);
+        var saves = await sync.ListForDeviceAsync(CallerOf(http));
         return Results.Ok(new SaveListResponse(saves.Select(s => new SaveEntryResponse(s.Id, s.Game, s.Trainer, s.TrainerId,
             s.FileName, s.Hash, s.PlayTimeSeconds, s.ModifiedOnServer, s.Console, s.Family, s.Keys)).ToList()));
     }
@@ -207,11 +216,9 @@ public static class SyncEndpoints
     /// <summary>Compare la sauvegarde de la console à celle du site, avant de la remplacer.</summary>
     private static async Task<IResult> CompareAsync(HttpRequest http, int id, SyncService sync)
     {
-        if (await sync.AuthenticateAsync(BearerToken(http)) is not { } caller)
-            return Unauthorized();
         if (await ReadBodyAsync(http) is not { } data)
             return TooBig();
-        var result = await sync.CompareAsync(caller, id, data);
+        var result = await sync.CompareAsync(CallerOf(http.HttpContext), id, data);
         var verdict = result.Verdict switch
         {
             SyncCompareVerdict.Retrievable => "recuperable",
@@ -230,11 +237,10 @@ public static class SyncEndpoints
     }
 
     /// <summary>Fichier d'une sauvegarde stockée, pour la console.</summary>
-    private static async Task<IResult> DownloadAsync(HttpRequest http, int id, [FromQuery(Name = "cle")] string? key,
+    private static async Task<IResult> DownloadAsync(HttpContext http, int id, [FromQuery(Name = "cle")] string? key,
         SyncService sync, ILogger<SyncService> logger)
     {
-        if (await sync.AuthenticateAsync(BearerToken(http)) is not { } caller)
-            return Unauthorized();
+        var caller = CallerOf(http);
         try
         {
             return await sync.DownloadAsync(caller, id, key) is { } file
