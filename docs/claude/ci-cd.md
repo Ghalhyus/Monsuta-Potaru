@@ -41,7 +41,7 @@
   Dépôt renommé `Ghalhyus/Monsuta-Potaru` : l'ancienne adresse de l'API répond 301 (`curl -L`).
 - **Images de base retéléchargées** à chaque déploiement (`docker compose build --pull`, `cd.yml` et `publier.ps1`, 2026-12-21) :
   les failles d'ASP.NET Core se corrigent dans le moteur de l'image `aspnet:10.0`, pas seulement dans les paquets NuGet.
-  `caddy:2` n'est pas concernée (`docker compose pull caddy` à la main).
+  `caddy:2.11` n'est pas concernée (`docker compose pull caddy` à la main).
 - Image construite **sur le VPS** à chaque déploiement : `cd.yml` et `publier.ps1` vident ensuite les images inutiles
   et le cache de construction de plus de 3 jours (`docker builder prune -f --filter until=72h`). Sans ce nettoyage, le
   cache montait à 20 Go (`docker system df`, ligne « Build Cache »).
@@ -174,8 +174,8 @@ compilation). Les migrations de la base s'appliquent au démarrage.
 | Fichier | Rôle |
 |---|---|
 | `Dockerfile` | Image de l'application |
-| `docker-compose.yml` | Application + Caddy, volume de données `monsuta-potaru_monsuta-potaru-data` |
-| `Caddyfile` | Réglages de Caddy (le domaine vient de `.env`) : compression des réponses, journal des accès (`docker compose logs caddy`, 3 × 10 Mo au plus par conteneur) ; Caddy redémarre au déploiement s'il a changé |
+| `docker-compose.yml` | Application + Caddy, volume de données `monsuta-potaru_monsuta-potaru-data`, journal des visites `monsuta-potaru_caddy-journal` |
+| `Caddyfile` | Réglages de Caddy (le domaine vient de `.env`) : compression des réponses, journal des visites (volume `caddy-journal`, 6 mois au plus ; voir « Journal des visites » ci-dessous) ; Caddy redémarre au déploiement s'il a changé |
 | `.env.example` | Modèle des réglages : `DOMAIN`, `INVITE_CODE` (code de départ) et `ADMIN_PSEUDO` (premier administrateur) ; le vrai `.env` est créé sur le serveur |
 | `deploy/publier.cmd` (`publier.ps1`) | Depuis Windows : envoie le code sur le VPS et le met à jour |
 | `deploy/installer-serveur.sh` | Sur le VPS, une seule fois : pare-feu, sécurisation de SSH, Docker, `.env`, sauvegarde nocturne, démarrage |
@@ -188,6 +188,20 @@ compilation). Les migrations de la base s'appliquent au démarrage.
 | `.github/workflows/ci.yml` | GitHub Actions, CI : tests à chaque push, et analyse SonarCloud (voir plus bas) |
 | `.github/workflows/cd.yml` | GitHub Actions, CD : déploiement par un bouton, après lecture du résultat de la CI (voir plus bas) |
 
+- **Journal des visites** (2026-12-22, `Caddyfile`) : `/var/log/caddy/acces.log` dans le volume `caddy-journal`, donc gardé
+  quand le conteneur est recréé, et hors de la sauvegarde nocturne. **6 mois au plus**, durée écrite dans
+  « Confidentialité » : la changer là aussi (et dans le registre des traitements).
+  - `roll_keep_for` n'efface que les fichiers déjà fermés : `roll_at 00:00` (heure UTC) en ferme un par jour, même sans
+    visite. Il demande **Caddy 2.11** : une version d'avant refuserait de démarrer, d'où l'image `caddy:2.11`.
+  - 175 jours, pas 180 : un fichier est daté de sa fermeture, et la purge passe une fois par jour (et au démarrage).
+  - Taille de sécurité : 300 fichiers de 20 Mo, compressés une fois fermés. Au-delà, les plus anciens partent avant 6 mois.
+  - `include http` y met aussi les erreurs (502...), qui portent l'adresse IP : `docker compose logs caddy` ne garde que les
+    certificats et le démarrage. Les journaux Docker n'ont pas de durée (3 × 10 Mo) : n'y envoyer aucune adresse IP de
+    visiteur. Celui du site n'en contient pas (vérifié dans le code le 2026-12-22), mais des identifiants de comptes.
+  - Lire : `docker compose exec caddy tail -n 50 /var/log/caddy/acces.log` ; jours passés : `zcat` sur les `.gz` du dossier.
+  - Changer ces réglages demande un redémarrage de Caddy (un rechargement ne suffit pas) : le déploiement le fait.
+  - Vérifier sans Docker : `caddy validate` et `caddy run` avec le `caddy.exe` de la même version ; `validate` crée le
+    dossier du journal (`C:\var\log\caddy` sous Windows).
 - **Un nouveau fichier nécessaire au déploiement** s'ajoute à l'archive des deux côtés : `publier.ps1` et `cd.yml`.
 - **Dossiers de code vidés avant l'extraction** sur le VPS (`MonsutaPotaru`, `deploy`, `outils`, `showdown`), des deux
   côtés : `tar -x` écrit par-dessus sans retirer les fichiers supprimés du dépôt, et Docker les compilait encore

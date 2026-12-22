@@ -77,6 +77,9 @@ public sealed class SiteFactory : WebApplicationFactory<Program>
     /// <summary>Site en bêta (<see cref="SiteInfo.IsBeta"/>), ou ouvert à tous.</summary>
     public bool Beta { get; init; } = true;
 
+    /// <summary>Adresse à qui écrire (<see cref="SiteInfo.Contact"/>) ; vide : « l'administrateur du site ».</summary>
+    public string Contact { get; init; } = "";
+
     /// <summary>Mails envoyés par le site (au lieu de Gmail).</summary>
     public RecordingMailSender Mails { get; } = new();
 
@@ -90,6 +93,7 @@ public sealed class SiteFactory : WebApplicationFactory<Program>
         builder.UseSetting("Bank:InviteCode", InviteCode);
         builder.UseSetting("Bank:AdminPseudo", "Sacha");
         builder.UseSetting("Bank:Beta", Beta ? "true" : "false");
+        builder.UseSetting("Mail:Address", Contact);
         builder.UseSetting(StoredSaveService.ScreenUploadsSetting, ScreenUploads ? "true" : "false"); // voir TestDatabase.Config
         builder.ConfigureTestServices(services => services.AddSingleton<IMailSender>(Mails));
     }

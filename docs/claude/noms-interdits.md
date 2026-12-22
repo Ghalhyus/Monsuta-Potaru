@@ -55,7 +55,8 @@ l'administration, application aux comptes), `Shared/AdminNames.razor` (onglet), 
 
 - Pseudo (inscription, choix) et pseudo d'un invité des mini-jeux (`ChessHub.GuestPseudo`) : refusés, sans dire quel mot.
 - Compte au pseudo insultant : `ModerationService.ImposePseudoAsync`, auteur « Le site » au journal ; ses échanges et
-  parties en cours sont annulés.
+  parties en cours sont annulés. La page où il en choisit un autre dit que c'est le site, pas un administrateur
+  (`ImposedPseudo.BySite`), et à qui écrire pour qu'une personne revoie la décision ; le règlement le dit aussi.
 - Pokémon au nom ou au dresseur insultant : absent de ce que voient les autres (collection, parc, living dex), des échanges
   entre joueurs, des combats et du cache-cache ; refusé à la GTS (grisé). Permis : transfert, échange interne.
 - Sauvegarde au dresseur insultant : absente des échanges, des combats, et des living dex, complétions et inventaire vus

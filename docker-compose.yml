@@ -2,8 +2,8 @@
 # Réglages dans le fichier .env (voir .env.example). Lancement : docker compose up -d --build
 name: monsuta-potaru # nom fixe : le volume de données s'appelle toujours monsuta-potaru_monsuta-potaru-data
 
-# Journaux (« docker compose logs ») limités à 3 fichiers de 10 Mo par conteneur : le journal des accès de Caddy
-# remplirait sinon le disque.
+# Journaux (« docker compose logs ») limités à 3 fichiers de 10 Mo par conteneur, pour ne pas remplir le disque. Sans
+# durée : aucune adresse IP de visiteur ne doit y aller (celles de Caddy vont dans « caddy-journal », voir Caddyfile).
 x-journaux: &journaux
   driver: json-file
   options:
@@ -38,7 +38,8 @@ services:
       - ../monsuta-potaru-images:/app/wwwroot/images:ro
 
   caddy:
-    image: caddy:2
+    # 2.11 au moins : le Caddyfile ferme son journal chaque jour (roll_at), une version d'avant refuserait de démarrer.
+    image: caddy:2.11
     restart: unless-stopped
     logging: *journaux
     environment:
@@ -51,6 +52,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data # certificats HTTPS
       - caddy-config:/config
+      - caddy-journal:/var/log/caddy # journal des visites, 6 mois au plus (Caddyfile) ; hors de la sauvegarde nocturne
     depends_on:
       - monsuta-potaru
 
@@ -58,3 +60,4 @@ volumes:
   monsuta-potaru-data:
   caddy-data:
   caddy-config:
+  caddy-journal:
