@@ -37,6 +37,19 @@ public sealed partial class CobblemonSave
     private const long MaxUncompressed = 64L * 1024 * 1024;
     private const int MaxKeptFileBytes = 4 * 1024 * 1024;
 
+    /// <summary>
+    /// Plafonds de l'équipe et du PC, qui restent en mémoire tant que « Transfert » est ouvert, et du Pokédex. Un Pokémon a
+    /// environ 70 valeurs (1,4 Ko) : le PC d'All the Mons plein (100 boîtes) en a 213 000 (4 Mo).
+    /// </summary>
+    private static readonly NbtLimits PartyLimits = new(4 * 1024 * 1024, 100_000), PcLimits = new(16 * 1024 * 1024, 500_000);
+    internal static readonly NbtLimits PokedexLimits = new(4 * 1024 * 1024, 200_000);
+
+    /// <summary>
+    /// Ce qui est lu de level.dat (<see cref="TryReadLevel"/>) : le reste, dont les registres des mods (plus de 200 000 valeurs
+    /// dans un vrai monde), est passé.
+    /// </summary>
+    private static readonly HashSet<string> LevelNames = new(["Data", "LevelName", "WorldGenSettings", "seed", "RandomSeed"], StringComparer.Ordinal);
+
     /// <summary>Fichiers venus du dossier choisi dans le navigateur : au plus ce nombre (un monde solo en a 6 ou 7).</summary>
     public const int MaxFolderFiles = 32;
 
@@ -98,12 +111,26 @@ public sealed partial class CobblemonSave
     public int PageCount => 1 + _boxes.Length;
     public int SlotCount(int page) => page == 0 ? _partySlots.Length : BoxSize;
 
-    /// <summary>« Équipe », le nom donné à la boîte dans le jeu, ou « Boîte 3 ».</summary>
+    /// <summary>
+    /// Longueur affichée du nom d'une boîte : il est recopié dans la place de chacun de ses Pokémon, en base. Le fichier du
+    /// joueur garde le nom entier.
+    /// </summary>
+    private const int MaxPageName = 50;
+
+    /// <summary>« Équipe », le nom donné à la boîte dans le jeu (raccourci s'il est démesuré), ou « Boîte 3 ».</summary>
     public string PageName(int page)
     {
         if (page == 0)
             return "Équipe";
-        return _pc.Compound($"Box{page - 1}")?.String("BoxName") is { Length: > 0 } name ? name : $"Boîte {page}";
+        return _pc.Compound($"Box{page - 1}")?.String("BoxName") is { Length: > 0 } name ? Shorten(name) : $"Boîte {page}";
+    }
+
+    private static string Shorten(string name)
+    {
+        if (name.Length <= MaxPageName)
+            return name;
+        var end = char.IsHighSurrogate(name[MaxPageName - 1]) ? MaxPageName - 1 : MaxPageName; // pas d'émoji coupé en deux
+        return name[..end] + "…";
     }
 
     public CobblemonPokemon? Get(int page, int slot) =>
@@ -253,8 +280,8 @@ public sealed partial class CobblemonSave
 
         try
         {
-            var partyNbt = Nbt.Read(files[party[root.Length..]]);
-            var pcNbt = Nbt.Read(files[pc[root.Length..]]);
+            var partyNbt = Nbt.Read(files[party[root.Length..]], PartyLimits);
+            var pcNbt = Nbt.Read(files[pc[root.Length..]], PcLimits);
             if (!pcNbt.Contains("BoxCount"))
             {
                 error = "Le PC de ce monde est illisible (nombre de boîtes absent).";
@@ -320,7 +347,7 @@ public sealed partial class CobblemonSave
         (worldName, seed) = (null, 0);
         if (!files.TryGetValue("level.dat", out var level))
             return true;
-        var data = Nbt.Read(level).Compound("Data");
+        var data = Nbt.Read(level, only: LevelNames).Compound("Data");
         worldName = data?.String("LevelName");
         var worldSeed = data?.Compound("WorldGenSettings")?.Integer("seed") ?? data?.Integer("RandomSeed");
         if (worldName is null || worldSeed is null)

@@ -103,6 +103,7 @@ builder.Services.AddSingleton(sp => PokemonCries.FromWebRoot(sp.GetRequiredServi
 builder.Services.AddSingleton<ParkTileTokens>(); // jeton du jour des planches du parc (pack Cute Fantasy, à ne pas redistribuer)
 builder.Services.AddScoped<LivingDexService>();
 builder.Services.AddScoped<CompletionService>();
+builder.Services.AddSingleton<WorldStepsCache>(); // complétion All the Mons : un monde lu une fois par version, un seul à la fois
 builder.Services.AddScoped<RibbonService>(); // « Défis » → « Rubans »
 builder.Services.AddScoped<StatisticsService>(); // page « Statistiques »
 builder.Services.AddScoped<WalletState>();

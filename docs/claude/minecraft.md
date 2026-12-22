@@ -50,9 +50,25 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Code : `Mo
   progression, prise en priorité : `CobblemonSave.Quests`), et le Pokédex `pokedex/<2 premiers caractères>/<joueur>.nbt`
   (NBT sans gzip ; pas sa copie `.nbt.old`). Facultatifs (`HasProgress` : les trois présents). SNBT lu par `Snbt.cs`
   (ensembles, listes, tableaux typés `[I; …]`, suffixes `L b s d f`, clés entre guillemets ou non, profondeur 64 ; null si
-  illisible). `ftbteams/player/…` n'est jamais envoyé (rien d'utile). Zip piégé : 20 000 entrées, 64 Mo décompressés au plus, taille annoncée vérifiée (`CopyAtMost`). Fichiers NBT piégés (`Nbt.Read`) : 32 Mo décompressés au plus (gzip lu par morceaux), un million de valeurs au plus
-  par fichier ; `NbtCompound` indexé par nom (lecture linéaire même avec des centaines de milliers de noms) ; chaque boîte
+  illisible). `ftbteams/player/…` n'est jamais envoyé (rien d'utile). Zip piégé : 20 000 entrées, 64 Mo décompressés au plus, taille annoncée vérifiée (`CopyAtMost`). Fichiers NBT et SNBT piégés : voir « Plafonds de lecture ». Chaque boîte
   du PC cherchée une seule fois. Une forme inconnue de PKHeX n'entre pas dans le cache des formes (`FormIndex`).
+- **Plafonds de lecture** (`NbtLimits` : octets décompressés, nombre de valeurs ; 2026-12-22) : équipe 4 Mo et 100 000,
+  PC 16 Mo et 500 000, Pokédex 4 Mo et 200 000, le reste 32 Mo et un million ; SNBT 300 000 valeurs. Mesures à garder en
+  tête avant de les baisser : un Pokémon a environ 70 valeurs (1,4 Ko), un PC plein 213 000 (4 Mo décompressés, 31 Mo en
+  mémoire), le vrai `level.dat` **233 000** (2,6 Mo : registres des mods).
+- `level.dat` : seuls le nom et la graine sont mis en mémoire (`Nbt.Read(..., only: LevelNames)`), le reste est parcouru et
+  passé (`SkipPayload`). Un nouveau champ lu dans `level.dat` s'ajoute à `CobblemonSave.LevelNames`, avec ses parents.
+- Une longueur annoncée par le fichier est vérifiée contre ce qui reste à lire (taille minimale du type,
+  `SmallestSize`) et ne réserve **jamais** de mémoire d'avance : des listes imbriquées annonçant chacune tout le reste
+  du fichier réservaient 800 Mo pour 1 Mo.
+- `NbtCompound` : index par nom à partir de 16 noms seulement (un ensemble vide pèse un octet dans le fichier) ; une
+  valeur retirée laisse sa place vide, qu'elle reprend si elle revient (renuméroter les suivantes serait quadratique).
+- Le monde à stocker est écrit (`Bundle`) avant la transaction : la base n'attend pas la compression.
+- **Taille d'un Pokémon** : gardé sans compression en base (`BankPokemon.Data`), il fait 32 Ko au plus
+  (`CobblemonPokemon.MaxBytes`, marge pour un objet tenu qui a un contenu). Contrôlé à l'envoi d'un monde
+  (`StoredSaveService.ReadWorld`, ajout et mise à jour), qui est refusé en citant la place du Pokémon ; un monde déjà
+  stocké reste lisible. Le nom d'une boîte, recopié dans la place de chacun de ses Pokémon, est raccourci à 50 caractères
+  (`PageName`), jamais dans le fichier du joueur.
 - **Ce qui est stocké est exactement ce qui a été contrôlé** (2026-12-22) : un monde avec deux fichiers pour le PC ou pour
   l'équipe du joueur (autre dossier `xx`, autre casse, entrée en double) est refusé (`StoresProblem`), comme un fichier gardé
   présent deux fois à la casse près (`KeptFiles`) ; seules les copies `.old` de ces deux fichiers sont gardées. Sinon le zip
@@ -161,6 +177,11 @@ les boîtes du PC (100 dans All the Mons, 30 cases).
   le serveur revérifie tout (`CobblemonSave.ZipFromFolder` : chemins exacts, 32 fichiers et 4 Mo par fichier au plus,
   tailles annoncées) ; le nom du dossier, qui sert de nom de fichier, est réduit aux caractères sûrs
   (`CobblemonSave.FolderFileName`). Les messages de refus du navigateur sont des codes fixes.
+- **Fichiers piégés** : tout fichier d'un monde se lit avec un plafond d'octets et de valeurs (`NbtLimits`, `Snbt`), aucune
+  longueur annoncée ne réserve de mémoire, et `level.dat` ne livre que le nom et la graine. Un Pokémon de plus de 32 Ko
+  fait refuser le monde envoyé ; tout texte du fichier recopié en base par Pokémon est borné.
+- **Relectures** : un monde n'est pas relu à chaque affichage ; la complétion passe par `WorldStepsCache` (une lecture par
+  version du monde, une seule à la fois sur le site). Toute écriture de `StoredSave.Data` change `Version`.
 - **Identité** : `cobblemon:<UUID du joueur>:<graine>` (`CobblemonSave.IdentityKey`), une fois sur tout le serveur.
 - **Modifié sur le serveur** (dépôt, retrait) : même règle anti-copie qu'un jeu, mais à temps de jeu égal, c'est
   l'empreinte de ses **Pokémon** qui doit être celle de la version rendue (`StoredSaveService.WorldHash` : le joueur ne

@@ -24,47 +24,59 @@ public sealed record CompletionResult(bool Ok, string Message, int? Id = null);
 
 /// <summary>
 /// Complétions d'un compte (« Défis » → « Complétion (100 %) ») : une partie stockée suivie vers le 100 %, lue à chaque
-/// affichage dans la sauvegarde liée (elle suit donc chaque mise à jour, site ou 3DS). Une par jeu et par compte ; une
+/// affichage dans la sauvegarde liée (elle suit donc chaque mise à jour, site ou 3DS ; un monde Minecraft, plus lourd, n'est
+/// lu qu'une fois par version : <see cref="WorldStepsCache"/>). Une par jeu et par compte ; une
 /// sauvegarde pour une seule complétion (elle peut aussi avoir son living dex). De la 1re à la 9e génération, et All the
 /// Mons sur un monde Minecraft stocké (<see cref="CompletionGames"/>).
 /// </summary>
 public sealed class CompletionService(
     IDbContextFactory<ApplicationDbContext> dbFactory,
     ILogger<CompletionService> logger,
-    NameFilter? nameFilter = null)
+    NameFilter? nameFilter = null,
+    WorldStepsCache? worldSteps = null)
 {
     /// <summary>Noms insultants ; sans l'instance du site (tests), la seule liste écrite dans le code.</summary>
     private readonly NameFilter names = nameFilter ?? new NameFilter();
 
+    /// <summary>Étapes des mondes déjà lus ; sans l'instance du site (tests), les siennes.</summary>
+    private readonly WorldStepsCache worlds = worldSteps ?? new WorldStepsCache();
+
+    /// <summary>Une complétion et sa sauvegarde ; <see cref="Data"/> null pour un monde Minecraft (lu à part, s'il le faut).</summary>
+    private sealed record CompletionRow(int Id, LivingDexGame Game, int SaveId, int SaveVersion, string TrainerName, string FileName, byte[]? Data);
+
+    private static IQueryable<CompletionRow> Rows(IQueryable<Completion> completions) =>
+        completions.AsNoTracking().Select(c => new CompletionRow(c.Id, c.Game, c.StoredSaveId, c.StoredSave!.Version,
+            c.StoredSave.TrainerName, c.StoredSave.FileName, c.Game == LivingDexGame.AllTheMons ? null : c.StoredSave.Data));
+
     /// <summary>Complétions du compte, dans l'ordre des jeux.</summary>
     /// <param name="forVisitor">Vues par un autre joueur : sans celles d'une sauvegarde au dresseur insultant.</param>
-    public async Task<List<CompletionSummary>> ListAsync(string ownerId, bool forVisitor = false)
+    /// <param name="allTheMons">Faux : sans celle d'All the Mons, pour qui ne l'a pas (son monde n'est alors pas lu).</param>
+    public async Task<List<CompletionSummary>> ListAsync(string ownerId, bool forVisitor = false, bool allTheMons = true)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var rows = await db.Completions.AsNoTracking().Where(c => c.OwnerId == ownerId)
-            .Select(c => new { c.Id, c.Game, c.StoredSave!.TrainerName, c.StoredSave.FileName, c.StoredSave.Data })
-            .ToListAsync();
-        return [.. rows.Where(c => !forVisitor || !names.IsBlocked(c.TrainerName)).OrderBy(c => c.Game).Select(c =>
+        var rows = await Rows(db.Completions.Where(c => c.OwnerId == ownerId && (allTheMons || c.Game != LivingDexGame.AllTheMons))).ToListAsync();
+        var summaries = new List<CompletionSummary>();
+        foreach (var c in rows.Where(c => !forVisitor || !names.IsBlocked(c.TrainerName)).OrderBy(c => c.Game))
         {
-            var (steps, _) = Steps(c.Game, c.Data, c.FileName);
-            return new CompletionSummary(c.Id, LivingDexGames.Get(c.Game), SaveLabel(c.TrainerName, c.FileName), c.TrainerName,
-                CompletionProgress.Of(steps, CompletionSections.For(c.Game)));
-        })];
+            var (steps, _) = await StepsAsync(db, c);
+            summaries.Add(new(c.Id, LivingDexGames.Get(c.Game), SaveLabel(c.TrainerName, c.FileName), c.TrainerName,
+                CompletionProgress.Of(steps, CompletionSections.For(c.Game))));
+        }
+        return summaries;
     }
 
     /// <summary>
-    /// Une complétion et ses étapes ; null si elle n'existe pas (ou pas sur ce compte), ou si elle est cachée aux autres
-    /// joueurs (<paramref name="forVisitor"/>, comme <see cref="ListAsync"/>).
+    /// Une complétion et ses étapes ; null si elle n'existe pas (ou pas sur ce compte), si elle est cachée aux autres
+    /// joueurs (<paramref name="forVisitor"/>), ou si c'est celle d'All the Mons pour qui ne l'a pas
+    /// (<paramref name="allTheMons"/> faux), comme <see cref="ListAsync"/>.
     /// </summary>
-    public async Task<CompletionView?> GetAsync(string ownerId, int id, bool forVisitor = false)
+    public async Task<CompletionView?> GetAsync(string ownerId, int id, bool forVisitor = false, bool allTheMons = true)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var c = await db.Completions.AsNoTracking().Where(c => c.Id == id && c.OwnerId == ownerId)
-            .Select(c => new { c.Id, c.Game, c.StoredSave!.TrainerName, c.StoredSave.FileName, c.StoredSave.Data })
-            .FirstOrDefaultAsync();
-        if (c is null || (forVisitor && names.IsBlocked(c.TrainerName)))
+        var c = await Rows(db.Completions.Where(c => c.Id == id && c.OwnerId == ownerId)).FirstOrDefaultAsync();
+        if (c is null || (forVisitor && names.IsBlocked(c.TrainerName)) || (!allTheMons && AllTheMonsLivingDex.Is(c.Game)))
             return null;
-        var (steps, notice) = Steps(c.Game, c.Data, c.FileName);
+        var (steps, notice) = await StepsAsync(db, c);
         return new(c.Id, LivingDexGames.Get(c.Game), SaveLabel(c.TrainerName, c.FileName), c.TrainerName, steps,
             CompletionProgress.Of(steps, CompletionSections.For(c.Game)), notice);
     }
@@ -83,15 +95,20 @@ public sealed class CompletionService(
     /// Étapes lues dans la sauvegarde ou le monde ; aucune si elle ne se lit plus (elle ne compte alors pour rien). Un monde
     /// sans ses quêtes ni ses succès a toutes ses étapes à faire, avec un avertissement.
     /// </summary>
-    private static (List<CompletionStep> Steps, string? Notice) Steps(LivingDexGame game, byte[] data, string fileName)
+    private async Task<WorldSteps> StepsAsync(ApplicationDbContext db, CompletionRow row)
     {
-        if (AllTheMonsLivingDex.Is(game))
-        {
-            if (!CobblemonSave.IsZip(data) || CobblemonSave.TryRead(data, out _) is not { } world)
-                return ([], null);
-            return (AllTheMonsCompletion.Steps(world), world.HasProgress ? null : NoProgressNotice);
-        }
-        return (StoredSaveService.TryRead(data, fileName, out var sav) ? CompletionGames.Steps(sav, game) ?? [] : [], null);
+        if (row.Data is { } data)
+            return new(StoredSaveService.TryRead(data, row.FileName, out var sav) ? CompletionGames.Steps(sav, row.Game) ?? [] : []);
+        return await worlds.GetAsync(row.SaveId, row.SaveVersion, async () =>
+            await db.StoredSaves.AsNoTracking().Where(s => s.Id == row.SaveId).Select(s => new StoredWorldFile(s.Version, s.Data)).FirstOrDefaultAsync());
+    }
+
+    /// <summary>Étapes d'un monde Minecraft stocké.</summary>
+    internal static WorldSteps StepsOfWorld(byte[] data)
+    {
+        if (!CobblemonSave.IsZip(data) || CobblemonSave.TryRead(data, out _) is not { } world)
+            return new([]);
+        return new(AllTheMonsCompletion.Steps(world), world.HasProgress ? null : NoProgressNotice);
     }
 
     /// <summary>Jeux qui ont déjà leur complétion sur ce compte (grisés à la création).</summary>

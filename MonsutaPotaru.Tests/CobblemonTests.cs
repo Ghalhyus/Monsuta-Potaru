@@ -286,6 +286,151 @@ public sealed class CobblemonTests : IDisposable
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(3), $"Lecture en {clock.Elapsed}");
     }
 
+    /// <summary>Octets réservés par <paramref name="action"/> sur ce fil (même s'ils sont aussitôt rendus).</summary>
+    private static long Allocated(Action action)
+    {
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        action();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    private const int Mo = 1024 * 1024;
+
+    /// <summary>Fichier NBT d'une liste (« l ») de <paramref name="count"/> ensembles vides : un octet chacun.</summary>
+    private static byte[] EmptyCompounds(int count, params (string Name, int Value)[] ints)
+    {
+        using var plain = new MemoryStream();
+        plain.Write(ManyKeys(0, ints).AsSpan()[..^1]); // sans la fin de l'ensemble racine
+        plain.Write([9, 0, 1, (byte)'l', 10]);
+        plain.Write(BigEndian(count));
+        plain.Write(new byte[count + 1]);
+        return plain.ToArray();
+    }
+
+    /// <summary>Le vrai monde, avec ce contenu à la place du fichier dont le chemin contient <paramref name="path"/>.</summary>
+    private static byte[] WorldWithFile(string path, byte[] plain)
+    {
+        var files = Unzip(RealZip());
+        files[files.Keys.Single(k => k.Contains(path) && !k.EndsWith(".old"))] = Gzip(plain);
+        return Zip([.. files.Select(f => (f.Key, f.Value))]);
+    }
+
+    [Theory]
+    [InlineData(1)] // longueur annoncée impossible : une liste vide prend 5 octets
+    [InlineData(5)] // longueur possible, d'après la seule taille du fichier
+    public void Nbt_NestedLists_DoNotReserveTheirAnnouncedLength(int bytesPerItem)
+    {
+        // 1 Mo de zéros (1 Ko compressé) : 100 listes l'une dans l'autre, chacune annonçant tout le reste du fichier.
+        var plain = new byte[Mo];
+        new byte[] { 10, 0, 0, 9, 0, 1, (byte)'l' }.CopyTo(plain, 0);
+        for (int i = 0, at = 7; i < 100; i++, at += 5)
+        {
+            plain[at] = (byte)NbtType.List;
+            BigEndian((plain.Length - at - 5) / bytesPerItem).CopyTo(plain, at + 1);
+        }
+
+        var allocated = Allocated(() => Assert.Throws<InvalidDataException>(() => Nbt.Read(plain)));
+
+        Assert.True(allocated < 30 * Mo, $"{allocated / Mo} Mo réservés pour un fichier de 1 Mo");
+    }
+
+    [Fact]
+    public void Nbt_SmallCompounds_StaySmallInMemory()
+    {
+        // Un ensemble vide pèse un octet dans le fichier : pas de table des noms (une centaine d'octets) tant qu'il est petit.
+        const int count = 300_000;
+        var plain = EmptyCompounds(count);
+
+        var allocated = Allocated(() => Nbt.Read(plain));
+
+        Assert.True(allocated / count < 100, $"{allocated / count} octets par ensemble vide");
+    }
+
+    [Theory]
+    [InlineData("playerpartystore", 150_000)]
+    [InlineData("pcstore", 600_000)]
+    public void World_WithFarMoreValuesThanTheGameWrites_IsRefused(string store, int count)
+    {
+        var zip = WorldWithFile(store, EmptyCompounds(count, ("SlotCount", 6), ("BoxCount", 100)));
+
+        Assert.Null(CobblemonSave.TryRead(zip, out var error));
+        Assert.Contains("trop de valeurs", error);
+    }
+
+    [Fact]
+    public void World_WithAFullPc_IsRead()
+    {
+        // Les 100 boîtes d'All the Mons pleines, chaque Pokémon avec une fois et demie les valeurs du Feunnec.
+        var world = RealWorld();
+        for (int i = 0; i < world.BoxCount * CobblemonSave.BoxSize; i++)
+            world.Set(1 + i / CobblemonSave.BoxSize, i % CobblemonSave.BoxSize,
+                Mon("pikachu", i, n => n["donnees"] = new NbtList(NbtType.Int, [.. Enumerable.Range(0, 35).Select(v => new NbtValue(NbtType.Int, v))])));
+
+        var full = CobblemonSave.TryRead(world.Bundle(), out var error);
+
+        Assert.True(full is not null, error);
+        Assert.Equal(3001, full.All.Count());
+    }
+
+    [Fact]
+    public void LevelDat_IsReadWithoutKeepingTheRestOfTheWorld()
+    {
+        // level.dat porte aussi les registres des mods (233 000 valeurs dans le vrai monde) : seuls le nom et la graine servent.
+        var level = new NbtCompound
+        {
+            ["Data"] = new NbtCompound
+            {
+                ["registres"] = new NbtList(NbtType.Compound, [.. Enumerable.Range(0, 900_000).Select(_ => new NbtCompound())]),
+                ["autres"] = new NbtCompound { ["t"] = Text("x"), ["d"] = new NbtValue(NbtType.Double, 1.5), ["a"] = new NbtArray(NbtType.LongArray, new long[] { 1, 2 }) },
+                ["LevelName"] = Text("Piégé"),
+                ["WorldGenSettings"] = new NbtCompound { ["seed"] = new NbtValue(NbtType.Long, 42L) },
+            },
+        };
+        var zip = WorldWithFile("level.dat", Nbt.Write(level, gzip: false));
+        CobblemonSave? world = null;
+
+        var allocated = Allocated(() => world = CobblemonSave.TryRead(zip, out _));
+
+        Assert.Equal(("Piégé", 42L), (world!.WorldName, world.Seed));
+        Assert.True(allocated < 30 * Mo, $"{allocated / Mo} Mo réservés pour un nom et une graine");
+    }
+
+    [Fact]
+    public void NbtCompound_RemovesValuesQuickly()
+    {
+        // 64 cases d'équipe en tête, suivies de 900 000 noms : chaque retrait ne doit pas renuméroter tous les suivants.
+        var root = Nbt.Read(ManyKeys(900_000, [.. Enumerable.Range(0, 64).Select(i => ($"Slot{i}", i))]));
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 64; i++)
+            root[$"Slot{i}"] = null;
+        clock.Stop();
+
+        Assert.Equal(900_000, root.Keys.Count());
+        Assert.True(clock.Elapsed < TimeSpan.FromMilliseconds(500), $"64 retraits en {clock.Elapsed}");
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(40)] // assez de noms pour la table
+    public void NbtCompound_RemovedValue_IsGone_UntilSetAgain(int keys)
+    {
+        var root = Nbt.Read(ManyKeys(keys));
+        root["k1"] = null;
+        root["absent"] = null;
+
+        Assert.False(root.Contains("k1"));
+        Assert.Null(root["k1"]);
+        string[] left = [.. Enumerable.Range(0, keys).Where(i => i != 1).Select(i => $"k{i}")];
+        Assert.Equal(left, root.Keys);
+        Assert.Equal(left, ((NbtCompound)root.Clone()).Keys);
+        Assert.Equal(left, Nbt.Read(Nbt.Write(root, gzip: true)).Keys);
+
+        root["k1"] = Text("revenu");
+        Assert.Equal("revenu", root.String("k1"));
+        Assert.Equal(keys, Nbt.Read(Nbt.Write(root, gzip: false)).Keys.Count());
+    }
+
     [Fact]
     public void UnknownForms_AreNotKeptInMemory()
     {

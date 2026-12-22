@@ -1760,7 +1760,9 @@ textes communs (`Completion.cs`), lecture d'une partie (`Gen1Completion.cs` à `
   Perle : la sauvegarde est proposée pour les deux jeux.
 - **Lue dans la sauvegarde liée** à chaque affichage (drapeaux d'événements, objets ramassés, objets cachés, échanges,
   badges, Pokédex « capturé » du jeu, Panthéon, amitié de Pikachu) : à jour à chaque mise à jour de la sauvegarde. Rien
-  à cocher à la main.
+  à cocher à la main. Exception : un monde Minecraft, plus lourd, n'est lu qu'une fois par version (`WorldStepsCache`, en
+  mémoire, 32 mondes) ; pour qui n'a pas All the Mons, il n'est pas lu du tout (`allTheMons` de `ListAsync` et
+  `GetAsync`).
 - **Sections** au même poids (pourcentage global = moyenne des sections, fractions exactes, arrondi vers le bas : 100 %
   seulement quand tout est fait) : Histoire (badges, étapes clés, Ligue ; Jaune : amitié de Pikachu au maximum ; 2e
   génération : les 16 badges, Red ; 7e génération : les épreuves par leur cristal Z, les Poké Montures), Pokédex (les

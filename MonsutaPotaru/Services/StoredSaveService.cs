@@ -914,7 +914,10 @@ public sealed class StoredSaveService(
     internal static byte[] ForPlayer(StoredSave save) =>
         IsWorld(save) && CobblemonSave.TryRead(save.Data, out _) is { } world ? world.Write() : save.Data;
 
-    /// <summary>Le monde envoyé, avec son identité (level.dat) et son temps de jeu (stats) ; sinon le refus.</summary>
+    /// <summary>
+    /// Le monde envoyé, avec son identité (level.dat) et son temps de jeu (stats), sans Pokémon démesuré
+    /// (<see cref="CobblemonPokemon.MaxBytes"/>) ; sinon le refus.
+    /// </summary>
     private static CobblemonSave? ReadWorld(byte[] data, out StoreResult refusal)
     {
         var world = CobblemonSave.TryRead(data, out var error);
@@ -922,7 +925,14 @@ public sealed class StoredSaveService(
         if (world is not null)
             message = world.HasLevel ? CobblemonSave.NoStatsMessage : CobblemonSave.NoLevelMessage;
         refusal = new(StoreStatus.Invalid, message);
-        return world is { HasLevel: true, PlayTimeSeconds: not null } ? world : null;
+        if (world is not { HasLevel: true, PlayTimeSeconds: not null })
+            return null;
+        var tooHeavy = world.AllWithLocation().FirstOrDefault(p => p.Pokemon.ToBytes().Length > CobblemonPokemon.MaxBytes).Location;
+        if (tooHeavy is null)
+            return world;
+        refusal = new(StoreStatus.Invalid, $"Un Pokémon de ce monde est trop gros pour être gardé ({tooHeavy}). "
+            + "S'il tient un objet rempli (un sac, par exemple), vide-le dans le jeu, puis renvoie le monde.");
+        return null;
     }
 
     /// <summary>
@@ -934,6 +944,7 @@ public sealed class StoredSaveService(
         if (ReadWorld(data, out var refusal) is not { } world)
             return refusal;
         var key = world.IdentityKey!;
+        var bundle = world.Bundle(); // avant la transaction : la base n'attend pas la compression
 
         await using var db = await dbFactory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
@@ -958,7 +969,7 @@ public sealed class StoredSaveService(
 
         var now = DateTime.UtcNow;
         var save = new StoredSave { OwnerId = ownerId, IdentityKey = key, UploadedAt = now };
-        FillWorld(save, world, fileName, now);
+        FillWorld(save, world, bundle, fileName, now);
         save.DownloadedSinceModification = modification is not null; // c'est la version rendue par le serveur
         ClearIfMoreAdvanced(db, modification, playTime, save);
         db.StoredSaves.Add(save);
@@ -1005,13 +1016,14 @@ public sealed class StoredSaveService(
             return versionRefusal;
 
         await WriteBackupAsync(ownerId, save, "remplacee"); // avant la transaction, comme pour un jeu
+        var bundle = world.Bundle(); // de même
         await using var tx = await db.Database.BeginTransactionAsync();
         if (await CapacityRefusalAsync(db, ownerId, pokemon.Count, save.PokemonCount) is { } full)
             return full;
 
         await db.BankPokemon.Where(p => p.StoredSaveId == save.Id).ExecuteDeleteAsync();
         var now = DateTime.UtcNow;
-        FillWorld(save, world, fileName, now);
+        FillWorld(save, world, bundle, fileName, now);
         ClearIfMoreAdvanced(db, modification, playTime, save);
         await AddWorldPokemonAsync(db, save, world, pokemon, ownerId, now);
         try
@@ -1059,12 +1071,12 @@ public sealed class StoredSaveService(
 
     /// <summary>
     /// Un monde : « All the Mons — Kantalia » (le nom du monde à la place du dresseur), génération 0, sans numéro de
-    /// dresseur ; seuls ses fichiers utiles sont gardés.
+    /// dresseur ; seuls ses fichiers utiles sont gardés (<paramref name="bundle"/> : <see cref="CobblemonSave.Bundle"/>).
     /// </summary>
-    private static void FillWorld(StoredSave save, CobblemonSave world, string fileName, DateTime now)
+    private static void FillWorld(StoredSave save, CobblemonSave world, byte[] bundle, string fileName, DateTime now)
     {
         save.FileName = fileName;
-        save.Data = world.Bundle();
+        save.Data = bundle;
         save.GameName = CobblemonSave.GameName;
         save.Generation = 0;
         save.TrainerName = world.WorldName!;

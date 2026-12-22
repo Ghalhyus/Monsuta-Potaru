@@ -65,6 +65,7 @@ public abstract class PageTestContext : BunitContext
         Services.AddSingleton(TestDatabase.Cries);
         Services.AddScoped<LivingDexService>();
         Services.AddScoped<CompletionService>();
+        Services.AddSingleton<WorldStepsCache>();
         Services.AddScoped<RibbonService>();
         Services.AddScoped<StatisticsService>();
         Services.AddScoped<WalletState>();

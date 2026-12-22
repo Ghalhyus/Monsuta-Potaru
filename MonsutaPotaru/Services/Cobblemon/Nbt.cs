@@ -45,49 +45,70 @@ public sealed class NbtList(NbtType elementType, List<INbtTag> items) : INbtTag
 }
 
 /// <summary>
-/// Ensemble de valeurs nommées, dans l'ordre du fichier (gardé à la réécriture). Index par nom : un fichier envoyé avec des
-/// centaines de milliers de noms se lit en temps linéaire (une recherche dans la liste à chaque nom serait quadratique).
+/// Ensemble de valeurs nommées, dans l'ordre du fichier (gardé à la réécriture). Index par nom à partir de
+/// <see cref="IndexedFrom"/> noms : un fichier envoyé avec des centaines de milliers de noms se lit en temps linéaire (une
+/// recherche dans la liste à chaque nom serait quadratique), et un petit ensemble (presque tous) reste léger en mémoire.
 /// </summary>
 public sealed class NbtCompound : INbtTag
 {
-    private readonly List<KeyValuePair<string, INbtTag>> _entries = [];
-    private readonly Dictionary<string, int> _index = new(StringComparer.Ordinal);
+    /// <summary>Nombre de noms à partir duquel l'ensemble a son index (avant, ils sont comparés un à un).</summary>
+    private const int IndexedFrom = 16;
+
+    /// <summary>
+    /// Une valeur retirée laisse sa place, vide (null) : renuméroter les suivantes à chaque retrait serait quadratique. Elle la
+    /// reprend si elle revient.
+    /// </summary>
+    private readonly List<KeyValuePair<string, INbtTag?>> _entries = [];
+    private Dictionary<string, int>? _index;
 
     public NbtType Type => NbtType.Compound;
-    public IEnumerable<KeyValuePair<string, INbtTag>> Entries => _entries;
-    public IEnumerable<string> Keys => _entries.Select(e => e.Key);
 
+    public IEnumerable<KeyValuePair<string, INbtTag>> Entries
+    {
+        get
+        {
+            foreach (var (name, value) in _entries)
+                if (value is not null)
+                    yield return new(name, value);
+        }
+    }
+
+    public IEnumerable<string> Keys => Entries.Select(e => e.Key);
+
+    /// <summary>Valeur de ce nom, null si elle n'existe pas ; écrire null la retire.</summary>
     public INbtTag? this[string name]
     {
-        get => _index.TryGetValue(name, out var index) ? _entries[index].Value : null;
+        get => PlaceOf(name) is var place and >= 0 ? _entries[place].Value : null;
         set
         {
-            var found = _index.TryGetValue(name, out var index);
-            if (value is null)
-            {
-                if (found) Remove(index);
-            }
-            else if (found) _entries[index] = new(name, value);
-            else Add(name, value);
+            if (PlaceOf(name) is var place and >= 0)
+                _entries[place] = new(name, value);
+            else if (value is not null)
+                Add(name, value);
         }
+    }
+
+    /// <summary>Place de ce nom (même si sa valeur a été retirée) ; -1 s'il n'a jamais été là.</summary>
+    private int PlaceOf(string name)
+    {
+        if (_index is not null)
+            return _index.GetValueOrDefault(name, -1);
+        for (int i = 0; i < _entries.Count; i++)
+            if (_entries[i].Key == name)
+                return i;
+        return -1;
     }
 
     private void Add(string name, INbtTag value)
     {
-        _index[name] = _entries.Count;
         _entries.Add(new(name, value));
+        if (_index is not null)
+            _index[name] = _entries.Count - 1;
+        else if (_entries.Count == IndexedFrom)
+            _index = _entries.Select((e, place) => (e.Key, place)).ToDictionary(e => e.Key, e => e.place, StringComparer.Ordinal);
     }
 
-    /// <summary>Retire une valeur ; celles qui la suivaient reculent d'un rang.</summary>
-    private void Remove(int index)
-    {
-        _index.Remove(_entries[index].Key);
-        _entries.RemoveAt(index);
-        for (int i = index; i < _entries.Count; i++)
-            _index[_entries[i].Key] = i;
-    }
-
-    public bool Contains(string name) => _index.ContainsKey(name);
+    public bool Contains(string name) => this[name] is not null;
 
     public NbtCompound? Compound(string name) => this[name] as NbtCompound;
     public NbtList? List(string name) => this[name] as NbtList;
@@ -108,10 +129,20 @@ public sealed class NbtCompound : INbtTag
     public INbtTag Clone()
     {
         var copy = new NbtCompound();
-        foreach (var (key, tag) in _entries)
+        foreach (var (key, tag) in Entries)
             copy.Add(key, tag.Clone());
         return copy;
     }
+}
+
+/// <summary>
+/// Ce qu'un fichier NBT peut porter au plus : octets une fois décompressé, et nombre de valeurs. Un fichier piégé (quelques
+/// Ko de gzip qui donnent des gigaoctets, ou des millions de valeurs vides) ne fait pas déborder la mémoire. Un fichier dont
+/// on connaît le contenu a ses propres plafonds, plus bas (<see cref="CobblemonSave"/>).
+/// </summary>
+public sealed record NbtLimits(int PlainBytes, int Values)
+{
+    public static readonly NbtLimits Default = new(32 * 1024 * 1024, 1_000_000);
 }
 
 /// <summary>
@@ -123,22 +154,21 @@ public static class Nbt
     /// <summary>Profondeur maximale (comme Minecraft) : un fichier trafiqué ne fait pas déborder la pile.</summary>
     private const int MaxDepth = 512;
 
-    /// <summary>
-    /// Taille d'un fichier décompressé et nombre de valeurs qu'il peut porter : un fichier piégé (quelques Ko de gzip qui
-    /// donnent des gigaoctets, ou des millions de valeurs vides) ne fait pas déborder la mémoire. Un vrai PC de 100 boîtes
-    /// pleines reste loin dessous.
-    /// </summary>
-    private const int MaxPlainBytes = 32 * 1024 * 1024;
-    private const int MaxValues = 1_000_000;
+
 
     public static bool IsGzip(ReadOnlySpan<byte> data) => data.Length >= 2 && data[0] == 0x1F && data[1] == 0x8B;
 
-    /// <summary>Ensemble racine d'un fichier, compressé en gzip ou non ; une erreur si ce n'est pas du NBT.</summary>
-    public static NbtCompound Read(byte[] data)
+    /// <summary>
+    /// Ensemble racine d'un fichier, compressé en gzip ou non ; une erreur si ce n'est pas du NBT, ou au-delà de
+    /// <paramref name="limits"/> (<see cref="NbtLimits.Default"/> sinon).
+    /// </summary>
+    /// <param name="only">Seuls noms gardés, à toutes les profondeurs : le reste est parcouru sans être mis en mémoire.</param>
+    public static NbtCompound Read(byte[] data, NbtLimits? limits = null, IReadOnlySet<string>? only = null)
     {
+        limits ??= NbtLimits.Default;
         if (IsGzip(data))
-            data = Gunzip(data);
-        var reader = new BinaryReaderBE(data);
+            data = Gunzip(data, limits.PlainBytes);
+        var reader = new BinaryReaderBE(data, limits.Values, only);
         if ((NbtType)reader.Byte() != NbtType.Compound)
             throw new InvalidDataException("Le fichier ne commence pas par un ensemble NBT.");
         reader.String(); // nom de la racine (vide)
@@ -146,8 +176,8 @@ public static class Nbt
         return root;
     }
 
-    /// <summary>Décompresse au plus <see cref="MaxPlainBytes"/> octets ; une erreur au-delà.</summary>
-    private static byte[] Gunzip(byte[] data)
+    /// <summary>Décompresse au plus <paramref name="maxBytes"/> octets ; une erreur au-delà.</summary>
+    private static byte[] Gunzip(byte[] data, int maxBytes)
     {
         using var gzip = new GZipStream(new MemoryStream(data), CompressionMode.Decompress);
         using var plain = new MemoryStream();
@@ -155,7 +185,7 @@ public static class Nbt
         int read;
         while ((read = gzip.Read(buffer, 0, buffer.Length)) > 0)
         {
-            if (plain.Length + read > MaxPlainBytes)
+            if (plain.Length + read > maxBytes)
                 throw new InvalidDataException("Fichier NBT trop gros une fois décompressé.");
             plain.Write(buffer, 0, read);
         }
@@ -178,12 +208,20 @@ public static class Nbt
         return packed.ToArray();
     }
 
-    private static INbtTag ReadPayload(BinaryReaderBE r, NbtType type, int depth)
+    /// <summary>Une valeur de plus, à cette profondeur : une erreur au-delà des plafonds.</summary>
+    private static void CountValue(BinaryReaderBE r, int depth)
     {
         if (depth > MaxDepth)
             throw new InvalidDataException("Fichier NBT trop imbriqué.");
-        if (++r.Values > MaxValues)
+        if (++r.Values > r.MaxValues)
             throw new InvalidDataException("Fichier NBT avec trop de valeurs.");
+    }
+
+    private static InvalidDataException UnknownType(NbtType type) => new($"Type NBT inconnu ({(byte)type}).");
+
+    private static INbtTag ReadPayload(BinaryReaderBE r, NbtType type, int depth)
+    {
+        CountValue(r, depth);
         return type switch
         {
             NbtType.Byte => new NbtValue(type, (sbyte)r.Byte()),
@@ -198,9 +236,56 @@ public static class Nbt
             NbtType.LongArray => new NbtArray(type, ReadArray(r.Length(8), r.Long)),
             NbtType.List => ReadList(r, depth),
             NbtType.Compound => ReadCompound(r, depth),
-            _ => throw new InvalidDataException($"Type NBT inconnu ({(byte)type})."),
+            _ => throw UnknownType(type),
         };
     }
+
+    /// <summary>Passe une valeur sans la mettre en mémoire (<c>only</c> de <see cref="Read"/>), avec les mêmes contrôles.</summary>
+    private static void SkipPayload(BinaryReaderBE r, NbtType type, int depth)
+    {
+        CountValue(r, depth);
+        switch (type)
+        {
+            case NbtType.String:
+                r.Bytes((ushort)r.Short());
+                break;
+            case NbtType.ByteArray:
+                r.Bytes(r.Length());
+                break;
+            case NbtType.IntArray:
+                r.Bytes(r.Length(4) * 4);
+                break;
+            case NbtType.LongArray:
+                r.Bytes(r.Length(8) * 8);
+                break;
+            case NbtType.List:
+                var (elementType, count) = ReadListHeader(r);
+                for (int i = 0; i < count; i++)
+                    SkipPayload(r, elementType, depth + 1);
+                break;
+            case NbtType.Compound:
+                for (var childType = (NbtType)r.Byte(); childType != NbtType.End; childType = (NbtType)r.Byte())
+                {
+                    r.Bytes((ushort)r.Short()); // nom
+                    SkipPayload(r, childType, depth + 1);
+                }
+                break;
+            default:
+                r.Bytes(SmallestSize(type)); // nombre
+                break;
+        }
+    }
+
+    /// <summary>Octets que prend au moins une valeur de ce type (sa taille exacte pour un nombre).</summary>
+    private static int SmallestSize(NbtType type) => type switch
+    {
+        NbtType.Byte or NbtType.Compound => 1, // ensemble vide : sa fin
+        NbtType.Short or NbtType.String => 2,
+        NbtType.Int or NbtType.Float or NbtType.ByteArray or NbtType.IntArray or NbtType.LongArray => 4,
+        NbtType.List => 5,
+        NbtType.Long or NbtType.Double => 8,
+        _ => throw UnknownType(type),
+    };
 
     /// <summary>count valeurs lues une à une, dans l'ordre.</summary>
     private static T[] ReadArray<T>(int count, Func<T> read)
@@ -211,13 +296,21 @@ public static class Nbt
         return values;
     }
 
-    private static NbtList ReadList(BinaryReaderBE r, int depth)
+    /// <summary>Type et longueur d'une liste, longueur vérifiée contre ce qui reste à lire.</summary>
+    private static (NbtType ElementType, int Count) ReadListHeader(BinaryReaderBE r)
     {
         var elementType = (NbtType)r.Byte();
         var count = r.Int();
-        if (count < 0 || count > r.Remaining)
+        if (count < 0 || count > 0 && (long)count * SmallestSize(elementType) > r.Remaining)
             throw new InvalidDataException("Liste NBT de longueur invalide.");
-        var items = new List<INbtTag>(count);
+        return (elementType, count);
+    }
+
+    private static NbtList ReadList(BinaryReaderBE r, int depth)
+    {
+        var (elementType, count) = ReadListHeader(r);
+        // Sans réserver count places : des listes imbriquées annonçant chacune tout le reste du fichier rempliraient la mémoire.
+        var items = new List<INbtTag>();
         for (int i = 0; i < count; i++)
             items.Add(ReadPayload(r, elementType, depth + 1));
         return new NbtList(elementType, items);
@@ -229,7 +322,10 @@ public static class Nbt
         for (var childType = (NbtType)r.Byte(); childType != NbtType.End; childType = (NbtType)r.Byte())
         {
             var name = r.String();
-            compound[name] = ReadPayload(r, childType, depth + 1);
+            if (r.Keeps(name))
+                compound[name] = ReadPayload(r, childType, depth + 1);
+            else
+                SkipPayload(r, childType, depth + 1);
         }
         return compound;
     }
@@ -298,14 +394,18 @@ public static class Nbt
     }
 
     /// <summary>Lecture gros-boutiste, avec contrôle des longueurs (un fichier tronqué donne une erreur claire).</summary>
-    private sealed class BinaryReaderBE(byte[] data)
+    private sealed class BinaryReaderBE(byte[] data, int maxValues, IReadOnlySet<string>? only)
     {
         private int _pos;
 
         public int Remaining => data.Length - _pos;
 
-        /// <summary>Valeurs lues jusqu'ici (limite <see cref="MaxValues"/>).</summary>
+        /// <summary>Valeurs lues ou passées jusqu'ici (limite <see cref="MaxValues"/>).</summary>
         public int Values { get; set; }
+        public int MaxValues => maxValues;
+
+        /// <summary>La valeur de ce nom est à garder (sinon, passée).</summary>
+        public bool Keeps(string name) => only is null || only.Contains(name);
 
         public ReadOnlySpan<byte> Bytes(int count)
         {

@@ -210,6 +210,12 @@ public sealed class CobblemonPokemon(NbtCompound nbt)
     /// </summary>
     public bool IsTethered => Nbt.Contains("TetheringId");
 
+    /// <summary>
+    /// Taille d'un Pokémon qu'un monde envoyé peut porter (<see cref="ToBytes"/>) : il est gardé tel quel en base, une ligne
+    /// chacun. Un Pokémon ordinaire fait environ 1,4 Ko ; la marge est pour un objet tenu qui a son propre contenu.
+    /// </summary>
+    public const int MaxBytes = 32 * 1024;
+
     /// <summary>Le Pokémon sans compression (ce que garde <see cref="Data.BankPokemon.Data"/>).</summary>
     public byte[] ToBytes() => Services.Nbt.Write(Nbt, gzip: false);
 

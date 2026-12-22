@@ -28,7 +28,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Page `Comp
   - visiteur : la case « Statistiques » suffit (les moyennes se voient même si ses pages Rubans ou Complétion sont
     cachées), sans lien.
 - Pas de cache : chaque onglet calcule à sa première ouverture, gardé pour la visite (`??=` dans `OnParametersSetAsync`,
-  remis à zéro si le joueur affiché change).
+  remis à zéro si le joueur affiché change). Seul le monde de la complétion All the Mons est gardé (`WorldStepsCache`).
 
 ## Pièges
 - Une seule moyenne exacte (`StatisticsService.Mean`, fractions `BigInteger`) pour les living dex, les rubans et les

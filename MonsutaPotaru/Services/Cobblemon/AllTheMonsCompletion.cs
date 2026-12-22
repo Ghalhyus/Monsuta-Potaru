@@ -75,7 +75,7 @@ public static class AllTheMonsCompletion
         NbtCompound root;
         try
         {
-            root = Nbt.Read(data);
+            root = Nbt.Read(data, CobblemonSave.PokedexLimits);
         }
         catch (Exception e) when (e is InvalidDataException or IOException)
         {

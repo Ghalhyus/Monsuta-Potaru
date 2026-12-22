@@ -101,8 +101,8 @@ public sealed class StatisticsService(IDbContextFactory<ApplicationDbContext> db
     /// </summary>
     public async Task<CompletionStats> CompletionsAsync(string userId, bool allTheMons = true)
     {
-        var list = await completions.ListAsync(userId);
-        return Summarize([.. list.Where(c => allTheMons || !AllTheMonsLivingDex.Is(c.Game.Game)).Select(c => c.Progress)]);
+        var list = await completions.ListAsync(userId, allTheMons: allTheMons);
+        return Summarize([.. list.Select(c => c.Progress)]);
     }
 
     /// <summary>Moyennes d'un groupe de living dex, chacun dans les modes qu'il a.</summary>

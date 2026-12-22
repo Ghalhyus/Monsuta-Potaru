@@ -69,8 +69,9 @@
   parc : `parc.md`), F2 (monde Minecraft au second PC caché : `minecraft.md`) et F12, avec F50, F51 et F56 (action envoyée
   pendant la validation de « Transfert », Pokémon en double : `collection.md`), F1 (envois refusés gardés sans limite), F3
   avec F43 (copies de sécurité d'un compte) et F16 (analyse faite avant les refus rapides, envois sans limite :
-  `collection.md`), F10 (limite de l'API 3DS contournée) et F15 (consoles reliées sans limite : `synchronisation-3ds.md`).
-  Les autres restent à traiter : les lire dans le rapport, sans les décrire ici (dépôt public).
+  `collection.md`), F10 (limite de l'API 3DS contournée) et F15 (consoles reliées sans limite : `synchronisation-3ds.md`),
+  F8, F11, F17 et F18 (fichiers d'un monde Minecraft qui épuisent la mémoire ou le processeur : `minecraft.md`, « Plafonds de
+  lecture »). Les autres restent à traiter : les lire dans le rapport, sans les décrire ici (dépôt public).
 - Piège des tests : les échecs de connexion s'écrivent en SQL, l'utilisateur chargé par `UserManager` dans le même
   contexte reste ancien ; un test les relit avec un nouveau contexte (`AccountServiceTests`).
 

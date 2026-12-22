@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
@@ -308,6 +309,112 @@ public sealed class AllTheMonsCompletionTests : IDisposable
         Assert.Equal(1, stats.Sections.Single(s => s.Section == CompletionSection.Pokedex).Average.Count);
         Assert.Equal(13, stats.Sections.Single(s => s.Section == CompletionSection.ModpackQuests).Average.Tenths);
         Assert.Equal(19, stats.Sections.Single(s => s.Section == CompletionSection.Advancements).Average.Tenths);
+    }
+
+    // ---------- Fichiers piégés, relectures ----------
+
+    [Fact]
+    public void Snbt_WithTooManyValues_IsRefused()
+    {
+        // 4 Mo d'ensembles vides : trois caractères chacun dans le fichier, une centaine d'octets en mémoire.
+        Assert.Null(Snbt.TryParse("[" + string.Concat(Enumerable.Repeat("{},", 1_300_000)) + "]"));
+        // Bien plus que le livre de quêtes terminé (4 656 quêtes, avec leurs tâches et leurs récompenses) : lu
+        var completed = string.Join('\n', Enumerable.Range(0, 100_000).Select(i => $"{i:X16}: {i}L"));
+        Assert.Equal(100_000, AllTheMonsCompletion.DoneQuests(Utf8($"{{ completed: {{ {completed} }} }}")).Count);
+    }
+
+    /// <summary>Le fichier du monde remplacé en base, sans nouvelle version (seule une relecture le verrait).</summary>
+    private async Task ReplaceStoredFile(int worldId, byte[] data, bool newVersion)
+    {
+        await using var db = await _db.Factory.CreateDbContextAsync();
+        await db.StoredSaves.Where(s => s.Id == worldId)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.Data, data).SetProperty(s => s.Version, s => s.Version + (newVersion ? 1 : 0)));
+    }
+
+    [Fact]
+    public async Task Service_ReadsAWorldOncePerVersion()
+    {
+        var worldId = await StoreWorld();
+        var id = (await _completions.CreateAsync("sacha", worldId, LivingDexGame.AllTheMons)).Id!.Value;
+        Assert.Equal(11, (await _completions.GetAsync("sacha", id))!.Progress.Tenths);
+
+        // Affichages suivants (page, liste, autre joueur) : le monde n'est ni relu ni décompressé
+        await ReplaceStoredFile(worldId, [1, 2, 3], newVersion: false);
+        Assert.Equal(11, (await _completions.GetAsync("sacha", id))!.Progress.Tenths);
+        Assert.Equal(11, (await _completions.ListAsync("sacha", forVisitor: true)).Single().Progress.Tenths);
+
+        // Nouvelle version du monde : relu
+        await ReplaceStoredFile(worldId, [1, 2, 3], newVersion: true);
+        Assert.Empty((await _completions.GetAsync("sacha", id))!.Steps);
+        Assert.Equal(0, (await _completions.ListAsync("sacha")).Single().Progress.Tenths);
+    }
+
+    [Fact]
+    public async Task Service_DoesNotReadTheWorld_ForSomeoneWithoutAllTheMons()
+    {
+        var cache = new WorldStepsCache();
+        var completions = new CompletionService(_db.Factory, NullLogger<CompletionService>.Instance, worldSteps: cache);
+        var id = (await completions.CreateAsync("sacha", await StoreWorld(), LivingDexGame.AllTheMons)).Id!.Value;
+
+        Assert.Empty(await completions.ListAsync("sacha", forVisitor: true, allTheMons: false));
+        Assert.Null(await completions.GetAsync("sacha", id, forVisitor: true, allTheMons: false));
+        Assert.Equal(0, cache.Count);
+
+        Assert.NotNull(await completions.GetAsync("sacha", id, forVisitor: true));
+        Assert.Equal(1, cache.Count);
+    }
+
+    [Fact]
+    public async Task WorldStepsCache_ReadsOnce_ForPagesOpenedTogether()
+    {
+        var cache = new WorldStepsCache();
+        var zip = CobblemonTests.RealZip();
+        var reads = 0;
+        async Task<StoredWorldFile?> Load()
+        {
+            Interlocked.Increment(ref reads);
+            await Task.Delay(50); // les autres pages arrivent pendant la lecture
+            return new(3, zip);
+        }
+
+        var steps = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Task.Run(() => cache.GetAsync(1, 3, Load))));
+
+        Assert.Equal(1, reads);
+        Assert.All(steps, s => Assert.Equal(4656 + 1735 + 1027, s.Steps.Count));
+    }
+
+    [Fact]
+    public async Task WorldStepsCache_ForgetsTheLeastRecentlyShownWorld()
+    {
+        var cache = new WorldStepsCache();
+        var reads = new List<int>();
+        Task<WorldSteps> Show(int saveId) => cache.GetAsync(saveId, 0, () =>
+        {
+            reads.Add(saveId);
+            return Task.FromResult<StoredWorldFile?>(new(0, [1, 2, 3]));
+        });
+        for (int id = 1; id <= WorldStepsCache.MaxWorlds; id++)
+            await Show(id);
+        await Show(1); // revu : le plus ancien est alors le 2
+        await Show(1000);
+        Assert.Equal(WorldStepsCache.MaxWorlds, cache.Count);
+
+        reads.Clear();
+        await Show(1);
+        await Show(2);
+        Assert.Equal([2], reads);
+    }
+
+    [Fact]
+    public async Task WorldStepsCache_KeepsNothing_WhenTheWorldIsGoneOrTheReadFails()
+    {
+        var cache = new WorldStepsCache();
+        Assert.Empty((await cache.GetAsync(1, 0, () => Task.FromResult<StoredWorldFile?>(null))).Steps);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => cache.GetAsync(1, 0, () => throw new InvalidOperationException()));
+        Assert.Equal(0, cache.Count);
+
+        // Le tour est rendu : la lecture suivante passe
+        Assert.NotEmpty((await cache.GetAsync(1, 0, () => Task.FromResult<StoredWorldFile?>(new(0, CobblemonTests.RealZip())))).Steps);
     }
 
     // ---------- Service ----------

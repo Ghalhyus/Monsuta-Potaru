@@ -196,6 +196,57 @@ public sealed class StoredWorldTests : IDisposable
         Assert.False(Assert.Single(await _saves.ListAsync("sacha")).ModifiedOnServer);
     }
 
+    /// <summary>Un Pokémon qui porte ces octets en plus (l'objet tenu garde son contenu : un sac d'un mod, par exemple).</summary>
+    private static CobblemonPokemon HeavyMon(int bytes) =>
+        CobblemonTests.Mon("eevee", 1, n => n["contenu"] = new NbtArray(NbtType.ByteArray, new sbyte[bytes]));
+
+    [Fact]
+    public async Task Upload_RefusesAPokemonFarHeavierThanTheGameWrites()
+    {
+        // Gardé tel quel en base, sans compression : quelques Ko de zip y écriraient des Mo.
+        const string Refusal = "Un Pokémon de ce monde est trop gros pour être gardé (Boîte 1, case 1). S'il tient un objet rempli (un sac, par exemple), vide-le dans le jeu, puis renvoie le monde.";
+        var heavy = CobblemonTests.World(HeavyMon(CobblemonPokemon.MaxBytes));
+
+        var added = await _saves.AddAsync("sacha", "Kantalia.zip", heavy);
+        Assert.Equal((StoreStatus.Invalid, Refusal), (added.Status, added.Message));
+        Assert.Empty(await _saves.ListAsync("sacha"));
+
+        // De même pour la mise à jour : la version stockée reste
+        var info = await StoreWorld(CobblemonTests.Mon("eevee", 1));
+        var updated = await _saves.UpdateAsync("sacha", info.Id, "Kantalia.zip", heavy);
+        Assert.Equal((StoreStatus.Invalid, Refusal), (updated.Status, updated.Message));
+        await using var db = _db.NewContext();
+        Assert.Equal(2, await db.BankPokemon.CountAsync());
+        Assert.All(await db.BankPokemon.ToListAsync(), p => Assert.True(p.Data.Length < 2000, $"{p.Data.Length} octets"));
+    }
+
+    [Fact]
+    public async Task Upload_AcceptsAPokemonHoldingAFilledItem()
+    {
+        var info = await StoreWorld(HeavyMon(20_000)); // quinze fois un Pokémon ordinaire
+        Assert.Equal(2, info.PokemonCount);
+    }
+
+    [Fact]
+    public async Task Upload_ShortensAnEndlessBoxName()
+    {
+        // Le nom d'une boîte est recopié dans la place de chacun de ses Pokémon.
+        var files = CobblemonTests.Unzip(CobblemonTests.World(CobblemonTests.Mon("eevee", 1)));
+        var path = files.Keys.Single(k => k.Contains("pcstore") && k.EndsWith(".dat"));
+        var pc = Nbt.Read(files[path]);
+        pc.Compound("Box0")!["BoxName"] = CobblemonTests.Text(new string('a', 49) + "😀" + new string('b', 60_000));
+        files[path] = Nbt.Write(pc, gzip: true);
+
+        var result = await _saves.AddAsync("sacha", "Kantalia.zip", CobblemonTests.Zip([.. files.Select(f => (f.Key, f.Value))]));
+
+        Assert.True(result.Ok, result.Message);
+        await using var db = _db.NewContext();
+        Assert.Equal(new string('a', 49) + "…, case 1", (await db.BankPokemon.SingleAsync(p => p.Location != "Équipe 1")).Location); // l'émoji n'est pas coupé en deux
+        // Le nom reste entier dans le fichier du joueur
+        var stored = CobblemonTests.Unzip((await db.StoredSaves.SingleAsync()).Data);
+        Assert.Equal(60_051, Nbt.Read(stored[path]).Compound("Box0")!.String("BoxName")!.Length);
+    }
+
     [Fact]
     public async Task StoredWorld_StaysOutOfGameFeatures()
     {

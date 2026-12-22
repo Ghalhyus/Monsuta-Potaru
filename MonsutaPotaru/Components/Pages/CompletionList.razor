@@ -263,7 +263,7 @@ else
         }
         else
             userId = (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
-        completions = [.. (await Completions.ListAsync(userId, Visitor)).Where(c => allTheMons || !AllTheMonsLivingDex.Is(c.Game.Game))];
+        completions = await Completions.ListAsync(userId, Visitor, allTheMons);
         taken = await Completions.TakenGamesAsync(userId);
     }
 

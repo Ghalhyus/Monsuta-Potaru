@@ -8,11 +8,18 @@ namespace MonsutaPotaru.Services;
 /// (<c>ftbquests/&lt;équipe&gt;.snbt</c>, <c>ftbteams/party/&lt;équipe&gt;.snbt</c>). Ensembles en
 /// <see cref="Dictionary{TKey, TValue}"/>, listes en <see cref="List{T}"/>, nombres en <see cref="long"/> ou
 /// <see cref="double"/> (suffixes L, b, s, d, f retirés), textes en <see cref="string"/>, true / false en <see cref="bool"/> ;
-/// séparateurs : virgules ou retours à la ligne. Lecture seule ; profondeur limitée (fichier venu du joueur).
+/// séparateurs : virgules ou retours à la ligne. Lecture seule ; profondeur et nombre de valeurs limités (fichier venu du
+/// joueur).
 /// </summary>
 public static class Snbt
 {
     private const int MaxDepth = 64;
+
+    /// <summary>
+    /// Valeurs d'un fichier : un ensemble vide prend trois caractères et une centaine d'octets en mémoire. Le livre de quêtes
+    /// terminé (4 656 quêtes, leurs tâches et leurs récompenses) reste loin dessous.
+    /// </summary>
+    private const int MaxValues = 300_000;
 
     /// <summary>La valeur lue ; null si le texte n'est pas du SNBT.</summary>
     public static object? TryParse(string text)
@@ -37,6 +44,7 @@ public static class Snbt
     private sealed class Reader(string text)
     {
         private int _pos;
+        private int _values;
 
         public bool AtEnd => _pos >= text.Length;
 
@@ -56,6 +64,8 @@ public static class Snbt
         {
             if (depth > MaxDepth)
                 throw new FormatException("trop imbriqué");
+            if (++_values > MaxValues)
+                throw new FormatException("trop de valeurs");
             return Peek() switch
             {
                 '{' => Compound(depth),
