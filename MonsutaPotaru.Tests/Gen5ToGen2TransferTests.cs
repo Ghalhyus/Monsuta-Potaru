@@ -144,7 +144,7 @@ public sealed class Gen5ToGen2TransferTests : PageTestContext
         Assert.Equal(1, await Gen4ToGen2TransferTests.Gen3Count(db));
         var origins = new PokemonOriginService(db.Factory);
         Assert.Equal("Noire 2", await origins.GameNameAsync(PokemonFingerprint.Of(inSilver)));
-        Assert.Equal("Modeste", await origins.Gen3NatureAsync(PokemonFingerprint.Of(inSilver)));
+        Assert.Equal("Modeste", await origins.Gen3NatureAsync("sacha", PokemonFingerprint.Of(inSilver)));
 
         var (back, up) = await Send(db, "argent.sav", last, inSilver);
 
@@ -182,8 +182,8 @@ public sealed class Gen5ToGen2TransferTests : PageTestContext
         var (arrived, _) = await Send(db, "noire-2.sav", "argent.sav", original);
         var inSilver = Assert.IsType<PK2>(arrived);
         await using var context = db.NewContext();
-        var gen3 = await Gen3Memories.OfAsync(context, inSilver);
-        var past = new PokemonPast(Gen3: gen3, Kept: await TransferMemories.OfAsync(context, inSilver, gen3, SwitchSaves.Black2()));
+        var gen3 = await Gen3Memories.OfAsync(context, "sacha", inSilver);
+        var past = new PokemonPast(Gen3: gen3, Kept: await TransferMemories.OfAsync(context, "sacha", inSilver, gen3, SwitchSaves.Black2()));
         inSilver.EXP += 5_000;
         inSilver.Species = 17;
         inSilver.Nickname = "ZZZ";

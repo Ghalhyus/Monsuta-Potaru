@@ -23,13 +23,18 @@ public sealed class AccountLimiter : IDisposable
     public const int ChessCodesPerMinute = 10;
 
     /// <summary>
-    /// Changements d'adresse mail permis par compte et par heure : une adresse prise est refusée (« a déjà un compte »),
-    /// la limite empêche d'en essayer des milliers pour savoir qui est inscrit.
+    /// Changements d'adresse mail permis par compte et par heure : chacun peut envoyer un mail à une adresse quelconque.
     /// </summary>
     public const int EmailChangesPerHour = 5;
 
     /// <summary>Exports des données personnelles par heure et par compte (chacun relit toutes les sauvegardes du compte).</summary>
     public const int ExportsPerHour = 5;
+
+    /// <summary>
+    /// Exports en cours par compte : chacun garde son archive sur le disque du serveur jusqu'à la fin du téléchargement,
+    /// même très lent.
+    /// </summary>
+    public const int ExportsAtOnce = 1;
 
     /// <summary>
     /// Mails envoyés à l'adresse d'un compte par heure (confirmation, mot de passe oublié) : personne ne peut inonder la
@@ -64,6 +69,7 @@ public sealed class AccountLimiter : IDisposable
     public const string TooManyChessCodesMessage = "Trop de codes essayés : attends une minute et réessaie.";
     public const string TooManyEmailChangesMessage = "Trop de changements d'adresse mail : réessaie dans une heure.";
     public const string TooManyExportsMessage = "Tu as déjà téléchargé tes données plusieurs fois : réessaie dans une heure.";
+    public const string ExportInProgressMessage = "Un téléchargement de tes données est déjà en cours : attends qu'il finisse et réessaie.";
     public const string TooManyAccountMailsMessage = "Plusieurs mails sont déjà partis à ton adresse : réessaie dans une heure.";
     public const string TooManyForgotPasswordsMessage = "Trop de demandes de mot de passe : réessaie dans une heure.";
     public const string TooManySaveUploadsMessage = "Trop de sauvegardes envoyées : réessaie dans une heure.";
@@ -74,6 +80,7 @@ public sealed class AccountLimiter : IDisposable
     private readonly PartitionedRateLimiter<string> chessCodes = PerAddress(ChessCodesPerMinute, TimeSpan.FromMinutes(1));
     private readonly PartitionedRateLimiter<string> emailChanges = PerAddress(EmailChangesPerHour, TimeSpan.FromHours(1)); // par compte
     private readonly PartitionedRateLimiter<string> exports = PerAddress(ExportsPerHour, TimeSpan.FromHours(1)); // par compte
+    private readonly PartitionedRateLimiter<string> exportTurns = Turns(ExportsAtOnce, 0); // par compte
     private readonly PartitionedRateLimiter<string> accountMails = PerAddress(AccountMailsPerHour, TimeSpan.FromHours(1)); // par compte
     private readonly PartitionedRateLimiter<string> forgotPasswords = PerAddress(ForgotPasswordsPerHour, TimeSpan.FromHours(1));
 
@@ -106,6 +113,12 @@ public sealed class AccountLimiter : IDisposable
 
     /// <summary>Un export de plus des données de ce compte : faux au-delà de la limite.</summary>
     public bool TryExport(string userId) => TryAcquire(exports, userId);
+
+    /// <summary>
+    /// Place pour un export en cours (<see cref="ExportsAtOnce"/>), à libérer (<c>Dispose</c>) une fois l'archive envoyée ;
+    /// refusée (<c>IsAcquired</c> faux) si un autre est en cours.
+    /// </summary>
+    public RateLimitLease ExportTurn(string userId) => exportTurns.AttemptAcquire(userId);
 
     /// <summary>Un mail de plus à l'adresse de ce compte : faux au-delà de la limite (le mail ne part pas).</summary>
     public bool TryAccountMail(string userId) => TryAcquire(accountMails, userId);
@@ -144,6 +157,7 @@ public sealed class AccountLimiter : IDisposable
         chessCodes.Dispose();
         emailChanges.Dispose();
         exports.Dispose();
+        exportTurns.Dispose();
         accountMails.Dispose();
         forgotPasswords.Dispose();
         saveUploads.Dispose();

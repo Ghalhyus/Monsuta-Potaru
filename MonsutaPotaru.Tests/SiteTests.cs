@@ -89,6 +89,7 @@ public sealed class SiteFactory : WebApplicationFactory<Program>
         builder.UseSetting("Bank:KeysPath", Path.Combine(_folder, "keys"));
         builder.UseSetting("Bank:InviteCode", InviteCode);
         builder.UseSetting("Bank:AdminPseudo", "Sacha");
+        builder.UseSetting("Bank:Domain", "localhost"); // adresse des liens des mails (LinkToAsync n'en garde que le chemin)
         builder.UseSetting("Bank:Beta", Beta ? "true" : "false");
         builder.UseSetting(StoredSaveService.ScreenUploadsSetting, ScreenUploads ? "true" : "false"); // voir TestDatabase.Config
         builder.ConfigureTestServices(services => services.AddSingleton<IMailSender>(Mails));

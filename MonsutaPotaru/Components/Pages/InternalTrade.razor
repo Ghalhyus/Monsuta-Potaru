@@ -484,7 +484,7 @@ else
         }
         else
         {
-            <PokemonPickerGrid TItem="TradeCandidate" Items="candidates" View="filter" Traits="c => c.Traits"
+            <PokemonPickerGrid TItem="TradeCandidate" OwnerId="@userId" Items="candidates" View="filter" Traits="c => c.Traits"
                                Describe="PickerPokemon.Of" IsSelected="c => chosen == c"
                                OnChoose="choose" Disabled="busy" Condensed="condensed" LoadCard="card" />
         }

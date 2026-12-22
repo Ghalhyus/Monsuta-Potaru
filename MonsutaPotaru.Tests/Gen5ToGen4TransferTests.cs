@@ -439,7 +439,7 @@ public sealed class Gen5ToGen4TransferTests
         var (inPearl, _) = await Send(db, "noire-2.sav", "perle.sav", Pokemon());
         var (inSilver, _) = await Send(db, "perle.sav", "argent.sav", inPearl);
 
-        Assert.Equal("Modeste", await new PokemonOriginService(db.Factory).Gen3NatureAsync(PokemonFingerprint.Of(inSilver)));
+        Assert.Equal("Modeste", await new PokemonOriginService(db.Factory).Gen3NatureAsync("sacha", PokemonFingerprint.Of(inSilver)));
         Assert.Equal("Noire 2", await new PokemonOriginService(db.Factory).GameNameAsync(PokemonFingerprint.Of(inSilver)));
     }
 

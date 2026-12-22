@@ -79,7 +79,7 @@ else
     {
         <div class="collection-backdrop" @onclick="CloseDetail"></div>
         <div class="collection-dialog" role="dialog" aria-modal="true" aria-label="@selectedView.Nickname">
-            <PokemonCard Pokemon="@selectedView" HideTrainerId="Visitor" Portrait="@selectedPortrait"
+            <PokemonCard Pokemon="@selectedView" OwnerId="@userId" HideTrainerId="Visitor" Portrait="@selectedPortrait"
                          PortraitTitle="@(selectedMalus ?? selectedMood?.Message)">
                 <Summary>
                     @if (selectedMood is not null)

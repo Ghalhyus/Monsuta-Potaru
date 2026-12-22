@@ -54,8 +54,18 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
   délie les 3DS ; la page renvoie sur la connexion avec le message (cookie de statut).
 - **Changement d'adresse** : mot de passe vérifié, puis lien envoyé à la **nouvelle** adresse ; l'ancienne reste celle du
   compte jusqu'au clic (`ConfirmEmail?userId&email&code`, `UserManager.ChangeEmailAsync` : adresse confirmée, tampon
-  changé). Adresse prise entre-temps : refusée au clic. Le navigateur du compte garde sa connexion
-  (`RefreshSignInAsync` si c'est le même compte), les autres s'arrêtent à la revalidation (30 min), 3DS déliées.
+  changé). Adresse déjà prise : même réponse que les autres (rien n'est envoyé, le demandeur ne
+  l'apprend pas) ; prise entre-temps : refusée au clic. Le navigateur du compte garde sa connexion
+  (`RefreshSignInAsync` si c'est le même compte), les autres s'arrêtent tout de suite (« Anciennes connexions »), 3DS déliées.
+- **Adresse des liens** : toujours celle du site (`SiteInfo.MailLinkBase`, premier nom de `Bank:Domain`, donc `DOMAIN` du
+  `.env`), jamais celle de la requête : elle vient de l'en-tête `Host`, que l'expéditeur choisit. Sans nom de domaine, le
+  mail ne part pas (erreur au journal), sauf en développement.
+- **Anciennes connexions** (`AccountRestrictions.SecurityStampChanged`) : mot de passe, adresse ou pseudo changés, compte
+  supprimé → les autres navigateurs du compte sont déconnectés à la requête suivante (tampon de sécurité comparé à chaque
+  requête, gardé en mémoire) et leurs pages ouvertes se rechargent (`PseudoGuard`, `ReloadPage`). Un changement qui doit arrêter
+  tout de suite les autres connexions l'appelle après l'enregistrement (un rôle donné ou retiré : non, revu sous 30 minutes). L'ancien cookie est refusé **sans être effacé** : un autre onglet du
+  navigateur qui a fait le changement peut encore l'envoyer. `PseudoGuard` n'écoute qu'une fois la page interactive (la page
+  statique qui fait le changement décide elle-même de la suite). Tests : `SiteSessionTests`, `ModerationTests`.
 - **Limites** (`AccountLimiter`) : 3 mails par heure et par compte (confirmation et mot de passe ensemble ; au-delà, le
   mot de passe oublié répond pareil sans rien envoyer), 10 demandes de mot de passe par heure et par IP, 5 demandes de
   changement d'adresse par heure et par compte.
@@ -85,12 +95,14 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
 - Changer de mot de passe ou d'adresse **délie les 3DS** et efface le code de liaison en attente
   (`AccountService.UnlinkConsolesAsync`) : le jeton d'une console ne dépend pas du mot de passe, un voleur qui en a relié
   une la garderait. Le message de la page le dit (« relie-la à nouveau »).
-- Contre les sondages d'adresses : 5 changements d'adresse par heure et par compte (`AccountLimiter.TryEmailChange` ; une
-  adresse prise est refusée en le disant), et toute connexion ratée répond au bout de `Bank:FailedLoginMinimumMs`
+- Contre les sondages d'adresses : 5 changements d'adresse par heure et par compte (`AccountLimiter.TryEmailChange`), une
+  adresse prise répond comme une autre, et toute connexion ratée répond au bout de `Bank:FailedLoginMinimumMs`
   (1 000 par défaut ; 0 dans `AccountServiceTests`) : un mauvais mot de passe écrit le compteur d'échecs, une adresse
   inconnue rien, l'écart de durée trahissait les adresses inscrites.
 - Pseudo : lettres d'un seul alphabet (`AccountService.AlphabetOf` : latin, grec, cyrillique, CJK ensemble ; les autres
-  écritures par bloc de 128 caractères). Les pseudos déjà pris ne sont pas revérifiés.
+  écritures par bloc de 128 caractères). Un nouveau pseudo qui se lit comme celui d'un autre compte (« Sacha1 » et
+  « Sachal ») est refusé (`LookalikeNames`, table « confusables » d'Unicode réduite dans `caracteres-ressemblants.txt`, choix de
+  l'utilisateur, 2026-12-22). Les pseudos déjà pris ne sont pas revérifiés.
 - Redirection après la connexion (`IdentityRedirectManager.LocalPath`) : un `ReturnUrl` « //hôte » ou « /\hôte » est
   une adresse relative bien formée que le navigateur lit comme un autre site ; seule une adresse du site est suivie. Le
   chemin tiré d'une adresse complète du site est revérifié (`StaysOnSite`) : « https://site///hôte » donne « //hôte ».
@@ -396,25 +408,27 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   administrateur). Un changement de mot de passe ou d'adresse **délie les 3DS** du compte (`AccountService.UnlinkConsolesAsync`).
 - **Export des données personnelles** (2026-12-15, droit d'accès et de portabilité du RGPD ; `Services/PersonalDataService.cs`,
   point d'accès `Account/Manage/DownloadPersonalData`) : un zip `donnees-<pseudo>-<date>.zip`, écrit dans un fichier
-  temporaire effacé après l'envoi (un monde pèse plusieurs Mo), 5 par heure et par compte (`AccountLimiter.TryExport`).
+  temporaire effacé après l'envoi (un monde pèse plusieurs Mo), 5 par heure et par compte (`AccountLimiter.TryExport`), un seul
+  à la fois (`ExportTurn`, tenu jusqu'à la fin du téléchargement).
   Fichier temporaire au nom tiré au hasard (`Path.GetRandomFileName`) et créé neuf (`FileMode.CreateNew`), jamais
   `Path.GetTempFileName` (règle de sécurité S5445 de SonarCloud : un nom prévisible se prépare à l'avance).
   Permis au compte suspendu (`PseudoGuard.SuspendedPages`). Contenu :
   - `compte.json` : tout ce que garde le compte, clés en français, dates à l'heure de Paris (compte et préférences,
     rôles, règlement accepté, suspension en cours, actions des administrateurs sur ce compte **sans leur auteur** (donnée d'un autre),
     stockage interne et groupes, sauvegardes, porte-monnaie, parcs, living dex, complétions, rubans suivis, GTS, amis
-    et demandes, échanges, combats, échecs, cache-cache, consoles 3DS et emplacements). Autres joueurs : leur pseudo,
-    ou « compte sans pseudo », « compte supprimé ».
+    et demandes, échanges, combats, échecs, cache-cache, consoles 3DS et emplacements, souvenirs des transferts, Pokémon
+    donnés, parties refusées car stockées par un autre compte). Autres joueurs : leur pseudo, ou « compte sans pseudo »,
+    « compte supprimé », « un dresseur » s'il a choisi « Personne ». Pokémon donnés et parties refusées : jamais à qui.
   - `pokemon/<groupe>/0001 Pikachu (Pika).pk7` : Pokémon du stockage interne (pas ceux lus dans une sauvegarde : ils
-    sont dans le `.sav`), `pokemon/GTS/`, `rubans-suivis/` ; noms passés par `PersonalDataService.SafeName`.
+    sont dans le `.sav`), `pokemon/GTS/`, `rubans-suivis/`, `souvenirs/` ; noms passés par `PersonalDataService.SafeName`.
   - `sauvegardes/<id> - <nom>` : chaque sauvegarde comme « Télécharger » la donne (`StoredSaveService.ForPlayer` : pour
     un monde, le dossier pokemon), lues une à une. **Ne compte pas** comme un téléchargement pour la règle anti-copie.
   - Copies de sécurité : pas jointes, leur nombre par sauvegarde (fichiers `s<id>_…` du dossier du compte).
   - **Jamais** : mot de passe haché, tampon de sécurité, jeton d'une console, code de liaison. Une nouvelle table liée
     au compte doit entrer dans l'export (et dans `PersonalDataTests`).
 - **Profil** : adresse **confirmée ou non** (bouton « Envoyer le lien de confirmation »), changement d'adresse par un lien
-  envoyé à la nouvelle (elle ne remplace l'ancienne qu'au clic ; 5 demandes par heure et par compte, car une adresse
-  prise est refusée en le disant). Trois formulaires statiques dans la page (`send-confirmation`, `change-email`,
+  envoyé à la nouvelle (elle ne remplace l'ancienne qu'au clic ; 5 demandes par heure et par compte, car chacune envoie un mail
+  à une adresse quelconque ; une adresse prise répond comme une autre). Trois formulaires statiques dans la page (`send-confirmation`, `change-email`,
   `change-password`), un seul message en tête (cookie après réussite ou erreur du formulaire envoyé : deux `StatusMessage` liraient deux fois le
   cookie). **Piège** : les champs d'un `EditForm` portent le nom de la propriété liée (`EmailInput.NewEmail`) ; c'est ce
   nom que lit `[SupplyParameterFromForm]`. Lui donner un autre `Name` (« Input ») vide tout ce qu'envoie un navigateur,
@@ -623,7 +637,11 @@ et « Journal » (`?onglet=journal`) :
 - **Sauvegardes** (onglet, `Shared/AdminStoredSaves.razor`) : une partie stockée par un autre compte (un fichier
   modifié peut prendre le nom et l'ID de dresseur d'un autre) se cherche par nom de dresseur, ID ou pseudo, puis se
   **libère** : retirée de ce compte avec ses Pokémon (copie de sécurité), trace de modification du site effacée
-  (`StoredSaveService.ReleaseForAdminAsync`).
+  (`StoredSaveService.ReleaseForAdminAsync`). **Parties refusées à un joueur** (choix de l'utilisateur, 2026-12-22 ;
+  `SaveConflicts`, table `SaveConflicts`, une ligne par sauvegarde et par demandeur) : un refus « déjà enregistrée par un
+  autre compte » se note tout seul (site, 3DS, monde Minecraft), avec les deux comptes, les deux fichiers, leurs temps de jeu
+  et la date. « Libérer » (confirmé) ou « Classer » ; la ligne part aussi avec la sauvegarde ou le compte.
+  Tests : `SaveConflictsTests`.
 - **Noms interdits** (onglet, `Shared/AdminNames.razor`, `NameModerationService`) : mots interdits dans les pseudos et les noms
   de Pokémon ou de dresseurs, noms permis. Détails : `docs/claude/noms-interdits.md`.
 - **Envois refusés** (onglet, `Shared/AdminRefusedUploads.razor`, `RefusedUploadService`) : sauvegardes refusées à l'envoi

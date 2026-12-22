@@ -70,6 +70,7 @@ public sealed class BattleSession(BattleParty first, BattleParty second, string 
     internal bool FirstChosen, SecondChosen;
     internal string? FirstError, SecondError;
     internal bool Ending; // abandon ou temps écoulé envoyés : on attend la fin du simulateur
+    internal DateTime? SilentSince; // on attend une réponse du simulateur depuis (null : c'est à un joueur de choisir)
 
     public bool IsOver => Stage is BattleStage.Done or BattleStage.Cancelled;
     public bool Involves(string userId) => First.UserId == userId || Second.UserId == userId;
@@ -114,6 +115,12 @@ public sealed class BattleSession(BattleParty first, BattleParty second, string 
         }
     }
 
+    /// <summary>
+    /// C'est au simulateur de répondre : aucun joueur n'a de choix à faire (<see cref="FirstDeadline"/>), ou la fin lui a été
+    /// demandée.
+    /// </summary>
+    internal bool WaitsForSimulator => Ending || !((FirstDeadline is not null && !FirstChosen) || (SecondDeadline is not null && !SecondChosen));
+
     /// <summary>Quelque chose a changé : les pages se redessinent.</summary>
     public event Action? Changed;
     internal void Notify() => Changed?.Invoke();
@@ -144,6 +151,12 @@ public sealed class BattleHub : IDisposable
 
     /// <summary>Tour où le combat s'arrête sur une égalité (le simulateur ne le ferait qu'au 1000e, après des heures).</summary>
     public const int MaxTurns = 300;
+
+    /// <summary>
+    /// Silence du simulateur, alors que c'est à lui de répondre, après lequel le combat est annulé : il répond d'habitude en
+    /// moins d'une seconde. Sans cela, un simulateur bloqué garderait les deux joueurs « en combat » jusqu'au redémarrage.
+    /// </summary>
+    public static readonly TimeSpan SimulatorSilence = TimeSpan.FromMinutes(1);
 
     private readonly int maxBattles, maxTurns;
 
@@ -321,6 +334,7 @@ public sealed class BattleHub : IDisposable
         {
             if (session.IsOver)
                 return;
+            session.SilentSince = null;
             if (BattleProtocol.Request(chunk) is var (side, request))
                 OnRequest(session, side == "p1", request);
             else if (BattleProtocol.Error(chunk) is var (errorSide, english))
@@ -407,16 +421,35 @@ public sealed class BattleHub : IDisposable
     /// <summary>Le simulateur s'est arrêté avant la fin du combat (erreur) : combat annulé, sans vainqueur.</summary>
     private void OnExited(BattleSession session)
     {
+        if (!Abort(session))
+            return;
+        logger.LogError("Combat {Id} : le simulateur s'est arrêté avant la fin.", session.Id);
+        session.Notify();
+    }
+
+    /// <summary>Annule un combat dont le simulateur ne marche plus ; faux s'il est déjà fini.</summary>
+    private bool Abort(BattleSession session)
+    {
         lock (session.Gate)
         {
             if (session.IsOver)
-                return;
+                return false;
             session.Stage = BattleStage.Cancelled;
             session.Notice = "Le combat s'est arrêté à cause d'une erreur du serveur.";
         }
         lock (gate)
             sessions.Remove(session);
-        logger.LogError("Combat {Id} : le simulateur s'est arrêté avant la fin.", session.Id);
+        return true;
+    }
+
+    /// <summary>Le simulateur ne répond plus (<see cref="SimulatorSilence"/>) : combat annulé, et son processus arrêté.</summary>
+    private void OnSilent(BattleSession session)
+    {
+        if (!Abort(session))
+            return;
+        logger.LogError("Combat {Id} : le simulateur ne répond plus.", session.Id);
+        if (session.Simulator is { } simulator)
+            _ = simulator.DisposeAsync().AsTask();
         session.Notify();
     }
 
@@ -524,12 +557,13 @@ public sealed class BattleHub : IDisposable
         return true;
     }
 
-    /// <summary>Chaque seconde : demandes expirées, et joueurs qui n'ont pas choisi à temps (défaite).</summary>
+    /// <summary>Chaque seconde : demandes expirées, joueurs qui n'ont pas choisi à temps (défaite), simulateurs qui ne répondent plus.</summary>
     public void Tick()
     {
         var now = Now;
         List<BattleSession> expired;
         List<(BattleSession Session, string UserId)> late = [];
+        List<BattleSession> silent = [];
         lock (gate)
         {
             expired = sessions.Where(s => s.Stage == BattleStage.Requested && s.ExpiresAt <= now).ToList();
@@ -543,9 +577,11 @@ public sealed class BattleHub : IDisposable
             {
                 lock (s.Gate)
                 {
-                    if (s.Ending)
+                    if (IsSilent(s, now))
+                        silent.Add(s);
+                    else if (s.Ending)
                         continue;
-                    if (s.FirstDeadline <= now && !s.FirstChosen)
+                    else if (s.FirstDeadline <= now && !s.FirstChosen)
                         late.Add((s, s.First.UserId));
                     else if (s.SecondDeadline <= now && !s.SecondChosen)
                         late.Add((s, s.Second.UserId));
@@ -559,6 +595,15 @@ public sealed class BattleHub : IDisposable
         }
         foreach (var (s, userId) in late)
             ForceLoss(s, userId, $"Temps écoulé ! {s.Me(userId).Pseudo} n'a pas choisi à temps et perd le combat.");
+        foreach (var s in silent)
+            OnSilent(s);
+    }
+
+    /// <summary>On attend la réponse du simulateur depuis plus de <see cref="SimulatorSilence"/> (combat verrouillé).</summary>
+    private static bool IsSilent(BattleSession session, DateTime now)
+    {
+        session.SilentSince = session.WaitsForSimulator ? session.SilentSince ?? now : null;
+        return session.SilentSince + SimulatorSilence <= now;
     }
 
     public void Dispose()

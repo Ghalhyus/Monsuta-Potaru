@@ -223,7 +223,7 @@ public sealed class Gen4ToGen2TransferTests : PageTestContext
         var row = await context.BankPokemon.SingleAsync(p => p.Fingerprint == fingerprint);
         var info = Services.GetRequiredService<PokemonInfo>();
         var origins = new PokemonOriginService(db.Factory);
-        if (await origins.Gen3NatureAsync(fingerprint) is { } nature)
+        if (await origins.Gen3NatureAsync("sacha", fingerprint) is { } nature)
             Assert.Equal(info.NatureName((byte)row.Nature!), nature);
         return (row.Nature!.Value, row.Ability);
     }

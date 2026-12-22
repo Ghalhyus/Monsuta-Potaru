@@ -209,6 +209,8 @@ public sealed class SyncServiceTests : IDisposable
         var other = await _sync.UploadAsync(caller, "b2.sav", Save(hours: 30, box: [25]));
         Assert.Equal((SyncUploadStatus.Refused, StoreStatus.AlreadyStored), (other.Status, other.Refusal));
         Assert.Equal(StoredSaveService.OtherAccountMessage, other.Message);
+        await using (var db = _db.NewContext()) // l'administration est prévenue, comme pour un envoi du site
+            Assert.Equal(("sacha", 30 * 3600), (Assert.Single(db.SaveConflicts).ClaimantId, Assert.Single(db.SaveConflicts).PlayTimeSeconds));
         Assert.Empty(await _saves.ListAsync("sacha"));
 
         var junk = await _sync.UploadAsync(caller, "zelda.sav", new byte[0x8000]);

@@ -28,6 +28,7 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
     public const string SavesFolder = "sauvegardes";
     public const string RibbonsFolder = "rubans-suivis";
     public const string GtsFolder = "GTS";
+    public const string MemoriesFolder = "souvenirs";
     public const string InternalStorage = "Stockage interne";
 
     private const string DateFormat = "dd/MM/yyyy HH:mm";
@@ -68,6 +69,9 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
                 ["Stockage interne"] = await StorageAsync(db, zip, userId, cancel),
                 ["Sauvegardes stockées"] = Node(await SavesAsync(db, zip, userId, cancel)),
                 ["Envois refusés"] = Node(await RefusedUploadsAsync(db, userId, cancel)),
+                ["Parties refusées, déjà stockées par un autre compte"] = Node(await ConflictsAsync(db, userId, cancel)),
+                ["Souvenirs des transferts"] = Node(await MemoriesAsync(db, zip, userId, cancel)),
+                ["Pokémon donnés"] = Node(await GivenAsync(db, userId, cancel)),
                 ["Porte-monnaie"] = Node(await WalletAsync(db, userId, cancel)),
                 ["Parcs"] = Node(await ParksAsync(db, userId, cancel)),
                 ["Living dex"] = Node(await LivingDexesAsync(db, userId, cancel)),
@@ -95,7 +99,7 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
         ["Site"] = "Monsuta Potaru",
         ["Date"] = Date(time.GetUtcNow().UtcDateTime),
         ["Contenu"] = "Tout ce que ton compte garde. Les Pokémon du stockage interne, de la GTS et des rubans suivis sont dans « "
-                      + PokemonFolder + " » et « " + RibbonsFolder + " » (fichiers à ouvrir avec PKHeX) ; tes sauvegardes stockées sont dans « "
+                      + PokemonFolder + " » et « " + RibbonsFolder + " », ce que tes Pokémon étaient avant un transfert dans « " + MemoriesFolder + " » (fichiers à ouvrir avec PKHeX) ; tes sauvegardes stockées sont dans « "
                       + SavesFolder + " », telles que « Télécharger » les donne"
                       + (hasWorld ? " (pour un monde Minecraft : le dossier pokemon)" : "") + ". "
                       + "Les dates sont à l'heure de Paris.",
@@ -399,6 +403,56 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
         return list;
     }
 
+    private sealed record MemoryData(
+        [property: JsonPropertyName("Fichier")] string? File,
+        [property: JsonPropertyName("Génération")] int Generation,
+        [property: JsonPropertyName("Empreinte du Pokémon")] string Fingerprint,
+        [property: JsonPropertyName("Bonheur")] int? Friendship,
+        [property: JsonPropertyName("Pokérus")] int? Pokerus,
+        [property: JsonPropertyName("Données de capture")] int? CaughtData,
+        [property: JsonPropertyName("Date")] string? At);
+
+    /// <summary>
+    /// Ce que les Pokémon étaient avant un transfert entre générations (<see cref="Gen2Memories"/>, <see cref="Gen3Memories"/>,
+    /// <see cref="TransferMemories"/>) : un fichier par Pokémon retenu, ou les trois valeurs de la 2G.
+    /// </summary>
+    private static async Task<List<MemoryData>> MemoriesAsync(ApplicationDbContext db, ZipArchive zip, string userId, CancellationToken cancel)
+    {
+        var list = (await db.Gen2Memories.AsNoTracking().Where(m => m.OwnerId == userId).OrderBy(m => m.RecordedAt).ToListAsync(cancel))
+            .ConvertAll(m => new MemoryData(null, 2, m.Fingerprint, m.Friendship, m.Pokerus, m.CaughtData, Date(m.RecordedAt)));
+        var gen3 = await db.Gen3Memories.AsNoTracking().Where(m => m.OwnerId == userId).OrderBy(m => m.RecordedAt).ToListAsync(cancel);
+        var later = await db.TransferMemories.AsNoTracking().Where(m => m.OwnerId == userId).OrderBy(m => m.RecordedAt).ToListAsync(cancel);
+        var kept = gen3.Select(m => (Pokemon: (PKM)new PK3(m.Data.ToArray()), m.Data, m.Fingerprint, m.RecordedAt))
+            .Concat(later.Select(m => (Pokemon: TransferMemories.Read(m), m.Data, m.Fingerprint, m.RecordedAt)));
+        var names = new FileNames();
+        foreach (var m in kept)
+        {
+            var file = names.Next(MemoriesFolder, m.Pokemon.Species, SpeciesName(m.Pokemon.Species), m.Pokemon.Nickname, m.Pokemon.Extension);
+            await AddAsync(zip, file, m.Data, cancel);
+            list.Add(new(file, m.Pokemon.Format, m.Fingerprint, null, null, null, Date(m.RecordedAt)));
+        }
+        return list;
+    }
+
+    private sealed record GivenData(
+        [property: JsonPropertyName("Empreinte du Pokémon")] string Fingerprint,
+        [property: JsonPropertyName("Donné le")] string? At);
+
+    /// <summary>Pokémon donnés à d'autres joueurs (<see cref="PokemonGifts"/>), sans dire qui les a maintenant.</summary>
+    private static async Task<List<GivenData>> GivenAsync(ApplicationDbContext db, string userId, CancellationToken cancel) =>
+        (await db.GivenPokemon.AsNoTracking().Where(g => g.OwnerId == userId).OrderBy(g => g.GivenAt).ToListAsync(cancel))
+            .ConvertAll(g => new GivenData(g.Fingerprint, Date(g.GivenAt)));
+
+    private sealed record ConflictData(
+        [property: JsonPropertyName("Fichier")] string FileName,
+        [property: JsonPropertyName("Temps de jeu")] string PlayTime,
+        [property: JsonPropertyName("Date")] string? At);
+
+    /// <summary>Parties signalées à l'administration (<see cref="SaveConflicts"/>), sans dire quel compte les stocke.</summary>
+    private static async Task<List<ConflictData>> ConflictsAsync(ApplicationDbContext db, string userId, CancellationToken cancel) =>
+        (await db.SaveConflicts.AsNoTracking().Where(c => c.ClaimantId == userId).OrderBy(c => c.At).ToListAsync(cancel))
+            .ConvertAll(c => new ConflictData(c.FileName, SaveIdentity.FormatPlayTime(c.PlayTimeSeconds), Date(c.At)));
+
     /// <summary>Extension du fichier PKHeX (« pk7 ») ; « pk » s'il ne se lit pas.</summary>
     private static string ExtensionOf(byte[] data, byte context) =>
         EntityFormat.GetFromBytes(data.ToArray(), (EntityContext)context)?.Extension ?? "pk";
@@ -474,7 +528,7 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
     private static async Task<List<TradeData>> TradesAsync(ApplicationDbContext db, string userId, CancellationToken cancel)
     {
         var rows = await db.TradeRecords.AsNoTracking().Where(t => t.FirstId == userId || t.SecondId == userId).OrderBy(t => t.At).ToListAsync(cancel);
-        var others = await PseudosAsync(db, rows.Select(t => t.FirstId == userId ? t.SecondId : t.FirstId), cancel);
+        var others = await PseudosAsync(db, rows.Select(t => t.FirstId == userId ? t.SecondId : t.FirstId), cancel, hidden: true);
         return [.. rows.Select(t => t.FirstId == userId
             ? new TradeData(Date(t.At), others(t.SecondId), TradedSpecies(t.FirstGave, t.FirstGaveEvolvedTo), TradedSpecies(t.SecondGave, t.SecondGaveEvolvedTo))
             : new TradeData(Date(t.At), others(t.FirstId), TradedSpecies(t.SecondGave, t.SecondGaveEvolvedTo), TradedSpecies(t.FirstGave, t.FirstGaveEvolvedTo)))];
@@ -529,12 +583,18 @@ public sealed class PersonalDataService(IDbContextFactory<ApplicationDbContext> 
         _ => "Égalité",
     };
 
-    /// <summary>Pseudos des autres joueurs, lus en une fois ; « compte supprimé » pour ceux qui n'existent plus.</summary>
-    private static async Task<Func<string, string>> PseudosAsync(ApplicationDbContext db, IEnumerable<string> ids, CancellationToken cancel)
+    /// <summary>
+    /// Pseudos des autres joueurs, lus en une fois ; « compte supprimé » pour ceux qui n'existent plus. Avec
+    /// <paramref name="hidden"/> (échanges : la GTS en fait entre inconnus), « un dresseur » pour un profil « Personne »,
+    /// comme sur la GTS.
+    /// </summary>
+    private static async Task<Func<string, string>> PseudosAsync(ApplicationDbContext db, IEnumerable<string> ids, CancellationToken cancel,
+        bool hidden = false)
     {
         var wanted = ids.Distinct().ToList();
-        var names = await db.Users.AsNoTracking().Where(u => wanted.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.UserName, cancel);
-        return id => names.TryGetValue(id, out var name) ? PseudoOf(name) : "compte supprimé";
+        var names = (await db.Users.AsNoTracking().Where(u => wanted.Contains(u.Id)).Select(u => new { u.Id, u.UserName, u.Audience }).ToListAsync(cancel))
+            .ToDictionary(u => u.Id, u => hidden && u.Audience == ProfileAudience.Nobody ? "un dresseur" : PseudoOf(u.UserName));
+        return id => names.GetValueOrDefault(id, "compte supprimé");
     }
 
     // ---------- Consoles ----------

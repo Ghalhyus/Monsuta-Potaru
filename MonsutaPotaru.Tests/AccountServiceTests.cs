@@ -35,6 +35,7 @@ public sealed partial class AccountServiceTests : IDisposable
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Bank:AdminPseudo"] = AdminPseudo,
+                ["Bank:Domain"] = "monsuta.test, www.monsuta.test", // adresse des liens des mails (BaseUri)
                 ["Bank:FailedLoginMinimumMs"] = "0", // durée minimale d'une connexion ratée : à part (FailedLogins_AllTakeTheMinimumTime)
                 ["Bank:BackupPath"] = _db.BackupRoot, // copies de sécurité des joueurs (effacées avec le compte)
             }).Build());
@@ -48,6 +49,8 @@ public sealed partial class AccountServiceTests : IDisposable
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddErrorDescriber<FrenchIdentityErrorDescriber>()
             .AddAccountTokens();
+        services.AddSingleton<MailSettings>();
+        services.AddSingleton<SiteInfo>();
         services.AddSingleton<MailQueue>(); // mails lus dans la file (MailDispatcher ne tourne pas)
         services.AddScoped<AccountMailService>();
         services.AddSingleton(TimeProvider.System);
@@ -242,6 +245,29 @@ public sealed partial class AccountServiceTests : IDisposable
         Assert.Contains("Le pseudo doit faire", (await _accounts.RegisterAsync("O", "ondine@azuria.fr", Password, NewCode())).Message);
     }
 
+    [Theory]
+    [InlineData("Red1", "Redl")] // le chiffre 1 et un L minuscule
+    [InlineData("Red1", "RedI")] // un i majuscule
+    [InlineData("S0nia", "Sonia")] // un zéro
+    [InlineData("Marion", "rnarion")] // « r » et « n » côte à côte
+    [InlineData("Cocao", "\u0421\u043E\u0441\u0430\u043E")] // tout en cyrillique
+    public async Task ALookalikePseudo_IsRefused_AndTheCodeStaysFree(string existing, string lookalike)
+    {
+        Assert.True((await _accounts.RegisterAsync(existing, "premier@kanto.fr", Password, NewCode())).Ok);
+
+        var code = NewCode();
+        var refused = await _accounts.RegisterAsync(lookalike, "sosie@kanto.fr", Password, code);
+        Assert.Equal((false, "Ce pseudo ressemble trop à celui d'un autre joueur : choisis-en un autre."), (refused.Ok, refused.Message));
+
+        // Le même refus pour un compte qui choisit son pseudo après coup.
+        var old = new ApplicationUser { UserName = "pierre@argenta.fr", Email = "pierre@argenta.fr" };
+        Assert.True((await _users.CreateAsync(old, Password)).Succeeded);
+        Assert.Equal(refused.Message, (await _accounts.ChoosePseudoAsync(old, lookalike)).Message);
+        Assert.True((await _accounts.ChoosePseudoAsync(old, "Pierre")).Ok);
+
+        Assert.True((await _accounts.RegisterAsync("Olga", "sosie@kanto.fr", Password, code)).Ok);
+    }
+
     [Fact]
     public async Task AnOldAccount_ChoosesItsPseudo_Once()
     {
@@ -377,12 +403,19 @@ public sealed partial class AccountServiceTests : IDisposable
         await File.WriteAllBytesAsync(Path.Combine(sachaCopies, "s1_20261215-101500_rouge_stockee-avant.sav"), [1, 2, 3]);
         var ondineCopies = BankService.BackupDirectory(_db.Config, env, ondine.Id);
         await File.WriteAllBytesAsync(Path.Combine(ondineCopies, "s2_20261215-101500_cristal_stockee-avant.sav"), [4, 5, 6]);
+        await using (var db = _db.NewContext())
+        {
+            db.Gen2Memories.AddRange(new Gen2Memory { OwnerId = sacha.Id, Fingerprint = "g12:a" }, new Gen2Memory { OwnerId = ondine.Id, Fingerprint = "g12:a" });
+            await db.SaveChangesAsync();
+        }
 
         Assert.True((await _accounts.DeleteAccountAsync(sacha, Password)).Ok);
 
         // Droit à l'effacement : plus rien de Sacha sur le disque ni de son code d'invitation (la note « pour qui ») ;
         // les copies et le code d'Ondine ne bougent pas.
         Assert.False(Directory.Exists(sachaCopies));
+        await using (var db = _db.NewContext()) // ni des souvenirs de ses Pokémon
+            Assert.Equal([ondine.Id], await db.Gen2Memories.Select(m => m.OwnerId).ToListAsync());
         await using (var db = _db.NewContext())
             Assert.Equal([ondine.Id], await db.InviteCodes.Where(c => c.UsedById != null && c.UsedById != pierreId).Select(c => c.UsedById!).ToListAsync());
         Assert.True(File.Exists(Path.Combine(ondineCopies, "s2_20261215-101500_cristal_stockee-avant.sav")));
@@ -483,5 +516,21 @@ public sealed partial class AccountServiceTests : IDisposable
         var themes = await db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Theme);
         Assert.Null(themes[sacha.Id]);
         Assert.Equal(SiteThemes.Pokedex, themes[pierre.Id]);
+    }
+
+    [Theory]
+    [InlineData("Red1", "Redl", true)]
+    [InlineData("RED1", "redl", true)] // majuscules indifférentes
+    [InlineData("O0O", "ooo", true)]
+    [InlineData("Marion", "rnarion", true)]
+    [InlineData("Ｓacha", "Sacha", true)] // pleine chasse
+    [InlineData("Éloïse", "Eloise", false)] // les accents se voient
+    [InlineData("Red2", "Red3", false)]
+    [InlineData("サトシ", "サトル", false)]
+    [InlineData("Sacha", "Ondine", false)]
+    public void LookalikeNames_CompareWhatIsRead(string a, string b, bool alike)
+    {
+        Assert.Equal(alike, LookalikeNames.AreAlike(a, b));
+        Assert.True(LookalikeNames.Count > 4000);
     }
 }

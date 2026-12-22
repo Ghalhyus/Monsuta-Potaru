@@ -206,10 +206,21 @@ public sealed class PlayerBlockTests : PageTestContext
     {
         await Block("ondine", "sacha");
 
-        Assert.Equal((null, "ondine n'est pas disponible."), Trades.Request(Trader("sacha"), Trader("ondine")));
-        Assert.Equal((null, "ondine n'est pas disponible."), Chess.Request(Player("sacha"), Player("ondine"), 60));
+        // Les mots d'un joueur occupé (Pierre, qui l'est vraiment) : rien ne dit à Sacha qu'il est bloqué.
+        Assert.Null(Trades.Accept(Trades.Request(Trader("arbitre"), Trader("pierre")).Session!, "pierre"));
+        Assert.Null(Chess.Accept(Chess.Request(Player("arbitre"), Player("pierre"), 60).Session!, "pierre"));
+        HideSeek.Create(Seeker("pierre"), new HideSeekSettings());
         var room = HideSeek.Create(Seeker("sacha"), new HideSeekSettings()).Session!;
-        Assert.Equal((false, "ondine n'est pas disponible."), HideSeek.Invite(room, "sacha", Seeker("ondine")));
+
+        Assert.Equal(Trades.Request(Trader("sacha"), Trader("pierre")).Message.Replace("pierre", "ondine"),
+            Trades.Request(Trader("sacha"), Trader("ondine")).Message);
+        Assert.Equal(Chess.Request(Player("sacha"), Player("pierre"), 60).Message.Replace("pierre", "ondine"),
+            Chess.Request(Player("sacha"), Player("ondine"), 60).Message);
+        Assert.Equal((false, HideSeek.Invite(room, "sacha", Seeker("pierre")).Message.Replace("pierre", "ondine")),
+            HideSeek.Invite(room, "sacha", Seeker("ondine")));
+        Assert.Empty(Trades.Incoming("ondine"));
+        Assert.Empty(Chess.Incoming("ondine"));
+        Assert.Empty(HideSeek.Incoming("ondine"));
     }
 
     [Fact]

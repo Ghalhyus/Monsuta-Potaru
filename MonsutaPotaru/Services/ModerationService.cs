@@ -31,7 +31,7 @@ public sealed record PasswordLinkResult(bool Ok, string Message, string? Link = 
 /// </remarks>
 public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> dbFactory, AccountRestrictions restrictions,
     AccountService accounts, UserManager<ApplicationUser> userManager, LiveActivity live, TimeProvider time,
-    ILogger<ModerationService> logger)
+    SiteInfo site, ILogger<ModerationService> logger)
 {
     /// <summary>Longueur maximale d'un motif.</summary>
     public const int ReasonMaxLength = 500;
@@ -208,7 +208,6 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
         var result = await accounts.DeleteAccountAsync(user, password: null, byAdmin: true);
         if (!result.Ok)
             return new(false, result.Message);
-        restrictions.Delete(targetId);
         // Le compte n'existe plus : la ligne n'a pas de lien vers lui, et son pseudo sera oublié comme les autres.
         await NoteAsync(db, callerId, new(null, target.Name), AdminActionKind.Deleted, null, reason, Now.AddDays(KeepDeletedDays));
         if (logger.IsEnabled(LogLevel.Information))
@@ -231,7 +230,7 @@ public sealed class ModerationService(IDbContextFactory<ApplicationDbContext> db
         if (target is null || await userManager.FindByIdAsync(targetId) is not { } user)
             return new(false, GoneMessage);
 
-        var link = AccountMailService.ResetPasswordLink(baseUri, user.Id, await userManager.GeneratePasswordResetTokenAsync(user));
+        var link = AccountMailService.ResetPasswordLink(site.PublicAddress ?? baseUri, user.Id, await userManager.GeneratePasswordResetTokenAsync(user));
         await NoteAsync(db, callerId, new(targetId, target.Name), AdminActionKind.PasswordLinkCreated, null, null);
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : lien de mot de passe créé pour le compte {Target}.", callerId, targetId);

@@ -360,9 +360,12 @@ public sealed class PokemonOriginTests : PageTestContext
             Assert.Equal(((byte?)snorlax.Nature, 0), (row.Nature, row.Ability));
         }
         Assert.DoesNotContain(snorlax.Ability, await Db.Bank().ListAbilitiesAsync("sacha")); // pas proposé par le filtre « Talent »
-        var card = Render<PokemonCard>(p => p.Add(c => c.Pokemon, info.Describe(arrived, false)));
+        var card = Render<PokemonCard>(p => p.Add(c => c.Pokemon, info.Describe(arrived, false)).Add(c => c.OwnerId, "sacha"));
         card.WaitForAssertion(() => Assert.StartsWith(info.NatureName((byte)snorlax.Nature), Fact(card, "Nature")));
         Assert.Equal("?", Fact(card, "Talent"));
+        // Le même chez un autre joueur (empreinte fabriquée) : la nature de son expérience, pas celle que le site garde pour Sacha.
+        Assert.DoesNotContain(info.NatureName((byte)snorlax.Nature),
+            Fact(Render<PokemonCard>(p => p.Add(c => c.Pokemon, info.Describe(arrived, false)).Add(c => c.OwnerId, "ondine")), "Nature"));
         var native = SwitchSaves.Old("argent.sav").BoxData.First(p => p.Species != 0);
         Assert.Equal("?", Fact(Render<PokemonCard>(p => p.Add(c => c.Pokemon, info.Describe(native, false))), "Talent")); // né en 2G : pareil
 

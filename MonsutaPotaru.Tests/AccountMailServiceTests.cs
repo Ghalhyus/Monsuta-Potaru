@@ -204,15 +204,13 @@ public sealed partial class AccountServiceTests
         Assert.True((await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, NewCode())).Ok);
 
         Assert.Equal("Mot de passe incorrect.", (await _mails.RequestEmailChangeAsync(sacha, "sacha@johto.fr", "Mauvais-1", BaseUri)).Message);
-        Assert.Equal("L'adresse mail « ondine@azuria.fr » a déjà un compte.",
-            (await _mails.RequestEmailChangeAsync(sacha, "ondine@azuria.fr", Password, BaseUri)).Message);
         Assert.Equal("C'est déjà ton adresse mail.", (await _mails.RequestEmailChangeAsync(sacha, "SACHA@kanto.fr", Password, BaseUri)).Message);
         Assert.Empty(SentMails());
 
         // Demandée : le lien part à la nouvelle adresse, l'ancienne reste celle du compte jusqu'à son ouverture.
         var asked = await _mails.RequestEmailChangeAsync(sacha, " sacha@johto.fr ", Password, BaseUri);
-        Assert.Equal("Un lien vient de partir à sacha@johto.fr : ouvre-le dans les 24 heures pour changer d'adresse. " +
-            "D'ici là, tu te connectes toujours avec sacha@kanto.fr.", asked.Message);
+        Assert.Equal("Si aucun compte n'a cette adresse, un lien vient de partir à sacha@johto.fr : ouvre-le dans les 24 heures " +
+            "pour changer d'adresse. D'ici là, tu te connectes toujours avec sacha@kanto.fr.", asked.Message);
         var link = LinkOf(SingleMail("sacha@johto.fr"), AccountMailService.ConfirmEmailPage);
         Assert.Equal("sacha@johto.fr", link["email"]);
         Assert.Equal(sacha.Id, (await _accounts.FindForLoginAsync("sacha@kanto.fr", Password))?.Id);
@@ -236,6 +234,57 @@ public sealed partial class AccountServiceTests
     }
 
     [Fact]
+    public async Task ChangeEmail_ToATakenAddress_AnswersTheSame_AndSendsNothing()
+    {
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
+        Assert.True((await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, NewCode())).Ok);
+
+        var free = await _mails.RequestEmailChangeAsync(sacha, "libre@johto.fr", Password, BaseUri);
+        SingleMail("libre@johto.fr");
+        var taken = await _mails.RequestEmailChangeAsync(sacha, "ondine@azuria.fr", Password, BaseUri);
+
+        // La réponse ne dit pas qui a un compte sur le site.
+        Assert.Equal(free.Ok, taken.Ok);
+        Assert.Equal(free.Message.Replace("libre@johto.fr", "ondine@azuria.fr"), taken.Message);
+        Assert.Empty(SentMails());
+    }
+
+    /// <summary>
+    /// Adresse des liens : celle du réglage, jamais celle de la requête (l'en-tête Host, qu'un pirate choisit : le lien de
+    /// mot de passe mènerait chez lui avec son jeton).
+    /// </summary>
+    [Fact]
+    public async Task Links_LeadToTheAddressOfTheSettings_NotToTheOneOfTheRequest()
+    {
+        const string forged = "https://pirate.exemple/";
+        await ConfirmedAsync("Ondine", "ondine@azuria.fr");
+        await _mails.ForgotPasswordAsync("ondine@azuria.fr", forged);
+        LinkOf(SingleMail("ondine@azuria.fr"), AccountMailService.ResetPasswordPage);
+
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
+        await _mails.SendConfirmationAsync(sacha, forged);
+        LinkOf(SingleMail("sacha@kanto.fr"), AccountMailService.ConfirmEmailPage);
+        await _mails.RequestEmailChangeAsync(sacha, "sacha@johto.fr", Password, forged);
+        LinkOf(SingleMail("sacha@johto.fr"), AccountMailService.ConfirmEmailPage);
+    }
+
+    /// <summary>Site sans nom de domaine, hors développement : aucun lien sûr à donner, donc aucun mail.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData(":80")] // valeur par défaut de Caddy : tous les noms
+    public async Task WithoutADomain_NoLinkIsSent(string domain)
+    {
+        await ConfirmedAsync("Ondine", "ondine@azuria.fr");
+        var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
+        _provider.GetRequiredService<IConfiguration>()["Bank:Domain"] = domain;
+
+        Assert.Equal(AccountMailService.NoAddressMessage, (await _mails.SendConfirmationAsync(sacha, BaseUri)).Message);
+        Assert.Equal(AccountMailService.NoAddressMessage, (await _mails.RequestEmailChangeAsync(sacha, "sacha@johto.fr", Password, BaseUri)).Message);
+        Assert.Equal(AccountMailService.ForgotPasswordMessage, await _mails.ForgotPasswordAsync("ondine@azuria.fr", BaseUri)); // ne dit rien du compte
+        Assert.Empty(SentMails());
+    }
+
+    [Fact]
     public async Task ChangeEmail_AnAddressTakenMeanwhile_IsRefused()
     {
         var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
@@ -254,9 +303,9 @@ public sealed partial class AccountServiceTests
         var sacha = (await _accounts.RegisterAsync("Sacha", "sacha@kanto.fr", Password, NewCode())).User!;
         var ondine = (await _accounts.RegisterAsync("Ondine", "ondine@azuria.fr", Password, NewCode())).User!;
 
-        // Chaque essai d'une adresse prise dit qu'elle a un compte : limité, pour qu'on ne puisse pas en essayer des milliers.
+        // Chaque demande peut faire partir un mail : limité, pour qu'on ne puisse pas en envoyer des milliers.
         for (int i = 0; i < AccountLimiter.EmailChangesPerHour; i++)
-            Assert.Contains("a déjà un compte", (await _mails.RequestEmailChangeAsync(sacha, "ondine@azuria.fr", Password, BaseUri)).Message);
+            Assert.True((await _mails.RequestEmailChangeAsync(sacha, "ondine@azuria.fr", Password, BaseUri)).Ok);
         Assert.Equal(AccountLimiter.TooManyEmailChangesMessage, (await _mails.RequestEmailChangeAsync(sacha, "sacha@johto.fr", Password, BaseUri)).Message);
         Assert.Empty(SentMails());
 

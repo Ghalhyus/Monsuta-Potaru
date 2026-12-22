@@ -1,5 +1,6 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MonsutaPotaru.Components.Pages;
 using MonsutaPotaru.Data;
@@ -384,6 +385,30 @@ public sealed class LivingDexPagesTests : PageTestContext
         hidden.WaitForAssertion(() => Assert.DoesNotContain("living dex", hidden.Text()));
         var hiddenPage = Render<LivingDexPage>(p => p.Add(x => x.Id, id).Add(x => x.Pseudo, "pierre"));
         hiddenPage.WaitForAssertion(() => Assert.DoesNotContain("Living dex", hiddenPage.Text()));
+    }
+
+    [Fact]
+    public async Task Visitor_OpensNoCard_OnceThePageIsClosedToIt()
+    {
+        AddToBank("ondine", 120, 121);
+        var id = (await Dexes.CreateGlobalAsync("ondine")).Id!.Value;
+        var page = Render<LivingDexPage>(p => p.Add(x => x.Id, id).Add(x => x.Pseudo, "ondine"));
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("button.livingdex-slot").Count));
+        await page.Find("button.livingdex-slot").ClickAsync(new());
+        page.WaitForText("Fermer");
+        await page.Click("Fermer");
+
+        // Nom devenu interdit depuis l'ouverture de la page : ce Pokémon ne se montre plus aux autres.
+        using (var db = Db.NewContext())
+            db.BankPokemon.Where(b => b.Species == 120).ExecuteUpdate(b => b.SetProperty(x => x.NameHidden, true));
+        await page.Find("button.livingdex-slot").ClickAsync(new());
+        Assert.DoesNotContain("Fermer", page.Text());
+
+        // Profil fermé depuis : plus rien, pas même la grille.
+        UpdateUser("ondine", u => u.Audience = ProfileAudience.Nobody);
+        await page.FindAll("button.livingdex-slot")[1].ClickAsync(new());
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll(".livingdex-slot")));
+        Assert.DoesNotContain("Fermer", page.Text());
     }
 
     [Fact]

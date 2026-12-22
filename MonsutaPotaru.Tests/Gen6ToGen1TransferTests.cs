@@ -111,7 +111,7 @@ public sealed class Gen6ToGen1TransferTests : PageTestContext
         Assert.Equal(1, await Gen4ToGen2TransferTests.Gen3Count(db));
         var origins = new PokemonOriginService(db.Factory);
         Assert.Equal("Y", await origins.GameNameAsync(PokemonFingerprint.Of(current)));
-        Assert.Equal("Modeste", await origins.Gen3NatureAsync(PokemonFingerprint.Of(current)));
+        Assert.Equal("Modeste", await origins.Gen3NatureAsync("sacha", PokemonFingerprint.Of(current)));
 
         var from = "rouge.sav";
         foreach (var to in path)

@@ -4,11 +4,17 @@ namespace MonsutaPotaru.Data;
 /// Souvenir d'un Pokémon tel qu'il était dans un format qu'il a quitté, pour le lui rendre quand il y revient (choix de
 /// l'utilisateur, 2026-12-19) : le Pokémon de la 4G à la 9G descendu, et celui de la 3G à la 8G monté plus loin. Une seule
 /// table pour la 4G et les générations suivantes ; la 1G et la 2G ont les leurs (<see cref="Gen2Memory"/>,
-/// <see cref="Gen3Memory"/>). Une ligne par empreinte (<see cref="Services.PokemonFingerprint"/>) et par génération
-/// retenue, pour tout le serveur. Voir <see cref="Services.TransferMemories"/>.
+/// <see cref="Gen3Memory"/>). Une ligne par compte, par empreinte (<see cref="Services.PokemonFingerprint"/>) et par
+/// génération retenue. Voir <see cref="Services.TransferMemories"/>.
 /// </summary>
-public class TransferMemory
+public class TransferMemory : IOwnedMemory
 {
+    /// <summary>
+    /// Compte à qui est le Pokémon : un autre joueur peut fabriquer un Pokémon de la même empreinte, qui n'a pas à lire ni à remplacer
+    /// ce souvenir. Un échange ou la GTS le transmet (<see cref="Services.MemoryOwners"/>).
+    /// </summary>
+    public string OwnerId { get; set; } = "";
+
     /// <summary>Empreinte du Pokémon là où il est arrivé.</summary>
     public string Fingerprint { get; set; } = "";
 

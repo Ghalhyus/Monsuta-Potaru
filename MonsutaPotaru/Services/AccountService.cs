@@ -88,6 +88,21 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         return null;
     }
 
+    private const string LookalikeMessage = "Ce pseudo ressemble trop à celui d'un autre joueur : choisis-en un autre.";
+
+    /// <summary>
+    /// Un autre joueur a-t-il un pseudo qui se lit presque pareil (<see cref="LookalikeNames"/> : « Red1 » et « Redl ») ? Le
+    /// même pseudo, aux majuscules près, est refusé par Identity avec son propre message.
+    /// </summary>
+    private async Task<bool> LooksLikeAnotherAsync(string pseudo)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var normalized = userManager.NormalizeName(pseudo);
+        var others = await db.Users.AsNoTracking().Where(u => u.UserName != null && u.NormalizedUserName != normalized)
+            .Select(u => u.UserName!).ToListAsync();
+        return others.Exists(other => HasPseudo(other) && LookalikeNames.AreAlike(other, pseudo));
+    }
+
     /// <summary>Refus d'un pseudo insultant (<see cref="NameFilter"/>), ou null.</summary>
     private string? CheckInsult(string pseudo) => names.IsBlocked(pseudo) ? NameFilter.RefusedMessage : null;
 
@@ -127,6 +142,11 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
             return new(false, error);
         if (await invites.ReserveAsync(inviteCode) is not { } invite)
             return new(false, InviteService.InvalidCodeMessage);
+        if (await LooksLikeAnotherAsync(pseudo)) // après le code : sans lui, personne ne cherche quels pseudos existent
+        {
+            await invites.ReleaseAsync(invite);
+            return new(false, LookalikeMessage);
+        }
 
         var user = new ApplicationUser
         {
@@ -257,12 +277,14 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         if (restrictions.MustChangePseudo(user.Id))
         {
             await using var db = await dbFactory.CreateDbContextAsync();
-            if (string.Equals(await ModerationService.FormerPseudoAsync(db, user.Id), pseudo, StringComparison.OrdinalIgnoreCase))
+            if (LookalikeNames.AreAlike(await ModerationService.FormerPseudoAsync(db, user.Id), pseudo))
                 return new(false, "Choisis un pseudo différent de celui que l'administrateur t'a demandé de changer.");
         }
         // Vérifié avant : un refus d'Identity laisserait le nouveau nom sur l'objet du compte.
         if (await userManager.FindByNameAsync(pseudo) is not null)
             return new(false, userManager.ErrorDescriber.DuplicateUserName(pseudo).Description);
+        if (await LooksLikeAnotherAsync(pseudo))
+            return new(false, LookalikeMessage);
 
         var result = await userManager.SetUserNameAsync(user, pseudo);
         if (!result.Succeeded)
@@ -270,6 +292,7 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : pseudo choisi.", user.Id);
         restrictions.PseudoChosen(user.Id); // pseudo imposé par un administrateur : c'est fait
+        restrictions.SecurityStampChanged(user.Id, user.SecurityStamp); // un autre appareil montrerait encore l'ancien pseudo
         await PromoteIfFirstAdminAsync(user, pseudo);
         return new(true, $"Bienvenue, {pseudo} !", user);
     }
@@ -287,6 +310,7 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
             return new(false, Describe(result));
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : mot de passe changé.", user.Id);
+        restrictions.SecurityStampChanged(user.Id, user.SecurityStamp);
         return new(true, "Ton mot de passe a été changé." + await UnlinkConsolesAsync(user.Id), user);
     }
 
@@ -333,6 +357,9 @@ public sealed class AccountService(UserManager<ApplicationUser> userManager, IDb
             throw new InvalidOperationException($"Suppression du compte impossible : {Describe(result)}");
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {UserId} supprimé par {Who}.", user.Id, byAdmin ? "un administrateur" : "son propriétaire");
+        await using (var db = await dbFactory.CreateDbContextAsync())
+            await MemoryOwners.ForgetAsync(db, user.Id); // sans lien vers le compte (ApplicationDbContext)
+        restrictions.Delete(user.Id);
         DeleteBackups(user.Id);
         return new(true, "Ton compte a été supprimé.");
     }

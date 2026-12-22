@@ -123,7 +123,7 @@
                     <PokemonPickerBar View="pick" @bind-Condensed="condensed" Changed="StateHasChanged" Origins="Origins"
                                       Abilities="PokemonSearch.Abilities(candidates, c => c.Traits)" />
                     <div class="gts-candidates">
-                        <PokemonPickerGrid TItem="GtsCandidate" Items="candidates" View="pick" Traits="c => c.Traits" Arrival="c => c.Arrival"
+                        <PokemonPickerGrid TItem="GtsCandidate" OwnerId="@userId" Items="candidates" View="pick" Traits="c => c.Traits" Arrival="c => c.Arrival"
                                            OriginOf="OriginOf" Describe="Picker" IsSelected="c => given == c"
                                            OnChoose="c => given = c" Disabled="busy" Condensed="condensed" LoadCard="CardOf" />
                     </div>

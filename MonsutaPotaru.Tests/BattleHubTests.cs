@@ -349,4 +349,57 @@ public sealed class BattleHubTests : IDisposable
         await using var check = db.NewContext();
         Assert.Equal("ondine", check.BattleRecords.Single().WinnerId);
     }
+
+    // ---------- Simulateur muet ----------
+
+    /// <summary>Un simulateur qui tourne sans jamais rien dire (erreur au milieu d'un combat).</summary>
+    private static ShowdownOptions SilentSimulator(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "combat.js"), "process.stdin.on('end', () => process.exit(0)).resume();");
+        return new ShowdownOptions("node", folder);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // abandon : la fin demandée au simulateur n'arrive jamais non plus
+    public void ASilentSimulator_CancelsTheBattle_AndFreesBothPlayers(bool forfeit)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "monsuta-potaru-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var hub = new BattleHub(_time, SilentSimulator(folder), NullLogger.Instance, ticking: false, seed: [1, 2, 3, 4]);
+            var session = hub.Request(Sacha, Ondine, Format).Session!;
+            Assert.Null(hub.Accept(session, "ondine"));
+            Assert.Null(hub.SubmitTeam(session, "sacha", Team("Sacha", "vert-feuille.sav"), 0));
+            Assert.Null(hub.SubmitTeam(session, "ondine", Team("Ondine", "rouge-feu.sav"), 0));
+            if (forfeit)
+                BattleHub.Forfeit(session, "sacha");
+            hub.Tick();
+            Assert.Equal(BattleStage.Fighting, session.Stage); // il a le temps de répondre
+
+            _time.Now += TimeSpan.FromMinutes(2);
+            hub.Tick();
+
+            Assert.Equal((BattleStage.Cancelled, "Le combat s'est arrêté à cause d'une erreur du serveur."), (session.Stage, session.Notice));
+            Assert.NotNull(hub.Request(Sacha, Ondine, Format).Session); // libres d'en recommencer un
+        }
+        finally
+        {
+            try { Directory.Delete(folder, recursive: true); }
+            catch (IOException) { /* processus pas encore arrêté : dossier temporaire */ }
+        }
+    }
+
+    /// <summary>Une équipe que le simulateur ne sait pas lire arrête son processus, au lieu de le laisser tourner sans rien dire.</summary>
+    [Fact]
+    public async Task ASetupTheSimulatorCannotRead_StopsItsProcess()
+    {
+        var team = Team("Sacha", "vert-feuille.sav");
+        var unknown = team with { Team = [team.Team[0] with { Species = 9999 }] };
+        var stopped = new TaskCompletionSource();
+        await using var battle = ShowdownBattle.Start(BattleTests.Showdown(), new BattleSetup(Format, [1, 2, 3, 4], unknown, team), NullLogger.Instance);
+        battle.Exited += stopped.SetResult;
+        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(15));
+    }
 }

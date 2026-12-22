@@ -4,7 +4,7 @@
 #   bash ~/monsuta-potaru/deploy/changer-domaine.sh monsuta-potaru.fr www.monsuta-potaru.fr
 # L'ancienne adresse ne répond plus ensuite (pas de redirection : choix du 2026-12-21). Si un des noms ne répond pas en
 # HTTPS au bout de 3 minutes, l'ancienne adresse est remise. Pour revenir en arrière plus tard : relancer avec les anciens
-# noms. Seul Caddy redémarre (quelques secondes de coupure).
+# noms. Caddy et le site redémarrent (quelques secondes de coupure) : le site met son adresse dans les liens de ses mails.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
@@ -13,8 +13,9 @@ arreter() {
     exit 1
 }
 
-demarrer_caddy() {
-    docker compose up -d --no-deps caddy < /dev/null
+# Recrée les conteneurs dont un réglage a changé : les deux lisent DOMAIN.
+redemarrer() {
+    docker compose up -d --no-deps monsuta-potaru caddy < /dev/null
 }
 
 # Page d'accueil reçue avec un certificat valide, par ce serveur (--resolve : sans dépendre du cache DNS).
@@ -48,7 +49,7 @@ nouveau=${nouveau%, }
 
 echo "Adresse : $ancien -> $nouveau"
 sed -i "s/^DOMAIN=.*/DOMAIN=$nouveau/" .env
-demarrer_caddy
+redemarrer
 for _ in $(seq "${ESSAIS:-36}"); do
     if tous_repondent "$@"; then
         echo "Le site répond en HTTPS : https://$1"
@@ -60,5 +61,5 @@ done
 echo "ÉCHEC : pas de réponse en HTTPS. Retour à l'ancienne adresse ($ancien)."
 docker compose logs --no-color --tail 200 caddy < /dev/null | grep -E '"level":"(error|warn)"' | tail -n 5 | cut -c1-500
 sed -i "s/^DOMAIN=.*/DOMAIN=$ancien/" .env
-demarrer_caddy
+redemarrer
 exit 1

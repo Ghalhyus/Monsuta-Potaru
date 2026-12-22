@@ -445,7 +445,11 @@ public sealed class InventoryService(
     /// <summary>Une des deux sauvegardes d'un transfert direct : ce qu'elle envoie et ce qu'elle reçoit, à chaque endroit.</summary>
     private sealed record TransferSide(StoredSave Save, PKHeX.Core.SaveFile Sav)
     {
-        public string Label => $"{Save.GameName} — {Save.TrainerName}";
+        /// <summary>
+        /// Sans caractère de contrôle : le nom du dresseur vient du fichier du joueur, et ce libellé va dans le journal du
+        /// serveur, où il effacerait ou imiterait des lignes.
+        /// </summary>
+        public string Label { get; } = string.Concat($"{Save.GameName} — {Save.TrainerName}".Where(c => !char.IsControl(c)));
         public Dictionary<BagPlace, Dictionary<int, int>> Sent { get; } = [];
         public Dictionary<BagPlace, Dictionary<int, int>> Received { get; } = [];
     }

@@ -168,14 +168,13 @@ public sealed class TradeHub : IDisposable
 
     private (TradeSession? Session, string Message) Create(TradeParty first, TradeParty second, Guid? rematchOf, bool isPublic)
     {
-        if (Blocked(first.UserId, second.UserId))
-            return (null, $"{second.Pseudo} n'est pas disponible.");
         TradeSession session;
         lock (gate)
         {
             if (Busy(first.UserId))
                 return (null, "Tu as déjà un échange en cours.");
-            if (sessions.Any(s => !s.IsOver && s.Stage != TradeStage.Requested && s.Involves(second.UserId)))
+            // Joueur bloqué : les mots d'un joueur occupé, pour ne pas dire qu'il l'a été
+            if (Blocked(first.UserId, second.UserId) || sessions.Any(s => !s.IsOver && s.Stage != TradeStage.Requested && s.Involves(second.UserId)))
                 return (null, $"{second.Pseudo} est déjà en train d'échanger : réessaie plus tard.");
             session = new TradeSession(first, second, time.GetUtcNow().UtcDateTime) { RematchOf = rematchOf, IsPublic = isPublic };
             sessions.Add(session);

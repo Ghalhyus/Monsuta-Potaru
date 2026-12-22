@@ -1,0 +1,29 @@
+@implements IDisposable
+@inject NavigationManager NavigationManager
+
+@* La connexion de cet onglet n'est plus valable (PseudoGuard) : la page est redemandée au serveur, après un instant. Dans le
+   navigateur qui vient de changer le mot de passe, la nouvelle connexion a ainsi le temps d'arriver ; ailleurs, le serveur
+   mène à la page de connexion. *@
+
+<p class="text-secondary" role="status">Ta connexion a changé : la page se recharge…</p>
+
+@code {
+    private static readonly TimeSpan Delay = TimeSpan.FromSeconds(1);
+
+    private readonly CancellationTokenSource closed = new();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+        await Task.Delay(Delay, closed.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        if (!closed.IsCancellationRequested)
+            NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: true);
+    }
+
+    public void Dispose()
+    {
+        closed.Cancel();
+        closed.Dispose();
+    }
+}

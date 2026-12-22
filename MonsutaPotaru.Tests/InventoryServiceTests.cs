@@ -107,6 +107,23 @@ public sealed class InventoryServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ATransfer_IsLogged_WithoutTheControlCharactersOfTheTrainerNames()
+    {
+        var first = await Store(money: 1_000, items: (Potion, 3));
+        var second = await Store(money: 1_000, ot: "Pierre");
+        await using (var db = _db.NewContext()) // nom écrit dans la sauvegarde par un outil : efface l'écran d'un terminal
+            await db.StoredSaves.Where(s => s.Id == second).ExecuteUpdateAsync(s => s.SetProperty(x => x.TrainerName, "\u001b[2JFaux\rnom"));
+        var logger = new RecordingLogger<InventoryService>();
+        var inventory = new InventoryService(_db.Factory, _saves, new PokemonInfo(), new SaveSummaryCache(), logger);
+
+        Assert.True((await inventory.TransferBetweenSavesAsync("sacha", first, second, [new(first, BagPlace.Bag, BagPlace.Bag, Potion, 1)])).Ok);
+
+        var line = Assert.Single(logger.Lines, l => l.Contains("Envoyé à"));
+        Assert.Contains("[2JFauxnom", line);
+        Assert.DoesNotContain(line, char.IsControl);
+    }
+
+    [Fact]
     public async Task Totals_AddUpTheMoneyAndBattlePoints_OfThePlayersOwnSaves()
     {
         var first = await Store(money: 50_000, battlePoints: 120);

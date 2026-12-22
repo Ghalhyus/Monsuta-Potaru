@@ -251,10 +251,8 @@ public sealed class SyncService(
                 .Where(s => s.IdentityKey == identity.Key)
                 .Select(s => new { s.Id, s.OwnerId, s.Data, s.FileName })
                 .FirstOrDefaultAsync();
-            if (stored is null)
+            if (stored is null || stored.OwnerId != caller.OwnerId) // celle d'un autre compte : refusée, et signalée à l'administration
                 result = FromStore(await storedSaves.AddAsync(caller.OwnerId, name, data), SyncUploadStatus.Added);
-            else if (stored.OwnerId != caller.OwnerId)
-                return new(SyncUploadStatus.Refused, StoredSaveService.OtherAccountMessage, StoreStatus.AlreadyStored);
             // Même contenu (en Game Boy : même mémoire du jeu, la console n'en renvoie que les 32 Ko) : on garde le fichier du site.
             else if (SaveModification.Hash(stored.Data) == SaveModification.Hash(data) || StoredSaveService.SameGameBoyMemory(stored.Data, data))
             {

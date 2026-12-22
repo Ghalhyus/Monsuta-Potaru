@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
@@ -25,8 +26,12 @@ public sealed class AccountRestrictions(TimeProvider time)
     private readonly ConcurrentDictionary<string, byte> pseudoToChange = new();
     private readonly ConcurrentDictionary<string, byte> rulesToAccept = new();
     private readonly ConcurrentDictionary<string, byte> deleted = new();
+    private readonly ConcurrentDictionary<string, string> stamps = new();
 
-    /// <summary>Un compte vient d'être suspendu, levé, renommé d'office ou supprimé (identifiant du compte).</summary>
+    /// <summary>
+    /// Un compte vient d'être suspendu, levé, renommé d'office ou supprimé, ou ses anciennes connexions s'arrêtent
+    /// (identifiant du compte).
+    /// </summary>
     public event Action<string>? Changed;
 
     /// <summary>Suspension en cours du compte, ou null (pas suspendu, ou suspension finie).</summary>
@@ -43,7 +48,7 @@ public sealed class AccountRestrictions(TimeProvider time)
     /// </summary>
     public bool MustAcceptRules(string? userId) => userId is not null && rulesToAccept.ContainsKey(userId);
 
-    /// <summary>Compte supprimé par un administrateur depuis le démarrage : son cookie de connexion est refusé.</summary>
+    /// <summary>Compte supprimé depuis le démarrage : son cookie de connexion est refusé, ses pages ouvertes se ferment.</summary>
     public bool IsDeleted(string? userId) => userId is not null && deleted.ContainsKey(userId);
 
     internal void Suspend(string userId, Suspension suspension)
@@ -67,6 +72,45 @@ public sealed class AccountRestrictions(TimeProvider time)
     internal void PseudoChosen(string userId) => pseudoToChange.TryRemove(userId, out _);
 
     internal void RulesAccepted(string userId) => rulesToAccept.TryRemove(userId, out _);
+
+    /// <summary>
+    /// Mot de passe, adresse ou pseudo changés : les connexions d'avant s'arrêtent tout de suite, cookies
+    /// (<see cref="ValidatePrincipalAsync"/>) et pages ouvertes (<see cref="IsOutdated"/>). Sans cela, Identity ne compare le
+    /// tampon de sécurité que toutes les 30 minutes : assez pour qui a volé une connexion. Le navigateur qui a fait le
+    /// changement a sa connexion renouvelée par la page.
+    /// </summary>
+    internal void SecurityStampChanged(string userId, string? stamp)
+    {
+        stamps[userId] = stamp ?? "";
+        Changed?.Invoke(userId);
+    }
+
+    /// <summary>Cette connexion date d'avant le dernier changement de mot de passe, d'adresse ou de pseudo de son compte.</summary>
+    public bool IsOutdated(ClaimsPrincipal user) =>
+        user.FindFirstValue(ClaimTypes.NameIdentifier) is { } id && stamps.TryGetValue(id, out var stamp) && user.FindFirstValue(StampClaim) != stamp;
+
+    /// <summary>Tampon de sécurité dans le cookie (nom d'Identity, jamais changé dans les réglages du site).</summary>
+    private static readonly string StampClaim = new ClaimsIdentityOptions().SecurityStampClaimType;
+
+    /// <summary>
+    /// Le cookie a-t-il le tampon de sécurité actuel de son compte ? Tampon gardé en mémoire (cette vérification a lieu à
+    /// chaque requête, images comprises) ; la base n'est relue que s'il manque (redémarrage) ou s'il diffère.
+    /// </summary>
+    private async Task<bool> IsCurrentAsync(ClaimsPrincipal user, string userId, IDbContextFactory<ApplicationDbContext> dbFactory)
+    {
+        var known = stamps.GetValueOrDefault(userId);
+        var mine = user.FindFirstValue(StampClaim);
+        if (known is not null && known == mine)
+            return true;
+        await using var db = await dbFactory.CreateDbContextAsync();
+        var current = await db.Users.Where(u => u.Id == userId).Select(u => u.SecurityStamp).FirstOrDefaultAsync() ?? "";
+        // Un changement fait pendant la lecture n'est pas écrasé par la valeur lue avant lui.
+        if (known is null)
+            stamps.TryAdd(userId, current);
+        else
+            stamps.TryUpdate(userId, current, known);
+        return current == mine;
+    }
 
     internal void Delete(string userId)
     {
@@ -97,17 +141,26 @@ public sealed class AccountRestrictions(TimeProvider time)
     }
 
     /// <summary>
-    /// Vérification du cookie de connexion à chaque requête : celui d'un compte supprimé par un administrateur est refusé
-    /// tout de suite (la personne est déconnectée) ; sinon, la vérification habituelle d'Identity (tampon de sécurité).
+    /// Vérification du cookie de connexion à chaque requête : celui d'un compte supprimé est refusé tout de suite (la
+    /// personne est déconnectée), et celui d'avant un changement de mot de passe, d'adresse ou de pseudo aussi
+    /// (<see cref="SecurityStampChanged"/>) ; sinon, la vérification habituelle d'Identity.
     /// </summary>
     public static async Task ValidatePrincipalAsync(CookieValidatePrincipalContext context)
     {
         var restrictions = context.HttpContext.RequestServices.GetRequiredService<AccountRestrictions>();
-        var userId = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var userId = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (restrictions.IsDeleted(userId))
         {
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+            return;
+        }
+        if (userId is not null
+            && !await restrictions.IsCurrentAsync(context.Principal!, userId, context.HttpContext.RequestServices.GetRequiredService<IDbContextFactory<ApplicationDbContext>>()))
+        {
+            // Refusé sans effacer le cookie : dans le navigateur qui vient de changer le mot de passe, un autre onglet peut encore
+            // envoyer l'ancien pendant que la nouvelle connexion arrive ; l'effacer la ferait perdre.
+            context.RejectPrincipal();
             return;
         }
         await SecurityStampValidator.ValidatePrincipalAsync(context);

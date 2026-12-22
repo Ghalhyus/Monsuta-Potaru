@@ -327,8 +327,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   Gravalanch, comme les autres transferts).
   **Souvenir de la 2G** (choix de l'utilisateur, 2026-12-18 : « une ligne en base qui garde les informations du
   Pokémon ») : la 1G perd le bonheur, le Pokérus et les données de capture de Cristal (pour de bon dans le vrai jeu) ;
-  le site les garde (`Data/Gen2Memory`, table `Gen2Memories`, une ligne par empreinte pour tout le serveur, comme
-  `PokemonOrigins` : l'empreinte d'un Pokémon Game Boy est la même en 1G et en 2G et ne change ni à l'évolution ni avec
+  le site les garde (`Data/Gen2Memory`, table `Gen2Memories`, une ligne par compte et par empreinte :
+  « Souvenirs : à leur propriétaire » dans les règles en bref ; l'empreinte d'un Pokémon Game Boy est la même en 1G et en 2G et ne change ni à l'évolution ni avec
   l'expérience). Écrite à chaque arrivée d'un Pokémon de la 2G en 1G (`Gen2Memories.RecordAsync` : `BankService.CommitAsync`,
   `GtsService` à la récupération et à l'échange direct, `TradeService.WriteAsync`), remplacée à un nouvel envoi ;
   rendue quand il quitte la 1G (vers la 2G, et vers la 3G et après, qui passent par l'étape 2G : `FromGen1` →
@@ -356,7 +356,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   la 3G, œuf, Zarbi « ! » et « ? » (`FormAbsentRefusal`), japonais ↔ non japonais et vers Or / Argent coréens
   (`SaveSession.Gen3RegionRefusal` ; une sauvegarde coréenne n'est même pas proposée : `KoreanWithoutTimeCapsule`).
   **Souvenir de la 3G** (choix de l'utilisateur : « tout rendu ») : le Pokémon de la 3G entier (80 octets, `Data/Gen3Memory`,
-  table `Gen3Memories`, une ligne par empreinte de la 2G pour tout le serveur, avec le nom reçu en 2G) ; écrit à chaque
+  table `Gen3Memories`, une ligne par compte et par empreinte de la 2G, avec le nom reçu en 2G) ; écrit à chaque
   arrivée en 2G (`Gen3Memories.RecordAsync`, mêmes appelants que `Gen2Memories`), rendu quand il quitte la 2G (ou la 1G :
   même empreinte) vers la 3G et après (`GenerationTransfer.FromGen2` → `Gen3Memories.Restore`, puis les règles de la 3G :
   Parc des Amis, Poké Transfer…), puis supprimé. Il garde de la 2G : espèce (évolution), expérience, attaques et PP Plus,
@@ -1433,6 +1433,33 @@ les déplace, en réécrivant la sauvegarde sur le serveur.
   exact rendu par le serveur (empreinte SHA-256 ; en Game Boy, la même mémoire du jeu, les 32 premiers Ko :
   `StoredSaveService.SameGameBoyMemory`). L'ancienne sauvegarde du jeu est refusée. Dissuasif, pas infaillible.
 
+- **Partie d'un autre compte** : refusée (`OtherAccountMessage`), et signalée à l'administration (`SaveConflicts.RecordAsync`, dans
+  `HeldRefusalAsync` et `FindMatchAsync`) : `comptes.md`, « Administration ».
+
+## Souvenirs : à leur propriétaire (2026-12-22)
+
+- Une empreinte se fabrique (PID et ID de dresseur sont publics) : les souvenirs des transferts (`Gen2Memories`, `Gen3Memories`,
+  `TransferMemories`, interface `IOwnedMemory`) ont un **propriétaire** (`OwnerId`, dans la clé). Un compte ne lit, n'écrit et
+  n'efface que les siens ; toute nouvelle lecture prend `ownerId`, celui du compte qui a le Pokémon (`PokemonCard.OwnerId`).
+  `PokemonOrigins` reste commun au serveur (le jeu d'origine seulement).
+- Un Pokémon qui change de joueur **emporte ses souvenirs** (`MemoryOwners.GiveAsync` : échange, GTS), sans écraser ceux du
+  receveur s'il a déjà le même Pokémon. Compte supprimé : souvenirs effacés (`ForgetAsync`).
+- Souvenirs d'avant cette version : donnés au démarrage aux comptes qui ont le Pokémon (`FillAsync`) ; ceux que personne n'a
+  restent sous `MemoryOwners.Unknown` (« ? »), gardés et jamais rendus. Pas de clé étrangère, à cause d'eux.
+- Tests : `TransferMemoryOwnerTests`, `MigrationsTests`.
+
+## Pokémon donnés à un autre joueur (2026-12-22)
+
+- Choix de l'utilisateur : une vieille copie d'une sauvegarde ne ramène plus un Pokémon donné. `PokemonGifts` retient chaque
+  don (échange avec un autre joueur, GTS) : table `GivenPokemon` (donneur, empreinte donnée, receveur, empreinte
+  actuelle). Une sauvegarde du donneur (ajout, mise à jour, 3DS) qui contient un Pokémon donné **et toujours chez un autre
+  joueur** est refusée en le nommant (`StoredSaveService.GivenRefusalAsync`, statut `Duplicate`).
+- Rendu, ou plus chez personne : la sauvegarde passe. Une empreinte que la version stockée de cette sauvegarde contient déjà
+  n'est pas comptée (Pokémon revenu). L'empreinte actuelle suit les transferts entre générations (`FollowAsync`, appelé par
+  `BankService` et `GtsService`).
+- Limites acceptées : un receveur qui retire sa sauvegarde du site libère l'ancienne copie ; dons d'avant cette version non
+  retenus ; Pokémon d'événement au même PID confondus. Tests : `GivenPokemonTests`.
+
 ## Doublons (vieille copie d'une sauvegarde) : règles en bref
 
 Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel du développeur, Google Doc). Un renvoi « voir « X » » désigne la section de ce nom dans la fiche de son sujet (tableau de `CLAUDE.md`).
@@ -1447,7 +1474,7 @@ Un Pokémon déposé peut réapparaître dans une **vieille copie** de sa sauveg
   de confondre deux Pokémon du même dresseur et de la même famille).
 
 Une sauvegarde dont un Pokémon est déjà **ailleurs dans le compte** (stockage interne ou autre sauvegarde stockée ;
-**jamais entre comptes**) est **refusée**, avec 5 noms au plus dans le message : « Mes sauvegardes » (ajout et mise à
+entre comptes, seuls les **Pokémon donnés** comptent : section ci-dessus) est **refusée**, avec 5 noms au plus dans le message : « Mes sauvegardes » (ajout et mise à
 jour ; une mise à jour ne se compare pas à sa version précédente, et le contrôle passe avant la question du temps de jeu),
 la 3DS (`raison` : `Duplicate`). « Transfert » refuse à la validation le dépôt d'un Pokémon déjà au stockage interne
 (déposé entre-temps depuis un autre onglet), avant les retraits. Revers acceptés : Pokémon d'événement à PID fixe ou d'échange en jeu, et un

@@ -49,7 +49,7 @@ public sealed record StoreResult(StoreStatus Status, string Message, int OldPlay
 public sealed record SaveMatch(int? SaveId, string Label, StoreResult? Refusal = null);
 
 /// <summary>Personne qui a déjà stocké une sauvegarde donnée.</summary>
-public sealed record SaveHolder(string OwnerId, string FileName);
+public sealed record SaveHolder(int SaveId, string OwnerId, string FileName);
 
 /// <summary>
 /// Sauvegarde stockée vue par un administrateur (onglet « Sauvegardes ») : le compte qui la stocke (son pseudo, null s'il
@@ -78,7 +78,8 @@ public sealed class StoredSaveService(
 
     private bool ScreeningOn => !string.Equals(config[ScreenUploadsSetting], "false", StringComparison.OrdinalIgnoreCase);
 
-    public const string OtherAccountMessage = "Cette sauvegarde est déjà enregistrée sur le serveur par un autre compte.";
+    public const string OtherAccountMessage = "Cette sauvegarde est déjà enregistrée sur le serveur par un autre compte. "
+        + "L'administrateur est prévenu : si cette partie est la tienne, il peut la libérer.";
 
     /// <summary>
     /// Plus gros fichier accepté depuis le navigateur (« Mes sauvegardes », « Transfert ») : les sauvegardes Pokémon font
@@ -177,7 +178,7 @@ public sealed class StoredSaveService(
         {
             await using (var before = await dbFactory.CreateDbContextAsync())
             {
-                if (await AddRefusalAsync(before, ownerId, identity, pokemon, data) is { } early)
+                if (await AddRefusalAsync(before, ownerId, identity, fileName, pokemon, data) is { } early)
                     return early;
             }
             screening = await ScreenAsync(sav, pokemon, previousSaveId: null);
@@ -185,8 +186,11 @@ public sealed class StoredSaveService(
 
         await using var db = await dbFactory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
-        if (await AddRefusalAsync(db, ownerId, identity, pokemon, data) is { } refusal)
+        if (await AddRefusalAsync(db, ownerId, identity, fileName, pokemon, data) is { } refusal)
+        {
+            await tx.CommitAsync(); // rien d'écrit, sauf peut-être le conflit avec un autre compte (SaveConflicts)
             return refusal;
+        }
         var modification = await db.SaveModifications.FindAsync(identity.Key);
         if (screening.Refused)
         {
@@ -220,16 +224,29 @@ public sealed class StoredSaveService(
     }
 
     /// <summary>
+    /// Refus d'une partie déjà stockée, par ce compte ou par un autre ; dans ce cas, l'administration est prévenue
+    /// (<see cref="SaveConflicts"/>). Null si personne ne la stocke.
+    /// </summary>
+    private static async Task<StoreResult?> HeldRefusalAsync(ApplicationDbContext db, string ownerId, string key, string fileName, int playTime, string ownAdvice)
+    {
+        var holder = await db.StoredSaves.Where(s => s.IdentityKey == key)
+            .Select(s => new SaveHolder(s.Id, s.OwnerId, s.FileName)).FirstOrDefaultAsync();
+        if (holder is null)
+            return null;
+        if (holder.OwnerId != ownerId)
+            await SaveConflicts.RecordAsync(db, ownerId, holder.SaveId, fileName, playTime);
+        return new(StoreStatus.AlreadyStored, AlreadyStoredMessage(holder, ownerId, ownAdvice));
+    }
+
+    /// <summary>
     /// Refus d'une nouvelle sauvegarde, sauf celui du contrôle (<see cref="SaveScreening"/>) : partie déjà stockée, trop de
     /// sauvegardes, version modifiée par le serveur, Pokémon en double, collection pleine. Null si aucun.
     /// </summary>
-    private async Task<StoreResult?> AddRefusalAsync(ApplicationDbContext db, string ownerId, SaveIdentity identity,
+    private async Task<StoreResult?> AddRefusalAsync(ApplicationDbContext db, string ownerId, SaveIdentity identity, string fileName,
         List<(PKM Pokemon, string Location)> pokemon, byte[] data)
     {
-        var holder = await db.StoredSaves.Where(s => s.IdentityKey == identity.Key)
-            .Select(s => new SaveHolder(s.OwnerId, s.FileName)).FirstOrDefaultAsync();
-        if (holder is not null)
-            return new(StoreStatus.AlreadyStored, AlreadyStoredMessage(holder, ownerId, "Utilise « Mettre à jour » pour la remplacer."));
+        if (await HeldRefusalAsync(db, ownerId, identity.Key, fileName, identity.PlayTimeSeconds, "Utilise « Mettre à jour » pour la remplacer.") is { } held)
+            return held;
         if (await SaveLimitRefusalAsync(db, ownerId) is { } limit)
             return limit;
 
@@ -263,7 +280,8 @@ public sealed class StoredSaveService(
     /// </summary>
     public async Task<SaveMatch> FindMatchAsync(string ownerId, string fileName, byte[] data)
     {
-        var (key, label, refusal) = await IdentifyAsync(ownerId, SyncService.CleanFileName(fileName), data);
+        fileName = SyncService.CleanFileName(fileName);
+        var (key, label, playTime, refusal) = await IdentifyAsync(ownerId, fileName, data);
         if (refusal is not null)
             return new(null, label, refusal);
 
@@ -273,26 +291,29 @@ public sealed class StoredSaveService(
         if (stored is null)
             return new(null, label);
         if (stored.OwnerId != ownerId)
+        {
+            await SaveConflicts.RecordAsync(db, ownerId, stored.Id, fileName, playTime);
             return new(null, label, new(StoreStatus.AlreadyStored, OtherAccountMessage));
+        }
         var modification = stored.DownloadedSinceModification ? null : await db.SaveModifications.FindAsync(key);
         return new(stored.Id, label, modification is null ? null : NotDownloadedRefusal(modification));
     }
 
-    /// <summary>Empreinte et nom affiché de la partie (ou du monde Minecraft) d'un fichier, ou le refus s'il n'est pas reconnu.</summary>
-    private async Task<(string Key, string Label, StoreResult? Refusal)> IdentifyAsync(string ownerId, string fileName, byte[] data)
+    /// <summary>Empreinte, nom affiché et temps de jeu de la partie (ou du monde Minecraft) d'un fichier, ou le refus s'il n'est pas reconnu.</summary>
+    private async Task<(string Key, string Label, int PlayTime, StoreResult? Refusal)> IdentifyAsync(string ownerId, string fileName, byte[] data)
     {
         if (CobblemonSave.IsZip(data))
         {
             if (!await WorldAllowedAsync(ownerId))
-                return ("", "", Invalid());
+                return ("", "", 0, Invalid());
             return ReadWorld(data, out var refusal) is { } world
-                ? (world.IdentityKey!, $"{CobblemonSave.GameName} — {world.WorldName}", null)
-                : ("", "", refusal);
+                ? (world.IdentityKey!, $"{CobblemonSave.GameName} — {world.WorldName}", world.PlayTimeSeconds!.Value, null)
+                : ("", "", 0, refusal);
         }
         if (!TryRead(data, fileName, out var sav))
-            return ("", "", Invalid());
+            return ("", "", 0, Invalid());
         var identity = SaveIdentity.Of(sav);
-        return (identity.Key, $"{info.GameName(sav, fileName)} — {identity.TrainerName}", null);
+        return (identity.Key, $"{info.GameName(sav, fileName)} — {identity.TrainerName}", identity.PlayTimeSeconds, null);
     }
 
     /// <summary>
@@ -651,11 +672,26 @@ public sealed class StoredSaveService(
     {
         var copies = await PokemonFingerprint.FindAsync(db, ownerId, pokemon.Select(p => PokemonFingerprint.Of(p.Pokemon)), exceptSaveId);
         if (PokemonFingerprint.RefusalMessage(copies, PokemonFingerprint.StoreAdvice) is not { } message)
-            return null;
+            return await GivenRefusalAsync(db, ownerId, pokemon, exceptSaveId);
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Utilisateur {User} : sauvegarde refusée, {Count} Pokémon déjà dans le compte.", ownerId, copies.Count);
         return new(StoreStatus.Duplicate, message);
     }
+
+    /// <summary>Refus d'une sauvegarde où est encore un Pokémon que le joueur a donné et qu'un autre a (<see cref="PokemonGifts"/>).</summary>
+    private async Task<StoreResult?> GivenRefusalAsync(ApplicationDbContext db, string ownerId, List<(PKM Pokemon, string Location)> pokemon, int? exceptSaveId)
+    {
+        var prints = pokemon.Select(p => (p.Pokemon, Print: PokemonFingerprint.Of(p.Pokemon))).DistinctBy(p => p.Print).ToList();
+        var held = await PokemonGifts.HeldByOthersAsync(db, ownerId, [.. prints.Select(p => p.Print)], exceptSaveId);
+        if (held.Count == 0)
+            return null;
+        if (logger.IsEnabled(LogLevel.Information))
+            logger.LogInformation("Utilisateur {User} : sauvegarde refusée, {Count} Pokémon donnés à un autre joueur.", ownerId, held.Count);
+        return new(StoreStatus.Duplicate, PokemonGifts.RefusalMessage([.. prints.Where(p => held.Contains(p.Print)).Select(p => NameOf(p.Pokemon))]));
+    }
+
+    /// <summary>« Kadabra N.30 », ou « Œuf ».</summary>
+    private string NameOf(PKM pk) => pk.IsEgg ? "Œuf" : $"{info.Describe(pk).SpeciesName} N.{pk.CurrentLevel}";
 
     /// <summary>Pokémon de la sauvegarde : équipe, boîtes, puis les autres emplacements (pension, Boîte Combat...).</summary>
     public static IEnumerable<(PKM Pokemon, string Location)> ReadAllPokemon(SaveFile sav) =>
@@ -949,10 +985,11 @@ public sealed class StoredSaveService(
         await using var db = await dbFactory.CreateDbContextAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
 
-        var holder = await db.StoredSaves.Where(s => s.IdentityKey == key)
-            .Select(s => new SaveHolder(s.OwnerId, s.FileName)).FirstOrDefaultAsync();
-        if (holder is not null)
-            return new(StoreStatus.AlreadyStored, AlreadyStoredMessage(holder, ownerId, "Utilise « Mettre à jour » pour le remplacer."));
+        if (await HeldRefusalAsync(db, ownerId, key, fileName, world.PlayTimeSeconds!.Value, "Utilise « Mettre à jour » pour le remplacer.") is { } held)
+        {
+            await tx.CommitAsync(); // le conflit avec un autre compte (SaveConflicts), s'il y en a un
+            return held;
+        }
         if (await SaveLimitRefusalAsync(db, ownerId) is { } limit)
             return limit;
 

@@ -59,6 +59,7 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<BankService>();
         Services.AddScoped<StorageGroupService>();
         Services.AddScoped<StoredSaveService>();
+        Services.AddScoped<SaveConflicts>();
         Services.AddScoped<RefusedUploadService>();
         Services.AddSingleton<SaveSummaryCache>();
         Services.AddScoped<InventoryService>();
@@ -131,12 +132,12 @@ public abstract class PageTestContext : BunitContext
 
     /// <summary>
     /// Page rendue pour un autre compte que celui de <see cref="SignIn"/> (deux joueurs dans le même test : échanges, combats),
-    /// par un état de connexion transmis à la page.
+    /// par un état de connexion transmis à la page (et ses autres revendications, <paramref name="claims"/>).
     /// </summary>
-    protected IRenderedComponent<T> RenderAs<T>(string userId, Action<ComponentParameterCollectionBuilder<T>>? parameters = null)
+    protected IRenderedComponent<T> RenderAs<T>(string userId, Action<ComponentParameterCollectionBuilder<T>>? parameters = null, params Claim[] claims)
         where T : Microsoft.AspNetCore.Components.IComponent
     {
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Name, userId)], "Test");
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, userId), new Claim(ClaimTypes.Name, userId), .. claims], "Test");
         var state = Task.FromResult(new Microsoft.AspNetCore.Components.Authorization.AuthenticationState(new ClaimsPrincipal(identity)));
         return Render<T>(p =>
         {

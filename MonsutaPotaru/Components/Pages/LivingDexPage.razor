@@ -153,7 +153,7 @@ else if (view is not null)
 {
     <div class="collection-backdrop" @onclick="CloseDetail"></div>
     <div class="collection-dialog" role="dialog" aria-modal="true" aria-label="@selectedView.Nickname">
-        <PokemonCard Pokemon="@selectedView" HideTrainerId="Visitor">
+        <PokemonCard Pokemon="@selectedView" OwnerId="@userId" HideTrainerId="Visitor">
             <div class="d-flex flex-wrap align-items-center gap-2">
                 <span class="small text-muted">@selectedLocation</span>
                 <button type="button" class="btn btn-secondary btn-sm ms-auto" @onclick="CloseDetail">Fermer</button>
@@ -295,7 +295,7 @@ else if (view is not null)
     {
         if (Visitor)
         {
-            player = await Players.FindAsync((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier), Pseudo, PublicPages.LivingDex);
+            player = await FindPlayerAsync();
             playerChecked = true;
             if (player is null)
                 return;
@@ -362,10 +362,23 @@ else if (view is not null)
     private void SetFilter(Filter value) =>
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("filtre", FilterSlugs.GetValueOrDefault(value)), replace: true);
 
+    /// <summary>Joueur consulté, si ses living dex sont visibles par qui regarde.</summary>
+    private async Task<PlayerProfile?> FindPlayerAsync() =>
+        await Players.FindAsync((await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier), Pseudo, PublicPages.LivingDex);
+
     private async Task OpenDetail(LivingDexEntry e)
     {
+        // Visiteur : revérifié à chaque fiche, comme dans « Ma collection » (le joueur a pu fermer sa page ou le bloquer depuis
+        // l'ouverture). Sinon, plus rien d'affiché : « Joueur introuvable ».
+        if (Visitor && (player = await FindPlayerAsync()) is null)
+        {
+            CloseDetail();
+            return;
+        }
         if (e.BankId is not { } id || await BankStore.GetAsync(userId, id) is not { } entry || BankService.ToPkm(entry) is not { } pk)
             return;
+        if (Visitor && entry.NameHidden)
+            return; // nom devenu interdit depuis l'ouverture de la page
         selectedView = Info.Describe(pk, entry.IsLegal);
         selectedLocation = e.Location;
     }

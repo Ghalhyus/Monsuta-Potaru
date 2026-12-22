@@ -215,16 +215,16 @@ public sealed class PokemonOriginService(IDbContextFactory<ApplicationDbContext>
     }
 
     /// <summary>
-    /// Nature (nom français) à montrer pour un Pokémon de la 1G ou de la 2G descendu d'une génération plus récente, d'après son
+    /// Nature (nom français) à montrer pour un Pokémon de la 1G ou de la 2G de ce compte, descendu d'une génération plus récente, d'après son
     /// souvenir de la 3G (<see cref="Gen3Memories.NatureOf"/>) ; null s'il n'en a pas. La fiche la montre à la place de celle
     /// tirée de l'expérience (bug signalé le 2026-12-18) ; son talent ne s'y voit pas (2026-12-19).
     /// </summary>
-    public async Task<string?> Gen3NatureAsync(string fingerprint)
+    public async Task<string?> Gen3NatureAsync(string ownerId, string fingerprint)
     {
         if (!fingerprint.StartsWith(PokemonFingerprint.GameBoyPrefix, StringComparison.Ordinal))
             return null;
         await using var db = await dbFactory.CreateDbContextAsync();
-        return await db.Gen3Memories.AsNoTracking().FirstOrDefaultAsync(m => m.Fingerprint == fingerprint) is { } memory
+        return await db.Gen3Memories.AsNoTracking().FirstOrDefaultAsync(m => m.OwnerId == ownerId && m.Fingerprint == fingerprint) is { } memory
             ? Names.NatureName(Gen3Memories.NatureOf(memory)) : null;
     }
 }

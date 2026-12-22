@@ -117,6 +117,7 @@ Monsuta Potaru s'appuie sur le travail d'autres projets. Ceux que les joueurs vo
 | [ASP.NET Core, Blazor, Identity, Entity Framework Core](https://dotnet.microsoft.com) | Site, comptes, accès à la base | MIT |
 | [SQLite](https://sqlite.org) | Base de données | Domaine public |
 | [MailKit](https://github.com/jstedfast/MailKit), [MimeKit](https://github.com/jstedfast/MimeKit) | Envoi des mails du site (mot de passe oublié, confirmation des adresses) par Gmail | MIT |
+| [Unicode, UTS #39](https://www.unicode.org/reports/tr39/) (table « confusables », extrait) | Refus d'un pseudo qui imite celui d'un autre joueur | Unicode-3.0 |
 | [Bootstrap](https://getbootstrap.com) | Mise en page de l'interface | MIT |
 | [iTop](https://github.com/Combodo/iTop) (Combodo) | Inspiration de l'interface (thème Ardoise) | AGPL-3.0 ; aucun code repris |
 | [Phaser](https://phaser.io) 3.90.0 | Moteur 2D du Parc et du plateau des Échecs | MIT |

@@ -23,7 +23,12 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Services/PersonalDataService.cs` | Export des données personnelles en zip : `compte.json` (tout le compte, lisible), Pokémon en fichiers PKHeX, sauvegardes stockées ; jamais de secret |
 | `MonsutaPotaru/Services/AccountRestrictions.cs` | En mémoire : comptes suspendus, pseudos à changer, règlement à accepter, comptes supprimés (évènement `Changed` pour les pages ouvertes) ; refus du cookie d'un compte supprimé |
 | `MonsutaPotaru/Services/SiteRules.cs` | Règlement du site : version en vigueur, date, âge minimum (`SiteRules`) ; les deux cases obligatoires (`RulesConsent`) |
-| `MonsutaPotaru/Services/SiteInfo.cs` | Site en bêta ou non (`Bank:Beta`), adresse de contact (`Mail:Address`) |
+| `MonsutaPotaru/Services/LookalikeNames.cs` | Pseudos qui se lisent pareil (« Sacha1 », « Sachal ») : forme comparée d'un pseudo |
+| `MonsutaPotaru/Services/caracteres-ressemblants.txt` | Extrait de la table « confusables » d'Unicode (embarqué dans l'appli), lu par `LookalikeNames` |
+| `MonsutaPotaru/Services/SaveConflicts.cs` | Parties refusées car stockées par un autre compte : notées, listées et classées (administration) |
+| `MonsutaPotaru/Services/PokemonGifts.cs` | Pokémon donnés à un autre joueur : retenus, suivis, cherchés dans une sauvegarde renvoyée par le donneur |
+| `MonsutaPotaru/Services/MemoryOwners.cs` | Propriétaire des souvenirs des transferts : donnés avec le Pokémon, effacés avec le compte, remplis au démarrage |
+| `MonsutaPotaru/Services/SiteInfo.cs` | Site en bêta ou non (`Bank:Beta`), adresse du site pour les liens des mails (`Bank:Domain`), adresse de contact (`Mail:Address`) |
 | `MonsutaPotaru/Services/NameFilter.cs` | Noms insultants : liste du site, comparaison (accents, chiffres, séparateurs), règles de l'administration en mémoire |
 | `MonsutaPotaru/Services/GameWordList.cs` | Lecture et recherche de la liste des mots interdits des jeux |
 | `MonsutaPotaru/Services/mots-interdits-jeux.txt` | Mots interdits des jeux, toutes langues, triés (embarqué dans l'appli) |
@@ -157,12 +162,16 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru/Components/Account/Pages/` | Pages du compte : connexion, inscription, « Règlement à accepter » (`AcceptRules.razor`), « Mot de passe oublié » (`ForgotPassword.razor`), « Nouveau mot de passe » (`ResetPassword.razor`, lien du mail), « Confirmation de l'adresse » (`ConfirmEmail.razor`, liens de confirmation et de changement d'adresse), « Choisis ton pseudo », « Compte suspendu » (`Suspended.razor`), « Mon compte » (`Manage/` : « Profil » avec pseudo, adresse (confirmation, changement) et mot de passe dans `Index.razor`, données personnelles) |
 | `MonsutaPotaru/Components/Account/Shared/PseudoGuard.razor` | Renvoie un compte suspendu sur « Compte suspendu », un compte sans pseudo (ou au pseudo imposé) sur « Choisis ton pseudo », même pendant que la page est ouverte (autour du contenu de `MainLayout`) |
 | `MonsutaPotaru/Components/Account/Shared/EmailReminder.razor` | Rappel en haut des pages tant que l'adresse du compte n'est pas confirmée (sauf « Profil » et la page du lien), dans `PseudoGuard` |
+| `MonsutaPotaru/Components/Account/Shared/ReloadPage.razor` | Recharge la page ouverte d'une connexion qui ne vaut plus rien, pour `PseudoGuard` |
 | `MonsutaPotaru/Components/Account/Shared/RedirectToPage.razor` | Redirection forcée vers une page (rechargement complet), pour `PseudoGuard` |
 | `MonsutaPotaru/Services/BankService.cs` | Accès base, validation transactionnelle, copies de sécurité |
 | `MonsutaPotaru/Services/StorageGroupService.cs` | Groupes du stockage interne : liste, création, nom, suppression (Pokémon rendus à « Stockage interne »), déplacement des Pokémon ; valeurs de liste (`KeyOf`, `ParseKey`) |
 | `MonsutaPotaru/Services/TransferPlace.cs` | Ce que montre une colonne de « Transfert » (rien, groupe, sauvegarde) et sa valeur dans l'adresse ; ligne de sa liste (`TransferChoice`) |
 | `MonsutaPotaru/Services/CollectionFolders.cs` | Mode compact de « Ma collection » : dossiers par espèce (clé, nombre, place dans le tri) et cases de la grille quand des dossiers sont ouverts |
 | `MonsutaPotaru/Data/PokemonOrigin.cs` | Ligne de la table `PokemonOrigins` : empreinte, jeu, nom affiché |
+| `MonsutaPotaru/Data/IOwnedMemory.cs` | Souvenir d'un transfert : propriétaire et empreinte, communs aux trois tables |
+| `MonsutaPotaru/Data/GivenPokemon.cs` | Table `GivenPokemon` : Pokémon donnés à un autre joueur |
+| `MonsutaPotaru/Data/SaveConflict.cs` | Table `SaveConflicts` : parties refusées car stockées par un autre compte |
 | `MonsutaPotaru/Data/TransferMemory.cs` | Ligne de la table `TransferMemories` (souvenirs entre la 3G, la 4G, la 5G, la 6G et après) : empreinte, génération retenue, Pokémon retenu, nom reçu à l'arrivée |
 | `MonsutaPotaru/Data/Gen3Memory.cs` | Ligne de la table `Gen3Memories` (souvenir de la 3G d'un Pokémon parti en 2G) : empreinte de la 2G, Pokémon de la 3G (80 octets), nom reçu en 2G |
 | `MonsutaPotaru/Data/Gen2Memory.cs` | Ligne de la table `Gen2Memories` (souvenir de la 2G d'un Pokémon parti en 1G) : empreinte, bonheur, Pokérus, données de capture de Cristal |
@@ -391,6 +400,10 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru.Tests/PageTestContext.cs` | Base des tests de pages (bUnit) : vrais services sur une base temporaire, compte connecté, JavaScript simulé, aides (sauvegarde stockée, Pokémon au stockage interne, argent, amis, administrateur, page rendue pour un autre compte) |
 | `MonsutaPotaru.Tests/PageTestExtensions.cs` | Aides des tests de pages : bouton par son texte, clic, texte affiché, attente d'un texte |
 | `MonsutaPotaru.Tests/*PageTests.cs`, `AccountPagesTests.cs`, `LivingDexPagesTests.cs`, `RibbonPagesTests.cs`, `CompletionPagesTests.cs`, `ArdoiseLayoutTests.cs`, `SiteMenusTests.cs`, `HelpTipTests.cs` | Pages et composants rendus par bUnit : cadre Ardoise, menus en rubriques, infobulles d'aide, Banque d'objets, Transfert d'inventaire, Transfert, Parc, Combat, Échange, Ma collection (filtres), Living dex, Rubans, Complétion, Amis, Mes sauvegardes, 3DS, Administration, joueurs |
+| `MonsutaPotaru.Tests/SiteSessionTests.cs` | Site entier : anciennes connexions refusées après un changement du compte (à part de `SiteTests`, limite de connexions par minute) |
+| `MonsutaPotaru.Tests/TransferMemoryOwnerTests.cs` | Souvenirs des transferts : jamais ceux d'un autre compte, donnés avec le Pokémon, remplis au démarrage |
+| `MonsutaPotaru.Tests/GivenPokemonTests.cs` | Pokémon donnés : vieille copie refusée, acceptée s'il est revenu, suivi après un transfert |
+| `MonsutaPotaru.Tests/SaveConflictsTests.cs` | Parties refusées à un joueur : notées, onglet de l'administration, libérées ou classées |
 | `MonsutaPotaru.Tests/SiteTests.cs` | Site entier (`SiteFactory`, WebApplicationFactory, mails retenus par `RecordingMailSender`) : inscription, connexion, pages du compte (confirmation de l'adresse, changement d'adresse par lien, mot de passe oublié), rendu serveur de chaque page, thèmes, API de la 3DS, planches du parc (jeton du jour), page « Crédits » sans compte, environnement de production |
 | `MonsutaPotaru.Tests/CreditsPageTests.cs` | Page « Crédits » : avertissement, une ligne par ressource (lien, licence), Kenmi et les auteurs de SpriteCollab cités, jamais fermée par les droits ; un seul lien vers elle, dans le menu des deux mises en page |
 | `MonsutaPotaru.Tests/SiteRulesTests.cs` | Règlement, confidentialité et mentions légales : pages (un bloc, une phrase par ligne), version acceptée gardée dans le compte, pages fermées avant l'accord ; mention de la bêta sur l'accueil (formulaires : `SiteTests`, `RulesSiteTests`) |

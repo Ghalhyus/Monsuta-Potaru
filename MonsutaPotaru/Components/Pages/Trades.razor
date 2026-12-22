@@ -132,7 +132,7 @@
                         <PokemonPickerBar View="pick" @bind-Condensed="condensed" Changed="StateHasChanged"
                                           Abilities="PokemonSearch.Abilities(theirs, c => c.Traits)" />
                         @* Pokémon de l'autre joueur : sa fiche sans l'ID du dresseur, comme dans sa collection. *@
-                        <PokemonPickerGrid TItem="TradeCandidate" Items="theirs" View="pick" Traits="c => c.Traits"
+                        <PokemonPickerGrid TItem="TradeCandidate" OwnerId="@s.Other(userId).UserId" Items="theirs" View="pick" Traits="c => c.Traits"
                                            Describe="PickerPokemon.Of" IsSelected="c => wants?.Slot == c.Slot"
                                            OnChoose="Choose" Disabled="@(busy || s.Confirmed(userId))" Condensed="condensed"
                                            LoadCard="c => TheirCard(s, c)" HideTrainerId="true" />

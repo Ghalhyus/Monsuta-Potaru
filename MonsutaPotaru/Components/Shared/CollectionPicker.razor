@@ -92,7 +92,7 @@ else
 {
     <div class="collection-backdrop" @onclick="CloseCard"></div>
     <div class="collection-dialog" role="dialog" aria-modal="true" aria-label="@card.Nickname">
-        <PokemonCard Pokemon="@card">
+        <PokemonCard Pokemon="@card" OwnerId="@UserId">
             <button type="button" class="btn btn-secondary btn-sm" @onclick="CloseCard">Fermer</button>
         </PokemonCard>
     </div>

@@ -81,10 +81,11 @@ public static class Gen3Memories
     }
 
     /// <summary>
-    /// Nature (index PKHeX) à montrer pour les Pokémon de la Game Boy qui ont ces souvenirs, par empreinte : celle qu'ils
+    /// Nature (index PKHeX) à montrer pour les Pokémon de la Game Boy qui ont ces souvenirs, par compte et empreinte : celle qu'ils
     /// retrouveront. Pas leur talent : il ne se voit pas en 1G et en 2G, qui n'en ont pas (choix de l'utilisateur, 2026-12-19).
     /// </summary>
-    private static Dictionary<string, byte> Natures(IEnumerable<Gen3Memory> memories) => memories.ToDictionary(m => m.Fingerprint, NatureOf);
+    private static Dictionary<(string OwnerId, string Fingerprint), byte> Natures(IEnumerable<Gen3Memory> memories) =>
+        memories.ToDictionary(m => (m.OwnerId, m.Fingerprint), NatureOf);
 
     /// <summary>La nature du Pokémon de la 3G gardé dans ce souvenir (index PKHeX).</summary>
     public static byte NatureOf(Gen3Memory memory) => (byte)new PK3(memory.Data.ToArray()).Nature;
@@ -100,10 +101,11 @@ public static class Gen3Memories
             .Where(f => f.StartsWith(PokemonFingerprint.GameBoyPrefix, StringComparison.Ordinal)).Distinct().ToList();
         if (fingerprints.Count == 0)
             return;
-        var natures = Natures(await db.Gen3Memories.AsNoTracking().Where(m => fingerprints.Contains(m.Fingerprint)).ToListAsync());
+        var owners = entries.Select(e => e.OwnerId).Distinct().ToList();
+        var natures = Natures(await db.Gen3Memories.AsNoTracking().Where(m => owners.Contains(m.OwnerId) && fingerprints.Contains(m.Fingerprint)).ToListAsync());
         foreach (var entry in entries)
         {
-            if (entry.Fingerprint is { } fingerprint && natures.TryGetValue(fingerprint, out var nature))
+            if (entry.Fingerprint is { } fingerprint && natures.TryGetValue((entry.OwnerId, fingerprint), out var nature))
                 entry.Nature = nature;
         }
     }
@@ -117,9 +119,9 @@ public static class Gen3Memories
     {
         await db.BankPokemon.Where(p => p.Ability != 0 && p.Fingerprint!.StartsWith(PokemonFingerprint.GameBoyPrefix))
             .ExecuteUpdateAsync(u => u.SetProperty(p => p.Ability, 0));
-        foreach (var (fingerprint, nature) in Natures(await db.Gen3Memories.AsNoTracking().ToListAsync()))
+        foreach (var ((ownerId, fingerprint), nature) in Natures(await db.Gen3Memories.AsNoTracking().ToListAsync()))
         {
-            await db.BankPokemon.Where(p => p.Fingerprint == fingerprint && p.Nature != nature)
+            await db.BankPokemon.Where(p => p.OwnerId == ownerId && p.Fingerprint == fingerprint && p.Nature != nature)
                 .ExecuteUpdateAsync(u => u.SetProperty(p => p.Nature, nature));
         }
     }
@@ -134,31 +136,31 @@ public static class Gen3Memories
     /// <summary>
     /// Retient ou consomme les souvenirs des Pokémon qui viennent de changer de format, dans la transaction de l'appelant :
     /// un Pokémon de la 3G arrivé en 2G ou en 1G laisse le sien (remplace l'ancien) ; un Pokémon de la 1G ou de la 2G arrivé dans un
-    /// format plus récent a retrouvé le sien (<see cref="Restore"/>), supprimé.
+    /// format plus récent a retrouvé le sien (<see cref="Restore"/>), supprimé. <paramref name="ownerId"/> : le compte à qui sont ces Pokémon.
     /// </summary>
-    public static async Task RecordAsync(ApplicationDbContext db, IEnumerable<(PKM Source, PKM Arrived)> moves, DateTime now)
+    public static async Task RecordAsync(ApplicationDbContext db, string ownerId, IEnumerable<(PKM Source, PKM Arrived)> moves, DateTime now)
     {
         foreach (var (source, arrived) in moves)
         {
             if (source is PK3 pk3 && arrived is GBPKM)
             {
-                await WriteAsync(db, pk3, arrived, now);
+                await WriteAsync(db, ownerId, pk3, arrived, now);
             }
             else if (source is GBPKM && arrived.Format >= 3)
             {
                 var fingerprint = PokemonFingerprint.Of(source);
-                await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM Gen3Memories WHERE Fingerprint = {fingerprint}");
+                await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM Gen3Memories WHERE OwnerId = {ownerId} AND Fingerprint = {fingerprint}");
             }
         }
     }
 
     /// <summary>Écrit le souvenir de ce Pokémon de la 3G arrivé en 2G ou en 1G (remplace l'ancien).</summary>
-    internal static async Task WriteAsync(ApplicationDbContext db, PK3 source, PKM arrived, DateTime now)
+    internal static async Task WriteAsync(ApplicationDbContext db, string ownerId, PK3 source, PKM arrived, DateTime now)
     {
         var m = Of(source, arrived);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO Gen3Memories (Fingerprint, Data, Nickname, RecordedAt) VALUES ({m.Fingerprint}, {m.Data}, {m.Nickname}, {now})
-            ON CONFLICT (Fingerprint) DO UPDATE SET Data = excluded.Data, Nickname = excluded.Nickname, RecordedAt = excluded.RecordedAt
+            INSERT INTO Gen3Memories (OwnerId, Fingerprint, Data, Nickname, RecordedAt) VALUES ({ownerId}, {m.Fingerprint}, {m.Data}, {m.Nickname}, {now})
+            ON CONFLICT (OwnerId, Fingerprint) DO UPDATE SET Data = excluded.Data, Nickname = excluded.Nickname, RecordedAt = excluded.RecordedAt
             """);
     }
 
@@ -171,18 +173,18 @@ public static class Gen3Memories
         var rows = await (
                 from p in db.BankPokemon.AsNoTracking()
                 where p.OwnerId == ownerId && p.Fingerprint!.StartsWith(PokemonFingerprint.GameBoyPrefix)
-                join m in db.Gen3Memories.AsNoTracking() on p.Fingerprint equals m.Fingerprint
+                join m in db.Gen3Memories.AsNoTracking() on new { p.OwnerId, Fingerprint = p.Fingerprint! } equals new { m.OwnerId, m.Fingerprint }
                 select m)
             .ToListAsync();
         return rows.DistinctBy(m => m.Fingerprint).ToDictionary(m => m.Fingerprint);
     }
 
-    /// <summary>Souvenir de ce Pokémon de la 1G ou de la 2G (null : aucun), pour la GTS.</summary>
-    public static async Task<Gen3Memory?> OfAsync(ApplicationDbContext db, PKM pk)
+    /// <summary>Souvenir de ce Pokémon de la 1G ou de la 2G de ce compte (null : aucun), pour la GTS.</summary>
+    public static async Task<Gen3Memory?> OfAsync(ApplicationDbContext db, string ownerId, PKM pk)
     {
         if (pk is not GBPKM)
             return null;
         var fingerprint = PokemonFingerprint.Of(pk);
-        return await db.Gen3Memories.AsNoTracking().FirstOrDefaultAsync(m => m.Fingerprint == fingerprint);
+        return await db.Gen3Memories.AsNoTracking().FirstOrDefaultAsync(m => m.OwnerId == ownerId && m.Fingerprint == fingerprint);
     }
 }

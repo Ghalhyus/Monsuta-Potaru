@@ -183,7 +183,7 @@ compilation). Les migrations de la base s'appliquent au démarrage.
 | `deploy/cle-ci.cmd` (`cle-ci.ps1`) | Depuis Windows : crée la clé SSH de la CI, bridée à la lecture des images, et la donne par le presse-papiers |
 | `deploy/sauvegarder.sh` | Sauvegarde du volume de données (lancée chaque nuit par cron, gardée 14 jours) |
 | `deploy/couper-site.sh` | Sur le VPS, en cas de fuite de données : coupe le site et range les traces dans `~/incidents` (`--adresses`, `--rouvrir` ; voir `securite.md`) |
-| `deploy/changer-domaine.sh` | Sur le VPS : change l'adresse du site (`DOMAIN` du `.env`), avec retour à l'ancienne si le HTTPS échoue (voir « Nom de domaine ») |
+| `deploy/changer-domaine.sh` | Sur le VPS : change l'adresse du site (`DOMAIN` du `.env`), et redémarre Caddy et le site, avec retour à l'ancienne si le HTTPS échoue (voir « Nom de domaine ») |
 | `deploy/renommer-serveur.cmd` (`.ps1`, `.sh`) | Une seule fois : passage du serveur de « PokeBank » à « Monsuta Potaru » (voir « Migrations » du manuel d'installation) |
 | `.github/workflows/ci.yml` | GitHub Actions, CI : tests à chaque push, et analyse SonarCloud (voir plus bas) |
 | `.github/workflows/cd.yml` | GitHub Actions, CD : déploiement par un bouton, après lecture du résultat de la CI (voir plus bas) |
@@ -221,8 +221,8 @@ compilation). Les migrations de la base s'appliquent au démarrage.
 
 ## Nom de domaine
 
-- L'adresse n'est écrite nulle part dans le code : `DOMAIN` du `.env` (Caddy, certificats) et `NavigationManager.BaseUri`
-  (liens des mails, « Nouveau mot de passe »). Ne jamais l'écrire en dur. Plusieurs noms : séparés par « , ».
+- L'adresse n'est écrite nulle part dans le code : `DOMAIN` du `.env` (Caddy, certificats, et `Bank__Domain` du site :
+  liens des mails, premier nom). **`DOMAIN` vide : aucun mail avec un lien ne part**. Ne jamais l'écrire en dur. Plusieurs noms : séparés par « , ».
 - **Bascule de ghalhyus.fr vers monsuta-potaru.fr** : préparée le 2026-12-21, **pas encore faite** (l'utilisateur la
   lancera). DNS déjà en place chez OVH (A de `@` et `www` vers le VPS). Reste, sur le VPS, après une mise en ligne :
   `bash ~/monsuta-potaru/deploy/changer-domaine.sh monsuta-potaru.fr www.monsuta-potaru.fr`. Une fois faite : corriger

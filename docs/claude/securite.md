@@ -72,7 +72,13 @@
   `collection.md`), F10 (limite de l'API 3DS contournée) et F15 (consoles reliées sans limite : `synchronisation-3ds.md`),
   F8, F11, F17 et F18 (fichiers d'un monde Minecraft qui épuisent la mémoire ou le processeur : `minecraft.md`, « Plafonds de
   lecture »), F9, F14, F21, F22 et F39 (pages qui relisaient toutes les sauvegardes du compte : « Fichiers des sauvegardes » dans
-  les règles en bref). Les autres restent à traiter : les lire dans le rapport, sans les décrire ici (dépôt public).
+  les règles en bref), F7 (lien des mails d'après la requête), F24, F28, F31 et F37 (anciennes connexions et pages ouvertes
+  gardées 30 minutes), F26 (adresse prise révélée), F30 (pseudo imitant celui d'un autre) et F38 (partie accaparée : signalée à
+  l'administration) : `comptes.md` ; F34 et F40 (export : pseudos cachés, archives gardées sur le disque : `comptes.md`), F13, F29
+  et F35 (souvenirs des transferts d'un autre joueur), F36 (Pokémon donné puis ramené par une vieille copie :
+  `collection.md`), F32 (caractères de contrôle au journal : `InventoryService.TransferSide.Label`), F33 (blocage deviné par le
+  message : `multijoueurs.md`), F41 (living dex d'un autre revérifié à chaque fiche : `multijoueurs.md`), F42 (simulateur
+  bloqué : `combats.md`). Les 42 sont corrigées.
 - Piège des tests : les échecs de connexion s'écrivent en SQL, l'utilisateur chargé par `UserManager` dans le même
   contexte reste ancien ; un test les relit avec un nouveau contexte (`AccountServiceTests`).
 

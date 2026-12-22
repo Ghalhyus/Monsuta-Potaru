@@ -29,7 +29,7 @@ builder.Services.AddAuthentication(options =>
         options.DefaultSignInScheme = IdentityConstants.ExternalScheme;
     })
     .AddIdentityCookies();
-// Cookie d'un compte supprimé par un administrateur : refusé tout de suite (AccountRestrictions), sinon tampon de sécurité.
+// Cookie d'un compte supprimé, ou d'avant un changement de mot de passe : refusé tout de suite (AccountRestrictions).
 builder.Services.ConfigureApplicationCookie(options => options.Events.OnValidatePrincipal = AccountRestrictions.ValidatePrincipalAsync);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
@@ -94,6 +94,7 @@ builder.Services.AddSingleton<PokemonInfo>();
 builder.Services.AddScoped<BankService>();
 builder.Services.AddScoped<StorageGroupService>(); // « Mes groupes » : groupes du stockage interne
 builder.Services.AddScoped<StoredSaveService>();
+builder.Services.AddScoped<SaveConflicts>(); // administration → « Sauvegardes »
 builder.Services.AddHostedService<BackupCleanup>(); // copies de sécurité des sauvegardes supprimées : effacées après 30 jours
 builder.Services.AddScoped<RefusedUploadService>(); // administration → « Envois refusés »
 builder.Services.AddSingleton<SaveSummaryCache>(); // résumés des sauvegardes stockées : un fichier lu une fois par version, un seul à la fois
@@ -166,6 +167,7 @@ using (var scope = app.Services.CreateScope())
     await StoredSaveService.FillMoneyAsync(db); // argent et PCo des sauvegardes enregistrées avant ces colonnes
     await scope.ServiceProvider.GetRequiredService<NameModerationService>().ApplyAsync(); // noms insultants : Pokémon cachés, pseudos imposés
     await PokemonOrigins.FillAsync(db); // jeu d'origine des Pokémon des sauvegardes de 1re et 2e génération stockées avant cette mémoire
+    await MemoryOwners.FillAsync(db); // souvenirs des transferts gardés pour tout le serveur : à chaque compte les siens
     await Gen3Memories.FillNaturesAsync(db); // Pokémon de la Game Boy venus de la 3G, enregistrés avant : leur nature, et plus de talent
 }
 PokemonSprites.Load(app.Environment.WebRootPath); // images des Pokémon et de leurs formes

@@ -21,6 +21,8 @@ services:
       - Bank__InviteCode=${INVITE_CODE:?INVITE_CODE manquant dans .env}
       # Pseudo du premier administrateur (tant que le site n'en a aucun).
       - Bank__AdminPseudo=${ADMIN_PSEUDO:-}
+      # Adresse du site (le premier nom de DOMAIN) : celle des liens envoyés par mail. Vide : ces mails ne partent pas.
+      - Bank__Domain=${DOMAIN:-}
       # Site en bêta (oui par défaut) : mention sur l'accueil, pas de référencement par les moteurs de recherche.
       # BETA=false dans .env le jour de l'ouverture à tous.
       - Bank__Beta=${BETA:-true}

@@ -416,14 +416,13 @@ public sealed class ChessHub : IDisposable
             return (null, "Ce temps par coup n'est pas proposé.");
         if (host.UserId == guest.UserId)
             return (null, "Tu ne peux pas jouer contre toi-même.");
-        if (Blocked(host.UserId, guest.UserId))
-            return (null, $"{guest.Pseudo} n'est pas disponible.");
         ChessSession session;
         lock (gate)
         {
             if (Busy(host.UserId))
                 return (null, AlreadyPlaying);
-            if (sessions.Any(s => !s.IsOver && s.Stage != ChessStage.Requested && s.Involves(guest.UserId)))
+            // Joueur bloqué : les mots d'un joueur occupé, pour ne pas dire qu'il l'a été
+            if (Blocked(host.UserId, guest.UserId) || sessions.Any(s => !s.IsOver && s.Stage != ChessStage.Requested && s.Involves(guest.UserId)))
                 return (null, $"{guest.Pseudo} est déjà en train de jouer : réessaie plus tard.");
             session = new ChessSession(host, guest, moveSeconds, Now);
             sessions.Add(session);

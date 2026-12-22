@@ -15,7 +15,7 @@ namespace MonsutaPotaru.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.14");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
@@ -647,6 +647,9 @@ namespace MonsutaPotaru.Migrations
 
             modelBuilder.Entity("MonsutaPotaru.Data.Gen2Memory", b =>
                 {
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Fingerprint")
                         .HasColumnType("TEXT");
 
@@ -662,13 +665,16 @@ namespace MonsutaPotaru.Migrations
                     b.Property<DateTime>("RecordedAt")
                         .HasColumnType("TEXT");
 
-                    b.HasKey("Fingerprint");
+                    b.HasKey("OwnerId", "Fingerprint");
 
                     b.ToTable("Gen2Memories");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.Gen3Memory", b =>
                 {
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Fingerprint")
                         .HasColumnType("TEXT");
 
@@ -683,9 +689,35 @@ namespace MonsutaPotaru.Migrations
                     b.Property<DateTime>("RecordedAt")
                         .HasColumnType("TEXT");
 
-                    b.HasKey("Fingerprint");
+                    b.HasKey("OwnerId", "Fingerprint");
 
                     b.ToTable("Gen3Memories");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.GivenPokemon", b =>
+                {
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fingerprint")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CurrentFingerprint")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("GivenAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HolderId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("OwnerId", "Fingerprint");
+
+                    b.HasIndex("HolderId", "CurrentFingerprint");
+
+                    b.ToTable("GivenPokemon");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.GtsPokemon", b =>
@@ -1178,6 +1210,39 @@ namespace MonsutaPotaru.Migrations
                     b.ToTable("RibbonTrackers");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.SaveConflict", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClaimantId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PlayTimeSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("StoredSaveId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClaimantId");
+
+                    b.HasIndex("StoredSaveId", "ClaimantId")
+                        .IsUnique();
+
+                    b.ToTable("SaveConflicts");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.SaveModification", b =>
                 {
                     b.Property<string>("IdentityKey")
@@ -1522,6 +1587,9 @@ namespace MonsutaPotaru.Migrations
 
             modelBuilder.Entity("MonsutaPotaru.Data.TransferMemory", b =>
                 {
+                    b.Property<string>("OwnerId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Fingerprint")
                         .HasColumnType("TEXT");
 
@@ -1539,7 +1607,7 @@ namespace MonsutaPotaru.Migrations
                     b.Property<DateTime>("RecordedAt")
                         .HasColumnType("TEXT");
 
-                    b.HasKey("Fingerprint", "Generation");
+                    b.HasKey("OwnerId", "Fingerprint", "Generation");
 
                     b.ToTable("TransferMemories");
                 });
@@ -1736,6 +1804,25 @@ namespace MonsutaPotaru.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MonsutaPotaru.Data.GivenPokemon", b =>
+                {
+                    b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Holder")
+                        .WithMany()
+                        .HasForeignKey("HolderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Holder");
+
+                    b.Navigation("Owner");
+                });
+
             modelBuilder.Entity("MonsutaPotaru.Data.GtsPokemon", b =>
                 {
                     b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Owner")
@@ -1869,6 +1956,25 @@ namespace MonsutaPotaru.Migrations
                         .IsRequired();
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("MonsutaPotaru.Data.SaveConflict", b =>
+                {
+                    b.HasOne("MonsutaPotaru.Data.ApplicationUser", "Claimant")
+                        .WithMany()
+                        .HasForeignKey("ClaimantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MonsutaPotaru.Data.StoredSave", "StoredSave")
+                        .WithMany()
+                        .HasForeignKey("StoredSaveId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Claimant");
+
+                    b.Navigation("StoredSave");
                 });
 
             modelBuilder.Entity("MonsutaPotaru.Data.StorageGroup", b =>

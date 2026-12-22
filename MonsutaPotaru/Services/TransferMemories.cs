@@ -215,7 +215,7 @@ public static class TransferMemories
     };
 
     /// <summary>Empreinte du Pokémon de la 3G gardé dans ce souvenir.</summary>
-    private static string Gen3Fingerprint(Gen3Memory gen3) => PokemonFingerprint.Of(new PK3(gen3.Data.ToArray()));
+    internal static string Gen3Fingerprint(Gen3Memory gen3) => PokemonFingerprint.Of(new PK3(gen3.Data.ToArray()));
 
     /// <summary>
     /// Le Pokémon de la 4G que redevient ce Pokémon de la 3G (<paramref name="current"/>) : celui du souvenir, avec ce qu'il a
@@ -565,65 +565,67 @@ public static class TransferMemories
     /// <summary>
     /// Écrit et consomme les souvenirs des Pokémon qui viennent de changer de format, dans la transaction de l'appelant, avant
     /// <see cref="Gen3Memories.RecordAsync"/> (qui supprime le souvenir de la 3G d'un Pokémon de la Game Boy).
+    /// <paramref name="ownerId"/> : le compte à qui sont ces Pokémon.
     /// </summary>
-    public static async Task RecordAsync(ApplicationDbContext db, IEnumerable<(PKM Source, PKM Arrived)> moves, DateTime now)
+    public static async Task RecordAsync(ApplicationDbContext db, string ownerId, IEnumerable<(PKM Source, PKM Arrived)> moves, DateTime now)
     {
+        var mine = new OwnerMemories(db, ownerId);
         foreach (var (source, arrived) in moves)
             await ((source, arrived) switch
             {
-                (PK4 pk4, { Format: <= 3 }) => DescendAsync(db, pk4, arrived, now),
-                (PK5 pk5, { Format: <= 4 }) => DescendAsync(db, pk5, arrived, now),
-                (PK6 pk6, { Format: <= 5 }) => DescendAsync(db, pk6, arrived, now),
-                (PK7 or PB7, { Format: <= 6 }) => DescendFromGen7Async(db, source, arrived, now),
-                (PK7 pk7, PB7 letsGo) => EnterLetsGoAsync(db, pk7, letsGo, now),
-                (PB7 letsGo, PK7 pk7) => EnterSunAsync(db, letsGo, pk7, now),
-                (PK8 or PB8 or PA8 or PK9, { Format: <= 7 }) => DescendFromGen8Async(db, source, arrived, now),
-                (PK8 or PB8 or PA8 or PK9, PK8 or PB8 or PA8 or PK9) when source.GetType() != arrived.GetType() => EnterSwitchGameAsync(db, source, arrived, now),
-                (PK6, PK6) when Gen6Transfer.IsCosplayPikachu(arrived) => DeleteAsync(db, PokemonFingerprint.Of(source), 6), // il a remis son costume
-                (PK6 pk6, PK6) when Gen6Transfer.IsCosplayPikachu(pk6) => WriteAsync(db, pk6, arrived, now), // il a quitté son costume
-                _ when arrived.Format >= 4 && arrived.Format > source.Format => ClimbAsync(db, source, arrived, now),
+                (PK4 pk4, { Format: <= 3 }) => DescendAsync(mine, pk4, arrived, now),
+                (PK5 pk5, { Format: <= 4 }) => DescendAsync(mine, pk5, arrived, now),
+                (PK6 pk6, { Format: <= 5 }) => DescendAsync(mine, pk6, arrived, now),
+                (PK7 or PB7, { Format: <= 6 }) => DescendFromGen7Async(mine, source, arrived, now),
+                (PK7 pk7, PB7 letsGo) => EnterLetsGoAsync(mine, pk7, letsGo, now),
+                (PB7 letsGo, PK7 pk7) => EnterSunAsync(mine, letsGo, pk7, now),
+                (PK8 or PB8 or PA8 or PK9, { Format: <= 7 }) => DescendFromGen8Async(mine, source, arrived, now),
+                (PK8 or PB8 or PA8 or PK9, PK8 or PB8 or PA8 or PK9) when source.GetType() != arrived.GetType() => EnterSwitchGameAsync(mine, source, arrived, now),
+                (PK6, PK6) when Gen6Transfer.IsCosplayPikachu(arrived) => DeleteAsync(mine, PokemonFingerprint.Of(source), 6), // il a remis son costume
+                (PK6 pk6, PK6) when Gen6Transfer.IsCosplayPikachu(pk6) => WriteAsync(mine, pk6, arrived, now), // il a quitté son costume
+                _ when arrived.Format >= 4 && arrived.Format > source.Format => ClimbAsync(mine, source, arrived, now),
                 _ => Task.CompletedTask,
             });
     }
 
     /// <summary>Un Pokémon monté en 4G ou plus loin : chaque étape, de celle d'où il part, ou qu'il redevient, jusqu'à l'arrivée.</summary>
-    private static async Task ClimbAsync(ApplicationDbContext db, PKM source, PKM arrived, DateTime now)
+    private static async Task ClimbAsync(OwnerMemories mine, PKM source, PKM arrived, DateTime now)
     {
-        var gen3 = await Gen3Of(db, source);
-        var gen4 = source as PK4 ?? (gen3 is null ? null : await Gen4Of(db, gen3));
-        var gen5 = source as PK5 ?? (gen4 is null ? null : await Gen5Of(db, gen4));
-        var gen6 = source as PK6 ?? (gen5 is null ? null : await Gen6Of(db, gen5)); // lus avant d'être consommés
-        var gen7 = arrived.Format >= 8 ? await Gen7Of(db, source, gen6) : null;
+        var gen3 = await Gen3Of(mine, source);
+        var gen4 = source as PK4 ?? (gen3 is null ? null : await Gen4Of(mine, gen3));
+        var gen5 = source as PK5 ?? (gen4 is null ? null : await Gen5Of(mine, gen4));
+        var gen6 = source as PK6 ?? (gen5 is null ? null : await Gen6Of(mine, gen5)); // lus avant d'être consommés
+        var gen7 = arrived.Format >= 8 ? await Gen7Of(mine, source, gen6) : null;
         if (gen3 is not null)
-            await ClimbFromGen3Async(db, gen3, arrived, now);
+            await ClimbFromGen3Async(mine, gen3, arrived, now);
         if (gen4 is not null && arrived.Format >= 5)
-            await ClimbFromGen4Async(db, gen4, arrived, now);
+            await ClimbFromGen4Async(mine, gen4, arrived, now);
         if (gen5 is not null && arrived.Format >= 6)
-            await ClimbFromGen5Async(db, gen5, arrived, now);
+            await ClimbFromGen5Async(mine, gen5, arrived, now);
         if (gen6 is not null && arrived.Format >= 7)
-            await ClimbFromGen6Async(db, gen6, arrived, now);
+            await ClimbFromGen6Async(mine, gen6, arrived, now);
         if (gen7 is not null)
-            await ClimbFromGen7Async(db, gen7, arrived, now);
+            await ClimbFromGen7Async(mine, gen7, arrived, now);
     }
 
     /// <summary>
     /// D'un jeu de la 8G ou de la 9G à un autre : il laisse son souvenir, et celui de ce jeu-là a servi. Le PID ne change pas : ceux
     /// des autres jeux l'attendent sous la même empreinte.
     /// </summary>
-    private static async Task EnterSwitchGameAsync(ApplicationDbContext db, PKM source, PKM arrived, DateTime now)
+    private static async Task EnterSwitchGameAsync(OwnerMemories mine, PKM source, PKM arrived, DateTime now)
     {
-        await DeleteAsync(db, PokemonFingerprint.Of(source), GenerationOf(arrived));
-        await WriteAsync(db, source, arrived, now);
+        await DeleteAsync(mine, PokemonFingerprint.Of(source), GenerationOf(arrived));
+        await WriteAsync(mine, source, arrived, now);
     }
 
     /// <summary>
     /// D'Ultra-Soleil vers Let's Go : il est redevenu celui de Let's Go, s'il en venait (souvenir supprimé), et laisse celui de la
     /// 7G, qu'il retrouvera en y revenant.
     /// </summary>
-    private static async Task EnterLetsGoAsync(ApplicationDbContext db, PK7 source, PB7 arrived, DateTime now)
+    private static async Task EnterLetsGoAsync(OwnerMemories mine, PK7 source, PB7 arrived, DateTime now)
     {
-        await DeleteAsync(db, PokemonFingerprint.Of(source), LetsGo);
-        await WriteAsync(db, source, arrived, now);
+        await DeleteAsync(mine, PokemonFingerprint.Of(source), LetsGo);
+        await WriteAsync(mine, source, arrived, now);
     }
 
     /// <summary>
@@ -631,10 +633,10 @@ public static class TransferMemories
     /// qu'il a pu redevenir comme par Pokémon Bank, reste : il le retrouvera en 6G), et laisse celui de Let's Go (bonbons, taille,
     /// poids), qu'il retrouvera en y revenant. Le PID ne change pas.
     /// </summary>
-    private static async Task EnterSunAsync(ApplicationDbContext db, PB7 source, PK7 arrived, DateTime now)
+    private static async Task EnterSunAsync(OwnerMemories mine, PB7 source, PK7 arrived, DateTime now)
     {
-        await DeleteAsync(db, PokemonFingerprint.Of(source), 7);
-        await WriteAsync(db, source, arrived, now);
+        await DeleteAsync(mine, PokemonFingerprint.Of(source), 7);
+        await WriteAsync(mine, source, arrived, now);
     }
 
     /// <summary>
@@ -642,27 +644,27 @@ public static class TransferMemories
     /// ou de Let's Go, a servi. L'autre attend. Le PID ne change pas. Plus bas, le Pokémon de la 7G par lequel il est passé
     /// (<see cref="Gen8Transfer.Stage"/>) descend à son tour, comme s'il s'y était arrêté.
     /// </summary>
-    private static async Task DescendFromGen8Async(ApplicationDbContext db, PKM source, PKM arrived, DateTime now)
+    private static async Task DescendFromGen8Async(OwnerMemories mine, PKM source, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(source);
-        var gen7 = arrived.Format == 7 ? arrived : Gen8Transfer.Stage(source, new PokemonPast(Kept: await db.TransferMemories.AsNoTracking()
+        var gen7 = arrived.Format == 7 ? arrived : Gen8Transfer.Stage(source, new PokemonPast(Kept: await mine.Rows
             .Where(m => m.Fingerprint == fingerprint && (m.Generation == 6 || m.Generation == 7)).ToListAsync()));
-        await DeleteAsync(db, fingerprint, GenerationOf(gen7));
-        await WriteAsync(db, source, gen7, now);
+        await DeleteAsync(mine, fingerprint, GenerationOf(gen7));
+        await WriteAsync(mine, source, gen7, now);
         if (arrived.Format <= 6)
-            await DescendFromGen7Async(db, gen7, arrived, now);
+            await DescendFromGen7Async(mine, gen7, arrived, now);
     }
 
     /// <summary>
     /// Un Pokémon de la 7G (<paramref name="gen7"/>), ou de Let's Go, monté en 8G ou plus loin : il y a retrouvé son souvenir de ce
     /// jeu, s'il en avait un (supprimé ; ceux des autres jeux de la 8G et de la 9G attendent), et laisse celui de la 7G, qu'il redeviendra en y redescendant.
     /// </summary>
-    private static async Task ClimbFromGen7Async(ApplicationDbContext db, PKM gen7, PKM arrived, DateTime now)
+    private static async Task ClimbFromGen7Async(OwnerMemories mine, PKM gen7, PKM arrived, DateTime now)
     {
         if (arrived is PK8 or PB8 or PA8 or PK9)
-            await DeleteAsync(db, PokemonFingerprint.Of(gen7), GenerationOf(arrived));
+            await DeleteAsync(mine, PokemonFingerprint.Of(gen7), GenerationOf(arrived));
         if (gen7.Version != GameVersion.Any) // pas une étape : né en 8G, il n'a jamais été en 7G
-            await WriteAsync(db, gen7, arrived, now);
+            await WriteAsync(mine, gen7, arrived, now);
     }
 
     /// <summary>
@@ -670,19 +672,19 @@ public static class TransferMemories
     /// costume d'un Pikachu qui attend encore (arrivé dans X / Y, ou plus bas). Celui de Let's Go attend aussi. Plus bas, le
     /// Pokémon de la 6G par lequel il est passé (<see cref="Gen7Transfer.Stage"/>) descend à son tour, comme s'il s'y était arrêté.
     /// </summary>
-    private static async Task DescendFromGen7Async(ApplicationDbContext db, PKM source, PKM arrived, DateTime now)
+    private static async Task DescendFromGen7Async(OwnerMemories mine, PKM source, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(source);
         var oldest = UsesOlder(source) ? 3 : 6;
-        var older = await db.TransferMemories.AsNoTracking().Where(m => m.Fingerprint == fingerprint && m.Generation >= oldest && m.Generation <= 6)
+        var older = await mine.Rows.Where(m => m.Fingerprint == fingerprint && m.Generation >= oldest && m.Generation <= 6)
             .OrderByDescending(m => m.Generation).ToListAsync();
         var gen6 = arrived as PK6 ?? Gen7Transfer.Stage(source, new PokemonPast(Kept: older));
-        var waiting = LeftItsCostume(gen6) && await FindAsync(db, (fingerprint, 6)) is { } memory && Gen6Transfer.IsCosplayPikachu(Read(memory));
+        var waiting = LeftItsCostume(gen6) && await FindAsync(mine, (fingerprint, 6)) is { } memory && Gen6Transfer.IsCosplayPikachu(Read(memory));
         if (!waiting)
-            await DeleteAsync(db, fingerprint, 6);
-        await WriteAsync(db, source, gen6, now);
+            await DeleteAsync(mine, fingerprint, 6);
+        await WriteAsync(mine, source, gen6, now);
         if (arrived.Format <= 5)
-            await DescendAsync(db, gen6, arrived, now);
+            await DescendAsync(mine, gen6, arrived, now);
     }
 
     /// <summary>
@@ -690,26 +692,26 @@ public static class TransferMemories
     /// 3G et de la 4G, s'il en est monté, suivent son empreinte. Un Pikachu dont le costume attend encore le garde. Plus bas, le
     /// Pokémon de la 5G par lequel il est passé (<see cref="Gen6Transfer.Stage"/>) descend à son tour, comme s'il s'y était arrêté.
     /// </summary>
-    private static async Task DescendAsync(ApplicationDbContext db, PK6 source, PKM arrived, DateTime now)
+    private static async Task DescendAsync(OwnerMemories mine, PK6 source, PKM arrived, DateTime now)
     {
         var before = PokemonFingerprint.Of(source);
-        List<TransferMemory> older = !Gen6Transfer.BornBefore(source) ? [] : await db.TransferMemories.AsNoTracking().Where(m => m.Fingerprint == before && m.Generation < 6).ToListAsync();
+        List<TransferMemory> older = !Gen6Transfer.BornBefore(source) ? [] : await mine.Rows.Where(m => m.Fingerprint == before && m.Generation < 6).ToListAsync();
         var gen5 = arrived as PK5 ?? Gen6Transfer.Stage(source, new PokemonPast(Kept: older));
         var after = PokemonFingerprint.Of(gen5);
-        source = await WithItsCostumeAsync(db, source);
-        await DeleteAsync(db, before, 5);
-        await DeleteAsync(db, before, 6);
+        source = await WithItsCostumeAsync(mine, source);
+        await DeleteAsync(mine, before, 5);
+        await DeleteAsync(mine, before, 6);
         if (before != after)
-            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE OR REPLACE TransferMemories SET Fingerprint = {after} WHERE Fingerprint = {before} AND Generation < 6"); // celui de la 7G reste sous l'empreinte de la 6G
-        await WriteAsync(db, source, gen5, now);
+            await mine.Db.Database.ExecuteSqlInterpolatedAsync($"UPDATE OR REPLACE TransferMemories SET Fingerprint = {after} WHERE OwnerId = {mine.OwnerId} AND Fingerprint = {before} AND Generation < 6"); // celui de la 7G reste sous l'empreinte de la 6G
+        await WriteAsync(mine, source, gen5, now);
         if (arrived.Format <= 4)
-            await DescendAsync(db, gen5, arrived, now);
+            await DescendAsync(mine, gen5, arrived, now);
     }
 
     /// <summary>Le Pokémon de la 6G à retenir : un Pikachu dont le costume attend encore (<see cref="LeftItsCostume"/>) le garde dans son souvenir.</summary>
-    private static async Task<PK6> WithItsCostumeAsync(ApplicationDbContext db, PK6 pk)
+    private static async Task<PK6> WithItsCostumeAsync(OwnerMemories mine, PK6 pk)
     {
-        if (!LeftItsCostume(pk) || await FindAsync(db, (PokemonFingerprint.Of(pk), 6)) is not { } costume)
+        if (!LeftItsCostume(pk) || await FindAsync(mine, (PokemonFingerprint.Of(pk), 6)) is not { } costume)
             return pk;
         var dressed = (PK6)pk.Clone();
         dressed.Form = Read(costume).Form;
@@ -721,14 +723,14 @@ public static class TransferMemories
     /// bas, le Pokémon de la 4G par lequel il est passé (<see cref="Gen5Transfer.Stage"/>) descend à son tour, comme s'il s'y
     /// était arrêté.
     /// </summary>
-    private static async Task DescendAsync(ApplicationDbContext db, PK5 source, PKM arrived, DateTime now)
+    private static async Task DescendAsync(OwnerMemories mine, PK5 source, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(source);
-        var gen4 = arrived as PK4 ?? Gen5Transfer.Stage(source, Gen5Transfer.BornBefore(source) ? await FindAsync(db, (fingerprint, 4)) : null);
-        await DeleteAsync(db, fingerprint, 4);
-        await WriteAsync(db, source, gen4, now);
+        var gen4 = arrived as PK4 ?? Gen5Transfer.Stage(source, Gen5Transfer.BornBefore(source) ? await FindAsync(mine, (fingerprint, 4)) : null);
+        await DeleteAsync(mine, fingerprint, 4);
+        await WriteAsync(mine, source, gen4, now);
         if (arrived.Format <= 3)
-            await DescendAsync(db, gen4, arrived, now);
+            await DescendAsync(mine, gen4, arrived, now);
     }
 
     /// <summary>
@@ -736,28 +738,28 @@ public static class TransferMemories
     /// bas que la 3G, le Pokémon de la 3G par lequel il est passé (<see cref="Gen4Transfer.Stage"/>) est retenu aussi, comme
     /// s'il s'y était arrêté : les deux souvenirs s'enchaînent au retour.
     /// </summary>
-    private static async Task DescendAsync(ApplicationDbContext db, PK4 source, PKM arrived, DateTime now)
+    private static async Task DescendAsync(OwnerMemories mine, PK4 source, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(source);
-        var gen3 = arrived as PK3 ?? Gen4Transfer.Stage(source, await FindAsync(db, (fingerprint, 3)));
-        await DeleteAsync(db, fingerprint, 3);
-        await WriteAsync(db, source, gen3, now);
+        var gen3 = arrived as PK3 ?? Gen4Transfer.Stage(source, await FindAsync(mine, (fingerprint, 3)));
+        await DeleteAsync(mine, fingerprint, 3);
+        await WriteAsync(mine, source, gen3, now);
         if (arrived is GBPKM)
-            await Gen3Memories.WriteAsync(db, gen3, arrived, now);
+            await Gen3Memories.WriteAsync(mine.Db, mine.OwnerId, gen3, arrived, now);
     }
 
     /// <summary>
     /// Un Pokémon de la 3G (<paramref name="gen3"/>) monté en 4G ou plus loin : il y a retrouvé son souvenir de la 4G, s'il en
     /// avait un (supprimé) ; s'il est né en 3G, il y laisse son lieu et son niveau de capture.
     /// </summary>
-    private static async Task ClimbFromGen3Async(ApplicationDbContext db, PK3 gen3, PKM arrived, DateTime now)
+    private static async Task ClimbFromGen3Async(OwnerMemories mine, PK3 gen3, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(gen3);
-        var restored = await FindAsync(db, (fingerprint, 4));
+        var restored = await FindAsync(mine, (fingerprint, 4));
         if (restored is not null)
-            await DeleteAsync(db, fingerprint, 4);
+            await DeleteAsync(mine, fingerprint, 4);
         if (restored is null || new PK4(restored.Data.ToArray()).Gen3)
-            await WriteAsync(db, gen3, arrived, now);
+            await WriteAsync(mine, gen3, arrived, now);
     }
 
     /// <summary>
@@ -765,10 +767,10 @@ public static class TransferMemories
     /// avait un (supprimé). Il laisse dans tous les cas celui de la 4G : son lieu de capture s'il y est né, et l'empreinte
     /// qu'il y avait, pour reconnaître une vieille copie (<see cref="CurrentOfAsync"/>).
     /// </summary>
-    private static async Task ClimbFromGen4Async(ApplicationDbContext db, PK4 gen4, PKM arrived, DateTime now)
+    private static async Task ClimbFromGen4Async(OwnerMemories mine, PK4 gen4, PKM arrived, DateTime now)
     {
-        await DeleteAsync(db, PokemonFingerprint.Of(gen4), 5);
-        await WriteAsync(db, gen4, arrived, now);
+        await DeleteAsync(mine, PokemonFingerprint.Of(gen4), 5);
+        await WriteAsync(mine, gen4, arrived, now);
     }
 
     /// <summary>
@@ -776,14 +778,14 @@ public static class TransferMemories
     /// avait un (supprimé, sauf celui d'un Pikachu Cosplay arrivé ailleurs que dans Rubis Oméga / Saphir Alpha, qui attend son
     /// costume). Il laisse celui de la 5G : ce que la 6G perd (<see cref="RestoreBeforeGen6"/>), et l'empreinte qu'il y avait.
     /// </summary>
-    private static async Task ClimbFromGen5Async(ApplicationDbContext db, PK5 gen5, PKM arrived, DateTime now)
+    private static async Task ClimbFromGen5Async(OwnerMemories mine, PK5 gen5, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(gen5);
-        var gen6 = await FindAsync(db, (fingerprint, 6)) is { } memory ? Read(memory) : null;
-        await DeleteAsync(db, fingerprint, 6);
+        var gen6 = await FindAsync(mine, (fingerprint, 6)) is { } memory ? Read(memory) : null;
+        await DeleteAsync(mine, fingerprint, 6);
         if (gen6 is not null && Gen6Transfer.IsCosplayPikachu(gen6) && arrived.Species == gen6.Species && !Gen6Transfer.IsCosplayPikachu(arrived))
-            await WriteAsync(db, gen6, arrived, now);
-        await WriteAsync(db, gen5, arrived, now);
+            await WriteAsync(mine, gen6, arrived, now);
+        await WriteAsync(mine, gen5, arrived, now);
     }
 
     /// <summary>
@@ -791,67 +793,67 @@ public static class TransferMemories
     /// Let's Go, s'il en avait un (supprimé). De Let's Go dans Soleil à Ultra-Lune, ou l'inverse, l'autre souvenir attend. Il laisse
     /// celui de la 6G (costume, ce que la 7G ne note plus).
     /// </summary>
-    private static async Task ClimbFromGen6Async(ApplicationDbContext db, PK6 gen6, PKM arrived, DateTime now)
+    private static async Task ClimbFromGen6Async(OwnerMemories mine, PK6 gen6, PKM arrived, DateTime now)
     {
         var fingerprint = PokemonFingerprint.Of(gen6);
-        var fromSun = await FindAsync(db, (fingerprint, 7)) is not null;
+        var fromSun = await FindAsync(mine, (fingerprint, 7)) is not null;
         if (arrived is not PB7)
-            await DeleteAsync(db, fingerprint, 7);
+            await DeleteAsync(mine, fingerprint, 7);
         if (arrived is PB7 || (arrived.Format >= 8 && !fromSun))
-            await DeleteAsync(db, fingerprint, LetsGo);
+            await DeleteAsync(mine, fingerprint, LetsGo);
         if (gen6.Version != GameVersion.Any) // pas une étape : né en 7G, il n'a jamais été en 6G
-            await WriteAsync(db, await WithItsCostumeAsync(db, gen6), arrived, now);
+            await WriteAsync(mine, await WithItsCostumeAsync(mine, gen6), arrived, now);
     }
 
     /// <summary>
     /// Le Pokémon de la 7G qui monte plus loin : lui-même (<paramref name="source"/>), ou celui que redevient en montant ce
     /// Pokémon de la 6G (<paramref name="gen6"/>), de Soleil à Ultra-Lune, sinon de Let's Go ; null s'il n'y est jamais allé.
     /// </summary>
-    private static async Task<PKM?> Gen7Of(ApplicationDbContext db, PKM source, PK6? gen6)
+    private static async Task<PKM?> Gen7Of(OwnerMemories mine, PKM source, PK6? gen6)
     {
         if (source is PK7 or PB7)
             return source;
         if (gen6 is null)
             return null;
         var fingerprint = PokemonFingerprint.Of(gen6);
-        return (await FindAsync(db, (fingerprint, 7)) ?? await FindAsync(db, (fingerprint, LetsGo))) is { } memory ? Read(memory) : null;
+        return (await FindAsync(mine, (fingerprint, 7)) ?? await FindAsync(mine, (fingerprint, LetsGo))) is { } memory ? Read(memory) : null;
     }
 
     /// <summary>Le Pokémon de la 6G que redevient ce Pokémon de la 5G en montant ; null s'il n'y est jamais allé.</summary>
-    private static async Task<PK6?> Gen6Of(ApplicationDbContext db, PK5 gen5) =>
-        await FindAsync(db, (PokemonFingerprint.Of(gen5), 6)) is { } memory ? new PK6(memory.Data.ToArray()) : null;
+    private static async Task<PK6?> Gen6Of(OwnerMemories mine, PK5 gen5) =>
+        await FindAsync(mine, (PokemonFingerprint.Of(gen5), 6)) is { } memory ? new PK6(memory.Data.ToArray()) : null;
 
     /// <summary>Le Pokémon de la 5G que redevient ce Pokémon de la 4G en montant ; null s'il n'y est jamais allé.</summary>
-    private static async Task<PK5?> Gen5Of(ApplicationDbContext db, PK4 gen4) =>
-        await FindAsync(db, (PokemonFingerprint.Of(gen4), 5)) is { } memory ? new PK5(memory.Data.ToArray()) : null;
+    private static async Task<PK5?> Gen5Of(OwnerMemories mine, PK4 gen4) =>
+        await FindAsync(mine, (PokemonFingerprint.Of(gen4), 5)) is { } memory ? new PK5(memory.Data.ToArray()) : null;
 
     /// <summary>Le Pokémon de la 4G que redevient ce Pokémon de la 3G en montant ; null s'il n'y est jamais allé.</summary>
-    private static async Task<PK4?> Gen4Of(ApplicationDbContext db, PK3 gen3) =>
-        await FindAsync(db, (PokemonFingerprint.Of(gen3), 4)) is { } memory ? new PK4(memory.Data.ToArray()) : null;
+    private static async Task<PK4?> Gen4Of(OwnerMemories mine, PK3 gen3) =>
+        await FindAsync(mine, (PokemonFingerprint.Of(gen3), 4)) is { } memory ? new PK4(memory.Data.ToArray()) : null;
 
     /// <summary>Le Pokémon de la 3G qui monte : lui-même, ou celui que redevient un Pokémon de la Game Boy ; null sinon.</summary>
-    private static async Task<PK3?> Gen3Of(ApplicationDbContext db, PKM source) => source switch
+    private static async Task<PK3?> Gen3Of(OwnerMemories mine, PKM source) => source switch
     {
         PK3 pk3 => pk3,
-        GBPKM => await Gen3Memories.OfAsync(db, source) is { } memory ? new PK3(memory.Data.ToArray()) : null,
+        GBPKM => await Gen3Memories.OfAsync(mine.Db, mine.OwnerId, source) is { } memory ? new PK3(memory.Data.ToArray()) : null,
         _ => null,
     };
 
-    private static async Task WriteAsync(ApplicationDbContext db, PKM source, PKM arrived, DateTime now)
+    private static async Task WriteAsync(OwnerMemories mine, PKM source, PKM arrived, DateTime now)
     {
         var (fingerprint, generation, data) = (PokemonFingerprint.Of(arrived), GenerationOf(source), BankService.StoredData(source));
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO TransferMemories (Fingerprint, Generation, Data, Nickname, RecordedAt)
-            VALUES ({fingerprint}, {generation}, {data}, {arrived.Nickname}, {now})
-            ON CONFLICT (Fingerprint, Generation) DO UPDATE SET Data = excluded.Data, Nickname = excluded.Nickname, RecordedAt = excluded.RecordedAt
+        await mine.Db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO TransferMemories (OwnerId, Fingerprint, Generation, Data, Nickname, RecordedAt)
+            VALUES ({mine.OwnerId}, {fingerprint}, {generation}, {data}, {arrived.Nickname}, {now})
+            ON CONFLICT (OwnerId, Fingerprint, Generation) DO UPDATE SET Data = excluded.Data, Nickname = excluded.Nickname, RecordedAt = excluded.RecordedAt
             """);
     }
 
-    private static Task<int> DeleteAsync(ApplicationDbContext db, string fingerprint, int generation) =>
-        db.TransferMemories.Where(m => m.Fingerprint == fingerprint && m.Generation == generation).ExecuteDeleteAsync();
+    private static Task<int> DeleteAsync(OwnerMemories mine, string fingerprint, int generation) =>
+        mine.Rows.Where(m => m.Fingerprint == fingerprint && m.Generation == generation).ExecuteDeleteAsync();
 
-    private static Task<TransferMemory?> FindAsync(ApplicationDbContext db, (string Fingerprint, int Generation) key) =>
-        db.TransferMemories.AsNoTracking().FirstOrDefaultAsync(m => m.Fingerprint == key.Fingerprint && m.Generation == key.Generation);
+    private static Task<TransferMemory?> FindAsync(OwnerMemories mine, (string Fingerprint, int Generation) key) =>
+        mine.Rows.FirstOrDefaultAsync(m => m.Fingerprint == key.Fingerprint && m.Generation == key.Generation);
 
     /// <summary>
     /// Souvenirs des Pokémon de ce compte (stockage interne et sauvegardes stockées), par empreinte et génération, avec ceux
@@ -859,18 +861,19 @@ public static class TransferMemories
     /// </summary>
     public static async Task<Dictionary<(string, int), TransferMemory>> OfOwnerAsync(ApplicationDbContext db, string ownerId, IEnumerable<Gen3Memory> gen3)
     {
-        var rows = await db.TransferMemories.AsNoTracking()
+        var mine = new OwnerMemories(db, ownerId);
+        var rows = await mine.Rows
             .Where(m => db.BankPokemon.Any(p => p.OwnerId == ownerId && p.Fingerprint == m.Fingerprint)
                 || db.GtsPokemon.Any(g => g.OwnerId == ownerId && g.Fingerprint == m.Fingerprint))
             .ToListAsync();
-        return await WithNextStepsAsync(db, rows, gen3.Select(Gen3Fingerprint));
+        return await WithNextStepsAsync(mine, rows, gen3.Select(Gen3Fingerprint));
     }
 
     /// <summary>
     /// Ces souvenirs, ceux de ces empreintes, et ceux des Pokémon qu'ils gardent, de proche en proche (5G → 4G → 3G : celui de
     /// la 5G est sous l'empreinte de la 4G).
     /// </summary>
-    private static async Task<Dictionary<(string, int), TransferMemory>> WithNextStepsAsync(ApplicationDbContext db, List<TransferMemory> rows, IEnumerable<string> fingerprints)
+    internal static async Task<Dictionary<(string, int), TransferMemory>> WithNextStepsAsync(OwnerMemories mine, List<TransferMemory> rows, IEnumerable<string> fingerprints)
     {
         Dictionary<(string, int), TransferMemory> found = [];
         HashSet<string> seen = [.. rows.Select(m => m.Fingerprint)];
@@ -884,15 +887,15 @@ public static class TransferMemories
             if (wanted.Count == 0)
                 return found;
             next = [];
-            rows = await db.TransferMemories.AsNoTracking().Where(m => wanted.Contains(m.Fingerprint)).ToListAsync();
+            rows = await mine.Rows.Where(m => wanted.Contains(m.Fingerprint)).ToListAsync();
         }
     }
 
-    /// <summary>Les souvenirs qui servent à ce Pokémon pour aller dans ce jeu (<see cref="ChainFor"/>), pour la GTS.</summary>
-    public static async Task<List<TransferMemory>> OfAsync(ApplicationDbContext db, PKM pk, Gen3Memory? gen3, SaveFile to)
+    /// <summary>Les souvenirs qui servent à ce Pokémon de ce compte pour aller dans ce jeu (<see cref="ChainFor"/>), pour la GTS.</summary>
+    public static async Task<List<TransferMemory>> OfAsync(ApplicationDbContext db, string ownerId, PKM pk, Gen3Memory? gen3, SaveFile to)
     {
         var start = gen3 is null ? PokemonFingerprint.Of(pk) : Gen3Fingerprint(gen3);
-        return ChainFor(pk, gen3, to, await WithNextStepsAsync(db, [], [start]));
+        return ChainFor(pk, gen3, to, await WithNextStepsAsync(new(db, ownerId), [], [start]));
     }
 
     /// <summary>
@@ -921,4 +924,22 @@ public static class TransferMemories
         }
         return current;
     }
+
+    /// <summary>
+    /// Empreintes que ce Pokémon a eues dans ce compte : la sienne, et celles d'avant les transferts dont le site garde le souvenir
+    /// (l'inverse de <see cref="CurrentOfAsync"/>).
+    /// </summary>
+    public static async Task<List<string>> PrintsOfAsync(ApplicationDbContext db, string ownerId, PKM pk)
+    {
+        var current = PokemonFingerprint.Of(pk);
+        List<string> prints = await Gen3Memories.OfAsync(db, ownerId, pk) is { } gen3 ? [current, Gen3Fingerprint(gen3)] : [current];
+        var kept = await WithNextStepsAsync(new(db, ownerId), [], prints);
+        return [.. prints.Concat(kept.Values.Select(m => PokemonFingerprint.Of(Read(m)))).Distinct()];
+    }
+}
+
+/// <summary>Les souvenirs de <see cref="TransferMemories"/> d'un seul compte : une lecture ou un effacement passe par <see cref="Rows"/>, jamais par la table entière.</summary>
+internal sealed record OwnerMemories(ApplicationDbContext Db, string OwnerId)
+{
+    public IQueryable<TransferMemory> Rows => Db.TransferMemories.AsNoTracking().Where(m => m.OwnerId == OwnerId);
 }

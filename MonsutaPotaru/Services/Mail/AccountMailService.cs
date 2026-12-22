@@ -12,10 +12,12 @@ namespace MonsutaPotaru.Services.Mail;
 /// d'adresse (la nouvelle ne remplace l'ancienne qu'au clic sur le lien). Les mails partent par <see cref="MailQueue"/> :
 /// la page répond sans attendre Gmail. Jetons : <see cref="AccountTokens"/>. Le lien de mot de passe ne part qu'à une
 /// adresse confirmée, et la page dit toujours la même chose (<see cref="ForgotPasswordMessage"/>) : elle ne révèle
-/// jamais si une adresse a un compte.
+/// jamais si une adresse a un compte. Les liens mènent à l'adresse des réglages (<see cref="SiteInfo.MailLinkBase"/>), pas à
+/// celle de la requête (les paramètres <c>baseUri</c>, qui ne servent qu'en développement).
 /// </summary>
 public sealed class AccountMailService(UserManager<ApplicationUser> userManager, AccountService accounts, MailQueue queue,
-    AccountLimiter limiter, IDbContextFactory<ApplicationDbContext> dbFactory, ILogger<AccountMailService> logger)
+    AccountLimiter limiter, IDbContextFactory<ApplicationDbContext> dbFactory, AccountRestrictions restrictions, SiteInfo site,
+    ILogger<AccountMailService> logger)
 {
     public const string ConfirmEmailPage = "Account/ConfirmEmail";
     public const string ResetPasswordPage = "Account/ResetPassword";
@@ -37,6 +39,9 @@ public sealed class AccountMailService(UserManager<ApplicationUser> userManager,
         $"Ce lien ne marche plus : il a déjà servi, il a plus de {ConfirmationHours}, ou ton mot de passe a changé depuis. " +
         "Redemandes-en un depuis « Mon compte » › « Profil ».";
 
+    /// <summary>Site sans nom de domaine (<c>DOMAIN</c>) : aucun lien sûr à envoyer.</summary>
+    public const string NoAddressMessage = "Les mails sont coupés : le site n'a pas encore d'adresse. Préviens l'administrateur.";
+
     // ---- Confirmation de l'adresse ----
 
     /// <summary>
@@ -47,11 +52,13 @@ public sealed class AccountMailService(UserManager<ApplicationUser> userManager,
     {
         if (user.EmailConfirmed)
             return new(false, "Ton adresse mail est déjà confirmée.");
+        if (LinkBase(baseUri) is not { } address)
+            return new(false, NoAddressMessage);
         if (!limiter.TryAccountMail(user.Id))
             return new(false, AccountLimiter.TooManyAccountMailsMessage);
 
         var code = Encode(await userManager.GenerateEmailConfirmationTokenAsync(user));
-        var link = $"{baseUri}{ConfirmEmailPage}?userId={Uri.EscapeDataString(user.Id)}&code={code}";
+        var link = $"{address}{ConfirmEmailPage}?userId={Uri.EscapeDataString(user.Id)}&code={code}";
         queue.Enqueue(Mail(user.Email!, "confirmation de l'adresse", "Confirme ton adresse mail", user,
             "Pour confirmer ton adresse mail sur Monsuta Potaru, ouvre ce lien :",
             link, $"Il marche {ConfirmationHours}. Une fois l'adresse confirmée, « Mot de passe oublié » pourra t'aider.",
@@ -82,9 +89,9 @@ public sealed class AccountMailService(UserManager<ApplicationUser> userManager,
     public async Task<string> ForgotPasswordAsync(string email, string baseUri)
     {
         var user = await userManager.FindByEmailAsync(email.Trim());
-        if (user is { EmailConfirmed: true } && limiter.TryAccountMail(user.Id))
+        if (user is { EmailConfirmed: true } && LinkBase(baseUri) is { } address && limiter.TryAccountMail(user.Id))
         {
-            var link = ResetPasswordLink(baseUri, user.Id, await userManager.GeneratePasswordResetTokenAsync(user));
+            var link = ResetPasswordLink(address, user.Id, await userManager.GeneratePasswordResetTokenAsync(user));
             queue.Enqueue(Mail(user.Email!, "mot de passe oublié", "Mot de passe oublié", user,
                 "Pour choisir un nouveau mot de passe sur Monsuta Potaru, ouvre ce lien :",
                 link, $"Il marche {ResetMinutes}, une seule fois.",
@@ -118,6 +125,7 @@ public sealed class AccountMailService(UserManager<ApplicationUser> userManager,
         }
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : mot de passe changé par le lien reçu par mail.", user.Id);
+        restrictions.SecurityStampChanged(user.Id, user.SecurityStamp);
         return new(true, "Ton mot de passe a été changé : connecte-toi avec lui." + await accounts.UnlinkConsolesAsync(user.Id), user);
     }
 
@@ -126,7 +134,8 @@ public sealed class AccountMailService(UserManager<ApplicationUser> userManager,
     /// <summary>
     /// Demande de changement d'adresse, après vérification du mot de passe : un lien part vers la nouvelle adresse, qui ne
     /// remplace l'ancienne qu'à son ouverture (<see cref="ConfirmEmailChangeAsync"/>). Au plus
-    /// <see cref="AccountLimiter.EmailChangesPerHour"/> demandes par heure : une adresse prise est refusée en le disant.
+    /// <see cref="AccountLimiter.EmailChangesPerHour"/> demandes par heure. Adresse d'un autre compte : rien ne part, et la
+    /// réponse est la même (elle ne dit pas qui a un compte).
     /// </summary>
     public async Task<AccountResult> RequestEmailChangeAsync(ApplicationUser user, string newEmail, string password, string baseUri)
     {
@@ -135,19 +144,24 @@ public sealed class AccountMailService(UserManager<ApplicationUser> userManager,
         if (!limiter.TryEmailChange(user.Id))
             return new(false, AccountLimiter.TooManyEmailChangesMessage);
         newEmail = newEmail.Trim();
-        if (EmailRefusal(user, newEmail, await userManager.FindByEmailAsync(newEmail)) is { } refusal)
-            return new(false, refusal);
+        if (IsOwnEmail(user, newEmail))
+            return new(false, OwnEmailMessage);
+        if (LinkBase(baseUri) is not { } address)
+            return new(false, NoAddressMessage);
+        var asked = new AccountResult(true, $"Si aucun compte n'a cette adresse, un lien vient de partir à {newEmail} : ouvre-le dans les " +
+            $"{ConfirmationHours} pour changer d'adresse. D'ici là, tu te connectes toujours avec {user.Email}.", user);
+        if (await userManager.FindByEmailAsync(newEmail) is not null)
+            return asked;
 
         var code = Encode(await userManager.GenerateChangeEmailTokenAsync(user, newEmail));
-        var link = $"{baseUri}{ConfirmEmailPage}?userId={Uri.EscapeDataString(user.Id)}&email={Uri.EscapeDataString(newEmail)}&code={code}";
+        var link = $"{address}{ConfirmEmailPage}?userId={Uri.EscapeDataString(user.Id)}&email={Uri.EscapeDataString(newEmail)}&code={code}";
         queue.Enqueue(Mail(newEmail, "changement d'adresse", "Confirme ta nouvelle adresse mail", user,
             "Pour que cette adresse devienne celle de ton compte Monsuta Potaru, ouvre ce lien :",
             link, $"Il marche {ConfirmationHours}. D'ici là, ton ancienne adresse reste celle du compte.",
             "Tu n'as rien demandé ? Ignore ce mail : rien ne change."));
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : changement d'adresse demandé.", user.Id);
-        return new(true, $"Un lien vient de partir à {newEmail} : ouvre-le dans les {ConfirmationHours} pour changer d'adresse. " +
-            $"D'ici là, tu te connectes toujours avec {user.Email}.", user);
+        return asked;
     }
 
     /// <summary>
@@ -159,25 +173,25 @@ public sealed class AccountMailService(UserManager<ApplicationUser> userManager,
         if (await FindAsync(userId) is not { } user || Decode(code) is not { } token || string.IsNullOrWhiteSpace(newEmail))
             return new(false, InvalidConfirmationLinkMessage);
         newEmail = newEmail.Trim();
+        if (IsOwnEmail(user, newEmail))
+            return new(false, OwnEmailMessage);
         // Vérifié avant : un refus d'Identity laisserait la nouvelle adresse sur l'objet du compte. L'adresse a pu être prise
-        // par un autre compte depuis la demande.
-        if (EmailRefusal(user, newEmail, await userManager.FindByEmailAsync(newEmail)) is { } refusal)
-            return new(false, refusal);
+        // par un autre compte depuis la demande (celui qui ouvre le lien reçoit ses mails : on peut le lui dire).
+        if (await userManager.FindByEmailAsync(newEmail) is not null)
+            return new(false, userManager.ErrorDescriber.DuplicateEmail(newEmail).Description);
         var result = await userManager.ChangeEmailAsync(user, newEmail, token);
         if (!result.Succeeded)
             return new(false, InvalidConfirmationLinkMessage);
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Compte {User} : adresse mail changée.", user.Id);
+        restrictions.SecurityStampChanged(user.Id, user.SecurityStamp);
         return new(true, "Ton adresse mail a été changée : utilise-la pour te connecter." + await accounts.UnlinkConsolesAsync(user.Id), user);
     }
 
-    /// <summary>Refus d'une nouvelle adresse : déjà celle du compte, ou celle d'un autre compte (<paramref name="owner"/>).</summary>
-    private string? EmailRefusal(ApplicationUser user, string newEmail, ApplicationUser? owner)
-    {
-        if (string.Equals(newEmail, user.Email, StringComparison.OrdinalIgnoreCase))
-            return "C'est déjà ton adresse mail.";
-        return owner is null ? null : userManager.ErrorDescriber.DuplicateEmail(newEmail).Description;
-    }
+    private const string OwnEmailMessage = "C'est déjà ton adresse mail.";
+
+    private static bool IsOwnEmail(ApplicationUser user, string newEmail) =>
+        string.Equals(newEmail, user.Email, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Lien de la page « Nouveau mot de passe » avec son jeton : celui du mail « Mot de passe oublié », et celui qu'un
@@ -187,6 +201,15 @@ public sealed class AccountMailService(UserManager<ApplicationUser> userManager,
         $"{baseUri}{ResetPasswordPage}?userId={Uri.EscapeDataString(userId)}&code={Encode(token)}";
 
     // ---- Outils ----
+
+    /// <summary>Début du lien (<see cref="SiteInfo.MailLinkBase"/>) ; sans adresse, l'administrateur le lit dans le journal des erreurs.</summary>
+    private string? LinkBase(string requestAddress)
+    {
+        var address = site.MailLinkBase(requestAddress);
+        if (address is null)
+            logger.LogError("Mail non envoyé : le site n'a pas de nom de domaine (DOMAIN du fichier .env) à mettre dans ses liens.");
+        return address;
+    }
 
     private async Task<ApplicationUser?> FindAsync(string? userId) =>
         string.IsNullOrEmpty(userId) ? null : await userManager.FindByIdAsync(userId);

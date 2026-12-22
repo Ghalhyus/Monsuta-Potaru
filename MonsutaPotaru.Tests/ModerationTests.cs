@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Identity;
@@ -401,6 +402,52 @@ public sealed class ModerationTests : PageTestContext
         cut.WaitForAssertion(() => Assert.EndsWith("/Account/Pseudo", navigation.Uri));
         cut.Render();
         cut.Find("#page"); // la page du choix s'affiche
+    }
+
+    [Fact]
+    public async Task Guard_ClosesTheOpenPages_OfADeletedAccount()
+    {
+        SignIn("ondine");
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("collection");
+        var cut = Render<PseudoGuard>(p => p.AddChildContent("<p id='page'>Ma collection</p>"));
+        cut.Find("#page");
+
+        Assert.True((await Moderation.DeleteAsync("sacha", "ondine", "ondine", Reason)).Ok);
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#page")));
+        await WaitForReloadAsync();
+    }
+
+    /// <summary>Attend que la page soit redemandée au serveur (rien ne se réaffiche alors : WaitForAssertion ne reviendrait pas voir).</summary>
+    private async Task WaitForReloadAsync()
+    {
+        var navigation = (Bunit.TestDoubles.BunitNavigationManager)Services.GetRequiredService<NavigationManager>();
+        for (var waited = 0; waited < 10_000 && !navigation.History.Any(h => h.Options.ForceLoad); waited += 50)
+            await Task.Delay(50);
+        Assert.Contains(navigation.History, h => h.Options.ForceLoad);
+    }
+
+    /// <summary>Onglet ouvert par une connexion d'avant le changement de mot de passe : il se vide tout de suite, puis se recharge.</summary>
+    [Fact]
+    public async Task Guard_ClosesTheOpenPages_OfAnOutdatedLogin_ButNotOfTheNewOne()
+    {
+        var navigation = Services.GetRequiredService<NavigationManager>();
+        navigation.NavigateTo("collection");
+        IRenderedComponent<PseudoGuard> Tab(string stamp)
+        {
+            var tab = RenderAs<PseudoGuard>("ondine", p => p.AddChildContent("<p id='page'>Ma collection</p>"), new Claim("AspNet.Identity.SecurityStamp", stamp));
+            tab.Find("#page");
+            return tab;
+        }
+        var old = Tab("AVANT");
+
+        Restrictions.SecurityStampChanged("ondine", "APRES");
+
+        old.WaitForAssertion(() => Assert.Empty(old.FindAll("#page")));
+        await WaitForReloadAsync();
+        Assert.EndsWith("/collection", navigation.Uri); // la même page, que le serveur refuse ou non selon le cookie
+        Tab("APRES");
     }
 
     [Fact]

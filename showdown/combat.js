@@ -90,15 +90,16 @@ const end = /^(forcelose (p1|p2)|forcetie)$/;
 const stream = new BattleStreams.BattleStream();
 let started = false;
 
-// Une erreur du simulateur part sur stderr, que le site lit : jamais de promesse rejetée sans suite.
-const report = e => process.stderr.write(`erreur : ${e.message}\n`);
+// Une erreur du simulateur part sur stderr, que le site lit, puis le processus s'arrête : le site annule le combat. Resté en
+// vie, il n'enverrait plus rien, et les deux joueurs l'attendraient.
+const fail = e => process.stderr.write(`erreur : ${e.message}\n`, () => process.exit(1));
 const send = text => {
-  Promise.resolve(stream.write(text)).catch(report);
+  Promise.resolve(stream.write(text)).catch(fail);
 };
 
 (async () => {
   for await (const chunk of stream) process.stdout.write(JSON.stringify(chunk) + '\n');
-})().catch(report);
+})().catch(fail);
 
 readline.createInterface({input: process.stdin}).on('line', line => {
   try {
@@ -117,6 +118,6 @@ readline.createInterface({input: process.stdin}).on('line', line => {
       process.stderr.write(`commande refusée : ${line}\n`);
     }
   } catch (e) {
-    process.stderr.write(`erreur : ${e.message}\n`);
+    fail(e);
   }
 }).on('close', () => process.exit(0));

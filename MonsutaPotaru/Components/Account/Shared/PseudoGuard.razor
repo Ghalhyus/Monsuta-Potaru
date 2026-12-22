@@ -12,10 +12,16 @@
    - compte sans pseudo (créé avant le pseudo, ou pseudo imposé par un administrateur) : seulement la page qui le lui fait
      choisir (voir AccountService.HasPseudo) ;
    - adresse mail pas encore confirmée : rappel en haut de la page (EmailReminder).
-   Une suspension ou un pseudo imposé pendant qu'une page est ouverte la recharge tout de suite (AccountRestrictions.Changed). *@
+   Une suspension ou un pseudo imposé pendant qu'une page est ouverte la recharge tout de suite (AccountRestrictions.Changed).
+   Compte supprimé, ou connexion d'avant un changement de mot de passe, d'adresse ou de pseudo : la page ouverte se vide et
+   se redemande au serveur, qui refuse l'ancien cookie (ReloadPage). *@
 <AuthorizeView>
     <Authorized>
-        @if (RedirectFor(context.User) is { } target)
+        @if (SessionIsOver(context.User))
+        {
+            <ReloadPage />
+        }
+        else if (RedirectFor(context.User) is { } target)
         {
             <RedirectToPage Url="@target" />
         }
@@ -56,8 +62,21 @@
     protected override async Task OnInitializedAsync()
     {
         userId = AuthState is null ? null : (await AuthState).User.FindFirstValue(ClaimTypes.NameIdentifier);
-        Restrictions.Changed += OnRestrictionsChanged;
     }
+
+    /// <summary>
+    /// Seulement une fois la page ouverte dans le navigateur : pendant un rendu par le serveur, c'est elle qui fait le
+    /// changement (mot de passe, suppression) et qui décide de la suite.
+    /// </summary>
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            Restrictions.Changed += OnRestrictionsChanged;
+    }
+
+    /// <summary>Connexion qui ne vaut plus rien : compte supprimé, ou mot de passe, adresse ou pseudo changés depuis.</summary>
+    private bool SessionIsOver(ClaimsPrincipal user) =>
+        Restrictions.IsDeleted(user.FindFirstValue(ClaimTypes.NameIdentifier)) || Restrictions.IsOutdated(user);
 
     /// <summary>Page où envoyer ce compte, ou null s'il peut voir la page demandée.</summary>
     private string? RedirectFor(ClaimsPrincipal user)

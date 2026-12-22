@@ -327,6 +327,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Multijoueu
 - Au blocage, `LiveActivity.EndBetween` : celui qui bloque quitte ce qu'ils ont en cours, comme s'il fermait la page, avec
   les messages habituels. Un combat ou une partie d'échecs commencés sont donc **perdus pour lui** (bloquer n'évite pas une
   défaite) ; hôte d'un cache-cache où l'autre est joueur ou invité, il ferme la salle.
+- Le refus d'un hub (échange, échecs, cache-cache) reprend **mot pour mot** le message d'un joueur occupé : un message à part
+  dirait au joueur qu'il est bloqué.
 - Limite : sans compte (code des mini-jeux), un joueur bloqué n'est pas reconnu.
 - « Données personnelles » : les joueurs bloqués par le compte, jamais ceux qui l'ont bloqué.
 - Tests : `PlayerBlockTests`.
@@ -351,7 +353,7 @@ Détails et pièges (même composant pour deux adresses, valeurs trafiquées) : 
 - **Visibilité** (colonnes `Audience` et `PublicPages`) : Tout le monde (défaut), Amis seulement (trouvable, pages pour
   les amis), Personne (introuvable, rien de visible, même des amis ; ami par code seulement). Un profil introuvable ou une
   page non visible répond comme un joueur inexistant, administrateurs compris (`Services/PlayerService.cs`). Revérifiée
-  avant chaque lecture d'une page déjà ouverte (collection, parc) : cacher sa page ou retirer un ami coupe aussitôt.
+  avant chaque lecture d'une page déjà ouverte (collection, parc, fiche d'un living dex) : cacher sa page ou retirer un ami coupe aussitôt.
 - **Amis** (`/amis`, `Pages/Friends.razor`, `Services/FriendService.cs`) : code ami `ABCD-EFGH` permanent et
   régénérable (`FriendCode`), demandes reçues et envoyées, compteur rouge dans le menu. Deux demandes croisées sont
   acceptées d'emblée. Tables `FriendRequests` (une par sens et par paire) et `Friendships` (deux lignes par amitié),

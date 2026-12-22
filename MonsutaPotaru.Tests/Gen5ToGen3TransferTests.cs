@@ -232,7 +232,7 @@ public sealed class Gen5ToGen3TransferTests
     private static async Task<List<TransferMemory>> Chain(TestDatabase db, PKM pk)
     {
         await using var context = db.NewContext();
-        return await TransferMemories.OfAsync(context, pk, null, SwitchSaves.Black2());
+        return await TransferMemories.OfAsync(context, "sacha", pk, null, SwitchSaves.Black2());
     }
 
     [Theory]
@@ -248,7 +248,7 @@ public sealed class Gen5ToGen3TransferTests
         {
             (current, _) = await Send(db, from, from = "argent.sav", current);
             // Sa nature, pas celle tirée de l'expérience.
-            Assert.Equal("Modeste", await new PokemonOriginService(db.Factory).Gen3NatureAsync(PokemonFingerprint.Of(current)));
+            Assert.Equal("Modeste", await new PokemonOriginService(db.Factory).Gen3NatureAsync("sacha", PokemonFingerprint.Of(current)));
         }
 
         var (inPearl, _) = await Send(db, from, "perle.sav", current);

@@ -484,6 +484,40 @@ public sealed class MigrationsTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// <c>PokemonOwners</c> : les souvenirs des transferts, gardés jusque-là pour tout le serveur, restent, sans compte ; le démarrage
+    /// (<see cref="MemoryOwners.FillAsync"/>) les donne à chacun de ceux qui ont le Pokémon. Au retour, un seul exemplaire reste.
+    /// </summary>
+    [Fact]
+    public async Task PokemonOwners_KeepsTheMemories_ThenGivesThemToTheirAccounts()
+    {
+        const string before = "20261220153210_RulesAcceptance"; // juste avant PokemonOwners
+        using (var db = NewContext())
+        {
+            await db.GetService<IMigrator>().MigrateAsync(before);
+            foreach (var owner in Owners)
+            {
+                await InsertAsync(db, "AspNetUsers", new() { ["Id"] = owner, ["UserName"] = owner });
+                var pikachu = await AddPikachuAsync(db, owner);
+                await db.Database.ExecuteSqlAsync($"UPDATE BankPokemon SET Fingerprint = 'g12:0001:1:LUDO:172' WHERE Id = {pikachu}");
+            }
+            await InsertAsync(db, "Gen2Memories", new() { ["Fingerprint"] = "g12:0001:1:LUDO:172", ["Friendship"] = 200, ["RecordedAt"] = DateTime.UtcNow });
+            await InsertAsync(db, "Gen2Memories", new() { ["Fingerprint"] = "g12:0002:2:PERDU:1", ["Friendship"] = 5, ["RecordedAt"] = DateTime.UtcNow });
+        }
+
+        using (var db = NewContext())
+        {
+            await db.Database.MigrateAsync();
+            Assert.Equal(["", ""], await db.Gen2Memories.Select(m => m.OwnerId).ToListAsync());
+            await MemoryOwners.FillAsync(db);
+            Assert.Equal([("?", 5), ("ondine", 200), ("sacha", 200)],
+                (await db.Gen2Memories.AsNoTracking().ToListAsync()).Select(m => (m.OwnerId, m.Friendship)).Order());
+
+            await db.GetService<IMigrator>().MigrateAsync(before); // et retour : une ligne par empreinte
+            Assert.Equal(2, await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM Gen2Memories").SingleAsync());
+        }
+    }
+
     private static async Task<Dictionary<string, string?>> PreferencesAsync(ApplicationDbContext db) =>
         await db.Database.SqlQueryRaw<PreferencesRow>("SELECT Id, SortPreferences FROM AspNetUsers").ToDictionaryAsync(r => r.Id, r => r.SortPreferences);
 

@@ -191,6 +191,18 @@ public sealed class PersonalDataTests : IDisposable
     }
 
     [Fact]
+    public async Task Export_DoesNotNameAPartner_WhoHidesItsProfile()
+    {
+        await FillAccountAsync();
+        await using (var db = _db.NewContext())
+            await db.Users.Where(u => u.Id == "ondine").ExecuteUpdateAsync(u => u.SetProperty(x => x.Audience, ProfileAudience.Nobody));
+
+        using var zip = await ExportAsync();
+        var trade = Assert.Single(JsonNode.Parse(AccountText(zip))!["Échanges"]!.AsArray())!;
+        Assert.Equal("un dresseur", (string?)trade["Avec"]); // comme sur la GTS
+    }
+
+    [Fact]
     public async Task Export_OfAMissingAccount_IsRefused()
     {
         using var output = new MemoryStream();
@@ -221,5 +233,36 @@ public sealed class PersonalDataTests : IDisposable
             Assert.True(limiter.TryExport("sacha"));
         Assert.False(limiter.TryExport("sacha"));
         Assert.True(limiter.TryExport("ondine")); // chaque compte a les siens
+    }
+
+    /// <summary>Souvenirs des transferts, Pokémon donnés et partie refusée : dans l'export du compte concerné, sans nommer l'autre.</summary>
+    [Fact]
+    public async Task Export_HasTheMemories_TheGifts_AndTheRefusedGames_OfThisAccountOnly()
+    {
+        var gen3 = new PK3 { Species = 143, PID = 5, TID16 = 1, OriginalTrainerName = "SACHA" };
+        var gen4 = new PK4 { Species = 25, PID = 6, TID16 = 1, OriginalTrainerName = "SACHA" };
+        await using (var db = _db.NewContext())
+        {
+            db.AddRange(new Gen2Memory { OwnerId = "sacha", Fingerprint = "g12:a", Friendship = 200 }, new Gen2Memory { OwnerId = "ondine", Fingerprint = "g12:b" },
+                new Gen3Memory { OwnerId = "sacha", Fingerprint = "g12:a", Data = BankService.StoredData(gen3) },
+                new TransferMemory { OwnerId = "sacha", Fingerprint = "pid:c", Generation = 4, Data = BankService.StoredData(gen4) },
+                new GivenPokemon { OwnerId = "sacha", Fingerprint = "pid:donné", HolderId = "ondine", CurrentFingerprint = "pid:donné", GivenAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+        byte[] Game(int hours) => new SAV5B2W2 { OT = "Ludo", TID16 = 1, PlayedHours = hours }.Write().ToArray();
+        Assert.True((await _db.StoredSaves().AddAsync("ondine", "b2.sav", Game(1))).Ok);
+        Assert.False((await _db.StoredSaves().AddAsync("sacha", "la-mienne.sav", Game(20))).Ok);
+
+        using var zip = await ExportAsync();
+        var account = JsonNode.Parse(AccountText(zip))!;
+        var memories = account["Souvenirs des transferts"]!.AsArray();
+        Assert.Equal([2, 3, 4], memories.Select(m => (int)m!["Génération"]!));
+        Assert.Equal(200, (int)memories[0]!["Bonheur"]!);
+        Assert.Equal(BankService.StoredData(gen3), Read(zip, (string)memories[1]!["Fichier"]!));
+        Assert.EndsWith(".pk4", (string)memories[2]!["Fichier"]!);
+        Assert.Equal("pid:donné", (string)Assert.Single(account["Pokémon donnés"]!.AsArray())!["Empreinte du Pokémon"]!);
+        var refused = Assert.Single(account["Parties refusées, déjà stockées par un autre compte"]!.AsArray())!;
+        Assert.Equal(("la-mienne.sav", "20 h 00"), ((string)refused["Fichier"]!, (string)refused["Temps de jeu"]!));
+        Assert.DoesNotContain("ondine", AccountText(zip));
     }
 }

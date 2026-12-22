@@ -42,9 +42,14 @@ internal static class IdentityComponentsEndpointRouteBuilderExtensions
             var user = await userManager.GetUserAsync(context.User);
             if (user is null)
                 return Results.NotFound("Ce compte n'existe plus.");
-            if (!limiter.TryExport(user.Id))
+            // Place rendue à la toute fin de la réponse, l'archive envoyée et effacée : un téléchargement ralenti exprès n'en
+            // laisse pas s'accumuler d'autres sur le disque.
+            var turn = limiter.ExportTurn(user.Id);
+            context.Response.RegisterForDispose(turn);
+            if (!turn.IsAcquired || !limiter.TryExport(user.Id))
             {
-                IdentityRedirectManager.AppendStatus(context, AccountService.AsError(AccountLimiter.TooManyExportsMessage));
+                var refusal = turn.IsAcquired ? AccountLimiter.TooManyExportsMessage : AccountLimiter.ExportInProgressMessage;
+                IdentityRedirectManager.AppendStatus(context, AccountService.AsError(refusal));
                 return Results.LocalRedirect("~/Account/Manage/PersonalData");
             }
 

@@ -163,7 +163,7 @@ else
 {
     <div class="collection-backdrop" @onclick="Close"></div>
     <div class="collection-dialog" role="dialog" aria-modal="true" aria-label="@selectedView.Nickname">
-        <PokemonCard Pokemon="@selectedView" HideTrainerId="Visitor">
+        <PokemonCard Pokemon="@selectedView" OwnerId="@userId" HideTrainerId="Visitor">
             <div class="d-flex flex-wrap align-items-center gap-2">
                 @if (selected.StoredSaveId is { } sid)
                 {

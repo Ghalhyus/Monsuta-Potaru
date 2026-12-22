@@ -28,6 +28,8 @@
   <ItemGroup>
     <!-- Mots interdits des jeux, toutes langues (Services/GameWordList.cs) -->
     <EmbeddedResource Include="Services\mots-interdits-jeux.txt" LogicalName="MonsutaPotaru.Services.mots-interdits-jeux.txt" />
+    <!-- Caractères qui se ressemblent, table d'Unicode réduite (Services/LookalikeNames.cs) -->
+    <EmbeddedResource Include="Services\caracteres-ressemblants.txt" LogicalName="MonsutaPotaru.Services.caracteres-ressemblants.txt" />
   </ItemGroup>
 
   <ItemGroup>

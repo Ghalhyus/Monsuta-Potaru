@@ -45,6 +45,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03).
 - Limites (constructeur, réglables dans les tests) : `maxBattles` (100) combats en cours sur le site, refus au second
   `SubmitTeam` qui le lancerait (son équipe n'est pas gardée, il peut réessayer) ; `maxTurns` (300) : `forcetie` envoyé
   au simulateur dès que `FirstView.Turn` l'atteint (combats sans fin de deux joueurs qui changent de Pokémon).
+- Simulateur muet : si c'est à lui de répondre (aucun choix attendu d'un joueur, ou fin demandée) depuis `SimulatorSilence`
+  (1 minute), le combat est annulé et son processus arrêté (`OnSilent`, dans `Tick`). `combat.js` s'arrête de lui-même à la
+  première erreur. Tests : `BattleHubTests`.
 - Délai de choix : à partir de la requête + la durée des étapes du tour (`BattleTiming.Playback`).
 - Page : `PlayAsync` ne fait rien quand il n'y a pas d'étape nouvelle (un simple « l'autre a choisi » refermerait le menu
   ouvert sous le clic du joueur).
@@ -196,7 +199,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
   des Pokémon (sans la pastille « Œuf ») ; un Pokémon déjà dans l'équipe y reste quand un filtre le cache.
 - **Combat** (`Services/Battle/BattleHub.cs`, singleton en mémoire) : chaque choix est vérifié par le serveur sur la
   dernière requête de Showdown ; 60 secondes par choix (`BattleHub.Tick`), sinon défaite ; abandon (bouton
-  « ABANDONNER », confirmé), départ de la page ou onglet fermé : défaite ; simulateur arrêté par erreur : combat annulé.
+  « ABANDONNER », confirmé), départ de la page ou onglet fermé : défaite ; simulateur arrêté par erreur ou muet depuis une minute : combat annulé.
 - **Affichage** sur deux écrans, façon 4e génération, dessinés en CSS (`app.css`, « Combats » ; aucune image reprise
   d'un jeu) : terrain en haut ; en bas, Pokéballs des deux équipes, menu principal (ATTAQUE, ABANDONNER, POKéMON ; pas
   de bouton SAC : pas de sac en combat de câble), capacités, équipe. Sprites du jeu de chaque joueur

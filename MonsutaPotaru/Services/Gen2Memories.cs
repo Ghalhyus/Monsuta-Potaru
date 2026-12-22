@@ -49,9 +49,9 @@ public static class Gen2Memories
     /// <summary>
     /// Retient ou consomme les souvenirs des Pokémon qui viennent de changer de format, dans la transaction de l'appelant :
     /// un Pokémon de la 2G arrivé en 1G laisse son souvenir (remplace l'ancien) ; un Pokémon de la 1G arrivé ailleurs a
-    /// retrouvé le sien (<see cref="Restore"/>), supprimé.
+    /// retrouvé le sien (<see cref="Restore"/>), supprimé. <paramref name="ownerId"/> : le compte à qui sont ces Pokémon.
     /// </summary>
-    public static async Task RecordAsync(ApplicationDbContext db, IEnumerable<(PKM Source, PKM Arrived)> moves, DateTime now)
+    public static async Task RecordAsync(ApplicationDbContext db, string ownerId, IEnumerable<(PKM Source, PKM Arrived)> moves, DateTime now)
     {
         foreach (var (source, arrived) in moves)
         {
@@ -59,16 +59,16 @@ public static class Gen2Memories
             {
                 var m = Of(pk2);
                 await db.Database.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO Gen2Memories (Fingerprint, Friendship, Pokerus, CaughtData, RecordedAt)
-                    VALUES ({m.Fingerprint}, {m.Friendship}, {m.Pokerus}, {m.CaughtData}, {now})
-                    ON CONFLICT (Fingerprint) DO UPDATE SET Friendship = excluded.Friendship, Pokerus = excluded.Pokerus,
+                    INSERT INTO Gen2Memories (OwnerId, Fingerprint, Friendship, Pokerus, CaughtData, RecordedAt)
+                    VALUES ({ownerId}, {m.Fingerprint}, {m.Friendship}, {m.Pokerus}, {m.CaughtData}, {now})
+                    ON CONFLICT (OwnerId, Fingerprint) DO UPDATE SET Friendship = excluded.Friendship, Pokerus = excluded.Pokerus,
                         CaughtData = excluded.CaughtData, RecordedAt = excluded.RecordedAt
                     """);
             }
             else if (source is PK1 && arrived is not PK1)
             {
                 var fingerprint = PokemonFingerprint.Of(source);
-                await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM Gen2Memories WHERE Fingerprint = {fingerprint}");
+                await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM Gen2Memories WHERE OwnerId = {ownerId} AND Fingerprint = {fingerprint}");
             }
         }
     }
@@ -82,18 +82,18 @@ public static class Gen2Memories
         var rows = await (
                 from p in db.BankPokemon.AsNoTracking()
                 where p.OwnerId == ownerId && p.Fingerprint!.StartsWith(PokemonFingerprint.GameBoyPrefix)
-                join m in db.Gen2Memories.AsNoTracking() on p.Fingerprint equals m.Fingerprint
+                join m in db.Gen2Memories.AsNoTracking() on new { p.OwnerId, Fingerprint = p.Fingerprint! } equals new { m.OwnerId, m.Fingerprint }
                 select m)
             .ToListAsync();
         return rows.DistinctBy(m => m.Fingerprint).ToDictionary(m => m.Fingerprint);
     }
 
-    /// <summary>Souvenir de ce Pokémon de la 1G (null : aucun, ou pas un Pokémon de la 1G), pour un échange ou la GTS.</summary>
-    public static async Task<Gen2Memory?> OfAsync(ApplicationDbContext db, PKM pk)
+    /// <summary>Souvenir de ce Pokémon de la 1G de ce compte (null : aucun, ou pas un Pokémon de la 1G), pour un échange ou la GTS.</summary>
+    public static async Task<Gen2Memory?> OfAsync(ApplicationDbContext db, string ownerId, PKM pk)
     {
         if (pk is not PK1)
             return null;
         var fingerprint = PokemonFingerprint.Of(pk);
-        return await db.Gen2Memories.AsNoTracking().FirstOrDefaultAsync(m => m.Fingerprint == fingerprint);
+        return await db.Gen2Memories.AsNoTracking().FirstOrDefaultAsync(m => m.OwnerId == ownerId && m.Fingerprint == fingerprint);
     }
 }

@@ -459,8 +459,8 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
             return (null, TradeOutcome.Failed("Une équipe garderait seulement des œufs : choisis un autre Pokémon."));
 
         // Souvenir de la 2G d'un Pokémon de la 1G, rendu s'il part en 2G (Time Capsule).
-        var toB = ConvertFor(pkA, savB, await Gen2Memories.OfAsync(db, pkA), await Gen3Memories.OfAsync(db, pkA));
-        var toA = ConvertFor(pkB, savA, await Gen2Memories.OfAsync(db, pkB), await Gen3Memories.OfAsync(db, pkB));
+        var toB = ConvertFor(pkA, savB, await Gen2Memories.OfAsync(db, first.UserId, pkA), await Gen3Memories.OfAsync(db, first.UserId, pkA));
+        var toA = ConvertFor(pkB, savA, await Gen2Memories.OfAsync(db, second.UserId, pkB), await Gen3Memories.OfAsync(db, second.UserId, pkB));
         if (toA is null || toB is null)
             return (null, TradeOutcome.Failed("Un des deux Pokémon ne peut plus aller dans l'autre jeu : choisis-en un autre."));
         // PP Plus des attaques oubliées : au jeu qui donne.
@@ -501,9 +501,15 @@ public sealed class TradeService(IDbContextFactory<ApplicationDbContext> dbFacto
         var now = DateTime.UtcNow;
         await using (var tx = await db.Database.BeginTransactionAsync())
         {
+            if (first.UserId != second.UserId) // avant leur arrivée : leurs souvenirs les suivent, et ils ne reviendront pas par une vieille sauvegarde
+            {
+                await PokemonGifts.GiveAsync(db, p.PkA, first.UserId, second.UserId, now);
+                await PokemonGifts.GiveAsync(db, p.PkB, second.UserId, first.UserId, now);
+            }
             await storedSaves.ApplyServerVersionAsync(db, p.SaveA, p.SavA, dataA, m => m.PokemonTraded = true, now);
             await storedSaves.ApplyServerVersionAsync(db, p.SaveB, p.SavB, dataB, m => m.PokemonTraded = true, now);
-            await Gen2Memories.RecordAsync(db, [(p.PkA, p.ToB), (p.PkB, p.ToA)], now); // souvenir de la 2G (Time Capsule)
+            await Gen2Memories.RecordAsync(db, second.UserId, [(p.PkA, p.ToB)], now); // souvenir de la 2G (Time Capsule), chez celui qui reçoit
+            await Gen2Memories.RecordAsync(db, first.UserId, [(p.PkB, p.ToA)], now);
             if (record is not null)
             {
                 record.At = now;

@@ -63,6 +63,9 @@
     [Parameter, EditorRequired] public PokemonView Pokemon { get; set; } = default!;
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>Compte à qui est ce Pokémon : ce que le site retient de lui est gardé pour ce compte.</summary>
+    [Parameter, EditorRequired] public string OwnerId { get; set; } = "";
+
     /// <summary>Image affichée à la place du sprite (portrait de son humeur au parc) ; sans elle, le sprite.</summary>
     [Parameter] public string? Portrait { get; set; }
     [Parameter] public string? PortraitTitle { get; set; }
@@ -100,7 +103,7 @@
     protected override async Task OnParametersSetAsync()
     {
         if (Pokemon.Fingerprint is { } fingerprint && fingerprint != remembered.Fingerprint)
-            remembered = (fingerprint, await Origins.GameNameAsync(fingerprint), await Origins.Gen3NatureAsync(fingerprint));
+            remembered = (fingerprint, await Origins.GameNameAsync(fingerprint), await Origins.Gen3NatureAsync(OwnerId, fingerprint));
     }
 
     /// <summary>Texte de l'image : l'espèce, ou « Œuf ».</summary>

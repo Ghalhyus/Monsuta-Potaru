@@ -48,7 +48,7 @@ else
 {
     <div class="collection-backdrop" @onclick="CloseCard"></div>
     <div class="collection-dialog" role="dialog" aria-modal="true" aria-label="@card.Nickname">
-        <PokemonCard Pokemon="@card" HideTrainerId="HideTrainerId">
+        <PokemonCard Pokemon="@card" OwnerId="@OwnerId" HideTrainerId="HideTrainerId">
             <button type="button" class="btn btn-secondary btn-sm" @onclick="CloseCard">Fermer</button>
         </PokemonCard>
     </div>
@@ -86,6 +86,9 @@ else
 
     /// <summary>Fiche du Pokémon double-cliqué, relue sur le serveur ; null s'il a changé depuis la liste.</summary>
     [Parameter, EditorRequired] public Func<TItem, Task<PokemonView?>> LoadCard { get; set; } = default!;
+
+    /// <summary>Compte à qui sont ces Pokémon (pour leur fiche).</summary>
+    [Parameter, EditorRequired] public string OwnerId { get; set; } = "";
 
     /// <summary>Pokémon d'un autre joueur : sa fiche sans l'ID du dresseur, comme dans sa collection.</summary>
     [Parameter] public bool HideTrainerId { get; set; }

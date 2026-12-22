@@ -289,8 +289,6 @@ public sealed class HideSeekHub : IDisposable
     /// </summary>
     public (bool Ok, string Message) Invite(HideSeekSession session, string userId, HideSeekParty friend)
     {
-        if (Blocked(userId, friend.UserId))
-            return (false, $"{friend.Pseudo} n'est pas disponible.");
         lock (gate)
         {
             lock (session.Gate)
@@ -303,6 +301,9 @@ public sealed class HideSeekHub : IDisposable
                     return (false, $"{friend.Pseudo} est déjà invité.");
                 if (session.Players.Count + session.Invited.Count >= MaxPlayers)
                     return (false, Full);
+                // Joueur bloqué : les mots d'un joueur occupé, pour ne pas dire qu'il l'a été
+                if (Blocked(userId, friend.UserId) || ActiveLocked(friend.UserId) is not null)
+                    return (false, $"{friend.Pseudo} est déjà en train de jouer : réessaie plus tard.");
                 session.Invited.Add(friend);
             }
         }
