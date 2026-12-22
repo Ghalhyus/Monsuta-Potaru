@@ -224,7 +224,7 @@ public sealed class NameFilter
     internal static string Fold(string name)
     {
         var result = new StringBuilder(name.Length);
-        foreach (var c in name.Normalize(NormalizationForm.FormKD).ToLowerInvariant())
+        foreach (var c in BankPokemon.ValidUnicode(name).Normalize(NormalizationForm.FormKD).ToLowerInvariant())
         {
             if (c is >= '\u0300' and <= '\u036F') // accents ; pas les dakuten du japonais : « が » n'est pas « か »
                 continue;

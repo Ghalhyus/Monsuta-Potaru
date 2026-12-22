@@ -101,12 +101,13 @@ public static class SiteMenus
     /// <summary>
     /// Pages du menu dont relève une adresse relative à la racine du site (« livingdex/3?x=1 ») : aucune (accueil, compte,
     /// administration, statistiques...), une, ou deux pour la page d'un autre joueur (« joueurs/sacha/collection » :
-    /// « Rechercher un joueur » et « Ma collection »).
+    /// « Rechercher un joueur » et « Ma collection »). Chaque morceau est décodé comme par le routeur de Blazor, qui ouvre
+    /// « gts » à l'adresse « %67ts » : sinon une page fermée s'ouvrirait ainsi.
     /// </summary>
     public static IReadOnlyList<SiteMenuPage> PagesFor(string? relativeUrl)
     {
         var path = (relativeUrl ?? "").Split(QueryOrFragment)[0];
-        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(p => p.ToLowerInvariant()).ToArray();
+        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(p => Uri.UnescapeDataString(p).ToLowerInvariant()).ToArray();
         if (parts.Length == 0)
             return [];
         var all = Sections.SelectMany(s => s.Pages).ToList();

@@ -55,6 +55,12 @@ public sealed class MenuRightsTests : PageTestContext
     [InlineData("joueurs/sacha/livingdex/2", "joueurs livingdex")]
     [InlineData("joueurs/sacha/statistiques", "joueurs")]
     [InlineData("parcours", "")] // pas « parc » : morceau d'adresse entier
+    // Lettres codées : le routeur de Blazor les décode et ouvre la page
+    [InlineData("%67ts", "gts")]
+    [InlineData("%47TS?x=1", "gts")]
+    [InlineData("inventaire/%74ransfert", "transfert-inventaire")]
+    [InlineData("%6Aoueurs/sacha/%63ollection", "joueurs collection")]
+    [InlineData("joueurs/%C3%A9lodie%2Fcollection", "joueurs")] // « / » codé : reste dans le pseudo
     public void PagesFor_FindsTheMenusOfAnAddress(string url, string keys) =>
         Assert.Equal(keys, string.Join(' ', SiteMenus.PagesFor(url).Select(p => p.Key)));
 
@@ -229,6 +235,18 @@ public sealed class MenuRightsTests : PageTestContext
         Assert.Equal("Page fermée", cut.Find("h1").TextContent.Trim());
         Assert.Contains(MenuGate.ClosedMessage, cut.Markup);
         Assert.Single(Gate("collection").FindAll("#contenu"));
+    }
+
+    [Fact]
+    public async Task Gate_ClosedPage_StaysClosed_WithAnEncodedAddress()
+    {
+        await SetRights(["parc"]);
+
+        var cut = Gate("%70arc");
+
+        Assert.EndsWith("/%70arc", Services.GetRequiredService<NavigationManager>().Uri);
+        Assert.Empty(cut.FindAll("#contenu"));
+        Assert.Equal("Page fermée", cut.Find("h1").TextContent.Trim());
     }
 
     [Fact]

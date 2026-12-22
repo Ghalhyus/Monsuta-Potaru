@@ -309,6 +309,45 @@ public sealed class NameModerationTests : PageTestContext
     }
 
     [Fact]
+    public async Task GroupNameWithAnInvalidCharacter_BreaksNeitherTheAdminTab_NorThePlayersPages()
+    {
+        await StoreOndine();
+        var groups = Get<StorageGroupService>();
+        foreach (var name in new[] { "Équipe\uFFFE", "Connard\uFFFE" })
+        {
+            var created = await groups.CreateAsync("ondine", name);
+            Assert.True(created.Ok, created.Message);
+        }
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo("administration?onglet=noms-interdits");
+        var admin = Render<Admin>();
+        admin.WaitForText("Noms bloqués sur le site");
+        Assert.Equal(2, admin.FindAll(".blocked-name").Count); // le Pikachu et le second groupe
+        var collection = Render<Collection>(p => p.Add(x => x.Pseudo, "ondine"));
+        collection.WaitForAssertion(() => Assert.Equal("1", collection.Find(".page-header .badge").TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task ParkVisitor_CannotOpenTheCardOfAHiddenPokemon_ByItsNumber()
+    {
+        await StoreOndine();
+        var parks = Get<ParkService>();
+        var (hidden, shown) = (BankId("ondine", Pikachu), BankId("ondine", Charmander));
+        Assert.True((await parks.SetAsync("ondine", (await parks.ListParksAsync("ondine"))[0].Id, [hidden, shown])).Ok);
+
+        var visit = Render<Components.Pages.Park>(p => p.Add(x => x.Pseudo, "ondine"));
+        visit.WaitForAssertion(() => Assert.Contains(JSInterop.Invocations, i => i.Identifier == "setPokemon")); // parc démarré
+        await visit.Instance.OnPokemonClicked(hidden); // numéro envoyé par un navigateur modifié
+        Assert.Empty(visit.FindComponents<PokemonCard>());
+        await visit.Instance.OnPokemonClicked(shown);
+        visit.WaitForAssertion(() => Assert.Single(visit.FindComponents<PokemonCard>()));
+
+        var own = RenderAs<Components.Pages.Park>("ondine");
+        await own.Instance.OnPokemonClicked(hidden); // son propriétaire, lui, le voit
+        own.WaitForAssertion(() => Assert.Single(own.FindComponents<PokemonCard>()));
+    }
+
+    [Fact]
     public async Task AdminTab_ConfirmsAWord_ListsBlockedNames_AndAllowsOne()
     {
         await StoreOndine();

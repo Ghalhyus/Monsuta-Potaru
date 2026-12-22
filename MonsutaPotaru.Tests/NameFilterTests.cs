@@ -54,6 +54,20 @@ public sealed class NameFilterTests
     [InlineData("Con", "con")]
     public void Match_FindsTheWord_BehindItsDisguise(string name, string word) => Assert.Equal(word, new NameFilter().Match(name));
 
+    [Fact]
+    public void Match_ReadsNamesThatAreNotValidUnicode()
+    {
+        // string.Normalize lève ArgumentException sur ces caractères : un seul nom fermait la page de l'administration.
+        // Pas en InlineData : un demi-caractère seul (\uD800) ne survit pas aux métadonnées.
+        var filter = new NameFilter();
+        foreach (var broken in new[] { "\uFFFE", "\uFFFF", "\uD800", "\uDC00" })
+        {
+            Assert.Null(filter.Match("Sacha" + broken));
+            Assert.Equal("merde", filter.Match($"mer{broken}de")); // et il ne sert pas à cacher un mot
+            Assert.Equal("connard", filter.Match(broken + "Connard"));
+        }
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("  ")]

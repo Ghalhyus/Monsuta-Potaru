@@ -327,13 +327,15 @@ public sealed class ParkService(IDbContextFactory<ApplicationDbContext> dbFactor
 
     /// <summary>
     /// Fiche d'un Pokémon de ce parc du joueur (clic sur le Pokémon), ou null s'il n'y est pas. Les numéros viennent du
-    /// navigateur : un visiteur ne doit pas pouvoir lire ainsi le reste de la collection du joueur.
+    /// navigateur : un visiteur (<paramref name="forVisitor"/>) ne doit pouvoir lire ainsi ni le reste de la collection du
+    /// joueur, ni un Pokémon au nom insultant, absent du parc qu'il voit (<see cref="BankPokemon.NameHidden"/>).
     /// </summary>
-    public async Task<BankPokemon?> GetMemberAsync(string ownerId, int parkId, int bankPokemonId)
+    public async Task<BankPokemon?> GetMemberAsync(string ownerId, int parkId, int bankPokemonId, bool forVisitor = false)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         return await db.ParkMembers.AsNoTracking()
             .Where(m => m.OwnerId == ownerId && m.ParkId == parkId && m.BankPokemonId == bankPokemonId)
+            .Where(m => !forVisitor || !m.BankPokemon!.NameHidden)
             .Select(m => m.BankPokemon!)
             .FirstOrDefaultAsync();
     }

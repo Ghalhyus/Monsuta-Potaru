@@ -510,6 +510,7 @@ public sealed class Gen2TransferTests
     [Theory]
     [InlineData(FlowerMail2, GenerationTransfer.Gen2MailRefusal)]
     [InlineData(BerserkGene2, "Son objet (ADN Berzerk) n'existe plus après la 2e génération : retire-le d'abord dans le jeu.")]
+    [InlineData(255, "Son objet (objet n°255) n'existe plus après la 2e génération : retire-le d'abord dans le jeu.")] // au-delà de la liste (sauvegarde trafiquée)
     public void ItemWithoutEquivalent_IsRefusedEverywhere(int item, string refusal)
     {
         var pk = Pokemon(item: item);

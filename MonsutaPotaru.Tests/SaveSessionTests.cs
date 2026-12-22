@@ -101,6 +101,38 @@ public class SaveSessionTests
     }
 
     [Fact]
+    public void SlotOutsideTheBoxes_IsNeitherReadNorMoved()
+    {
+        // Numéro de boîte envoyé par un navigateur modifié : PKHeX lit alors le fichier après les boîtes, où le contrôle
+        // à l'envoi ne regarde pas.
+        var sav = new SAV5B2W2 { OT = "Ludo" };
+        CreatePk5(25, 20).WriteEncryptedDataStored(sav.Data[sav.GetBoxSlotOffset(sav.BoxCount, 0)..]);
+        Assert.Equal(25, sav.GetBoxSlotAtIndex(sav.BoxCount, 0).Species);
+        var session = LoadedSession(sav.Write().ToArray());
+        Assert.True(session.OpenTarget(7, 1, SwitchSaves.File(SwitchSaves.Old("y.sav")), "y.sav", out var error), error);
+
+        foreach (var (box, slot) in new[] { (session.BoxCount, 0), (session.BoxCount - 1, session.SlotCount(0)), (-1, 0), (0, -1) })
+        {
+            Assert.Null(session.GetSlot(box, slot));
+            Assert.True(session.IsLocked(box, slot));
+            Assert.False(session.TryDeposit(box, slot, out error));
+            Assert.Equal("Emplacement vide.", error);
+            Assert.False(session.TryTransfer(box, slot, -1, -1, out error));
+            Assert.Equal("Emplacement vide.", error);
+        }
+        var target = session.Target!;
+        foreach (var (box, slot) in new[] { (target.BoxCount, 0), (0, target.SlotCount), (-1, 0), (0, -1) })
+        {
+            Assert.Null(target.GetSlot(box, slot));
+            Assert.False(target.IsFree(box, slot));
+        }
+        Assert.False(session.TryWithdraw(42, CreatePk5(1, 5), session.BoxCount, 0, out _));
+        Assert.True(session.TryWithdraw(42, CreatePk5(1, 5), out error), error);
+        Assert.False(session.TryTransfer(0, 0, target.BoxCount, 0, out _)); // ni posé après les boîtes de la cible
+        Assert.False(session.Deposits.Count > 0 || target.Transfers.Count > 0);
+    }
+
+    [Fact]
     public void BankBytes_RoundTrip_ThroughEntityFormat()
     {
         var pk = CreatePk5(25, 20);

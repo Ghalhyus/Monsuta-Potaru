@@ -65,6 +65,7 @@ public static class PokemonSearch
     public static List<int> Abilities<T>(IEnumerable<T> items, Func<T, PokemonFilterTraits> traits) =>
         items.Select(traits).Where(t => !t.IsEgg && t.Ability > 0).Select(t => t.Ability).Distinct().ToList();
 
-    private static bool Contains(string value, string text) =>
+    /// <summary><paramref name="value"/> contient <paramref name="text"/>, casse et accents ignorés.</summary>
+    internal static bool Contains(string value, string text) =>
         French.IndexOf(value, text, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
 }

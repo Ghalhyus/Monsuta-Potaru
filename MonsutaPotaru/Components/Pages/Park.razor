@@ -657,7 +657,7 @@ else
             StateHasChanged();
             return;
         }
-        var entry = await Parks.GetMemberAsync(userId, ParkId, id);
+        var entry = await Parks.GetMemberAsync(userId, ParkId, id, Visitor);
         if (entry is null || current is null || BankService.ToPkm(entry) is not { } pk)
             return;
         selected = entry;

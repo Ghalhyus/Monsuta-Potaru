@@ -309,7 +309,8 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   **objet tenu rendu au sac de la 2G** (`KeepsHeldItemOf` faux vers la 1G, `HeldItemIn` (2, 1) = 0) : **taux de capture
   0**, il ne tiendra rien s'il revient en 2G (la conversion de PKHeX copie l'objet dans cet octet ; il n'y est plus).
   Lettre refusée (`Gen2MailRefusal`) ; objet que le sac du site ne connaît pas (ADN Berzerk, Ruban à Pois… sans numéro
-  national) refusé, « retire-le d'abord dans le jeu » (`HoldsLostItem`, `LostItemRefusal(pk, to)`). **Même règle
+  national) refusé, « retire-le d'abord dans le jeu » (`HoldsLostItem`, `LostItemRefusal(pk, to)` ; un numéro au-delà
+  de la liste de PKHeX, qui en a 255 : « objet n°255 »). **Même règle
   partout** : retrait du stockage interne et GTS (objet tenu : « Objet tenu absent de ce jeu : X. », pas de sac où le
   rendre), échanges (Time Capsule : voir `multijoueurs.md`). Japonais ↔ non japonais et Or / Argent coréens refusés
   (`KoreanWithoutTimeCapsule` dans les deux sens, `TimeCapsuleRegionRefusal`) ; espèce de la 2G grisée (« Ce Pokémon
@@ -393,7 +394,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
   Deoxys marqués « rencontre fatidique » (sinon ils n'obéissent pas). Attaques > 354 oubliées ; objet tenu sous son numéro de
   la 3G (`SaveBag.HeldItemToGen3`, 231 objets sur 396) sinon rendu au sac de la 4G ; Lettre refusée. Jeu noté : le sien s'il
   est né en 3G, sinon celui d'arrivée, et le site retient le vrai (`PokemonOrigins.RecordFromNewerAsync`, étendu à toute
-  descente). Refusés : espèce de la 4G, œuf, Pichu Troizépi, Pokémon coréen (`SaveSession.Gen4KoreanRefusal`).
+  descente). Refusés : espèce de la 4G, œuf, Pichu Troizépi, Pokémon coréen (`SaveSession.Gen4KoreanRefusal`), Zarbi
+  d'une lettre qui n'existe pas (forme 28 à 31 d'une sauvegarde trafiquée : aucun PID ne la donne, la recherche ne
+  finissait jamais ; toute recherche de PID a une fin, `Gen2Transfer.MaxTries`, ou écarte d'abord les valeurs impossibles).
   **Deux souvenirs** dans **une seule table pour la 4G et les suivantes** (`Data/TransferMemory`, table `TransferMemories`, clé
   empreinte là où il est arrivé + génération retenue ; `Services/TransferMemories.cs`) : **4**, le Pokémon de la 4G descendu
   en 3G, qu'il redevient vers la 4G et après (`RestoreGen4`, puis les règles de la 4G), avec ce qu'il a gagné en 3G (espèce,
@@ -1101,7 +1104,9 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 1. Chaque colonne de « Transfert » montre un **groupe du stockage interne** ou une **sauvegarde stockée** (jeu ou monde
    Minecraft), choisi dans une liste où l'on écrit pour filtrer (`Shared/TransferPlaceCombobox.razor`) et noté dans l'adresse
    (`/transfert?gauche=<place>&droite=<place>`). Aucun fichier ne s'envoie depuis cette page. `BankService.OpenAsync`
-   revérifie que la sauvegarde est au joueur. « Inverser » échange les colonnes (entre deux sauvegardes, le sens suit).
+   revérifie que la sauvegarde est au joueur. Le numéro de boîte vient du navigateur et PKHeX ne le vérifie pas (après la
+   dernière boîte, il lit le reste du fichier) : `HasSlot` (`SaveSession`, `TransferTarget`) rend une case qui n'existe
+   pas vide et verrouillée. « Inverser » échange les colonnes (entre deux sauvegardes, le sens suit).
 2. Il dépose, retire ou déplace des Pokémon d'une colonne à l'autre (glisser-déposer, ou « Déposer (N) », « Retirer (N) »,
    « Déplacer (N) » dans la barre de chaque boîte) ; entre deux sauvegardes, dans un sens ou dans l'autre, un seul à la fois
    jusqu'à la validation (« Transférer (N) ») :
@@ -1489,7 +1494,8 @@ jaune de 80 à 95 %, rouge au-delà.
 Ajouté le 2026-12-04. Comme dans les jeux, un œuf ne dit rien de son contenu, à personne, propriétaire compris : partout
 sur le site, l'image de l'œuf (la même pour tous, Manaphy compris, jamais chromatique) et « Œuf », sans espèce, niveau,
 sexe ni étoile ; sa fiche ne montre que le format, la légalité, le dresseur et le jeu d'origine ; son fichier `.pkX`
-s'appelle « Œuf ». La recherche et les filtres ne le trouvent pas par son espèce. Détails : « Œufs : rien de leur contenu ».
+s'appelle « Œuf ». La recherche et les filtres ne le trouvent pas par son espèce ; la recherche le trouve par « Œuf »
+(`BankService.Filtered`, comme `PokemonSearch`). Détails : « Œufs : rien de leur contenu ».
 
 ## Envois refusés (hackroms, Pokémon modifiés) : règles en bref
 - Contrôle à l'envoi d'une sauvegarde venue du joueur (« Mes sauvegardes », 3DS), jamais sur les écritures du site ni

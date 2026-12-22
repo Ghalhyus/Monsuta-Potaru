@@ -222,6 +222,12 @@ public sealed partial class SaveSession
     /// <summary>Nombre de boîtes ; pour Minecraft, l'équipe (boîte 0) puis les boîtes du PC.</summary>
     public int BoxCount => Save?.BoxCount ?? Minecraft?.PageCount ?? 0;
 
+    /// <summary>
+    /// Cette case existe. Le numéro de boîte vient du navigateur, et PKHeX ne le vérifie pas : après la dernière boîte, il lit
+    /// (et écrit) le reste du fichier, où le contrôle à l'envoi et la recherche des doublons ne regardent pas.
+    /// </summary>
+    private bool HasSlot(int box, int slot) => box >= 0 && box < BoxCount && slot >= 0 && slot < SlotCount(box);
+
     /// <summary>Cases de cette boîte (6 pour l'équipe de Minecraft).</summary>
     public int SlotCount(int box) => Save?.BoxSlotCount ?? Minecraft?.SlotCount(box) ?? 0;
 
@@ -234,21 +240,32 @@ public sealed partial class SaveSession
         return string.IsNullOrWhiteSpace(name) ? $"Boîte {box + 1}" : name;
     }
 
+    /// <summary>Le Pokémon de cette case ; null si elle est vide ou n'existe pas (<see cref="HasSlot"/>).</summary>
     public PKM? GetSlot(int box, int slot)
     {
-        var pk = Save?.GetBoxSlotAtIndex(box, slot);
+        var pk = HasSlot(box, slot) ? Save?.GetBoxSlotAtIndex(box, slot) : null;
         return pk is null || pk.Species == 0 ? null : pk;
     }
 
-    public CobblemonPokemon? GetCobblemon(int box, int slot) => Minecraft?.Get(box, slot);
+    public CobblemonPokemon? GetCobblemon(int box, int slot) => HasSlot(box, slot) ? Minecraft?.Get(box, slot) : null;
 
     /// <summary>Case vide (dans l'un ou l'autre format).</summary>
-    public bool IsEmpty(int box, int slot) => Minecraft is { } world ? world.Get(box, slot) is null : GetSlot(box, slot) is null;
+    public bool IsEmpty(int box, int slot) => Minecraft is not null ? GetCobblemon(box, slot) is null : GetSlot(box, slot) is null;
 
-    /// <summary>Case que le jeu interdit de vider ou de remplir (Boîte Combat ; enclos de Cobblemon).</summary>
-    public bool IsLocked(int box, int slot) =>
-        Minecraft is { } world ? world.Get(box, slot)?.IsTethered == true
-        : Save is not null && (Save.IsBoxSlotLocked(box, slot) || Save.IsBoxSlotOverwriteProtected(box, slot));
+    /// <summary>
+    /// Case que le jeu interdit de vider ou de remplir (Boîte Combat ; enclos de Cobblemon), ou qui n'existe pas
+    /// (<see cref="HasSlot"/>).
+    /// </summary>
+    public bool IsLocked(int box, int slot)
+    {
+        if (!IsLoaded)
+            return false;
+        if (!HasSlot(box, slot))
+            return true;
+        return Save is { } sav
+            ? sav.IsBoxSlotLocked(box, slot) || sav.IsBoxSlotOverwriteProtected(box, slot)
+            : GetCobblemon(box, slot)?.IsTethered == true;
+    }
 
     /// <summary>Raison d'un verrou, prête à afficher.</summary>
     public string LockedMessage => Minecraft is not null

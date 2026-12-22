@@ -64,13 +64,20 @@ public sealed class TransferTarget
         return string.IsNullOrWhiteSpace(name) ? $"Boîte {box + 1}" : name;
     }
 
+    /// <summary>Cette case existe : le numéro de boîte vient du navigateur (voir <c>SaveSession.HasSlot</c>).</summary>
+    private bool HasSlot(int box, int slot) => box >= 0 && box < BoxCount && slot >= 0 && slot < SlotCount;
+
+    /// <summary>Le Pokémon de cette case ; null si elle est vide ou n'existe pas.</summary>
     public PKM? GetSlot(int box, int slot)
     {
+        if (!HasSlot(box, slot))
+            return null;
         var pk = Save.GetBoxSlotAtIndex(box, slot);
         return pk.Species == 0 ? null : pk;
     }
 
-    public bool IsLocked(int box, int slot) => Save.IsBoxSlotLocked(box, slot) || Save.IsBoxSlotOverwriteProtected(box, slot);
+    /// <summary>Case verrouillée par le jeu, ou qui n'existe pas.</summary>
+    public bool IsLocked(int box, int slot) => !HasSlot(box, slot) || Save.IsBoxSlotLocked(box, slot) || Save.IsBoxSlotOverwriteProtected(box, slot);
 
     /// <summary>Case libre où poser un Pokémon : vide et pas verrouillée.</summary>
     public bool IsFree(int box, int slot) => GetSlot(box, slot) is null && !IsLocked(box, slot);

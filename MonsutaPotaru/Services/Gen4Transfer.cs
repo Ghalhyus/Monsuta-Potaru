@@ -28,10 +28,13 @@ public static class Gen4Transfer
     /// <summary>Dernière Ball de la 3G (Honor Ball) ; la 4G ajoute la Sombre Ball et les suivantes.</summary>
     private const byte LastGen3Ball = (byte)Ball.Premier;
 
+    /// <summary>Lettres de Zarbi (A à Z, « ! », « ? ») : la forme, notée sur 5 bits, peut dépasser dans une sauvegarde trafiquée.</summary>
+    private const byte UnownLetters = 28;
+
     /// <summary>
     /// Le Pokémon au format de la 3G (aussi l'étape vers la 2G ou la 1G : <paramref name="to"/> plus ancien, sans jeu d'origine, voir
     /// <see cref="Stage"/>), ou null (<paramref name="result"/>) : œuf (NoTransferRoute), Pichu Troizépi
-    /// (IncompatibleForm), Pokémon coréen, aucun jeu de la 3G ne l'étant (IncompatibleLanguageGB). L'espèce est vérifiée avant
+    /// ou Zarbi d'une lettre qui n'existe pas (IncompatibleForm), Pokémon coréen, aucun jeu de la 3G ne l'étant (IncompatibleLanguageGB). L'espèce est vérifiée avant
     /// (<see cref="SaveSession"/>). <paramref name="kept"/> : son souvenir de la 3G, s'il en est monté (null : aucun).
     /// </summary>
     public static PK3? Convert(PK4 pk, SaveFile to, TransferMemory? kept, out EntityConverterResult result) =>
@@ -51,6 +54,7 @@ public static class Gen4Transfer
         {
             { IsEgg: true } => EntityConverterResult.NoTransferRoute,
             { Species: (ushort)Species.Pichu, Form: not 0 } => EntityConverterResult.IncompatibleForm,
+            { Species: (ushort)Species.Unown, Form: >= UnownLetters } => EntityConverterResult.IncompatibleForm,
             { Language: (int)LanguageID.Korean } => EntityConverterResult.IncompatibleLanguageGB,
             _ => EntityConverterResult.Success,
         };
@@ -157,13 +161,14 @@ public static class Gen4Transfer
         if (pk.Species != (ushort)Species.Unown || EntityPID.GetUnownForm3(pk.PID) == pk.Form)
             return pk.PID;
         var random = new Gen2Transfer.PidRandom((ulong)pk.PID << 32 | pk.ID32);
-        while (true) // une lettre sur 28, une nature sur 25 : quelques centaines d'essais
+        for (var i = 0; i < Gen2Transfer.MaxTries; i++) // une lettre sur 28, une nature sur 25 : quelques centaines d'essais
         {
             var next = random.Next();
             var pid = pk.IsShiny ? ShinyPid(next, pk) : (uint)next;
             if (EntityPID.GetUnownForm3(pid) == pk.Form && pid % 25 == pk.PID % 25 && IsShiny(pid, pk) == pk.IsShiny)
                 return pid;
         }
+        throw new InvalidOperationException($"Aucun PID trouvé pour la forme n°{pk.Form} de Zarbi.");
     }
 
     /// <summary>Un PID chromatique pour le dresseur de ce Pokémon.</summary>

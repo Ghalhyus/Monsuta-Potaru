@@ -95,8 +95,15 @@ public class BankPokemon
     /// <summary>Clé de tri d'un nom : sans accents ni majuscules (« Évoli » → « evoli »).</summary>
     public static string SortKey(string name)
     {
-        var decomposed = name.Normalize(System.Text.NormalizationForm.FormD);
+        var decomposed = ValidUnicode(name).Normalize(System.Text.NormalizationForm.FormD);
         var kept = decomposed.Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark);
         return new string(kept.ToArray()).Normalize(System.Text.NormalizationForm.FormC).ToLowerInvariant();
     }
+
+    /// <summary>
+    /// Le texte que <see cref="string.Normalize()"/> accepte : U+FFFE, U+FFFF et les moitiés de caractère seules, qui lui
+    /// font lever une exception, remplacés par « \uFFFD ». Un nom saisi ou lu dans une sauvegarde peut en contenir.
+    /// </summary>
+    internal static string ValidUnicode(string text) =>
+        string.Concat(text.EnumerateRunes().Select(r => r.Value is 0xFFFE or 0xFFFF ? System.Text.Rune.ReplacementChar : r));
 }

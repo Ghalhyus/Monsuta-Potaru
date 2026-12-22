@@ -281,8 +281,12 @@ public sealed class BankService(
             query = query.Where(p => !p.NameHidden);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = $"%{search.Trim()}%";
-            query = query.Where(p => EF.Functions.Like(p.SpeciesName, s) || EF.Functions.Like(p.Nickname, s));
+            var text = search.Trim();
+            var s = $"%{text}%";
+            // Un œuf ne se trouve que par le nom qu'il montre, « Œuf » : l'espèce qu'il contient reste secrète.
+            var findsEggs = PokemonSearch.Contains(PokemonLabel.EggName, text);
+            query = query.Where(p => (p.IsEgg && findsEggs)
+                || (!p.IsEgg && (EF.Functions.Like(p.SpeciesName, s) || EF.Functions.Like(p.Nickname, s))));
         }
         if (filter.Criteria is { } criteria)
             query = criteria.Apply(query);

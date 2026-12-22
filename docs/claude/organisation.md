@@ -317,6 +317,7 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 | `MonsutaPotaru.Tests/PlayerBlockTests.cs` | Joueurs bloqués : profils, amitié, GTS, échanges et parties coupés dans les deux sens, déblocage, pages |
 | `MonsutaPotaru.Tests/ParkSaveUpdateTests.cs` | Le parc garde ses Pokémon quand leur sauvegarde est mise à jour ou échangée |
 | `MonsutaPotaru.Tests/RefusedUploadPagesTests.cs` | Envois refusés dans les pages : message de « Mes sauvegardes », onglet « Envois refusés » (accepter, rejeter, rétablir), mise à jour d'une sauvegarde acceptée |
+| `MonsutaPotaru.Tests/IdentityRedirectManagerTests.cs` | Redirection après la connexion (`ReturnUrl`) : adresses du site suivies, toutes les autres ramenées à l'accueil |
 | `MonsutaPotaru.Tests/NameFilterTests.cs` | Noms insultants : contournements, noms innocents, espèces, vraies sauvegardes |
 | `MonsutaPotaru.Tests/NameModerationTests.cs` | Noms insultants sur le site : visiteurs, multijoueurs, règles, démarrage, onglet d'administration |
 | `MonsutaPotaru.Tests/MenuRightsTests.cs` | « Gestion des droits » : catalogue des menus (`PagesFor`), droits gardés en base, pages fermées (`MenuGate`), page de réglage, onglets d'un joueur, bouton de l'accueil, Pokédollars ; menus dans `SiteMenusTests`, API 3DS et pages du site entier dans `SiteTests` |

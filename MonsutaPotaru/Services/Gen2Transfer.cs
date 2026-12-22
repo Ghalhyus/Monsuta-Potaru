@@ -36,7 +36,7 @@ public static class Gen2Transfer
     private const ushort Unown = 201, Mew = 151;
 
     /// <summary>Plus qu'assez : un PID convenable sort en moyenne en moins de 6 000 essais (Zarbi, nature, sexe).</summary>
-    private const int MaxTries = 5_000_000;
+    internal const int MaxTries = 5_000_000;
 
     /// <summary>
     /// Le Pokémon au format du jeu de <paramref name="to"/> (3e à 7e génération) ; null si PKHeX refuse la dernière étape

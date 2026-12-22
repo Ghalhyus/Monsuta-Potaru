@@ -68,6 +68,24 @@ public sealed class BankServiceTests : IDisposable
         return _bank;
     }
 
+    [Theory]
+    [InlineData("Bulbi")]
+    [InlineData("%")] // caractère spécial de LIKE : pas les œufs non plus
+    public async Task Search_NeverFindsAnEggByItsSpecies(string search)
+    {
+        var bank = await SortSample();
+
+        Assert.DoesNotContain(await bank.GetRangeAsync("ondine", search, 0, 10), p => p.IsEgg);
+        Assert.DoesNotContain(await bank.GetGroupsAsync("ondine", search), g => g.Key.Eggs);
+        Assert.Equal(search == "%" ? 4 : 0, await bank.CountAsync("ondine", search));
+    }
+
+    [Theory]
+    [InlineData("Œuf")]
+    [InlineData("œu")]
+    public async Task Search_FindsEggs_ByWhatTheirSlotShows(string search) =>
+        Assert.Equal([103], (await (await SortSample()).GetRangeAsync("ondine", search, 0, 10)).Select(p => p.Id));
+
     private async Task<int[]> Ids(CollectionSort sort) =>
         (await (await SortSample()).GetRangeAsync("ondine", null, 0, 10, sort: sort)).Select(p => p.Id - 100).ToArray();
 

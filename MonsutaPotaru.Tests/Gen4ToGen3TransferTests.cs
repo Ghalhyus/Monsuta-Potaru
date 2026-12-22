@@ -188,6 +188,28 @@ public sealed class Gen4ToGen3TransferTests
         }
     }
 
+    [Theory]
+    [InlineData("rouge-feu.sav")]
+    [InlineData("argent.sav")] // par l'étape de la 3G
+    public async Task Unown_WithALetterThatDoesNotExist_IsRefused_InsteadOfSearchingForever(string target)
+    {
+        // La 4G note la forme sur 5 bits (0 à 31) pour 28 lettres : une sauvegarde trafiquée peut en donner une autre.
+        for (byte form = 28; form < 32; form++)
+        {
+            // Les jeux plus récents passent par la même étape.
+            foreach (PKM pk in new PKM[] { Pokemon(Unown), Gen5ToGen4TransferTests.Pokemon(Unown), Gen7ToGen6TransferTests.Pokemon(Unown) })
+            {
+                pk.Form = form;
+
+                var (arrived, error) = await Task.Run(() => (SaveSession.PrepareFor(SwitchSaves.Old(target), pk, out var refusal), refusal))
+                    .WaitAsync(TimeSpan.FromSeconds(20)); // la recherche d'un PID ne finissait jamais
+
+                Assert.Null(arrived);
+                Assert.Equal("Cette forme n'existe pas dans ce jeu.", error);
+            }
+        }
+    }
+
     [Fact]
     public void MewAndDeoxys_ObeyInTheThirdGeneration()
     {

@@ -37,14 +37,27 @@ internal sealed class IdentityRedirectManager(NavigationManager navigationManage
 
     /// <summary>
     /// Adresse sur le site seulement (contre les redirections vers un autre site, par le <c>ReturnUrl</c> d'un lien piégé) :
-    /// un chemin relatif tel quel, sauf « //hôte » et « /\hôte » que le navigateur lit comme un autre site ; une adresse
-    /// complète du site ramenée à son chemin ; toute autre, l'accueil.
+    /// un chemin relatif tel quel, une adresse complète du site ramenée à son chemin ; toute autre, l'accueil. Le chemin
+    /// obtenu est revérifié dans les deux cas (<see cref="StaysOnSite"/>) : celui de « https://site///hôte » est « //hôte ».
     /// </summary>
     private string LocalPath(string uri)
     {
-        if (Uri.IsWellFormedUriString(uri, UriKind.Relative))
-            return uri.StartsWith("//", StringComparison.Ordinal) || uri.StartsWith("/\\", StringComparison.Ordinal) ? "" : uri;
-        return uri.StartsWith(navigationManager.BaseUri, StringComparison.OrdinalIgnoreCase) ? navigationManager.ToBaseRelativePath(uri) : "";
+        var path = uri;
+        if (!Uri.IsWellFormedUriString(uri, UriKind.Relative))
+            path = uri.StartsWith(navigationManager.BaseUri, StringComparison.OrdinalIgnoreCase) ? navigationManager.ToBaseRelativePath(uri) : "";
+        return StaysOnSite(path) ? path : "";
+    }
+
+    /// <summary>
+    /// Ce chemin mène bien au site, une fois lu comme le fera la redirection : ni « //hôte » ou « /\hôte », que le
+    /// navigateur lit comme un autre site, ni une adresse complète.
+    /// </summary>
+    private bool StaysOnSite(string path)
+    {
+        if (path.StartsWith("//", StringComparison.Ordinal) || path.StartsWith("/\\", StringComparison.Ordinal))
+            return false;
+        var site = new Uri(navigationManager.BaseUri);
+        return Uri.TryCreate(site, path, out var target) && target.GetLeftPart(UriPartial.Authority) == site.GetLeftPart(UriPartial.Authority);
     }
 
     public void RedirectToWithStatus(string uri, string message, HttpContext context)

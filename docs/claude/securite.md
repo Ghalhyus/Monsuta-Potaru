@@ -61,6 +61,12 @@
   qui faisait quitter une partie (`multijoueurs.md`) ; annulation des échecs sous les deux verrous (`echecs.md`) ;
   emplacements 3DS plafonnés, noms et clés nettoyés avant les journaux (`synchronisation-3ds.md`) ; partie accaparée
   par un autre compte : onglet « Sauvegardes » de l'administration (`comptes.md`, « Administration »).
+- **Scan du 2026-12-21** (même périmètre, 42 failles : 22 moyennes, 20 faibles ; numéros du rapport
+  `CLAUDE-SECURITY-20261221-223053`). Corrigées le 2026-12-22, chacune par un test qui la reproduit : F4 (nom qui n'est pas
+  de l'Unicode valide : `noms-interdits.md`), F5 (Zarbi d'une lettre inexistante) et F20 (objet de la 2G hors de la liste :
+  `collection.md`), F6 (menu fermé ouvert par une adresse codée) et F23 (`ReturnUrl=https://site///hôte` : `comptes.md`),
+  F19 (boîte qui n'existe pas) et F25 (œuf trouvé par son espèce : `collection.md`), F27 (fiche d'un Pokémon caché, au
+  parc : `parc.md`). Les autres restent à traiter : les lire dans le rapport, sans les décrire ici (dépôt public).
 - Piège des tests : les échecs de connexion s'écrivent en SQL, l'utilisateur chargé par `UserManager` dans le même
   contexte reste ancien ; un test les relit avec un nouveau contexte (`AccountServiceTests`).
 

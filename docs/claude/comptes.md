@@ -92,7 +92,9 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
 - Pseudo : lettres d'un seul alphabet (`AccountService.AlphabetOf` : latin, grec, cyrillique, CJK ensemble ; les autres
   écritures par bloc de 128 caractères). Les pseudos déjà pris ne sont pas revérifiés.
 - Redirection après la connexion (`IdentityRedirectManager.LocalPath`) : un `ReturnUrl` « //hôte » ou « /\hôte » est
-  une adresse relative bien formée que le navigateur lit comme un autre site ; seule une adresse du site est suivie.
+  une adresse relative bien formée que le navigateur lit comme un autre site ; seule une adresse du site est suivie. Le
+  chemin tiré d'une adresse complète du site est revérifié (`StaysOnSite`) : « https://site///hôte » donne « //hôte ».
+  Cas à ajouter dans `IdentityRedirectManagerTests`, pas dans `SiteTests` (ses connexions partagent la limite par minute).
 - EF ne traduit pas `Guid.NewGuid()` dans un `ExecuteUpdate` : calculer la valeur avant.
 
 ## Thèmes
@@ -179,7 +181,7 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Comptes, t
 - **Page fermée** : `Layout/MenuGate.razor`, autour de `PseudoGuard` dans les deux branches de `MainLayout`. La page n'est
   pas créée (ses actions ne peuvent pas être lancées) ; joueur : « Page fermée » ; visiteur : `RedirectToLogin`. Adresse →
   pages du menu : `SiteMenus.PagesFor` (plus long début d'adresse ; `joueurs/x/onglet` : « Rechercher un joueur » **et**
-  la page de l'onglet). `allowed` reste null tant que les droits ne sont pas relus : sinon la nouvelle page serait créée
+  la page de l'onglet). Chaque morceau y est décodé, comme par le routeur de Blazor : « /%67ts » ouvre la GTS. `allowed` reste null tant que les droits ne sont pas relus : sinon la nouvelle page serait créée
   un instant avant d'être fermée.
 - Ce qui suit les menus : onglets de `PlayerHeader`, bouton « Déposer ou retirer » de l'accueil, liens « Rejoindre une
   partie » de la connexion (un jeu caché aux visiteurs renverrait à la connexion, en boucle), lien des Pokédollars

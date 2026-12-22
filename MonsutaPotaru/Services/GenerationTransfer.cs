@@ -666,8 +666,15 @@ public static class GenerationTransfer
         _ => $"Son objet ({Gen2ItemName(pk)}) n'existe plus après la 2e génération : retire-le d'abord dans le jeu.",
     };
 
-    /// <summary>Nom français de l'objet tenu par un Pokémon de la 2e génération, sous son numéro d'Or / Argent / Cristal.</summary>
-    private static string Gen2ItemName(PKM pk) => GameInfo.GetStrings("fr").GetItemStrings(pk.Context)[pk.HeldItem];
+    /// <summary>
+    /// Nom français de l'objet tenu par un Pokémon de la 2e génération, sous son numéro d'Or / Argent / Cristal ; « objet
+    /// n°255 » pour un numéro au-delà de la liste (sauvegarde trafiquée).
+    /// </summary>
+    private static string Gen2ItemName(PKM pk)
+    {
+        var names = GameInfo.GetStrings("fr").GetItemStrings(pk.Context);
+        return pk.HeldItem < names.Length ? names[pk.HeldItem] : $"objet n°{pk.HeldItem}";
+    }
 
     /// <summary>
     /// L'objet tenu par <paramref name="pk"/>, au numéro du jeu <paramref name="to"/> : le sien dans la même génération ;

@@ -23,6 +23,9 @@ l'administration, application aux comptes), `Shared/AdminNames.razor` (onglet), 
   « negro » (mots espagnols) : nom entier seulement, dans la liste des jeux.
 - Réparti sur des séparateurs (« f.d.p », « conn-ard ») : seulement du début d'un morceau à la fin d'un autre, sinon
   « Chien Culotte » serait bloqué ; trois lettres au moins (« P. D. »).
+- Un nom saisi ou lu dans un fichier peut contenir U+FFFE, U+FFFF ou une moitié de caractère : `string.Normalize` lève
+  alors une exception (l'onglet de l'administration ne s'ouvrait plus). Passer par `BankPokemon.SortKey` ou
+  `BankPokemon.ValidUnicode` (remplacés par « \uFFFD », qui sépare : « mer\uFFFEde » reste bloqué).
 - Noms d'espèces, dans toutes les langues : jamais bloqués, même interdits par un administrateur.
 - Ajouter un mot à la liste : sous sa forme comparée (minuscules, sans accents), un test le vérifie.
 
