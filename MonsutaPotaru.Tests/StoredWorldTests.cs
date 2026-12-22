@@ -90,6 +90,25 @@ public sealed class StoredWorldTests : IDisposable
         Assert.Empty(await _saves.ListAsync("sacha"));
     }
 
+    /// <summary>
+    /// Un deuxième PC caché dans le zip : le contrôle de la taille de la collection ne verrait que le premier, et l'autre
+    /// entrerait à la première validation dans « Transfert ».
+    /// </summary>
+    [Fact]
+    public async Task Add_RefusesASecondHiddenPc()
+    {
+        await using (var db = _db.NewContext())
+            await db.Users.Where(u => u.Id == "sacha").ExecuteUpdateAsync(u => u.SetProperty(x => x.CollectionLimit, 1));
+        var full = CobblemonTests.Unzip(CobblemonTests.World(CobblemonTests.Mon("eevee", 1), CobblemonTests.Mon("mewtwo", 2)));
+        var zip = CobblemonTests.Zip([.. CobblemonTests.Unzip(CobblemonTests.RealZip()).Select(f => (f.Key, f.Value)),
+            ($"pokemon/pcstore/00/{CobblemonTests.Player}.dat", full[$"pokemon/pcstore/65/{CobblemonTests.Player}.dat"])]);
+
+        var result = await _saves.AddAsync("sacha", "w.zip", zip);
+        Assert.Equal(StoreStatus.Invalid, result.Status);
+        Assert.Contains("plusieurs fichiers", result.Message);
+        Assert.Empty(await _saves.ListAsync("sacha"));
+    }
+
     [Fact]
     public async Task Add_RefusesAnOldCopy()
     {

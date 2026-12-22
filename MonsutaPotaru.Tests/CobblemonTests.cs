@@ -545,6 +545,48 @@ public sealed class CobblemonTests : IDisposable
         Assert.Contains("trop volumineux", Error(Zip(("pokemon/gros.bin", new byte[65 * 1024 * 1024]))));
     }
 
+    /// <summary>
+    /// Deux PC (ou deux équipes) du même joueur dans deux dossiers : seul le premier serait contrôlé à l'envoi, et le zip gardé
+    /// par le site, trié par nom, ferait lire l'autre ensuite, sans limite de collection ni contrôle des doublons.
+    /// </summary>
+    [Theory]
+    [InlineData("pcstore", "00")]
+    [InlineData("pcstore", "ff")]
+    [InlineData("PcStore", "65")]
+    [InlineData("pcstore", "65")] // deux entrées du même nom dans le zip
+    [InlineData("playerpartystore", "00")]
+    public void TryRead_RefusesASecondStore(string kind, string folder)
+    {
+        var second = ($"pokemon/{kind}/{folder}/{Player}.dat", Unzip(World(Mon("mewtwo", 1)))[$"pokemon/pcstore/65/{Player}.dat"]);
+        var files = Unzip(RealZip()).Select(e => (e.Key, e.Value)).ToList();
+        foreach (var zip in new[] { Zip([.. files, second]), Zip([second, .. files]) })
+        {
+            Assert.Null(CobblemonSave.TryRead(zip, out var error));
+            Assert.Contains("plusieurs fichiers", error);
+        }
+    }
+
+    /// <summary>Une copie « .old » rangée ailleurs n'est pas gardée : rien de ce que le site stocke n'échappe au contrôle.</summary>
+    [Fact]
+    public void Bundle_KeepsOnlyTheCheckedStores()
+    {
+        var files = Unzip(RealZip());
+        var stray = $"pokemon/pcstore/00/{Player}.dat.old";
+        var world = CobblemonSave.TryRead(Zip([(stray, [1, 2, 3]), .. files.Select(e => (e.Key, e.Value))]), out var error);
+        Assert.Equal("", error);
+        Assert.Equal(files.Keys.Order(), Unzip(world!.Bundle()).Keys.Order());
+    }
+
+    /// <summary>Deux fichiers de statistiques, à la casse près : le temps de jeu contrôlé ne serait pas celui qui est gardé.</summary>
+    [Fact]
+    public void TryRead_RefusesTheSameFileTwice()
+    {
+        var files = Unzip(RealZip());
+        var stats = files[$"stats/{Player}.json"];
+        Assert.Null(CobblemonSave.TryRead(Zip([.. files.Select(e => (e.Key, e.Value)), ($"stats/{Player.ToUpperInvariant()}.json", stats)]), out var error));
+        Assert.Contains("deux fois", error);
+    }
+
     // ---------- Dossier choisi dans le navigateur ----------
 
     /// <summary>Ce qu'envoie <c>watchWorldFolder</c> (app.js) : « MPW1 », longueur de l'en-tête, en-tête JSON, contenus.</summary>

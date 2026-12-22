@@ -100,6 +100,26 @@ public class SaveSessionTests
         Assert.Equal(133, reloaded.GetSlot(0, 1)!.Species);
     }
 
+    /// <summary>
+    /// Annuler une opération déjà validée (clic arrivé trop tard) ne fait rien : le Pokémon déposé reviendrait dans la
+    /// sauvegarde alors qu'il est au stockage interne, le Pokémon retiré disparaîtrait des deux.
+    /// </summary>
+    [Fact]
+    public void Undo_AlreadyCommitted_DoesNothing()
+    {
+        var session = new SaveSession();
+        Assert.True(session.TryLoad(CreateBw2Save(), "noir2.sav", out _));
+        Assert.True(session.TryDeposit(0, 0, out _));
+        Assert.True(session.TryWithdraw(1, CreatePk5(133, 20), 0, 5, out var error), error);
+        var (deposit, withdrawal) = (session.Deposits[0], session.Withdrawals[0]);
+        session.MarkCommitted(session.WriteStored(), 2);
+
+        Assert.False(session.UndoDeposit(deposit));
+        session.UndoWithdrawal(withdrawal);
+        Assert.True(session.IsEmpty(0, 0));
+        Assert.Equal(133, session.GetSlot(0, 5)!.Species);
+    }
+
     [Fact]
     public void SlotOutsideTheBoxes_IsNeitherReadNorMoved()
     {

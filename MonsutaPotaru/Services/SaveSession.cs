@@ -131,9 +131,46 @@ public sealed partial class SaveSession
     /// <summary>Refus d'un Pokémon de Minecraft dans une sauvegarde de jeu.</summary>
     public const string MinecraftToGameRefusal = "Un Pokémon de Minecraft ne peut retourner que dans un monde All the Mons.";
 
+    /// <summary>Refus de toute action pendant la validation (<see cref="IsCommitting"/>).</summary>
+    public const string CommittingMessage = "Validation en cours : attends qu'elle soit finie.";
+
+    /// <summary>
+    /// Une validation est en cours : rien ne peut changer jusqu'à sa fin. Le bouton grisé n'arrête pas un événement envoyé au
+    /// serveur, et une page « Transfert » rouverte entre-temps partage cette session : un Pokémon retiré ou remis dans la
+    /// sauvegarde après son écriture y resterait en mémoire, sans plus rien en attente, et la validation suivante l'écrirait
+    /// alors qu'il est encore au stockage interne.
+    /// </summary>
+    public bool IsCommitting { get; private set; }
+
+    /// <summary>
+    /// Fige la session le temps d'une validation, jusqu'à ce que l'appelant libère le résultat. Lève une
+    /// <see cref="InvalidOperationException"/> au message prêt à afficher si une autre est déjà en cours.
+    /// </summary>
+    internal IDisposable BeginCommit()
+    {
+        if (IsCommitting)
+            throw new InvalidOperationException(CommittingMessage);
+        IsCommitting = true;
+        return new CommitLock(this);
+    }
+
+    private sealed class CommitLock(SaveSession session) : IDisposable
+    {
+        public void Dispose() => session.IsCommitting = false;
+    }
+
+    /// <summary>Validation en cours : refus, avec le message à afficher.</summary>
+    private bool IsFrozen(out string error)
+    {
+        error = IsCommitting ? CommittingMessage : "";
+        return IsCommitting;
+    }
+
     /// <summary>Lit un fichier de sauvegarde (ou le zip d'un monde) qui ne vient pas de « Mes sauvegardes » (tests).</summary>
     public bool TryLoad(byte[] data, string fileName, out string error)
     {
+        if (IsFrozen(out error))
+            return false;
         StoredSaveId = null;
         return Load(data, fileName, out error);
     }
@@ -175,7 +212,7 @@ public sealed partial class SaveSession
     /// <summary>Ouvre une sauvegarde stockée (son fichier, tel que le garde « Mes sauvegardes »).</summary>
     public bool Open(int storedSaveId, int version, byte[] data, string fileName, out string error)
     {
-        if (!Load(data, fileName, out error))
+        if (IsFrozen(out error) || !Load(data, fileName, out error))
             return false;
         StoredSaveId = storedSaveId;
         StoredVersion = version;
@@ -198,6 +235,8 @@ public sealed partial class SaveSession
     /// <summary>Annule toutes les opérations en attente en rechargeant la sauvegarde d'origine.</summary>
     public void Reset()
     {
+        if (IsCommitting)
+            return;
         if (OriginalData is not null)
             Load(OriginalData, FileName, out _);
         Moves.Clear();
@@ -206,6 +245,8 @@ public sealed partial class SaveSession
 
     public void Close()
     {
+        if (IsCommitting)
+            return;
         Target = null;
         Save = null;
         Minecraft = null;
@@ -304,7 +345,7 @@ public sealed partial class SaveSession
     /// </summary>
     public bool TryDeposit(int box, int slot, int? groupId, out string error)
     {
-        error = "";
+        if (IsFrozen(out error)) return false;
         if (IsEmpty(box, slot)) { error = "Emplacement vide."; return false; }
         if (IsLocked(box, slot)) { error = LockedMessage; return false; }
 
@@ -323,9 +364,13 @@ public sealed partial class SaveSession
         return true;
     }
 
-    /// <summary>Remet un dépôt en attente dans la sauvegarde.</summary>
+    /// <summary>
+    /// Remet un dépôt en attente dans la sauvegarde ; false s'il n'y a plus de place, ou s'il n'est plus en attente (validé
+    /// ou annulé entre-temps : il serait en double).
+    /// </summary>
     public bool UndoDeposit(PendingDeposit deposit)
     {
+        if (IsCommitting || !Deposits.Contains(deposit)) return false;
         var (box, slot) = IsEmpty(deposit.Box, deposit.Slot) ? (deposit.Box, deposit.Slot) : FirstEmptySlot();
         if (box < 0) return false;
         if (deposit.Cobblemon is { } mon)
@@ -394,10 +439,10 @@ public sealed partial class SaveSession
         return true;
     }
 
-    /// <summary>Déjà retiré, case choisie verrouillée ou occupée : refus.</summary>
+    /// <summary>Validation en cours, déjà retiré, case choisie verrouillée ou occupée : refus.</summary>
     private bool CheckTarget(int bankId, ref int box, ref int slot, out string error)
     {
-        error = "";
+        if (IsFrozen(out error)) return false;
         if (IsPendingWithdrawal(bankId)) { error = "Déjà retiré."; return false; }
         if (box >= 0)
         {
@@ -656,8 +701,11 @@ public sealed partial class SaveSession
         return exists && (sav.Generation < 8 || sav.Personal.IsPresentInGame(pk.Species, pk.Form));
     }
 
+    /// <summary>Annule un retrait en attente ; rien s'il ne l'est plus (validé entre-temps : le Pokémon serait perdu).</summary>
     public void UndoWithdrawal(PendingWithdrawal withdrawal)
     {
+        if (IsCommitting || !Withdrawals.Contains(withdrawal))
+            return;
         Clear(withdrawal.Box, withdrawal.Slot);
         if (Save is { } sav)
             withdrawal.PpUps?.TakeBack(sav);
@@ -669,13 +717,17 @@ public sealed partial class SaveSession
     /// <summary>Déplace un Pokémon du stockage interne vers ce groupe, en attente ; false s'il part déjà ou s'il y est déjà.</summary>
     public bool TryMove(BankPokemon entry, int? groupId)
     {
-        if (IsLeavingGroup(entry.Id) || entry.StorageGroupId == groupId)
+        if (IsCommitting || IsLeavingGroup(entry.Id) || entry.StorageGroupId == groupId)
             return false;
         Moves.Add(new PendingMove(entry, groupId));
         return true;
     }
 
-    public void UndoMove(PendingMove move) => Moves.Remove(move);
+    public void UndoMove(PendingMove move)
+    {
+        if (!IsCommitting)
+            Moves.Remove(move);
+    }
 
     // ---------- Validation ----------
 

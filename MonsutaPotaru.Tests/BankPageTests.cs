@@ -369,6 +369,92 @@ public sealed class BankPageTests : PageTestContext
         }
     }
 
+    /// <summary>
+    /// Une action envoyée au serveur pendant la validation, malgré le bouton grisé (ou depuis une page rouverte entre-temps, qui
+    /// partage la même session), arrivée juste après l'écriture en base : sans effet. Sinon, le Pokémon retiré ou remis dans la
+    /// sauvegarde y reste en mémoire, et la validation suivante l'écrit alors qu'il est encore au stockage interne.
+    /// </summary>
+    [Theory]
+    [InlineData("Retirer (1)", false)]
+    [InlineData("Retirer (1)", true)]
+    [InlineData("Tout annuler", false)]
+    [InlineData("Tout annuler", true)]
+    [InlineData("×", false)]
+    [InlineData("×", true)]
+    public async Task ActionDuringCommit_NeverDuplicates(string button, bool fromReopenedPage)
+    {
+        var gate = new GateAfterCommit();
+        Services.AddSingleton(Db.FactoryWith(gate));
+        using (var db = Db.NewContext())
+        {
+            db.BankPokemon.Add(BankService.CreateEntry(Services.GetRequiredService<PokemonInfo>(),
+                SaveSessionTests.CreatePk5(147, 20, "sacha"), "sacha", DateTime.UtcNow));
+            await db.SaveChangesAsync();
+        }
+        var sav = new PKHeX.Core.SAV5B2W2 { OT = "Ludo" };
+        sav.SetBoxSlotAtIndex(SaveSessionTests.CreatePk5(25, 20, "Ludo", 1), 0, 0);
+        sav.SetBoxSlotAtIndex(SaveSessionTests.CreatePk5(133, 15, "Ludo", 2), 0, 1);
+        var cut = await RenderWithSave(sav.Write().ToArray());
+        var before = AllFingerprints();
+        await SaveSlots(cut)[0].ClickAsync(new());
+        await cut.Click("Déposer (1)");
+        cut.WaitForText("1 dépôt ajouté");
+        await BankSlots(cut)[0].ClickAsync(new());
+
+        gate.Armed = true;
+        var commit = cut.Buttons("Valider")[0].ClickAsync(new());
+        await gate.Reached.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var page = cut;
+        if (fromReopenedPage)
+        {
+            page = Render<Bank>();
+            page.WaitForText("Tout annuler");
+            await BankSlots(page)[0].ClickAsync(new());
+        }
+        await page.Buttons(button)[0].ClickAsync(new()).WaitAsync(TimeSpan.FromSeconds(5));
+        gate.Release.SetResult();
+        await commit;
+        cut.WaitForText("Sauvegarde mise à jour sur le serveur");
+        Assert.Empty(PendingSlots(cut));
+
+        // Une autre modification, validée : la sauvegarde est réécrite telle qu'elle est en mémoire.
+        await SaveSlots(cut)[1].ClickAsync(new());
+        await cut.Click("Déposer (1)");
+        cut.WaitForText("1 dépôt ajouté");
+        await cut.Click("Valider");
+        cut.WaitForText("Sauvegarde mise à jour sur le serveur");
+        Assert.Equal(before, AllFingerprints());
+    }
+
+    /// <summary>Tous les Pokémon de sacha, triés : ceux que contient vraiment sa sauvegarde stockée, et le stockage interne.</summary>
+    private List<string> AllFingerprints()
+    {
+        using var db = Db.NewContext();
+        var stored = Assert.Single(db.StoredSaves.ToList());
+        var sav = SaveSession.ReadGameSave(stored.Data, stored.FileName)!;
+        return [.. StoredSaveService.ReadAllPokemon(sav).Select(p => PokemonFingerprint.Of(p.Pokemon))
+            .Concat(db.BankPokemon.Where(p => p.StoredSaveId == null).Select(p => p.Fingerprint!))
+            .Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>Bloque la validation juste après l'écriture en base qui suit <see cref="Armed"/>, jusqu'à <see cref="Release"/>.</summary>
+    private sealed class GateAfterCommit : DbTransactionInterceptor
+    {
+        public volatile bool Armed;
+        public TaskCompletionSource Reached { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async Task TransactionCommittedAsync(System.Data.Common.DbTransaction transaction,
+            TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+        {
+            if (!Armed)
+                return;
+            Armed = false;
+            Reached.SetResult();
+            await Release.Task;
+        }
+    }
+
     [Fact]
     public async Task DragAndDrop_DepositsAndWithdraws()
     {

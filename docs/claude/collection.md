@@ -71,9 +71,17 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Transfert,
 - `CommitAsync` : dépôts et retraits, puis `ApplyServerVersionAsync` (jeu) ou `ApplyServerWorldVersionAsync` (monde) avec
   `PokemonMoved`, dans une seule transaction. Pas de contrôle de la taille de la collection : les Pokémon ne font que
   changer de place (la jauge n'a plus de « en attente »).
+- **Session figée pendant la validation** (2026-12-22) : `CommitAsync` prend `SaveSession.BeginCommit()` jusqu'à
+  `MarkCommitted` compris ; d'ici là, tout ce qui change la session (déposer, retirer, transférer, déplacer, annuler, ouvrir,
+  fermer) est refusé (`IsCommitting`, `CommittingMessage`), comme une seconde validation. Sinon un événement traité pendant une
+  attente de la validation laissait dans la sauvegarde en mémoire un Pokémon encore au stockage interne, écrit à la validation
+  suivante. Le verrou est dans la session, pas seulement dans la page (`busy`) : une page rouverte entre-temps partage la
+  session, avec son propre `busy`. **Une nouvelle action de `SaveSession` commence par ce contrôle** (`IsFrozen`), et la page
+  par `Locked`. Une annulation vérifie aussi que l'opération est encore en attente (clic arrivé après la validation).
 - Tests bUnit : deux pages rendues dans le même test reçoivent toutes deux un `NavigateTo` (paramètre d'adresse) et
   partagent la `SaveSession` ; vérifier sur la page déjà affichée. Double clic sur « Valider » : un intercepteur d'EF
-  (`GateBeforeSave`, `TestDatabase.FactoryWith`) bloque la première validation.
+  (`GateBeforeSave`, `TestDatabase.FactoryWith`) bloque la première validation ; `GateAfterCommit` la bloque juste après
+  l'écriture en base (`ActionDuringCommit_NeverDuplicates`).
 
 ## « Transfert » : deux colonnes, un groupe ou une sauvegarde chacune (2026-12-19)
 - Demande de l'utilisateur : le déplacement entre groupes quitte « Mes groupes » pour « Transfert ». Choix (formulaire) :
@@ -1116,8 +1124,8 @@ Repris du README le 2026-12-03 (la version à lire pour un humain est le manuel 
 3. « Valider » (`BankService.CommitAsync`) : dans une transaction, le stockage interne est mis à jour et la sauvegarde
    stockée réécrite sur le serveur (règle anti-copie : « modifiée sur le serveur », `SaveModification.PokemonMoved`).
    Refusé si elle a changé depuis son ouverture (`SaveSession.StoredVersion`, jeton de concurrence). Copies *avant/après*
-   (`stockee-depot-avant/apres`) hors de la transaction. Un second clic arrivé pendant la validation est ignoré par le
-   serveur. Tout se passe dans la collection : sa taille ne change pas. Des déplacements entre groupes : seul
+   (`stockee-depot-avant/apres`) hors de la transaction. Un second clic, ou toute autre action, arrivé pendant la validation
+   est ignoré par le serveur (session figée : `SaveSession.IsCommitting`). Tout se passe dans la collection : sa taille ne change pas. Des déplacements entre groupes : seul
    `StorageGroupService.MoveAsync` est appelé, aucune sauvegarde n'est réécrite.
 4. Le message propose « Télécharger » ; l'utilisateur **remplace** sa sauvegarde par ce fichier (ou la récupère avec la 3DS).
 

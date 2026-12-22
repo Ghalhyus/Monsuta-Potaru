@@ -66,7 +66,8 @@
   de l'Unicode valide : `noms-interdits.md`), F5 (Zarbi d'une lettre inexistante) et F20 (objet de la 2G hors de la liste :
   `collection.md`), F6 (menu fermé ouvert par une adresse codée) et F23 (`ReturnUrl=https://site///hôte` : `comptes.md`),
   F19 (boîte qui n'existe pas) et F25 (œuf trouvé par son espèce : `collection.md`), F27 (fiche d'un Pokémon caché, au
-  parc : `parc.md`). Les autres restent à traiter : les lire dans le rapport, sans les décrire ici (dépôt public).
+  parc : `parc.md`), F2 (monde Minecraft au second PC caché : `minecraft.md`) et F12, avec F50, F51 et F56 (action envoyée
+  pendant la validation de « Transfert », Pokémon en double : `collection.md`). Les autres restent à traiter : les lire dans le rapport, sans les décrire ici (dépôt public).
 - Piège des tests : les échecs de connexion s'écrivent en SQL, l'utilisateur chargé par `UserManager` dans le même
   contexte reste ancien ; un test les relit avec un nouveau contexte (`AccountServiceTests`).
 

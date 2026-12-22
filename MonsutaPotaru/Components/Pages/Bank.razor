@@ -163,6 +163,13 @@
     private bool multiSelect;                 // un simple clic ajoute / retire (utile sur écran tactile)
 
     private bool busy;
+
+    /// <summary>
+    /// Validation en cours, ici ou dans une page quittée depuis (la session est la même) : les actions sont ignorées. Le bouton
+    /// grisé n'arrête pas un événement envoyé au serveur ; la session les refuse aussi (<see cref="SaveSession.IsCommitting"/>).
+    /// </summary>
+    private bool Locked => busy || Session.IsCommitting;
+
     private string? message;
     private string messageClass = "alert-success";
     private List<string> messageDetails = [];
@@ -360,7 +367,7 @@
         }
         if (await BankStore.OpenAsync(userId, id, Session) is { } refusal)
         {
-            if (Session.StoredSaveId == id)
+            if (Session.StoredSaveId == id && !Session.IsCommitting)
                 CloseMissingSave(); // supprimée entre-temps
             saves = await StoredSaves.ListAsync(userId);
             await LoadGroups();
@@ -705,7 +712,7 @@
     /// <summary>Choix dans la liste d'une colonne, noté dans l'adresse de la page. Choisir ce que montre l'autre colonne les échange.</summary>
     private async Task ChoosePlace(int side, TransferPlace place)
     {
-        if (busy)
+        if (Locked)
             return;
         var facing = PlaceAt(1 - side);
         if (facing == place)
@@ -717,7 +724,7 @@
     /// <summary>Pourquoi les deux colonnes ne peuvent pas être échangées, ou null.</summary>
     private string? SwapProblem()
     {
-        if (busy || PlaceAt(0) == TransferPlace.None || PlaceAt(1) == TransferPlace.None)
+        if (Locked || PlaceAt(0) == TransferPlace.None || PlaceAt(1) == TransferPlace.None)
             return "Choisis d'abord un groupe ou une sauvegarde dans chaque colonne";
         return Session.HasChanges ? "Valide ou annule d'abord les modifications en attente" : null;
     }
@@ -811,7 +818,7 @@
             Show(refusal, isError: true);
             return;
         }
-        if (busy || !await Reverse())
+        if (Locked || !await Reverse())
             return;
         if (TransferProblemAt(at) is { } problem)
         {
@@ -1225,7 +1232,7 @@
     /// <summary>Dépose les Pokémon de ces cases dans le groupe de l'autre colonne (en attente de validation).</summary>
     private void DepositMany(IReadOnlyList<(int Box, int Slot)> slots)
     {
-        if (PlaceAt(1 - SaveSide) is not { IsGroup: true } group)
+        if (Locked || PlaceAt(1 - SaveSide) is not { IsGroup: true } group)
             return;
         var errors = new List<string>();
         int deposited = 0, cancelled = 0;
@@ -1253,6 +1260,8 @@
     /// </summary>
     private void WithdrawMany(IReadOnlyList<BankPokemon> entries, (int Box, int Slot)? from = null)
     {
+        if (Locked)
+            return;
         var errors = new List<string>();
         var placed = new List<(int Box, int Slot)>();
         var (box, slot) = from ?? Session.DefaultStart;
@@ -1283,7 +1292,7 @@
     /// <summary>Déplace ces Pokémon dans le groupe de la colonne <paramref name="toSide"/> (en attente de validation).</summary>
     private void MoveMany(List<BankPokemon> entries, int toSide)
     {
-        if (PlaceAt(toSide) is not { IsGroup: true } group)
+        if (Locked || PlaceAt(toSide) is not { IsGroup: true } group)
             return;
         var moved = entries.Count(e => Session.TryMove(e, group.Id));
         ClearGroupSelections();
@@ -1324,7 +1333,7 @@
     /// </summary>
     private void TransferMany(IReadOnlyList<(int Box, int Slot)> slots, (int Box, int Slot)? from)
     {
-        if (Session.Target is not { } target)
+        if (Locked || Session.Target is not { } target)
             return;
         var errors = new List<string>();
         var placed = new List<(int Box, int Slot)>();
@@ -1424,7 +1433,7 @@
             Show(refusal, isError: true);
             return;
         }
-        if (busy || !await Reverse())
+        if (Locked || !await Reverse())
             return;
         TransferMany([moving], at);
     }
@@ -1482,12 +1491,16 @@
 
     private void UndoDeposit(PendingDeposit d)
     {
+        if (Locked || !Session.Deposits.Contains(d))
+            return; // validé ou annulé entre-temps
         if (!Session.UndoDeposit(d))
             Show("Plus de place dans les boîtes pour remettre ce Pokémon.", isError: true);
     }
 
     private void UndoWithdrawal(PendingWithdrawal w)
     {
+        if (Locked)
+            return;
         Session.UndoWithdrawal(w);
         if (w.PpUps is not null)
             incompatibilities.Clear(); // ses PP Plus quittent le sac : de la place pour ceux d'un Pokémon grisé
@@ -1495,6 +1508,8 @@
 
     private void UndoTransfer(PendingTransfer transfer)
     {
+        if (Locked || Session.Target?.Transfers.Contains(transfer) != true)
+            return; // validé ou annulé entre-temps
         if (!Session.UndoTransfer(transfer))
             Show("Plus de place dans les boîtes pour remettre ce Pokémon.", isError: true);
         transferEpoch++;
@@ -1502,6 +1517,8 @@
 
     private void ResetAll()
     {
+        if (Locked)
+            return;
         Session.Reset();
         transferEpoch++;
         ClearSelection();
@@ -1527,7 +1544,7 @@
 
     private async Task Commit()
     {
-        if (busy)
+        if (Locked)
             return; // second clic arrivé pendant la validation (le bouton grisé n'arrête pas un événement envoyé au serveur)
         busy = true;
         try
@@ -1558,10 +1575,15 @@
     /// <summary>Valide les déplacements entre groupes : aucune sauvegarde ouverte, rien à télécharger. Refusés, ils restent en attente.</summary>
     private async Task CommitMoves()
     {
-        var result = await Groups.MoveAsync(userId, Session.Moves);
+        StorageGroupResult result;
+        using (Session.BeginCommit())
+        {
+            result = await Groups.MoveAsync(userId, Session.Moves);
+            if (result.Ok)
+                Session.Moves.Clear();
+        }
         if (result.Ok)
         {
-            Session.Moves.Clear();
             bankViews.Clear();
             ClearSelection();
         }

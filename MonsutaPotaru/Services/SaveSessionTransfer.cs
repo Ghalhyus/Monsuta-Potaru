@@ -151,7 +151,8 @@ public sealed partial class SaveSession
     /// </summary>
     public bool OpenTarget(int storedSaveId, int version, byte[] data, string fileName, out string error)
     {
-        error = "";
+        if (IsFrozen(out error))
+            return false;
         if (Save is null)
             error = "Choisis d'abord ta sauvegarde.";
         else if (Target?.Transfers.Count > 0)
@@ -185,10 +186,10 @@ public sealed partial class SaveSession
     private static string De(string game) =>
         game.Length > 0 && "AEIOUYÉÈÊaeiouyéèê".Contains(game[0]) ? $"d'{game}" : $"de {game}";
 
-    /// <summary>Revient au stockage interne comme cible ; refusé avec des transferts en attente.</summary>
+    /// <summary>Revient au stockage interne comme cible ; refusé avec des transferts en attente ou pendant la validation.</summary>
     public bool CloseTarget()
     {
-        if (Target?.Transfers.Count > 0)
+        if (IsCommitting || Target?.Transfers.Count > 0)
             return false;
         Target = null;
         return true;
@@ -214,6 +215,7 @@ public sealed partial class SaveSession
     /// </summary>
     public bool TryTransfer(int box, int slot, int targetBox, int targetSlot, out string error)
     {
+        if (IsFrozen(out error)) return false;
         if (Target is not { } target || Save is null) { error = "Choisis d'abord la sauvegarde cible."; return false; }
         if (GetSlot(box, slot) is not { } pk) { error = "Emplacement vide."; return false; }
         if (IsLocked(box, slot)) { error = LockedMessage; return false; }
@@ -274,10 +276,13 @@ public sealed partial class SaveSession
         return KeptMemories.TryGetValue(key, out var gen4) ? TransferMemories.HomeOf(gen4, KeptMemories) : 4;
     }
 
-    /// <summary>Remet un Pokémon transféré dans sa case (ou la première libre), son objet et ses PP Plus sur lui. False s'il n'y a plus de place.</summary>
+    /// <summary>
+    /// Remet un Pokémon transféré dans sa case (ou la première libre), son objet et ses PP Plus sur lui. False s'il n'y a plus
+    /// de place, ou si le transfert n'est plus en attente (validé entre-temps : le Pokémon serait dans les deux sauvegardes).
+    /// </summary>
     public bool UndoTransfer(PendingTransfer transfer)
     {
-        if (Target is not { } target || Save is null)
+        if (IsCommitting || Target is not { } target || Save is null || !target.Transfers.Contains(transfer))
             return false;
         var (box, slot) = IsEmpty(transfer.FromBox, transfer.FromSlot) ? (transfer.FromBox, transfer.FromSlot) : FirstEmptySlot();
         if (box < 0)

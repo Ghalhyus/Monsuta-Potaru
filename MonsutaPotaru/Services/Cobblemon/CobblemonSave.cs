@@ -208,6 +208,9 @@ public sealed partial class CobblemonSave
             return "Ce monde enregistre ses Pokémon en JSON : seul le format NBT (le réglage par défaut de Cobblemon, celui d'All the Mons) est pris en charge.";
         if (stores.Where(s => !s.Json).Select(s => s.Player).Distinct().Count() > 1)
             return "Ce monde a plusieurs joueurs : seuls les mondes solo sont pris en charge.";
+        // Un seul serait contrôlé (doublons, taille de la collection), et l'autre pourrait être lu à sa place une fois le monde stocké.
+        if (stores.Where(s => !s.Json && !s.Old).GroupBy(s => s.Kind).Any(kind => kind.Count() > 1))
+            return "Ce monde a plusieurs fichiers pour l'équipe ou le PC du joueur : renvoie le dossier du monde tel que le jeu l'a enregistré.";
         return null;
     }
 
@@ -240,8 +243,9 @@ public sealed partial class CobblemonSave
             return null;
         }
 
-        // Seuls les fichiers utiles sont gardés, avec leur chemin depuis le dossier du monde.
-        var storeNames = stores.Where(s => !s.Json && s.Player == player).Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
+        // Seuls les fichiers utiles sont gardés, avec leur chemin depuis le dossier du monde : des stockages, les deux qui sont
+        // lus et contrôlés ici, et leurs copies « .old » (réécrites avec eux).
+        HashSet<string> storeNames = new([party, party + ".old", pc, pc + ".old"], StringComparer.Ordinal);
         var files = KeptFiles(entries, root, player, storeNames, out error);
         if (files is null)
             return null;
@@ -277,13 +281,14 @@ public sealed partial class CobblemonSave
 
     /// <summary>
     /// Fichiers utiles du monde, par chemin depuis son dossier : stockages du joueur, level.dat, ses statistiques, ses
-    /// succès et son Pokédex, fichiers des équipes FTB. Null (avec un message) si l'un d'eux est trop gros.
+    /// succès et son Pokédex, fichiers des équipes FTB. Null (avec un message) si l'un d'eux est trop gros, ou présent deux fois
+    /// (à la casse près : celui qui est lu ici ne serait pas forcément celui relu une fois le monde stocké).
     /// </summary>
     private static Dictionary<string, byte[]>? KeptFiles(List<(string Name, byte[]? Data)> entries, string root, string player,
         HashSet<string> storeNames, out string error)
     {
         error = "";
-        var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, data) in entries.Where(e => e.Data is not null && e.Name.StartsWith(root, StringComparison.Ordinal)))
         {
             var relative = name[root.Length..];
@@ -300,7 +305,11 @@ public sealed partial class CobblemonSave
                 error = $"Fichier trop gros dans le monde ({relative}).";
                 return null;
             }
-            files[relative] = data;
+            if (!files.TryAdd(relative, data))
+            {
+                error = $"Ce fichier est deux fois dans le monde : {relative}.";
+                return null;
+            }
         }
         return files;
     }

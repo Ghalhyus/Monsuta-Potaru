@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using MonsutaPotaru.Data;
 using MonsutaPotaru.Services;
 using PKHeX.Core;
 
@@ -554,6 +555,87 @@ public sealed class GenerationTransferTests : IDisposable
         Assert.Empty(SwitchSaves.Illegalities(arrived));
     }
 
+    /// <summary>Annuler un transfert déjà validé (clic arrivé trop tard) ne le remet pas : le Pokémon serait dans les deux sauvegardes.</summary>
+    [Fact]
+    public async Task UndoTransfer_AlreadyCommitted_DoesNothing()
+    {
+        var (session, _, _) = await StoredPair();
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+        var transfer = Assert.Single(session.Target!.Transfers);
+        await _db.Bank().CommitAsync("sacha", session);
+
+        Assert.False(session.UndoTransfer(transfer));
+        Assert.True(session.IsEmpty(0, 0));
+        Assert.NotNull(session.Target.GetSlot(transfer.Box, transfer.Slot));
+    }
+
+    /// <summary>Pendant la validation, aucune action ne change la session ; ensuite, tout redevient possible.</summary>
+    [Fact]
+    public async Task WhileCommitting_NothingChanges()
+    {
+        var (session, _, targetId) = await StoredPair();
+        Assert.True(session.TryTransfer(0, 0, -1, -1, out var error), error);
+        var transfer = Assert.Single(session.Target!.Transfers);
+        var arrived = (transfer.Box, transfer.Slot);
+        session.Save!.SetBoxSlotAtIndex(transfer.Original, 0, 1); // de quoi déposer et transférer
+        byte[] source = session.WriteStored(), target = session.Target.Write();
+        var file = _db.StoredData(targetId);
+
+        using (session.BeginCommit())
+        {
+            Assert.False(session.TryDeposit(0, 1, out error));
+            Assert.Equal(SaveSession.CommittingMessage, error);
+            Assert.False(session.TryTransfer(0, 1, -1, -1, out error));
+            Assert.Equal(SaveSession.CommittingMessage, error);
+            Assert.False(session.TryWithdraw(1, transfer.Original, out error));
+            Assert.Equal(SaveSession.CommittingMessage, error);
+            Assert.False(session.UndoTransfer(transfer));
+            Assert.False(session.TryMove(new BankPokemon { Id = 1 }, 5));
+            Assert.False(session.Open(targetId, 1, file, "ecarlate.sav", out error));
+            Assert.Equal(SaveSession.CommittingMessage, error);
+            Assert.False(session.OpenTarget(targetId, 1, file, "ecarlate.sav", out error));
+            Assert.Equal(SaveSession.CommittingMessage, error);
+            Assert.False(session.TryLoad(file, "ecarlate.sav", out _));
+            Assert.False(session.CloseTarget());
+            session.Reset();
+            session.Close();
+            var second = await Assert.ThrowsAsync<InvalidOperationException>(() => _db.Bank().CommitAsync("sacha", session));
+            Assert.Equal(SaveSession.CommittingMessage, second.Message);
+            Assert.True(session.IsCommitting); // le refus de la seconde ne libère pas la première
+        }
+
+        Assert.Same(transfer, Assert.Single(session.Target!.Transfers));
+        Assert.Equal(source, session.WriteStored());
+        Assert.Equal(target, session.Target.Write());
+        Assert.NotNull(session.Target.GetSlot(arrived.Box, arrived.Slot));
+        Assert.True(session.UndoTransfer(transfer));
+        Assert.Equal(Chimchar, session.GetSlot(0, 0)!.Species);
+    }
+
+    /// <summary>Dépôt, retrait et déplacement en attente : pas d'annulation pendant la validation.</summary>
+    [Fact]
+    public void WhileCommitting_NothingIsUndone()
+    {
+        var session = new SaveSession();
+        Assert.True(session.TryLoad(SaveSessionTests.CreateBw2Save(), "noir2.sav", out _));
+        Assert.True(session.TryDeposit(0, 0, out _));
+        Assert.True(session.TryWithdraw(1, SaveSessionTests.CreatePk5(147, 20), 0, 5, out _));
+        Assert.True(session.TryMove(new BankPokemon { Id = 2 }, 5));
+
+        using (session.BeginCommit())
+        {
+            Assert.False(session.UndoDeposit(session.Deposits[0]));
+            session.UndoWithdrawal(session.Withdrawals[0]);
+            session.UndoMove(session.Moves[0]);
+        }
+
+        Assert.Equal((1, 1, 1), (session.Deposits.Count, session.Withdrawals.Count, session.Moves.Count));
+        Assert.True(session.IsEmpty(0, 0));
+        Assert.Equal(147, session.GetSlot(0, 5)!.Species);
+        session.UndoMove(session.Moves[0]);
+        Assert.Empty(session.Moves);
+    }
+
     [Fact]
     public async Task Commit_RefusedWhenTargetChangedMeanwhile()
     {
@@ -570,6 +652,7 @@ public sealed class GenerationTransferTests : IDisposable
         Assert.Equal(BankService.ChangedSaveMessage, refused.Message);
         Assert.Equal(before, _db.StoredData(sourceId));
         Assert.True(session.HasChanges);
+        Assert.False(session.IsCommitting); // refusée, elle ne fige pas la session
     }
 
     [Fact]

@@ -53,6 +53,11 @@ Règles en bref : en fin de fiche (reprises du README le 2026-12-03). Code : `Mo
   illisible). `ftbteams/player/…` n'est jamais envoyé (rien d'utile). Zip piégé : 20 000 entrées, 64 Mo décompressés au plus, taille annoncée vérifiée (`CopyAtMost`). Fichiers NBT piégés (`Nbt.Read`) : 32 Mo décompressés au plus (gzip lu par morceaux), un million de valeurs au plus
   par fichier ; `NbtCompound` indexé par nom (lecture linéaire même avec des centaines de milliers de noms) ; chaque boîte
   du PC cherchée une seule fois. Une forme inconnue de PKHeX n'entre pas dans le cache des formes (`FormIndex`).
+- **Ce qui est stocké est exactement ce qui a été contrôlé** (2026-12-22) : un monde avec deux fichiers pour le PC ou pour
+  l'équipe du joueur (autre dossier `xx`, autre casse, entrée en double) est refusé (`StoresProblem`), comme un fichier gardé
+  présent deux fois à la casse près (`KeptFiles`) ; seules les copies `.old` de ces deux fichiers sont gardées. Sinon le zip
+  gardé, trié par nom, faisait relire l'autre fichier, jamais passé par le contrôle des doublons et de la taille de la
+  collection. Un nouveau fichier gardé suit la même règle.
 - `Write()` : le zip rendu au joueur, seulement `pokemon/…` (avec les `.dat.old`). `level.dat` et `stats` ne sont jamais
   rendus : le joueur a pu rejouer, ses fichiers seraient remplacés par une vieille copie.
 - **Dossier choisi** : `<input type="file" webkitdirectory>` (pas `InputFile` : Blazor enverrait au serveur le nom et la

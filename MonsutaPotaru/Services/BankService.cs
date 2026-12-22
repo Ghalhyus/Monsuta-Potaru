@@ -510,9 +510,25 @@ public sealed class BankService(
     /// la collection : sa taille ne change pas. Avec des transferts entre générations (<see cref="SaveSession.Target"/>),
     /// la sauvegarde cible est réécrite elle aussi, dans la même transaction et avec la même trace. Copies de sécurité avant
     /// et après. Lève une
-    /// <see cref="InvalidOperationException"/> au message prêt à afficher si rien n'a pu être enregistré.
+    /// <see cref="InvalidOperationException"/> au message prêt à afficher si rien n'a pu être enregistré. La session est figée
+    /// (<see cref="SaveSession.IsCommitting"/>) tant qu'elle ne suit pas la version écrite.
     /// </summary>
     public async Task CommitAsync(string ownerId, SaveSession session)
+    {
+        StoredSave save;
+        CommitTarget? target;
+        using (session.BeginCommit())
+            (save, target) = await WriteCommitAsync(ownerId, session);
+        await BackupAsync(ownerId, $"{BackupName(target)}-apres", save, target); // après la transaction : la base n'attend pas le disque
+    }
+
+    private static string BackupName(CommitTarget? target) => target is null ? "depot" : "transfert";
+
+    /// <summary>
+    /// Copies « avant », puis la transaction de <see cref="CommitAsync"/> ; la session suit ensuite la version écrite.
+    /// Renvoie les sauvegardes réécrites.
+    /// </summary>
+    private async Task<(StoredSave Save, CommitTarget? Target)> WriteCommitAsync(string ownerId, SaveSession session)
     {
         if (session.StoredSaveId is not { } saveId)
             throw new InvalidOperationException("Choisis d'abord une de tes sauvegardes stockées.");
@@ -523,10 +539,9 @@ public sealed class BankService(
         var target = session.Target is { Transfers.Count: > 0 } transfer
             ? new CommitTarget(transfer, await LoadForCommitAsync(db, ownerId, transfer.StoredSaveId, transfer.StoredVersion))
             : null;
-        var backup = target is null ? "depot" : "transfert";
 
         // Copies « avant » écrites avant la transaction : aucune écriture de fichier attendue pendant que la base est verrouillée.
-        await BackupAsync(ownerId, $"{backup}-avant", save, target);
+        await BackupAsync(ownerId, $"{BackupName(target)}-avant", save, target);
         await using var tx = await db.Database.BeginTransactionAsync();
 
         // Un Pokémon déjà au stockage interne ne peut pas y entrer une seconde fois : une sauvegarde stockée n'en contient
@@ -557,7 +572,6 @@ public sealed class BankService(
             throw new InvalidOperationException(ChangedSaveMessage);
         }
         await tx.CommitAsync();
-        await BackupAsync(ownerId, $"{backup}-apres", save, target); // après la transaction : la base n'attend pas le disque
 
         if (logger.IsEnabled(LogLevel.Information))
             logger.LogInformation("Utilisateur {User} : {Deposits} dépôt(s), {Withdrawals} retrait(s), {Transfers} transfert(s), sauvegarde {Save}.",
@@ -567,6 +581,7 @@ public sealed class BankService(
             session.MarkCommitted(newData, save.Version, targetData, target.Save.Version);
         else
             session.MarkCommitted(newData, save.Version);
+        return (save, target);
     }
 
     /// <summary>
